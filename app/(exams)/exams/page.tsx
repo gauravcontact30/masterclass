@@ -5,6 +5,7 @@ import { ExamsShell } from "@/components/exams-shell";
 import { openExamPortals } from "@/lib/server/portal";
 import { PORTALS, type ExamPortal } from "@/lib/portal";
 import styles from "@/components/exams-shell.module.css";
+import { PointList } from "@/components/point-list";
 // Reads the session to show which portals this login already holds.
 export const instant = false;
 export const metadata = { title: "Choose your exam portal" };
@@ -41,7 +42,7 @@ export default async function Page() {
           <div className={styles.card} data-portal-card={card.portal}>
             <Image src={card.image} alt="" width={48} height={48} unoptimized />
             <h2>{card.heading}</h2><p>{card.body}</p>
-            <ul>{card.points.map(point => <li key={point}>{point}</li>)}</ul>
+            <PointList points={card.points} variant="checks" />
             <div style={{ display: "flex", flexWrap: "wrap", gap: 10, marginTop: "auto" }}>
               {open ? <Link className={styles.primary} href={info.home}>Open {info.name} <ArrowRight size={15} aria-hidden="true" /></Link>
                 : <><Link className={styles.primary} href={info.signUp}>Join {info.name}</Link><Link className={styles.ghost} href={info.signIn}>Sign in</Link></>}

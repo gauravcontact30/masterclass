@@ -6,6 +6,7 @@ import { handbooks, interviewTechs, workflows } from "@/lib/public-learning";
 import { ADDRESS_LINE, SOCIAL_PROFILES, SUPPORT } from "@/lib/site-contact";
 import { BOARD_FAQ, CATEGORIES, COMPETITIVE_FAQ } from "@/lib/landing-categories";
 import { QUALITY_NAME, playlist, playlistQuality, techInfo, techsIn } from "@/lib/streams";
+import { LABS_FREE_RULE, labsForLlms } from "@/lib/exam-lab";
 
 /*
  * /llms.txt (llmstxt.org): a plain-Markdown map of the site for AI assistants and answer engines, read from the same
@@ -27,7 +28,7 @@ async function body() {
     "",
     `> ${siteDescription}`,
     "",
-    "MasterClass Buddy is an online learning platform covering Tech (for software engineers and college students), Board Exams (Class 10 and 12: UP Board, CBSE, ICSE / ISC), Competitive Exams (NDA, SSC, banks, railways, UPSC, state PSC and more), TET (CTET, UPTET and state Teacher Eligibility Tests) and IELTS preparation (Academic and General Training), in English and Hindi. For Tech it offers weekly technology blogs (Tech Buzz, five every Monday), interview questions with model answers, system design and AI agent workflow blueprints, technology handbooks, side-by-side comparisons and an API reference. The pages below are free to read; courses, certifications and practice tests live in the signed-in Learning Dashboard.",
+    "MasterClass Buddy is an online learning platform covering Tech (for software engineers and college students), Board Exams (Class 10 and 12: UP Board, CBSE, ICSE / ISC), Competitive Exams (NDA, SSC, banks, railways, UPSC, state PSC and more), TET (CTET, UPTET and state Teacher Eligibility Tests) and IELTS preparation (Academic and General Training), in English and Hindi. For Tech it offers weekly technology blogs (Tech Buzz, five every Monday), interview questions with model answers, system design and AI agent workflow blueprints, technology handbooks, side-by-side comparisons and an API reference. The pages below are free to read; courses, certifications and practice tests live in the signed-in Learning Dashboard. MCB Streams on the home page adds learning labs with sample papers, test series and questions with answers: technologies, IELTS, CA (Foundation, Intermediate and Final), B.Com and M.Com subjects chapter by chapter, NEET (formerly CPMT) and JEE test series, and government exams; the first sample paper of every exam is free.",
     "",
     "## Categories",
     ...CATEGORIES.map(category => link(category.title, category.id === "tech" ? "/" : `/#${category.anchor}`, `${category.audience}. ${category.summary}`)),
@@ -51,6 +52,11 @@ async function body() {
     "## MCB Streams: step-by-step video playlists in Full HD and 4K",
     link("All playlists", "/streams", "every step has study notes beside the video; the first step of every course is free"),
     ...techsIn(["tech", "ielts"]).map(id => link(techInfo(id).playlist, `/streams?playlist=${id}`, `${techInfo(id).tagline} ${playlist(id).steps.length} steps, up to ${QUALITY_NAME[playlistQuality(id)]}.`)),
+    "",
+    "## MCB Streams learning labs: practice papers, questions with answers and quizzes",
+    LABS_FREE_RULE,
+    "",
+    ...labsForLlms(link),
     "",
     "## Technology comparisons",
     ...COMPARISONS.map(item => link(item.question, `/compare/${item.id}`)),

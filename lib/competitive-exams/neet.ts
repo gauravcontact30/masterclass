@@ -1,4 +1,5 @@
 import { obj, pack, sub } from "./types";
+import { NEET_BIOLOGY } from "./neet-biology";
 
 /* NEET UG. The paper is objective; the subjective set is NCERT short-answer revision of the same high-yield topics. */
 export default pack("neet", [
@@ -17,6 +18,7 @@ export default pack("neet", [
   obj("Biology", 4, "NEET 2017, NEET 2021", "Which is the longest bone in the human body?", ["Humerus", "Tibia", "Femur", "Fibula"], 2, "The femur (thigh bone) is the longest and strongest bone."),
   obj("Biology", 4, "NEET 2018, NEET 2022", "Which enzyme unwinds the DNA double helix during replication?", ["DNA ligase", "Helicase", "DNA polymerase", "Primase"], 1, "Helicase breaks the hydrogen bonds between the strands at the replication fork."),
   obj("Chemistry", 4, "NEET 2019, NEET 2023", "Which is the most electronegative element?", ["Oxygen", "Chlorine", "Fluorine", "Nitrogen"], 2, "Fluorine has the value 4.0 on the Pauling scale."),
+  ...NEET_BIOLOGY,
 ], [
   sub("Biology", 5, "NEET 2016 to 2023, topic asked every year", "Describe the structure of the DNA double helix.", [
     "Two polynucleotide chains run antiparallel, one 5′→3′ and the other 3′→5′.",

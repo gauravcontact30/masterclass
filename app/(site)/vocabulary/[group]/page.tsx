@@ -2,6 +2,7 @@ import { PageAnswers } from "@/components/page-answers";
 import { vocabularyAnswers } from "@/lib/page-answers";
 import type { Metadata } from "next";
 import Link from "@/components/site-link";
+import { PagedItems } from "@/components/paged-items";
 import { notFound } from "next/navigation";
 import { slugify, vocabularyGroup, vocabularyGroups } from "@/lib/public-learning";
 import { learningMetadata, siteUrl } from "@/lib/seo";
@@ -48,14 +49,19 @@ async function Words({ params }: Props) {
     <LibraryIntro trail={[["Vocabulary", "/vocabulary"], [group.name, path]]} eyebrow="Word power" title={`${group.name} vocabulary`}
       lead={`Words for ${group.name.toLowerCase()}, each with its meaning, how to say it, a sentence that shows it in use, and what to say instead or the opposite.`}
       facts={[["Words", group.words.length]]} schema={terms} />
-    <div className={`${styles.section} ${styles.cards}`}>{group.words.map(word => <article key={word.word} id={slugify(word.word)}>
-      <h2 className={styles.wordTitle}>{word.word}</h2>
-      {word.pronunciation && <p className={styles.meta}>/{word.pronunciation}/</p>}
-      <p>{word.meaning}</p>
-      <p><em>“{word.sentence}”</em></p>
-      {word.synonyms.length > 0 && <p className={styles.meta}><strong>Synonyms:</strong> {word.synonyms.join(", ")}</p>}
-      {word.antonyms.length > 0 && <p className={styles.meta}><strong>Antonyms:</strong> {word.antonyms.join(", ")}</p>}
-    </article>)}</div>
+    {/* Paged and searchable (user request 2026-11-28); every word stays in the HTML and #word links open its page. */}
+    <div className={styles.section}>
+      <PagedItems label={`${group.name} words`} noun="words" pageSize={24} sizes={[24, 48, 96]} as="div" itemAs="article" className={styles.cards}
+        placeholder="Search a word, its meaning or a synonym"
+        items={group.words.map(word => ({ key: word.word, id: slugify(word.word), text: `${word.word} ${word.meaning} ${word.synonyms.join(" ")} ${word.antonyms.join(" ")}`, node: <>
+          <h2 className={styles.wordTitle}>{word.word}</h2>
+          {word.pronunciation && <p className={styles.meta}>/{word.pronunciation}/</p>}
+          <p>{word.meaning}</p>
+          <p><em>“{word.sentence}”</em></p>
+          {word.synonyms.length > 0 && <p className={styles.meta}><strong>Synonyms:</strong> {word.synonyms.join(", ")}</p>}
+          {word.antonyms.length > 0 && <p className={styles.meta}><strong>Antonyms:</strong> {word.antonyms.join(", ")}</p>}
+        </> }))} />
+    </div>
     <PageAnswers answers={vocabularyAnswers(group.name, group.words.length, group.words.map(word => word.word))} />
     <nav className={styles.next} aria-label="More vocabulary">
       {previous ? <Link href={`/vocabulary/${previous.slug}`}>← {previous.name}</Link> : <span />}

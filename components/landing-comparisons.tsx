@@ -27,6 +27,7 @@ import home from "./landing-home.module.css";
 import interview from "./landing-interview.module.css";
 import styles from "./landing-comparisons.module.css";
 import { ListenButton } from "./listen-button";
+import { PointList } from "@/components/point-list";
 
 type Text = (en: string, hindi: string) => string;
 /** Eight light tones the slides cycle through, shared with the interview carousel's stylesheet. */
@@ -83,7 +84,7 @@ export function LandingComparisons({ expanded = false, preview = false, locked =
     <div className={styles.pickerPager}><Pager page={pickerPage} pages={Math.ceil(items.length / 5)} total={items.length} size={5} onPage={next => goTo((next - 1) * 5)} /></div></>}
     {preview && fresh && <DailyCard kicker={text("Difference of the week", "इस हफ़्ते का अंतर")} title={fresh.title} image={fresh.image} icon={<GitCompareArrows size={44} strokeWidth={1.3} />} day={fresh.day}>
       <p>{fresh.answer}</p>
-      <ul>{fresh.points.map((point, k) => <li key={k}>{point}</li>)}</ul>
+      <PointList points={fresh.points} variant="checks" />
     </DailyCard>}
     <ul ref={track} className={interview.track} aria-roledescription="carousel" aria-label={text("Technology comparisons", "तकनीकी तुलनाएँ")} {...holdProps}>
       {shown.map((item, i) => <ComparisonSlide key={item.id} item={item} index={i} total={items.length} near={nearViewport && Math.abs(i - page) <= 1} text={text} official={official} preview={preview} />)}

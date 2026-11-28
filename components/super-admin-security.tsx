@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { AlertTriangle, Ban, Bot, Brush, CheckCircle2, Clock, Database, Download, EyeOff, FileCheck2, Fingerprint, Gauge, Globe2, History, KeyRound, Lock, PlugZap, RefreshCw, Scale, ServerCrash, ShieldAlert, ShieldCheck, Siren, Sparkles, Target, UserCog, UserX, Webhook, XCircle } from "lucide-react";
 import { AdminError } from "./super-admin-feedback";
+import { Pager, paged } from "./pager";
 import { TraceTable } from "./super-admin-trace-table";
 import styles from "./super-admin-security.module.css";
 
@@ -193,15 +194,25 @@ function SecurityLogs({ logs }: { logs: Logs }) {
     { tone: "slate", icon: Scale, title: "Oversized requests", purpose: "Bodies larger than a route allows, often a denial-of-service or upload-abuse attempt.", log: logs.oversized, empty: "No oversized requests." },
   ];
   return <section aria-labelledby="sec-logs" className={styles.block}>
-    <div className={styles.blockHead}><h3 id="sec-logs"><History size={16} aria-hidden="true" />Security logs</h3><p>The latest 25 entries of each log; counts cover the whole window.</p></div>
-    <div className={styles.grid}>{sections.map(({ tone, icon: Icon, title, purpose, log, empty }) => <section key={title} className={styles.card} data-tone={tone} aria-label={title}>
-      <h3><Icon size={16} aria-hidden="true" />{title}<span className={styles.count}>{log.count.toLocaleString("en-IN")}</span></h3>
-      <p className={styles.purpose}><b>Purpose:</b> {purpose}</p>
-      {log.rows.length ? <ol className={styles.logList}>{log.rows.map((r, i) => <li key={`${r.at}-${i}`}>
-        <div><code>{r.action}</code>{r.status != null && <span className={styles.status}>{r.status}</span>}<time dateTime={r.at}>{when(r.at)}</time></div>
-        <small>{[r.target && `Target: ${r.target}`, r.actor && `By: ${r.actor}`, r.detail].filter(Boolean).join(" · ") || "No further detail recorded"}</small>
-      </li>)}</ol> : <p className={styles.empty}><CheckCircle2 size={15} aria-hidden="true" />{empty}</p>}
-    </section>)}</div>
+    <div className={styles.blockHead}><h3 id="sec-logs"><History size={16} aria-hidden="true" />Security logs</h3><p>The latest 100 entries of each log, five per page; counts cover the whole window.</p></div>
+    <div className={styles.grid}>{sections.map(section => <LogCard key={section.title} {...section} />)}</div>
+  </section>;
+}
+
+const LOG_PAGE = 5;
+/** One security log, five entries per page (user request 2026-11-28). */
+function LogCard({ tone, icon: Icon, title, purpose, log, empty }: { tone: string; icon: typeof ShieldCheck; title: string; purpose: string; log: { count: number; rows: LogEntry[] }; empty: string }) {
+  const [page, setPage] = useState(0);
+  const view = paged(log.rows, page, LOG_PAGE);
+  return <section className={styles.card} data-tone={tone} aria-label={title}>
+    <h3><Icon size={16} aria-hidden="true" />{title}<span className={styles.count}>{log.count.toLocaleString("en-IN")}</span></h3>
+    <p className={styles.purpose}><b>Purpose:</b> {purpose}</p>
+    {log.rows.length ? <><ol className={styles.logList}>{view.rows.map((r, i) => <li key={`${r.at}-${view.from + i}`}>
+      <div><code>{r.action}</code>{r.status != null && <span className={styles.status}>{r.status}</span>}<time dateTime={r.at}>{when(r.at)}</time></div>
+      <small>{[r.target && `Target: ${r.target}`, r.actor && `By: ${r.actor}`, r.detail].filter(Boolean).join(" · ") || "No further detail recorded"}</small>
+    </li>)}</ol>
+    <Pager page={view.page} pages={view.pages} onPage={setPage} label={`${title} pages`} total={log.rows.length} size={LOG_PAGE} noun={log.count > log.rows.length ? `latest entries (${log.count.toLocaleString("en-IN")} in all)` : "entries"} />
+    </> : <p className={styles.empty}><CheckCircle2 size={15} aria-hidden="true" />{empty}</p>}
   </section>;
 }
 

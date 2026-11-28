@@ -13,6 +13,7 @@ import { familyOfTrack, TRACK_FAMILIES } from "@/lib/pro-learn/families";
 import { topicTint } from "@/lib/deep-courses/progress";
 import type { CourseTopic, DeepCourse, LabExample, TopicEssentials, TopicLab } from "@/lib/deep-courses/types";
 import styles from "./deep-course.module.css";
+import { PointList } from "@/components/point-list";
 
 function modulesOf(course: DeepCourse) {
   const names = [...new Set(course.topics.map(topic => topic.module))];
@@ -173,7 +174,7 @@ function WhatYouWillLearn({ topic }: { topic: CourseTopic }) {
         <span aria-hidden="true">{"★".repeat(Math.round(score))}{"☆".repeat(5 - Math.round(score))}</span> {score.toFixed(1)}/5 editor review
       </span> : null}
     </div>
-    <ol className={styles.learnList}>{points.map(point => <li key={point}>{point}</li>)}</ol>
+    <PointList points={points} label="What you will learn" />
     {sources.length ? <div className={styles.learnSources}>
       <span>Researched from the official documentation</span>
       <ul>{sources.map(source => <li key={`${source.site}${source.title}`}>{source.title} <small>({source.site})</small></li>)}</ul>

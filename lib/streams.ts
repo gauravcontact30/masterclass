@@ -558,7 +558,19 @@ export const isTech = (value: unknown): value is StreamTech => typeof value === 
 /** When the playlists' content last changed (steps, chapters or playlists added): /streams' lastmod in the sitemap. Bump it with each content release. */
 export const STREAMS_UPDATED = "2026-11-28";
 export const FREE_STEPS = 1;
-export const isFree = (step: StreamStep) => step.step <= FREE_STEPS;
+/**
+ * Chemistry playlists that teach organic and inorganic chemistry together. The Board Exam Lab on the landing page
+ * (components/landing-board-lab.tsx) shows them as two subjects, Organic and Inorganic Chemistry, split by step title.
+ */
+export const MIXED_CHEMISTRY: readonly StreamTech[] = ["board10-chemistry", "board12-chemistry", "icse10-chemistry", "isc12-chemistry"];
+const ORGANIC_STEP = /carbon|alcohol|phenol|ether|aldehyde|ketone|carboxylic|amine|biomolecule|haloalkane|haloarene|hydrocarbon|organic|polymer|isomer|iupac/i;
+/** Whether a topic of a mixed chemistry playlist is organic, from its own title or its chapter's. */
+export const isOrganicTopic = (title: string, chapterTitle: string) => ORGANIC_STEP.test(title) || /^organic/i.test(chapterTitle);
+/** Which half of a mixed chemistry playlist a step belongs to. */
+export const chemistrySide = (step: StreamStep): "organic" | "inorganic" => isOrganicTopic(step.title, step.chapter.title) ? "organic" : "inorganic";
+/** The first organic step of each mixed chemistry playlist: free too, so Organic Chemistry also opens with a free video. */
+const FREE_EXTRA = new Set<string>(MIXED_CHEMISTRY.flatMap(tech => { const first = playlist(tech).steps.find(s => chemistrySide(s) === "organic"); return first ? [first.id] : []; }));
+export const isFree = (step: StreamStep) => step.step <= FREE_STEPS || FREE_EXTRA.has(step.id);
 /** The landing page shows three playlists, each with its first steps as a preview; everything else is on /streams.
  *  With exam content: a Board subject, a government exam and Next.js; without it: Next.js, React and IELTS. */
 export const LANDING_TECHS: StreamTech[] = ["nextjs", "react", "ielts"];

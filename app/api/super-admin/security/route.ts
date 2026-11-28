@@ -78,7 +78,8 @@ export async function GET(request: Request) {
 }
 
 /** Most recent entries per log, newest first. */
-const LOG_ROWS = 25;
+// The console pages each log five at a time (components/super-admin-security.tsx), so it gets the latest 100.
+const LOG_ROWS = 100;
 type LogEntry = { at: string; actor: string | null; action: string; target: string | null; status: number | null; detail: string | null };
 const brief = (details: Record<string, unknown> | null | undefined, keys: string[]) =>
   keys.map(key => details?.[key] == null ? null : `${key.replace(/_/g, " ")}: ${String(details[key]).slice(0, 60)}`).filter(Boolean).join(" · ") || null;

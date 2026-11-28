@@ -12,6 +12,7 @@ import { clockTime, courseTime, findStep, isTech, playlist, quality, STREAM_GROU
 import styles from "./streams-hub.module.css";
 import search from "./streams-explorer.module.css";
 import player from "./streams.module.css";
+import { PointList } from "@/components/point-list";
 
 /*
  * MCB Streams (/streams, user request 2026-11-26): every Master Class Buddy playlist on one public page, category by
@@ -174,7 +175,7 @@ function PlaylistView({ tech, stepId, playing, done, onBack, onPick, onPlay, onT
           <p className={styles.viewMeta}><span>Step {step.step} / {p.steps.length}</span><span>Chapter {step.chapterNo}: {step.chapter.title}</span><span>{step.level}</span><span>{clockTime(step.seconds)}</span><QualityBadge value={quality(step.id)} /></p>
           <h2>{step.title}</h2>
           <h3><BookOpenText size={14} aria-hidden="true" />Study notes</h3>
-          <ul>{step.points.map(point => <li key={point}>{point}</li>)}</ul>
+          <PointList points={step.points} label="Study notes" />
           {step.chapter.note && <p className={styles.note}>{step.chapter.note}</p>}
         </div>
       </div>

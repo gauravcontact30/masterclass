@@ -20,7 +20,7 @@ export const COMPETITIVE_YEARS: number[] = Array.from({ length: 12 }, (_, i) => 
 /** Minutes per question in each exam's main objective paper, from its pattern (lib/competitive-exams/exams.ts). */
 const PACE: Record<ExamId, number> = {
   nda: 1.1, defence: 1.2, banks: 0.6, railways: 0.9, tet: 1, isro: 1.1, upsc: 1.2, ssc: 0.6, "state-psc": 0.8, jee: 2.4, neet: 1, gate: 2.8,
-  cat: 1.8, clat: 1, cuet: 1, "ugc-net": 1.2, police: 1, cbi: 0.6, "income-tax": 0.6, ib: 0.6, insurance: 0.6, epfo: 0.6, "coast-guard": 0.75,
+  cat: 1.8, clat: 1, cuet: 1, "ugc-net": 1.2, police: 1, cbi: 0.6, "income-tax": 0.6, ib: 0.6, insurance: 0.6, epfo: 0.6, "coast-guard": 0.75, mca: 1,
 };
 const LETTERS = "ABCDEFGHIJKLMNOP";
 const OPTION = ["a", "b", "c", "d", "e"];

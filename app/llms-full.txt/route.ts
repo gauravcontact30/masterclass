@@ -4,6 +4,7 @@ import { COMPARISONS } from "@/lib/comparisons";
 import { TECH_BUZZ_TAG, listPublishedTechBuzzArticles } from "@/lib/server/tech-buzz-storage";
 import { interviewBanks, interviewTechs } from "@/lib/public-learning";
 import { QUALITY_NAME, playlist, playlistQuality, techInfo, techsIn } from "@/lib/streams";
+import { LABS_FREE_RULE, labsForLlms } from "@/lib/exam-lab";
 
 /*
  * /llms-full.txt: the companion to /llms.txt with the content itself, so an answer engine can quote and cite
@@ -53,6 +54,12 @@ async function body() {
     ...techsIn(["tech", "ielts"]).flatMap(id => { const info = techInfo(id), list = playlist(id); return [
       `### ${info.playlist}`, `Source: ${url(`/streams?playlist=${id}`)}`, "", `${info.tagline} ${list.steps.length} steps in ${list.chapters.length} chapters, up to ${QUALITY_NAME[playlistQuality(id)]}.`, "",
       ...list.chapters.map(chapter => `- ${chapter.title} (${chapter.level}): ${chapter.summary}`), ""]; }),
+    "## MCB Streams learning labs",
+    `Source: ${url("/")}`, "",
+    "Practice sections inside MCB Streams on the home page. Each lab has video lessons where an MCB course exists, the course syllabus, sample and practice papers, subjective and objective questions with answers, quizzes, the most asked questions, quick Q&A and the exam pattern.", "",
+    LABS_FREE_RULE, "",
+    ...labsForLlms((title, path, note) => `- ${title} (${url(path)})${note ? `: ${note}` : ""}`),
+    "",
     "## Technology comparisons",
     "",
     ...COMPARISONS.flatMap(item => [`### ${item.question}`, `Source: ${url(`/compare/${item.id}`)}`, "", oneLine(item.summary), ""]),

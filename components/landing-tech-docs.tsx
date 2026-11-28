@@ -19,6 +19,7 @@ import frame from "./landing-section.module.css";
 import styles from "./landing-tech-docs.module.css";
 import { ListenButton } from "./listen-button";
 import TechProjectPanel from "./tech-project-panel";
+import { PointList } from "@/components/point-list";
 
 /** Autoplay: one platform every two minutes. */
 const SLIDE_MS = 120_000;
@@ -248,7 +249,7 @@ export function LandingTechDocs({ official, preview = false, locked = false, con
               <span className={styles.level} data-level={c.level}><LevelIcon size={12} aria-hidden="true" />{MATERIAL_LEVELS.find(l => l.id === c.level)?.label}</span>
             </AccordionSummary>
             <div className={styles.conceptBody}>
-              <ul>{c.points.map(point => <li key={point}>{point}</li>)}</ul>
+              <PointList points={c.points} variant="checks" accent="var(--ink)" />
               {c.complexity && <p className={styles.complexity}><b>{text("Complexity", "जटिलता")}</b>{c.complexity}</p>}
               {c.code && <figure className={styles.code}>
                 <figcaption><Code2 size={14} aria-hidden="true" /><span>{c.code.lang}</span></figcaption>

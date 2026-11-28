@@ -5,6 +5,7 @@ import { gkFor } from "./gk";
 import { OBJECTIVE_MINIMUM, PRACTICE_PER_EXAM, practiceFor } from "./practice";
 import type { QuickItem } from "../quick-qa";
 import { buildSubjective } from "./subjective";
+import { ncertPractice } from "./ncert-practice";
 
 /*
  * The exam families shown as tabs on the Competitive Exams page, four to a page, in this order.
@@ -12,7 +13,7 @@ import { buildSubjective } from "./subjective";
  * them against the current official notification.
  */
 export type ExamId = "nda" | "defence" | "banks" | "railways" | "tet" | "isro" | "upsc" | "ssc" | "state-psc" | "jee" | "neet" | "gate" | "cat" | "clat" | "cuet" | "ugc-net" | "police"
-  | "cbi" | "income-tax" | "ib" | "insurance" | "epfo" | "coast-guard";
+  | "cbi" | "income-tax" | "ib" | "insurance" | "epfo" | "coast-guard" | "mca";
 export type Exam = { id: ExamId; code: string; name: string; covers: string; pattern: string; written: string };
 
 export const ALL_EXAMS: Exam[] = [
@@ -38,6 +39,7 @@ export const ALL_EXAMS: Exam[] = [
   { id: "insurance", code: "LIC", name: "LIC & Insurance", covers: "LIC AAO and ADO, NIACL AO, NICL AO, LIC Assistant", pattern: "LIC AAO Prelims: 100 questions, 70 marks, 60 minutes across Reasoning, Quantitative Aptitude and English, with sectional timing. Mains adds Insurance and Financial Market Awareness, General Knowledge and a descriptive English paper, then an interview.", written: "Descriptive English (letter, essay) and insurance interview questions" },
   { id: "epfo", code: "EPFO", name: "EPFO", covers: "EPFO Social Security Assistant, UPSC EPFO Enforcement Officer and APFC", pattern: "EPFO SSA Prelims: 100 questions, 100 marks, 60 minutes across English, General Intelligence, General Awareness and Quantitative Aptitude. The UPSC EPFO EO/AO test adds Indian polity, economy, social security and labour laws.", written: "Labour laws and social security short answers" },
   { id: "coast-guard", code: "ICG", name: "Coast Guard", covers: "Indian Coast Guard Navik (GD and DB), Yantrik, Assistant Commandant", pattern: "Navik (GD) Section I: 60 questions in 45 minutes across Mathematics, Science, English, Reasoning and General Knowledge; Section II adds Class 12 Mathematics and Physics. Then an assessment and adaptability test, physical fitness and medical tests.", written: "Interview and service knowledge questions" },
+  { id: "mca", code: "MCA", name: "BCA & MCA Entrance", covers: "NIMCET, CUET PG MCA, state MCA tests and BCA entrance (CUET UG)", pattern: "NIMCET: 120 objective questions in 2 hours: Mathematics (50 questions, 12 marks each), Analytical Ability and Logical Reasoning (40, 6 marks each), Computer Awareness (20, 6 marks each) and General English (10, 4 marks each), 1,000 marks, with 25% negative marking.", written: "Computer fundamentals and programming short answers" },
   { id: "police", code: "POL", name: "Police & Paramilitary", covers: "CAPF, State Police SI and Constable, SSC CPO", pattern: "Written test in General Knowledge, Reasoning, Numerical Ability and a language, followed by physical standards and efficiency tests.", written: "CAPF Paper 2 essay and interview" },
 ];
 /** The government exams shown as tabs, in the priority order of GOVERNMENT_EXAM_IDS (top-ranked first). */
@@ -51,15 +53,17 @@ const LOADERS: Record<ExamId, () => Promise<{ default: Pack }>> = {
   jee: () => import("./jee"), neet: () => import("./neet"), gate: () => import("./gate"), cat: () => import("./cat"),
   clat: () => import("./clat"), cuet: () => import("./cuet"), "ugc-net": () => import("./ugc-net"), police: () => import("./police"),
   cbi: () => import("./cbi"), "income-tax": () => import("./income-tax"), ib: () => import("./ib"), insurance: () => import("./insurance"), epfo: () => import("./epfo"), "coast-guard": () => import("./coast-guard"),
+  mca: () => import("./mca"),
 };
 /**
  * An exam's questions: the hand-authored pack, then the shared static-GK bank, then computed aptitude and reasoning
  * practice (correct by construction) until the exam holds at least OBJECTIVE_MINIMUM objective questions.
  */
-export const loadExam = (id: ExamId): Promise<Pack> => Promise.all([LOADERS[id](), loadQuick(id)]).then(([{ default: pack }, quickItems]) => {
-  // A GK row that repeats a hand-authored question is dropped, so each question appears once.
+export const loadExam = (id: ExamId): Promise<Pack> => Promise.all([LOADERS[id](), loadQuick(id), ncertPractice(id)]).then(([{ default: pack }, quickItems, ncert]) => {
+  // A GK row that repeats a hand-authored question is dropped, so each question appears once. NEET and JEE add NCERT
+  // Class 12 practice in Physics, Chemistry and Mathematics (./ncert-practice.ts) after their own questions.
   const seen = new Set<string>(); const extra = extraFor(id);
-  const authored = [...pack.objective, ...extra.objective, ...gkFor(id)].filter(item => !seen.has(item.q) && Boolean(seen.add(item.q)));
+  const authored = [...pack.objective, ...extra.objective, ...gkFor(id), ...ncert].filter(item => !seen.has(item.q) && Boolean(seen.add(item.q)));
   const objective = [...authored, ...practiceFor(id, Math.max(PRACTICE_PER_EXAM, OBJECTIVE_MINIMUM - authored.length))];
   return { objective, subjective: buildSubjective(ALL_EXAMS.find(exam => exam.id === id)?.name ?? id, [...pack.subjective, ...extra.subjective], quickItems, objective) };
 });
@@ -86,5 +90,6 @@ const QUICK: Record<ExamId, () => Promise<{ default: QuickItem[] }>> = {
   // CBI Sub-Inspector and Income Tax Inspector posts are filled through SSC CGL, so they share its quick answers.
   cbi: () => import("./quick/ssc"), "income-tax": () => import("./quick/ssc"), ib: () => import("./quick/ssc"),
   insurance: () => import("./quick/banks"), epfo: () => import("./quick/ssc"), "coast-guard": () => import("./quick/defence"),
+  mca: () => import("./quick/mca"),
 };
 export const loadQuick = (id: ExamId): Promise<QuickItem[]> => QUICK[id]().then(module => module.default);

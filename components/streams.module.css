@@ -39,13 +39,9 @@
 .lessonSummary svg { flex: none; margin-top: 3px; color: var(--s-clay); }
 .learnBlock { display: grid; gap: 10px; padding: 14px; border-radius: 12px; background: var(--s-soft); }
 .learnHead { display: inline-flex; align-items: center; gap: 6px; margin: 0; font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--s-clay-deep); }
-.learnList { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; counter-reset: none; }
-.learnList li { display: flex; gap: 12px; align-items: flex-start; padding: 10px 12px; border: 1px solid var(--s-line); border-radius: 10px; background: #fff; font-size: 14.5px; line-height: 1.55; color: var(--s-read); }
-.learnNo { flex: none; display: grid; place-items: center; min-width: 30px; height: 24px; border-radius: 7px; background: var(--accent, var(--s-clay)); color: #fff; font-size: 12px; font-weight: 800; font-variant-numeric: tabular-nums; }
 .upNext { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0; padding-top: 10px; border-top: 1px dashed var(--s-line); font-size: 13.5px; color: var(--s-muted); }
 .upNext svg { color: var(--s-clay); }
 .upNext b { color: var(--s-ink); font-weight: 600; }
-.points { margin: 0; padding-left: 20px; display: grid; gap: 4px; font-size: 14.5px; line-height: 1.55; color: var(--s-read); }
 .note { margin: 0; padding: 8px 12px; border-left: 3px solid #b7791f; border-radius: 0 8px 8px 0; background: #fdf6e7; font-size: 13px; line-height: 1.5; color: #6b4e16; }
 .warn { display: flex; gap: 8px; align-items: flex-start; margin: 0; padding: 10px 12px; border: 1px solid #f0c9a6; border-radius: 10px; background: #fff4ea; font-size: 13px; line-height: 1.5; color: #7a3d14; }
 .warn svg { flex: none; margin-top: 2px; color: #c2551c; }

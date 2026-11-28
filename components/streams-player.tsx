@@ -5,7 +5,7 @@ import { CheckCircle2, CirclePlay, Crown, Loader2, Lock, LogIn, RotateCcw } from
 import { McbPoster } from "./streams-poster";
 import { McbCover } from "./streams-cover";
 import { canWatch, forgetStreamAccess, useStreamAccess } from "./streams-access";
-import { clockTime, findStep, type StreamStep, type StreamTech } from "@/lib/streams";
+import { clockTime, findStep, isFree, type StreamStep, type StreamTech } from "@/lib/streams";
 import { signInFor } from "@/lib/safe-redirect";
 import styles from "./streams.module.css";
 
@@ -98,7 +98,7 @@ export function StepList({ steps, active, done, onPick, locked, chapters = false
             <span className={styles.thumb}><McbCover tech={step.tech} step={step} size="sm" locked={isLocked} stepWord={stepWord} /></span>
             <span className={styles.lessonText}>
               <span className={styles.lessonNo}>{done[step.id] ? <CheckCircle2 size={14} aria-label="Watched" /> : isLocked ? <Lock size={12} aria-label="Members only" /> : step.step}</span>
-              <span><b>{step.title}</b><small>{clockTime(step.seconds)} · {isLocked ? "Members" : step.step === 1 ? "Free" : step.level}</small></span>
+              <span><b>{step.title}</b><small>{clockTime(step.seconds)} · {isLocked ? "Members" : isFree(step) ? "Free" : step.level}</small></span>
             </span>
           </button>
         </li>

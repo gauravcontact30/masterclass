@@ -79,7 +79,8 @@ test("server prices render immediately without an extra request", () => {
   expect(screen.getByText(/499/, {selector:"p.price b"})).toBeInTheDocument();
   expect(screen.getByText("Checkout is not enabled yet.")).toBeInTheDocument();
   // The "Fresh in tech" carousel loads its stories after the page; nothing else should be requested.
-  expect((fetch as jest.Mock).mock.calls.filter(([url]) => url !== "/api/landing/news")).toEqual([]);
+  // The Exam Labs load their summary once scrolled near; jsdom has no IntersectionObserver, so they load at once here.
+  expect((fetch as jest.Mock).mock.calls.filter(([url]) => url !== "/api/landing/news" && !String(url).startsWith("/api/streams/exam-lab?"))).toEqual([]);
 });
 
 test("failed pricing is disclosed while learning navigation remains available", async () => {

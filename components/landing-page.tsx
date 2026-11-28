@@ -56,7 +56,7 @@ const LandingCompetitiveExams = dynamic(() => import("./landing-exams").then(m =
 const LandingBoardHighlights = dynamic(() => import("./landing-categories").then(m => m.LandingBoardHighlights));
 const LandingCompetitiveHighlights = dynamic(() => import("./landing-categories").then(m => m.LandingCompetitiveHighlights));
 const CompetitiveFaq = dynamic(() => import("./landing-categories").then(m => m.CompetitiveFaq));
-// The three showcases right under the slider (user request 2026-11-24): Tech for everyone, the two exam ones in India.
+// The three showcases (user request 2026-11-24): each opens its own category since 2026-11-28; Tech for everyone, the two exam ones in India.
 // Streams (2026-11-26): video courses below the fold; nothing from YouTube loads until a visitor presses play.
 const LandingStreams = dynamic(() => import("./landing-streams").then(m => m.LandingStreams));
 const LandingTechShowcase = dynamic(() => import("./landing-showcase").then(m => m.LandingTechShowcase));
@@ -106,42 +106,46 @@ export function LandingPage({ features, answers, certifications, techBuzz, workf
   // Competitive Exams. A navigator lists the three; a band opens each, followed by that category's sections in their
   // existing order. The exam categories (navigator, bands, sections) render only for visitors in India; everyone else sees Tech.
   const beforePlans = useMemo(() => <>
-    {/* MCB Streams first, straight under the slider (user request 2026-11-26): three sample playlists here, the whole
-        catalogue on /streams and every step in /learning/streams. */}
+    {/* Order (user request 2026-11-28): learning first, then what keeps it fresh, then the proof and the ask.
+        1. MCB Streams straight under the slider (user request 2026-11-26): video courses, the Board Exam Lab and the
+           Exam Labs, so the first thing below the photographs is something to watch and practise.
+        2. Each category opens with its hands-on learning: Tech starts with the route planner (pick a goal, get a plan),
+           then its practice showcase, interview prep, workflow blueprints and comparisons; then the daily habits
+           (AI pulse, word of the day), the library, certification paths and API docs; then the reading that brings
+           people back (Tech Buzz, Coffee & Code, news). Board and Competitive Exams (India only) each open with their
+           showcase of sample papers and Q&A, then their sections, highlights and FAQ.
+        3. What the dashboard adds (AI Search, featured lessons, notes), then reviews, straight before membership.
+        Nothing is removed; sections only moved. The learning slots keep their places between the groups. */}
     <Part><LandingStreams /></Part>
-    {/* Three showcases under the slider (user request 2026-11-24): autoplay carousel beside sample papers and Q&A. */}
-    <Part><LandingTechShowcase /></Part>
-    {india && <><Part><LandingBoardShowcase /></Part><Part><LandingGovtShowcase /></Part></>}
     <CategoryBand id="tech" india={india} />
-    {/* Tech sections ordered by how long they hold visitors (user request 2026-11-28): the deep, interactive ones first
-        (interview prep, the daily AI pulse, workflow blueprints, comparisons), then the stories and docs that bring
-        people back, then the shorter reads (path finder, vocabulary, library, blog), and the quick-scan sections last
-        (news, certifications, features). Nothing removed or changed, only moved. */}
+    <Part><LandingPathFinder day={today} fresh={fresh?.goals} /></Part>
+    <Part><LandingTechShowcase /></Part>
     <Part><LandingInterview preview day={today} fresh={fresh?.interview} /></Part>
-    {daily && <Part><LandingAiPulse cards={daily.pulse} total={daily.totals?.pulse} day={daily.day} locked={daily.locked?.pulse} preview /></Part>}
     <Part><LandingWorkflows {...(workflows ?? {})} preview /></Part>
     <Part><LandingComparisons preview official={techDocs} day={today} fresh={fresh?.difference} /></Part>
     <LearningSlot surface="landing" page="home" section="after-slider" className={styles.learningSlot} />
-    <Part>{techBuzz}</Part>
-    {pro && <LandingApiDocs data={pro.api} />}
-    <Part><LandingPathFinder day={today} fresh={fresh?.goals} /></Part>
+    {daily && <Part><LandingAiPulse cards={daily.pulse} total={daily.totals?.pulse} day={daily.day} locked={daily.locked?.pulse} preview /></Part>}
     {daily && <LandingVocabulary words={daily.words} total={daily.totals?.words} day={daily.day} locked={daily.locked?.word} preview />}
     {library && <Part><SubjectRibbon entries={library.entries} /></Part>}
-    {coffee && <LandingCoffee posts={coffee} />}
-    <LearningSlot surface="landing" page="home" section="middle" className={styles.learningSlot} />
-    <Part><LandingNews /></Part>
     <Part>{certifications}</Part>
-    <Part>{features}</Part>
+    {pro && <LandingApiDocs data={pro.api} />}
+    <LearningSlot surface="landing" page="home" section="middle" className={styles.learningSlot} />
+    <Part>{techBuzz}</Part>
+    {coffee && <LandingCoffee posts={coffee} />}
+    <Part><LandingNews /></Part>
     {/* Board and Competitive Exams are for visitors in India only (server geo decision via /api/geo). */}
     {india && <>
     <CategoryBand id="board" india={india} />
+    <Part><LandingBoardShowcase /></Part>
     <Part><ExamLocaleProvider><LandingBoardExams /></ExamLocaleProvider></Part>
     <Part><LandingBoardHighlights /></Part>
     <CategoryBand id="competitive" india={india} />
+    <Part><LandingGovtShowcase /></Part>
     <Part><ExamLocaleProvider><LandingCompetitiveExams /></ExamLocaleProvider></Part>
     <Part><LandingCompetitiveHighlights /></Part>
     <Part><CompetitiveFaq /></Part>
     </>}
+    <Part>{features}</Part>
     <StudentReviews />
     <LearningSlot surface="landing" page="home" section="before-plans" className={styles.learningSlot} />
   </>, [india, today, fresh, library, daily, workflows, certifications, techBuzz, coffee, features, techDocs, pro]);
@@ -150,9 +154,7 @@ export function LandingPage({ features, answers, certifications, techBuzz, workf
     <WelcomeModal />
     <main id="main-content" tabIndex={-1}>
     <RouteH1 className={home.srOnly}>{t("siteHeadline") || "MasterClass Buddy: read, code and learn Agentic AI, LangChain, LangGraph, n8n and Next.js with courses, Tech Buzz, system design and interview questions"}</RouteH1>
-    {/* Order (2026-10-20): the promise (slider, what you get), something to try at once (Study Buddy), the highest-intent
-        sections (interview prep, the daily pulse, blueprints, certification paths), a section each for AI Search, featured lessons and notes, proof of depth (library, comparisons,
-        docs), then social proof straight before the ask (reviews, membership). */}
+    {/* The order of the sections is explained in beforePlans above. */}
     {hero}
     {beforePlans}
     <Part><MembershipSection prices={prices} priceState={priceState} onCurrency={reprice} /></Part>

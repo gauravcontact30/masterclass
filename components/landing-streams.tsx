@@ -1,5 +1,6 @@
 "use client";
 import { useState, type CSSProperties } from "react";
+import dynamic from "next/dynamic";
 import Link from "@/components/site-link";
 import { ArrowRight, BookmarkCheck, CirclePlay, Crown, Gift, GraduationCap, Library, ListChecks, Lock, MonitorPlay, NotebookPen, SkipForward, TriangleAlert } from "lucide-react";
 import { useLanguage } from "./language-provider";
@@ -8,8 +9,15 @@ import { StepList, StreamPlayer, useStreamProgress } from "./streams-player";
 import { QualityBadge } from "./streams-explorer";
 import { StreamsShelf } from "./streams-shelf";
 import { StreamsRails } from "./streams-rails";
+import { ExamLabsNav } from "./landing-exam-labs-nav";
 import { activeGroups, clockTime, courseTime, findStep, isSample, landingTechs, playlist, quality, SAMPLE_STEPS, streamsHref, streamTotals, techInfo, techsIn, type StreamGroup, type StreamStep, type StreamTech } from "@/lib/streams";
 import styles from "./streams.module.css";
+import { PointList } from "@/components/point-list";
+
+// Its own chunk: only visitors with exam access load it.
+const LandingBoardLab = dynamic(() => import("./landing-board-lab").then(m => m.LandingBoardLab), { loading: () => <div style={{ minHeight: 640 }} aria-busy="true" /> });
+// Exam Labs (user request 2026-11-28): Technologies to BCA & MCA, built like the Board Exam Lab, in their own chunk.
+const LandingExamLabs = dynamic(() => import("./landing-exam-lab").then(m => m.LandingExamLabs), { loading: () => <div style={{ minHeight: 640 }} aria-busy="true" /> });
 
 /**
  * MCB Streams on the landing page (2026-11-26), right under the slider. A course library (search, category chips, pages)
@@ -63,6 +71,12 @@ export function LandingStreams() {
       </div>
     </div>
 
+    {/* Board Exam Lab (user request 2026-11-28): UP Board (Hindi medium), CBSE and ICSE videos, 20 years of sample
+        papers and questions with answers, its own section straight under the MCB Streams header. Exam access only. */}
+    {india && <LandingBoardLab tr={tr} hi={hi} />}
+    {/* Links to the Exam Labs at the end of MCB Streams; exam labs only with exam access, Technologies and IELTS for everyone. */}
+    <ExamLabsNav tr={tr} india={india} />
+
     <StreamsShelf techs={techs} groups={groups} group={activeGroup} onGroup={g => { setGroup(g); setCoursePage(0); }} onOpen={open} tr={tr} done={progress.done} />
 
     <div id="streams-stage" className={styles.stage} style={{ "--accent": list.info.color } as CSSProperties}>
@@ -84,7 +98,7 @@ export function LandingStreams() {
         <p className={styles.lessonSummary}><GraduationCap size={16} aria-hidden="true" />{step.chapter.summary}</p>
         <div className={styles.learnBlock}>
           <p className={styles.learnHead}><ListChecks size={15} aria-hidden="true" />{tr("What you'll learn in this step", "इस चरण में आप क्या सीखेंगे")}</p>
-          <ol className={styles.learnList}>{step.points.map((point, n) => <li key={point}><span className={styles.learnNo} aria-hidden="true">{String(n + 1).padStart(2, "0")}</span><span>{point}</span></li>)}</ol>
+          <PointList points={step.points} label={tr("What you'll learn in this step", "इस चरण में आप क्या सीखेंगे")} />
         </div>
         {list.info.status && <p className={styles.warn}><TriangleAlert size={15} aria-hidden="true" />{list.info.status}</p>}
         {step.chapter.note && <p className={styles.note}>{step.chapter.note}</p>}
@@ -106,5 +120,7 @@ export function LandingStreams() {
 
     <div id="streams-courses" className={styles.railsAnchor} />
     <StreamsRails techs={ordered} page={coursePage} onPage={p => { setCoursePage(p); scrollTo("streams-courses"); }} perPage={COURSES_PER_PAGE} onPick={pick} active={step.id} done={progress.done} tr={tr} />
+
+    <LandingExamLabs tr={tr} india={india} />
   </section>;
 }

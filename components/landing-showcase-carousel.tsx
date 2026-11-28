@@ -5,6 +5,7 @@ import { CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, Pause, Play } fro
 import type { ShowcaseSlide } from "@/lib/landing-showcase/types";
 import { useVisiblePlayback } from "./use-visible-playback";
 import styles from "./landing-showcase.module.css";
+import { PointList } from "@/components/point-list";
 
 /** Time each showcase slide stays on screen. */
 export const SHOWCASE_MS = 5000;
@@ -133,7 +134,7 @@ export function ShowcaseAccordion({ items, onOpen, answerLabel = "Model answer" 
       <div id={panel} className={styles.accPanel} role="region" aria-label={`${answerLabel}: ${item.q}`} hidden={!expanded}>
         <div className={styles.accBody}>
           <p className={styles.accLabel}><CheckCircle2 size={14} aria-hidden="true" />{item.label ?? answerLabel}</p>
-          <ol className={styles.accPoints}>{item.points.map(point => <li key={point}>{point}</li>)}</ol>
+          <PointList points={item.points} accent="var(--sc-accent)" />
         </div>
       </div>
     </li>; })}

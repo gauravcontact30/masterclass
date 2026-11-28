@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
-import { Activity, AlertTriangle, CalendarDays, BookOpen, BookOpenText, Bot, CheckCircle2, Clock, Cpu, Database, EyeOff, Flame, Gauge, Globe2, Languages, Laptop, Link2, LogIn, LogOut, MapPin, Monitor, MousePointerClick, Network, Pause, Play, Radio, RefreshCw, Route, Server, Smartphone, Sparkles, Tablet, Target, Timer, UserRound, Users, Zap, type LucideIcon } from "lucide-react";
+import { Activity, AlertTriangle, CalendarDays, BookOpen, BookOpenText, Bot, CheckCircle2, Clock, Cpu, Database, EyeOff, Flame, Gauge, Globe2, Languages, Laptop, Link2, LogIn, LogOut, MapPin, Monitor, MousePointerClick, Network, Pause, Play, Radio, RefreshCw, Route, Server, Smartphone, Sparkles, Tablet, Target, Timer, Trophy, UserRound, Users, Zap, type LucideIcon } from "lucide-react";
 import { Flag, countryName } from "./super-admin-audience";
 import { Pager } from "./super-admin-table";
 import styles from "./super-admin-overview-live.module.css";
@@ -18,6 +18,7 @@ import { SuperAdminGoals } from "./super-admin-goals";
 import { SuperAdminGlance, type GlanceProps } from "./super-admin-glance";
 import { SuperAdminHourlyVisitors } from "./super-admin-hourly-visitors";
 import { LiveNowTable } from "./super-admin-time-on-site";
+import { SuperAdminTopContent } from "./super-admin-top-content";
 // Its charts (Recharts) load with this section only, not with the console's first paint.
 const SuperAdminThreeDays = dynamic(() => import("./super-admin-three-days").then(module => module.SuperAdminThreeDays), { ssr: false });
 
@@ -794,15 +795,19 @@ export function OverviewLive({ snapshot, onRefreshSnapshot, visitorsOnly = false
       <SectionHead id="ov-hours" index={3} title="Today by hour" question="How many people visited in each hour of today (IST), and which hours brought the most." icon={Clock} tone="peach" live />
       <SuperAdminHourlyVisitors everyone={everyone} now={clockNow} exact={exact} ownHosts={ownHosts} days={1} />
 
+      {/* Rank 1 to 10 of the learning pages the most real visitors opened (user request 2026-11-28), from the same visitors. */}
+      <SectionHead id="ov-content" index={4} title="Most visited learning content" question="Which learning pages the most real visitors opened, Rank 1 to Rank 10, and who read each one." icon={Trophy} tone="butter" live />
+      <SuperAdminTopContent everyone={everyone} dayStart={dayStart} now={clockNow} days={streamDays} exact={exact} />
+
       <div className={styles.grid}>
-        <SectionHead id="ov-first" index={4} title="Visitors today: new, returning and old" question="Who came for the first time, who came back and who has been here before: where from, what they read, how often they return." icon={Sparkles} tone="lavender" live />
+        <SectionHead id="ov-first" index={5} title="Visitors today: new, returning and old" question="Who came for the first time, who came back and who has been here before: where from, what they read, how often they return." icon={Sparkles} tone="lavender" live />
         <NewVisitorsToday everyone={everyone} rows={streamRows} dayStart={dayStart} now={clockNow} ownHosts={ownHosts} recordsFrom={clockNow - streamDays * 86_400_000} />
-        <SectionHead id="ov-stream" index={5} title="Visitor stream" question="Every visitor of the last few days, one card each: who they are, where they came from and what they read, newest first." icon={Activity} tone="sky" live />
+        <SectionHead id="ov-stream" index={6} title="Visitor stream" question="Every visitor of the last few days, one card each: who they are, where they came from and what they read, newest first." icon={Activity} tone="sky" live />
         {streamPanel}
         <PrivateVisitors everyone={everyone} now={clockNow} days={streamDays} />
       </div>
 
-      <SectionHead id="ov-days" index={6} title="Last three days" question="How today compares with yesterday and the day before, hour by hour." icon={CalendarDays} tone="sky" live />
+      <SectionHead id="ov-days" index={7} title="Last three days" question="How today compares with yesterday and the day before, hour by hour." icon={CalendarDays} tone="sky" live />
       <SuperAdminThreeDays feed={daysFeed} />
       <p className={styles.note}><UserRound size={13} aria-hidden="true" /> Visits come from the first-party page beacon in your Supabase database (bots excluded, IPs masked). Emails show only for signed-in learners.</p>
     </> : <>

@@ -34,6 +34,8 @@ export const MARKING: Record<ExamId, Marking> = {
   ib: { basis: "IB ACIO Tier 1: 1 mark, −0.25 for a wrong answer", correct: 1, wrong: 0.25 },
   insurance: { basis: "LIC AAO Prelims: 70 marks for 100 questions, one-quarter negative", correct: 0.7, wrong: 0.18 },
   epfo: { basis: "EPFO SSA Prelims: 1 mark, −0.25 for a wrong answer", correct: 1, wrong: 0.25 },
+  // NIMCET: 12 marks for Mathematics, 6 for Reasoning and Computer Awareness, 4 for English; a quarter off for a wrong answer.
+  mca: { basis: "NIMCET: Mathematics 12, Reasoning and Computer Awareness 6, English 4 marks; 25% negative", correct: s => (/math/i.test(s) ? 12 : /english/i.test(s) ? 4 : 6), wrong: s => (/math/i.test(s) ? 3 : /english/i.test(s) ? 1 : 1.5) },
   "coast-guard": { basis: "Coast Guard Navik CGEPT: 1 mark per question, no negative marking", correct: 1, wrong: 0 },
 };
 const value = (v: Marking["correct"], subject: string) => (typeof v === "function" ? v(subject) : v);

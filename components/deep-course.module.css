@@ -159,8 +159,6 @@
 .learnHead h2 { display: flex; align-items: center; gap: 6px; margin: 0; color: #c2410c; font-size: 12.5px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
 .learnScore { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; background: #fff3d6; color: #92400e; font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .learnScore > span { color: #f59e0b; letter-spacing: .05em; }
-.learnList { display: grid; gap: 10px; margin: 0; padding-left: 1.5em; color: #1f2937; font-size: clamp(15px, 1.5vw, 16.5px); line-height: 1.7; }
-.learnList li::marker { color: #c2410c; font-weight: 800; }
 .learnSources { margin-top: 14px; padding-top: 12px; border-top: 1px dashed #f1d9cc; color: #57534e; font-size: 13px; line-height: 1.5; }
 .learnSources > span { display: block; margin-bottom: 5px; font-weight: 700; color: #44403c; }
 .learnSources ul { margin: 0; padding-left: 1.1em; }

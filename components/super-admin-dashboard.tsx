@@ -15,7 +15,7 @@ import { Input } from "@/components/ui/input";
 import { useCallback, useEffect, useState, useRef } from "react";
 import Link from "@/components/site-link";
 import { useRouter } from "next/navigation";
-import { Clock, Briefcase, GraduationCap, Landmark, School, CalendarDays, Gauge, Radio as RadioIcon, Sparkles, MessageSquarePlus, Newspaper, Radar, Activity, HeartPulse, ArrowLeft, Bot, Layers, Receipt, LifeBuoy, Megaphone, MousePointerClick, TrendingUp, ChevronDown, ChevronRight, CreditCard, Database, ExternalLink, LogOut, RefreshCw, PanelLeftClose, PanelLeftOpen, Server, ShieldCheck, UploadCloud, UserRound, Users } from "lucide-react";
+import { Clock, Trophy, Briefcase, GraduationCap, Landmark, School, CalendarDays, Gauge, Radio as RadioIcon, Sparkles, MessageSquarePlus, Newspaper, Radar, Activity, HeartPulse, ArrowLeft, Bot, Layers, Receipt, LifeBuoy, Megaphone, MousePointerClick, TrendingUp, ChevronDown, ChevronRight, CreditCard, Database, ExternalLink, LogOut, RefreshCw, PanelLeftClose, PanelLeftOpen, Server, ShieldCheck, UploadCloud, UserRound, Users } from "lucide-react";
 import { SidebarTooltips } from "./sidebar-tooltips";
 import { DashboardPageHeader } from "./dashboard-page-header";
 import { LiveVisitorsBadge } from "./super-admin-traffic-sources";
@@ -88,6 +88,7 @@ type SectionItem = (typeof groups)[number]["items"][number];
  */
 const OVERVIEW_NAV = [
   { id: "ov-live", label: "Right now", icon: RadioIcon }, { id: "ov-glance", label: "Today", icon: Gauge }, { id: "ov-hours", label: "By hour", icon: Clock },
+  { id: "ov-content", label: "Top content", icon: Trophy },
   { id: "ov-first", label: "New & returning", icon: Sparkles }, { id: "ov-stream", label: "Visitor stream", icon: Activity }, { id: "ov-days", label: "3 days", icon: CalendarDays },
 ];
 const sections: readonly SectionItem[] = groups.flatMap((group): readonly SectionItem[] => group.items);

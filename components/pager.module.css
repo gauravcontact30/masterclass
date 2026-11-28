@@ -1,21 +1,36 @@
-/* Shared pager: earlier searches and each catalogue grid. */
-.pager { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px; margin-top: 18px; }
+/* Shared pager (components/pager.tsx): every paged list and catalogue grid. Colours fall back to the warm paper palette
+   where a page does not define --line, --surface, --muted or --accent. */
+.pager { --p-line: var(--line, #e6e2d6); --p-surface: var(--surface, #fff); --p-muted: var(--muted, #5e5d59); --p-accent: var(--accent, #c96442);
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px; margin-top: 18px; }
+.pagerBar { justify-content: space-between; gap: 10px 16px; }
+.pagerStatus { font-size: 13px; color: var(--p-muted); font-variant-numeric: tabular-nums; }
+.pagerControls { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px; }
 .pagerStep, .pagerPage {
   display: grid; place-items: center;
   min-width: 32px; height: 32px; padding: 0 9px;
-  border: 1px solid var(--line); border-radius: 9px;
-  background: var(--surface); color: var(--muted);
-  font-size: 12.5px; font-weight: 600; cursor: pointer;
+  border: 1px solid var(--p-line); border-radius: 9px;
+  background: var(--p-surface); color: var(--p-muted);
+  font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer;
   transition: border-color .16s, color .16s, background .16s;
 }
 .pagerPages { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 4px; margin: 0 4px; }
-.pagerGap { display: grid; place-items: center; width: 18px; height: 32px; color: var(--faint); font-size: 12.5px; user-select: none; }
-.pagerStep:hover:not(:disabled), .pagerPage:hover { border-color: color-mix(in srgb, var(--accent) 45%, white); color: var(--accent); }
+.pagerGap { display: grid; place-items: center; width: 18px; height: 32px; color: var(--faint, #8a877c); font-size: 12.5px; user-select: none; }
+.pagerStep:hover:not(:disabled), .pagerPage:hover { border-color: color-mix(in srgb, var(--p-accent) 45%, white); color: var(--p-accent); }
 .pagerStep:disabled { opacity: .35; cursor: not-allowed; }
 .pagerPage[aria-current="page"] { background: #d97757; border-color: #d97757; color: #fff; }
 .pagerPage[aria-current="page"]:hover { background: #c6613f; border-color: #c6613f; color: #fff; }
+.pagerStep:focus-visible, .pagerPage:focus-visible, .pagerGo input:focus-visible, .pagerSize select:focus-visible { outline: 2px solid #c6613f; outline-offset: 2px; }
+.pagerGo { display: inline-flex; align-items: center; gap: 4px; margin-left: 6px; font-size: 12.5px; color: var(--p-muted); }
+.pagerGo input { width: 56px; height: 32px; padding: 0 8px; border: 1px solid var(--p-line); border-radius: 9px; background: var(--p-surface); font: inherit; font-size: 12.5px; color: inherit; -moz-appearance: textfield; appearance: textfield; }
+.pagerGo input::-webkit-inner-spin-button, .pagerGo input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+.pagerSize { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--p-muted); }
+.pagerSize select { height: 32px; padding: 0 8px; border: 1px solid var(--p-line); border-radius: 9px; background: var(--p-surface); font: inherit; font-size: 12.5px; color: inherit; cursor: pointer; }
 
-
+@media (max-width: 560px) {
+  .pagerBar { justify-content: center; }
+  .pagerStatus { width: 100%; text-align: center; }
+  .pagerGo label { display: none; }
+}
 @media (prefers-reduced-motion: reduce) {
   .pagerStep, .pagerPage { transition: none; }
 }

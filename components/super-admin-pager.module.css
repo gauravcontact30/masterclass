@@ -12,3 +12,9 @@
   .pager { justify-content: center; }
   .pager > span { width: 100%; text-align: center; }
 }
+.pager > div { flex-wrap: wrap; }
+.go { display: inline-flex; align-items: center; gap: 4px; margin-left: 6px; }
+.go input { width: 54px; height: 32px; padding: 0 8px; border: 1px solid #e8e6dc; border-radius: 8px; background: #fff; font: inherit; font-size: 13px; color: #3d3d3a; appearance: textfield; -moz-appearance: textfield; }
+.go input::-webkit-inner-spin-button, .go input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+.pager button:focus-visible, .go input:focus-visible { outline: 2px solid #b5573a; outline-offset: 2px; }
+@media (max-width: 640px) { .go label { display: none; } }

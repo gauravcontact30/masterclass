@@ -20,7 +20,10 @@ import {
   Star,
   ThumbsUp,
   X,
+  FilterX,
+  Search,
 } from "lucide-react";
+import { Pager, paged } from "./pager";
 import type { TechBuzzArticle } from "@/lib/tech-buzz-data";
 import styles from "./super-admin-tech-buzz.module.css";
 
@@ -73,6 +76,13 @@ function requestArticles(): Promise<TechBuzzArticle[]> {
 
 export function SuperAdminTechBuzz({ onChanged }: SuperAdminTechBuzzProps) {
   const [articles, setArticles] = useState<TechBuzzArticle[]>([]);
+  // The published-blogs table: search, filters, sort and pages (user request 2026-11-28); it grows by a daily edition.
+  const [tableQuery, setTableQuery] = useState("");
+  const [tableCategory, setTableCategory] = useState("");
+  const [tableTier, setTableTier] = useState("");
+  const [tableSort, setTableSort] = useState<"newest" | "oldest" | "rating" | "upvotes" | "title">("newest");
+  const [tablePage, setTablePage] = useState(0);
+  const [tableSize, setTableSize] = useState(10);
   // True on mount: the list is requested straight away.
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
@@ -390,6 +400,15 @@ export function SuperAdminTechBuzz({ onChanged }: SuperAdminTechBuzzProps) {
       claps: articles.reduce((acc, a) => acc + (a.claps || 0), 0),
     };
   }, [articles]);
+
+
+  const tableTerms = tableQuery.toLowerCase().split(/\s+/).filter(Boolean);
+  const tableRows = articles
+    .filter(a => (!tableCategory || a.category === tableCategory) && (!tableTier || a.membershipTier === tableTier)
+      && tableTerms.every(term => `${a.title} ${a.slug} ${a.technology} ${a.category} ${a.author.name} ${a.author.handle}`.toLowerCase().includes(term)))
+    .sort((a, b) => tableSort === "oldest" ? a.publishedAt.localeCompare(b.publishedAt) : tableSort === "rating" ? b.rating.average - a.rating.average
+      : tableSort === "upvotes" ? b.upvotes - a.upvotes : tableSort === "title" ? a.title.localeCompare(b.title) : b.publishedAt.localeCompare(a.publishedAt));
+  const tableView = paged(tableRows, tablePage, tableSize);
 
   return (
     <div className={styles.container}>
@@ -986,6 +1005,29 @@ export function SuperAdminTechBuzz({ onChanged }: SuperAdminTechBuzzProps) {
           </div>
         </div>
 
+        <div className={styles.tableTools} role="search" aria-label="Filter published blogs">
+          <label className={styles.tableSearch}>
+            <Search size={14} aria-hidden="true" />
+            <input type="search" value={tableQuery} placeholder="Search title, slug, technology or author" aria-label="Search published blogs"
+              onChange={event => { setTableQuery(event.target.value); setTablePage(0); }} />
+            {tableQuery && <button type="button" aria-label="Clear search" onClick={() => { setTableQuery(""); setTablePage(0); }}><X size={13} aria-hidden="true" /></button>}
+          </label>
+          <select aria-label="Filter by category" value={tableCategory} onChange={event => { setTableCategory(event.target.value); setTablePage(0); }}>
+            <option value="">All categories</option>
+            {[...new Set(articles.map(a => a.category))].sort().map(c => <option key={c} value={c}>{c}</option>)}
+          </select>
+          <select aria-label="Filter by membership tier" value={tableTier} onChange={event => { setTableTier(event.target.value); setTablePage(0); }}>
+            <option value="">All tiers</option>
+            {[...new Set(articles.map(a => a.membershipTier))].sort().map(t => <option key={t} value={t}>{t}</option>)}
+          </select>
+          <select aria-label="Sort blogs" value={tableSort} onChange={event => { setTableSort(event.target.value as typeof tableSort); setTablePage(0); }}>
+            <option value="newest">Newest first</option><option value="oldest">Oldest first</option><option value="rating">Highest rated</option>
+            <option value="upvotes">Most upvoted</option><option value="title">Title A–Z</option>
+          </select>
+          {(tableQuery || tableCategory || tableTier) && <button type="button" className={styles.actionIconBtn} onClick={() => { setTableQuery(""); setTableCategory(""); setTableTier(""); setTablePage(0); }}>
+            <FilterX size={13} aria-hidden="true" /><span>Clear filters</span></button>}
+        </div>
+        {tableView.rows.length === 0 && <p className={styles.tableEmpty}>{articles.length ? "No published blog matches these filters." : "No blogs published yet."}</p>}
         <div className={styles.tableScroll}>
           <table className={styles.blogTable}>
             <thead>
@@ -999,7 +1041,7 @@ export function SuperAdminTechBuzz({ onChanged }: SuperAdminTechBuzzProps) {
               </tr>
             </thead>
             <tbody>
-              {articles.map(art => (
+              {tableView.rows.map(art => (
                 <tr key={art.id}>
                   <td>
                     <div className={styles.blogTitleCell}>
@@ -1113,6 +1155,8 @@ export function SuperAdminTechBuzz({ onChanged }: SuperAdminTechBuzzProps) {
             </tbody>
           </table>
         </div>
+        <Pager page={tableView.page} pages={tableView.pages} onPage={next => setTablePage(next)} label="Published blogs pages" total={tableRows.length} size={tableSize}
+          noun="blogs" sizes={[10, 25, 50, 100]} onSize={next => { setTableSize(next); setTablePage(0); }} />
       </div>
     </div>
   );

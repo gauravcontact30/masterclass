@@ -1,6 +1,7 @@
 import { PageAnswers } from "@/components/page-answers";
 import { HUB_ANSWERS } from "@/lib/page-answers";
 import Link from "@/components/site-link";
+import { PagedItems } from "@/components/paged-items";
 import { workflows } from "@/lib/public-learning";
 import { learningMetadata, siteUrl } from "@/lib/seo";
 import { LibraryIntro } from "@/components/public-learning/library-intro";
@@ -34,11 +35,13 @@ export default function WorkflowsIndex() {
     <LibraryIntro trail={[["Workflow blueprints", "/workflows"]]} eyebrow="System design & AI agents" title="Workflow blueprints" schema={list}
       lead="How real systems and AI agents get work done, one blueprint at a time: the diagram, the steps in order, the tech stack, the design decisions that make it work, the mistakes teams make, what to measure and the interview questions most asked about it."
       facts={[["Blueprints", all.length], ["Groups", groups.length], ["Interview questions each", "60+"]]} />
-    {groups.map(group => <section key={group} className={styles.section} aria-labelledby={`group-${group}`}>
-      <h2 id={`group-${group}`}>{group}</h2>
-      <p className={styles.meta}>{GROUP_INTRO[group]}</p>
-      <ul className={styles.grid}>{all.filter(item => item.group === group).map(item => <li key={item.id}><Link href={`/workflows/${item.id}`}><b>{item.title}</b><span>{item.summary}</span><small>{item.industry}</small></Link></li>)}</ul>
-    </section>)}
+    {/* Every blueprint in one paged, searchable list with group filters (user request 2026-11-28). All links stay in the HTML. */}
+    <section className={styles.section} aria-labelledby="all-blueprints">
+      <h2 id="all-blueprints">All blueprints</h2>
+      <PagedItems label="Workflow blueprints" noun="blueprints" groups groupNotes={GROUP_INTRO} className={styles.grid} placeholder="Search blueprints by name, industry or idea"
+        items={all.map(item => ({ key: item.id, group: item.group, text: `${item.title} ${item.summary} ${item.industry} ${item.group}`,
+          node: <Link href={`/workflows/${item.id}`}><b>{item.title}</b><span>{item.summary}</span><small>{item.group} · {item.industry}</small></Link> }))} />
+    </section>
     <PageAnswers answers={HUB_ANSWERS["/workflows"]} />
     <div className={styles.cta}><p>Study every blueprint with progress tracking in your dashboard.</p><Link href="/sign-up">Start learning</Link></div>
   </>;

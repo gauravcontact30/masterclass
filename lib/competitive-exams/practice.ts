@@ -111,6 +111,7 @@ const PROFILES: Record<string, { label: string; topics: Topic[]; subjectFor?: Pa
   isro: { label: "ISRO Technical Assistant", topics: BASIC, subjectFor: { "Quantitative Aptitude": "General Aptitude", Reasoning: "General Aptitude" } },
   gate: { label: "GATE General Aptitude", topics: BASIC, subjectFor: { "Quantitative Aptitude": "General Aptitude", Reasoning: "General Aptitude" } },
   "ugc-net": { label: "UGC NET Paper 1", topics: BASIC, subjectFor: { "Quantitative Aptitude": "Mathematical Reasoning", Reasoning: "Logical Reasoning" } },
+  mca: { label: "NIMCET, CUET PG MCA", topics: [...QUANT, ...REASON], subjectFor: { "Quantitative Aptitude": "Mathematics", Reasoning: "Analytical Ability & Logical Reasoning" } },
   nda: { label: "NDA", topics: [...QUANT, ...REASON], subjectFor: { "Quantitative Aptitude": "Mathematics", Reasoning: "Mathematics" } },
 };
 export const PRACTICE_PER_EXAM = 50;

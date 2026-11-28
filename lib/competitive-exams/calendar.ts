@@ -20,6 +20,7 @@ export const CALENDAR: Partial<Record<ExamId, ExamCalendar>> = {
   "state-psc": { body: "State Public Service Commissions (UPPSC, BPSC, MPPSC, RPSC…)", site: "https://uppsc.up.nic.in/", siteLabel: "uppsc.up.nic.in (UPPSC)", frequency: "Usually yearly; varies by state" },
   insurance: { body: "LIC, NIACL, NICL", site: "https://licindia.in/", siteLabel: "licindia.in", frequency: "As notified by each insurer" },
   epfo: { body: "EPFO (SSA), UPSC (EO/AO, APFC)", site: "https://www.epfindia.gov.in/", siteLabel: "epfindia.gov.in", frequency: "As notified" },
+  mca: { body: "The NITs (NIMCET, conducted by one NIT each year); NTA (CUET PG and CUET UG)", site: "https://nimcet.admissions.nic.in/", siteLabel: "nimcet.admissions.nic.in", frequency: "Once a year (NIMCET in June; CUET PG in March)" },
   "coast-guard": { body: "Indian Coast Guard", site: "https://joinindiancoastguard.cdac.in/", siteLabel: "joinindiancoastguard.cdac.in", frequency: "Usually two Navik batches a year" },
   tet: { body: "CBSE (CTET), state boards (UPTET and others)", site: "https://ctet.nic.in/", siteLabel: "ctet.nic.in", frequency: "CTET usually twice a year" },
   isro: { body: "ISRO Centralised Recruitment Board", site: "https://www.isro.gov.in/", siteLabel: "isro.gov.in", frequency: "As notified" },

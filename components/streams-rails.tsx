@@ -6,7 +6,7 @@ import { McbCover } from "./streams-cover";
 import { canWatch, useStreamAccess } from "./streams-access";
 import { pageWindow } from "./streams-explorer";
 import { TECH_ICON } from "./streams-icons";
-import { clockTime, courseTime, isSample, playlist, SAMPLE_STEPS, STREAM_GROUPS, type StreamStep, type StreamTech } from "@/lib/streams";
+import { clockTime, courseTime, isFree, isSample, playlist, SAMPLE_STEPS, STREAM_GROUPS, type StreamStep, type StreamTech } from "@/lib/streams";
 import styles from "./streams-rails.module.css";
 
 /**
@@ -53,7 +53,7 @@ function Rail({ tech, onPick, active, done, tr }: { tech: StreamTech; onPick: (s
             <b>{step.title}</b>
             <span className={styles.meta}><span><Clock size={12} aria-hidden="true" />{clockTime(step.seconds)}</span>
               {done[step.id] ? <span className={styles.seen}><CheckCircle2 size={12} aria-hidden="true" />{tr("Watched", "देखा")}</span>
-                : step.step === 1 ? <span className={styles.free}><Gift size={12} aria-hidden="true" />{tr("Free", "मुफ़्त")}</span>
+                : isFree(step) ? <span className={styles.free}><Gift size={12} aria-hidden="true" />{tr("Free", "मुफ़्त")}</span>
                 : <span className={canWatch(step, access) ? styles.member : styles.locked}><Crown size={12} aria-hidden="true" />{canWatch(step, access) ? tr("Included", "शामिल") : tr("Members", "सदस्य")}</span>}</span>
           </span>
         </button>

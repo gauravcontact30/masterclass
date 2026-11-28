@@ -10,6 +10,7 @@ import { McbCover } from "./streams-cover";
 import { GROUP_ICON, TECH_ICON } from "./streams-icons";
 import { clockTime, courseTime, findStep, playlist, quality, STREAM_GROUPS, streamTotals, techInfo, techsIn, visibleGroups, type StreamGroup, type StreamStep, type StreamTech } from "@/lib/streams";
 import styles from "./streams.module.css";
+import { PointList } from "@/components/point-list";
 
 /**
  * Learning Dashboard · Streams (/learning/streams, 2026-11-26): every Master Class Buddy playlist, step by step.
@@ -132,7 +133,7 @@ function StepView({ step, playing, done, tr, stepWord, onBack, onPick, onPlay, o
           <h2>{step.title}</h2>
           {p.info.status && <p className={styles.warn}><TriangleAlert size={15} aria-hidden="true" />{p.info.status}</p>}
           <h3 className={styles.notesHead}>{tr("Study notes", "अध्ययन नोट्स")}</h3>
-          <ul className={styles.points}>{step.points.map(point => <li key={point}>{point}</li>)}</ul>
+          <PointList points={step.points} label={tr("Study notes", "अध्ययन नोट्स")} />
           {step.chapter.note && <p className={styles.note}>{step.chapter.note}</p>}
         </div>
       </div>

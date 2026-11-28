@@ -1,0 +1,53 @@
+/* Exam Labs (landing-exam-lab.tsx): what they add to the Board Exam Lab's styles (landing-board-lab.module.css), whose
+   tokens they read: --lab-accent and --lab-soft come from .lab, the Streams tokens (--s-*) from streams.module.css.
+   Each section has one accent that carries white text at 4.5:1 or better (lib/exam-lab.ts). */
+.labs { display: grid; gap: clamp(22px, 3vw, 34px); min-width: 0; }
+
+/* Exam picker (user request 2026-11-28): the lab toolbar, then light cards that wrap (never scroll sideways), paged.
+   Icons are thin strokes in the accent on a pale tint of it, so they read as marks, not buttons. */
+.picker { display: grid; gap: 12px; min-width: 0; }
+.pickerBar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 14px; min-width: 0; }
+.freeNote { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 5px; font-size: 12.5px; font-weight: 600; color: var(--s-muted); }
+.freeNote svg { color: color-mix(in srgb, var(--lab-accent) 70%, #fff); }
+.freeNote svg:nth-of-type(2) { margin-left: 6px; }
+.entries { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr)); gap: 10px; }
+.entries button { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: 12px; min-width: 0; padding: 13px 30px 12px 13px;
+  border: 1px solid var(--s-line); border-radius: 16px; background: #fff; font: inherit; text-align: left; color: var(--s-ink); cursor: pointer;
+  transition: border-color .15s, box-shadow .15s, transform .15s, background .15s; }
+.entries button:hover { border-color: color-mix(in srgb, var(--lab-accent) 45%, var(--s-line)); background: color-mix(in srgb, var(--lab-soft) 40%, #fff); transform: translateY(-1px); }
+.entries button:focus-visible { outline: 3px solid var(--s-clay); outline-offset: 2px; }
+.entries button[aria-pressed="true"] { border-color: color-mix(in srgb, var(--lab-accent) 60%, #fff); background: linear-gradient(140deg, var(--lab-soft) 0%, #fff 75%);
+  box-shadow: 0 12px 26px -22px var(--lab-accent); }
+.entryIcon { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 13px; flex: none;
+  background: color-mix(in srgb, var(--lab-soft) 75%, #fff); border: 1px solid color-mix(in srgb, var(--lab-accent) 14%, #fff);
+  color: color-mix(in srgb, var(--lab-accent) 78%, #fff); transition: background .15s, color .15s; }
+.entries button[aria-pressed="true"] .entryIcon { background: #fff; border-color: color-mix(in srgb, var(--lab-accent) 30%, #fff); color: var(--lab-accent); }
+.entryText { display: grid; gap: 3px; min-width: 0; }
+.entryText b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; }
+.entryText small { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: 12.5px; line-height: 1.45; color: var(--s-muted); }
+.entries button[aria-pressed="true"] .entryText b { color: var(--lab-accent); }
+.entryTags { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 5px; }
+.entryTags span { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; padding: 2px 8px; border-radius: 999px; background: color-mix(in srgb, var(--lab-soft) 70%, #fff);
+  font-size: 11px; font-weight: 700; color: color-mix(in srgb, var(--lab-accent) 85%, #fff); white-space: nowrap; }
+.entryTags span[data-muted] { background: var(--s-soft); color: var(--s-muted); }
+.entryCheck { position: absolute; top: 11px; right: 10px; color: color-mix(in srgb, var(--lab-accent) 80%, #fff); }
+
+/* The jump list to every lab, under the Board Exam Lab. */
+.nav { display: grid; gap: 12px; padding: 16px clamp(14px, 2vw, 20px); border: 1px solid var(--s-line); border-radius: 20px; background: #fff; }
+.navHead { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: 8px; row-gap: 2px; margin: 0; }
+.navHead svg { color: var(--s-clay); }
+.navHead b { font-size: 15px; color: var(--s-ink); }
+.navHead small { grid-column: 1 / -1; font-size: 13px; color: var(--s-muted); }
+.navList { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.navList a { --dot: var(--s-clay); display: inline-flex; align-items: center; gap: 8px; max-width: 100%; padding: 6px 12px 6px 6px; border: 1px solid var(--s-line); border-radius: 999px;
+  background: var(--s-paper, #fff); font-size: 13.5px; font-weight: 600; color: var(--s-read); text-decoration: none; transition: border-color .15s, color .15s; }
+.navList a:hover { border-color: var(--dot); color: var(--s-ink); }
+.navList a:focus-visible { outline: 3px solid var(--s-clay); outline-offset: 2px; }
+.navIcon { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 999px; flex: none;
+  background: color-mix(in srgb, var(--dot) 10%, #fff); border: 1px solid color-mix(in srgb, var(--dot) 16%, #fff); color: color-mix(in srgb, var(--dot) 80%, #fff); }
+.navNo { font-size: 11px; font-weight: 700; color: color-mix(in srgb, var(--dot) 55%, #8a8a8a); font-variant-numeric: tabular-nums; }
+.navArrow { color: var(--s-muted); flex: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .entries button, .entryIcon, .navList a { transition: none; }
+}

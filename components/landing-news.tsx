@@ -12,6 +12,7 @@ import Link from "@/components/site-link";
 import { ListenButton } from "./listen-button";
 import { useLanguage } from "./language-provider";
 import styles from "./landing-news.module.css";
+import { PointList } from "@/components/point-list";
 
 /** How long each slide stays before the carousel moves on. */
 export const NEWS_AUTOPLAY_MS = 25 * 1000;
@@ -217,7 +218,7 @@ function Stories({ stories, hi, slide }: { stories: NewsStory[]; hi: boolean; sl
       <p>{lead.summary}</p>
       {lead.points.length > 0 && <div className={styles.facts}>
         <div className={styles.subhead}><ListChecks size={14} aria-hidden="true" />{hi ? "मुख्य बातें" : "Key facts"}</div>
-        <ul>{lead.points.map(point => <li key={point}>{point}</li>)}</ul>
+        <PointList points={lead.points} variant="checks" accent="var(--cover-ink, var(--nw-clay))" className={styles.factList} />
       </div>}
       {(lead.why || lead.concept) && <div className={styles.takeaways}>
         {lead.why && <p className={styles.why}><Lightbulb size={14} aria-hidden="true" /><span><b>{hi ? "क्यों ज़रूरी है" : "Why it matters"}:</b> {lead.why}</span></p>}

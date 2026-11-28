@@ -20,6 +20,7 @@ import {
 import { getTechnologyBrandIcon } from "./tech-buzz-brand-icons";
 import { parseStoredRecord, useStoredValue, writeStoredValue } from "@/lib/local-store";
 import styles from "./courses-feed.module.css";
+import { Pager, paged } from "./pager";
 
 export interface MasterCourseItem {
   id: string;
@@ -495,6 +496,11 @@ export function CoursesFeed() {
       return scoreB - scoreA;
     });
   }, [courses, selectedCategory, searchQuery, sortBy]);
+  // Pages of the catalogue (user request 2026-11-28); a new search, category or sort starts again at page 1.
+  const courseSignature = `${selectedCategory}|${searchQuery}|${sortBy}`;
+  const [coursePaging, setCoursePaging] = useState({ signature: "", page: 0 });
+  const [courseSize, setCourseSize] = useState(6);
+  const courseView = paged(filteredCourses, coursePaging.signature === courseSignature ? coursePaging.page : 0, courseSize);
 
   return (
     <div className={styles.coursesRoot}>
@@ -719,7 +725,7 @@ export function CoursesFeed() {
       <section className={styles.feedSection} aria-label="Course catalogue">
         {layoutDensity === "magazine" ? (
           <div className={styles.magazineGrid}>
-            {filteredCourses.map(course => (
+            {courseView.rows.map(course => (
               <article key={course.id} className={styles.magazineCard}>
                 <div className={styles.magazineCardTop}>
                   <div className={styles.magazineHeaderMeta}>
@@ -813,7 +819,7 @@ export function CoursesFeed() {
           </div>
         ) : (
           <div className={styles.compactList}>
-            {filteredCourses.map(course => (
+            {courseView.rows.map(course => (
               <div key={course.id} className={styles.compactCard}>
                 <div className={styles.compactLeft}>
                   <span
@@ -871,6 +877,9 @@ export function CoursesFeed() {
             ))}
           </div>
         )}
+        {filteredCourses.length > 0 && <Pager page={courseView.page} pages={courseView.pages} label="Course pages" total={filteredCourses.length} size={courseSize} noun="courses"
+          sizes={[6, 12, 24]} onSize={next => { setCourseSize(next); setCoursePaging({ signature: courseSignature, page: 0 }); }}
+          onPage={next => { setCoursePaging({ signature: courseSignature, page: next }); document.querySelector('[aria-label="Course catalogue"]')?.scrollIntoView({ behavior: "smooth", block: "start" }); }} />}
       </section>
 
       {/* 6. Pro Access & Membership Banner */}

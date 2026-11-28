@@ -1,0 +1,213 @@
+"use client";
+import { useMemo, useState, type CSSProperties } from "react";
+import { Building2, CalendarDays, CheckCircle2, CircleHelp, Clock, Crown, ExternalLink, FileText, Flame, Gift, Info, ListChecks, ListTree, Lock, MonitorPlay, PencilLine, PlayCircle, Shapes, Zap } from "lucide-react";
+import { FilterChips, LabContext, Loading, Locked, Mark, NoMatch, Papers, Problem, QuestionPages, QuickQa, Quiz, SearchBox, Showing, Syllabus, TabBar, Toolbar, useApplied, useLab, useNear, Videos, wordsOf, type Suggestion, type Tab, type TabGroup, type Tr } from "./landing-board-lab";
+import { Pager } from "./pager";
+import { CATEGORY_ICONS, entryIcon, SECTION_ICONS } from "./exam-lab-icons";
+import { courseSyllabus, entrySteps, LAB_CATEGORIES, labSectionsFor, type ExamLabInfo, type ExamLabSummary, type LabEntry, type LabSection } from "@/lib/exam-lab";
+import { matchesTerms } from "@/lib/board-lab";
+import styles from "./landing-board-lab.module.css";
+import own from "./landing-exam-lab.module.css";
+
+/*
+ * Exam Labs on the landing page (user request 2026-11-28; lib/exam-lab.ts): thirteen sections built like the Board
+ * Exam Lab, from Technologies to BCA & MCA. Each section has a hero, an exam picker (when it holds more than one exam)
+ * and the same tab groups: Learn (video lessons and the course syllabus, where an MCB Streams course exists), Practise
+ * (sample and year-wise papers, subjective and objective questions, quizzes), Revise (most asked questions, Quick Q&A)
+ * and Plan (pattern, marking and official site). The first sample paper of every exam is free; the rest unlock with a
+ * membership. Padlocks here are only a hint: the server decides (/api/streams/exam-lab, /api/streams/play).
+ * Nothing is fetched until a section is near the screen.
+ */
+const GROUPS = (hasSyllabus: boolean): TabGroup[] => [
+  { en: "Learn", hi: "सीखें", caption: ["Watch and read", "देखें और पढ़ें"], icon: MonitorPlay, tabs: [
+    { id: "videos", en: "HD & Ultra HD videos", hi: "HD व अल्ट्रा HD वीडियो", short: ["Videos", "वीडियो"], icon: MonitorPlay },
+    ...hasSyllabus ? [{ id: "syllabus" as const, en: "Syllabus & topic notes", hi: "पाठ्यक्रम व टॉपिक नोट्स", short: ["Syllabus", "पाठ्यक्रम"] as [string, string], icon: ListTree }] : []] },
+  { en: "Practise", hi: "अभ्यास", caption: ["Test yourself", "स्वयं को परखें"], icon: PencilLine, tabs: [
+    { id: "papers", en: "Sample & year-wise papers", hi: "सैंपल व वर्षवार पेपर", short: ["Sample papers", "सैंपल पेपर"], icon: FileText },
+    { id: "subjective", en: "Subjective Q&A", hi: "विषयनिष्ठ प्रश्नोत्तर", short: ["Subjective", "विषयनिष्ठ"], icon: PencilLine },
+    { id: "objective", en: "Objective Q&A", hi: "वस्तुनिष्ठ प्रश्नोत्तर", short: ["Objective", "वस्तुनिष्ठ"], icon: ListChecks },
+    { id: "quiz", en: "Quiz with answers", hi: "उत्तर सहित क्विज़", short: ["Quiz", "क्विज़"], icon: CircleHelp }] },
+  { en: "Revise", hi: "दोहराएँ", caption: ["Final-week revision", "अंतिम सप्ताह की दोहराई"], icon: Flame, tabs: [
+    { id: "asked", en: "Most asked Q&A", hi: "सबसे ज़्यादा पूछे गए", short: ["Most asked", "सर्वाधिक पूछे"], icon: Flame },
+    { id: "quick", en: "Quick Q&A", hi: "त्वरित प्रश्नोत्तर", short: ["Quick Q&A", "त्वरित प्रश्न"], icon: Zap }] },
+  { en: "Plan", hi: "योजना", caption: ["Know your exam", "अपनी परीक्षा जानें"], icon: CalendarDays, tabs: [
+    { id: "exam", en: "Exam pattern & official site", hi: "परीक्षा पैटर्न व आधिकारिक साइट", short: ["Pattern", "पैटर्न"], icon: CalendarDays }] },
+];
+/** Tabs anyone may open; every other tab is for members (the server checks). */
+const OPEN_TABS = new Set<Tab>(["videos", "syllabus", "papers", "exam"]);
+/** Every Exam Lab this visitor may see, one section after another. */
+export function LandingExamLabs({ tr, india }: { tr: Tr; india: boolean }) {
+  return <div className={own.labs}>{labSectionsFor(india).map(section => <LandingExamLab key={section.id} section={section} tr={tr} />)}</div>;
+}
+
+export function LandingExamLab({ section, tr }: { section: LabSection; tr: Tr }) {
+  const anchor = `lab-${section.id}`;
+  const [key, setKey] = useState(section.entries[0].key);
+  const entry = section.entries.find(e => e.key === key) ?? section.entries[0];
+  const steps = useMemo(() => entrySteps(entry), [entry]);
+  // CA papers and B.Com / M.Com subjects bring their own chapter-wise syllabus from the server (in the summary);
+  // other exams show the syllabus of their MCB Streams course, when they have one.
+  const courseEntry = entry.source.kind === "course";
+  const videoSyllabus = useMemo(() => courseSyllabus(entry.video), [entry]);
+  const hasSyllabus = courseEntry || videoSyllabus.length > 0;
+  const [chosen, setChosen] = useState<Tab | null>(null);
+  // Opens on the chapter-wise syllabus for CA, B.Com and M.Com, on the videos where the exam has a course, and
+  // otherwise on the free sample paper.
+  const tab: Tab = chosen === "syllabus" && !hasSyllabus ? "papers" : chosen ?? (courseEntry ? "syllabus" : steps.length ? "videos" : "papers");
+  const [jump, setJump] = useState<string | null>(null);
+  const [ref, near] = useNear<HTMLDivElement>();
+  const base = `/api/streams/exam-lab?exam=${encodeURIComponent(entry.key)}`;
+  const fetched = useLab<ExamLabSummary>(near ? base : null);
+  // A reply without the summary's shape (a proxy page, an old deployment) reads as a failed load, never as a crash.
+  const valid = !fetched.data || (Array.isArray(fetched.data.papers) && typeof fetched.data.counts === "object" && fetched.data.counts !== null && Boolean(fetched.data.info));
+  const summary = valid ? fetched : { data: null, error: "service_error", loading: false };
+  const syllabus = courseEntry ? summary.data?.syllabus ?? [] : videoSyllabus;
+  const topics = syllabus.reduce((n, c) => n + c.topics.length, 0);
+  const groups = useMemo(() => GROUPS(hasSyllabus), [hasSyllabus]);
+  const choose = (next: string) => { setKey(next); setJump(null); };
+  const count = (id: Tab) => id === "videos" ? steps.length : id === "syllabus" ? topics : id === "exam" ? undefined : id === "papers" ? summary.data?.papers.length : summary.data?.counts[id];
+  const questions = summary.data ? summary.data.counts.subjective + summary.data.counts.objective : null;
+  const stats: [number | null, string, string][] = [[questions, "questions with answers", "उत्तर सहित प्रश्न"],
+    steps.length || !courseEntry ? [steps.length, "video lessons", "वीडियो पाठ"] : [summary.data ? topics : null, "syllabus topics", "पाठ्यक्रम टॉपिक"],
+    [summary.data?.papers.length ?? null, "practice papers", "अभ्यास पेपर"], [summary.data?.counts.quick ?? null, "quick Q&A", "त्वरित प्रश्नोत्तर"]];
+  const Icon = SECTION_ICONS[section.id];
+
+  return <LabContext.Provider value={{ anchor, scope: "exam" }}>
+    <div ref={ref} id={anchor} className={styles.lab} style={{ "--accent": section.accent, "--accent-soft": section.soft } as CSSProperties} aria-labelledby={`${anchor}-title`}>
+      <header className={styles.hero}>
+        <div className={styles.heroText}>
+          <p className={styles.kicker}><Icon size={15} aria-hidden="true" />{tr(...section.kicker)}</p>
+          <h3 id={`${anchor}-title`}>{tr(...section.title)}<em>{tr(...section.em)}</em></h3>
+          <p className={styles.lede}>{tr(...section.lede)}</p>
+          <ul className={styles.perks}>
+            <li><Gift size={14} aria-hidden="true" />{tr("First sample paper free", "पहला सैंपल पेपर मुफ़्त")}</li>
+            {steps.length > 0 && <li><Gift size={14} aria-hidden="true" />{tr("First video free", "पहला वीडियो मुफ़्त")}</li>}
+            <li><Info size={14} aria-hidden="true" />{tr("Pattern & official site free", "पैटर्न व आधिकारिक साइट मुफ़्त")}</li>
+            <li><Crown size={14} aria-hidden="true" />{tr("Everything else with a membership", "बाकी सब सदस्यता के साथ")}</li>
+          </ul>
+        </div>
+        <div className={styles.heroStats}>
+          <p className={styles.heroFor}>{entry.name}</p>
+          <dl aria-label={entry.name}>{stats.map(([value, en, hindi]) => <div key={en}><dt>{tr(en, hindi)}</dt><dd>{value == null ? "…" : value.toLocaleString("en-IN")}</dd></div>)}</dl>
+        </div>
+      </header>
+
+      {section.entries.length > 1 && <EntryPicker section={section} value={entry.key} onChange={choose} tr={tr} />}
+
+      {/* The tabs and panel render once the lab is near the screen (useNear): until then only the header and pickers,
+          which carry the text search engines read, so a page of labs hydrates a fraction of its elements on load. */}
+      {near ? <>
+      <TabBar groups={groups} tab={tab} onTab={setChosen} label={entry.name} tr={tr} count={count}
+        locked={id => Boolean(summary.data && !summary.data.member && !OPEN_TABS.has(id))} />
+
+      <section id={`${anchor}-panel`} role="tabpanel" aria-labelledby={`${anchor}-tab-${tab}`} className={styles.panel}>
+        {tab === "videos" ? <Videos key={`${entry.key}-${jump ?? ""}`} steps={steps} initial={jump} topics={topics} tr={tr} onSyllabus={() => setChosen("syllabus")} onPapers={() => setChosen("papers")} />
+          : tab === "syllabus" && courseEntry && !summary.data ? summary.error ? <Problem code={summary.error} tr={tr} /> : <Loading tr={tr} />
+          : tab === "syllabus" ? <Syllabus key={entry.key} chapters={syllabus} tr={tr} onWatch={id => { setJump(id); setChosen("videos"); document.getElementById(anchor)?.scrollIntoView({ behavior: "smooth", block: "start" }); }} />
+          : summary.error ? <Problem code={summary.error} tr={tr} />
+          : !summary.data ? <Loading tr={tr} />
+          : tab === "exam" ? <ExamInfo info={summary.data.info} tr={tr} />
+          : tab === "papers" ? <Papers key={base} base={base} summary={summary.data} tr={tr} />
+          : !summary.data.member ? <Locked summary={summary.data} kind={tab} tr={tr} />
+          : tab === "quiz" ? <Quiz key={base} base={base} chapters={summary.data.chapters} tr={tr} />
+          : tab === "quick" ? <QuickQa key={base} base={base} topics={summary.data.quickTopics} tr={tr} />
+          : tab === "notes" ? null
+          : <QuestionPages key={`${base}-${tab}`} base={base} kind={tab} chapters={summary.data.chapters} tr={tr} />}
+      </section>
+      </> : <div className={styles.deferred} aria-hidden="true" />}
+    </div>
+  </LabContext.Provider>;
+}
+
+/**
+ * The exams of a section as cards (user request 2026-11-28). A section with more than ENTRY_TOOLS exams gets the
+ * lab's toolbar: a search with suggestions (exams and categories; ↑ ↓ Enter Esc), a clear button, an icon-only filter
+ * button (category, video lessons) with a clear-all icon, then ENTRY_PAGE cards per page with a pager. The chosen exam
+ * opens on its own page. Each card says what is free: the first sample paper, and the first video where there are videos.
+ */
+const ENTRY_PAGE = 8, ENTRY_TOOLS = 6;
+function EntryPicker({ section, value, onChange, tr }: { section: LabSection; value: string; onChange: (key: string) => void; tr: Tr }) {
+  const tools = section.entries.length > ENTRY_TOOLS;
+  const noun: [string, string] = section.id === "tech" ? ["technologies", "टेक्नोलॉजी"] : ["exams", "परीक्षाएँ"];
+  const search = useApplied(150);
+  const [category, setCategory] = useState("all");
+  const [video, setVideo] = useState<"all" | "video" | "soon">("all");
+  const [page, setPage] = useState(() => Math.max(0, Math.floor(section.entries.findIndex(e => e.key === value) / ENTRY_PAGE)));
+  const terms = wordsOf(search.applied);
+  const categories = [...new Set(section.entries.map(e => e.category))];
+  const withVideo = section.entries.filter(e => e.video).length;
+  const filtered = (rows: LabEntry[]) => rows.filter(e => (category === "all" || e.category === category) && (video === "all" || (video === "video") === Boolean(e.video)));
+  const matching = filtered(section.entries).filter(e => !terms.length || matchesTerms(`${e.name} ${e.covers} ${tr(...LAB_CATEGORIES[e.category] ?? ["", ""])}`, terms));
+  const pages = Math.max(1, Math.ceil(matching.length / ENTRY_PAGE)); const safePage = Math.min(page, pages - 1);
+  const shown = tools ? matching.slice(safePage * ENTRY_PAGE, (safePage + 1) * ENTRY_PAGE) : section.entries;
+  const active = (category !== "all" ? 1 : 0) + (video !== "all" ? 1 : 0);
+  const reset = () => { search.set(""); setCategory("all"); setVideo("all"); setPage(0); };
+  // Choosing a suggested exam clears the search and opens the page that holds it.
+  const open = (key: string) => {
+    onChange(key); search.set("");
+    let rows = filtered(section.entries);
+    if (!rows.some(e => e.key === key)) { setCategory("all"); setVideo("all"); rows = section.entries; }
+    setPage(Math.floor(rows.findIndex(e => e.key === key) / ENTRY_PAGE));
+  };
+  const draft = wordsOf(search.draft);
+  const suggestions: Suggestion[] = draft.length ? [
+    ...categories.filter(c => matchesTerms(tr(...LAB_CATEGORIES[c] ?? [c, c]), draft)).slice(0, 2).map(c => ({ id: `cat-${c}`, kind: "chapter" as const, label: tr(...LAB_CATEGORIES[c] ?? [c, c]),
+      hint: tr("Filter by this category", "इस श्रेणी से छाँटें"), pick: () => { setCategory(c); search.set(""); setPage(0); } })),
+    ...section.entries.filter(e => matchesTerms(`${e.name} ${e.covers}`, draft)).slice(0, 6).map(e => ({ id: `e-${e.key}`, kind: "exam" as const, label: e.name, hint: e.covers, pick: () => open(e.key) })),
+  ] : [];
+  const categoryOptions = [{ id: "all", label: tr("All", "सभी") }, ...categories.map(c => ({ id: c, label: tr(...LAB_CATEGORIES[c] ?? [c, c]), icon: CATEGORY_ICONS[c] }))];
+  return <div className={own.picker}>
+    {tools && <Toolbar tr={tr} active={active} onClearAll={reset}
+      search={<SearchBox value={search.draft} onChange={next => { search.setDraft(next); setPage(0); }} onSubmit={() => { search.apply(); setPage(0); }} suggestions={suggestions}
+        placeholder={tr(`Search ${section.entries.length} ${noun[0]}`, `${section.entries.length} ${noun[1]} खोजें`)} tr={tr} />}
+      filters={<>
+        {categories.length > 1 && <FilterChips label={tr("Category", "श्रेणी")} icon={Shapes} value={category} onChange={next => { setCategory(next); setPage(0); }} options={categoryOptions} />}
+        {withVideo > 0 && withVideo < section.entries.length && <FilterChips label={tr("Video lessons", "वीडियो पाठ")} icon={MonitorPlay} value={video} onChange={next => { setVideo(next); setPage(0); }} options={[
+          { id: "all", label: tr("All", "सभी") }, { id: "video", label: tr(`With videos (${withVideo})`, `वीडियो सहित (${withVideo})`), icon: PlayCircle },
+          { id: "soon", label: tr(`Videos coming (${section.entries.length - withVideo})`, `वीडियो जल्द (${section.entries.length - withVideo})`), icon: Clock }]} />}
+      </>} />}
+    {tools && (matching.length ? <div className={own.pickerBar}>
+      <Showing from={safePage * ENTRY_PAGE + 1} to={safePage * ENTRY_PAGE + shown.length} total={matching.length} query={search.applied} noun={noun} tr={tr} />
+      <span className={own.freeNote}><Gift size={13} aria-hidden="true" />{tr("First sample paper free", "पहला सैंपल पेपर मुफ़्त")}<Lock size={12} aria-hidden="true" />{tr("rest for members", "बाकी सदस्यों के लिए")}</span>
+    </div> : <NoMatch onClear={reset} tr={tr} />)}
+    {shown.length > 0 && <div className={own.entries} role="group" aria-label={tr(`Choose from ${noun[0]}`, `${noun[1]} में से चुनें`)}>
+      {shown.map(e => { const Icon = entryIcon(e); const marked = wordsOf(search.applied);
+        return <button key={e.key} type="button" aria-pressed={e.key === value} onClick={() => onChange(e.key)} title={e.covers}>
+          <span className={own.entryIcon} aria-hidden="true"><Icon size={21} strokeWidth={1.6} /></span>
+          <span className={own.entryText}>
+            <b><Mark text={e.name} terms={marked} /></b><small>{e.covers}</small>
+            <span className={own.entryTags}>
+              <span><Gift size={11} aria-hidden="true" />{tr("Paper 1 free", "पेपर 1 मुफ़्त")}</span>
+              {e.video ? <span><MonitorPlay size={11} aria-hidden="true" />{tr("Videos", "वीडियो")}</span> : <span data-muted><FileText size={11} aria-hidden="true" />{tr("Papers & Q&A", "पेपर व प्रश्नोत्तर")}</span>}
+            </span>
+          </span>
+          {e.key === value && <CheckCircle2 size={16} className={own.entryCheck} aria-hidden="true" />}
+        </button>; })}
+    </div>}
+    {tools && pages > 1 && <Pager page={safePage} pages={pages} onPage={setPage} label={tr(`${noun[0]} pages`, `${noun[1]} पृष्ठ`)} />}
+  </div>;
+}
+
+/** Pattern, marking, who conducts the exam and its official site. Public information, open to everyone. */
+function ExamInfo({ info, tr }: { info: ExamLabInfo; tr: Tr }) {
+  return <div className={styles.examGrid}>
+    <article className={styles.examCard} data-tone="date">
+      <p className={styles.examLabel}><FileText size={15} aria-hidden="true" />{tr("Paper pattern", "प्रश्न पत्र का पैटर्न")}</p>
+      <b className={styles.examBig}>{info.name}</b>
+      <p>{info.pattern}</p>
+      <small className={styles.examSource}>{info.covers}</small>
+    </article>
+    <article className={styles.examCard}>
+      <p className={styles.examLabel}><ListChecks size={15} aria-hidden="true" />{info.marking ? tr("Marking", "अंकन") : tr("Interview stage", "इंटरव्यू चरण")}</p>
+      {info.marking && <b className={styles.examBig}>{info.marking}</b>}
+      <p>{tr("Written and interview practice: ", "लिखित व इंटरव्यू अभ्यास: ")}{info.written}</p>
+      <small className={styles.examSource}>{info.note}</small>
+    </article>
+    {info.body && <article className={styles.examCard}>
+      <p className={styles.examLabel}><Building2 size={15} aria-hidden="true" />{tr("Conducted by", "आयोजक")}</p>
+      <b className={styles.examBig}>{info.body}</b>
+      {info.frequency && <p><CalendarDays size={14} aria-hidden="true" /> {info.frequency}</p>}
+      {info.site && <ul className={styles.examLinks}><li><a href={info.site} target="_blank" rel="noopener noreferrer"><b>{info.siteLabel}</b><small>{tr("Official notices, dates and results", "आधिकारिक सूचनाएँ, तिथियाँ व परिणाम")}</small><ExternalLink size={13} aria-hidden="true" /></a></li></ul>}
+    </article>}
+  </div>;
+}

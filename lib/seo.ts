@@ -30,7 +30,8 @@ export const siteTitle = "MasterClass Buddy | Tech, Board & Competitive Exam Pre
 /** Under 160 characters so Google shows it whole; it names what the site teaches today (the search snippet and link previews). */
 // Since 2026-11-22 the exam learning content is also in Hindi, and the hero leads with defence, banking, railway and civil-services exams.
 // Since 2026-11-28 it also names MCB Streams (4K video playlists) and the interview Q&A, as the home link preview does.
-export const siteDescription = "Tech & AI courses with 4K video, interview Q&A, UP, CBSE & ICSE board exams, NDA, SSC, bank, UPSC and TET exams, and IELTS prep, in English & Hindi.";
+// Since 2026-11-28 (the learning labs) it also names CA, B.Com, NEET and JEE; NDA stays in the keywords and the page.
+export const siteDescription = "4K tech & AI courses, interview Q&A, UP, CBSE & ICSE boards, CA, B.Com, NEET, JEE, SSC, bank, UPSC & TET exams, and IELTS prep, in English & Hindi.";
 /**
  * Site-wide keywords: only searches that an indexed page answers (Tech Buzz, /interview-questions, /workflows,
  * /learn, /compare, /api-reference, /vocabulary), phrased the way people search. Google ignores the keywords tag
@@ -84,6 +85,17 @@ export const siteKeywords = [
   "MCB Streams", "4K programming video courses", "step-by-step coding video playlists", "Next.js 16 video course", "React 19 video course",
   "system design video course", "LangGraph video course", "n8n automation video course", "DSA video course", "Python video course",
   "DevOps tools video course", "AWS services video course",
+  // Learning labs in MCB Streams on the home page (2026-11-28): sample papers, test series, questions with answers and
+  // chapter-wise syllabus for each lab. The first sample paper of every exam is free there.
+  "free sample papers with answers", "online test series", "mock test with answers", "chapter wise questions and answers",
+  "CA Foundation sample papers", "CA Foundation MCQ", "CA Intermediate questions and answers", "CA Final MCQ questions", "CA exam preparation",
+  "B.Com notes chapter wise", "B.Com important questions", "B.Com MCQ questions", "M.Com notes chapter wise", "M.Com important questions",
+  "NEET test series", "NEET mock test", "NEET Biology MCQ", "UP CPMT preparation", "medical entrance exam preparation",
+  "JEE Main mock test", "IIT JEE test series", "JEE Physics Chemistry Maths MCQ", "IIT entrance exam preparation", "AKTU B.Tech admission",
+  "GATE practice questions", "CUET sample papers", "CLAT practice questions", "UGC NET Paper 1 questions", "CAT preparation", "BBA entrance exam preparation",
+  "NIMCET preparation", "MCA entrance exam questions", "BCA entrance exam preparation",
+  "Income Tax Inspector exam preparation", "IB ACIO questions", "LIC AAO questions", "EPFO SSA questions", "Coast Guard Navik questions", "ISRO exam questions",
+  "IELTS practice test", "technology practice papers with answers",
 ];
 export const privateMetadata: Metadata = { robots: { index: false, follow: false } };
 
