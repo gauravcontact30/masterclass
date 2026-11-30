@@ -1,8 +1,8 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
-import { BookOpenText, Clock, DoorOpen, Gauge, Globe2, Hourglass, Megaphone, MonitorSmartphone, Radio, ShieldCheck, Sigma, Timer, Trophy, UserCheck } from "lucide-react";
+import { BookOpenText, Clock, DoorOpen, Gauge, Globe2, Hourglass, Megaphone, Radio, ShieldCheck, Sigma, Timer, Trophy } from "lucide-react";
 import type { StreamVisitor } from "@/lib/live-visits";
-import { DEEP_MS, ENGAGED_MS, stayClock, stayText, timeLeaders, timeOnSite, type Engagement } from "@/lib/time-on-site";
+import { DEEP_MS, stayClock, stayText, timeLeaders, timeOnSite, type Engagement } from "@/lib/time-on-site";
 import { PillPager } from "./pill-pager";
 import { GROUP_LABEL } from "@/lib/visitor-report";
 import { LIVE_MS } from "@/lib/live-visits";
@@ -69,7 +69,6 @@ export function SuperAdminTimeOnSite({ everyone, from, ownHosts, windowLabel, ex
       <Kpi icon={Timer} tone="sky" label="Avg. time on screen" value={stayText(data.avgOnScreenMs)} note={`per visitor · median ${stayText(data.medianOnScreenMs)}`} />
       <Kpi icon={Hourglass} tone="lavender" label="Avg. visit length" value={stayText(data.avgVisitMs)} note={`arrival to last activity · median ${stayText(data.medianVisitMs)}`} />
       <Kpi icon={Sigma} tone="mint" label="Total time on screen" value={stayText(data.totalOnScreenMs)} note={`${n(data.people)} visitors · ${n(data.visits)} visits`} />
-      <Kpi icon={UserCheck} tone="peach" label="Engaged visitors" value={pct(data.engaged, data.people)} note={`${n(data.engaged)} stayed ${ENGAGED_MS / 1000} s or more on screen`} />
       <Kpi icon={BookOpenText} tone="butter" label="Deep readers" value={n(data.deep)} note={`${pct(data.deep, data.people)} read ${DEEP_MS / 60_000} min or more`} />
       <Kpi icon={Trophy} tone="rose" label="Longest visit" value={stayText(data.longestVisitMs)} note="most time in a single visit, arrival to last activity" />
     </dl>
@@ -85,7 +84,6 @@ export function SuperAdminTimeOnSite({ everyone, from, ownHosts, windowLabel, ex
         rows={data.pages.map(p => ({ key: p.path, label: <code title={p.title}>{p.path}</code>, sub: `${n(p.people)} visitors · ${n(p.views)} views`, a: stayText(p.totalMs), b: stayText(p.avgMs) }))} />
       <EngagementCard title="Sources that bring engaged visitors" icon={Megaphone} rows={data.sources} />
       <EngagementCard title="Engagement by country" icon={Globe2} rows={data.countries} render={key => <span className={styles.place}><CountryFlag code={key === "Unknown" ? null : key} size={16} />{key === "Unknown" ? "Not resolved" : countryName(key) || key}</span>} />
-      <EngagementCard title="Engagement by device" icon={MonitorSmartphone} rows={data.devices} />
       <Ranked title="Where visitors leave" icon={DoorOpen} empty="No finished visits yet." heads={["Exit page", "Exits", "Exit rate"]}
         rows={data.exits.map(e => ({ key: e.path, label: <code>{e.path}</code>, sub: `${n(e.views)} views`, a: n(e.exits), b: `${e.exitRate}%` }))} />
     </div>
@@ -104,7 +102,7 @@ export function SuperAdminTimeOnSite({ everyone, from, ownHosts, windowLabel, ex
       </table></div> : <p className={styles.empty}>No visits in this window yet.</p>}
     </article>
 
-    <p className={styles.note}><ShieldCheck size={14} aria-hidden="true" /><span><b>How the time is measured.</b> Time on screen is the time a page was visible (a hidden tab or a second window is not counted twice), from each page&apos;s leave beacon and the heartbeat of pages still open. Visit length runs from arrival to the last activity. Of {n(timed)} visits, <b>{n(data.timing.recorded)}</b> are fully recorded, <b>{n(data.timing.live)}</b> are still running and <b>{n(data.timing.partial)}</b> lost a beacon (only the recorded time is counted, nothing is guessed). Crawlers, automated browsers and visits under a second are left out.</span></p>
+    <p className={styles.note}><ShieldCheck size={14} aria-hidden="true" /><span><b>How the time is measured.</b> Time on screen is the time a page was visible (a hidden tab or a second window is not counted twice), from each page&apos;s leave beacon and the heartbeat of pages still open. Visit length runs from arrival to the last activity. Of {n(timed)} visits, <b>{n(data.timing.recorded)}</b> are fully recorded, <b>{n(data.timing.live)}</b> are still running and <b>{n(data.timing.partial)}</b> lost a beacon (only the recorded time is counted, nothing is guessed). Crawlers, automated browsers and visitors with a minute or less on screen in total are left out, so every visitor here has more than a minute on record; the figures above are their time within this window.</span></p>
   </section>;
 }
 

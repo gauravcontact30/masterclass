@@ -102,7 +102,7 @@ export function SuperAdminHourlyVisitors({ everyone, now, exact, ownHosts, days 
         <tfoot><tr><th scope="row" colSpan={2}>Whole day</th><td><b>{n(data.people)}</b><small>different people</small></td><td>{n(data.newVisitors)}</td><td colSpan={2} /><td>{n(data.views)}</td><td>{stayText(slots.reduce((sum, s) => sum + s.readingMs, 0))}</td><td colSpan={2} /></tr></tfoot>
       </table>
     </div>
-    <p className={styles.note}>A visitor is counted in every hour they opened a page, so the hours add up to more than the day&apos;s different people. New: their first visit ever began in that hour. Returning: guests seen here before. Reading: time on screen of the pages opened in that hour. Ranks go to the hours with the most visitors (ties broken by page views, then the earlier hour). Crawlers, automated browsers and visits under a second are left out, as everywhere on this page.</p>
+    <p className={styles.note}>A visitor is counted in every hour they opened a page, so the hours add up to more than the day&apos;s different people. New: their first visit ever began in that hour. Returning: guests seen here before. Reading: time on screen of the pages opened in that hour. Ranks go to the hours with the most visitors (ties broken by page views, then the earlier hour). Crawlers, automated browsers and visitors with a minute or less on screen are left out, as everywhere on this page.</p>
   </section>;
 }
 

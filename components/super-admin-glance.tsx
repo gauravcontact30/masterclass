@@ -37,6 +37,11 @@ export type GlanceProps = {
    * parts show together, with the day's hourly pulse in the live card (Live learners).
    */
   part?: "live" | "today";
+  /**
+   * The Overview (user request 2026-11-30): engaged visitors' information only. Leaves out the device split, new accounts
+   * (accounts, not visitors), bot counts and the figure checks, and the insights built on them.
+   */
+  engagedOnly?: boolean;
 };
 
 const n = (value: number | null | undefined) => value == null ? "—" : new Intl.NumberFormat("en-IN").format(value);
@@ -64,19 +69,20 @@ type Insight = { tone: "good" | "watch" | "info"; icon: LucideIcon; title: strin
 function insightsFor(p: GlanceProps): Insight[] {
   const out: Insight[] = [];
   const { today: t, yesterday: y } = p;
-  if (p.verified && p.verified.passed < p.verified.total) out.push({ tone: "watch", icon: AlertTriangle, title: "Some figures failed their checks", detail: `${p.verified.total - p.verified.passed} of ${p.verified.total} checks did not pass. Open "See the checks" above before quoting today's numbers.` });
+  if (!p.engagedOnly && p.verified && p.verified.passed < p.verified.total) out.push({ tone: "watch", icon: AlertTriangle, title: "Some figures failed their checks", detail: `${p.verified.total - p.verified.passed} of ${p.verified.total} checks did not pass. Open "See the checks" above before quoting today's numbers.` });
   if (y && y.views >= 20 && t.views != null) {
     const change = Math.round(((t.views - y.views) / y.views) * 100);
     if (change <= -30) out.push({ tone: "watch", icon: ArrowDownRight, title: `Traffic is ${Math.abs(change)}% below this time yesterday`, detail: `${n(t.views)} page views so far against ${n(y.views)}. Check whether a campaign ended, a page broke or it is simply a quieter day.` });
     else if (change >= 30) out.push({ tone: "good", icon: ArrowUpRight, title: `Traffic is ${change}% above this time yesterday`, detail: `${n(t.views)} page views so far against ${n(y.views)}${p.topSource ? `; most visitors came from ${p.topSource.name}` : ""}.` });
   }
   if (t.bounceRate != null && (t.sessions ?? 0) >= 10 && t.bounceRate >= 70) out.push({ tone: "watch", icon: MousePointerClick, title: `${t.bounceRate}% of visits ended on the first page`, detail: "Most people looked at one page and left. Look at the top entry page and where those visitors came from." });
-  if ((t.people ?? 0) >= 20 && (p.newAccounts ?? 0) === 0) out.push({ tone: "watch", icon: UserPlus, title: `No new accounts from ${n(t.people)} visitors`, detail: "Nobody has signed up yet today. Check the sign-up page and the Google sign-in." });
+  if (p.engagedOnly) { /* accounts and bots are not engaged-visitor figures */ }
+  else if ((t.people ?? 0) >= 20 && (p.newAccounts ?? 0) === 0) out.push({ tone: "watch", icon: UserPlus, title: `No new accounts from ${n(t.people)} visitors`, detail: "Nobody has signed up yet today. Check the sign-up page and the Google sign-in." });
   else if ((p.newAccounts ?? 0) > 0 && (t.people ?? 0) > 0) out.push({ tone: "good", icon: UserPlus, title: `${n(p.newAccounts)} new ${p.newAccounts === 1 ? "account" : "accounts"} ${p.day === "today" ? "today" : "in 24 h"}`, detail: `${share(p.newAccounts ?? 0, t.people ?? 0)}% of visitors signed up.` });
-  if ((p.bots ?? 0) > 0 && (p.bots ?? 0) > (t.people ?? 0)) out.push({ tone: "info", icon: Bot, title: "Bots outnumber real visitors", detail: `${n(p.bots)} automated sessions were filtered out against ${n(t.people)} people. They are excluded from every figure here.` });
+  if (!p.engagedOnly && (p.bots ?? 0) > 0 && (p.bots ?? 0) > (t.people ?? 0)) out.push({ tone: "info", icon: Bot, title: "Bots outnumber real visitors", detail: `${n(p.bots)} automated sessions were filtered out against ${n(t.people)} people. They are excluded from every figure here.` });
   // Who is on the site now and the top page have cards of their own, so they are not repeated here.
   if (!p.part && p.live.now === 0) out.push({ tone: "info", icon: Radio, title: "Nobody has a page open right now", detail: p.live.last30 ? `${n(p.live.last30)} ${p.live.last30 === 1 ? "person was" : "people were"} active in the last 30 minutes.` : "No activity in the last 30 minutes." });
-  if (!out.length) out.push({ tone: "good", icon: CheckCircle2, title: "Nothing needs attention", detail: "Traffic, engagement and the figure checks are all within their usual range." });
+  if (!out.length) out.push({ tone: "good", icon: CheckCircle2, title: "Nothing needs attention", detail: p.engagedOnly ? "Engaged traffic and engagement are within their usual range." : "Traffic, engagement and the figure checks are all within their usual range." });
   return out.slice(0, 5);
 }
 
@@ -92,7 +98,7 @@ export function SuperAdminGlance(props: GlanceProps) {
   const showLive = props.part !== "today", showToday = props.part !== "live", pulse = !props.part;
   const bounceTone = t.bounceRate == null ? "none" : t.bounceRate >= 70 ? "bad" : t.bounceRate >= 50 ? "mid" : "good";
 
-  return <div className={styles.glance} data-part={props.part}>
+  return <div className={styles.glance} data-part={props.part} data-engaged={props.engagedOnly || undefined}>
     {/* 1. Right now (with the day's pulse when both parts show together) */}
     {showLive && <article className={styles.hero} data-tone="mint">
       <header><span className={styles.pulseIcon} aria-hidden="true"><i /><Radio size={17} /></span><h3>On the site right now</h3></header>
@@ -147,7 +153,7 @@ export function SuperAdminGlance(props: GlanceProps) {
       </ul>
       </>}
       {groups && <p className={styles.line}><UserRound size={13} aria-hidden="true" /><b>{n(groups.signedIn)}</b>&nbsp;signed in&nbsp;·&nbsp;<b>{n(Math.max(0, people - groups.signedIn))}</b>&nbsp;guests{props.part ? " · new, returning and old in Visitors today" : ""}</p>}
-      {deviceTotal > 0 && <>
+      {!props.engagedOnly && deviceTotal > 0 && <>
         <div className={styles.split} role="img" aria-label={`Devices: ${devices.map(d => `${d.people} ${d.device}`).join(", ")}`}>{devices.map(d => <i key={d.device} style={{ flexGrow: d.people, background: DEVICE_COLOR[d.device] ?? "#9b978a" }} />)}</div>
         <ul className={styles.legend}>{devices.slice(0, 3).map(d => <li key={d.device}><i style={{ background: DEVICE_COLOR[d.device] ?? "#9b978a" }} />{share(d.people, deviceTotal)}% {d.device}</li>)}</ul>
       </>}
@@ -170,8 +176,8 @@ export function SuperAdminGlance(props: GlanceProps) {
       </div>
     </article>
 
-    {/* 5. Growth */}
-    <article className={styles.card} data-tone="sage">
+    {/* 5. Growth (not on the Overview: accounts are not visitors) */}
+    {!props.engagedOnly && <article className={styles.card} data-tone="sage">
       <header><span className={styles.cardIcon} aria-hidden="true"><UserPlus size={16} /></span><h3>Growth, {props.day === "today" ? "today" : "24 h"}</h3></header>
       <p className={styles.big}><strong>{n(props.newAccounts)}</strong><span>new {props.newAccounts === 1 ? "account" : "accounts"}</span></p>
       <p className={styles.line}><Sparkles size={13} aria-hidden="true" />{people ? `${share(props.newAccounts ?? 0, people)}% of visitors signed up` : "Waiting for the first visitor"}</p>
@@ -179,10 +185,10 @@ export function SuperAdminGlance(props: GlanceProps) {
         <li><Link2 size={14} aria-hidden="true" /><span>Top source</span><b title={props.topSource?.name}>{props.topSource ? props.topSource.name : "—"}</b><small>{props.topSource ? `${n(props.topSource.people)} ${props.topSource.people === 1 ? "person" : "people"}` : ""}</small></li>
         <li><FileText size={14} aria-hidden="true" /><span>Top page</span><b title={props.topPage?.path}>{props.topPage ? props.topPage.path : "—"}</b><small>{props.topPage ? `${n(props.topPage.people)} ${props.topPage.people === 1 ? "person" : "people"}` : ""}</small></li>
       </ul>
-    </article>
+    </article>}
 
-    {/* 6. Can the numbers be trusted */}
-    <article className={styles.card} data-tone="butter">
+    {/* 6. Can the numbers be trusted (not on the Overview: bot counts are not real visitors) */}
+    {!props.engagedOnly && <article className={styles.card} data-tone="butter">
       <header><span className={styles.cardIcon} aria-hidden="true"><ShieldCheck size={16} /></span><h3>Data quality</h3></header>
       {props.part ? <p className={styles.big}><strong>{n(props.bots)}</strong><span>bot sessions filtered</span></p>
         : <p className={styles.big}><strong>{props.verified ? `${props.verified.passed}/${props.verified.total}` : "—"}</strong><span>checks passed</span></p>}
@@ -191,7 +197,7 @@ export function SuperAdminGlance(props: GlanceProps) {
         {!props.part && <li><Bot size={14} aria-hidden="true" /><span>Bot sessions filtered</span><b>{n(props.bots)}</b><small>never counted</small></li>}
         <li><Clock size={14} aria-hidden="true" /><span>Last read</span><b>{props.updatedAt ?? "—"}</b><small>IST</small></li>
       </ul>
-    </article>
+    </article>}
 
     {/* 7. What needs a look */}
     <article className={styles.insights} data-tone="rose">

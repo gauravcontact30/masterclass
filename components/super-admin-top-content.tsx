@@ -89,6 +89,6 @@ export function SuperAdminTopContent({ everyone, dayStart, now, days, exact }: {
           </div>}
         </li>; })}
     </ol>}
-    <p className={styles.note}>Counted from the same real visitors as the rest of the Overview: crawlers, automated browsers, this site&apos;s own machines and anyone who stayed under a second are left out, and one person is one visitor however many times they open a page. Learning content means every content page; the home page, sign-in, plans, legal pages, settings and a learner&apos;s own notes are not ranked. Visits are kept for {plural(days, "day")}, so that is the longest window.</p>
+    <p className={styles.note}>Counted from the same real visitors as the rest of the Overview: crawlers, automated browsers, this site&apos;s own machines and anyone with a minute or less on screen are left out, and one person is one visitor however many times they open a page. Learning content means every content page; the home page, sign-in, plans, legal pages, settings and a learner&apos;s own notes are not ranked. Visits are kept for {plural(days, "day")}, so that is the longest window.</p>
   </section>;
 }

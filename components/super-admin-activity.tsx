@@ -1,21 +1,22 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
-import { Timer, History, Repeat, Activity, TrendingDown, TrendingUp, Trophy, AppWindow, ArrowLeft, Calendar, Clock, Compass, Download, ExternalLink, Eye, Globe, Laptop, LogOut, MapPin, Megaphone, Monitor, MonitorSmartphone, MousePointerClick, Radio, RefreshCw, ShieldCheck, Smartphone, Tablet, Terminal, UserPlus, UserRound, Users } from "lucide-react";
+import { Timer, History, Repeat, Activity, TrendingDown, TrendingUp, Trophy, ArrowLeft, Calendar, Clock, Compass, Download, ExternalLink, Eye, Globe, Laptop, LogOut, MapPin, Megaphone, Monitor, MousePointerClick, Radio, RefreshCw, ShieldCheck, Smartphone, Tablet, UserPlus, UserRound, Users } from "lucide-react";
 import { Card } from "./ui/card";
 import { Button } from "./ui/button";
 import { AdminError, AdminLoading } from "./super-admin-feedback";
 import { AdminTable } from "./super-admin-table";
-import { SuperAdminNewUserLocations } from "./super-admin-new-user-locations";
 import { locationLabel } from "@/lib/visitor-location";
 import { VISIT_RETENTION_DAYS } from "@/lib/visit-retention";
 import { countryName } from "./super-admin-audience";
 import { SectionHead, SectionNav } from "./super-admin-section-head";
 import { periodSummary, type PeriodSummary, type StreamVisitor } from "@/lib/live-visits";
-import { GROUP_LABEL, uncountedBrowsers, visitorReport, type Count, type PersonRow, type VisitorGroup, type VisitRow } from "@/lib/visitor-report";
+import { GROUP_LABEL, visitorReport, type Count, type PersonRow, type VisitorGroup, type VisitRow } from "@/lib/visitor-report";
 import { CountryFlag } from "./country-flag";
 import { useStreamVisitors } from "./use-stream-visitors";
 import { SuperAdminTimeOnSite } from "./super-admin-time-on-site";
-import { siAndroid, siApple, siBrave, siFacebook, siFirefoxbrowser, siGoogle, siGooglechrome, siInstagram, siIos, siLinux, siMacos, siOpera, siSafari, siSamsung, siUbuntu, siWhatsapp, siYoutube, type SimpleIcon } from "simple-icons";
+import { EngagedHero } from "./super-admin-engaged-hero";
+import { engagedAudience } from "@/lib/engaged-audience";
+import { siFacebook, siGoogle, siInstagram, siWhatsapp, siYoutube, type SimpleIcon } from "simple-icons";
 import shell from "./super-admin-dashboard.module.css";
 import styles from "./super-admin-activity.module.css";
 
@@ -25,9 +26,9 @@ import styles from "./super-admin-activity.module.css";
  * figure appears once: time figures only in Time on site, the visitor groups only in New & returning.
  */
 const NAV = [
-  { id: "ac-audience", label: "Audience", icon: Users }, { id: "ac-traffic", label: "Daily visitors", icon: Activity }, { id: "ac-new", label: "Loyalty", icon: UserPlus }, { id: "ac-time", label: "Time on site", icon: Timer },
-  { id: "ac-sources", label: "Sources", icon: Megaphone }, { id: "ac-places", label: "Places & pages", icon: MapPin }, { id: "ac-tech", label: "Devices", icon: MonitorSmartphone },
-  { id: "ac-accounts", label: "New accounts", icon: UserRound }, { id: "ac-people", label: "People & visits", icon: Users },
+  { id: "ac-audience", label: "Engaged audience", icon: Users }, { id: "ac-traffic", label: "Daily visitors", icon: Activity }, { id: "ac-new", label: "Loyalty", icon: UserPlus }, { id: "ac-time", label: "Time on site", icon: Timer },
+  { id: "ac-sources", label: "Sources", icon: Megaphone }, { id: "ac-places", label: "Places & pages", icon: MapPin },
+  { id: "ac-people", label: "People & visits", icon: Users },
 ];
 const LIGHT_TONES = ["sky", "mint", "lavender", "peach", "butter", "rose", "sage", "aqua"] as const;
 
@@ -61,13 +62,15 @@ const errorText = (code: string) => code === "migration_required"
  * The super admin's User activities page: the reporting window and the people in it. Every visitor figure, list and
  * breakdown here is counted from the Live visitor stream's people (lib/visitor-report.ts), the same people the
  * Overview counts, read from the site_visits table; nothing is counted from the per-browser SQL report, which also
- * counted scrapers and page loads that were never on screen (user request 2026-11-24). Only "new accounts created"
- * comes from the SQL report: it counts accounts, not visits.
+ * counted scrapers and page loads that were never on screen (user request 2026-11-24). Information that is not about
+ * engaged visitors (new accounts, devices and browsers) is left off this page (user request 2026-11-30).
+ *
+ * Engaged visitors only (user request 2026-11-30): every visitor figure here counts people with more than a minute on
+ * screen (lib/engaged-audience.ts). The banner at the top says how many real visitors that leaves out.
  */
 export function SuperAdminActivity({ days, query }: { days: number; query: string }) {
-  const [accounts, setAccounts] = useState<number | null>(null);
   const [person, setPerson] = useState<{ key: string; label: string } | null>(null);
-  const stream = useStreamVisitors(15_000);
+  const stream = useStreamVisitors(15_000, true, true);
   // Visits are kept VISIT_RETENTION_DAYS days: a longer window can only ever show those.
   const span = Math.min(days, stream.days || VISIT_RETENTION_DAYS);
   const from = stream.now - span * 86_400_000;
@@ -75,23 +78,12 @@ export function SuperAdminActivity({ days, query }: { days: number; query: strin
   const sum = useMemo(() => stream.everyone ? periodSummary(stream.everyone, from, Infinity, ownHosts) : null, [stream, from, ownHosts]);
   const report = useMemo(() => stream.everyone ? visitorReport(stream.everyone, from, Infinity, ownHosts) : null, [stream, from, ownHosts]);
   const dayRows = useMemo(() => stream.everyone ? dailyRows(stream.everyone, from, stream.now, stream.now - stream.days * 86_400_000, ownHosts) : [], [stream, from, ownHosts]);
-  const left = useMemo(() => stream.everyone ? uncountedBrowsers(stream.rows, stream.everyone, from) : 0, [stream, from]);
+  const engaged = useMemo(() => stream.all ? engagedAudience(stream.all, from, Infinity, ownHosts) : null, [stream, from, ownHosts]);
 
-  // New accounts created in the window: accounts, not visits, so they come from the database report. Read once per
-  // window and every minute after.
-  useEffect(() => {
-    const controller = new AbortController();
-    const load = () => fetch(`/api/super-admin/activity?days=${days}`, { cache: "no-store", signal: controller.signal })
-      .then(response => response.ok ? response.json() : null).then(body => { if (body?.totals) setAccounts(Number(body.totals.newAccounts) || 0); }).catch(() => {});
-    void load();
-    const timer = setInterval(() => { if (document.visibilityState === "visible") void load(); }, 60_000);
-    return () => { controller.abort(); clearInterval(timer); };
-  }, [days]);
 
   if (person) return <PersonTimeline person={person} onBack={() => setPerson(null)} />;
   if (stream.failed && !stream.everyone) return <AdminError>{errorText("")}<Button variant="outline" onClick={stream.reload}>Retry activity</Button></AdminError>;
-  if (!sum || !report) return <AdminLoading>Loading user activity…</AdminLoading>;
-  const toRows = <K extends string>(list: ({ people: number } & Record<K, string>)[], key: K) => list.map(item => ({ [key]: item[key], visitors: item.people }) as Row);
+  if (!sum || !report) return <AdminLoading>Loading engaged visitors…</AdminLoading>;
   const counts = (list: Count[], label = (c: Count) => c.label) => list.map(c => ({ name: label(c), visitors: c.people, visits: c.visits }) as Row);
   const recordsStart = new Date(stream.now - stream.days * 86_400_000).toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "Asia/Kolkata" });
 
@@ -111,17 +103,17 @@ export function SuperAdminActivity({ days, query }: { days: number; query: strin
     </div>
     {stream.capped && <AdminError>This window holds more than 20,000 page views; only the newest 20,000 are counted.</AdminError>}
 
-    <SectionHead id="ac-audience" index={1} title="Audience" question="How many people came in this window, how long they stayed and how many were new." icon={Users} tone="lavender" />
+    <SectionHead id="ac-audience" index={1} title="Engaged audience" question="How many people spent more than a minute on screen in this window, how deep they went and how many shorter visits were left out." icon={Users} tone="lavender" />
+    <EngagedHero data={engaged} windowLabel={span === 1 ? "in the last 24 hours" : `in the last ${span} days`} />
     <div className={styles.metrics}>
-      <Stat tone="lavender" index={0} icon={<Users size={16} />} label="Visitors" value={number(sum.people)} note="People: a signed-in account, or one device (cookie resets linked)" />
+      <Stat tone="lavender" index={0} icon={<Users size={16} />} label="Engaged visitors" value={number(sum.people)} note="More than a minute on screen · one person per account or device" />
       <Stat tone="sky" index={1} icon={<MousePointerClick size={16} />} label="Page views" value={number(sum.views)} note={`${sum.pagesPerSession ?? "—"} pages per visit · on screen ≥ 1 s`} />
       <Stat tone="mint" index={2} icon={<Radio size={16} />} label="Visits" value={number(sum.sessions)} note="A visit ends after 30 minutes without activity" />
-      <Stat tone="peach" index={3} icon={<UserRound size={16} />} label="Signed-in learners" value={number(sum.signedIn)} note={`${pct(sum.signedIn, sum.people)} of visitors · ${accounts == null ? "—" : number(accounts)} new accounts created`} />
+      <Stat tone="peach" index={3} icon={<UserRound size={16} />} label="Signed-in learners" value={number(sum.signedIn)} note={`${pct(sum.signedIn, sum.people)} of engaged visitors were signed in`} />
       <Stat tone="sage" index={4} icon={<ArrowLeft size={16} />} label="Bounce rate" value={sum.bounceRate == null ? "—" : `${sum.bounceRate}%`} note="Visits that opened a single page" />
     </div>
-    {left > 0 && <p className={styles.windowNote} role="status"><ShieldCheck size={14} aria-hidden="true" /><span><b>{number(left)}</b> more {left === 1 ? "browser" : "browsers"} loaded a page in this window but never showed it on screen (scrapers, link prefetchers, tabs closed at once). They are left out of every figure on this page and the Overview.</span></p>}
 
-    <SectionHead id="ac-traffic" index={2} title="Daily visitors" question="How many people came on each complete day of the window, how many were new or returning, and what each day's best source and page were." icon={Activity} tone="sky" />
+    <SectionHead id="ac-traffic" index={2} title="Daily visitors" question="How many engaged visitors came on each complete day of the window, how many were new or returning, and what each day's best source and page were." icon={Activity} tone="sky" />
     <DailyVisitors rows={dayRows} />
 
     <SectionHead id="ac-new" index={3} title="Loyalty: new, returning and old visitors" question="How many came for the first time or came back in this window, how often they visit and how long they stay away between visits." icon={UserPlus} tone="mint" />
@@ -154,20 +146,11 @@ export function SuperAdminActivity({ days, query }: { days: number; query: strin
       <Breakdown title="Pages read" icon={<Eye size={16} />} tone="lavender" rows={sum.pages.map(p => ({ name: p.title || p.path, visitors: p.people, path: p.path, read: p.avgReadMs }) as Row)} label="name" value="visitors" heads={["Page", "Visitors"]} extra={row => `${show(row.path)}${row.read != null ? ` · ${duration(Number(row.read) / 1000)} avg read` : ""}`} />
     </div>
 
-    <SectionHead id="ac-tech" index={7} title="Devices" question="What visitors browse with." icon={MonitorSmartphone} tone="mint" />
-    <div className={styles.breakdowns}>
-      <Breakdown title="Devices" icon={<MonitorSmartphone size={16} />} tone="sky" rows={toRows(sum.devices, "device")} label="device" value="visitors" heads={["Device", "Visitors"]} rowIcon={row => deviceIcon(show(row.device))} />
-      <Breakdown title="Browsers" icon={<Compass size={16} />} tone="lavender" rows={toRows(sum.browsers, "browser")} label="browser" value="visitors" heads={["Browser", "Visitors"]} rowIcon={row => brandIcon(show(row.browser), BROWSER_MARKS, <Globe size={15} />)} />
-      <Breakdown title="Operating systems" icon={<Terminal size={16} />} tone="mint" rows={toRows(sum.systems, "os")} label="os" value="visitors" heads={["Operating system", "Visitors"]} rowIcon={row => brandIcon(show(row.os), OS_MARKS, <AppWindow size={15} />)} />
-    </div>
-
-    <SectionHead id="ac-accounts" index={8} title="New accounts" question="Accounts created in this window: where each person was and how much they have used the site since." icon={UserRound} tone="lavender" />
-    <SuperAdminNewUserLocations days={days} query={query} />
-
-    <SectionHead id="ac-people" index={9} title="People & visits" question="Each person and every individual visit in the window. Open one to see their full timeline." icon={UserRound} tone="rose" />
+    <SectionHead id="ac-people" index={7} title="People & visits" question="Each engaged visitor and every individual visit in the window. Open one to see their full timeline." icon={UserRound} tone="rose" />
     <People rows={report.people_} query={query} onOpen={(key, label) => setPerson({ key, label })} />
     <VisitLog rows={report.visits} query={query} onOpen={(key, label) => setPerson({ key, label })} />
-    <p className={shell.note}>Visits are recorded by a first-party beacon on every page (super admin pages excluded). Crawlers, automated browsers, this site&apos;s own machines and page loads that were never on screen are left out. A visitor is one person: their signed-in account, or one device (an in-app browser that drops its cookie still counts once). IP addresses are stored masked. Visits are kept for {VISIT_RETENTION_DAYS} days, so no window reaches further back than that.</p>
+
+    <p className={shell.note}>Visits are recorded by a first-party beacon on every page (super admin pages excluded). Crawlers, automated browsers, this site&apos;s own machines, page loads that were never on screen and visitors with a minute or less on screen in total are left out. A visitor is one person: their signed-in account, or one device (an in-app browser that drops its cookie still counts once). IP addresses are stored masked. Visits are kept for {VISIT_RETENTION_DAYS} days, so no window reaches further back than that.</p>
   </div>;
 }
 
@@ -274,8 +257,6 @@ function DailyChart({ rows }: { rows: { day: string; label?: string; views: numb
 
 // Brand marks (simple-icons, CC0) for the browsers and systems it covers. Windows and Edge are not in simple-icons,
 // so they and anything unrecognised get a neutral Lucide icon. Black marks are drawn in ink so they read on the tint.
-const BROWSER_MARKS: [RegExp, SimpleIcon][] = [[/samsung/i, siSamsung], [/opera/i, siOpera], [/brave/i, siBrave], [/firefox/i, siFirefoxbrowser], [/safari/i, siSafari], [/chrome|chromium/i, siGooglechrome]];
-const OS_MARKS: [RegExp, SimpleIcon][] = [[/android/i, siAndroid], [/ios|iphone|ipad/i, siIos], [/mac/i, siMacos], [/ubuntu/i, siUbuntu], [/linux/i, siLinux], [/apple/i, siApple]];
 const CAMPAIGN_MARKS: [RegExp, SimpleIcon][] = [[/^(ig|insta)/i, siInstagram], [/^(fb|facebook|meta)/i, siFacebook], [/youtube|^yt$/i, siYoutube], [/whatsapp|^wa$/i, siWhatsapp], [/google|^g$/i, siGoogle]];
 function SimpleMark({ icon }: { icon: SimpleIcon }) {
   return <svg viewBox="0 0 24 24" width={15} height={15} fill={icon.hex === "000000" ? "#3d3d3a" : `#${icon.hex}`}><path d={icon.path} /></svg>;

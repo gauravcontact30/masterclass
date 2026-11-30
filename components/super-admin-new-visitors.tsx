@@ -31,7 +31,8 @@ const gap = (ms: number) => ms < 3600_000 ? `${Math.max(1, Math.round(ms / 60_00
 const pct = (part: number, whole: number) => whole ? `${Math.round((part / whole) * 100)}%` : "—";
 const GROUP_ICON: Record<VisitorGroup, LucideIcon> = { new: UserPlus, returning: Repeat, old: History };
 
-export function NewVisitorsToday({ everyone, rows, dayStart, now, ownHosts, recordsFrom }: { everyone: StreamVisitor[]; rows: StreamVisit[]; dayStart: number; now: number; ownHosts: string[]; recordsFrom: number }) {
+/** `engagedOnly` (the Overview): `everyone` holds only visitors with more than a minute on screen, so the left-out note says so. */
+export function NewVisitorsToday({ everyone, rows, dayStart, now, ownHosts, recordsFrom, engagedOnly = false }: { everyone: StreamVisitor[]; rows: StreamVisit[]; dayStart: number; now: number; ownHosts: string[]; recordsFrom: number; engagedOnly?: boolean }) {
   const [group, setGroup] = useState<VisitorGroup>("new");
   const [page, setPage] = useState(1);
   const report = useMemo(() => visitorReport(everyone, dayStart, Infinity, ownHosts), [everyone, dayStart, ownHosts]);
@@ -77,7 +78,9 @@ export function NewVisitorsToday({ everyone, rows, dayStart, now, ownHosts, reco
       </div>
       <Pager page={current} pages={pages} total={list.length} size={PAGE_SIZE} onPage={setPage} />
     </> : <p className={styles.empty}><Sparkles size={14} aria-hidden="true" />No {GROUP_LABEL[group].toLowerCase()} visitors yet today.</p>}
-    <p className={live.note}>{left > 0 ? <>Left out today: <b>{n(left)}</b> {left === 1 ? "browser" : "browsers"} that loaded a page but never showed it on screen (scrapers, link prefetchers, tabs closed at once). They stay in the database but are not counted as visitors here or anywhere else in Super Admin. </> : null}Visits are kept from {records}, so an old visitor&apos;s first visit is before that date and is not guessed.</p>
+    <p className={live.note}>{left > 0 ? engagedOnly
+      ? <>Left out today: <b>{n(left)}</b> {left === 1 ? "browser" : "browsers"} whose visitor had a minute or less on screen, or that never showed a page at all (scrapers, link prefetchers, tabs closed at once). They stay in the database but are not counted on this page. </>
+      : <>Left out today: <b>{n(left)}</b> {left === 1 ? "browser" : "browsers"} that loaded a page but never showed it on screen (scrapers, link prefetchers, tabs closed at once). They stay in the database but are not counted as visitors here or anywhere else in Super Admin. </> : null}Visits are kept from {records}, so an old visitor&apos;s first visit is before that date and is not guessed.</p>
   </article>;
 }
 

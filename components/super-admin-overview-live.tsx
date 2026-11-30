@@ -19,6 +19,8 @@ import { SuperAdminGlance, type GlanceProps } from "./super-admin-glance";
 import { SuperAdminHourlyVisitors } from "./super-admin-hourly-visitors";
 import { LiveNowTable } from "./super-admin-time-on-site";
 import { SuperAdminTopContent } from "./super-admin-top-content";
+import { EngagedHero } from "./super-admin-engaged-hero";
+import { engagedAudience, isQualifiedVisitor } from "@/lib/engaged-audience";
 // Its charts (Recharts) load with this section only, not with the console's first paint.
 const SuperAdminThreeDays = dynamic(() => import("./super-admin-three-days").then(module => module.SuperAdminThreeDays), { ssr: false });
 
@@ -265,7 +267,10 @@ export function OverviewLive({ snapshot, onRefreshSnapshot, visitorsOnly = false
   // Indexes visits and presence; includes all live visitors and active sessions.
   const index = useMemo(() => indexVisits(streamRows, stream ? stream.presence && [...stream.presence.values()] : null, stream ? [...stream.clicks.values()] : []), [streamRows, stream]);
   const streamApiCalls = useMemo(() => stream ? [...stream.apiCalls.values()] : [], [stream]);
-  const everyone = useMemo(() => streamVisitors(index, clockNow, stream?.emails), [index, clockNow, stream]);
+  // Every real visitor (bots and sub-second loads already gone). The Overview then keeps only engaged visitors, more than
+  // a minute on screen (lib/engaged-audience.ts, user request 2026-11-30); Live learners keeps the one-second rule.
+  const allVisitors = useMemo(() => streamVisitors(index, clockNow, stream?.emails), [index, clockNow, stream]);
+  const everyone = useMemo(() => visitorsOnly ? allVisitors.filter(isQualifiedVisitor) : allVisitors, [allVisitors, visitorsOnly]);
   const counts = useMemo(() => ({
     all: everyone.length, live: everyone.filter(v => v.live).length, signed: everyone.filter(v => v.signedIn).length,
     new: everyone.filter(v => v.first.new_visitor && !v.signedIn).length,
@@ -290,6 +295,8 @@ export function OverviewLive({ snapshot, onRefreshSnapshot, visitorsOnly = false
   // "Last three days" counts from this same read, so it can never disagree with the panels above it.
   const daysFeed = useMemo(() => ({ everyone: stream ? everyone : null, now: clockNow, capped: Boolean(stream?.capped) }), [stream, everyone, clockNow]);
   const todaySum = useMemo(() => periodSummary(everyone, dayStart, Infinity, ownHosts), [everyone, dayStart, ownHosts]);
+  // The engaged-audience banner: only from the complete stream, never the SQL report (it cannot time each person on screen).
+  const engagedToday = useMemo(() => visitorsOnly && exact ? engagedAudience(allVisitors, dayStart, Infinity, ownHosts) : null, [visitorsOnly, exact, allVisitors, dayStart, ownHosts]);
   const hourSum = useMemo(() => periodSummary(everyone, clockNow - 3600_000, Infinity, ownHosts), [everyone, clockNow, ownHosts]);
   const readSum = useMemo(() => periodSummary(everyone, clockNow - 30 * 60_000, Infinity, ownHosts), [everyone, clockNow, ownHosts]);
   // The rolling 24 hours, beside "today" (from 00:00 IST): early in the IST day, today alone looks small.
@@ -324,6 +331,12 @@ export function OverviewLive({ snapshot, onRefreshSnapshot, visitorsOnly = false
     topSource: todaySum.sources[0] ? { name: todaySum.sources[0].source, people: todaySum.sources[0].people } : null,
     topCountry: todaySum.countries.find(c => c.country !== "Unknown") ?? null,
     devices: todaySum.devices,
+  } : visitorsOnly ? {
+    // The database report cannot tell who spent more than a minute on screen, so on the Overview it never stands in for
+    // the engaged-visitor figures: they stay blank until the visitor stream holds the whole day.
+    views: undefined, people: undefined, sessions: undefined, signedIn: undefined, newVisitors: undefined,
+    bounceRate: null, avgSessionSeconds: null, pagesPerSession: null, readingPerPerson: null as number | null,
+    hours: todaySum.hours, topPage: null, topSource: null, topCountry: null, devices: [] as { device: string; people: number }[],
   } : {
     views: t?.pageViews, people: t?.people ?? t?.visitors, sessions: t?.sessions, signedIn: t?.signedInUsers, newVisitors: t?.newVisitors,
     bounceRate: t?.bounceRate ?? null, avgSessionSeconds: t?.avgSessionSeconds ?? null, pagesPerSession: t?.pagesPerSession ?? null,
@@ -370,6 +383,7 @@ export function OverviewLive({ snapshot, onRefreshSnapshot, visitorsOnly = false
   const glance: GlanceProps = {
     day, exact, groups: groupsToday,
     live: heartbeats ? { now: counts.live, signed: counts.liveSigned, last30: counts.recent, last30Signed: counts.recentSigned, viewsLastHour: hourSum.views, peopleLastHour: hourSum.people }
+      : visitorsOnly ? { now: counts.live, signed: counts.liveSigned, last30: counts.recent, last30Signed: counts.recentSigned, viewsLastHour: hourSum.views, peopleLastHour: hourSum.people }
       : { now: report?.totals.liveNow ?? 0, signed: report?.totals.liveSignedIn ?? 0, last30: counts.recent, last30Signed: counts.recentSigned, viewsLastHour: hourSum.views, peopleLastHour: hourSum.people },
     today: { people: fig.people, views: fig.views, sessions: fig.sessions, signedIn: fig.signedIn, newVisitors: fig.newVisitors, returning: exact ? todaySum.returning : null, bounceRate: fig.bounceRate, avgVisitSeconds: fig.avgSessionSeconds, pagesPerVisit: fig.pagesPerSession, readingPerPersonSeconds: fig.readingPerPerson == null ? null : fig.readingPerPerson / 1000 },
     yesterday: exact && dayStart - 86_400_000 >= clockNow - (stream?.days ?? 1) * 86_400_000 ? { people: sameTimeYesterday.people, views: sameTimeYesterday.views, sessions: sameTimeYesterday.sessions } : null,
@@ -377,15 +391,15 @@ export function OverviewLive({ snapshot, onRefreshSnapshot, visitorsOnly = false
     devices: fig.devices.map(d => ({ device: d.device, people: d.people })),
     topSource: fig.topSource, topPage: fig.topPage ? { path: fig.topPage.path, views: fig.topPage.views, people: fig.topPage.people } : null,
     topCountry: fig.topCountry ? { country: countryName(fig.topCountry.country) || fig.topCountry.country, code: fig.topCountry.country, people: fig.topCountry.people } : null,
-    newAccounts: t?.newAccounts, bots: live?.totals.bots,
-    verified: checks ? { passed: checks.length - failed.length, total: checks.length } : null,
+    newAccounts: visitorsOnly ? null : t?.newAccounts, bots: visitorsOnly ? null : live?.totals.bots, engagedOnly: visitorsOnly,
+    verified: checks && !visitorsOnly ? { passed: checks.length - failed.length, total: checks.length } : null,
     paused, updatedAt: readAt ? clockMinute(readAt + offset) : null,
   };
 
   // Shared by both layouts below (the Overview and Live learners).
   const streamPanel = (
   <article className={`${styles.panel} ${styles.full}`} data-tone="mint">
-    <h3><Radio size={16} aria-hidden="true" />Live visitor stream<span>{everyone.length ? `${n(everyone.length)} ${everyone.length === 1 ? "visitor" : "visitors"} · ${n(counts.views)} views in ${stream ? `the last ${streamDays} ${streamDays === 1 ? "day" : "days"}` : "the 24 h report's newest events (full stream loading)"} · newest first` : ""}</span></h3>
+    <h3><Radio size={16} aria-hidden="true" />{visitorsOnly ? "Engaged visitor stream" : "Live visitor stream"}<span>{everyone.length ? `${n(everyone.length)} ${visitorsOnly ? "engaged " : ""}${everyone.length === 1 ? "visitor" : "visitors"} · ${n(counts.views)} views in ${stream ? `the last ${streamDays} ${streamDays === 1 ? "day" : "days"}` : "the 24 h report's newest events (full stream loading)"} · newest first` : ""}</span></h3>
     {everyone.length > 0 && <div className={styles.streamBar}>
       <dl className={styles.streamStats}>
         {!visitorsOnly && <div data-live={counts.live > 0 || undefined}><dt>On the site now</dt><dd>{n(counts.live)}</dd><small>{counts.live ? `${n(counts.liveSigned)} signed in · ${heartbeats ? "page open now" : "page opened in the last 30 min"}` : "nobody has a page open"}</small></div>}
@@ -393,10 +407,10 @@ export function OverviewLive({ snapshot, onRefreshSnapshot, visitorsOnly = false
         <div><dt>Reading time per visitor</dt><dd>{counts.engaged == null ? "—" : spent(counts.engaged / 1000)}</dd><small>pages on screen, all {streamDays} days</small></div>
         <div><dt>Pages per visitor</dt><dd>{counts.pages ?? "—"}</dd><small>{n(counts.signed)} signed in · {n(counts.new)} new guests</small></div>
       </dl>
-      <div className={styles.filters} role="group" aria-label="Show visitors">{STREAM_FILTERS.map(f => <button key={f.id} type="button" aria-pressed={streamFilter === f.id} onClick={() => { setStreamFilter(f.id); setVisitPage(1); }}><f.icon size={12} aria-hidden="true" />{f.label} <b>{n(counts[f.id])}</b></button>)}</div>
+      <div className={styles.filters} role="group" aria-label="Show visitors">{STREAM_FILTERS.filter(f => !visitorsOnly || f.id !== "private").map(f => <button key={f.id} type="button" aria-pressed={streamFilter === f.id} onClick={() => { setStreamFilter(f.id); setVisitPage(1); }}><f.icon size={12} aria-hidden="true" />{f.label} <b>{n(counts[f.id])}</b></button>)}</div>
     </div>}
     {visitors.length ? <>
-      <VisitorRoutes visitors={visitors} apiCalls={streamApiCalls} />
+      {!visitorsOnly && <VisitorRoutes visitors={visitors} apiCalls={streamApiCalls} />}
       <div className={styles.streamTableWrap}>
         <div className={styles.streamHeadRow} aria-hidden="true">
           <span className={styles.streamHeadTitle}>
@@ -450,7 +464,7 @@ export function OverviewLive({ snapshot, onRefreshSnapshot, visitorsOnly = false
                           ) : (
                             <span className={styles.badgeReturning}>Returning</span>
                           )}
-                          {row.privateWindow && <span className={styles.badgePrivate} title={row.privateWindow === "detected" ? "The browser reported a private window" : "A known device arrived with a brand-new cookie: a private window, or cookies were cleared"}>
+                          {!visitorsOnly && row.privateWindow && <span className={styles.badgePrivate} title={row.privateWindow === "detected" ? "The browser reported a private window" : "A known device arrived with a brand-new cookie: a private window, or cookies were cleared"}>
                             <EyeOff size={10} aria-hidden="true" /> {row.privateWindow === "detected" ? "Private window" : "Likely private"}
                           </span>}
                           <code className={styles.idChip}>ID: {row.key.replace(/^(visitor|device):/, "").slice(0, 8)}</code>
@@ -537,7 +551,7 @@ export function OverviewLive({ snapshot, onRefreshSnapshot, visitorsOnly = false
                             <Device size={11} aria-hidden="true" />
                             <span>{[v.browser, v.os].filter(Boolean).join(" · ") || "Browser not reported"}</span>
                           </div>
-                          <div className={styles.clientSpecItem} title={v.screen ? `Screen ${v.screen} px` : "Screen size not reported"}>
+                          {!visitorsOnly && <><div className={styles.clientSpecItem} title={v.screen ? `Screen ${v.screen} px` : "Screen size not reported"}>
                             <Monitor size={11} aria-hidden="true" />
                             <span>{v.screen ? `${v.screen} px` : "Screen not reported"}</span>
                           </div>
@@ -548,12 +562,12 @@ export function OverviewLive({ snapshot, onRefreshSnapshot, visitorsOnly = false
                           <div className={styles.clientSpecItem} title={(v.timezone ?? row.first.timezone) ? `Device time zone ${v.timezone ?? row.first.timezone}${local?.offset ? ` (${local.offset})` : ""}` : "Time zone not reported"}>
                             <Clock size={11} aria-hidden="true" />
                             <span>{v.timezone ?? row.first.timezone ?? "Time zone not reported"}</span>
-                          </div>
+                          </div></>}
                           {v.device && <div className={styles.clientSpecItem} title="Device class from the browser's user agent">
                             <Device size={11} aria-hidden="true" />
                             <span>{v.device.charAt(0).toUpperCase() + v.device.slice(1)}</span>
                           </div>}
-                          {v.ip_masked && <div className={styles.clientSpecItem} title="Network address with its last part masked">
+                          {!visitorsOnly && v.ip_masked && <div className={styles.clientSpecItem} title="Network address with its last part masked">
                             <Network size={11} aria-hidden="true" />
                             <span>{v.ip_masked}</span>
                           </div>}
@@ -562,7 +576,7 @@ export function OverviewLive({ snapshot, onRefreshSnapshot, visitorsOnly = false
                         {local && <p className={styles.localTime} title="The visitor's own clock, from the time zone their browser reported">
                           <Clock size={10} aria-hidden="true" /> Their local time: <b>{local.text}</b> · {local.part}{local.offset ? ` · ${local.offset}` : ""}
                         </p>}
-                        {language && !/^en\b/i.test(language) && <p className={styles.langNote}>Browser prefers {languageName(language)}: the site is English-only for now.</p>}
+                        {!visitorsOnly && language && !/^en\b/i.test(language) && <p className={styles.langNote}>Browser prefers {languageName(language)}: the site is English-only for now.</p>}
 
                         <div className={styles.trafficSourceRow}>
                           <span className={styles.sourceBadge} title={row.source ? `Traffic source of this visit: ${row.source}` : "No referrer or campaign: typed, bookmarked or opened from an app"}>
@@ -736,7 +750,7 @@ export function OverviewLive({ snapshot, onRefreshSnapshot, visitorsOnly = false
           })}
         </ol>
       </div>
-    </> : <p className={styles.empty}>{everyone.length ? "No visitors match this filter." : report || stream ? `No page views recorded in ${streamDays === 1 ? "the last 24 hours" : `the last ${streamDays} days`} yet.` : "Connecting to live tracking…"}</p>}
+    </> : <p className={styles.empty}>{everyone.length ? "No visitors match this filter." : visitorsOnly && stream ? `No visitor has spent more than a minute on screen in the last ${streamDays} ${streamDays === 1 ? "day" : "days"} yet.` : report || stream ? `No page views recorded in ${streamDays === 1 ? "the last 24 hours" : `the last ${streamDays} days`} yet.` : "Connecting to live tracking…"}</p>}
     <Pager page={Math.min(visitPage, pagesOf(visitors, STREAM_PAGE))} pages={pagesOf(visitors, STREAM_PAGE)} total={visitors.length} size={STREAM_PAGE} onPage={setVisitPage} />
     {stream && !heartbeats && <p className={styles.streamNote}>Live status is estimated: apply migration 0034 (page heartbeats) so a visitor counts as on the site only while their page is open, timed to the second. Until then a page without a leave beacon counts as open for up to 30 minutes.</p>}
     {stream?.capped && <p className={styles.streamNote}>Showing the newest 20,000 events of the window; older visitors are left out.</p>}
@@ -747,7 +761,7 @@ export function OverviewLive({ snapshot, onRefreshSnapshot, visitorsOnly = false
     <h3><BookOpenText size={16} aria-hidden="true" />Pages read, last 30 min<span>most visitors first · avg. read per finished page view</span></h3>
     {reading.length ? <><div className={`${styles.listHead} ${styles.readingHead}`} aria-hidden="true"><span>Page</span><span>Visitors</span><span>Views</span><span>Avg. read</span></div><ul className={styles.reading}>{readRows.map(p => <li key={p.path}><code title={`${p.title} · ${p.path}`}>{p.path}</code><span title="Different people"><Users size={12} aria-hidden="true" />{p.people}</span><span title="Times opened"><MousePointerClick size={12} aria-hidden="true" />{p.views}</span><span title={p.avgReadMs == null ? "Still open, or closed without a recorded time" : "Average visible time per finished view"}><Timer size={12} aria-hidden="true" />{p.avgReadMs == null ? "—" : spent(p.avgReadMs / 1000)}</span></li>)}</ul></> : <p className={styles.empty}>Nobody has opened a page in the last 30 minutes.</p>}
     {reading.length > READING_PAGE && <Pager page={Math.min(readPage, pagesOf(reading, READING_PAGE))} pages={pagesOf(reading, READING_PAGE)} total={reading.length} size={READING_PAGE} onPage={setReadPage} />}
-    {devices.length > 0 && <div className={styles.devices}>{devices.map(({ device, people }) => { const Icon = DEVICE_ICON[device] ?? Laptop; return <span key={device}><Icon size={13} aria-hidden="true" />{device} <b>{people}</b></span>; })}<small>visitors in the last hour</small></div>}
+    {!visitorsOnly && devices.length > 0 && <div className={styles.devices}>{devices.map(({ device, people }) => { const Icon = DEVICE_ICON[device] ?? Laptop; return <span key={device}><Icon size={13} aria-hidden="true" />{device} <b>{people}</b></span>; })}<small>visitors in the last hour</small></div>}
   </article>
   );
 
@@ -760,7 +774,7 @@ export function OverviewLive({ snapshot, onRefreshSnapshot, visitorsOnly = false
       </div>
     </header>
     {error && <p className={styles.warn} role="status">{error}</p>}
-    {checks && <details className={styles.verify} data-ok={failed.length ? undefined : ""}>
+    {checks && !visitorsOnly && <details className={styles.verify} data-ok={failed.length ? undefined : ""}>
       <summary>
         {failed.length ? <AlertTriangle size={15} aria-hidden="true" /> : <CheckCircle2 size={15} aria-hidden="true" />}
         <span role="status">{paused ? "Live updates paused: figures are from when you paused" : failed.length ? `Check these figures: ${failed.map(check => check.label.toLowerCase()).join(", ")}` : `Verified: ${checks.length} of ${checks.length} checks passed${readAt ? ` at ${clockMinute(readAt)} IST` : ""}`}</span>
@@ -770,44 +784,46 @@ export function OverviewLive({ snapshot, onRefreshSnapshot, visitorsOnly = false
     </details>}
 
     {visitorsOnly ? <>
-      {/* Overview order (user request 2026-11-28): everything live in one place at the top, then today, then the detail.
-          Each figure appears once on the page; the reporting window (time on site, sources, places, people) is on User activities. */}
-      <SectionHead id="ov-live" index={1} title="Right now" question="Who is on the site at this moment, for how long, and what they have been reading in the last 30 minutes." icon={Radio} tone="mint" live />
+      {/* Overview order (user request 2026-11-30): the engaged audience first, then who is here now and how today is going,
+          then who the visitors are, what they read and when they came. Only visitors with more than a minute on screen are
+          counted anywhere below. Each figure appears once; the reporting window is on User activities. */}
+      <div id="ov-engaged"><EngagedHero data={engagedToday} windowLabel="today" live loading={!stream && !streamFailed} /></div>
+
+      <SectionHead id="ov-live" index={1} title="Right now" question="Which engaged visitors are on the site at this moment, for how long, and what they have been reading in the last 30 minutes." icon={Radio} tone="mint" live />
       <SuperAdminGlance {...glance} part="live" />
       <LiveNowTable everyone={everyone} from={dayStart} now={clockNow} ownHosts={ownHosts} />
       <div className={styles.grid}>{readingPanel}</div>
 
-      <SectionHead id="ov-glance" index={2} title="Today at a glance" question="How today is going against yesterday at the same time: audience, engagement, growth and what needs a look." icon={Gauge} tone="sky" live />
+      <SectionHead id="ov-glance" index={2} title="Today at a glance" question="How today's engaged audience compares with yesterday at the same time: audience, engagement, growth and what needs a look." icon={Gauge} tone="sky" live />
       <SuperAdminGlance {...glance} part="today" />
-      <SuperAdminGoals />
       <details className={styles.howCounted}>
         <summary>How these numbers are counted</summary>
         <ul>
+          <li><b>Engaged visitor</b>: a person with <b>more than one minute on screen</b> in total across their visits on record. Only these visitors are counted, listed or charted on this page; the banner at the top says how many shorter visits were left out.</li>
           <li><b>Visitor</b>: one person: a signed-in account, or one device (its visits before and after a cookie reset are linked). The cards in the Visitor stream are these same visitors.</li>
           <li><b>Visit</b>: one sitting; it ends after 30 minutes without activity. <b>Page view</b>: a page that stayed on screen for at least a second.</li>
-          <li><b>Left out everywhere</b>: crawlers, automated browsers, this site&apos;s own machines and anyone who stayed under a second.</li>
-          <li><b>Reading time</b>: time pages were visible on screen (a hidden tab does not count). <b>Bounce</b>: a visit that opened only one page. <b>New guests</b>: first-time visitors who have not signed in; a first-time visitor who signs up counts under signed in and new accounts.</li>
-          <li><b>Today</b> starts at 00:00 IST. <b>On the site now</b>: a page sent a heartbeat in the last 100 seconds and has not closed.</li>
-          <li>Visitor figures come from the visitor stream; new accounts and bots filtered come from the database.{exact ? "" : " The stream has not loaded the whole day yet, so the database report is shown for now."}</li>
+          <li><b>Left out everywhere</b>: crawlers, automated browsers, this site&apos;s own machines and anyone with a minute or less on screen.</li>
+          <li><b>Reading time</b>: time pages were visible on screen (a hidden tab does not count), from each page&apos;s leave beacon and the heartbeat of pages still open. <b>Bounce</b>: a visit that opened only one page. <b>New guests</b>: first-time visitors who have not signed in; a first-time visitor who signs up counts under signed in and new accounts.</li>
+          <li><b>Today</b> starts at 00:00 IST. <b>On the site now</b>: a page sent a heartbeat in the last 100 seconds and has not closed. A visitor still reading joins the moment their time on screen passes one minute.</li>
+          <li>Every figure on this page comes from the visitor stream in your Supabase database (site_visits and site_presence).{exact ? "" : " The stream has not loaded the whole day yet, so figures stay blank until it has."}</li>
         </ul>
       </details>
 
-      <SectionHead id="ov-hours" index={3} title="Today by hour" question="How many people visited in each hour of today (IST), and which hours brought the most." icon={Clock} tone="peach" live />
-      <SuperAdminHourlyVisitors everyone={everyone} now={clockNow} exact={exact} ownHosts={ownHosts} days={1} />
-
-      {/* Rank 1 to 10 of the learning pages the most real visitors opened (user request 2026-11-28), from the same visitors. */}
-      <SectionHead id="ov-content" index={4} title="Most visited learning content" question="Which learning pages the most real visitors opened, Rank 1 to Rank 10, and who read each one." icon={Trophy} tone="butter" live />
-      <SuperAdminTopContent everyone={everyone} dayStart={dayStart} now={clockNow} days={streamDays} exact={exact} />
-
       <div className={styles.grid}>
-        <SectionHead id="ov-first" index={5} title="Visitors today: new, returning and old" question="Who came for the first time, who came back and who has been here before: where from, what they read, how often they return." icon={Sparkles} tone="lavender" live />
-        <NewVisitorsToday everyone={everyone} rows={streamRows} dayStart={dayStart} now={clockNow} ownHosts={ownHosts} recordsFrom={clockNow - streamDays * 86_400_000} />
-        <SectionHead id="ov-stream" index={6} title="Visitor stream" question="Every visitor of the last few days, one card each: who they are, where they came from and what they read, newest first." icon={Activity} tone="sky" live />
+        <SectionHead id="ov-first" index={3} title="Who came today: new, returning and old" question="Which engaged visitors came for the first time, who came back and who has been here before: where from, what they read, how often they return." icon={Sparkles} tone="lavender" live />
+        <NewVisitorsToday everyone={everyone} rows={streamRows} dayStart={dayStart} now={clockNow} ownHosts={ownHosts} recordsFrom={clockNow - streamDays * 86_400_000} engagedOnly />
+        <SectionHead id="ov-stream" index={4} title="Visitor stream" question="Every engaged visitor of the last few days, one card each: who they are, where they came from and what they read, newest first." icon={Activity} tone="sky" live />
         {streamPanel}
-        <PrivateVisitors everyone={everyone} now={clockNow} days={streamDays} />
       </div>
 
-      <SectionHead id="ov-days" index={7} title="Last three days" question="How today compares with yesterday and the day before, hour by hour." icon={CalendarDays} tone="sky" live />
+      {/* Rank 1 to 10 of the learning pages the most engaged visitors opened, from the same visitors. */}
+      <SectionHead id="ov-content" index={5} title="Most visited learning content" question="Which learning pages the most engaged visitors opened, Rank 1 to Rank 10, and who read each one." icon={Trophy} tone="butter" live />
+      <SuperAdminTopContent everyone={everyone} dayStart={dayStart} now={clockNow} days={streamDays} exact={exact} />
+
+      <SectionHead id="ov-hours" index={6} title="Today by hour" question="How many engaged visitors came in each hour of today (IST), and which hours brought the most." icon={Clock} tone="peach" live />
+      <SuperAdminHourlyVisitors everyone={everyone} now={clockNow} exact={exact} ownHosts={ownHosts} days={1} />
+
+      <SectionHead id="ov-days" index={7} title="Last three days" question="How today's engaged audience compares with yesterday and the day before, hour by hour." icon={CalendarDays} tone="sky" live />
       <SuperAdminThreeDays feed={daysFeed} />
       <p className={styles.note}><UserRound size={13} aria-hidden="true" /> Visits come from the first-party page beacon in your Supabase database (bots excluded, IPs masked). Emails show only for signed-in learners.</p>
     </> : <>

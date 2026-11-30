@@ -9,7 +9,7 @@
 .card[data-tone="live"] h3 svg { color: #1f9d63; }
 .card h3 span { font-size: 12.5px; font-weight: 500; color: var(--soft); font-variant-numeric: tabular-nums; }
 
-.kpis { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; margin: 0; }
+.kpis { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; margin: 0; }
 .kpi { display: grid; gap: 3px; min-width: 0; padding: 12px; border-radius: 12px; border: 1px solid var(--rule); background: #fff; }
 .kpi[data-tone="sky"] { background: #f1f7fe; border-color: #d6e6f8; }
 .kpi[data-tone="lavender"] { background: #f5f3fd; border-color: #e1dcf6; }

@@ -43,13 +43,13 @@ type Day = { label: string; date: string; start: number; end: number; sum: Perio
 /**
  * Overview → "Three days, hour by hour": the day before yesterday, yesterday and today (so far), each a full IST
  * calendar day, compared hour by hour. Counted from the Live visitor stream's visitors (lib/live-visits.ts
- * periodSummary), so every figure agrees with the command centre above: bots, automated browsers and visitors under a
- * second left out, one person per account or linked device. Today is compared with yesterday *up to the same time*,
+ * periodSummary), so every figure agrees with the command centre above: bots, automated browsers and visitors with a
+ * minute or less on screen left out (lib/engaged-audience.ts), one person per account or linked device. Today is compared with yesterday *up to the same time*,
  * which is the only fair comparison while the day is still running.
  */
 export function SuperAdminThreeDays({ feed }: Readonly<{ feed?: { everyone: StreamVisitor[] | null; now: number; capped: boolean } }> = {}) {
   // On the Overview the section counts from the page's own live feed (one read for every panel); alone, it reads its own.
-  const own = useStreamVisitors(60_000, !feed);
+  const own = useStreamVisitors(60_000, !feed, true);
   const stream = feed ?? own;
   const [metric, setMetric] = useState<"views" | "people">("views");
   const [mode, setMode] = useState<"lines" | "bars">("lines");

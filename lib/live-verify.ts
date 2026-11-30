@@ -13,7 +13,7 @@ export type VerifyInput = {
   rows: readonly { event: string; created_at: string; visitor_id: string; session_id: string }[];
   /** Today, and the rolling 24 hours, as the tiles show them. */
   today: PeriodSummary; day: PeriodSummary;
-  /** Today counted with visitors under a second kept in: the only people the tiles leave out on purpose. */
+  /** Today counted with every real visitor kept in (no time-on-screen rule): the only people the tiles leave out on purpose. */
   todayAll: PeriodSummary;
   visitors: readonly StreamVisitor[];
   /** The latest read failed, or has not come back, so the figures are the last good ones. */
@@ -44,7 +44,7 @@ export function verifyLiveFigures(input: VerifyInput): LiveCheck[] {
   return [
     { id: "fresh", label: "Latest data", ok: !stale && age <= MAX_READ_AGE_MS, detail: stale ? "The last read failed, so these are the last good figures. Retrying." : age <= MAX_READ_AGE_MS ? "Read from the database within the last 20 seconds." : "No fresh read yet." },
     { id: "complete", label: "Whole data set", ok: !capped, detail: capped ? "More rows than one read can hold: the database report stands in for today's figures." : `All ${rows.length.toLocaleString("en-IN")} rows of the kept window were read.` },
-    { id: "recount", label: "Raw row recount", ok: todayAll.views === viewsToday.length, detail: `${viewsToday.length} page views in the raw rows today, ${todayAll.views} after grouping into people${hidden > 0 ? `, ${hidden} of them from visitors under a second, left out of the tiles` : ""}.` },
+    { id: "recount", label: "Raw row recount", ok: todayAll.views === viewsToday.length, detail: `${viewsToday.length} page views in the raw rows today, ${todayAll.views} after grouping into people${hidden > 0 ? `, ${hidden} of them from visitors the tiles leave out (too short on screen)` : ""}.` },
     report
       ? { id: "database", label: "Database report", ok: close(report.pageViews, viewsToday.length) && close(report.visitors, cookies) && (report.sessions == null || close(report.sessions, sessions)), detail: `Report: ${report.pageViews} views, ${report.visitors} browsers${report.sessions == null ? "" : `, ${report.sessions} visits`}. Stream: ${viewsToday.length} views, ${cookies} browsers, ${sessions} visits.` }
       : { id: "database", label: "Database report", ok: true, detail: "Not compared on this read: the report has not loaded or covers another window." },
