@@ -11,7 +11,7 @@ function mockMotion(reduce: boolean) {
 beforeEach(() => { jest.useFakeTimers(); mockMotion(false); });
 afterEach(() => jest.useRealTimers());
 
-// Eight full-bleed scenes (components/landing-slider.tsx): the first is an artwork poster, the others carry a headline
+// Nine full-bleed scenes outside India (components/landing-slider.tsx; the board office scene is India-only): the first three are artwork, the others carry a headline
 // and actions. Each holds 15 s; the next image is requested 4 s before it is due.
 const at = () => active().getAttribute("aria-label");
 describe("hero slider", () => {
@@ -29,19 +29,19 @@ describe("hero slider", () => {
     Object.defineProperty(document, "visibilityState", { configurable: true, value: "hidden" });
     fireEvent(document, new Event("visibilitychange"));
     act(() => { jest.advanceTimersByTime(30000); });
-    expect(at()).toBe("1 / 8");
+    expect(at()).toBe("1 / 9");
     Object.defineProperty(document, "visibilityState", { configurable: true, value: "visible" });
     fireEvent(document, new Event("visibilitychange"));
     act(() => { jest.advanceTimersByTime(15000); });
-    expect(at()).toBe("2 / 8");
+    expect(at()).toBe("2 / 9");
   });
 
-  test("eight full-bleed scenes; hidden ones are inert, and a scene carries its own actions", () => {
+  test("nine full-bleed scenes (outside India); hidden ones are inert, and a scene carries its own actions", () => {
     render(<LandingSlider technologies={61} />);
-    expect(slides()).toHaveLength(8);
-    expect(at()).toBe("1 / 8");
+    expect(slides()).toHaveLength(9);
+    expect(at()).toBe("1 / 9");
     // Hidden slides are inert, so their links can't be tabbed to.
-    expect(slides().filter(slide => slide.hasAttribute("inert"))).toHaveLength(7);
+    expect(slides().filter(slide => slide.hasAttribute("inert"))).toHaveLength(8);
     fireEvent.click(screen.getByRole("button", { name: /Technology courses/ }));
     expect(within(active()).getByRole("link", { name: /Start learning/ })).toHaveAttribute("href", "/sign-up");
     expect(within(active()).getByRole("link", { name: "Browse technology" })).toHaveAttribute("href", "/courses#technology");
@@ -56,31 +56,31 @@ describe("hero slider", () => {
   test("autoplays; arrows step both ways and wrap; pause stops it", () => {
     render(<LandingSlider />);
     act(() => { jest.advanceTimersByTime(14900); });
-    expect(at()).toBe("1 / 8");
+    expect(at()).toBe("1 / 9");
     act(() => { jest.advanceTimersByTime(100); });
-    expect(at()).toBe("2 / 8");
+    expect(at()).toBe("2 / 9");
     fireEvent.click(screen.getByRole("button", { name: "Previous slide" }));
-    expect(at()).toBe("1 / 8");
+    expect(at()).toBe("1 / 9");
     fireEvent.click(screen.getByRole("button", { name: "Previous slide" }));
-    expect(at()).toBe("8 / 8");
+    expect(at()).toBe("9 / 9");
     fireEvent.click(screen.getByRole("button", { name: "Next slide" }));
-    expect(at()).toBe("1 / 8");
+    expect(at()).toBe("1 / 9");
     fireEvent.click(screen.getByRole("button", { name: "Pause slides" }));
     act(() => { jest.advanceTimersByTime(45000); });
-    expect(at()).toBe("1 / 8");
+    expect(at()).toBe("1 / 9");
   });
 
   test("keyboard and swipe navigate, and reduced motion never autoplays", () => {
     mockMotion(true);
     render(<LandingSlider />);
     act(() => { jest.advanceTimersByTime(45000); });
-    expect(at()).toBe("1 / 8");
+    expect(at()).toBe("1 / 9");
     const region = screen.getByRole("region", { name: "Learning with MasterClass" });
     fireEvent.keyDown(region, { key: "ArrowRight" });
-    expect(at()).toBe("2 / 8");
+    expect(at()).toBe("2 / 9");
     fireEvent.touchStart(region, { touches: [{ clientX: 300 }] });
     fireEvent.touchEnd(region, { changedTouches: [{ clientX: 120 }] });
-    expect(at()).toBe("3 / 8");
+    expect(at()).toBe("3 / 9");
   });
 });
 

@@ -1,10 +1,10 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
 import Image from "@/components/responsive-image";
 import Link from "@/components/site-link";
-import { ArrowRight, ArrowUpRight, Bot, Braces, BrainCircuit, Check, ChevronLeft, ChevronRight, Cloud, Code2, Database, FileCode2, FlaskConical, LayoutTemplate, Lightbulb, Lock, Pause, Play, Puzzle, Search, Server, ShieldCheck, Sparkles, Star, X, type LucideIcon } from "lucide-react";
-import type { LandingApiGuide, LandingApiTech, LandingProPreview } from "@/lib/landing-pro-preview";
+import { ArrowRight, ArrowUpRight, Bot, Braces, BrainCircuit, Check, ChevronLeft, ChevronRight, Cloud, Code2, Copy, Database, FileCode2, FlaskConical, Layers, LayoutTemplate, Lightbulb, Lock, Pause, Play, Puzzle, Search, Server, ShieldCheck, Sparkles, Star, Tags, Terminal, TriangleAlert, Waypoints, X, type LucideIcon } from "lucide-react";
+import type { ApiKindCount, LandingApiGuide, LandingApiTech, LandingProPreview } from "@/lib/landing-pro-preview";
 import { ExpandedText } from "./expanded-text";
 import { useLanguage } from "./language-provider";
 import { useVisiblePlayback } from "./use-visible-playback";
@@ -163,6 +163,94 @@ export function LandingTechy({ data }: Readonly<{ data: LandingProPreview["techy
   </div></section>;
 }
 
+type ApiType = { k: string; label: string; c: string };
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+/** "2026-11-03" as "3 Nov 2026", formatted by hand so the server's and the browser's text match at hydration. */
+const checkedOn = (iso: string) => { const [y, m, d] = iso.split("-").map(Number); return y && m && d ? `${d} ${MONTHS[m - 1]} ${y}` : iso; };
+
+/** Copies a command or signature; the icon turns into a tick for a moment. */
+function CopyCode({ text, label }: Readonly<{ text: string; label: string }>) {
+  const [done, setDone] = useState(false);
+  useEffect(() => { if (!done) return; const timer = setTimeout(() => setDone(false), 1600); return () => clearTimeout(timer); }, [done]);
+  return <button type="button" className={styles.copy} data-done={done || undefined} onClick={() => { void navigator.clipboard?.writeText(text).then(() => setDone(true), () => {}); }}
+    aria-label={done ? "Copied" : label} title={done ? "Copied" : label}>
+    {done ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}
+  </button>;
+}
+
+/** A technology's APIs by kind: one stacked bar and its key, so the shape of the library reads at a glance. */
+function ApiAnatomy({ kinds, total, typeOf }: Readonly<{ kinds: ApiKindCount[]; total: number; typeOf: (k: string) => ApiType | undefined }>) {
+  const look = (k: string) => k === "+" ? { label: "Other", c: "#a8a69c" } : { label: typeOf(k)?.label ?? k, c: typeOf(k)?.c ?? "#87867f" };
+  const sum = kinds.reduce((value, item) => value + item.n, 0) || 1;
+  return <div className={styles.anatomy}>
+    <p className={styles.anatomyHead}><Layers size={14} aria-hidden="true" />API anatomy<span>{total.toLocaleString("en-IN")} APIs</span></p>
+    <div className={styles.anatomyBar} role="img" aria-label={kinds.map(item => `${look(item.k).label}: ${item.n}`).join(", ")}>
+      {kinds.map(item => <i key={item.k} style={{ "--w": `${(item.n / sum) * 100}%`, "--c": look(item.k).c } as CSSProperties} />)}
+    </div>
+    <ul className={styles.anatomyKey} aria-hidden="true">
+      {kinds.map(item => <li key={item.k} style={{ "--c": look(item.k).c } as CSSProperties}><b />{look(item.k).label}<span>{item.n.toLocaleString("en-IN")}</span></li>)}
+    </ul>
+  </div>;
+}
+
+type GuideTabId = "start" | "how" | "watch" | "topics";
+/**
+ * The free part of a technology, in four tabs: the five APIs to learn first, how to think about it, the mistakes its
+ * own documentation warns about, and what its API library covers. Tabs without content are left out.
+ */
+function GuideTabs({ guide, typeOf }: Readonly<{ guide: LandingApiGuide; typeOf: (k: string) => ApiType | undefined }>) {
+  const base = useId();
+  const tabs = ([
+    { id: "start", label: "Start here", icon: Sparkles, n: guide.free.length },
+    { id: "how", label: "How it works", icon: Waypoints, n: guide.mentalModel?.length ?? 0 },
+    { id: "watch", label: "Watch out", icon: TriangleAlert, n: guide.pitfalls?.length ?? 0 },
+    { id: "topics", label: "Topics", icon: Tags, n: guide.topics?.length ?? 0 },
+  ] as { id: GuideTabId; label: string; icon: LucideIcon; n: number }[]).filter(item => item.id === "start" || item.n > 0);
+  const [tab, setTab] = useState<GuideTabId>("start");
+  const refs = useRef<Record<string, HTMLButtonElement | null>>({});
+  const move = (event: KeyboardEvent) => {
+    const at = tabs.findIndex(item => item.id === tab);
+    const step = event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : 0;
+    const next = event.key === "Home" ? tabs[0] : event.key === "End" ? tabs.at(-1) : step ? tabs[(at + step + tabs.length) % tabs.length] : undefined;
+    if (!next) return;
+    event.preventDefault(); setTab(next.id); refs.current[next.id]?.focus();
+  };
+  const panel = `${base}-${tab}-panel`;
+  return <div className={styles.guideTabsWrap}>
+    <div className={styles.guideTabs} role="tablist" aria-label={`${guide.name} guide`} onKeyDown={move}>
+      {tabs.map(({ id, label, icon: Icon, n }) => <button key={id} ref={node => { refs.current[id] = node; }} type="button" role="tab" id={`${base}-${id}`} data-tab={id}
+        aria-selected={id === tab} aria-controls={id === tab ? panel : undefined} tabIndex={id === tab ? 0 : -1} onClick={() => setTab(id)}>
+        <Icon size={15} aria-hidden="true" /><span>{label}</span>{n > 0 && <small>{n}</small>}
+      </button>)}
+    </div>
+    <div key={tab} id={panel} role="tabpanel" aria-labelledby={`${base}-${tab}`} className={styles.guidePanel} tabIndex={0}>
+      {tab === "start" && (guide.free.length > 0
+        ? <><p className={styles.guideLabel}><Sparkles size={14} aria-hidden="true" />Start with {guide.free.length === 5 ? "these five" : "these"}, free to read</p>
+          <ol className={styles.guideFree}>{guide.free.map((item, index) => { const type = typeOf(item.kind); return <li key={item.name}>
+            <span className={styles.guideIndex} aria-hidden="true">{index + 1}</span>
+            <div>
+              <p className={styles.guideApi}><code>{item.name}</code><small style={{ "--badge": type?.c ?? "#87867f" } as CSSProperties}>{type?.label}</small></p>
+              <p>{item.summary}</p>
+              {item.signature && <div className={styles.guideSignatureRow}><code className={styles.guideSignature}>{item.signature}</code><CopyCode text={item.signature} label={`Copy ${item.name} usage`} /></div>}
+            </div>
+          </li>; })}</ol></>
+        : <p className={styles.guideWait}>Short descriptions for {guide.name} are being written from its official documentation.</p>)}
+      {tab === "how" && <>
+        {guide.idea && <p className={styles.guideIdea}><Lightbulb size={16} aria-hidden="true" /><span>{guide.idea}</span></p>}
+        <ol className={styles.guideFlow}>{guide.mentalModel?.map((line, index) => <li key={line}><span aria-hidden="true">{String(index + 1).padStart(2, "0")}</span><p>{line}</p></li>)}</ol>
+      </>}
+      {tab === "watch" && <>
+        <p className={styles.guideLabel}><TriangleAlert size={14} aria-hidden="true" />Mistakes the official {guide.name} docs warn about</p>
+        <ul className={styles.guidePitfalls}>{guide.pitfalls?.map(line => <li key={line}><TriangleAlert size={15} aria-hidden="true" /><p>{line}</p></li>)}</ul>
+      </>}
+      {tab === "topics" && <>
+        <p className={styles.guideLabel}><Tags size={14} aria-hidden="true" />What the {guide.name} API library covers</p>
+        <ul className={styles.guideTopics}>{guide.topics?.map(topic => <li key={topic}>{topic}</li>)}</ul>
+      </>}
+    </div>
+  </div>;
+}
+
 /**
  * The locked part of API Docs, as a members' library: how many APIs wait behind the membership, and the page each one
  * opens. The sheet's lines are drawn, never text, so no in-depth content is in this section's data. It pages through
@@ -220,7 +308,7 @@ export function LandingApiDocs({ data }: Readonly<{ data: LandingProPreview["api
   // The server puts this week's technology first (landingProPreview rotates them).
   const [guideId, setGuideId] = useState(data.guides[0]?.id);
   // Technologies without a field guide arrive together, the first time a visitor opens one.
-  const [extra, setExtra] = useState<Record<string, Pick<LandingApiGuide, "tagline" | "count" | "free" | "locked">> | null>(null);
+  const [extra, setExtra] = useState<Record<string, Pick<LandingApiGuide, "tagline" | "count" | "free" | "locked" | "topics" | "kinds">> | null>(null);
   const [failed, setFailed] = useState(false);
   const loading = useRef(false);
   const featured = useMemo(() => new Set(data.guides.map(item => item.id)), [data.guides]);
@@ -283,22 +371,20 @@ export function LandingApiDocs({ data }: Readonly<{ data: LandingProPreview["api
       <div className={styles.guideSheet}>
         {!guide && <p className={styles.guideWait} role="status">{failed ? "This technology could not load. Choose it again to retry." : `Opening ${tech?.name ?? "this technology"}…`}</p>}
         {guide && <>
-          <div className={styles.guideHead}>
-            <div className={styles.guideName}>{guide.name}{guide.version && <small>{guide.version}</small>}</div>
-            <p>{guide.tagline}</p>
-            {guide.install && <code>{guide.install}</code>}
+          <div className={styles.guideTop} key={guide.id}>
+            <div className={styles.guideHead}>
+              <div className={styles.guideTitle}>
+                {guide.logo && <span className={styles.guideLogo}><Image src={guide.logo} alt="" width={34} height={34} loading="lazy" unoptimized={guide.logo.endsWith(".svg")} /></span>}
+                <div className={styles.guideName}>{guide.name}{guide.version && <small>{guide.version}</small>}</div>
+                {guide.id === data.guides[0]?.id && <span className={styles.guidePick}><Star size={12} aria-hidden="true" />This week&apos;s pick</span>}
+              </div>
+              <p>{guide.tagline}</p>
+              {guide.install && <div className={styles.guideInstall}><Terminal size={14} aria-hidden="true" /><code>{guide.install}</code><CopyCode text={guide.install} label="Copy install command" /></div>}
+              {guide.source && <p className={styles.guideSource}><ShieldCheck size={13} aria-hidden="true" />{guide.source}{guide.checked && <> · checked {checkedOn(guide.checked)}</>}</p>}
+            </div>
+            {guide.kinds && guide.kinds.length > 0 && <ApiAnatomy kinds={guide.kinds} total={guide.count} typeOf={typeOf} />}
           </div>
-          {guide.free.length > 0
-            ? <><p className={styles.guideLabel}><Sparkles size={14} aria-hidden="true" />Start with {guide.free.length === 5 ? "these five" : "these"}, free to read</p>
-              <ol className={styles.guideFree} key={guide.id}>{guide.free.map((item, index) => { const type = typeOf(item.kind); return <li key={item.name}>
-                <span className={styles.guideIndex} aria-hidden="true">{index + 1}</span>
-                <div>
-                  <p className={styles.guideApi}><code>{item.name}</code><small style={{ "--badge": type?.c ?? "#87867f" } as CSSProperties}>{type?.label}</small></p>
-                  <p>{item.summary}</p>
-                  {item.signature && <code className={styles.guideSignature}>{item.signature}</code>}
-                </div>
-              </li>; })}</ol></>
-            : <p className={styles.guideWait}>Short descriptions for {guide.name} are being written from its official documentation.</p>}
+          <GuideTabs key={`tabs-${guide.id}`} guide={guide} typeOf={typeOf} />
           {member
             ? <>
               <p className={styles.guideLabel}><Sparkles size={14} aria-hidden="true" />All {count(guide.count)} {guide.name} APIs are open to you</p>

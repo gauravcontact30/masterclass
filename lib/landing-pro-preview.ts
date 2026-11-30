@@ -1,6 +1,6 @@
 import { API_CATEGORIES, API_PACKAGES, API_TYPES } from "./api-docs";
 import { brandAssetFor } from "./media";
-import { FIELD_GUIDES, fieldGuide } from "./api-field-guides";
+import { CHECKED_AT, FIELD_GUIDES, fieldGuide } from "./api-field-guides";
 import { pickDaily, rotateDaily, takeDaily } from "./daily-rotation";
 import { TECHY_PUZZLES } from "./techy-additional-examples";
 import { POLYGLOT, type PolyglotConcept } from "./landing-polyglot";
@@ -13,7 +13,21 @@ export type LandingApiGuide = {
   id: string; name: string; logo: string; tagline: string; version?: string; install?: string; count: number;
   free: { name: string; kind: string; summary: string; signature: string }[];
   locked: { name: string; kind: string }[];
+  /** Free field-guide detail (lib/api-field-guides.ts): the idea, how to think about it, and the mistakes its docs warn about. */
+  idea?: string; mentalModel?: string[]; pitfalls?: string[]; source?: string; checked?: string;
+  /** What the technology's API library covers, and its APIs counted by kind (largest first, the tail folded into "+"). */
+  topics?: string[]; kinds?: ApiKindCount[];
 };
+export type ApiKindCount = { k: string; n: number };
+
+/** A technology's APIs counted by kind, largest first; past `top` kinds the rest are folded into one "+" entry. */
+export function apiKindMix(entries: readonly { kind: string }[], top = 5): ApiKindCount[] {
+  const counts = new Map<string, number>();
+  for (const { kind } of entries) counts.set(kind, (counts.get(kind) ?? 0) + 1);
+  const sorted = [...counts].map(([k, n]) => ({ k, n })).sort((a, b) => b.n - a.n);
+  if (sorted.length <= top + 1) return sorted;
+  return [...sorted.slice(0, top), { k: "+", n: sorted.slice(top).reduce((sum, item) => sum + item.n, 0) }];
+}
 /** Every technology, for choosing one. Technologies without a field guide load their entries on demand (/api/landing/api-guides). */
 export type LandingApiTech = { id: string; name: string; logo: string | null; icon: string; count: number; category: string };
 export type LandingProPreview = {
@@ -51,6 +65,8 @@ export function landingProPreview(day = 0): LandingProPreview {
         const open = new Set(free.map(item => item.name));
         return [{
           id: guide.id, name: guide.name, logo: guide.logo, tagline: guide.tagline, version: guide.version, install: guide.install, count: pkg.entries.length,
+          idea: guide.idea, mentalModel: guide.mentalModel, pitfalls: guide.pitfalls, source: guide.source, checked: CHECKED_AT,
+          topics: pkg.topics, kinds: apiKindMix(pkg.entries),
           free: free.map(item => ({ ...item, kind: kinds.get(item.name) ?? "" })),
           locked: takeDaily(pkg.entries.filter(entry => !open.has(entry.name)), day, 8).map(({ name, kind }) => ({ name, kind })),
         }];

@@ -239,3 +239,85 @@
   .guideRail { grid-template-columns: repeat(auto-fill, minmax(min(100%, 140px), 1fr)); border-right: 0; border-bottom: 1px solid var(--nb-rule); }
   .vault { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* ---------- API Docs, richer sheet (2026-11-30): header with logo and install, API anatomy, and four tabs. ---------- */
+.guideTop { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(min(100%, 260px), 1fr); gap: 16px 22px; align-items: stretch; animation: cardIn .3s ease both; }
+.guideTitle { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.guideLogo { flex: none; display: grid; place-items: center; width: 48px; height: 48px; border: 1px solid var(--nb-rule-2); border-radius: 13px; background: #fff; box-shadow: 0 10px 22px -16px rgba(20, 20, 19, .45); }
+.guideLogo img { width: 30px; height: 30px; object-fit: contain; }
+.guidePick { display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px; border: 1px solid #f1e4b8; border-radius: 999px; background: #fdf8e8; color: #705409; font-size: 12.5px; }
+.guideInstall { display: flex; align-items: center; gap: 9px; justify-self: start; max-width: 100%; margin-top: 6px; padding: 5px 5px 5px 11px; border-radius: 10px; background: #262624; color: #d9d6ca; }
+.guideInstall svg { flex: none; color: #e6a184; }
+.guideHead .guideInstall code { min-width: 0; margin: 0; padding: 0; background: none; color: #f5f4ed; font-size: 13px; }
+.guideHead .guideSource { display: flex; align-items: center; gap: 6px; margin-top: 4px; font-size: 13px; color: var(--nb-muted); }
+.guideSource svg { flex: none; color: #2e8b65; }
+.copy { flex: none; display: grid; place-items: center; width: 30px; height: 30px; padding: 0; border: 1px solid rgba(255, 255, 255, .16); border-radius: 8px; background: rgba(255, 255, 255, .08); color: inherit; cursor: pointer; transition: background-color .15s, border-color .15s, color .15s; }
+.copy:hover { background: rgba(255, 255, 255, .16); }
+.copy:focus-visible { outline: 2px solid #e6a184; outline-offset: 2px; }
+.copy[data-done] { border-color: #9fd4b8; color: #9fd4b8; }
+
+.anatomy { display: grid; align-content: center; gap: 10px; min-width: 0; padding: 14px 16px; border: 1px solid var(--nb-rule-2); border-radius: 14px; background: linear-gradient(160deg, var(--nb-paper), var(--nb-sheet)); }
+.anatomyHead { display: flex; align-items: center; gap: 7px; margin: 0; font-size: 14px; color: var(--nb-graphite); text-align: left; }
+.anatomyHead span { margin-left: auto; padding: 1px 9px; border-radius: 999px; background: var(--nb-wash); font-size: 12.5px; color: var(--nb-text); font-variant-numeric: tabular-nums; }
+.anatomyBar { display: flex; gap: 3px; height: 12px; overflow: hidden; border-radius: 999px; }
+.anatomyBar i { flex: 0 0 var(--w); min-width: 6px; background: var(--c); transform: scaleX(0); transform-origin: left; animation: fill .7s cubic-bezier(.2, .7, .2, 1) both; }
+.anatomyKey { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 118px), 1fr)); gap: 5px 12px; margin: 0; padding: 0; list-style: none; }
+.anatomyKey li { display: flex; align-items: center; gap: 6px; min-width: 0; font-size: 12.5px; color: var(--nb-text); }
+.anatomyKey b { flex: none; width: 9px; height: 9px; border-radius: 3px; background: var(--c); }
+.anatomyKey span { margin-left: auto; color: var(--nb-muted); font-variant-numeric: tabular-nums; }
+
+.guideTabsWrap { display: grid; gap: 12px; min-width: 0; }
+.guideTabs { display: flex; gap: 4px; padding: 4px; overflow-x: auto; border: 1px solid var(--nb-rule-2); border-radius: 12px; background: var(--nb-paper); scrollbar-width: none; }
+.guideTabs::-webkit-scrollbar { display: none; }
+.guideTabs button { --tab-ink: #4d4c48; flex: 1 0 auto; display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 40px; padding: 0 14px; border: 0; border-radius: 9px; background: transparent; color: var(--nb-text); font-size: 14.5px; white-space: nowrap; cursor: pointer; transition: background-color .15s, color .15s, box-shadow .15s; }
+.guideTabs button[data-tab="start"] { --tab-ink: #1d4f86; }
+.guideTabs button[data-tab="how"] { --tab-ink: #1f5a37; }
+.guideTabs button[data-tab="watch"] { --tab-ink: #8f3f23; }
+.guideTabs button[data-tab="topics"] { --tab-ink: #5b4388; }
+.guideTabs button:hover { color: var(--tab-ink); background: var(--nb-sheet); }
+.guideTabs button:focus-visible { outline: 2px solid var(--tab-ink); outline-offset: -2px; }
+.guideTabs button[aria-selected="true"] { background: var(--nb-sheet); color: var(--tab-ink); box-shadow: 0 1px 2px rgba(20, 20, 19, .08), 0 0 0 1px var(--nb-rule-2), inset 0 -2px 0 var(--tab-ink); }
+.guideTabs small { min-width: 20px; padding: 0 6px; border-radius: 999px; background: var(--nb-wash); font-size: 12px; color: inherit; font-variant-numeric: tabular-nums; }
+.guidePanel { display: grid; gap: 12px; min-width: 0; animation: cardIn .28s ease both; }
+.guidePanel:focus-visible { outline: 2px solid var(--nb-ink); outline-offset: 4px; border-radius: 8px; }
+
+.guideFree li { transition: transform .18s ease, box-shadow .18s ease; }
+.guideFree li:hover { transform: translateY(-2px); box-shadow: 0 14px 26px -20px var(--tone-ink); }
+.guideSignatureRow { display: flex; align-items: flex-start; gap: 6px; min-width: 0; }
+.guideSignatureRow .guideSignature { flex: 1; min-width: 0; }
+.guideSignatureRow .copy { width: 26px; height: 26px; border-color: var(--tone-edge); background: rgba(255, 255, 255, .75); color: var(--tone-ink); }
+.guideSignatureRow .copy:hover { background: #fff; }
+.guideSignatureRow .copy[data-done] { border-color: #2e8b65; color: #2e8b65; }
+
+.guideIdea { display: flex; align-items: flex-start; gap: 10px; margin: 0; padding: 14px 16px; border-left: 3px solid #2e8b65; border-radius: 0 12px 12px 0; background: #eff9f3; font-size: 16px; line-height: 1.55; color: #1f3d2c; text-align: left; }
+.guideIdea svg { flex: none; margin-top: 3px; color: #2e8b65; }
+.guideFlow { position: relative; display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.guideFlow::before { content: ""; position: absolute; top: 18px; bottom: 18px; left: 17px; width: 2px; background: linear-gradient(#c8e8d5, #cfe1f6); }
+.guideFlow li { position: relative; display: flex; align-items: flex-start; gap: 14px; animation: cardIn .3s ease both; }
+.guideFlow li:nth-child(2) { animation-delay: .06s; }
+.guideFlow li:nth-child(3) { animation-delay: .12s; }
+.guideFlow li:nth-child(n + 4) { animation-delay: .18s; }
+.guideFlow span { flex: none; display: grid; place-items: center; width: 36px; height: 36px; border: 1px solid #c8e8d5; border-radius: 50%; background: #fff; color: #1f5a37; font-size: 13px; font-variant-numeric: tabular-nums; }
+.guideFlow p { flex: 1; margin: 0; padding: 8px 12px; border: 1px solid var(--nb-rule); border-radius: 10px; background: var(--nb-sheet); font-size: 15px; line-height: 1.5; color: var(--nb-text); text-align: left; }
+.guidePitfalls { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 10px; margin: 0; padding: 0; list-style: none; }
+.guidePitfalls li { display: flex; align-items: flex-start; gap: 10px; padding: 13px 14px; border: 1px solid #f5dac6; border-radius: 12px; background: #fef5ee; }
+.guidePitfalls svg { flex: none; margin-top: 2px; color: #c2410c; }
+.guidePitfalls p { margin: 0; font-size: 14.5px; line-height: 1.5; color: #5c2c18; text-align: left; }
+.guideTopics { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.guideTopics li { padding: 6px 12px; border: 1px solid #e2d8f4; border-radius: 999px; background: #f6f2fc; color: #5b4388; font-size: 14px; }
+.guideTopics li:nth-child(4n + 2) { border-color: #cfe1f6; background: #f1f7fe; color: #1d4f86; }
+.guideTopics li:nth-child(4n + 3) { border-color: #c8e8d5; background: #eff9f3; color: #1f5a37; }
+.guideTopics li:nth-child(4n + 4) { border-color: #f1e4b8; background: #fdf8e8; color: #705409; }
+
+@media (max-width: 1000px) { .guideTop { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 560px) {
+  .guideTabs button { flex: 0 0 auto; padding: 0 11px; font-size: 13.5px; }
+  .guideLogo { width: 40px; height: 40px; }
+  .guideFlow::before { left: 15px; }
+  .guideFlow span { width: 32px; height: 32px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .guideTop, .guidePanel, .guideFlow li { animation: none; }
+  .anatomyBar i { animation: none; transform: none; }
+  .guideFree li, .guideFree li:hover { transition: none; transform: none; }
+}

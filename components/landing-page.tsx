@@ -106,33 +106,32 @@ export function LandingPage({ features, answers, certifications, techBuzz, workf
   // Competitive Exams. A navigator lists the three; a band opens each, followed by that category's sections in their
   // existing order. The exam categories (navigator, bands, sections) render only for visitors in India; everyone else sees Tech.
   const beforePlans = useMemo(() => <>
-    {/* Order (user request 2026-11-28): learning first, then what keeps it fresh, then the proof and the ask.
-        1. MCB Streams straight under the slider (user request 2026-11-26): video courses, the Board Exam Lab and the
-           Exam Labs, so the first thing below the photographs is something to watch and practise.
-        2. Each category opens with its hands-on learning: Tech starts with the route planner (pick a goal, get a plan),
-           then its practice showcase, interview prep, workflow blueprints and comparisons; then the daily habits
-           (AI pulse, word of the day), the library, certification paths and API docs; then the reading that brings
-           people back (Tech Buzz, Coffee & Code, news). Board and Competitive Exams (India only) each open with their
-           showcase of sample papers and Q&A, then their sections, highlights and FAQ.
-        3. What the dashboard adds (AI Search, featured lessons, notes), then reviews, straight before membership.
-        Nothing is removed; sections only moved. The learning slots keep their places between the groups. */}
-    <Part><LandingStreams /></Part>
-    <CategoryBand id="tech" india={india} />
-    <Part><LandingPathFinder day={today} fresh={fresh?.goals} /></Part>
+    {/* Order (user request 2026-11-30): every Tech section first, one after another, straight under the slider.
+        1. Tech: API Docs, Tech Buzz and the Interview studio showcase straight under the slider, then this week's
+           news, Coffee & Code and the route planner; then the Tech band (Category 01) directly above interview prep,
+           workflow blueprints and comparisons; then the daily
+           AI pulse, the library and certification paths.
+        2. MCB Streams (video courses, the Board Exam Lab and the Exam Labs) and Word power, the non-Tech extras.
+        3. Board and Competitive Exams (India only), each opening with its showcase, then sections, highlights and FAQ.
+        4. What the dashboard adds (AI Search, featured lessons, notes), then reviews, straight before membership.
+        Nothing is removed; sections only moved. The learning slots sit between the groups. */}
+    {pro && <LandingApiDocs data={pro.api} />}
+    <Part>{techBuzz}</Part>
     <Part><LandingTechShowcase /></Part>
+    <Part><LandingNews /></Part>
+    {coffee && <LandingCoffee posts={coffee} />}
+    <LearningSlot surface="landing" page="home" section="after-slider" className={styles.learningSlot} />
+    <Part><LandingPathFinder day={today} fresh={fresh?.goals} /></Part>
+    <CategoryBand id="tech" india={india} />
     <Part><LandingInterview preview day={today} fresh={fresh?.interview} /></Part>
     <Part><LandingWorkflows {...(workflows ?? {})} preview /></Part>
     <Part><LandingComparisons preview official={techDocs} day={today} fresh={fresh?.difference} /></Part>
-    <LearningSlot surface="landing" page="home" section="after-slider" className={styles.learningSlot} />
     {daily && <Part><LandingAiPulse cards={daily.pulse} total={daily.totals?.pulse} day={daily.day} locked={daily.locked?.pulse} preview /></Part>}
-    {daily && <LandingVocabulary words={daily.words} total={daily.totals?.words} day={daily.day} locked={daily.locked?.word} preview />}
     {library && <Part><SubjectRibbon entries={library.entries} /></Part>}
     <Part>{certifications}</Part>
-    {pro && <LandingApiDocs data={pro.api} />}
     <LearningSlot surface="landing" page="home" section="middle" className={styles.learningSlot} />
-    <Part>{techBuzz}</Part>
-    {coffee && <LandingCoffee posts={coffee} />}
-    <Part><LandingNews /></Part>
+    <Part><LandingStreams /></Part>
+    {daily && <LandingVocabulary words={daily.words} total={daily.totals?.words} day={daily.day} locked={daily.locked?.word} preview />}
     {/* Board and Competitive Exams are for visitors in India only (server geo decision via /api/geo). */}
     {india && <>
     <CategoryBand id="board" india={india} />

@@ -114,14 +114,35 @@ type ImageSlide = SlideBase & { imageOnly: true; portrait: string };
 type Slide = StorySlide | ImageSlide;
 
 /**
- * Two supplied interview posters lead the hero, then the Board Exams and Government Exams scenes (photographs with
+ * Two office scenes lead the hero (Tech for everyone, the board exam one in India only), then two supplied interview posters, then the Board Exams and Government Exams scenes (photographs with
  * their own headline and copy, shown in India only), two Tech Buzz scenes and four study scenes.
  * Each slide stays for 15 seconds. Playback pauses for keyboard focus, the pause button, hidden tabs, and reduced motion.
  */
-const EXAM_SLIDES = new Set(["board-exams", "government-exams"]);
+const EXAM_SLIDES = new Set(["board-exams-office", "board-exams", "government-exams"]);
 function slidesFor(technologies: number | undefined): Slide[] {
   const count = technologies ? String(technologies) : "60+";
   return [
+    // The two office scenes lead the slider (user request 2026-11-30), image only: no headline or copy over them.
+    {
+      id: "tech-office",
+      src: "/images/landing/hero-office-tech.webp",
+      portrait: "/images/landing/hero-office-tech-portrait.webp",
+      imageOnly: true,
+      focus: "50% 50%",
+      tone: "sky",
+      tool: { en: "Tech learning hub", hi: "टेक लर्निंग हब", es: "Centro de aprendizaje tecnológico", ja: "テック学習ハブ", de: "Tech-Lernzentrum", fr: "Pôle d'apprentissage tech", zh: "技术学习中心" },
+      alt: "Master Class Buddy open-plan tech office with developers coding at desks under posters for LangChain, LangGraph, LangSmith, LangFlow, Next.js, Zustand, TanStack, AWS, Docker, Kubernetes, n8n, FastAPI, Python, NestJS and System Design"
+    },
+    {
+      id: "board-exams-office",
+      src: "/images/landing/hero-office-boards.webp",
+      portrait: "/images/landing/hero-office-boards-portrait.webp",
+      imageOnly: true,
+      focus: "50% 50%",
+      tone: "violet",
+      tool: { en: "Board exam hub", hi: "बोर्ड परीक्षा हब", es: "Centro de exámenes de bachillerato", ja: "ボード試験ハブ", de: "Prüfungszentrum", fr: "Pôle examens du bac", zh: "会考学习中心" },
+      alt: "Master Class Buddy study office with students at desks under posters for UP Board, CBSE, ICSE, Physics, Chemistry, Biology, time management, stress-busting techniques and board exam paper pattern analysis"
+    },
     {
       id: "technology-interviews",
       src: "/images/landing/hero-interviews-ads9.webp",
