@@ -89,3 +89,18 @@
 .popular { display: inline-flex; align-items: center; gap: 5px; min-height: 32px; padding: 0 10px; border-radius: 999px; background: #fdf3d7; font-size: 12.5px; font-weight: 600; color: #8a5a00; }
 .popular svg { color: #c98a1b; }
 .popular b { padding: 0 6px; border-radius: 999px; background: #fff; font-size: 11px; font-variant-numeric: tabular-nums; }
+
+/* TET medium switch (TetMedium, user request 2026-12-01): an icon, one line on what Hindi medium covers, and the switch. */
+.medium { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px 16px; padding: 14px 18px; border: 1px solid #ecc9d8; border-radius: 18px; background: linear-gradient(135deg, #fbe9f1 0%, #fff 70%); }
+.mediumIcon { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 12px; background: #a3305f; color: #fff; }
+.mediumText { display: grid; gap: 3px; min-width: 0; }
+.mediumText b { font-size: 15.5px; color: var(--ink); }
+.mediumText p { margin: 0; font-size: 13.5px; line-height: 1.55; color: var(--read); }
+.mediumSwitch { display: inline-flex; gap: 4px; padding: 4px; border: 1px solid #ecc9d8; border-radius: 12px; background: #fff; }
+.mediumSwitch button { min-height: 36px; padding: 0 14px; border: 0; border-radius: 9px; background: none; font: inherit; font-size: 13.5px; font-weight: 600; color: var(--read); cursor: pointer; white-space: nowrap; }
+.mediumSwitch button[aria-pressed="true"] { background: #a3305f; color: #fff; }
+.mediumSwitch button:focus-visible { outline: 3px solid #a3305f; outline-offset: 2px; }
+@media (max-width: 720px) {
+  .medium { grid-template-columns: auto minmax(0, 1fr); }
+  .mediumSwitch { grid-column: 1 / -1; justify-self: start; }
+}

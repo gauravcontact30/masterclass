@@ -3,6 +3,7 @@ import { Children, cloneElement, createContext, isValidElement, useContext, useE
 import { useLanguage } from "./language-provider";
 import { localizeExamData, type ExamDictionary } from "@/lib/exam-locale";
 import { HINDI_SHARDS } from "@/lib/locales/hi";
+import { EXAM_HINDI_REVIEWED } from "@/lib/locales/exam-hi-reviewed";
 
 /*
  * Hindi for the exam material is split into shards (lib/locales/hi): "common" for catalogues and page copy, one per
@@ -31,7 +32,8 @@ export function ExamLocaleProvider({ children }: { children: ReactNode }) {
     return () => { live = false; };
   }, [language, wanted, shards]);
   const value = useMemo<Value>(() => ({
-    dictionary: language === "hi" ? Object.assign({}, ...wanted.map(shard => shards[shard] ?? {})) : {},
+    // Hand-reviewed Hindi (lib/locales/exam-hi-reviewed.ts) wins over the machine-translated shards.
+    dictionary: language === "hi" ? Object.assign({}, ...wanted.map(shard => shards[shard] ?? {}), EXAM_HINDI_REVIEWED) : {},
     request: shard => setWanted(current => current.includes(shard) ? current : [...current, shard]),
   }), [language, wanted, shards]);
   return <Context.Provider value={value}>{children}</Context.Provider>;
@@ -41,6 +43,12 @@ export function ExamLocaleProvider({ children }: { children: ReactNode }) {
 export function useExamShard(shard: string) {
   const { request } = useContext(Context);
   useEffect(() => { request(shard); }, [request, shard]);
+}
+/** Several shards at once (a Test Quiz across all five board subjects). A no-op in English. */
+export function useExamShards(shards: readonly string[]) {
+  const { request } = useContext(Context);
+  const key = shards.join("|");
+  useEffect(() => { for (const shard of key ? key.split("|") : []) request(shard); }, [request, key]);
 }
 
 const reversed = new WeakMap<ExamDictionary, Map<string, string>>();

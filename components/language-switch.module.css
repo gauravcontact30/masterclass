@@ -1,0 +1,17 @@
+/* The EN / हिन्दी header switch (language-switch.tsx) on a light header: a pill with an ink thumb under the active
+   glyph. Hosts with their own look (landing navbar, exam portals) pass their own classes instead. */
+.root { position: relative; display: inline-grid; grid-template-columns: 1fr 1fr; align-items: center; flex: none; width: 64px; height: 32px; padding: 3px; border: 1px solid #dedbd0; border-radius: 999px; background: #fff; cursor: pointer; }
+.root:hover { border-color: #c96442; }
+.root:focus-visible { outline: 3px solid #c96442; outline-offset: 2px; }
+.thumb { position: absolute; top: 3px; left: 3px; width: 28px; height: 24px; border-radius: 999px; background: #141413; transition: transform .2s ease; }
+.root[data-lang="hi"] .thumb { transform: translateX(28px); background: #c96442; }
+.glyph { position: relative; z-index: 1; text-align: center; font-size: 13px; font-weight: 700; line-height: 1; color: #5e5d59; }
+.glyph[lang="hi"] { font-size: 14px; font-family: "Nirmala UI", "Noto Sans Devanagari", sans-serif; }
+.glyph[data-on] { color: #fff; }
+@media (prefers-reduced-motion: reduce) { .thumb { transition: none; } }
+/* Narrow phones: a slightly smaller pill, so headers with several icons keep one row. */
+@media (max-width: 400px) {
+  .root { width: 56px; height: 30px; }
+  .thumb { width: 24px; height: 22px; }
+  .root[data-lang="hi"] .thumb { transform: translateX(24px); }
+}

@@ -5,6 +5,7 @@ import { Wordmark } from "@/components/brand-mark";
 import { useIndiaAccess } from "./audience-provider";
 import { GROUP_ICON } from "./streams-icons";
 import { STREAM_GROUPS, visibleGroups } from "@/lib/streams";
+import { HeaderLanguageSwitch, Say } from "./language-switch";
 import styles from "./streams-header.module.css";
 
 /**
@@ -23,8 +24,9 @@ export function StreamsHeader() {
           return <a key={g} href={`/streams#${g}`}><Icon size={15} aria-hidden="true" />{info.name}</a>; })}
       </nav>
       <div className={styles.actions}>
-        <Link href="/sign-in" prefetch={false} className={styles.signIn}>Sign in</Link>
-        <Link href="/learning/streams" prefetch={false} className={styles.cta}>My playlists<ArrowRight size={15} aria-hidden="true" /></Link>
+        <HeaderLanguageSwitch />
+        <Link href="/sign-in" prefetch={false} className={styles.signIn}><Say en="Sign in" hi="साइन इन" /></Link>
+        <Link href="/learning/streams" prefetch={false} className={styles.cta}><Say en="My playlists" hi="मेरी प्लेलिस्ट" /><ArrowRight size={15} aria-hidden="true" /></Link>
       </div>
     </div>
   </header>;

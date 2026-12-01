@@ -20,6 +20,9 @@ import type { CourseContent } from "@/lib/commerce/parse";
 import { buildSubjective } from "@/lib/competitive-exams/subjective";
 import type { Objective, Subjective } from "@/lib/competitive-exams/types";
 import type { SyllabusChapter } from "@/lib/board-lab";
+import { localizeExamData, type ExamDictionary } from "@/lib/exam-locale";
+import { HINDI_SHARDS } from "@/lib/locales/hi";
+import { EXAM_HINDI_REVIEWED, hindiPaper, hindiQuestion } from "@/lib/locales/exam-hi-reviewed";
 
 /*
  * The Exam Labs' papers and questions (lib/exam-lab.ts), built on the server from the same material as the
@@ -28,6 +31,10 @@ import type { SyllabusChapter } from "@/lib/board-lab";
  * the quizzes, the most asked questions and Quick Q&A need a membership of the exam's category (Government Exams,
  * IELTS or Tech; Tech covers all). The pattern, marking and official site are public information and free.
  * Government-exam material is served only where exam content is offered; IELTS and technologies everywhere.
+ *
+ * Hindi medium (user request 2026-12-01, for TET first): with `hindi`, a government exam's questions, papers, subjects,
+ * pattern and notes come in Hindi, from the same shards as the Competitive Exams dashboard (lib/locales/hi) with the
+ * hand-reviewed strings on top (lib/locales/exam-hi-reviewed.ts). IELTS, technologies and courses stay in English.
  */
 type Material = { objective: LabQuestion[]; subjective: LabQuestion[]; asked: LabQuestion[]; papers: Paper[]; quick: LabQuick[]; info: ExamLabInfo; syllabus?: SyllabusChapter[] };
 const cache = new Map<string, Promise<Material>>();
@@ -36,22 +43,34 @@ const fromPaper = (q: PaperQuestion): LabQuestion => ({ id: q.id, ch: q.ch, q: q
   options: q.options, correct: q.correct, negative: q.negative, context: q.context, contextLabel: q.contextLabel });
 const byStars = (rows: LabQuestion[]) => [...rows].sort((a, b) => (b.stars ?? 0) - (a.stars ?? 0));
 const CHECK = "Patterns, marking and dates change between notifications: confirm them with the official notification before you apply.";
+const CHECK_HI = "पैटर्न, अंकन और तिथियाँ हर अधिसूचना के साथ बदल सकती हैं: आवेदन से पहले आधिकारिक अधिसूचना से पुष्टि करें।";
 
-async function examMaterial(id: ExamId): Promise<Material> {
+/** The Hindi dictionary of a government exam: the shared and exam shards, then the hand-reviewed strings. */
+async function hindiDictionary(id: ExamId): Promise<ExamDictionary> {
+  const shards = await Promise.all(["common", `exam-${id}`].map(name => HINDI_SHARDS[name]?.().then(m => m.default, () => ({})) ?? {}));
+  return Object.assign({}, ...shards, EXAM_HINDI_REVIEWED);
+}
+async function examMaterial(id: ExamId, hindi: boolean): Promise<Material> {
   const meta = ALL_EXAMS.find(e => e.id === id)!;
-  const [pack, quickItems] = await Promise.all([loadExam(id), loadQuick(id)]);
+  const [pack, quickItems, words] = await Promise.all([loadExam(id), loadQuick(id), hindi ? hindiDictionary(id) : null]);
+  // Built in English (marking and the year-wise papers read the English subjects and "asked" notes), then translated.
   const set = buildExamPapers(pack, id, meta.name);
   const calendar = CALENDAR[id];
+  const say = (text: string) => words?.[text] ?? text;
+  const question = (q: LabQuestion): LabQuestion => words ? hindiQuestion(q, words) : q;
+  const subjectTest = `${id}-subject-`;
+  const paper = (p: Paper): Paper => !words ? p
+    : hindiPaper(p, words, p.id.startsWith(subjectTest) ? `${say(p.id.slice(subjectTest.length))} टेस्ट · ${say(meta.name)}` : undefined);
   return {
-    objective: pack.objective.map(o => fromPaper(objectiveQuestion(o, id))),
-    subjective: pack.subjective.map(s => fromPaper(writtenQuestion(s))),
-    asked: set.asked.map(fromPaper),
+    objective: pack.objective.map(o => question(fromPaper(objectiveQuestion(o, id)))),
+    subjective: pack.subjective.map(s => question(fromPaper(writtenQuestion(s)))),
+    asked: set.asked.map(q => question(fromPaper(q))),
     // Sample papers first (the first one is free), then the test series (full mock tests and subject-wise tests,
     // user request 2026-11-28), then the year-wise practice papers, newest first.
-    papers: [...set.sample, ...set.mock, ...subjectTests(pack.objective, id, meta.name, set.mock[0]?.minutes ?? 60), ...set.years],
-    quick: quickItems,
-    info: { name: meta.name, covers: meta.covers, pattern: meta.pattern, written: meta.written, marking: MARKING[id].basis,
-      body: calendar?.body ?? null, site: calendar?.site ?? null, siteLabel: calendar?.siteLabel ?? null, frequency: calendar?.frequency ?? null, note: CHECK },
+    papers: [...set.sample, ...set.mock, ...subjectTests(pack.objective, id, meta.name, set.mock[0]?.minutes ?? 60), ...set.years].map(paper),
+    quick: words ? localizeExamData(quickItems, words) : quickItems,
+    info: { name: say(meta.name), covers: say(meta.covers), pattern: say(meta.pattern), written: say(meta.written), marking: say(MARKING[id].basis),
+      body: calendar?.body ? say(calendar.body) : null, site: calendar?.site ?? null, siteLabel: calendar?.siteLabel ?? null, frequency: calendar?.frequency ? say(calendar.frequency) : null, note: words ? CHECK_HI : CHECK },
   };
 }
 
@@ -190,13 +209,17 @@ async function courseMaterial(course: CourseId, id: string): Promise<Material> {
   };
 }
 
-function build(source: LabSource): Promise<Material> {
-  return source.kind === "exam" ? examMaterial(source.exam as ExamId) : source.kind === "ielts" ? Promise.resolve(ieltsMaterial())
+function build(source: LabSource, hindi: boolean): Promise<Material> {
+  return source.kind === "exam" ? examMaterial(source.exam as ExamId, hindi) : source.kind === "ielts" ? Promise.resolve(ieltsMaterial())
     : source.kind === "course" ? courseMaterial(source.course, source.subject) : techMaterial(source.bank);
 }
-const material = (key: string) => {
-  let pending = cache.get(key);
-  if (!pending) cache.set(key, pending = build(LAB_SOURCES.get(key)!.source).catch(error => { cache.delete(key); throw error; }));
+/** Only government exams have a Hindi medium; for anything else `hindi` is ignored. */
+const hasHindiMedium = (key: string) => LAB_SOURCES.get(key)?.source.kind === "exam";
+const material = (key: string, hindi = false) => {
+  const medium = hindi && hasHindiMedium(key);
+  const id = medium ? `${key}|hi` : key;
+  let pending = cache.get(id);
+  if (!pending) cache.set(id, pending = build(LAB_SOURCES.get(key)!.source, medium).catch(error => { cache.delete(id); throw error; }));
   return pending;
 };
 
@@ -214,9 +237,9 @@ async function members(key: string) {
 }
 
 /** How much there is for an exam, its public details, and whether this viewer is a member. Never the questions. */
-export async function examLabSummary(key: string): Promise<ExamLabSummary> {
+export async function examLabSummary(key: string, hindi = false): Promise<ExamLabSummary> {
   const access = await gate(key);
-  const m = await material(key);
+  const m = await material(key, hindi);
   return {
     member: access.member, signedIn: access.signedIn,
     papers: m.papers.map((p, index) => ({ index, title: p.title, year: p.year ?? 0, kind: p.kind, marks: p.marks, minutes: p.minutes, questions: p.questions.length, free: index === 0 })),
@@ -227,17 +250,17 @@ export async function examLabSummary(key: string): Promise<ExamLabSummary> {
 }
 
 /** Members only: up to SUGGEST_LIMIT question texts that contain the search words. */
-export async function examLabSuggest(key: string, kind: "subjective" | "objective" | "asked", query: string): Promise<string[]> {
+export async function examLabSuggest(key: string, kind: "subjective" | "objective" | "asked", query: string, hindi = false): Promise<string[]> {
   await members(key);
   const terms = searchTerms(query); if (!terms.length) return [];
-  const m = await material(key);
+  const m = await material(key, hindi);
   return [...new Set(m[kind].map(q => q.q).filter(text => matchesTerms(text, terms)))].slice(0, SUGGEST_LIMIT);
 }
 
 /** One paper, page or quiz: the first paper for anyone, the rest for members (401 to sign in, 402 to subscribe). */
-export async function examLabContent(key: string, kind: Exclude<LabKind, "notes">, index: number, filters: LabFilters = {}): Promise<LabContent> {
+export async function examLabContent(key: string, kind: Exclude<LabKind, "notes">, index: number, filters: LabFilters = {}, hindi = false): Promise<LabContent> {
   if (!(kind === "papers" && index === 0)) await members(key); else await gate(key);
-  const m = await material(key);
+  const m = await material(key, hindi);
   if (kind === "papers") {
     const paper = m.papers[index];
     if (!paper) throw new HttpError(404, "not_found");

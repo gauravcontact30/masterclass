@@ -1,7 +1,7 @@
 "use client";
 import { startTransition, useEffect, useState, type ReactNode } from "react";
 import Link from "@/components/site-link";
-import { ArrowLeftRight, ArrowUpRight, ChevronRight, GraduationCap, Languages, Laptop, Newspaper, PanelLeftClose, PanelLeftOpen, School, Trophy, Wallet, type LucideIcon } from "lucide-react";
+import { ArrowLeftRight, ArrowUpRight, ChevronRight, ClipboardCheck, GraduationCap, SpellCheck, Languages, Laptop, Newspaper, PanelLeftClose, PanelLeftOpen, School, Trophy, Wallet, type LucideIcon } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "./ui/popover";
 import { Wordmark } from "./brand-mark";
 import { AppFootline } from "./app-footline";
@@ -18,14 +18,20 @@ import styles from "./exams-shell.module.css";
  * classes in globals.css. Only the destinations differ: each portal's own home, blog and plans, and the switch.
  */
 const COLLAPSE_KEY = "masterclass:sidebar-collapsed";
-export type ExamsTab = "home" | "tet" | "blog" | "plans" | "choose";
+export type ExamsTab = "home" | "tet" | "quiz" | "english" | "blog" | "plans" | "choose";
 type Item = { id: ExamsTab | "boards" | "competitive"; href: string; label: string; icon: LucideIcon };
 
 const HOME: Record<ScopedPortal, { label: string; icon: LucideIcon }> = { boards: { label: "Board Exams", icon: GraduationCap }, competitive: { label: "Competitive Exams", icon: Trophy }, ielts: { label: "IELTS Dashboard", icon: Languages } };
+/** Each portal's Test Quiz page. */
+export const QUIZ_PATH: Record<ScopedPortal, string> = { boards: "/exams/board-exams/test-quiz", competitive: "/exams/competitive-exams/test-quiz", ielts: "/ielts/test-quiz" };
 const portalNav = (portal: ScopedPortal): Item[] => [
   { id: "home", href: PORTALS[portal].home, label: HOME[portal].label, icon: HOME[portal].icon },
   // TET lives inside Competitive Exams; this opens it straight on its Subjects & Topics grid.
   ...(portal === "competitive" ? [{ id: "tet" as const, href: `${PORTALS.competitive.home}?exam=tet&type=topics`, label: "TET Exams", icon: School }] : []),
+  // Timed objective tests with a score board and answer review (components/test-quiz.tsx, user request 2026-12-01).
+  { id: "quiz", href: QUIZ_PATH[portal], label: "Test Quiz", icon: ClipboardCheck },
+  // Vocabulary, idioms, tenses, reading and the AI English coach (components/improve-english.tsx, user request 2026-12-01).
+  ...(portal === "ielts" ? [{ id: "english" as const, href: "/ielts/improve-english", label: "Improve English", icon: SpellCheck }] : []),
   { id: "blog", href: PORTALS[portal].blog, label: PORTALS[portal].blogName, icon: Newspaper },
   { id: "plans", href: PORTALS[portal].plans, label: "Plans", icon: Wallet },
 ];

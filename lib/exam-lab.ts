@@ -35,6 +35,8 @@ export type LabEntry = {
   category: string;
   /** The MCB Streams course of this exam, when there is one. */
   video?: StreamTech;
+  /** Name and covers in Hindi, for labs read in Hindi medium. */
+  hindi?: [name: string, covers: string];
 };
 export type LabSectionId = "tech" | "govt" | "tet" | "ielts" | "income-tax" | "upsc" | "ssc" | "police" | "medical" | "engineering" | "higher" | "management" | "ca" | "bcom" | "mcom" | "computer";
 export type LabSection = {
@@ -46,7 +48,15 @@ export type LabSection = {
   /** One accent that carries white text at 4.5:1 or better, and its pale wash. */
   accent: string; soft: string;
   entries: LabEntry[];
+  /**
+   * Hindi first (user request 2026-12-01): the lab opens in Hindi medium whatever the site language, with a medium
+   * switch (हिन्दी / English) of its own, and asks the server for Hindi questions and papers.
+   */
+  hindiFirst?: boolean;
 };
+
+/** Labs whose questions and papers the server can send in Hindi (lib/server/exam-lab.ts): the government exams. */
+export const hasHindiMedium = (entry: LabEntry) => entry.source.kind === "exam";
 
 /** Picker filter categories, [English, Hindi]: technology kinds (lib/interview-bank) and exam families. */
 export const LAB_CATEGORIES: Record<string, [string, string]> = {
@@ -108,11 +118,11 @@ export const LAB_SECTIONS: LabSection[] = [
       exam("isro", "ISRO", "ISRO", "ISRO Scientist / Engineer, Technical Assistant"),
       exam("state-psc", "PSC", "State PSC", "UPPSC, BPSC, MPPSC, RPSC and others", "pcs"),
     ] },
-  { id: "tet", group: "exams", accent: "#a3305f", soft: "#fbe9f1", short: ["TET", "टीईटी"],
+  { id: "tet", group: "exams", accent: "#a3305f", soft: "#fbe9f1", short: ["TET", "टीईटी"], hindiFirst: true,
     kicker: ["TET Qualifying Exam Lab · MCB Streams", "टीईटी पात्रता परीक्षा लैब · MCB Streams"], title: ["Qualify your ", "अपनी "], em: ["Teacher Eligibility Test.", "शिक्षक पात्रता परीक्षा पास करें।"],
-    lede: ["CTET, UPTET and the other state TETs: child development and pedagogy, languages, Mathematics and EVS, with practice papers and answers in the NCTE pattern.",
-      "सीटीईटी, यूपीटीईटी और अन्य राज्य टीईटी: बाल विकास व शिक्षाशास्त्र, भाषाएँ, गणित और पर्यावरण अध्ययन, एनसीटीई पैटर्न पर उत्तर सहित अभ्यास पेपर।"],
-    entries: [exam("tet", "TET", "CTET & State TETs", "CTET, UPTET, REET, HTET and other state TETs", "ctet")] },
+    lede: ["CTET, UPTET and the other state TETs, in Hindi medium or English: child development and pedagogy, languages, Mathematics and EVS, with practice papers and answers in the NCTE pattern.",
+      "सीटीईटी, यूपीटीईटी और अन्य राज्य टीईटी, हिन्दी माध्यम में (अंग्रेज़ी में भी): बाल विकास व शिक्षाशास्त्र, भाषाएँ, गणित और पर्यावरण अध्ययन, एनसीटीई पैटर्न पर उत्तर सहित अभ्यास पेपर।"],
+    entries: [{ ...exam("tet", "TET", "CTET & State TETs", "CTET, UPTET, REET, HTET and other state TETs", "ctet"), hindi: ["सीटीईटी व राज्य टीईटी", "सीटीईटी, यूपीटीईटी, आरईईटी, एचटीईटी और अन्य राज्य टीईटी"] }] },
   { id: "ielts", group: "ielts", accent: "#b42a25", soft: "#fbeaea", short: ["IELTS", "आईईएलटीएस"],
     kicker: ["IELTS Qualifying Exam Lab · MCB Streams", "आईईएलटीएस लैब · MCB Streams"], title: ["Reach your ", "अपना "], em: ["target IELTS band.", "लक्ष्य IELTS बैंड पाएँ।"],
     lede: ["Listening, Reading, Writing and Speaking: video lessons, practice sets in the current test format, vocabulary, grammar and reading questions with answers, model essays and speaking answers.",

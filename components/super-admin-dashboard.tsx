@@ -29,6 +29,7 @@ import styles from "./super-admin-dashboard.module.css";
 import side from "./super-admin-sidebar.module.css";
 import { useMobileNav } from "./mobile-nav";
 import { useLanguage } from "./language-provider";
+import { HeaderLanguageSwitch } from "./language-switch";
 import { COPILOT_META, isCopilotPage } from "@/lib/admin-pages";
 
 const sectionLoading = () => <AdminLoading>Loading section...</AdminLoading>;
@@ -178,6 +179,7 @@ export function SuperAdminDashboard({ userId = "admin", isOwner = false }: { use
         </div>
       </div>
       <div className={styles.headerActions}>
+        <HeaderLanguageSwitch />
         <span className={styles.syncStatus} data-state={error || data?.stale ? "error" : busy ? "busy" : "ready"} aria-live="polite">
           <span className={styles.statusDot} aria-hidden="true" />
           {busy ? t("refreshing") : error ? t("refreshUnavailable") : data ? `${t("updatedAt")} ${new Date(data.generatedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}${data.stale ? " · last good copy" : ""}` : t("awaitingData")}

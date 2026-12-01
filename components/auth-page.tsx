@@ -20,6 +20,7 @@ import { isSafeRedirect } from "@/lib/safe-redirect";
 import { PORTALS, isExamPortal, isScopedPortal, otherPortals, type Portal } from "@/lib/portal";
 import { en, TranslationKey } from "@/lib/i18n";
 import { useLanguage } from "./language-provider";
+import { HeaderLanguageSwitch } from "./language-switch";
 import { Button } from "./ui/button";
 import { Wordmark } from "./brand-mark";
 import { AuthStory } from "./auth-carousel";
@@ -235,7 +236,8 @@ export function AuthPage({ mode, enabled, initialEmail = "", redirectTo, linkErr
       <main className={styles.main}>
         <div className={styles.topBar}>
           <Link className={styles.back} href="/"><ArrowLeft size={15} aria-hidden="true" /><ExpandedText text={t("authBackHome")} /></Link>
-          {/* Signed-out visitors have no account to save the choice to, so it stays local (persist=false). */}
+          {/* Signed-out visitors have no account yet: the choice is kept in this browser and saved to the account once the dashboard opens. */}
+          <HeaderLanguageSwitch />
         </div>
         <div className={styles.formWrap}>
           <div className={styles.brand}><Wordmark /></div>

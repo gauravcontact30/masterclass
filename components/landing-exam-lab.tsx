@@ -1,10 +1,10 @@
 "use client";
-import { useMemo, useState, type CSSProperties } from "react";
-import { Building2, CalendarDays, CheckCircle2, CircleHelp, Clock, Crown, ExternalLink, FileText, Flame, Gift, Info, ListChecks, ListTree, Lock, MonitorPlay, PencilLine, PlayCircle, Shapes, Zap } from "lucide-react";
+import { useEffect, useMemo, useState, type CSSProperties } from "react";
+import { Building2, CalendarDays, CheckCircle2, CircleHelp, Clock, Crown, ExternalLink, FileText, Flame, Gift, Info, Languages, ListChecks, ListTree, Lock, MonitorPlay, PencilLine, PlayCircle, Shapes, Zap } from "lucide-react";
 import { FilterChips, LabContext, Loading, Locked, Mark, NoMatch, Papers, Problem, QuestionPages, QuickQa, Quiz, SearchBox, Showing, Syllabus, TabBar, Toolbar, useApplied, useLab, useNear, Videos, wordsOf, type Suggestion, type Tab, type TabGroup, type Tr } from "./landing-board-lab";
 import { Pager } from "./pager";
 import { CATEGORY_ICONS, entryIcon, SECTION_ICONS } from "./exam-lab-icons";
-import { courseSyllabus, entrySteps, LAB_CATEGORIES, labSectionsFor, type ExamLabInfo, type ExamLabSummary, type LabEntry, type LabSection } from "@/lib/exam-lab";
+import { courseSyllabus, entrySteps, hasHindiMedium, LAB_CATEGORIES, labSectionsFor, type ExamLabInfo, type ExamLabSummary, type LabEntry, type LabSection } from "@/lib/exam-lab";
 import { matchesTerms } from "@/lib/board-lab";
 import styles from "./landing-board-lab.module.css";
 import own from "./landing-exam-lab.module.css";
@@ -40,10 +40,31 @@ export function LandingExamLabs({ tr, india }: { tr: Tr; india: boolean }) {
   return <div className={own.labs}>{labSectionsFor(india).map(section => <LandingExamLab key={section.id} section={section} tr={tr} />)}</div>;
 }
 
-export function LandingExamLab({ section, tr }: { section: LabSection; tr: Tr }) {
+/**
+ * The language a lab reads in. A Hindi-first lab (TET, user request 2026-12-01) opens in Hindi medium whatever the
+ * site language, and remembers the visitor's own choice in this browser; every other lab follows the site language.
+ */
+const MEDIUM_KEY = "mc-lab-medium-";
+function useMedium(section: LabSection, siteHindi: boolean) {
+  const [chosen, setChosen] = useState<"hi" | "en" | null>(null);
+  useEffect(() => {
+    if (!section.hindiFirst) return;
+    // Read after hydration, so the server and first render agree (Hindi); a saved choice then applies.
+    try { const saved = localStorage.getItem(MEDIUM_KEY + section.id); if (saved === "hi" || saved === "en") setChosen(saved); } catch {} // eslint-disable-line react-hooks/set-state-in-effect -- a saved choice is only readable after hydration.
+  }, [section]);
+  const medium: "hi" | "en" = section.hindiFirst ? chosen ?? "hi" : siteHindi ? "hi" : "en";
+  const choose = (next: "hi" | "en") => { setChosen(next); try { localStorage.setItem(MEDIUM_KEY + section.id, next); } catch {} };
+  return [medium, choose] as const;
+}
+
+export function LandingExamLab({ section, tr: siteTr }: { section: LabSection; tr: Tr }) {
   const anchor = `lab-${section.id}`;
+  const [medium, setMedium] = useMedium(section, siteTr("en", "hi") === "hi");
+  // A Hindi-first lab speaks its own medium throughout: headings, tabs, filters and messages.
+  const tr: Tr = section.hindiFirst ? (en, hi) => medium === "hi" ? hi : en : siteTr;
   const [key, setKey] = useState(section.entries[0].key);
   const entry = section.entries.find(e => e.key === key) ?? section.entries[0];
+  const entryName = medium === "hi" && entry.hindi ? entry.hindi[0] : entry.name;
   const steps = useMemo(() => entrySteps(entry), [entry]);
   // CA papers and B.Com / M.Com subjects bring their own chapter-wise syllabus from the server (in the summary);
   // other exams show the syllabus of their MCB Streams course, when they have one.
@@ -56,7 +77,8 @@ export function LandingExamLab({ section, tr }: { section: LabSection; tr: Tr })
   const tab: Tab = chosen === "syllabus" && !hasSyllabus ? "papers" : chosen ?? (courseEntry ? "syllabus" : steps.length ? "videos" : "papers");
   const [jump, setJump] = useState<string | null>(null);
   const [ref, near] = useNear<HTMLDivElement>();
-  const base = `/api/streams/exam-lab?exam=${encodeURIComponent(entry.key)}`;
+  // Questions, papers and the pattern come in Hindi for government exams read in Hindi medium (lib/server/exam-lab.ts).
+  const base = `/api/streams/exam-lab?exam=${encodeURIComponent(entry.key)}${medium === "hi" && hasHindiMedium(entry) ? "&lang=hi" : ""}`;
   const fetched = useLab<ExamLabSummary>(near ? base : null);
   // A reply without the summary's shape (a proxy page, an old deployment) reads as a failed load, never as a crash.
   const valid = !fetched.data || (Array.isArray(fetched.data.papers) && typeof fetched.data.counts === "object" && fetched.data.counts !== null && Boolean(fetched.data.info));
@@ -73,13 +95,14 @@ export function LandingExamLab({ section, tr }: { section: LabSection; tr: Tr })
   const Icon = SECTION_ICONS[section.id];
 
   return <LabContext.Provider value={{ anchor, scope: "exam" }}>
-    <div ref={ref} id={anchor} className={styles.lab} style={{ "--accent": section.accent, "--accent-soft": section.soft } as CSSProperties} aria-labelledby={`${anchor}-title`}>
+    <div ref={ref} id={anchor} className={styles.lab} lang={section.hindiFirst ? medium : undefined} style={{ "--accent": section.accent, "--accent-soft": section.soft } as CSSProperties} aria-labelledby={`${anchor}-title`}>
       <header className={styles.hero}>
         <div className={styles.heroText}>
           <p className={styles.kicker}><Icon size={15} aria-hidden="true" />{tr(...section.kicker)}</p>
           <h3 id={`${anchor}-title`}>{tr(...section.title)}<em>{tr(...section.em)}</em></h3>
           <p className={styles.lede}>{tr(...section.lede)}</p>
           <ul className={styles.perks}>
+            {section.hindiFirst && <li><Languages size={14} aria-hidden="true" />{tr("Hindi and English medium", "हिन्दी व अंग्रेज़ी माध्यम")}</li>}
             <li><Gift size={14} aria-hidden="true" />{tr("First sample paper free", "पहला सैंपल पेपर मुफ़्त")}</li>
             {steps.length > 0 && <li><Gift size={14} aria-hidden="true" />{tr("First video free", "पहला वीडियो मुफ़्त")}</li>}
             <li><Info size={14} aria-hidden="true" />{tr("Pattern & official site free", "पैटर्न व आधिकारिक साइट मुफ़्त")}</li>
@@ -87,17 +110,26 @@ export function LandingExamLab({ section, tr }: { section: LabSection; tr: Tr })
           </ul>
         </div>
         <div className={styles.heroStats}>
-          <p className={styles.heroFor}>{entry.name}</p>
-          <dl aria-label={entry.name}>{stats.map(([value, en, hindi]) => <div key={en}><dt>{tr(en, hindi)}</dt><dd>{value == null ? "…" : value.toLocaleString("en-IN")}</dd></div>)}</dl>
+          <p className={styles.heroFor}>{entryName}</p>
+          <dl aria-label={entryName}>{stats.map(([value, en, hindi]) => <div key={en}><dt>{tr(en, hindi)}</dt><dd>{value == null ? "…" : value.toLocaleString("en-IN")}</dd></div>)}</dl>
         </div>
       </header>
+
+      {section.hindiFirst && <div className={own.medium}>
+        <div className={styles.segment} role="group" aria-label="माध्यम / Medium">
+          <Languages size={15} aria-hidden="true" className={styles.segmentIcon} />
+          {(["hi", "en"] as const).map(l => <button key={l} type="button" lang={l} aria-pressed={l === medium} onClick={() => setMedium(l)}>{l === "hi" ? "हिन्दी माध्यम" : "English medium"}</button>)}
+        </div>
+        <p>{medium === "hi" ? "प्रश्न, विकल्प, उत्तर, व्याख्या, सैंपल पेपर, क्विज़ और त्वरित प्रश्नोत्तर हिन्दी में। अंग्रेज़ी में पढ़ने के लिए English medium चुनें।"
+          : "Questions, options, answers, explanations, papers, quizzes and quick Q&A in English. Choose हिन्दी माध्यम to read them in Hindi."}</p>
+      </div>}
 
       {section.entries.length > 1 && <EntryPicker section={section} value={entry.key} onChange={choose} tr={tr} />}
 
       {/* The tabs and panel render once the lab is near the screen (useNear): until then only the header and pickers,
           which carry the text search engines read, so a page of labs hydrates a fraction of its elements on load. */}
       {near ? <>
-      <TabBar groups={groups} tab={tab} onTab={setChosen} label={entry.name} tr={tr} count={count}
+      <TabBar groups={groups} tab={tab} onTab={setChosen} label={entryName} tr={tr} count={count}
         locked={id => Boolean(summary.data && !summary.data.member && !OPEN_TABS.has(id))} />
 
       <section id={`${anchor}-panel`} role="tabpanel" aria-labelledby={`${anchor}-tab-${tab}`} className={styles.panel}>

@@ -301,6 +301,7 @@ export const en = {
   "certifications": "Certifications",
   "lessons": "Lessons",
   "quiz": "Quiz",
+  "testQuiz": "Test Quiz",
   "interview": "Interview",
   "compiler": "Compiler",
   "askAi": "Ask AI",

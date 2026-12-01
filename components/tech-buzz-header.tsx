@@ -12,6 +12,7 @@ import { searchStories, type TechBuzzSearchStory } from "@/lib/tech-buzz-search"
 import { onFeedPage, openFeedView, replaceFeedParams, subscribeUrl, urlParam } from "@/lib/tech-buzz-url";
 import { AudienceNavigation } from "./audience-navigation";
 import { TechBuzzSideNav } from "./tech-buzz-side-nav";
+import { HeaderLanguageSwitch, Say } from "./language-switch";
 import styles from "./tech-buzz-header.module.css";
 
 /*
@@ -140,14 +141,15 @@ export function TechBuzzHeader() {
       </form>
 
       <div className={styles.actions}>
+        <HeaderLanguageSwitch />
         <button type="button" className={`${styles.iconButton} ${styles.searchOpen}`} onClick={() => setSearchOpen(true)} aria-label="Search stories"><Search size={19} aria-hidden="true" /></button>
         <Link href="/tech-buzz/write" prefetch={false} className={styles.write} aria-label="Slate - Ink: write a story" title="Write a story"><PenLine size={16} aria-hidden="true" /><span>Slate - Ink</span></Link>
         <Link href="/tech-buzz?feed=saved" className={`${styles.iconButton} ${styles.saved}`} aria-label="Your reading list" title="Your reading list" onClick={event => { if (openFeedView("/tech-buzz?feed=saved")) event.preventDefault(); }}><Bookmark size={18} aria-hidden="true" /></Link>
         {signedIn
-          ? <Link href="/learning" prefetch={false} className={styles.primary}><GraduationCap size={16} aria-hidden="true" /><span>My learning</span></Link>
+          ? <Link href="/learning" prefetch={false} className={styles.primary}><GraduationCap size={16} aria-hidden="true" /><span><Say en="My learning" hi="मेरी पढ़ाई" /></span></Link>
           : <>
-            <Link href="/sign-in" prefetch={false} className={styles.signIn}>Sign in</Link>
-            <Link href="/sign-up" prefetch={false} className={styles.primary}><span>Start learning</span><ArrowRight size={15} aria-hidden="true" /></Link>
+            <Link href="/sign-in" prefetch={false} className={styles.signIn}><Say en="Sign in" hi="साइन इन" /></Link>
+            <Link href="/sign-up" prefetch={false} className={styles.primary}><span><Say en="Start learning" hi="सीखना शुरू करें" /></span><ArrowRight size={15} aria-hidden="true" /></Link>
           </>}
       </div>
     </header>

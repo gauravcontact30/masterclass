@@ -3,6 +3,8 @@ import Image from "@/components/responsive-image";
 import { ExamContent } from "./exam-locale";
 import { useExamLocale, useExamShard } from "./exam-locale";
 import { LanguageSwitch } from "./language-switch";
+import { useLanguage } from "./language-provider";
+import { hindiPaper, hindiQuestion } from "@/lib/locales/exam-hi-reviewed";
 import { RouteH1 } from "@/components/route-heading";
 import { Pager } from "@/components/pager";
 import { useDeferredValue, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
@@ -61,6 +63,7 @@ const SUBJECT_ROWS = 5;
 function SubjectGrid({ cards, texts, art, examName, onOpen }: {
   cards: SubjectCard[]; texts: Map<string, string>; art: (name: string) => ReactNode; examName: string; onOpen: (name: string, kind: "objective" | "subjective") => void;
 }) {
+  const tr = useTr();
   const [query, setQuery] = useState(""); const [filter, setFilter] = useState<SubjectFilter>("all"); const [sort, setSort] = useState<"most" | "az">("most"); const [page, setPage] = useState(0);
   const grid = useRef<HTMLUListElement>(null); const columns = useGridColumns(grid); const perPage = columns * SUBJECT_ROWS;
   const termKey = query.trim().toLowerCase();
@@ -88,7 +91,7 @@ function SubjectGrid({ cards, texts, art, examName, onOpen }: {
           <button type="button" className={shared.chip} aria-pressed={sort === "az"} onClick={() => { setSort("az"); setPage(0); }}><ArrowDownAZ size={15} aria-hidden="true" />A to Z</button>
         </div>
       </div>
-      <p className={shared.chapterCount} aria-live="polite">{shown.length ? `Showing ${safePage * perPage + 1}–${Math.min(shown.length, (safePage + 1) * perPage)} of ${shown.length} subjects for ${examName}` : `No subject matches for ${examName}`}
+      <p className={shared.chapterCount} aria-live="polite">{shown.length ? tr(`Showing ${safePage * perPage + 1}–${Math.min(shown.length, (safePage + 1) * perPage)} of ${shown.length} subjects for ${examName}`, `${examName} के ${shown.length} में से ${safePage * perPage + 1}–${Math.min(shown.length, (safePage + 1) * perPage)} विषय`) : tr(`No subject matches for ${examName}`, `${examName} में कोई विषय मेल नहीं खाता`)}
         {(query || filter !== "all" || sort !== "most") && <button type="button" className={shared.clearAll} onClick={reset}><X size={14} aria-hidden="true" />Clear</button>}</p>
     </div>
     <ul ref={grid} className={shared.chapters}>{visible.map(card => <ExamContent key={card.name}><li className={shared.chapterCard}>
@@ -104,13 +107,15 @@ function SubjectGrid({ cards, texts, art, examName, onOpen }: {
       </div>
     </li></ExamContent>)}</ul>
     {shown.length > 0 && <div className={shared.gridFoot}>
-      <p aria-live="polite">Showing {safePage * perPage + 1}–{Math.min(shown.length, (safePage + 1) * perPage)} of {shown.length} subjects · Page {safePage + 1} of {pages} · {SUBJECT_ROWS} rows per page</p>
+      <p aria-live="polite">{tr(`Showing ${safePage * perPage + 1}–${Math.min(shown.length, (safePage + 1) * perPage)} of ${shown.length} subjects · Page ${safePage + 1} of ${pages} · ${SUBJECT_ROWS} rows per page`, `${shown.length} में से ${safePage * perPage + 1}–${Math.min(shown.length, (safePage + 1) * perPage)} विषय · पृष्ठ ${safePage + 1} / ${pages} · हर पृष्ठ पर ${SUBJECT_ROWS} पंक्तियाँ`)}</p>
       <Pager page={safePage} pages={pages} label="Subject pages" onPage={next => { setPage(next); toPanel(); }} />
     </div>}
   </></ExamContent>;
 }
 
 const words = (text: string) => text.toLowerCase().split(/\s+/).filter(Boolean);
+/** English or Hindi by the reader's language, for text built from numbers and names (fixed text goes through ExamContent). */
+function useTr() { const { language } = useLanguage(); return (en: string, hi: string) => language === "hi" ? hi : en; }
 function Mark({ text, terms }: { text: string; terms: string[] }): ReactNode {
   if (!terms.length) return text;
   const pattern = new RegExp(`(${terms.map(t => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|")})`, "gi");
@@ -120,26 +125,30 @@ const Stars = ({ count }: { count: number }) => <ExamContent><span className={sh
 /** Editorial chance that this question, or a close variant, is asked again: follows the star rating. */
 const CHANCE: Record<number, string> = { 5: "Very high", 4: "High", 3: "Moderate" };
 const FORM: Record<NonNullable<Subjective["form"]>, string> = { descriptive: "Descriptive", short: "Short answer", oneLine: "One-line answer" };
-const Meta = ({ item, exam }: { item: Objective | Subjective; exam: ExamId }) => <ExamContent><span className={shared.metaRow}><Stars count={item.stars} /><span className={shared.tag}>{item.subject}</span>
-  {"options" in item ? <span className={styles.marksTag} title={MARKING[exam].basis}><Scale size={12} aria-hidden="true" />{marksFor(exam, item.subject).label}</span> : <span className={styles.formTag} data-form={item.form ?? "descriptive"}><MessageSquareText size={12} aria-hidden="true" />{FORM[item.form ?? "descriptive"]}</span>}
+function Meta({ item, exam }: { item: Objective | Subjective; exam: ExamId }) {
+  const { english } = useExamLocale(); const tr = useTr();
+  const label = marksFor(exam, english(item.subject)).label;
+  return <ExamContent><span className={shared.metaRow}><Stars count={item.stars} /><span className={shared.tag}>{item.subject}</span>
+  {"options" in item ? <span className={styles.marksTag} title={MARKING[exam].basis}><Scale size={12} aria-hidden="true" />{tr(label, label.replace("no negative", "ऋणात्मक अंकन नहीं"))}</span> : <span className={styles.formTag} data-form={item.form ?? "descriptive"}><MessageSquareText size={12} aria-hidden="true" />{FORM[item.form ?? "descriptive"]}</span>}
   <span className={styles.asked}><CalendarDays size={12} aria-hidden="true" />Asked in {item.asked}</span><span className={styles.chance} data-level={item.stars}><Flame size={12} aria-hidden="true" />Chance of being asked: {CHANCE[item.stars] ?? "Moderate"}</span></span></ExamContent>;
+}
 const toPanel = () => document.getElementById("competitive-panel")?.scrollIntoView({ behavior: "smooth", block: "start" });
 
 /** Answers are saved to the signed-in account of this portal (lib/use-exam-answers.ts), so progress survives reloads and devices. */
 function ObjectiveList({ items, terms, start, scope }: { items: Objective[]; terms: string[]; start: number; scope: ExamId }) {
-  const [picked, record] = useExamAnswers(scope);
+  const [picked, record] = useExamAnswers(scope); const tr = useTr();
   return <ExamContent><ol className={shared.list}>
     {items.map((item, index) => {
       const choice = picked[item.id]; const answered = choice !== undefined;
       return <ExamContent key={item.id}><li className={`${shared.card} ${styles.objective}`} data-open={answered || undefined}>
         <div className={styles.question}><span className={shared.num}>{start + index + 1}</span>
           <h3 className={shared.qText}><span><Mark text={item.q} terms={terms} /></span><Meta item={item} exam={scope} /></h3></div>
-        <div className={styles.options} role="group" aria-label={`Options for question ${start + index + 1}`}>
+        <div className={styles.options} role="group" aria-label={tr(`Options for question ${start + index + 1}`, `प्रश्न ${start + index + 1} के विकल्प`)}>
           {item.options.map((option, i) => <ExamContent key={i}><button type="button" disabled={answered} data-state={answered ? (i === item.correct ? "right" : choice === i ? "wrong" : undefined) : undefined}
             onClick={() => record(item.id, i, i === item.correct)}><span>{String.fromCharCode(65 + i)}</span>{option}</button></ExamContent>)}
         </div>
         {answered
-          ? <p className={styles.why} role="status"><CircleCheck size={15} aria-hidden="true" /><span><b>{choice === item.correct ? "Correct. " : choice === -1 ? "" : "Not quite. "}Answer: {String.fromCharCode(65 + item.correct)}. {item.options[item.correct]}.</b> {item.why}</span></p>
+          ? <p className={styles.why} role="status"><CircleCheck size={15} aria-hidden="true" /><span><b>{choice === item.correct ? tr("Correct. ", "सही। ") : choice === -1 ? "" : tr("Not quite. ", "सही नहीं। ")}{tr(`Answer: ${String.fromCharCode(65 + item.correct)}. ${item.options[item.correct]}.`, `उत्तर: ${String.fromCharCode(65 + item.correct)}. ${item.options[item.correct]}।`)}</b> {item.why}</span></p>
           : <button type="button" className={styles.reveal} onClick={() => record(item.id, -1, false)}>Show answer</button>}
       </li></ExamContent>;
     })}
@@ -164,10 +173,18 @@ function SubjectiveList({ items, terms, start, exam }: { items: Subjective[]; te
 
 /** `context`: which dashboard hosts the page (Exams portal or Learning Dashboard), for the eyebrow label. */
 export function CompetitiveExams({ initial, context = "exams" }: { initial?: { exam?: string; type?: string }; context?: "exams" | "learning" }) {
-  const { localize, english } = useExamLocale();
+  const { dictionary, localize, english } = useExamLocale();
+  const { language, setLanguage } = useLanguage(); const hindi = language === "hi"; const tr = useTr();
   const first = Math.max(0, EXAMS.findIndex(e => e.id === initial?.exam));
   const [examId, setExamId] = useState<ExamId>(EXAMS[first].id);
   useExamShard(`exam-${examId}`);
+  // TET is read in Hindi first (user request 2026-12-01): a reader who has never chosen a language gets Hindi here,
+  // for this visit only; the medium switch and the header switch save a choice, which then always wins.
+  useEffect(() => {
+    if (examId !== "tet") return;
+    try { if (localStorage.getItem("mc-language")) return; } catch { return; }
+    setLanguage("hi", false);
+  }, [examId, setLanguage]);
   const [tabPage, setTabPage] = useState(Math.floor(first / TABS_PER_PAGE));
   const [kind, setKind] = useState<Kind>(initial?.type === "topics" || initial?.type === "papers" || initial?.type === "subjective" || initial?.type === "quick" || initial?.type === "calendar" ? initial.type : "objective");
   const [quickSet, setQuickSet] = useState<{ id: ExamId; items: QuickItem[] } | null>(null);
@@ -198,7 +215,15 @@ export function CompetitiveExams({ initial, context = "exams" }: { initial?: { e
   const quickItems = useMemo(() => quickSet?.id === examId ? localize(quickSet.items) : null, [quickSet, examId, localize]);
   const source = useMemo(() => loaded?.id === examId ? localize(loaded.pack) : null, [loaded, examId, localize]);
   /** Sample papers, mock tests and year papers of this exam (lib/competitive-exams/papers.ts), built when their tab opens. */
-  const paperSet = useMemo(() => kind === "papers" && source ? buildExamPapers(source, examId, exam.name) : null, [kind, source, examId, exam.name]);
+  // Built from the English pack, then translated: marking reads the English subject (NDA marks Maths by name) and
+  // the year-wise papers read the English "asked" notes (lib/locales/exam-hi-reviewed.ts).
+  const paperSet = useMemo(() => {
+    if (kind !== "papers" || loaded?.id !== examId) return null;
+    const set = buildExamPapers(loaded.pack, examId, exam.name);
+    if (!hindi) return set;
+    const paper = (p: (typeof set.sample)[number]) => hindiPaper(p, dictionary);
+    return { ...set, sample: set.sample.map(paper), mock: set.mock.map(paper), years: set.years.map(paper), asked: set.asked.map(q => hindiQuestion(q, dictionary)) };
+  }, [kind, loaded, examId, exam.name, hindi, dictionary]);
   const terms = useMemo(() => words(deferred), [deferred]);
   const all = useMemo<(Objective | Subjective)[]>(() => source && (kind === "objective" || kind === "subjective") ? source[kind] : [], [source, kind]);
   const subjects = useMemo(() => [...new Set(all.map(item => item.subject))], [all]);
@@ -239,9 +264,9 @@ export function CompetitiveExams({ initial, context = "exams" }: { initial?: { e
   const openSubject = (name: string, next: "objective" | "subjective") => { pickKind(next); setSubject(name); requestAnimationFrame(toPanel); };
   const KINDS: { id: Kind; label: string; hint: string; icon: typeof ListChecks; count: number | null }[] = [
     { id: "topics", label: "Subjects & Topics", hint: "Every subject as a picture card", icon: LayoutGrid, count: source ? subjectCards.length : null },
-    { id: "papers", label: "Sample Papers", hint: `Sample, mock & ${COMPETITIVE_YEARS.length} years`, icon: FileText, count: source ? 12 + COMPETITIVE_YEARS.length : null },
+    { id: "papers", label: "Sample Papers", hint: tr(`Sample, mock & ${COMPETITIVE_YEARS.length} years`, `सैंपल, मॉक व ${COMPETITIVE_YEARS.length} वर्षों के पेपर`), icon: FileText, count: source ? 12 + COMPETITIVE_YEARS.length : null },
     { id: "objective", label: "Objective", hint: "Multiple choice with explanations", icon: ListChecks, count: source?.objective.length ?? null },
-    { id: "subjective", label: "Subjective", hint: `${SUBJECTIVE_MINIMUM}+ descriptive, short and one-line answers`, icon: PencilLine, count: source?.subjective.length ?? null },
+    { id: "subjective", label: "Subjective", hint: tr(`${SUBJECTIVE_MINIMUM}+ descriptive, short and one-line answers`, `${SUBJECTIVE_MINIMUM}+ वर्णनात्मक, संक्षिप्त व एक पंक्ति के उत्तर`), icon: PencilLine, count: source?.subjective.length ?? null },
     { id: "quick", label: "Quick Q&A", hint: "200+ short, to-the-point answers", icon: Zap, count: quickItems?.length ?? null },
     { id: "calendar", label: "Exam Calendar", hint: "Conducting body and official site", icon: CalendarClock, count: EXAMS.length },
   ];
@@ -252,9 +277,10 @@ export function CompetitiveExams({ initial, context = "exams" }: { initial?: { e
         <p className={shared.eyebrow}><Trophy size={14} aria-hidden="true" />{context === "learning" ? "Learning Dashboard · Competitive Exams" : "Exam Aspirants · Competitive Exams"}</p>
         {context === "learning" && <LanguageSwitch />}
         <RouteH1>Government exam preparation, <em>most-asked first</em></RouteH1>
-        <p>Top-ranked government exams (NDA, Defence, Banks, Railways, SSC, UPSC, TET, CBI, Income Tax, Intelligence Bureau, LIC, EPFO, Coast Guard and more), each with {OBJECTIVE_MINIMUM}+ objective questions (options, answer, short explanation and the exam&apos;s marking scheme) and {SUBJECTIVE_MINIMUM}+ subjective questions with model answers. Every question shows when it was asked, a star rating and its chance of being asked again; filter by rating to see the most popular questions first.</p>
+        <p>{tr(`Top-ranked government exams (NDA, Defence, Banks, Railways, SSC, UPSC, TET, CBI, Income Tax, Intelligence Bureau, LIC, EPFO, Coast Guard and more), each with ${OBJECTIVE_MINIMUM}+ objective questions (options, answer, short explanation and the exam's marking scheme) and ${SUBJECTIVE_MINIMUM}+ subjective questions with model answers. Every question shows when it was asked, a star rating and its chance of being asked again; filter by rating to see the most popular questions first.`,
+          `शीर्ष सरकारी परीक्षाएँ (एनडीए, रक्षा, बैंक, रेलवे, एसएससी, यूपीएससी, टीईटी, सीबीआई, आयकर, आईबी, एलआईसी, ईपीएफओ, कोस्ट गार्ड और अन्य), हर परीक्षा में ${OBJECTIVE_MINIMUM}+ वस्तुनिष्ठ प्रश्न (विकल्प, उत्तर, छोटी व्याख्या और परीक्षा की अंकन योजना) और आदर्श उत्तर सहित ${SUBJECTIVE_MINIMUM}+ वर्णनात्मक प्रश्न। हर प्रश्न पर लिखा है कि वह कब पूछा गया, उसकी स्टार रेटिंग और दोबारा पूछे जाने की संभावना; सबसे लोकप्रिय प्रश्न पहले देखने के लिए रेटिंग से छाँटें।`)}</p>
         <ul className={shared.highlights} aria-label="What you get">
-          <li><Trophy size={14} aria-hidden="true" />{EXAMS.length} government exams</li>
+          <li><Trophy size={14} aria-hidden="true" />{tr(`${EXAMS.length} government exams`, `${EXAMS.length} सरकारी परीक्षाएँ`)}</li>
           <li><Flame size={14} aria-hidden="true" />Most asked first, rated</li>
           <li><MessageSquareText size={14} aria-hidden="true" />Model answers</li>
           <li><Scale size={14} aria-hidden="true" />Real marking schemes</li>
@@ -268,8 +294,10 @@ export function CompetitiveExams({ initial, context = "exams" }: { initial?: { e
       </dl>
     </header>
 
+    {examId === "tet" && <TetMedium hindi={hindi} onChange={code => setLanguage(code)} />}
+
     <section className={shared.step} aria-labelledby="step-exam">
-      <div className={styles.stepHead}><h2 id="step-exam"><span>1</span>Choose your exam</h2><p aria-live="polite">Exams {tabPage * TABS_PER_PAGE + 1} to {Math.min(EXAMS.length, (tabPage + 1) * TABS_PER_PAGE)} of {EXAMS.length}</p></div>
+      <div className={styles.stepHead}><h2 id="step-exam"><span>1</span>Choose your exam</h2><p aria-live="polite">{tr(`Exams ${tabPage * TABS_PER_PAGE + 1} to ${Math.min(EXAMS.length, (tabPage + 1) * TABS_PER_PAGE)} of ${EXAMS.length}`, `${EXAMS.length} में से परीक्षाएँ ${tabPage * TABS_PER_PAGE + 1} से ${Math.min(EXAMS.length, (tabPage + 1) * TABS_PER_PAGE)}`)}</p></div>
       <div className={styles.exams} role="tablist" aria-labelledby="step-exam">
         {tabs.map(e => <ExamContent key={e.id}><button type="button" role="tab" aria-selected={e.id === examId} aria-controls="competitive-panel" className={styles.exam} onClick={() => pickExam(e.id)}>
           <ExamArt id={e.id} code={e.code} />
@@ -278,9 +306,9 @@ export function CompetitiveExams({ initial, context = "exams" }: { initial?: { e
       </div>
       <div className={styles.tabPager}><Pager page={tabPage} pages={tabPages} label="Exam tabs pages" onPage={setTabPage} /></div>
       <aside className={styles.pattern} aria-label="Paper pattern">
-        <small>{exam.name} · paper pattern</small>
+        <small>{exam.name}{tr(" · paper pattern", " · प्रश्न पत्र का पैटर्न")}</small>
         <p>{exam.pattern} <span>Patterns change between notifications, so confirm with the current official notification.</span></p>
-        <p className={styles.body}><Scale size={13} aria-hidden="true" />Marking: {MARKING[examId].basis}</p>
+        <p className={styles.body}><Scale size={13} aria-hidden="true" />{tr("Marking: ", "अंकन: ")}{MARKING[examId].basis}</p>
         {CALENDAR[examId] && <p className={styles.body}><Building2 size={13} aria-hidden="true" />{CALENDAR[examId]!.body} · {CALENDAR[examId]!.frequency}{CALENDAR[examId]!.site && <> · <a href={CALENDAR[examId]!.site!} target="_blank" rel="noopener noreferrer">{CALENDAR[examId]!.siteLabel}<ExternalLink size={11} aria-hidden="true" /></a></>}</p>}
       </aside>
     </section>
@@ -319,24 +347,27 @@ export function CompetitiveExams({ initial, context = "exams" }: { initial?: { e
           </tr></ExamContent>; })}</tbody>
         </table></div>
       </> : kind === "topics" ? (!source ? <div className={shared.skeleton} aria-busy="true" aria-label="Loading subjects"><span /><span /><span /></div> : <>
-        <div className={shared.panelHead}><h2>{exam.name} · Subjects &amp; Topics</h2><p aria-live="polite">{subjectCards.length} subjects</p></div>
+        <div className={shared.panelHead}><h2>{exam.name}{tr(" · Subjects & Topics", " · विषय और टॉपिक")}</h2><p aria-live="polite">{tr(`${subjectCards.length} subjects`, `${subjectCards.length} विषय`)}</p></div>
         <SubjectGrid key={examId} cards={subjectCards} texts={subjectTexts} examName={exam.name} onOpen={openSubject} art={name => <SubjectArt key={name} src={competitiveSubjectImage(english(name))} />} />
       </>) : kind === "papers" ? (!paperSet ? <div className={shared.skeleton} aria-busy="true" aria-label="Loading papers"><span /><span /><span /></div> : <>
-        <div className={shared.panelHead}><h2>{exam.name} · Sample Papers</h2><p>{paperSet.unique}+ questions with answers</p></div>
+        <div className={shared.panelHead}><h2>{exam.name}{tr(" · Sample Papers", " · सैंपल पेपर")}</h2><p>{tr(`${paperSet.unique}+ questions with answers`, `उत्तर सहित ${paperSet.unique}+ प्रश्न`)}</p></div>
         <ExamSamplePapers key={examId} set={paperSet} boardName={exam.name} title={exam.name} copy={{
-          yearsTab: `Previous ${COMPETITIVE_YEARS.length} years`,
-          lede: <>{exam.name}: {paperSet.unique}+ different objective questions with answers across {paperSet.sample.length + paperSet.mock.length + paperSet.years.length} papers of {paperSet.sample[0]?.questions.length} questions, plus {paperSet.asked.length} most asked questions (objective and written) rated by stars. Marking: {MARKING[examId].basis}.</>,
+          yearsTab: tr(`Previous ${COMPETITIVE_YEARS.length} years`, `पिछले ${COMPETITIVE_YEARS.length} वर्ष`),
+          lede: hindi ? <>{exam.name}: {paperSet.sample[0]?.questions.length} प्रश्नों वाले {paperSet.sample.length + paperSet.mock.length + paperSet.years.length} पेपरों में उत्तर सहित {paperSet.unique}+ अलग-अलग वस्तुनिष्ठ प्रश्न, और स्टार रेटिंग सहित {paperSet.asked.length} सबसे ज़्यादा पूछे गए प्रश्न (वस्तुनिष्ठ व लिखित)। अंकन: {MARKING[examId].basis}।</>
+            : <>{exam.name}: {paperSet.unique}+ different objective questions with answers across {paperSet.sample.length + paperSet.mock.length + paperSet.years.length} papers of {paperSet.sample[0]?.questions.length} questions, plus {paperSet.asked.length} most asked questions (objective and written) rated by stars. Marking: {MARKING[examId].basis}.</>,
           yearNote: paper => paper.note,
-          askedNote: "Highest rated first. Stars, and the exam and years under each answer, are our editorial rating of how regularly a question or a close variant recurs, from released and memory-based papers as best recalled. A study guide, not an official count.",
-          mockNote: <>Timed at the exam&apos;s own pace and marked with its scheme ({MARKING[examId].basis}). Start the test, pick an option for each question, then submit (or let the clock run out) to see your net score after negative marking and every answer.</>,
+          askedNote: tr("Highest rated first. Stars, and the exam and years under each answer, are our editorial rating of how regularly a question or a close variant recurs, from released and memory-based papers as best recalled. A study guide, not an official count.",
+            "सबसे ऊँची रेटिंग पहले। स्टार, और हर उत्तर के नीचे परीक्षा व वर्ष, हमारी संपादकीय रेटिंग हैं कि कोई प्रश्न या उससे मिलता-जुलता प्रश्न कितनी बार आता है, जारी और स्मृति-आधारित पेपरों से जितना याद है। यह अध्ययन-मार्गदर्शिका है, आधिकारिक गिनती नहीं।"),
+          mockNote: hindi ? <>परीक्षा की अपनी गति से समयबद्ध और उसी की योजना से अंकित ({MARKING[examId].basis})। टेस्ट शुरू करें, हर प्रश्न का एक विकल्प चुनें, फिर जमा करें (या समय पूरा होने दें): ऋणात्मक अंकन के बाद आपका कुल स्कोर और हर उत्तर दिखेगा।</>
+            : <>Timed at the exam&apos;s own pace and marked with its scheme ({MARKING[examId].basis}). Start the test, pick an option for each question, then submit (or let the clock run out) to see your net score after negative marking and every answer.</>,
         }} />
       </>) : kind === "quick" ? (!quickItems ? <div className={shared.skeleton} aria-busy="true" aria-label="Loading questions"><span /><span /><span /></div> : <>
-        <div className={shared.panelHead}><h2>{exam.name} · Quick questions and answers</h2></div>
+        <div className={shared.panelHead}><h2>{exam.name}{tr(" · Quick questions and answers", " · त्वरित प्रश्नोत्तर")}</h2></div>
         <QuickQa key={examId} items={quickItems} panelId="competitive-panel" />
       </>) : !source ? <div className={shared.skeleton} aria-busy="true" aria-label="Loading questions"><span /><span /><span /></div> : <>
         <div className={shared.panelHead}>
-          <h2>{exam.name} · Most asked {kind === "objective" ? "objective" : "subjective"} questions</h2>
-          <p aria-live="polite">{rows.length} {rows.length === 1 ? "question" : "questions"}, highest rated first</p>
+          <h2>{exam.name}{kind === "objective" ? tr(" · Most asked objective questions", " · सबसे ज़्यादा पूछे गए वस्तुनिष्ठ प्रश्न") : tr(" · Most asked subjective questions", " · सबसे ज़्यादा पूछे गए वर्णनात्मक प्रश्न")}</h2>
+          <p aria-live="polite">{tr(`${rows.length} ${rows.length === 1 ? "question" : "questions"}, highest rated first`, `${rows.length} प्रश्न, सबसे ऊँची रेटिंग पहले`)}</p>
         </div>
         <p className={shared.note}><Star size={14} aria-hidden="true" /><span>Stars, and the chance of being asked that follows from them, are our editorial rating of how regularly a question or a close variant recurs: five stars (very high) means prepare it first. The exam and year on each question are given to the best of our knowledge from released and memory-based papers; aptitude and reasoning questions are marked as recurring types because a type like this is set almost every year. Marks follow the exam&apos;s latest marking scheme we know of. Treat them as a study guide and check the official paper before quoting them.</span></p>
         {!rows.length ? <p className={shared.empty}>No question matches. <button type="button" onClick={clearFilters}>Clear all filters</button></p>
@@ -346,4 +377,22 @@ export function CompetitiveExams({ initial, context = "exams" }: { initial?: { e
       </>}
     </section>
   </div></ExamContent>;
+}
+
+/**
+ * TET in Hindi medium (user request 2026-12-01): on the TET exam, a switch between हिन्दी माध्यम and English that sets
+ * the site language (and saves it), with one line on what it changes. Kept out of ExamContent: it is bilingual already.
+ */
+function TetMedium({ hindi, onChange }: { hindi: boolean; onChange: (code: "hi" | "en") => void }) {
+  return <aside className={styles.medium} translate="no" lang={hindi ? "hi" : "en"} aria-labelledby="tet-medium-title">
+    <span className={styles.mediumIcon} aria-hidden="true"><Languages size={20} /></span>
+    <div className={styles.mediumText}>
+      <b id="tet-medium-title">{hindi ? "टीईटी की तैयारी हिन्दी माध्यम में" : "TET in Hindi medium or English"}</b>
+      <p>{hindi ? "सीटीईटी, यूपीटीईटी व राज्य टीईटी: बाल विकास व शिक्षाशास्त्र, भाषा, गणित व पर्यावरण अध्ययन के प्रश्न, विकल्प, आदर्श उत्तर, सैंपल पेपर, मॉक टेस्ट और त्वरित प्रश्नोत्तर हिन्दी में।"
+        : "CTET, UPTET and state TETs: questions, options, model answers, sample papers, mock tests and quick Q&A, every one also in Hindi. Choose हिन्दी माध्यम to read them in Hindi."}</p>
+    </div>
+    <div className={styles.mediumSwitch} role="group" aria-label="माध्यम / Medium">
+      {(["hi", "en"] as const).map(code => <button key={code} type="button" lang={code} aria-pressed={hindi === (code === "hi")} onClick={() => onChange(code)}>{code === "hi" ? "हिन्दी माध्यम" : "English medium"}</button>)}
+    </div>
+  </aside>;
 }
