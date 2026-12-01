@@ -17,6 +17,7 @@ import { TECHNOLOGY_HANDBOOKS } from "../lib/pro-learn/technology-handbooks";
 import { aiTerms } from "../lib/pro-learn/ai-glossary";
 import { pythonTopics } from "../lib/pro-learn/python-handbook";
 import { awsHighlights } from "../lib/pro-learn/aws-highlights";
+import { AWS_SERVICE_POINTS } from "../lib/pro-learn/aws-service-points";
 import { ENGLISH_EXAM_VOCABULARY } from "../lib/pro-learn/english-exam-vocabulary";
 import { AI_PULSE } from "../lib/landing-ai-pulse";
 import { learningImageUrl } from "../lib/learning-image";
@@ -107,9 +108,10 @@ const unique = (lines: string[]) => [...new Set(lines.map(line => line.trim()).f
 function card(group: Group, source: Source, topic: Topic): (PoolCard & { url: string | null; verified: boolean }) | null {
   const verified = officialCard(source.catalogue, topic);
   const answer = topic.prepared?.answer;
-  // Rows without authored points (the AWS catalogue) fall back to their own summary's later sentences, as the Search cards do.
+  // AWS services take their own authored points (lib/pro-learn/aws-service-points.ts); other rows without authored
+  // points fall back to their own summary's later sentences, as the Search cards do.
   const sentences = topic.summary.split(/(?<=[.!?])\s+/).slice(1);
-  const points = unique(verified?.keyPoints?.length ? verified.keyPoints : [...(topic.points ?? []), ...(answer?.keyPoints ?? []), ...sentences, ...essentialPoints(source.catalogue, topic.category)]).slice(0, 3);
+  const points = unique(verified?.keyPoints?.length ? verified.keyPoints : [...(group.aws ? AWS_SERVICE_POINTS[topic.name] ?? [] : []), ...(topic.points ?? []), ...(answer?.keyPoints ?? []), ...sentences, ...essentialPoints(source.catalogue, topic.category)]).slice(0, 3);
   if (points.length < 3) return null;
   const definition = verified?.summary ? firstSentence(verified.summary) : firstSentence(topic.summary);
   if (!whole(definition)) return null;

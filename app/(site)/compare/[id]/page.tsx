@@ -8,6 +8,7 @@ import { byStars } from "@/lib/interview-questions";
 /** Difference questions a public comparison page shows; the rest are for members in the dashboard. */
 const PUBLIC_DIFFERENCES = 10;
 import { learningMetadata } from "@/lib/seo";
+import { COMPARISON_GUIDES } from "@/lib/comparisons-guide";
 import { LibraryIntro } from "@/components/public-learning/library-intro";
 import { QuestionList, faqData } from "@/components/public-learning/question-list";
 import styles from "@/components/public-learning/library.module.css";
@@ -37,7 +38,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     path: `/compare/${item.id}`,
     title: item.question.replace(/\?$/, ""),
     description: `${item.summary} Definitions, a comparison table and 40+ difference questions with answers.`,
-    keywords: [names.join(" vs "), `${names[0]} vs ${names[1]}`, `difference between ${names.join(" and ")}`, ...names],
+    keywords: [names.join(" vs "), `${names[0]} vs ${names[1]}`, `difference between ${names.join(" and ")}`, `${names.join(" or ")}: which to choose`, `when to use ${names[0]}`, ...names],
   });
 }
 
@@ -53,15 +54,38 @@ async function ComparisonPage({ params }: Props) {
   const shown = { ...set, subjective: byStars(set.subjective).slice(0, PUBLIC_DIFFERENCES) };
   const index = COMPARISONS.indexOf(item);
   const [previous, next] = [COMPARISONS[index - 1], COMPARISONS[index + 1]];
+  const guide = COMPARISON_GUIDES[item.id];
+  const names = item.techs.map(tech => tech.name);
+  // Answer-first for search and AI answers (AEO/GEO, 2026-12-01): the one-line answer and "when to use" each
+  // technology lead the FAQ data, ahead of the most-asked difference questions.
+  const guideFaq = guide ? [
+    { question: item.question, answer: guide.answer },
+    ...item.techs.flatMap((tech, k) => guide.choose[k] ? [{ question: `When should I use ${tech.name}?`, answer: `Choose ${tech.name} when: ${guide.choose[k]}` }] : []),
+  ] : [];
+  const faq = shown.subjective.length ? faqData(shown) : null;
+  const schema = faq || guideFaq.length ? { "@context": "https://schema.org", "@type": "FAQPage", mainEntity: [
+    ...guideFaq.map(({ question, answer }) => ({ "@type": "Question", name: question, acceptedAnswer: { "@type": "Answer", text: answer } })),
+    ...(faq?.mainEntity ?? []),
+  ] } : undefined;
   return <>
     <LibraryIntro trail={[["Comparisons", "/compare"], [item.techs.map(tech => tech.name).join(" vs "), `/compare/${item.id}`]]} eyebrow={item.group}
       title={item.question} lead={item.summary} facts={[["Technologies", item.techs.length], ["Difference questions", set.subjective.length]]}
-      schema={shown.subjective.length ? faqData(shown) : undefined} />
+      schema={schema} />
+    {guide && <section className={styles.section} aria-labelledby="short-answer">
+      <h2 id="short-answer">The short answer</h2>
+      <p className={styles.lead}><strong>{guide.answer}</strong></p>
+    </section>}
     <section className={styles.section} aria-labelledby="defs">
       <h2 id="defs">What each one is</h2>
       <div className={styles.cards}>{item.techs.map(tech => <article key={tech.name}><h3>{tech.name}</h3><p><strong>{tech.definition}</strong></p><p>{tech.description}</p></article>)}</div>
       {item.source && <p className={styles.meta}>{item.source}</p>}
     </section>
+    {guide && <section className={styles.section} aria-labelledby="choose">
+      <h2 id="choose">How to choose between {names.join(" and ")}</h2>
+      <div className={styles.cards}>{item.techs.map((tech, k) => guide.choose[k] && <article key={tech.name}><h3>Choose {tech.name} when</h3><p>{guide.choose[k]}</p></article>)}</div>
+      <h3>Common mix-ups</h3>
+      <ul>{guide.mixups.map(line => <li key={line}>{line}</li>)}</ul>
+    </section>}
     <section className={styles.section} aria-labelledby="glance">
       <h2 id="glance">At a glance</h2>
       <div className={styles.table}><table>

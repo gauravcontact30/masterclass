@@ -5,9 +5,10 @@ import { cronAuthorized } from "@/lib/server/visit-retention";
 export const maxDuration = 300;
 
 /*
- * The "Fresh in tech" refresh (vercel.json, weekly on Monday at 00:00 IST): rebuilds the stories
- * once they are 7 days old: searches all ten slides again and paints each a new cover; covers past the
- * time budget are painted the next week. `?force=1` refreshes now. Needs the cron secret.
+ * The "Fresh in tech" refresh (vercel.json, nightly at 00:00 IST). A new edition starts every 14 days from
+ * 1 December 2026 (newsEdition in lib/landing-news.ts): the first night of one searches all ten slides again through
+ * the AI Gateway and paints each a new cover; the other nights only paint covers an earlier run did not reach, and
+ * otherwise return at once. `?force=1` rebuilds now. Needs the cron secret.
  */
 export async function GET(request: Request) {
   if (!cronAuthorized(request)) return new Response(null, { status: 401 });

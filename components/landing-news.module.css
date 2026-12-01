@@ -20,7 +20,7 @@
 
 .head { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); align-items: end; gap: 12px 48px; }
 .headText { min-width: 0; }
-/* Under the heading: the slide on show, a story-style progress rail, and the slideshow controls. */
+/* Under the heading: the slide on show and the slideshow controls; progress runs under the strip tiles. */
 .bar { display: grid; grid-template-columns: auto minmax(120px, 1fr) auto; align-items: center; gap: 12px 18px; margin: 22px 0 18px; }
 .eyebrow { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 0; font-size: 13px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--nw-clay-deep); }
 .eyebrow span { padding: 3px 10px; border-radius: 999px; background: var(--nw-ivory); font-weight: 500; letter-spacing: 0; text-transform: none; color: var(--nw-muted); }
@@ -36,18 +36,7 @@
 .controls button { display: grid; place-items: center; width: 38px; height: 38px; border: 1px solid var(--nw-rule); border-radius: 999px; background: #fff; color: var(--nw-graphite); cursor: pointer; transition: background-color .2s ease, border-color .2s ease; }
 .controls button:hover { border-color: var(--nw-clay); background: var(--nw-tint); }
 .controls button:focus-visible, .news a:focus-visible { outline: 2px solid var(--nw-clay-deep); outline-offset: 2px; }
-.count { min-width: 64px; text-align: right; font-variant-numeric: tabular-nums; font-size: 14px; color: var(--nw-muted); }
 
-/* The slide on show, in place of a row of tabs. */
-.current { display: inline-flex; align-items: center; gap: 8px; margin: 0; padding: 7px 14px; border-radius: 999px; background: var(--nw-graphite); color: #fff; font-size: 14px; font-weight: 600; white-space: nowrap; }
-.current svg { color: #f0a57f; }
-/* One segment per slide: done segments filled, the current one fills over the slide's time, the rest wait. */
-.rail { display: flex; gap: 4px; margin: 0; padding: 0; list-style: none; }
-.rail li { flex: 1; height: 4px; overflow: hidden; border-radius: 999px; background: var(--nw-rule); }
-.rail li[data-state="done"] { background: var(--nw-clay); }
-.rail li[data-state="now"] { background: color-mix(in srgb, var(--nw-clay) 30%, var(--nw-rule)); }
-.rail span { display: block; height: 100%; background: var(--nw-clay); transform-origin: left; transform: scaleX(1); }
-.rail span[data-running] { animation: fill linear both; }
 @keyframes fill { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 
 .slides { display: grid; }
@@ -215,15 +204,11 @@
 @media (max-width: 899px) {
   .inner { width: calc(100% - 32px); }
   .head { grid-template-columns: minmax(0, 1fr); }
-  .bar { grid-template-columns: minmax(0, 1fr) auto; }
-  .rail { grid-column: 1 / -1; grid-row: 2; }
-  .current { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   .slide { grid-template-columns: minmax(0, 1fr); }
   .fit { flex: none; overflow: visible; contain: none; }
 }
 @media (prefers-reduced-motion: reduce) {
   .slide { animation: none; }
-  .rail span[data-running] { animation: none; }
   .eyebrow .live::after { animation: none; }
   .more > li, .more > li:hover { transition: none; transform: none; }
   .loading span { animation: none; }
@@ -248,3 +233,79 @@
 .quick li { border-color: var(--tone-edge); border-left-color: var(--tone-ink); background: var(--tone-bg); }
 .practiceNumber { background: var(--tone-ink); font-weight: 400; }
 .practice b, .quick b { font-weight: 400; color: var(--tone-ink); }
+
+/* Fortnightly editions (user request 2026-12-01): the heading and lede on the left, the edition card on the right. */
+.head { grid-template-columns: minmax(0, 1fr) auto; }
+.news .head .lede { margin-top: 14px; max-width: 64ch; }
+.edition { display: flex; align-items: center; gap: 16px; min-width: 280px; padding: 14px 20px 14px 14px; border: 1px solid var(--nw-rule); border-radius: 18px; background: linear-gradient(135deg, #fff 0%, #fbf4ee 100%); box-shadow: 0 18px 36px -28px rgba(20, 20, 19, .45); animation: enter .5s var(--ease-out) both; }
+.edition[data-waiting] { min-height: 96px; background: var(--nw-ivory); box-shadow: none; animation: none; }
+.ring { flex: none; width: 68px; height: 68px; transform: rotate(-90deg); }
+.ring circle { fill: none; stroke: var(--nw-ivory); stroke-width: 6; }
+.ring circle[data-fill] { stroke: var(--nw-clay); stroke-linecap: round; transition: stroke-dashoffset .8s var(--ease-out); }
+.ring text { transform: rotate(90deg); transform-origin: 32px 32px; fill: var(--nw-graphite); font-size: 17px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.ring text[data-small] { fill: var(--nw-muted); font-size: 9.5px; font-weight: 500; }
+.editionText { display: grid; gap: 3px; min-width: 0; }
+.news .editionText p { display: flex; align-items: center; gap: 6px; margin: 0; text-align: left; }
+.news .editionName { font-size: 12.5px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--nw-clay-deep); }
+.editionName b { font-size: 22px; letter-spacing: -.01em; color: var(--nw-graphite); }
+.news .editionDates { font-size: 14px; color: var(--nw-text); }
+.news .editionNext { font-size: 13px; color: var(--nw-muted); }
+.editionDates svg, .editionNext svg { flex: none; color: var(--nw-clay); }
+
+/* Slide navigation (user request 2026-12-01): one quiet bar with the slide on show and the controls, then a strip
+   of equal picture tiles that also carries the slideshow's progress; the separate segment rail is gone. */
+.bar { grid-template-columns: minmax(0, 1fr) auto; gap: 14px 24px; margin: 30px 0 14px; padding: 0 0 14px; border-bottom: 1px solid var(--nw-rule); }
+.now { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.nowIcon { flex: none; display: grid; place-items: center; width: 42px; height: 42px; border-radius: 12px; background: var(--nw-graphite); color: #f0a57f; }
+.news .nowLabel { display: flex; align-items: center; gap: 10px; margin: 0; font-size: 12px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--nw-clay-deep); text-align: left; }
+.count { min-width: 0; font-size: 12px; font-weight: 500; letter-spacing: .02em; color: var(--nw-muted); text-align: left; }
+.count b { color: var(--nw-graphite); }
+.news .current { display: block; margin: 2px 0 0; padding: 0; border-radius: 0; background: none; color: var(--nw-graphite); font-size: clamp(17px, 1.5vw, 20px); font-weight: 700; letter-spacing: -.01em; white-space: normal; text-align: left; }
+.controls { gap: 8px; }
+.controls button { width: 42px; height: 42px; }
+
+.strip { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 10px; margin: 0 0 26px; padding: 4px 2px 2px; list-style: none; }
+.strip li { min-width: 0; }
+.strip button { display: grid; gap: 8px; width: 100%; padding: 0; border: 0; background: none; text-align: left; cursor: pointer; }
+.strip button:focus-visible { outline: none; }
+.strip button:focus-visible .stripPicture { outline: 2px solid var(--nw-clay-deep); outline-offset: 2px; }
+.stripPicture { position: relative; display: block; aspect-ratio: 4 / 3; overflow: hidden; border-radius: 12px; background: var(--nw-ivory); box-shadow: inset 0 0 0 1px rgba(20, 20, 19, .06); transition: box-shadow .25s ease; }
+/* A dark wash from the foot up, so the name on the picture always reads. */
+.stripPicture::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(20, 20, 19, 0) 35%, rgba(20, 20, 19, .82) 100%); transition: opacity .25s ease; pointer-events: none; }
+.stripPicture img { filter: saturate(.75); transition: transform .6s var(--ease-out), filter .3s ease; }
+.strip button:hover .stripPicture img, .strip button[aria-current] .stripPicture img { transform: scale(1.06); filter: none; }
+.strip button[aria-current] .stripPicture { box-shadow: 0 0 0 2px var(--nw-paper), 0 0 0 4px var(--nw-clay), 0 16px 28px -18px rgba(143, 63, 35, .7); }
+.stripNumber { position: absolute; z-index: 1; top: 7px; left: 7px; padding: 1px 7px; border-radius: 999px; background: rgba(255, 255, 255, .9); color: var(--nw-graphite); font-size: 11px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.strip button[aria-current] .stripNumber { background: var(--nw-clay); color: #fff; }
+.stripName { position: absolute; z-index: 1; inset: auto 8px 7px; display: flex; align-items: flex-end; gap: 5px; color: #fff; font-size: 12px; font-weight: 600; line-height: 1.2; text-shadow: 0 1px 2px rgba(0, 0, 0, .35); }
+.stripName svg { flex: none; margin-bottom: 1px; color: #f6c3a8; }
+.stripName span { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+/* The slideshow's progress under each tile: full behind, filling on the slide on show, empty ahead. */
+.stripProgress { display: block; height: 3px; overflow: hidden; border-radius: 999px; background: var(--nw-rule); }
+.strip button[data-state="done"] .stripProgress { background: color-mix(in srgb, var(--nw-clay) 55%, var(--nw-rule)); }
+.stripProgress i { display: block; height: 100%; background: var(--nw-clay); transform-origin: left; transform: scaleX(1); }
+.stripProgress i[data-running] { animation: fill linear both; }
+
+@media (max-width: 1199px) {
+  .strip { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 150px; overflow-x: auto; padding: 6px 4px 8px; scroll-snap-type: x mandatory; scrollbar-width: none; }
+  .strip::-webkit-scrollbar { display: none; }
+  .strip li { scroll-snap-align: start; }
+}
+@media (max-width: 899px) {
+  .head { grid-template-columns: minmax(0, 1fr); }
+  .edition { min-width: 0; }
+}
+@media (max-width: 560px) {
+  .bar { grid-template-columns: minmax(0, 1fr); }
+  .controls { justify-content: flex-start; }
+}
+@media (max-width: 480px) {
+  .strip { grid-auto-columns: 128px; gap: 8px; }
+  .edition { gap: 12px; padding: 12px 14px 12px 12px; }
+  .ring { width: 58px; height: 58px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .edition, .stripPicture, .stripPicture img, .ring circle[data-fill] { animation: none; transition: none; }
+  .strip button:hover .stripPicture img, .strip button[aria-current] .stripPicture img { transform: none; }
+  .stripProgress i[data-running] { animation: none; }
+}

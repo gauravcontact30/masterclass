@@ -117,9 +117,13 @@
 .pulse::before { content: ""; position: absolute; inset: 0; background: radial-gradient(circle at 1px 1px, rgba(20, 20, 19, .07) 1px, transparent 0) 0 0 / 22px 22px; mask-image: linear-gradient(180deg, #000, transparent 55%); pointer-events: none; }
 .pulse > * { position: relative; }
 
-/* ---- Every word shown, nothing clamped. All cards share one grid row across every page, so stretching would size
-   each card to the tallest card in the whole carousel and leave a tall empty gap; each card hugs its content. ---- */
-.track { align-items: start; }
+/* ---- Every word shown, nothing clamped. Equal cards (user request 2026-12-01): the track is as tall as the tallest
+   card in view (use-carousel-height.ts), its one row fills that height and every card stretches to it, so the cards on
+   screen line up top and bottom with their sources on one line. min-height: 0 keeps a taller offscreen card from
+   pushing the row; while the hook measures (data-measuring) the cards drop back to their natural height. ---- */
+.track { grid-auto-rows: 100%; align-items: stretch; }
+.track > li { min-height: 0; }
+.track[data-measuring] { grid-auto-rows: auto; align-items: start; }
 .today { margin-left: 4px; padding-left: 10px; border-left: 1px solid var(--nb-cream-edge); font-weight: 600; letter-spacing: .04em; color: var(--nb-text); text-transform: none; }
 .category { margin: 0 0 -8px; font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--nb-muted); text-align: left; overflow-wrap: anywhere; }
 .card .cardTitle, .definition, .points li, .uses li, .sideSummary, .useWhen, .industries dd { overflow-wrap: anywhere; }
@@ -135,3 +139,14 @@
 
 /* The landing preview's pointer to the full card (members and trial users see every block in the dashboard). */
 .more { margin: 0; padding: 10px 12px; border: 1px dashed #d8d4c6; border-radius: 10px; font-size: 12.5px; line-height: 1.5; color: #5e5d59; text-align: left; }
+
+/* More to know (user request 2026-12-01): fills the room an equal-height card has left with its own further points,
+   use cases and industry problems. Laid out out of flow, so it never adds height; items that do not fit whole hide. */
+.fill { position: relative; flex: 1 1 auto; min-height: 0; }
+.fill[data-empty] { visibility: hidden; }
+.fillInner { position: absolute; inset: 0; display: flex; flex-direction: column; gap: 8px; overflow: hidden; }
+.fillList { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.fillList li { display: grid; gap: 3px; padding: 9px 12px; border: 1px solid color-mix(in srgb, var(--edge) 16%, transparent); border-left: 3px solid var(--edge); border-radius: 10px; background: color-mix(in srgb, #fff 62%, var(--panel)); font-size: 13.5px; line-height: 1.45; color: var(--nb-text); text-align: left; overflow-wrap: anywhere; }
+.fillList li[data-cut] { visibility: hidden; }
+.fillList b { font-size: 10.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--edge); }
+.track .fillList li { text-align: left; -webkit-hyphens: manual; hyphens: manual; }

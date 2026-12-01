@@ -371,7 +371,7 @@ export function LandingApiDocs({ data }: Readonly<{ data: LandingProPreview["api
       <div className={styles.guideSheet}>
         {!guide && <p className={styles.guideWait} role="status">{failed ? "This technology could not load. Choose it again to retry." : `Opening ${tech?.name ?? "this technology"}…`}</p>}
         {guide && <>
-          <div className={styles.guideTop} key={guide.id}>
+          <div className={styles.guideTop} key={`top-${guide.id}`}>
             <div className={styles.guideHead}>
               <div className={styles.guideTitle}>
                 {guide.logo && <span className={styles.guideLogo}><Image src={guide.logo} alt="" width={34} height={34} loading="lazy" unoptimized={guide.logo.endsWith(".svg")} /></span>}
@@ -391,7 +391,7 @@ export function LandingApiDocs({ data }: Readonly<{ data: LandingProPreview["api
               <ul className={styles.guideLocked}>{guide.locked.map(item => <li key={item.name}><Link href={entryHref(item.name)}><code>{item.name}</code><ArrowUpRight size={14} aria-hidden="true" /></Link></li>)}</ul>
               <Link className={frame.cta} href={`/learning/api-docs/${guide.id}`}>Open {guide.name} in API Docs<ArrowRight size={16} aria-hidden="true" /></Link>
             </>
-            : <ApiVault key={guide.id} guide={guide} visible={visible} />}
+            : <ApiVault key={`vault-${guide.id}`} guide={guide} visible={visible} />}
         </>}
       </div>
     </article>

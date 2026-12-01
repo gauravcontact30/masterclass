@@ -24,7 +24,24 @@ export { istWeek };
 const periodLabel = weekStartDate;
 
 const imageUrl = (image: PoolImage) => !image ? null : image.kind === "aws" ? awsServiceImageUrl(image.name) : learningImageUrl("topics", image.parts);
-const data = pool as unknown as DailyPool;
+const norm = (line: string) => line.trim().toLowerCase().replace(/\s+/g, " ");
+/**
+ * Every card keeps only the points, use cases and industry problems that are its own (user rule 2026-12-01: each card
+ * has unique, topic-related points only). A line that appears on more than one card is a shared fallback from the
+ * build (lib/pro-learn/essentials), not something about this card's topic, so it is left out everywhere.
+ */
+export function distinctLines(source: DailyPool): DailyPool {
+  const seen = new Map<string, number>();
+  const count = (lines: string[]) => new Set(lines.map(norm)).forEach(key => seen.set(key, (seen.get(key) ?? 0) + 1));
+  for (const card of source.groups.flatMap(group => group.cards)) {
+    count(card.points); count(card.useCases); count(card.industries.map(entry => entry.problem));
+  }
+  const own = (line: string) => seen.get(norm(line)) === 1;
+  return { ...source, groups: source.groups.map(group => ({ ...group, cards: group.cards.map(card => ({
+    ...card, points: card.points.filter(own), useCases: card.useCases.filter(own), industries: card.industries.filter(entry => own(entry.problem)),
+  })) })) };
+}
+const data = distinctLines(pool as unknown as DailyPool);
 
 /**
  * The full set for one week, locked card included.

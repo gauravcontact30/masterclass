@@ -55,6 +55,13 @@ export const siteKeywords = [
   "LangChain interview questions", "Redis interview questions", "system design interview questions",
   // System design (/workflows) and comparisons (/compare)
   "system design examples", "LangChain vs LangGraph",
+  // Comparisons, as people search them (2026-12-01): each has a /compare page with a short answer, how to choose and FAQ
+  "React vs Next.js", "Redux vs Zustand", "Redux vs Redux Toolkit", "TanStack Query vs RTK Query", "Server Components vs Client Components",
+  "SSR vs SSG vs ISR", "JavaScript vs TypeScript", "REST vs GraphQL", "SQL vs NoSQL", "Prisma vs Drizzle", "Redis vs PostgreSQL",
+  "Supabase vs Firebase", "Jest vs Vitest", "Playwright vs Cypress", "unit vs integration vs end-to-end tests", "monolith vs microservices",
+  "AWS Lambda vs EC2 vs ECS", "SQS vs SNS vs Kafka", "git merge vs rebase", "RAG vs fine-tuning", "AI agent vs chatbot",
+  "MCP vs A2A vs function calling", "Vercel AI SDK vs LangChain", "n8n vs LangChain", "PyTorch vs TensorFlow", "pandas vs Polars",
+  "FastAPI vs Express", "Zod vs Pydantic", "Node.js vs Express vs NestJS",
   // Blogs (/tech-buzz)
   "weekly tech blogs", "AI engineering blog",
   // Vocabulary (/vocabulary)
@@ -252,7 +259,7 @@ export function breadcrumbSchema(trail: readonly (readonly [string, `/${string}`
  * changed: the visible "Last updated" date and dateModified on those pages. Bump it when their content changes; never
  * set it from the build date, which would claim freshness on every deploy.
  */
-export const CONTENT_UPDATED = "2026-11-02";
+export const CONTENT_UPDATED = "2026-12-01";
 
 /** A YYYY-MM-DD date as people read it: 1 November 2026. */
 export function readableDate(date: string): string {

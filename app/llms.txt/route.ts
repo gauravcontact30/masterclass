@@ -1,6 +1,7 @@
 import { cacheLife, cacheTag } from "next/cache";
 import { INDIA_ONLY_PAGES, PUBLIC_PAGES, siteDescription, siteName, siteUrl } from "@/lib/seo";
 import { COMPARISONS } from "@/lib/comparisons";
+import { COMPARISON_GUIDES } from "@/lib/comparisons-guide";
 import { TECH_BUZZ_TAG, listPublishedTechBuzzArticles } from "@/lib/server/tech-buzz-storage";
 import { handbooks, interviewTechs, workflows } from "@/lib/public-learning";
 import { ADDRESS_LINE, SOCIAL_PROFILES, SUPPORT } from "@/lib/site-contact";
@@ -59,7 +60,8 @@ async function body() {
     ...labsForLlms(link),
     "",
     "## Technology comparisons",
-    ...COMPARISONS.map(item => link(item.question, `/compare/${item.id}`)),
+    // Each with its one-line answer, so an assistant can answer and cite the page in one step.
+    ...COMPARISONS.map(item => link(item.question, `/compare/${item.id}`, COMPARISON_GUIDES[item.id]?.answer)),
     "",
     "## Technology handbooks and reference",
     link("Handbooks", "/learn"),

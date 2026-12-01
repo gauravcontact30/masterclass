@@ -1,8 +1,8 @@
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { LandingNews, NEWS_AUTOPLAY_MS } from "@/components/landing-news";
-import { NEWS_SLIDES, type LandingNews as LandingNewsData } from "@/lib/landing-news";
+import { NEWS_SLIDES, newsEdition, type LandingNews as LandingNewsData } from "@/lib/landing-news";
 jest.mock("next/server", () => ({ after: jest.fn() }));
-import { brandLogo, isIndexPage, pageKey, verifiedQuestions, verifiedStories } from "@/lib/server/landing-news";
+import { brandLogo, editionBehind, gatewayResults, isIndexPage, jsonIn, pageKey, verifiedQuestions, verifiedStories } from "@/lib/server/landing-news";
 
 const NOW = Date.parse("2026-10-22T03:00:00Z");
 const results = [
@@ -43,6 +43,28 @@ test("verifiedQuestions shows companies only when the source was searched, highe
   expect(questions[1].companies.map(c => c.name)).toEqual(["Google", "Amazon"]);
 });
 
+test("editions run 14 days from 1 Dec 2026 (IST), and a set from an earlier edition is due", () => {
+  const ist = (iso: string) => Date.parse(`${iso}+05:30`);
+  expect(newsEdition(ist("2026-12-01T00:00:00"))).toMatchObject({ number: 1, start: ist("2026-12-01T00:00:00"), next: ist("2026-12-15T00:00:00") });
+  expect(newsEdition(ist("2026-12-14T23:59:00")).number).toBe(1);
+  expect(newsEdition(ist("2026-12-15T00:00:00")).number).toBe(2);
+  expect(newsEdition(ist("2026-12-29T09:00:00")).number).toBe(3);
+  expect(newsEdition(ist("2026-11-25T00:00:00")).number).toBeLessThan(1);
+  expect(editionBehind(ist("2026-11-30T00:00:00"), ist("2026-12-01T00:30:00"))).toBe(true);
+  expect(editionBehind(ist("2026-12-01T00:30:00"), ist("2026-12-14T22:00:00"))).toBe(false);
+  expect(editionBehind(ist("2026-12-01T00:30:00"), ist("2026-12-15T00:00:00"))).toBe(true);
+});
+
+test("gateway search results are read from tool-result parts, and the JSON is found in the answer", () => {
+  const steps = [{ content: [
+    { type: "tool-call" },
+    { type: "tool-result", output: { results: [{ url: "https://example.com/a", date: "2026-12-01", title: "A" }, { title: "no url" }] } },
+    { type: "tool-result", output: { error: "rate_limit", message: "slow down" } },
+  ] }, { content: [{ type: "text" }] }];
+  expect(gatewayResults(steps)).toEqual([{ url: "https://example.com/a", date: "2026-12-01", title: "A" }]);
+  expect(jsonIn('Here you go:\n```json\n{"items": []}\n```')).toBe('{"items": []}');
+});
+
 test("brandLogo and pageKey", () => {
   expect(brandLogo("amazon web services")).toMatchObject({ name: "AWS", path: null });
   expect(brandLogo("SpaceX")?.path).toBeTruthy();
@@ -57,7 +79,26 @@ test("brandLogo and pageKey", () => {
 test("shows a loading state until the stories arrive", () => {
   global.fetch = jest.fn(() => new Promise(() => {})) as unknown as typeof fetch;
   render(<LandingNews />);
-  expect(screen.getAllByRole("status", { hidden: true })[0]).toHaveTextContent("Loading this week's stories");
+  expect(screen.getAllByRole("status", { hidden: true })[0]).toHaveTextContent("Loading this edition's stories");
+});
+
+test("the picture strip picks a slide and the edition card counts down to the next edition", async () => {
+  jest.useFakeTimers({ now: Date.parse("2026-12-04T10:00:00+05:30") });
+  try {
+    global.fetch = jest.fn(() => Promise.resolve({ ok: true, json: () => Promise.resolve({ updatedAt: "2026-12-01T00:10:00Z", slides: [] }) })) as unknown as typeof fetch;
+    const { container } = render(<LandingNews />);
+    await act(async () => { jest.advanceTimersByTime(0); await Promise.resolve(); await Promise.resolve(); });
+    expect(container.querySelector(".editionName")).toHaveTextContent("Edition 01");
+    expect(screen.getByRole("img", { name: "Day 4 of 14" })).toBeInTheDocument();
+    expect(screen.getByText(/Next edition 15 Dec · in 11 days/)).toBeInTheDocument();
+    const strip = screen.getByRole("list", { name: "Slides in this edition" });
+    const picks = within(strip).getAllByRole("button");
+    expect(picks).toHaveLength(NEWS_SLIDES.length);
+    expect(picks[0]).toHaveAttribute("aria-current", "true");
+    fireEvent.click(picks[3]);
+    expect(picks[3]).toHaveAttribute("aria-current", "true");
+    expect(picks[0]).not.toHaveAttribute("aria-current");
+  } finally { jest.useRealTimers(); }
 });
 
 describe("LandingNews carousel", () => {

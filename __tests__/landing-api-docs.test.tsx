@@ -29,3 +29,16 @@ test("a field-guide technology shows its anatomy and opens How it works, Watch o
   fireEvent.keyDown(tabs, { key: "End" });
   expect(screen.getByRole("tabpanel")).toHaveTextContent(guide.topics![0]);
 });
+
+test("choosing another technology replaces the sheet instead of stacking headers", () => {
+  const { api } = landingProPreview(0);
+  const { container } = render(<LandingApiDocs data={api} />);
+  const rail = screen.getByRole("group", { name: "Technologies" });
+  const buttons = within(rail).getAllByRole("button");
+  for (const button of buttons.slice(1, 4)) {
+    fireEvent.click(button);
+    expect(button).toHaveAttribute("aria-pressed", "true");
+    expect(container.querySelectorAll("[role=tablist]")).toHaveLength(1);
+    expect(screen.getAllByRole("img", { name: /: \d+/ })).toHaveLength(1);
+  }
+});

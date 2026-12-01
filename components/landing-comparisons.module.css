@@ -74,3 +74,23 @@
 /* A taller question list, so the right panel runs the height of the technology column beside it. */
 .tallPanel [data-scroll="true"][data-scroll] { max-height: 760px; }
 @media (max-width: 760px) { .tallPanel [data-scroll="true"][data-scroll] { max-height: 480px; } }
+
+/* How to choose, under "Read the full comparison" (user request 2026-12-01): fills the panel beside the taller
+   technology column with when-to-pick points, common mix-ups and a one-line interview answer. */
+.guide { display: grid; gap: 18px; margin-top: 22px; padding-top: 20px; border-top: 1px dashed var(--nb-rule); }
+.guide section { display: grid; gap: 10px; }
+.guideTitle { display: flex; align-items: center; gap: 7px; font-size: 15px; color: var(--nb-graphite); }
+.guideTitle svg { color: var(--deep, var(--nb-ink)); }
+.choose { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 10px; margin: 0; padding: 0; list-style: none; }
+.choose li { --chip: #eaf2fd; --chip-edge: #2a5d9f; display: grid; align-content: start; gap: 5px; padding: 12px 14px; border: 1px solid var(--nb-rule); border-left: 3px solid var(--chip-edge); border-radius: 12px; background: linear-gradient(135deg, var(--chip), #fff 75%); }
+.choose li[data-tint="1"] { --chip: #e9f6ee; --chip-edge: #2f7a4f; }
+.choose li[data-tint="2"] { --chip: #f1ecfb; --chip-edge: #5b45a8; }
+.choose li[data-tint="3"] { --chip: #fdf1ea; --chip-edge: #a5492a; }
+.choose b { font-size: 13.5px; color: var(--chip-edge); }
+.choose span { font-size: 14px; line-height: 1.5; color: var(--nb-text); }
+.mixups { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.mixups li { display: grid; grid-template-columns: 18px minmax(0, 1fr); gap: 8px; padding: 9px 12px; border: 1px solid #f1e4b8; border-radius: 10px; background: #fdf8e8; font-size: 14px; line-height: 1.5; color: var(--nb-text); }
+.mixups svg { margin-top: 3px; color: #8a6510; }
+.answer { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 10px; margin: 0; padding: 14px 16px; border-radius: 12px; background: var(--nb-graphite, #141413); color: #f5f4ed; font-size: 14.5px; line-height: 1.55; text-align: left; }
+.answer svg { margin-top: 2px; color: #f0a57f; }
+.answer b { display: block; margin-bottom: 2px; font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: #f0a57f; }

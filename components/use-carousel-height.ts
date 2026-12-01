@@ -2,7 +2,11 @@
 
 import { useEffect, type RefObject } from "react";
 
-/** Fit a horizontal track to the cards currently in view, not its tallest offscreen card. */
+/**
+ * Fit a horizontal track to the cards currently in view, not its tallest offscreen card. The cards are measured at
+ * their natural height (`data-measuring` on the track lets its stylesheet stop stretching them for that moment), so a
+ * track whose cards stretch to its height, to make the cards in view equal, can still shrink for shorter ones.
+ */
 export function useCarouselHeight(ref: RefObject<HTMLElement | null>) {
   useEffect(() => {
     const track = ref.current;
@@ -18,12 +22,14 @@ export function useCarouselHeight(ref: RefObject<HTMLElement | null>) {
       const viewport = track.getBoundingClientRect();
       if (!viewport.width) return;
       let height = 0;
+      track.dataset.measuring = "";
       for (const card of Array.from(track.children)) {
         const rect = card.getBoundingClientRect();
         if (rect.right > viewport.left + 1 && rect.left < viewport.right - 1) {
           height = Math.max(height, rect.height);
         }
       }
+      delete track.dataset.measuring;
       const next = `${Math.ceil(height)}px`;
       if (height > 0 && track.style.height !== next) track.style.height = next;
     };

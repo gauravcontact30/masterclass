@@ -1,6 +1,6 @@
 "use client";
 import { ContentImage } from "./content-image";
-import { useState, type ReactNode } from "react";
+import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { BookOpen, Bot, Boxes, Braces, ChevronLeft, ChevronRight, Cloud, Code2, Database, FlaskConical, GitBranch, Layers, Network, Pause, Play, Puzzle, Server, Sparkles, Workflow, Zap, type LucideIcon } from "lucide-react";
 import { problemPoints } from "@/lib/problem-points";
 import type { LockedTeaser, PulseCard } from "@/lib/landing-daily-types";
@@ -100,14 +100,81 @@ export function PulseCardItem({ card, index, total, hi, text, compact = false }:
                 <p className={styles.useWhen}><b>{text("Use when", "कब चुनें")}</b> {side.useWhen}</p>
               </section>)}</div></div>
             : <>
-              <div className={styles.block}><span className={styles.label}>{text("Core features & key points", "मुख्य विशेषताएँ और बिंदु")}</span><ul className={styles.points}>{card.points.slice(0, compact ? 2 : 3).map((point, n) => <li key={point}><Editable k={k} f={`points.${n}`} multiline>{point}</Editable></li>)}</ul></div>
-              {!compact && <div className={styles.block}><span className={styles.label}>{text("Real use cases", "वास्तविक उपयोग")}</span><ul className={styles.uses}>{card.useCases.slice(0, 2).map((use, n) => <li key={use}><Editable k={k} f={`useCases.${n}`} multiline>{use}</Editable></li>)}</ul></div>}
+              {card.points.length > 0 && <div className={styles.block}><span className={styles.label}>{text("Core features & key points", "मुख्य विशेषताएँ और बिंदु")}</span><ul className={styles.points}>{card.points.slice(0, compact ? 2 : 3).map((point, n) => <li key={point}><Editable k={k} f={`points.${n}`} multiline>{point}</Editable></li>)}</ul></div>}
+              {!compact && card.useCases.length > 0 && <div className={styles.block}><span className={styles.label}>{text("Real use cases", "वास्तविक उपयोग")}</span><ul className={styles.uses}>{card.useCases.slice(0, 2).map((use, n) => <li key={use}><Editable k={k} f={`useCases.${n}`} multiline>{use}</Editable></li>)}</ul></div>}
             </>}
-          {compact ? <p className={styles.more}>{text("Use cases and industry problems are in the full card on your dashboard.", "उपयोग और उद्योग की समस्याएँ डैशबोर्ड के पूरे कार्ड में हैं।")}</p> : <div className={styles.block}><span className={styles.label}>{text("Real problems it solves, by industry", "उद्योग के अनुसार हल की गई समस्याएँ")}</span>
+          {compact && <CardFill items={cardExtras(card, compact, text)} label={text("More to know", "और जानें")} />}
+          {compact ? <p className={styles.more}>{cardNote(card, text)}</p> : card.industries.length > 0 && <div className={styles.block}><span className={styles.label}>{text("Real problems it solves, by industry", "उद्योग के अनुसार हल की गई समस्याएँ")}</span>
             <dl className={styles.industries}>{card.industries.slice(0, 2).map(entry => <div key={entry.industry}><dt>{entry.industry}</dt><dd><ul>{problemPoints(entry.problem).map(point => <li key={point}>{point}</li>)}</ul></dd></div>)}</dl></div>}
+          {!compact && <CardFill items={cardExtras(card, compact, text)} label={text("More to know", "और जानें")} />}
           <p className={styles.source}><span>{text("Source:", "स्रोत:")} {card.source.label}</span></p>
         </div>
       </li>;
+}
+
+/**
+ * The closing note of a landing preview card, written from that card's own content so no two cards end on the same
+ * line (user request 2026-12-01): what its full card adds, by name, or where to go next for this topic.
+ */
+export function cardNote(card: PulseCard, text: (en: string, hindi: string) => string): string {
+  const industries = card.industries.map(entry => entry.industry);
+  const named = industries.length > 2 ? `${industries.slice(0, 2).join(", ")} and ${industries.length - 2} more` : industries.join(" and ");
+  const uses = card.useCases.length;
+  if (card.compare) return text(`Your dashboard compares ${card.compare[0].heading} and ${card.compare[1].heading} side by side${named ? `, with the problems each solves in ${named}` : ""}.`,
+    `डैशबोर्ड पर ${card.compare[0].heading} और ${card.compare[1].heading} की आमने-सामने तुलना${named ? `, ${named} में हल की गई समस्याओं के साथ` : ""}।`);
+  if (uses && named) return text(`The full ${card.title} card adds ${uses} real use ${uses === 1 ? "case" : "cases"} and how it solves problems in ${named}.`,
+    `पूरे ${card.title} कार्ड में ${uses} वास्तविक उपयोग और ${named} में यह समस्याएँ कैसे हल करता है।`);
+  if (named) return text(`See how ${card.title} solves real problems in ${named} on your dashboard.`, `डैशबोर्ड पर देखें कि ${card.title} ${named} में असली समस्याएँ कैसे हल करता है।`);
+  if (uses) return text(`The full ${card.title} card adds ${uses} real use ${uses === 1 ? "case" : "cases"}, each with a worked scenario.`, `पूरे ${card.title} कार्ड में ${uses} वास्तविक उपयोग।`);
+  return text(`Practise ${card.title} with interview questions and lessons on your dashboard.`, `डैशबोर्ड पर इंटरव्यू प्रश्नों और पाठों से ${card.title} का अभ्यास करें।`);
+}
+
+type FillItem = { kind: string; text: string };
+/** What a card holds beyond what it already shows: its further key points, use cases and industry problems, in that order. */
+export function cardExtras(card: PulseCard, compact: boolean, text: (en: string, hindi: string) => string): FillItem[] {
+  const pointsShown = card.compare ? 0 : compact ? 2 : 3;
+  const usesShown = compact || card.compare ? 0 : 2;
+  const industriesShown = compact ? 0 : 2;
+  return [
+    ...card.points.slice(pointsShown).map(line => ({ kind: text("Key point", "मुख्य बिंदु"), text: line })),
+    ...card.useCases.slice(usesShown).map(line => ({ kind: text("Use case", "उपयोग"), text: line })),
+    ...card.industries.slice(industriesShown).map(entry => ({ kind: entry.industry, text: entry.problem })),
+  ];
+}
+
+/**
+ * Fills the space a card has left (the cards in view share the tallest one's height) with its own further content:
+ * as many whole items as fit, never one cut in half. Its content is laid out out of flow, so it never makes a card
+ * taller: the cards' heights still come from their main content alone.
+ */
+function CardFill({ items, label }: Readonly<{ items: FillItem[]; label: string }>) {
+  const box = useRef<HTMLDivElement>(null);
+  const [fit, setFit] = useState(0);
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const measure = () => {
+      const room = el.clientHeight;
+      let count = 0;
+      for (const item of Array.from(el.querySelectorAll<HTMLElement>("li"))) {
+        if (item.offsetTop + item.offsetHeight > room) break;
+        count++;
+      }
+      setFit(count);
+    };
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [items.length]);
+  if (!items.length) return null;
+  return <div ref={box} className={styles.fill} data-empty={fit === 0 || undefined} aria-hidden={fit === 0 || undefined}>
+    <div className={styles.fillInner}>
+      <span className={styles.label}>{label}</span>
+      <ul className={styles.fillList}>{items.map((item, i) => <li key={`${item.kind}:${item.text}`} data-cut={i >= fit || undefined}><b>{item.kind}</b><span>{item.text}</span></li>)}</ul>
+    </div>
+  </div>;
 }
 
 /** Play/pause, previous, the page counter and next; shared with the Word power carousel. */

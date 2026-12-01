@@ -1,6 +1,7 @@
 /*
  * The landing page's "Fresh in tech" carousel (components/landing-news.tsx): ten slides, each one subject, filled
- * with this week's stories (or the interview questions candidates report) by lib/server/landing-news.ts.
+ * with each edition's stories (or the interview questions candidates report) by lib/server/landing-news.ts, a new
+ * edition every NEWS_REFRESH_DAYS days (newsEdition below).
  * This file is what the browser needs: each slide's name, blurb, picture and the newsrooms to read when no fresh
  * stories could be fetched. Pictures: `npm run images:news` paints full-HD covers into public/images/news/<id>.webp.
  */
@@ -49,15 +50,35 @@ export type NewsStory = {
   points: string[]; why: string | null; concept: { term: string; explain: string } | null;
 };
 export type InterviewAsk = { question: string; answer: string; rating: number; companies: NewsLogo[]; url: string | null; source: string | null };
-/** `cover`: the picture painted for this week's set (lib/server/landing-news.ts refreshNews); the standing cover until then. */
+/**
+ * `cover`: the picture painted through the AI Gateway for this edition (lib/server/landing-news.ts refreshNews), and
+ * `thumb` a small copy of it for the slide strip; the standing cover in public/images/news until they are painted.
+ */
 export type NewsSlideData =
-  | { id: NewsSlideId; kind: "news"; fresh: boolean; stories: NewsStory[]; cover?: string | null }
-  | { id: NewsSlideId; kind: "questions"; fresh: boolean; questions: InterviewAsk[]; cover?: string | null };
+  | { id: NewsSlideId; kind: "news"; fresh: boolean; stories: NewsStory[]; cover?: string | null; thumb?: string | null }
+  | { id: NewsSlideId; kind: "questions"; fresh: boolean; questions: InterviewAsk[]; cover?: string | null; thumb?: string | null };
 export type LandingNews = { updatedAt: string | null; slides: NewsSlideData[] };
+
+/** A new edition of "Fresh in tech" every this many days. */
+export const NEWS_REFRESH_DAYS = 14;
+const DAY_MS = 86_400_000, CYCLE_MS = NEWS_REFRESH_DAYS * DAY_MS;
+/** Edition 1 starts on 1 December 2026 at 00:00 IST; each later one NEWS_REFRESH_DAYS days after the last. */
+export const NEWS_EDITION_START = Date.UTC(2026, 10, 30, 18, 30);
+export type NewsEdition = { number: number; start: number; end: number; next: number };
+/**
+ * The edition a moment falls in: its number (1 from the start date, 0 or less before it), when it began, its last
+ * day and when the next one starts. Shared by the refresh (a set is rebuilt once its edition is behind) and the
+ * section's masthead.
+ */
+export function newsEdition(at: number): NewsEdition {
+  const cycle = Math.floor((at - NEWS_EDITION_START) / CYCLE_MS);
+  const start = NEWS_EDITION_START + cycle * CYCLE_MS;
+  return { number: cycle + 1, start, end: start + CYCLE_MS - DAY_MS, next: start + CYCLE_MS };
+}
 
 export const NEWS_SLIDES: NewsSlideMeta[] = [
   {
-    id: "ai-labs", kind: "news", short: "AI labs", title: "AI labs this week", hiTitle: "इस हफ़्ते AI लैब्स",
+    id: "ai-labs", kind: "news", short: "AI labs", title: "AI labs this fortnight", hiTitle: "इन दो हफ़्तों में AI लैब्स",
     blurb: "What Anthropic, OpenAI, Google and Microsoft shipped for developers.", hiBlurb: "Anthropic, OpenAI, Google और Microsoft ने डेवलपर्स के लिए क्या लॉन्च किया।",
     topics: ["Claude Code", "OpenAI", "Google AI", "Microsoft AI"],
     newsrooms: [{ label: "Anthropic news", href: "https://www.anthropic.com/news" }, { label: "OpenAI news", href: "https://openai.com/news/" }, { label: "Google AI blog", href: "https://blog.google/technology/ai/" }, { label: "Microsoft AI blog", href: "https://blogs.microsoft.com/ai/" }],
@@ -226,7 +247,7 @@ export const NEWS_PRACTICE: Record<NewsSlideId, NewsPractice[]> = {
   "ai-labs": [
     { title: "Run the same prompt on two models", task: "Ask two current models the same coding question and compare accuracy, speed and token cost.", hiTask: "एक ही कोडिंग सवाल दो मौजूदा मॉडलों से पूछें और सटीकता, गति और टोकन लागत की तुलना करें।" },
     { title: "Cache a long system prompt", task: "Send one long system prompt twice with prompt caching on, and note how latency and cost change.", hiTask: "प्रॉम्प्ट कैशिंग चालू करके एक लंबा सिस्टम प्रॉम्प्ट दो बार भेजें, और देखें कि देरी और लागत कैसे बदलती है।" },
-    { title: "Read one release note end to end", task: "Pick this week's biggest launch above and list what changed for developers: APIs, limits and pricing.", hiTask: "ऊपर की इस हफ़्ते की सबसे बड़ी लॉन्च चुनें और लिखें कि डेवलपर्स के लिए क्या बदला: API, सीमाएँ और कीमत।" },
+    { title: "Read one release note end to end", task: "Pick this edition's biggest launch above and list what changed for developers: APIs, limits and pricing.", hiTask: "ऊपर इस संस्करण की सबसे बड़ी लॉन्च चुनें और लिखें कि डेवलपर्स के लिए क्या बदला: API, सीमाएँ और कीमत।" },
   ],
   "agentic": [
     { title: "Build a two-tool agent", task: "Give an agent a search tool and a calculator, and log every tool call it makes for one question.", hiTask: "एक एजेंट को सर्च टूल और कैलकुलेटर दें, और एक सवाल पर उसकी हर टूल कॉल लॉग करें।" },
@@ -270,7 +291,7 @@ export const NEWS_PRACTICE: Record<NewsSlideId, NewsPractice[]> = {
   ],
   "trending": [
     { title: "Summarise the week", task: "Write three lines on the biggest trend above and how it could change your current project.", hiTask: "ऊपर के सबसे बड़े ट्रेंड पर तीन पंक्तियाँ लिखें और बताएँ कि वह आपके मौजूदा प्रोजेक्ट को कैसे बदल सकता है।" },
-    { title: "Try one new tool", task: "Install one tool from this week's news and use it on a small real task for 20 minutes.", hiTask: "इस हफ़्ते की खबरों से एक टूल इंस्टॉल करें और 20 मिनट किसी छोटे असली काम पर इस्तेमाल करें।" },
+    { title: "Try one new tool", task: "Install one tool from this edition's news and use it on a small real task for 20 minutes.", hiTask: "इस संस्करण की खबरों से एक टूल इंस्टॉल करें और 20 मिनट किसी छोटे असली काम पर इस्तेमाल करें।" },
     { title: "Check a claim", task: "Pick one bold claim in a headline and find the primary source: the paper, docs or release notes.", hiTask: "किसी सुर्ख़ी का एक बड़ा दावा चुनें और उसका मूल स्रोत खोजें: रिसर्च पेपर, डॉक्स या रिलीज़ नोट्स।" },
   ],
 };

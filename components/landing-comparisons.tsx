@@ -5,9 +5,10 @@ import { pickDaily } from "@/lib/daily-rotation";
 import { DailyCard } from "./landing-daily-card";
 import { useEffect, useState, type ReactNode } from "react";
 import Link from "@/components/site-link";
-import { Bot, Boxes, Cloud, Database, FlaskConical, GitCompareArrows, Layers, Monitor, Server, type LucideIcon } from "lucide-react";
+import { Bot, Boxes, Cloud, Compass, Database, FlaskConical, GitCompareArrows, Layers, MessageSquareQuote, Monitor, Server, TriangleAlert, type LucideIcon } from "lucide-react";
 import { COMPARISONS, loadComparisonBank, techPicture, type Comparison, type ComparisonGroup } from "@/lib/comparisons";
 import { COMPARISON_DOCS } from "@/lib/comparisons-official";
+import { COMPARISON_GUIDES } from "@/lib/comparisons-guide";
 import type { OfficialTechDocs } from "@/lib/tech-docs-official";
 import type { QuestionSet } from "@/lib/interview-questions";
 import { learningImageUrl } from "@/lib/learning-image";
@@ -152,8 +153,31 @@ function ComparisonSlide({ item, index, total, near, text, official, preview = f
         : <div className={interview.loading} role="status">{failed ? text("These questions could not load. Check your connection and try again.", "ये प्रश्न लोड नहीं हो सके। कनेक्शन जाँचें और फिर कोशिश करें।") : set ? text("Questions for this comparison are being written.", "इस तुलना के प्रश्न तैयार किए जा रहे हैं।") : text("Loading the questions…", "प्रश्न लोड हो रहे हैं…")}</div>}
       <OfficialDocs item={item} official={official} text={text} />
       <Link className={styles.more} href={`/compare/${item.id}`}>{text("Read the full comparison", "पूरी तुलना पढ़ें")} →</Link>
+      <ChooseGuide item={item} text={text} />
     </div>
   </li>;
+}
+
+/**
+ * Under the questions and docs: when to pick each technology, the mix-ups people most often make, and the one-line
+ * answer to give in an interview (lib/comparisons-guide.ts). It fills the panel beside the taller technology column.
+ */
+function ChooseGuide({ item, text }: Readonly<{ item: Comparison; text: Text }>) {
+  const guide = COMPARISON_GUIDES[item.id];
+  if (!guide) return null;
+  return <div className={styles.guide}>
+    <section aria-label={text("How to choose", "कैसे चुनें")}>
+      <div className={styles.guideTitle}><Compass size={15} aria-hidden="true" />{text("How to choose", "कैसे चुनें")}</div>
+      <ul className={styles.choose}>{item.techs.map((tech, k) => guide.choose[k] && <li key={tech.name} data-tint={k % 6}>
+        <b>{text(`Choose ${tech.name} when`, `${tech.name} चुनें जब`)}</b><span>{guide.choose[k]}</span>
+      </li>)}</ul>
+    </section>
+    <section aria-label={text("Common mix-ups", "आम ग़लतफ़हमियाँ")}>
+      <div className={styles.guideTitle}><TriangleAlert size={15} aria-hidden="true" />{text("Common mix-ups", "आम ग़लतफ़हमियाँ")}</div>
+      <ul className={styles.mixups}>{guide.mixups.map(line => <li key={line}><TriangleAlert size={14} aria-hidden="true" /><span>{line}</span></li>)}</ul>
+    </section>
+    <p className={styles.answer}><MessageSquareQuote size={18} aria-hidden="true" /><span><b>{text("Say it in one line", "एक पंक्ति में कहें")}</b>{guide.answer}</span></p>
+  </div>;
 }
 
 /**

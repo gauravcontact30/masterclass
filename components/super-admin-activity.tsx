@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
-import { Timer, History, Repeat, Activity, TrendingDown, TrendingUp, Trophy, ArrowLeft, Calendar, Clock, Compass, Download, ExternalLink, Eye, Globe, Laptop, LogOut, MapPin, Megaphone, Monitor, MousePointerClick, Radio, RefreshCw, ShieldCheck, Smartphone, Tablet, UserPlus, UserRound, Users } from "lucide-react";
+import { Sparkles, Timer, History, Repeat, Activity, TrendingDown, TrendingUp, Trophy, ArrowLeft, Calendar, Clock, Compass, Download, ExternalLink, Eye, Globe, Laptop, LogOut, MapPin, Megaphone, Monitor, MousePointerClick, Radio, RefreshCw, ShieldCheck, Smartphone, Tablet, UserPlus, UserRound, Users } from "lucide-react";
 import { Card } from "./ui/card";
 import { Button } from "./ui/button";
 import { AdminError, AdminLoading } from "./super-admin-feedback";
@@ -17,6 +17,7 @@ import { SuperAdminTimeOnSite } from "./super-admin-time-on-site";
 import { EngagedHero } from "./super-admin-engaged-hero";
 import { engagedAudience } from "@/lib/engaged-audience";
 import { siFacebook, siGoogle, siInstagram, siWhatsapp, siYoutube, type SimpleIcon } from "simple-icons";
+import { ActivityBriefing, Freshness } from "./super-admin-activity-briefing";
 import shell from "./super-admin-dashboard.module.css";
 import styles from "./super-admin-activity.module.css";
 
@@ -26,7 +27,7 @@ import styles from "./super-admin-activity.module.css";
  * figure appears once: time figures only in Time on site, the visitor groups only in New & returning.
  */
 const NAV = [
-  { id: "ac-audience", label: "Engaged audience", icon: Users }, { id: "ac-traffic", label: "Daily visitors", icon: Activity }, { id: "ac-new", label: "Loyalty", icon: UserPlus }, { id: "ac-time", label: "Time on site", icon: Timer },
+  { id: "ac-briefing", label: "At a glance", icon: Sparkles }, { id: "ac-audience", label: "Engaged audience", icon: Users }, { id: "ac-traffic", label: "Daily visitors", icon: Activity }, { id: "ac-new", label: "Loyalty", icon: UserPlus }, { id: "ac-time", label: "Time on site", icon: Timer },
   { id: "ac-sources", label: "Sources", icon: Megaphone }, { id: "ac-places", label: "Places & pages", icon: MapPin },
   { id: "ac-people", label: "People & visits", icon: Users },
 ];
@@ -79,6 +80,11 @@ export function SuperAdminActivity({ days, query }: { days: number; query: strin
   const report = useMemo(() => stream.everyone ? visitorReport(stream.everyone, from, Infinity, ownHosts) : null, [stream, from, ownHosts]);
   const dayRows = useMemo(() => stream.everyone ? dailyRows(stream.everyone, from, stream.now, stream.now - stream.days * 86_400_000, ownHosts) : [], [stream, from, ownHosts]);
   const engaged = useMemo(() => stream.all ? engagedAudience(stream.all, from, Infinity, ownHosts) : null, [stream, from, ownHosts]);
+  // The previous period of the same length, for the briefing's trend: only when the records reach back that far.
+  const prev = useMemo(() => {
+    const start = from - span * 86_400_000;
+    return stream.everyone && start >= stream.now - stream.days * 86_400_000 ? periodSummary(stream.everyone, start, from, ownHosts) : null;
+  }, [stream, from, span, ownHosts]);
 
 
   if (person) return <PersonTimeline person={person} onBack={() => setPerson(null)} />;
@@ -96,12 +102,17 @@ export function SuperAdminActivity({ days, query }: { days: number; query: strin
         ? <>The <b>last {span} days</b>: visits are kept for {VISIT_RETENTION_DAYS} days, so a {days}-day window has nothing older.</>
         : <>The <b>last {span === 1 ? "24 hours" : `${span} days`}</b>, from your Supabase visit records. Who is on the site right now is on the Overview.</>}</span>
       <span className={styles.liveActions}>
-        <span className={styles.updated}>Updated {ago(new Date(stream.now).toISOString())}</span>
+        <Freshness at={stream.now} refreshMs={15_000} />
         <Button variant="outline" size="sm" onClick={stream.reload}><RefreshCw size={14} />Refresh</Button>
         <button type="button" className={styles.export} onClick={() => downloadVisits(report.visits, span)}><Download size={14} />Export CSV</button>
       </span>
     </div>
     {stream.capped && <AdminError>This window holds more than 20,000 page views; only the newest 20,000 are counted.</AdminError>}
+
+    <ActivityBriefing sum={sum} prev={prev} windowLabel={span === 1 ? "last 24 hours" : `last ${span} days`}
+      sources={report.sources} landings={report.landings} countries={report.countries} visits={report.visits}
+      groups={{ newPeople: report.groups.new.people, newSignedUp: report.groups.new.signedIn, returningPeople: report.groups.returning.people + report.groups.old.people }}
+      onOpen={(key, label) => setPerson({ key, label })} />
 
     <SectionHead id="ac-audience" index={1} title="Engaged audience" question="How many people spent more than a minute on screen in this window, how deep they went and how many shorter visits were left out." icon={Users} tone="lavender" />
     <EngagedHero data={engaged} windowLabel={span === 1 ? "in the last 24 hours" : `in the last ${span} days`} />

@@ -8,17 +8,21 @@ import {
   siPaytm, siPerplexity, siPhonepe, siRazorpay, siReact, siSamsung, siShopify, siSnowflake, siSpacex, siSpotify, siStripe, siSwiggy, siTata, siTesla,
   siUber, siVercel, siWipro, siX, siZoho, siZomato, type SimpleIcon,
 } from "simple-icons";
-import { NEWS_EXTRA, NEWS_PER_SLIDE, NEWS_SLIDES, QUESTIONS_PER_SLIDE, type InterviewAsk, type LandingNews, type NewsLogo, type NewsSlideData, type NewsSlideId, type NewsStory } from "@/lib/landing-news";
+import { providerConfigured, providerModel } from "./ai-providers";
+import { NEWS_EXTRA, NEWS_PER_SLIDE, NEWS_REFRESH_DAYS, NEWS_SLIDES, QUESTIONS_PER_SLIDE, newsEdition, type InterviewAsk, type LandingNews, type NewsLogo, type NewsSlideData, type NewsSlideId, type NewsStory } from "@/lib/landing-news";
 import { DEFAULT_LANDING_NEWS } from "@/lib/landing-news-fallback";
 
 /*
- * Fills the landing page's "Fresh in tech" slides with this week's stories, searched live by Perplexity (sonar).
- * Every story must link to a page Perplexity actually searched: an item whose URL is not among the search results
+ * Fills the landing page's "Fresh in tech" slides with each edition's stories. Stories are searched live through the
+ * Vercel AI Gateway (its Perplexity Search tool, written up by the gateway's text model), or straight from Perplexity
+ * (sonar) when the gateway is not configured or fails.
+ * Every story must link to a page the search actually returned: an item whose URL is not among the search results
  * is dropped rather than shown with a link that may not exist.
  * The finished set is kept in Supabase Storage (lib/server/site-store.ts), shared by every server instance and surviving
- * deploys and restarts, so a visitor never waits for the searches. The set is rebuilt every week by app/api/cron/news-refresh (refreshNews), which also
- * paints each slide a new cover from its lead story; a slide whose new search comes back empty keeps its previous
- * stories and cover.
+ * deploys and restarts, so a visitor never waits for the searches. A new edition starts every NEWS_REFRESH_DAYS days
+ * (newsEdition in lib/landing-news.ts); app/api/cron/news-refresh (refreshNews) rebuilds the set when one starts and
+ * paints each slide a new cover from its lead story through the gateway; a slide whose new search comes back empty
+ * keeps its previous stories and cover.
  */
 const ENDPOINT = "https://api.perplexity.ai/chat/completions";
 // One search with the learning notes takes ~10 s, several at once take longer.
@@ -79,7 +83,64 @@ async function queued<T>(task: () => Promise<T>): Promise<T> {
 }
 const pause = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
 
+/** The gateway's own allowance is wider than Perplexity's: four slides are searched at once through it. */
+const GATEWAY_IN_FLIGHT = 4;
+let gatewayRunning = 0;
+const gatewayWaiting: (() => void)[] = [];
+async function gatewayQueued<T>(task: () => Promise<T>): Promise<T> {
+  if (gatewayRunning >= GATEWAY_IN_FLIGHT) await new Promise<void>(resolve => gatewayWaiting.push(resolve));
+  gatewayRunning++;
+  try { return await task(); } finally { gatewayRunning--; gatewayWaiting.shift()?.(); }
+}
+
+/** The JSON object in a model's answer, with or without a code fence or words around it. */
+export function jsonIn(text: string): string {
+  const start = text.indexOf("{"), end = text.lastIndexOf("}");
+  return start >= 0 && end > start ? text.slice(start, end + 1) : text;
+}
+
+/** Search results from the gateway's Perplexity Search tool, wherever a step reports them. */
+export function gatewayResults(steps: { content: { type: string; output?: unknown }[] }[]): SearchResult[] {
+  return steps.flatMap(step => step.content).flatMap(part => {
+    if (part.type !== "tool-result") return [];
+    const output = part.output as { results?: { url?: unknown; date?: unknown; title?: unknown }[] } | undefined;
+    return Array.isArray(output?.results) ? output.results.flatMap(item => typeof item.url === "string"
+      ? [{ url: item.url, date: typeof item.date === "string" ? item.date : null, title: typeof item.title === "string" ? item.title : undefined }] : []) : [];
+  });
+}
+
+/**
+ * One search through the AI Gateway: the text model runs the gateway's Perplexity Search (a few queries at most) and
+ * answers in the JSON the prompt asks for. Null when the gateway is not configured.
+ */
+async function askGateway(system: string, prompt: string, schema: object, recency: "day" | "week" | "month" | "year"): Promise<Reply | null> {
+  if (!providerConfigured("gateway")) return null;
+  // Loaded here, not at the top: the AI SDK is only needed when a set is rebuilt.
+  const { gateway, generateText, isStepCount } = await import("ai");
+  const result = await gatewayQueued(() => generateText({
+    model: gateway(process.env.NEWS_GATEWAY_MODEL || providerModel("gateway")),
+    system: `${system} Search with the perplexity_search tool first (two or three focused queries), then answer with one JSON object only, no other text, matching this JSON schema: ${JSON.stringify(schema)}`,
+    prompt,
+    tools: { perplexity_search: gateway.tools.perplexitySearch({ maxResults: 20, maxTokensPerPage: 768, searchLanguageFilter: ["en"], searchRecencyFilter: recency }) },
+    stopWhen: isStepCount(5),
+    maxRetries: 1,
+    abortSignal: AbortSignal.timeout(TIMEOUT_MS * 2),
+  }));
+  const results = gatewayResults(result.steps as never);
+  if (!results.length) throw new Error("gateway search returned no results");
+  return { content: jsonIn(result.text), results };
+}
+
+/** Through the AI Gateway when it is set up, else (or when it fails) straight from Perplexity. */
 async function ask(system: string, prompt: string, schema: object, recency: "day" | "week" | "month" | "year"): Promise<Reply | null> {
+  try {
+    const reply = await askGateway(system, prompt, schema, recency);
+    if (reply) return reply;
+  } catch (error) { console.warn(`landing news gateway search failed, trying Perplexity: ${String(error).slice(0, 200)}`); }
+  return askPerplexity(system, prompt, schema, recency);
+}
+
+async function askPerplexity(system: string, prompt: string, schema: object, recency: "day" | "week" | "month" | "year"): Promise<Reply | null> {
   const key = process.env.PERPLEXITY_API_KEY;
   if (!key) return null;
   for (let attempt = 0; ; attempt++) {
@@ -122,7 +183,7 @@ const hostOf = (url: string) => { try { return new URL(url).hostname.replace(/^w
 const clip = (text: unknown, max: number) => { const value = String(text ?? "").replace(/\s*\[\d+\]/g, "").replace(/\s+/g, " ").trim(); return value.length > max ? `${value.slice(0, max - 1).trimEnd()}…` : value; };
 const isoDay = (text: unknown) => { const match = /^\d{4}-\d{2}-\d{2}/.exec(String(text ?? "")); return match && !Number.isNaN(Date.parse(match[0])) ? match[0] : null; };
 function parse<T>(content: string): T | null {
-  try { return JSON.parse(content.replace(/^```(?:json)?\s*|\s*```$/g, "")) as T; } catch { return null; }
+  try { return JSON.parse(jsonIn(content).replace(/^```(?:json)?\s*|\s*```$/g, "")) as T; } catch { return null; }
 }
 
 const SYSTEM = "You are the news editor of a learning site for software engineers. Use only facts from your search results; never invent stories, dates, companies or links. Every URL must be copied exactly from a search result.";
@@ -163,15 +224,15 @@ async function storiesFor(id: NewsSlideId, now: number): Promise<NewsStory[]> {
   const prompt = (days: number) => `Find the ${NEWS_PER_SLIDE + NEWS_EXTRA + 2} most important, distinct news stories published in the last ${days} days about: ${BRIEFS[id]}
 Today is ${new Date(now).toISOString().slice(0, 10)}. No two stories about the same event. For each give: title (a plain headline, at most 90 characters), summary (two short sentences, at most 220 characters: what happened and why it matters to developers), source (the publisher's name), url (copied exactly from your search results), date (publication date, YYYY-MM-DD), company (the main organisation, preferably one of: ${BRAND_NAMES.join(", ")}; otherwise its name, or "other"),
 points (three short key facts from the article, each at most 110 characters), why (one sentence, at most 180 characters, on why it matters to software engineers and learners) and concept (one technical term from the story a learner should know: term at most 40 characters, explain is a plain one-sentence explanation of at most 180 characters).`;
-  // One refresh a week covers that week; a thin week widens to the last two weeks, then the month.
-  const tries: [number, "day" | "week" | "month"][] = [[7, "week"], [14, "month"], [30, "month"]];
+  // One edition covers its NEWS_REFRESH_DAYS days; a thin fortnight widens to the month.
+  const tries: [number, "day" | "week" | "month"][] = [[NEWS_REFRESH_DAYS, "month"], [30, "month"]];
   let best: NewsStory[] = [];
   for (const [days, recency] of tries) {
     const reply = await ask(SYSTEM, prompt(days), STORY_SCHEMA, recency);
     if (!reply) return [];
     const stories = verifiedStories(parse<{ items: RawStory[] }>(reply.content)?.items ?? [], reply.results, now, days + 2);
     if (stories.length > best.length) best = stories;
-    // The wider search only runs when the week was too thin to fill the slide at all.
+    // The wider search only runs when the fortnight was too thin to fill the slide at all.
     if (best.length >= 2) break;
   }
   return best.slice(0, NEWS_PER_SLIDE + NEWS_EXTRA);
@@ -222,9 +283,10 @@ async function searchSlide(id: NewsSlideId): Promise<NewsSlideData> {
 }
 
 const STORE_KEY = "landing:news:v2";
-/** How long a set counts as fresh (the refresh cycle), and how long Redis keeps one at all. */
-export const NEWS_REFRESH_DAYS = 7;
-const FRESH_MS = NEWS_REFRESH_DAYS * 86_400_000;
+/** Whether a set belongs to an edition before the one running at `now`, so it is due to be rebuilt. */
+export const editionBehind = (builtAt: number, now: number) => newsEdition(builtAt).number < newsEdition(now).number;
+/** How long into an edition the nightly cron has to rebuild before a visit starts the rebuild itself. */
+const CRON_GRACE_MS = 6 * 3_600_000;
 /** A rebuild started by a visit claims this long, across all instances, so a burst of visits pays for one set of searches. */
 const CLAIM_KEY = "landing-news-rebuild", CLAIM_MS = 30 * 60_000;
 type StoredNews = LandingNews & { builtAt: number };
@@ -235,7 +297,7 @@ function rebuild(previous: StoredNews | null): Promise<StoredNews> {
   building ??= (async () => {
     const searched = await Promise.all(NEWS_SLIDES.map(slide => searchSlide(slide.id)));
     // A new search starts without a cover (refreshNews paints one); an empty one keeps the old stories and cover.
-    const slides = searched.map(slide => slide.fresh ? { ...slide, cover: null } : previous?.slides.find(old => old.id === slide.id) ?? slide);
+    const slides = searched.map(slide => slide.fresh ? { ...slide, cover: null, thumb: null } : previous?.slides.find(old => old.id === slide.id) ?? slide);
     const fresh = searched.some(slide => slide.fresh);
     const set: StoredNews = { slides, updatedAt: fresh ? new Date().toISOString() : previous?.updatedAt ?? null, builtAt: fresh ? Date.now() : previous?.builtAt ?? 0 };
     if (fresh) await writeStored(STORE_KEY, set);
@@ -271,8 +333,9 @@ export async function landingNews(): Promise<LandingNews> {
     rebuildLater(null);
     return DEFAULT_LANDING_NEWS;
   }
-  // The cron refreshes on schedule; this only catches a set the cron missed by more than a day, or empty slides.
-  if (Date.now() - stored.builtAt > FRESH_MS + 86_400_000 || stored.slides.some(slide => !slide.fresh)) rebuildLater(stored);
+  // The cron rebuilds when an edition starts; this only catches an edition the cron missed, or empty slides.
+  const now = Date.now();
+  if ((editionBehind(stored.builtAt, now) && now - newsEdition(now).start > CRON_GRACE_MS) || stored.slides.some(slide => !slide.fresh)) rebuildLater(stored);
   return { slides: stored.slides, updatedAt: stored.updatedAt };
 }
 
@@ -285,19 +348,26 @@ function coverPrompt(slide: NewsSlideData) {
   return `${NEWS_COVER_SCENES[slide.id] ?? ""} ${hint} ${NEWS_COVER_STYLE}`;
 }
 
+/** The slide strip's small copy of a cover. */
+async function thumbOf(webp: Buffer): Promise<Buffer> {
+  const { default: sharp } = await import("sharp");
+  return sharp(webp).resize({ width: 480, withoutEnlargement: true }).webp({ quality: 74 }).toBuffer();
+}
+
 /**
- * The weekly refresh (app/api/cron/news-refresh): rebuilds the stories when the set is due (or `force`), then paints a
- * new cover for every slide that has none yet, within `budgetMs` so the function never runs out of time; covers it
- * does not reach are painted on the next run. Returns what it did.
+ * The nightly check (app/api/cron/news-refresh): rebuilds the stories when a new edition has started (or `force`),
+ * then paints a new cover and its thumbnail through the AI Gateway for every slide that has none yet, within
+ * `budgetMs` so the function never runs out of time; covers it does not reach are painted the next night. Returns
+ * what it did.
  */
 export async function refreshNews({ force = false, budgetMs = 200_000 }: { force?: boolean; budgetMs?: number } = {}) {
   const started = Date.now();
   let set = await readStored<StoredNews>(STORE_KEY);
-  // The check runs weekly (Monday 00:00 IST); the hour of slack keeps a set built just after one run due at the next.
-  const due = force || !set?.slides?.length || Date.now() - set.builtAt > FRESH_MS - 3_600_000;
+  // The check runs nightly (00:00 IST); a set is due once a new edition has started.
+  const due = force || !set?.slides?.length || editionBehind(set.builtAt, Date.now());
   if (due) set = await rebuild(set);
-  if (!set?.slides?.length) return { rebuilt: due, covers: 0, pending: 0 };
-  const missing = set.slides.filter(slide => slide.fresh && !slide.cover);
+  if (!set?.slides?.length) return { rebuilt: due, edition: null, covers: 0, pending: 0 };
+  const missing = set.slides.filter(slide => slide.fresh && (!slide.cover || !slide.thumb));
   // Loaded here, not at the top: the AI SDK and image tools are only needed on the refresh run.
   const { paint, store } = await import("./learning-study-pack");
   let covers = 0;
@@ -308,12 +378,14 @@ export async function refreshNews({ force = false, budgetMs = 200_000 }: { force
     for (let slide = queue.shift(); slide; slide = queue.shift()) {
       if (Date.now() - started > budgetMs) return;
       try {
-        const webp = await paint(coverPrompt(slide));
-        slide.cover = await store(`news/${set!.builtAt}/${slide.id}.webp`, webp);
+        // A cover painted before thumbnails existed only needs its thumbnail.
+        const webp = slide.cover ? Buffer.from(await (await fetch(slide.cover, { signal: AbortSignal.timeout(30_000) })).arrayBuffer()) : await paint(coverPrompt(slide));
+        if (!slide.cover) slide.cover = await store(`news/${set!.builtAt}/${slide.id}.webp`, webp);
+        slide.thumb = await store(`news/${set!.builtAt}/${slide.id}-thumb.webp`, await thumbOf(webp));
         covers++;
       } catch (error) { console.warn(`news cover "${slide.id}" failed: ${String(error).slice(0, 200)}`); }
     }
   }));
   if (covers) await writeStored(STORE_KEY, set);
-  return { rebuilt: due, covers, pending: set.slides.filter(slide => slide.fresh && !slide.cover).length };
+  return { rebuilt: due, edition: newsEdition(set.builtAt).number, covers, pending: set.slides.filter(slide => slide.fresh && (!slide.cover || !slide.thumb)).length };
 }

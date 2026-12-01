@@ -4,7 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type FocusEvent, type Rea
 import { useNearViewport } from "./use-near-viewport";
 import { useVisiblePlayback } from "./use-visible-playback";
 import { ArrowUpRight, Bot, Building2, CalendarDays, CircleHelp, Hammer, GraduationCap, Lightbulb, ListChecks, Boxes, BrainCircuit, ChevronLeft, ChevronRight, Cloud, Code2, MessagesSquare, Newspaper, Pause, Play, Rocket, ShoppingCart, Sparkles, Star, TrendingUp, type LucideIcon } from "lucide-react";
-import { NEWS_BASICS, NEWS_PER_SLIDE, NEWS_PRACTICE, NEWS_SLIDES, QUESTIONS_PER_SLIDE, type InterviewAsk, type LandingNews as LandingNewsData, type NewsLogo, type NewsSlideData, type NewsSlideId, type NewsSlideMeta, type NewsStory } from "@/lib/landing-news";
+import { NEWS_BASICS, NEWS_PER_SLIDE, NEWS_PRACTICE, NEWS_REFRESH_DAYS, NEWS_SLIDES, QUESTIONS_PER_SLIDE, newsEdition, type InterviewAsk, type LandingNews as LandingNewsData, type NewsLogo, type NewsSlideData, type NewsSlideId, type NewsSlideMeta, type NewsStory } from "@/lib/landing-news";
 import { DEFAULT_LANDING_NEWS } from "@/lib/landing-news-fallback";
 import { NEWS_MORE_BASICS, NEWS_QUICK_CHECKS } from "@/lib/landing-news-study";
 import Image from "@/components/responsive-image";
@@ -32,15 +32,18 @@ function istTime(iso: string) {
   return `${at.getUTCDate()} ${MONTHS[at.getUTCMonth()]}, ${h % 12 || 12}:${m} ${h < 12 ? "am" : "pm"} IST`;
 }
 const two = (n: number) => String(n).padStart(2, "0");
+/** "1 Dec" from a moment, read on the IST calendar like every date in this section. */
+const istDay = (at: number) => { const day = new Date(at + 5.5 * 3600_000); return `${day.getUTCDate()} ${MONTHS[day.getUTCMonth()]}`; };
 /** Light tints, one per slide for the cover and one per story or question card, in turn (components/landing-news.module.css). */
 const TONES = ["peach", "sage", "sky", "lavender", "butter"] as const;
 /** The cards inside a slide start one tint after its cover, so no card matches the cover beside it. */
 const cardTone = (slide: number, card: number) => TONES[(slide + 1 + card) % TONES.length];
 
 /**
- * "Fresh in tech": ten slides under the hero, one subject each (AI labs, agentic AI, system design, Next.js and
+ * "Fresh in tech", published as an edition every NEWS_REFRESH_DAYS days: ten slides under the hero, one subject each (AI labs, agentic AI, system design, Next.js and
  * React, AWS, Musk's ventures, Amazon's AI, two sets of most-asked interview questions, and what is trending).
- * Stories are searched live on the server (lib/server/landing-news.ts) and each names its source. Both columns of a
+ * Stories are searched through the AI Gateway on the server (lib/server/landing-news.ts) and each names its source;
+ * every edition also brings new AI-painted covers, shown small in the picture strip. Both columns of a
  * slide end level: each closes with study material (<Fit>) that shows as many items as the other column leaves room for. The carousel
  * moves on every 25 seconds, and previous / next move by hand; it waits while the pointer is over it or focus is inside it, and the pause control
  * stops it.
@@ -50,6 +53,8 @@ export function LandingNews() {
   const nearViewport = useNearViewport(sectionRef);
   const visible = useVisiblePlayback(sectionRef);
   const [news, setNews] = useState<LandingNewsData | null>(null);
+  // When the stories arrived: the masthead's countdown to the next edition is read from it, never during render.
+  const [clock, setClock] = useState<number | null>(null);
   useEffect(() => {
     // Keep offscreen news requests and JSON parsing out of the hero critical path.
     if (!nearViewport) return;
@@ -61,6 +66,7 @@ export function LandingNews() {
       // Anything that is not a set of slides (an error page, a proxy's JSON) counts as no answer.
       .then(body => Array.isArray(body?.slides) ? body : null)
       .then(data => {
+        setClock(Date.now());
         // A later answer only replaces slides it actually filled, so nothing on screen goes blank.
         setNews(held => !data ? held ?? { updatedAt: null, slides: [] } : !held ? data : {
           updatedAt: data.updatedAt ?? held.updatedAt,
@@ -102,28 +108,31 @@ export function LandingNews() {
           <div className={styles.headText}>
             <p className={styles.eyebrow}><span className={styles.live} aria-hidden="true" /><Newspaper size={14} aria-hidden="true" />{text("Fresh in tech", "टेक में नया")}
               {news?.updatedAt && <span>{text("Updated", "अपडेट")} {istTime(news.updatedAt)}</span>}</p>
-            <h2 id="fresh-title">{hi ? "इस हफ़्ते टेक में क्या बदला" : <>What changed in tech <em>this week</em></>}</h2>
+            <h2 id="fresh-title">{hi ? <>इन दो हफ़्तों में टेक, <em>आसान भाषा में</em></> : <>The fortnight in tech, <em>explained</em></>}</h2>
+            <p className={styles.lede}>{text(`The latest AI and technology news, found and summarised through Vercel AI Gateway and explained for learners, with the interview questions being asked right now. A new edition with new covers every ${NEWS_REFRESH_DAYS} days.`, `सबसे नई AI और टेक खबरें, Vercel AI Gateway से खोजी और सारांशित, सीखने वालों के लिए समझाई गईं, साथ में अभी पूछे जा रहे इंटरव्यू प्रश्न। हर ${NEWS_REFRESH_DAYS} दिन नए कवर के साथ नया संस्करण।`)}</p>
           </div>
-          <p className={styles.lede}>{text("Real news explained for learners, the interview questions being asked right now, and a quick check on every subject. Refreshed every Monday.", "सीखने वालों के लिए समझाई गई असली खबरें, अभी पूछे जा रहे इंटरव्यू प्रश्न, और हर विषय पर एक त्वरित जाँच। हर सोमवार अपडेट।")}</p>
+          <Edition clock={clock} hi={hi} />
         </header>
         <div className={styles.bar}>
           {(() => {
             const current = NEWS_SLIDES[index], Icon = ICONS[current.id];
-            return <p className={styles.current}><Icon size={15} aria-hidden="true" />{hi ? current.hiTitle : current.title}</p>;
+            return <div className={styles.now}>
+              <span className={styles.nowIcon} aria-hidden="true"><Icon size={18} /></span>
+              <div>
+                <p className={styles.nowLabel}>{text("Now reading", "अभी पढ़ रहे हैं")}<span className={styles.count} aria-hidden="true"><b>{two(index + 1)}</b> / {two(total)}</span></p>
+                <p className={styles.current}>{hi ? current.hiTitle : current.title}</p>
+              </div>
+            </div>;
           })()}
-          {/* Story-style progress: one segment per slide, filled behind, filling now, empty ahead. */}
-          <ol className={styles.rail} aria-hidden="true">{NEWS_SLIDES.map((slide, at) => <li key={slide.id} data-state={at < index ? "done" : at === index ? "now" : undefined}>
-            {at === index && <span key={index} data-running={rotating || undefined} style={{ animationDuration: `${NEWS_AUTOPLAY_MS}ms` }} />}
-          </li>)}</ol>
           <div className={styles.controls}>
             <button type="button" onClick={() => go(index - 1)} aria-label={text("Previous slide", "पिछली स्लाइड")}><ChevronLeft size={18} aria-hidden="true" /></button>
             <button type="button" onClick={() => { if (!playing) setFocused(false); setPlaying(!playing); }} aria-label={playing ? text("Pause slideshow", "स्लाइड शो रोकें") : text("Play slideshow", "स्लाइड शो चलाएँ")}>
               {playing ? <Pause size={16} aria-hidden="true" /> : <Play size={16} aria-hidden="true" />}
             </button>
             <button type="button" onClick={() => go(index + 1)} aria-label={text("Next slide", "अगली स्लाइड")}><ChevronRight size={18} aria-hidden="true" /></button>
-            <span className={styles.count} aria-hidden="true">{two(index + 1)} / {two(total)}</span>
           </div>
         </div>
+        <Strip news={news} index={index} show={nearViewport} running={rotating} hi={hi} onPick={go} />
         <div className={styles.slides} aria-live={rotating ? "off" : "polite"}>
           {NEWS_SLIDES.map((meta, i) => {
             const fallbackSlide = DEFAULT_LANDING_NEWS.slides.find(s => s.id === meta.id);
@@ -138,7 +147,7 @@ export function LandingNews() {
                 {data?.kind === "questions" && data.questions.length > QUESTIONS_PER_SLIDE && <AlsoAsked questions={data.questions.slice(QUESTIONS_PER_SLIDE)} hi={hi} />}
                 <Practice id={meta.id} hi={hi} />
                 <QuickCheck id={meta.id} hi={hi} />
-                {!news && <div className={styles.loading} role="status">{hi ? "ताज़ा खबरें लोड हो रही हैं…" : "Loading this week's stories…"}<span /><span /><span /></div>}
+                {!news && <div className={styles.loading} role="status">{hi ? "ताज़ा खबरें लोड हो रही हैं…" : "Loading this edition's stories…"}<span /><span /><span /></div>}
                 {news && !(data?.kind === "news" ? data.stories.length : data?.kind === "questions" ? data.questions.length : 0) && <Newsrooms meta={meta} hi={hi} />}
               </div></>}
             </article>;
@@ -147,6 +156,63 @@ export function LandingNews() {
       </div>
     </section>
   );
+}
+
+/**
+ * The edition card beside the heading: which edition is on, the days it covers, a ring filling over its
+ * NEWS_REFRESH_DAYS days and when the next one arrives. A quiet placeholder until the stories (and the time) arrive.
+ */
+function Edition({ clock, hi }: { clock: number | null; hi: boolean }) {
+  if (clock === null) return <div className={styles.edition} data-waiting aria-hidden="true" />;
+  const edition = newsEdition(clock);
+  const day = Math.min(NEWS_REFRESH_DAYS, Math.floor((clock - edition.start) / 86_400_000) + 1);
+  const left = NEWS_REFRESH_DAYS - day + 1;
+  const ring = 2 * Math.PI * 26;
+  return <div className={styles.edition}>
+    <svg className={styles.ring} viewBox="0 0 64 64" role="img" aria-label={hi ? `${NEWS_REFRESH_DAYS} में से दिन ${day}` : `Day ${day} of ${NEWS_REFRESH_DAYS}`}>
+      <circle cx="32" cy="32" r="26" />
+      <circle cx="32" cy="32" r="26" data-fill style={{ strokeDasharray: ring, strokeDashoffset: ring * (1 - day / NEWS_REFRESH_DAYS) }} />
+      <text x="32" y="30" textAnchor="middle">{two(day)}</text>
+      <text x="32" y="43" textAnchor="middle" data-small>/ {NEWS_REFRESH_DAYS}</text>
+    </svg>
+    <div className={styles.editionText}>
+      <p className={styles.editionName}>{hi ? "संस्करण" : "Edition"} <b>{two(Math.max(1, edition.number))}</b></p>
+      <p className={styles.editionDates}><CalendarDays size={13} aria-hidden="true" />{istDay(edition.start)} – {istDay(edition.end)}</p>
+      <p className={styles.editionNext}><Sparkles size={13} aria-hidden="true" />{hi ? `अगला संस्करण ${istDay(edition.next)} को${left > 1 ? ` · ${left} दिन बाकी` : " · कल"}` : `Next edition ${istDay(edition.next)}${left > 1 ? ` · in ${left} days` : " · tomorrow"}`}</p>
+    </div>
+  </div>;
+}
+
+/**
+ * The edition at a glance: one picture per slide, this edition's AI-painted thumbnail (the standing cover until it is
+ * painted), its number and name laid over the picture, and under it the slideshow's progress: full behind, filling
+ * on the slide on show, empty ahead. Picks a slide; scrolls sideways on narrow screens. Pictures load once the
+ * section is near the viewport.
+ */
+function Strip({ news, index, show, running, hi, onPick }: { news: LandingNewsData | null; index: number; show: boolean; running: boolean; hi: boolean; onPick: (to: number) => void }) {
+  const list = useRef<HTMLOListElement>(null);
+  // Keep the slide on show in view inside the strip (never scrolling the page itself).
+  useEffect(() => {
+    const strip = list.current, item = strip?.children[index] as HTMLElement | undefined;
+    if (!strip || !item || strip.scrollWidth <= strip.clientWidth) return;
+    strip.scrollTo({ left: item.offsetLeft - (strip.clientWidth - item.clientWidth) / 2, behavior: "smooth" });
+  }, [index]);
+  return <ol ref={list} className={styles.strip} aria-label={hi ? "इस संस्करण की स्लाइड" : "Slides in this edition"}>
+    {NEWS_SLIDES.map((meta, at) => {
+      const thumb = news?.slides.find(slide => slide.id === meta.id)?.thumb;
+      const Icon = ICONS[meta.id];
+      return <li key={meta.id}>
+        <button type="button" aria-current={at === index || undefined} onClick={() => onPick(at)} data-state={at < index ? "done" : at === index ? "now" : undefined}>
+          <span className={styles.stripPicture}>
+            {show && <Image src={thumb ?? `/images/news/${meta.id}.webp`} unoptimized={Boolean(thumb)} alt="" fill sizes="(max-width: 1199px) 160px, 140px" loading="lazy" style={{ objectFit: "cover" }} />}
+            <span className={styles.stripNumber} aria-hidden="true">{two(at + 1)}</span>
+            <span className={styles.stripName}><Icon size={13} aria-hidden="true" /><span>{meta.short}</span></span>
+          </span>
+          <span className={styles.stripProgress} aria-hidden="true">{at === index && <i key={index} data-running={running || undefined} style={{ animationDuration: `${NEWS_AUTOPLAY_MS}ms` }} />}</span>
+        </button>
+      </li>;
+    })}
+  </ol>;
 }
 
 function Cover({ meta, hi, eager, data }: { meta: NewsSlideMeta; hi: boolean; eager: boolean; data?: NewsSlideData }) {
@@ -173,9 +239,9 @@ function Cover({ meta, hi, eager, data }: { meta: NewsSlideMeta; hi: boolean; ea
   const Icon = ICONS[meta.id];
   const [failed, setFailed] = useState(false);
   return <div className={styles.cover}>
-    {/* Painted through the AI Gateway: this week's own cover when it has one, else the standing cover (scripts/generate-news-covers.ts). */}
+    {/* Painted through the AI Gateway: this edition's own cover when it has one, else the standing cover (scripts/generate-news-covers.ts). */}
     <div className={styles.picture} data-empty={failed}>
-      {!failed && <Image style={{ objectFit: "cover" }} src={data?.cover ?? `/images/news/${meta.id}.webp`} unoptimized={Boolean(data?.cover)} alt={meta.kind === "questions" ? (hi ? "इस सप्ताह के इंटरव्यू प्रश्नों का कवर चित्र" : "Cover illustration for this week's interview questions") : (hi ? "इस सप्ताह की टेक खबरों का कवर चित्र" : "Cover illustration for this week's tech news")} fill sizes="(max-width: 899px) calc(100vw - 60px), 480px" preload={eager} loading={eager ? undefined : "lazy"} onError={() => setFailed(true)} />}
+      {!failed && <Image style={{ objectFit: "cover" }} src={data?.cover ?? `/images/news/${meta.id}.webp`} unoptimized={Boolean(data?.cover)} alt={meta.kind === "questions" ? (hi ? "इस संस्करण के इंटरव्यू प्रश्नों का कवर चित्र" : "Cover illustration for this edition's interview questions") : (hi ? "इस संस्करण की टेक खबरों का कवर चित्र" : "Cover illustration for this edition's tech news")} fill sizes="(max-width: 899px) calc(100vw - 60px), 480px" preload={eager} loading={eager ? undefined : "lazy"} onError={() => setFailed(true)} />}
       <Icon className={styles.pictureIcon} size={56} strokeWidth={1.2} aria-hidden="true" />
       <span className={styles.kicker}><Icon size={12} aria-hidden="true" />{meta.kind === "questions" ? (hi ? "इंटरव्यू" : "Interviews") : (hi ? "खबरें" : "News")}</span>
     </div>
