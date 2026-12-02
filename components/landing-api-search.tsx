@@ -1,8 +1,8 @@
 "use client";
 
-import { useDeferredValue, useEffect, useId, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 import Image from "@/components/responsive-image";
-import { ArrowRight, ArrowUpRight, Check, ChevronDown, CircleCheck, CornerDownLeft, Equal, FileCode2, Gauge, History, Layers, ListFilter, RotateCcw, Search, SlidersHorizontal, Sparkles, TextCursorInput, TrendingUp, X } from "lucide-react";
+import { ArrowUpRight, Check, ChevronDown, CircleCheck, CornerDownLeft, Equal, FileCode2, Gauge, History, Layers, ListFilter, RotateCcw, Search, SlidersHorizontal, Sparkles, TextCursorInput, TrendingUp, X, Zap } from "lucide-react";
 import type { LandingApiTech } from "@/lib/landing-pro-preview";
 import type { LandingApiIndex } from "@/lib/landing-search-types";
 import { matchParts, NO_API_FILTERS, scoreApi, searchApis, type ApiHit, type ApiMatchMode, type ApiSearchFilters, type ApiTechMeta } from "@/lib/landing-api-search";
@@ -13,6 +13,8 @@ import styles from "./landing-api-search.module.css";
 const API_RESULTS = 8;
 const TECH_RESULTS = 3;
 const KIND_CHIPS = 5;
+/** Live results shown at first, and added per "Show more". */
+const RESULT_PAGE = 12;
 const RECENT_KEY = "landing-api-docs:recent";
 const RECENT_MAX = 6;
 const MODES: { id: ApiMatchMode; label: string; hint: string; icon: typeof Sparkles; example: string }[] = [
@@ -91,10 +93,9 @@ export function LandingApiSearch({ technologies, categories, types, total, sugge
   const techById = useMemo(() => new Map(technologies.map(tech => [tech.id, tech])), [technologies]);
   const techMeta = useMemo(() => Object.fromEntries(technologies.map(tech => [tech.id, { name: tech.name, category: tech.category }])) as Record<string, ApiTechMeta>, [technologies]);
   const typeOf = useMemo(() => new Map(types.map(type => [type.k, type])), [types]);
-  // Keep typing urgent; ranking thousands of names can yield to the next keystroke on slower devices.
-  const deferredQuery = useDeferredValue(query);
-  const deferredFilters = useDeferredValue(filters);
-  const result = useMemo(() => index ? searchApis(index, techMeta, deferredQuery, deferredFilters) : null, [index, techMeta, deferredQuery, deferredFilters]);
+  // Applied at once, never deferred: ranking all 7,620 names takes about a millisecond, so every filter click and
+  // keystroke shows its results in the same frame (user request 2026-12-02: respond instantly).
+  const result = useMemo(() => index ? searchApis(index, techMeta, query, filters) : null, [index, techMeta, query, filters]);
   // Type chips: only kinds the index has, most common first, with their counts.
   const kindCounts = useMemo(() => {
     if (!index) return [];
@@ -113,7 +114,7 @@ export function LandingApiSearch({ technologies, categories, types, total, sugge
     return counts;
   }, [index]);
 
-  const trimmed = deferredQuery.trim();
+  const trimmed = query.trim();
   const filtered = filters.kinds.length + filters.statuses.length + filters.categories.length > 0;
   const techHits = useMemo(() => !trimmed ? [] : technologies
     .filter(tech => !filters.categories.length || filters.categories.includes(tech.category))
@@ -193,7 +194,10 @@ export function LandingApiSearch({ technologies, categories, types, total, sugge
   const categoryLabel = (id: string) => API_TAB_LOOK[id]?.short ?? categories.find(item => item.id === id)?.label ?? id;
   const count = (value: number) => value.toLocaleString("en-IN");
   const searching = Boolean(trimmed || filtered);
-  const showResults = () => { setTray(false); setMoreKinds(false); input.current?.focus(); openList(); };
+  const signature = `${trimmed}|${filters.mode}|${filters.kinds.join(",")}|${filters.statuses.join(",")}|${filters.categories.join(",")}`;
+  const [more, setMore] = useState({ signature: "", n: RESULT_PAGE });
+  const limit = more.signature === signature ? more.n : RESULT_PAGE;
+  const pickHit = (hit: ApiHit) => { onPickApi(hit.tech, hit.name, hit.kind); remember({ name: hit.name, tech: hit.tech }); setOpen(false); };
   const kindChip = ({ k, n }: { k: string; n: number }) => {
     const type = typeOf.get(k), Icon = API_KIND_ICON[k] ?? FileCode2;
     return <button type="button" key={k} aria-pressed={filters.kinds.includes(k)} onClick={() => toggle("kinds", k)} title={`${type?.label ?? k}: ${count(n)} APIs`} style={{ "--kind": type?.c ?? "#87867f" } as CSSProperties}>
@@ -208,7 +212,7 @@ export function LandingApiSearch({ technologies, categories, types, total, sugge
   ];
   const paneCount = (id: Pane) => id === "stack" ? filters.categories.length : id === "status" ? filters.statuses.length : filters.mode === "smart" ? 0 : 1;
 
-  return <div ref={root} className={styles.search} onBlur={event => { if (!root.current?.contains(event.relatedTarget as Node | null)) { setOpen(false); setMoreKinds(false); setTray(false); } }}>
+  return <div ref={root} className={styles.search} onBlur={event => { if (!root.current?.contains(event.relatedTarget as Node | null)) { setOpen(false); setMoreKinds(false); } }}>
     <div className={styles.field} data-open={showList || undefined}>
       <span className={styles.fieldIcon} aria-hidden="true"><Search size={17} /></span>
       {/* Applied stack, status and match filters, as removable tokens (Backspace in the empty field removes the last). */}
@@ -288,62 +292,65 @@ export function LandingApiSearch({ technologies, categories, types, total, sugge
       </p>
     </div>
 
-    {/* Filters: a floating card. A short menu on the left picks the group; its options show as tiles on the right. */}
-    {tray && <div id={`${base}-tray`} className={styles.tray} role="region" aria-label="Refine APIs" tabIndex={-1}
+    {/* Filters, in the page (not over it) so the results below change the moment an option is clicked. */}
+    {tray && <div id={`${base}-tray`} className={styles.tray} role="region" aria-label="Refine APIs"
       onKeyDown={event => { if (event.key === "Escape") { event.stopPropagation(); setTray(false); input.current?.focus(); } }}>
       <div className={styles.trayHead}>
-        <p><SlidersHorizontal size={15} aria-hidden="true" />Refine APIs</p>
-        <button type="button" className={styles.trayClose} onClick={() => { setTray(false); input.current?.focus(); }} aria-label="Close filters"><X size={15} aria-hidden="true" /></button>
-      </div>
-      <div className={styles.trayBody}>
-        <div className={styles.paneNav} role="tablist" aria-label="Filter groups" aria-orientation="vertical">
+        <div className={styles.paneNav} role="tablist" aria-label="Filter groups">
           {PANES.map(item => { const Icon = item.icon, n = paneCount(item.id); return <button type="button" key={item.id} role="tab" id={`${base}-tab-${item.id}`} aria-selected={pane === item.id} aria-controls={`${base}-pane`} onClick={() => setPane(item.id)}>
             <Icon size={15} aria-hidden="true" /><span>{item.label}</span>{n > 0 && <small>{n}</small>}
           </button>; })}
         </div>
-        <div id={`${base}-pane`} role="tabpanel" aria-labelledby={`${base}-tab-${pane}`} className={styles.pane} key={pane}>
-          {pane === "stack" && <>
-            <p className={styles.paneHint}>Which part of the stack? Pick one or more.</p>
-            <div className={styles.tiles}>{categories.map(category => {
-              const look = API_TAB_LOOK[category.id], Icon = look?.icon ?? Layers, on = filters.categories.includes(category.id);
-              return <button type="button" key={category.id} data-tone={look?.tone} title={category.label} aria-pressed={on} onClick={() => toggle("categories", category.id)}>
-                <span className={styles.tileIcon}><Icon size={16} aria-hidden="true" /></span>
-                <span className={styles.tileText}><b>{look?.short ?? category.label}</b><small>{count(categoryApis.get(category.id) ?? 0)} APIs</small></span>
-                <span className={styles.tileCheck} aria-hidden="true">{on && <Check size={11} />}</span>
-              </button>;
-            })}</div>
-          </>}
-          {pane === "status" && <>
-            <p className={styles.paneHint}>How settled should the API be?</p>
-            <div className={styles.tiles} data-wide="">{Object.entries(API_STATUS_LOOK).filter(([id]) => statusCounts.get(id)).map(([id, look]) => {
-              const Icon = look.icon, on = filters.statuses.includes(id);
-              return <button type="button" key={id} data-tone={look.tone} aria-pressed={on} onClick={() => toggle("statuses", id)}>
-                <span className={styles.tileIcon}><Icon size={16} aria-hidden="true" /></span>
-                <span className={styles.tileText}><b>{look.short}</b><small>{STATUS_MEANING[id]} · {count(statusCounts.get(id) ?? 0)}</small></span>
-                <span className={styles.tileCheck} aria-hidden="true">{on && <Check size={11} />}</span>
-              </button>;
-            })}</div>
-          </>}
-          {pane === "match" && <>
-            <p className={styles.paneHint}>How should names match what you type?</p>
-            <div className={styles.tiles} data-wide="" role="radiogroup" aria-label="Match names">{MODES.map(mode => {
-              const Icon = mode.icon, on = filters.mode === mode.id;
-              return <button type="button" key={mode.id} data-tone="sand" role="radio" aria-checked={on} onClick={() => setFilters(value => ({ ...value, mode: mode.id }))}>
-                <span className={styles.tileIcon}><Icon size={16} aria-hidden="true" /></span>
-                <span className={styles.tileText}><b>{mode.label}</b><small>{mode.hint}</small><code>{mode.example}</code></span>
-                <span className={styles.tileCheck} data-round="" aria-hidden="true">{on && <Check size={11} />}</span>
-              </button>;
-            })}</div>
-          </>}
-        </div>
-      </div>
-      <div className={styles.trayFoot}>
-        <p>{!result ? "Loading the API index…" : searching ? <><b>{count(result.hits.length)}</b> {result.hits.length === 1 ? "API matches" : "APIs match"}</> : <>All <b>{count(index!.entries.length)}</b> APIs</>}</p>
+        <p className={styles.paneHint}>{pane === "stack" ? "Pick one or more stacks" : pane === "status" ? "How settled should the API be?" : "How names match what you type"}</p>
         {activeCount > 0 && <button type="button" className={styles.footReset} onClick={() => setFilters(NO_API_FILTERS)}><RotateCcw size={13} aria-hidden="true" />Reset</button>}
-        <button type="button" className={styles.footGo} disabled={Boolean(result && searching && !result.hits.length)} onClick={showResults}>
-          {result && searching ? (result.hits.length ? `Show ${count(result.hits.length)} ${result.hits.length === 1 ? "API" : "APIs"}` : "No APIs match") : "Done"}<ArrowRight size={15} aria-hidden="true" />
-        </button>
+        <button type="button" className={styles.trayClose} onClick={() => { setTray(false); input.current?.focus(); }} aria-label="Close filters"><X size={15} aria-hidden="true" /></button>
+      </div>
+      <div id={`${base}-pane`} role="tabpanel" aria-labelledby={`${base}-tab-${pane}`} className={styles.pane} key={pane}>
+        {pane === "stack" && <div className={styles.tiles}>{categories.map(category => {
+          const look = API_TAB_LOOK[category.id], Icon = look?.icon ?? Layers, on = filters.categories.includes(category.id);
+          return <button type="button" key={category.id} data-tone={look?.tone} title={category.label} aria-pressed={on} onClick={() => toggle("categories", category.id)}>
+            <span className={styles.tileIcon}><Icon size={16} aria-hidden="true" /></span>
+            <span className={styles.tileText}><b>{look?.short ?? category.label}</b><small>{count(categoryApis.get(category.id) ?? 0)} APIs</small></span>
+            <span className={styles.tileCheck} aria-hidden="true">{on && <Check size={11} />}</span>
+          </button>;
+        })}</div>}
+        {pane === "status" && <div className={styles.tiles} data-wide="">{Object.entries(API_STATUS_LOOK).filter(([id]) => statusCounts.get(id)).map(([id, look]) => {
+          const Icon = look.icon, on = filters.statuses.includes(id);
+          return <button type="button" key={id} data-tone={look.tone} aria-pressed={on} onClick={() => toggle("statuses", id)}>
+            <span className={styles.tileIcon}><Icon size={16} aria-hidden="true" /></span>
+            <span className={styles.tileText}><b>{look.short}</b><small>{STATUS_MEANING[id]} · {count(statusCounts.get(id) ?? 0)}</small></span>
+            <span className={styles.tileCheck} aria-hidden="true">{on && <Check size={11} />}</span>
+          </button>;
+        })}</div>}
+        {pane === "match" && <div className={styles.tiles} data-wide="" role="radiogroup" aria-label="Match names">{MODES.map(mode => {
+          const Icon = mode.icon, on = filters.mode === mode.id;
+          return <button type="button" key={mode.id} data-tone="sand" role="radio" aria-checked={on} onClick={() => setFilters(value => ({ ...value, mode: mode.id }))}>
+            <span className={styles.tileIcon}><Icon size={16} aria-hidden="true" /></span>
+            <span className={styles.tileText}><b>{mode.label}</b><small>{mode.hint}</small><code>{mode.example}</code></span>
+            <span className={styles.tileCheck} data-round="" aria-hidden="true">{on && <Check size={11} />}</span>
+          </button>;
+        })}</div>}
       </div>
     </div>}
+
+    {/* Live results: as soon as a filter is on or a name is typed, the matches show here and change with every click. */}
+    {searching && result && <section className={styles.results} aria-label="Matching APIs">
+      <div className={styles.resultsHead}>
+        <p key={signature} className={styles.resultsCount}><Zap size={14} aria-hidden="true" /><b>{count(result.hits.length)}</b> {result.hits.length === 1 ? "API matches" : "APIs match"}{result.techs ? <> in <b>{count(result.techs)}</b> {result.techs === 1 ? "technology" : "technologies"}</> : null}</p>
+        <small>Updated instantly · {result.ms < 1 ? "<1" : result.ms.toFixed(1)} ms</small>
+      </div>
+      {result.hits.length ? <ul className={styles.resultGrid} key={signature}>{result.hits.slice(0, limit).map((hit, at) => {
+        const type = typeOf.get(hit.kind), Icon = API_KIND_ICON[hit.kind] ?? FileCode2, tech = techById.get(hit.tech), status = hit.status !== "s" ? API_STATUS_LOOK[hit.status] : undefined;
+        return <li key={`${hit.tech}-${hit.name}`} style={{ "--i": Math.min(at, 12), "--kind": type?.c ?? "#87867f" } as CSSProperties}>
+          <button type="button" onClick={() => pickHit(hit)} aria-label={`${hit.name}, ${type?.label ?? hit.kind} in ${tech?.name ?? hit.tech}${status ? `, ${status.short}` : ""}`}>
+            <span className={styles.resultKind}><Icon size={15} aria-hidden="true" /></span>
+            <span className={styles.resultText}><code><Highlight text={hit.name} query={trimmed} /></code><small><TechLogo tech={tech} size={13} />{tech?.name ?? hit.tech}<i aria-hidden="true">·</i>{type?.label ?? hit.kind}</small></span>
+            {status ? <em className={styles.optStatus} data-tone={status.tone}>{status.short}</em> : <ArrowUpRight size={14} className={styles.resultGo} aria-hidden="true" />}
+          </button>
+        </li>;
+      })}</ul>
+        : <p className={styles.resultsEmpty}>No API matches{trimmed ? ` “${trimmed}”` : ""} with these filters. <button type="button" onClick={() => { setFilters(value => ({ ...NO_API_FILTERS, mode: value.mode })); }}>Clear filters</button>{trimmed && <> or <button type="button" onClick={clear}>clear the search</button></>}</p>}
+      {result.hits.length > limit && <button type="button" className={styles.resultsMore} onClick={() => setMore({ signature, n: limit + RESULT_PAGE })}>Show {Math.min(RESULT_PAGE, result.hits.length - limit)} more<span>{count(result.hits.length - limit)} left</span></button>}
+    </section>}
   </div>;
 }

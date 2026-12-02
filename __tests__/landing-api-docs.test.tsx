@@ -180,21 +180,23 @@ test("the search suggests APIs as you type, opens one with Enter, and clears", a
   expect(onPickApi).toHaveBeenCalledWith("fastapi", "Depends", "F");
   fireEvent.click(screen.getByRole("button", { name: "Clear API search" }));
   expect(box).toHaveValue("");
+  // Filters respond at once: the live results grid shows the matches the moment a chip or tile is clicked.
   fireEvent.click(screen.getByRole("button", { name: /Hook/ }));
-  fireEvent.focus(box);
-  expect(screen.getAllByRole("option")).toHaveLength(3);
-  // The Refine panel: Hook plus Stable leaves two, and the footer action shows them.
+  const results = () => within(screen.getByRole("region", { name: "Matching APIs" })).getAllByRole("listitem");
+  expect(results()).toHaveLength(3);
   fireEvent.click(screen.getByRole("button", { name: /^Filters/ }));
   const panel = screen.getByRole("region", { name: "Refine APIs" });
   fireEvent.click(within(panel).getByRole("tab", { name: /Status/ }));
   fireEvent.click(within(panel).getByRole("button", { name: /Stable/ }));
   expect(within(panel).getByRole("button", { name: /Stable/ })).toHaveAttribute("aria-pressed", "true");
-  // The status shows as a removable token in the field.
+  expect(results()).toHaveLength(2);
+  // The status shows as a removable token in the field, and the panel stays open for the next click.
   expect(within(screen.getByRole("list", { name: "Applied filters" })).getByText("Stable")).toBeInTheDocument();
-  fireEvent.click(within(panel).getByRole("button", { name: "Show 2 APIs" }));
-  expect(screen.queryByRole("region", { name: "Refine APIs" })).toBeNull();
-  expect(screen.getAllByRole("option")).toHaveLength(2);
+  expect(screen.getByRole("region", { name: "Refine APIs" })).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: /^useState, Hook in React/ }));
+  expect(onPickApi).toHaveBeenLastCalledWith("react", "useState", "H");
   // Backspace in the empty field removes the last token.
   fireEvent.keyDown(box, { key: "Backspace" });
   expect(screen.queryByRole("list", { name: "Applied filters" })).toBeNull();
+  expect(results()).toHaveLength(3);
 });
