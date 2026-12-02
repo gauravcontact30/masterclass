@@ -57,7 +57,8 @@ export function landingProPreview(day = 0): LandingProPreview {
       puzzles: takeDaily(TECHY_PUZZLES, day, TECHY_PUZZLES.length).map(({ title, code, output, explanation }) => ({ title, code, output, explanation })),
     },
     api: {
-      guides: rotateDaily(FIELD_GUIDES, day).flatMap(guide => {
+      // The core guides rotate weekly and come first (this week's pick is one of them); the AWS services follow.
+      guides: [...rotateDaily(FIELD_GUIDES.filter(g => !g.id.startsWith("aws-")), day), ...FIELD_GUIDES.filter(g => g.id.startsWith("aws-"))].flatMap(guide => {
         const pkg = API_PACKAGES.find(item => item.id === guide.id);
         if (!pkg) return [];
         const kinds = new Map(pkg.entries.map(entry => [entry.name, entry.kind]));

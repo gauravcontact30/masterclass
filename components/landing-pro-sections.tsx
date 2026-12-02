@@ -3,7 +3,7 @@
 import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
 import Image from "@/components/responsive-image";
 import Link from "@/components/site-link";
-import { ArrowRight, ArrowUpRight, Bot, Braces, BrainCircuit, Check, ChevronLeft, ChevronRight, Cloud, Code2, Copy, Database, FileCode2, FlaskConical, Layers, LayoutTemplate, Lightbulb, Lock, Pause, Play, Puzzle, Search, Server, ShieldCheck, Sparkles, Star, Tags, Terminal, TriangleAlert, Waypoints, X, type LucideIcon } from "lucide-react";
+import { ArrowRight, ArrowUpRight, Bot, Braces, BrainCircuit, Check, ChevronLeft, ChevronRight, Cloud, Code2, Copy, Database, FileCode2, FlaskConical, Layers, LayoutTemplate, Lightbulb, Lock, Pause, Play, Puzzle, Search, Server, ShieldCheck, Sparkles, Star, Tags, Terminal, TriangleAlert, Waypoints, Wrench, X, type LucideIcon } from "lucide-react";
 import type { ApiKindCount, LandingApiGuide, LandingApiTech, LandingProPreview } from "@/lib/landing-pro-preview";
 import { ExpandedText } from "./expanded-text";
 import { useLanguage } from "./language-provider";
@@ -11,6 +11,8 @@ import { useVisiblePlayback } from "./use-visible-playback";
 import { PillPager } from "./pill-pager";
 import { useStudyBuddyAccess } from "@/lib/study-buddy-access";
 import { CodeFiles } from "./code-files";
+import { ApiStudio } from "./api-studio";
+import { STUDIO_API_COUNT, STUDIO_APIS } from "@/lib/api-studio";
 import home from "./landing-home.module.css";
 import frame from "./landing-section.module.css";
 import styles from "./landing-pro-sections.module.css";
@@ -32,7 +34,8 @@ const LANGUAGE_MS = 4500;
 const API_TAB_LOOK: Record<string, { icon: LucideIcon; tone: string; short: string }> = {
   popular: { icon: Star, tone: "butter", short: "Most popular" }, agentic: { icon: Bot, tone: "lavender", short: "Agentic AI" }, ai: { icon: BrainCircuit, tone: "sky", short: "AI & data" }, languages: { icon: Code2, tone: "mint", short: "Languages" },
   frontend: { icon: LayoutTemplate, tone: "rose", short: "Frontend" }, backend: { icon: Server, tone: "peach", short: "Backend" }, auth: { icon: ShieldCheck, tone: "sage", short: "Security" }, data: { icon: Database, tone: "aqua", short: "Databases" },
-  testing: { icon: FlaskConical, tone: "lilac", short: "Testing" }, platform: { icon: Cloud, tone: "sand", short: "Cloud & tools" },
+  testing: { icon: FlaskConical, tone: "lilac", short: "Testing" }, platform: { icon: Wrench, tone: "sand", short: "Tools & architecture" },
+  aws: { icon: Cloud, tone: "peach", short: "AWS" },
 };
 const API_TABS_PER_PAGE = 4;
 const API_MEMBER_FEATURES = ["Parameters and return values", "Worked code examples", "Common mistakes", "Interview practice"];
@@ -312,9 +315,11 @@ export function LandingApiDocs({ data }: Readonly<{ data: LandingProPreview["api
   const [failed, setFailed] = useState(false);
   const loading = useRef(false);
   const featured = useMemo(() => new Set(data.guides.map(item => item.id)), [data.guides]);
+  // "Most popular" is the core field guides; the AWS services have a field guide too but are listed under their AWS tab.
+  const popular = useMemo(() => data.guides.filter(item => !item.id.startsWith("aws-")), [data.guides]);
   const rail = useMemo(() => category === "popular"
-    ? data.guides.map(item => data.technologies.find(tech => tech.id === item.id)).filter((tech): tech is LandingApiTech => Boolean(tech))
-    : data.technologies.filter(tech => tech.category === category), [category, data.guides, data.technologies]);
+    ? popular.map(item => data.technologies.find(tech => tech.id === item.id)).filter((tech): tech is LandingApiTech => Boolean(tech))
+    : data.technologies.filter(tech => tech.category === category), [category, popular, data.technologies]);
   const tech = data.technologies.find(item => item.id === guideId);
   const guide: LandingApiGuide | undefined = data.guides.find(item => item.id === guideId) ?? (tech && extra?.[tech.id] ? { id: tech.id, name: tech.name, logo: tech.logo ?? "", ...extra[tech.id] } : undefined);
   const choose = (id: string) => {
@@ -326,7 +331,7 @@ export function LandingApiDocs({ data }: Readonly<{ data: LandingProPreview["api
   };
   const chooseCategory = (id: string) => {
     setCategory(id);
-    const first = id === "popular" ? data.guides[0]?.id : data.technologies.find(item => item.category === id)?.id;
+    const first = id === "popular" ? popular[0]?.id : data.technologies.find(item => item.category === id)?.id;
     if (first) choose(first);
   };
   const typeOf = (k: string) => data.types.find(type => type.k === k);
@@ -336,13 +341,14 @@ export function LandingApiDocs({ data }: Readonly<{ data: LandingProPreview["api
     <header className={frame.head}>
       <div>
         <p className={frame.kicker}><FileCode2 size={14} aria-hidden="true" />API Docs<span>{count(data.identifierCount)} APIs · {count(data.technologyCount)} technologies</span></p>
-        <h3 data-h2="" id="landing-api-title">The APIs that matter, <em>without the noise.</em></h3>
+        <h3 data-h2="" id="landing-api-title">The APIs that matter, <em>explained like a senior engineer would.</em></h3>
       </div>
       <div>
-        <p className={frame.lede}>A field guide to the tools you build with, written from each project&apos;s official documentation. Learn what an API does in one line, then go as deep as you need.</p>
+        <p className={frame.lede}>A field guide to the tools you build with, checked against each project&apos;s latest official documentation. Read the complete syntax, every parameter and return type, then run Simple, Hard and Complex examples in an editor, file by file.</p>
         <dl className={frame.facts}>
           <div><dt>Technologies</dt><dd>{count(data.technologyCount)}</dd></div>
-          <div><dt>Free per technology</dt><dd>5</dd></div>
+          <div><dt>Deep-dive APIs</dt><dd>{count(STUDIO_API_COUNT)}</dd></div>
+          <div><dt>Studio technologies</dt><dd>{count(Object.keys(STUDIO_APIS).length)}</dd></div>
           <div><dt>APIs for members</dt><dd>{count(data.identifierCount)}</dd></div>
         </dl>
       </div>
@@ -352,7 +358,7 @@ export function LandingApiDocs({ data }: Readonly<{ data: LandingProPreview["api
         {tabs.slice(tabPage * API_TABS_PER_PAGE, (tabPage + 1) * API_TABS_PER_PAGE).map(item => {
           const look = API_TAB_LOOK[item.id];
           const Icon = look?.icon ?? FileCode2;
-          const techCount = item.id === "popular" ? data.guides.length : data.technologies.filter(tech => tech.category === item.id).length;
+          const techCount = item.id === "popular" ? popular.length : data.technologies.filter(tech => tech.category === item.id).length;
           return <button type="button" key={item.id} data-tone={look?.tone} title={item.label} aria-pressed={item.id === category} onClick={() => chooseCategory(item.id)}>
             <span className={styles.guideCatIcon} aria-hidden="true"><Icon size={16} /></span>
             <span className={styles.guideCatLabel}>{look?.short ?? item.label}</span>
@@ -385,6 +391,7 @@ export function LandingApiDocs({ data }: Readonly<{ data: LandingProPreview["api
             {guide.kinds && guide.kinds.length > 0 && <ApiAnatomy kinds={guide.kinds} total={guide.count} typeOf={typeOf} />}
           </div>
           <GuideTabs key={`tabs-${guide.id}`} guide={guide} typeOf={typeOf} />
+          {seen && <ApiStudio key={`studio-${guide.id}`} id={guide.id} name={guide.name} kinds={data.types} count={guide.count} />}
           {member
             ? <>
               <p className={styles.guideLabel}><Sparkles size={14} aria-hidden="true" />All {count(guide.count)} {guide.name} APIs are open to you</p>

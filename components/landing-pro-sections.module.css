@@ -203,6 +203,8 @@
 .vaultLine { margin: 0; max-width: 46ch; font-size: 15px; line-height: 1.55; color: #cfccc0; text-align: left; }
 .vaultCta { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 22px; border-radius: 10px; background: #c96442; color: #fff; font-size: 15.5px; text-decoration: none; box-shadow: 0 10px 26px -12px rgba(201, 100, 66, .9); transition: background-color .15s, transform .15s; }
 .vaultCta:hover { background: #b5532f; color: #fff; transform: translateY(-1px); }
+/* The landing sheet sets `.page a { color: inherit }`, which outranks a single class: the doubled class keeps the text white. */
+.vaultCta.vaultCta, .vaultCta.vaultCta:hover, .vaultCta.vaultCta:visited { color: #fff; }
 .vaultStage { position: relative; display: grid; align-items: center; min-width: 0; padding: 12px 14px; }
 .vaultBack { position: absolute; inset: 16px 22px; border-radius: 12px; background: #f5f4ed; opacity: .16; transform: rotate(-3.5deg); }
 .vaultBack + .vaultBack { opacity: .28; transform: rotate(2.5deg); }

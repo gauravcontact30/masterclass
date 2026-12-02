@@ -28,12 +28,13 @@ export function QuizHistory({ tr, say = text => text, history, onPage, onOpen, o
         ? <span className={styles.confirmClear}>{tr("Delete every saved test?", "सभी सहेजे टेस्ट हटाएँ?")}<button type="button" className={styles.danger} onClick={() => { setConfirmClear(false); onClear(); }}>{tr("Delete all", "सब हटाएँ")}</button><button type="button" className={styles.ghost} onClick={() => setConfirmClear(false)}>{tr("Cancel", "रद्द करें")}</button></span>
         : <button type="button" className={styles.ghost} onClick={() => setConfirmClear(true)}><Trash2 size={14} aria-hidden="true" />{tr("Clear history", "इतिहास साफ़ करें")}</button>)}
     </header>
+    {attempts.length > 1 && <Trend tr={tr} attempts={attempts} />}
     {!attempts.length ? <p className={styles.muted}>{tr("No test yet. Your results appear here after you submit a test.", "अभी कोई टेस्ट नहीं। टेस्ट जमा करने के बाद आपके परिणाम यहाँ दिखेंगे।")}</p> : <>
       <div className={styles.historyWrap}><table className={styles.historyTable}>
         <thead><tr><th scope="col">{tr("Date", "तारीख")}</th><th scope="col">{tr("Test", "टेस्ट")}</th><th scope="col">{tr("Score", "स्कोर")}</th><th scope="col">{tr("Right / wrong / skipped", "सही / गलत / छोड़े")}</th><th scope="col">{tr("Time", "समय")}</th><th scope="col"><span className={styles.srOnly}>{tr("Actions", "कार्य")}</span></th></tr></thead>
         <tbody>{attempts.map(a => <tr key={a.id} data-current={a.id === current || undefined}>
           <td>{date(a.submittedAt)}</td>
-          <th scope="row"><b>{say(a.sourceName)}</b><small>{tr(`${a.count} questions`, `${a.count} प्रश्न`)}{a.timedOut && <> · <Clock size={11} aria-hidden="true" />{tr("time up", "समय पूरा")}</>}</small></th>
+          <th scope="row"><b>{say(a.sourceName)}</b><small>{a.settings.mode === "mock" && <span className={styles.mockBadge}>{tr("Mock", "मॉक")}</span>}{tr(`${a.count} questions`, `${a.count} प्रश्न`)}{a.timedOut && <> · <Clock size={11} aria-hidden="true" />{tr("time up", "समय पूरा")}</>}</small></th>
           <td><span className={styles.historyScore} data-level={a.percent >= 75 ? "good" : a.percent >= 50 ? "fair" : "low"}>{a.percent}%</span><small>{a.score}/{a.max}</small></td>
           <td className={styles.rws}><span data-tone="good">{a.correct}</span> / <span data-tone="bad">{a.wrong}</span> / <span>{a.skipped}</span></td>
           <td>{clock(a.seconds)}</td>
@@ -52,4 +53,22 @@ export function QuizHistory({ tr, say = text => text, history, onPage, onOpen, o
       </nav>}
     </>}
   </section>;
+}
+
+/** The scores on this page of history, oldest to newest, as a line: is the learner improving? */
+function Trend({ tr, attempts }: { tr: Tr; attempts: HistoryPage["attempts"] }) {
+  const rows = [...attempts].reverse();
+  const w = 320, h = 72, pad = 6;
+  const x = (i: number) => pad + (i * (w - pad * 2)) / Math.max(1, rows.length - 1);
+  const y = (p: number) => h - pad - (p / 100) * (h - pad * 2);
+  const points = rows.map((a, i) => `${x(i)},${y(a.percent)}`).join(" ");
+  const change = rows.at(-1)!.percent - rows[0].percent;
+  return <figure className={styles.trend}>
+    <svg viewBox={`0 0 ${w} ${h}`} role="img" aria-label={tr(`Scores of these ${rows.length} tests, oldest to newest: ${rows.map(a => `${a.percent}%`).join(", ")}`, `इन ${rows.length} टेस्ट के स्कोर, पुराने से नए: ${rows.map(a => `${a.percent}%`).join(", ")}`)}>
+      {[25, 50, 75].map(p => <line key={p} x1={pad} x2={w - pad} y1={y(p)} y2={y(p)} className={styles.trendGrid} />)}
+      <polyline points={points} className={styles.trendLine} />
+      {rows.map((a, i) => <circle key={a.id} cx={x(i)} cy={y(a.percent)} r={3.5} className={styles.trendDot}><title>{`${a.sourceName}: ${a.percent}%`}</title></circle>)}
+    </svg>
+    <figcaption>{change > 0 ? tr(`Up ${change} points across these tests`, `इन टेस्ट में ${change} अंक की बढ़त`) : change < 0 ? tr(`Down ${-change} points across these tests`, `इन टेस्ट में ${-change} अंक की गिरावट`) : tr("Steady across these tests", "इन टेस्ट में स्थिर")}</figcaption>
+  </figure>;
 }

@@ -1,8 +1,11 @@
 import catalog from "./api-docs-catalog.json";
+import { AWS_CATEGORIES, AWS_PACKAGES } from "./api-docs-aws";
+import { LANGSERVE_PACKAGE } from "./api-docs-agentic";
 
 export type ApiEntry = { name: string; kind: string; status: string };
 export type ApiPackage = { id: string; name: string; icon: string; description: string; docs: string; accent: string; topics: string[]; entries: ApiEntry[] };
-export const API_PACKAGES: ApiPackage[] = catalog.packages;
+/** The imported catalog, then the AWS technologies (lib/api-docs-aws.ts), which the import script does not own. */
+export const API_PACKAGES: ApiPackage[] = [...catalog.packages, LANGSERVE_PACKAGE, ...AWS_PACKAGES.map(({ category: _category, ...pkg }) => pkg)];
 export const API_TYPES = catalog.types;
 export const API_STATUSES = [{ id: "s", label: "Stable" }, { id: "p", label: "Developer Preview" }, { id: "x", label: "Experimental" }, { id: "d", label: "Deprecated" }];
 
@@ -39,7 +42,7 @@ export function javascriptGroup(name: string) {
  * until it is placed here.
  */
 export const API_CATEGORIES: { id: string; label: string; packages: string[] }[] = [
-  { id: "agentic", label: "Agentic AI frameworks", packages: ["deepagents", "langchain", "langgraph", "integrations", "langsmith", "langflow"] },
+  { id: "agentic", label: "Agentic AI frameworks", packages: ["deepagents", "langchain", "langgraph", "integrations", "langsmith", "langserve", "langflow"] },
   { id: "ai", label: "AI, ML & data science", packages: ["ai", "aitools", "agents", "numpy", "pandas", "polars", "scipy", "sklearn", "tensorflow", "pytorch", "keras", "seaborn", "plotly"] },
   { id: "languages", label: "Languages & runtimes", packages: ["javascript", "python", "typescript", "go", "rust", "node", "jspuzzles"] },
   { id: "frontend", label: "Frontend & state", packages: ["react", "nextjs", "vue", "angular", "flutter", "tanstack", "redux", "zustand", "t3"] },
@@ -47,7 +50,8 @@ export const API_CATEGORIES: { id: string; label: string; packages: string[] }[]
   { id: "auth", label: "Auth & security", packages: ["authjs", "clerk", "kinde", "betterauth", "arcjet"] },
   { id: "data", label: "Databases & storage", packages: ["postgresql", "redis", "supabase", "prisma", "drizzle", "neon", "upstash"] },
   { id: "testing", label: "Testing", packages: ["jest", "vitest", "rtl", "playwright", "cypress"] },
-  { id: "platform", label: "Tools, cloud & architecture", packages: ["git", "docker", "linux", "kubernetes", "aws", "devops", "n8n", "inngest", "systemdesign"] },
+  { id: "platform", label: "Tools, cloud & architecture", packages: ["git", "docker", "linux", "kubernetes", "devops", "n8n", "inngest", "systemdesign"] },
+  ...AWS_CATEGORIES,
 ];
 
 const PACKAGE_CATEGORY = new Map(API_CATEGORIES.flatMap(category => category.packages.map(id => [id, category.id] as const)));

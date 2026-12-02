@@ -14,13 +14,13 @@ const LANGCHAIN_DOCS = "https://docs.langchain.com";
 const LANGFLOW_DOCS = "https://docs.langflow.org";
 const lines = (...rows: string[]) => rows.join("\n");
 
-export const AGENTIC_PACKAGE_IDS = ["deepagents", "langchain", "langgraph", "integrations", "langsmith", "langflow"] as const;
+export const AGENTIC_PACKAGE_IDS = ["deepagents", "langchain", "langgraph", "integrations", "langsmith", "langserve", "langflow"] as const;
 type Pkg = (typeof AGENTIC_PACKAGE_IDS)[number];
 type Draft = Omit<ApiDetail, "source" | "language" | "related"> & { page: string; language?: ApiDetail["language"]; related?: string[] };
 
-export const AGENTIC_ADDITIONS: Record<Pkg, { name: string; kind: string; status: string }[]> = { deepagents: [], langchain: [], langgraph: [], integrations: [], langsmith: [], langflow: [] };
+export const AGENTIC_ADDITIONS: Record<Pkg, { name: string; kind: string; status: string }[]> = { deepagents: [], langchain: [], langgraph: [], integrations: [], langsmith: [], langserve: [], langflow: [] };
 const DETAILS: Record<string, ApiDetail> = {};
-const SECTION_ORDER: Record<Pkg, string[]> = { deepagents: [], langchain: [], langgraph: [], integrations: [], langsmith: [], langflow: [] };
+const SECTION_ORDER: Record<Pkg, string[]> = { deepagents: [], langchain: [], langgraph: [], integrations: [], langsmith: [], langserve: [], langflow: [] };
 const SECTION_OF = new Map<string, string>();
 
 function sections(pkg: Pkg, names: string[]) { SECTION_ORDER[pkg] = names; }
@@ -2365,6 +2365,333 @@ add("langflow", "Concepts", "Voice mode", "M", "d", {
   code: lines("Chat Input ──▶ Language Model ──▶ Chat Output   (Playground ▸ Microphone)"),
   related: ["Playground", "Session ID"],
 });
+
+/* ═════════════════════════════ LangServe ═════════════════════════════ */
+/*
+ * LangServe (user request 2026-12-02), from the LangServe repository and README (github.com/langchain-ai/langserve,
+ * langserve 0.3.x with langchain-core 0.3 and Pydantic 2). LangServe is in maintenance mode: its README recommends
+ * LangGraph Platform (now LangSmith Deployment) for new projects, which the pages say where it matters.
+ */
+const LANGSERVE = "https://github.com/langchain-ai/langserve";
+sections("langserve", ["Server", "Endpoints", "Client", "Configuration", "Tooling & migration"]);
+
+add("langserve", "Server", "add_routes", "F", "s", {
+  page: LANGSERVE, packageName: "langserve",
+  description: "Mounts a LangChain Runnable on a FastAPI app or router as a REST API: invoke, batch, streaming endpoints, JSON schemas and a playground, all generated from the runnable.",
+  signature: lines(
+    "add_routes(",
+    "    app: FastAPI | APIRouter,",
+    "    runnable: Runnable,",
+    "    path: str = \"\",",
+    "    *,",
+    "    input_type: type | Literal[\"auto\"] = \"auto\",",
+    "    output_type: type | Literal[\"auto\"] = \"auto\",",
+    "    config_keys: Sequence[str] = (\"configurable\",),",
+    "    include_callback_events: bool = False,",
+    "    per_req_config_modifier: Callable[[dict, Request], dict] | None = None,",
+    "    enable_feedback_endpoint: bool = False,",
+    "    enable_public_trace_link_endpoint: bool = False,",
+    "    disabled_endpoints: Sequence[EndpointName] | None = None,",
+    "    enabled_endpoints: Sequence[EndpointName] | None = None,",
+    "    dependencies: Sequence[Depends] | None = None,",
+    "    playground_type: Literal[\"default\", \"chat\"] = \"default\",",
+    ") -> None"),
+  parameters: [
+    { name: "app", type: "FastAPI | APIRouter", description: "Where the routes are added." },
+    { name: "runnable", type: "Runnable", description: "Any LCEL runnable: a chain, a chat model, a retriever, a compiled graph." },
+    { name: "path", type: "str", description: "URL prefix, e.g. \"/joke\" gives /joke/invoke, /joke/stream, ..." },
+    { name: "input_type / output_type", type: "type | \"auto\"", description: "Override the inferred schemas (shown in /input_schema, /docs and the playground)." },
+    { name: "config_keys", type: "Sequence[str]", description: "Config keys a client may set; keep it to configurable unless you trust callers." },
+    { name: "per_req_config_modifier", type: "Callable[[dict, Request], dict]", description: "Changes the config per request, e.g. from headers (user ID, API key)." },
+    { name: "enabled_endpoints / disabled_endpoints", type: "Sequence[str]", description: "Allow or block endpoints: invoke, batch, stream, stream_log, stream_events, playground, input_schema, ..." },
+    { name: "dependencies", type: "Sequence[Depends]", description: "FastAPI dependencies run for every route (authentication)." },
+    { name: "playground_type", type: "\"default\" | \"chat\"", description: "chat shows a chat UI for message-based runnables." },
+  ],
+  returns: "None. The routes are registered on app; open /docs for the generated OpenAPI documentation.",
+  notes: ["Install with pip install \"langserve[all]\" (server and client extras).", "Never expose a runnable that runs arbitrary code or tools without authentication (dependencies or a gateway)."],
+  useCases: ["Serving a chain behind a REST API", "Sharing a prototype with a playground", "Calling Python chains from JavaScript"],
+  code: lines(
+    "from fastapi import FastAPI",
+    "from langchain.chat_models import init_chat_model",
+    "from langchain_core.prompts import ChatPromptTemplate",
+    "from langserve import add_routes",
+    "",
+    "app = FastAPI(title=\"Joke API\", version=\"1.0\")",
+    "prompt = ChatPromptTemplate.from_template(\"Tell me a short joke about {topic}\")",
+    "chain = prompt | init_chat_model(\"anthropic:claude-haiku-5-5\")",
+    "",
+    "add_routes(app, chain, path=\"/joke\", playground_type=\"default\")",
+    "",
+    "if __name__ == \"__main__\":",
+    "    import uvicorn",
+    "    uvicorn.run(app, host=\"0.0.0.0\", port=8000)  # open http://localhost:8000/joke/playground/"),
+  related: ["APIHandler", "RemoteRunnable", "POST /invoke"],
+});
+
+add("langserve", "Server", "APIHandler", "C", "s", {
+  page: LANGSERVE, packageName: "langserve",
+  description: "The engine behind add_routes, for when you write the FastAPI routes yourself: custom paths, extra validation or authentication logic before calling the runnable.",
+  signature: lines("APIHandler(runnable: Runnable, *, path: str = \"\", config_keys=(\"configurable\",), per_req_config_modifier=None, ...)", "await handler.invoke(request: Request) -> Response", "await handler.batch(request) | handler.stream(request) | handler.stream_log(request) | handler.astream_events(request)"),
+  parameters: [
+    { name: "runnable", type: "Runnable", description: "What the handler serves." },
+    { name: "path", type: "str", description: "The prefix your routes use (needed for schema and playground links)." },
+    { name: "request", type: "fastapi.Request", description: "Passed to each handler method from your route." },
+  ],
+  returns: "A handler whose async methods turn a request into the endpoint's response.",
+  notes: ["Use add_routes unless you need control over individual routes."],
+  useCases: ["Per-route authorization", "Custom endpoint names"],
+  code: lines(
+    "from fastapi import Depends, FastAPI, Request, Response",
+    "from langserve import APIHandler",
+    "from app.chain import chain",
+    "from app.auth import require_user",
+    "",
+    "app = FastAPI()",
+    "handler = APIHandler(chain, path=\"/v2\")",
+    "",
+    "@app.post(\"/v2/invoke\")",
+    "async def invoke(request: Request, user=Depends(require_user)) -> Response:",
+    "    return await handler.invoke(request)"),
+  related: ["add_routes"],
+});
+
+add("langserve", "Endpoints", "POST /invoke", "SVC", "s", {
+  page: LANGSERVE, packageName: "langserve (HTTP)", language: "bash",
+  description: "Runs the runnable once on one input and returns its output: the REST form of runnable.invoke().",
+  signature: lines("POST {path}/invoke", "Body: { \"input\": <input>, \"config\"?: { \"configurable\": {...}, \"tags\": [...] }, \"kwargs\"?: {} }", "200: { \"output\": <output>, \"metadata\": { \"run_id\": str, \"feedback_tokens\": [] } }"),
+  parameters: [
+    { name: "input", type: "JSON", description: "Matches GET {path}/input_schema." },
+    { name: "config", type: "object", description: "Only the allowed config_keys are applied." },
+  ],
+  returns: "JSON with output (matching /output_schema) and metadata including the run ID.",
+  notes: ["422 when the input does not match the schema."],
+  useCases: ["Any synchronous call from another service"],
+  code: lines("curl -s http://localhost:8000/joke/invoke \\", "  -H 'Content-Type: application/json' \\", "  -d '{\"input\": {\"topic\": \"databases\"}}' | jq .output"),
+  related: ["POST /batch", "POST /stream"],
+});
+add("langserve", "Endpoints", "POST /batch", "SVC", "s", {
+  page: LANGSERVE, packageName: "langserve (HTTP)", language: "bash",
+  description: "Runs the runnable on several inputs in parallel in one request: the REST form of runnable.batch().",
+  signature: lines("POST {path}/batch", "Body: { \"inputs\": [<input>, ...], \"config\"?: object | object[] }", "200: { \"output\": [<output>, ...], \"metadata\": { \"run_ids\": [...] } }"),
+  parameters: [{ name: "inputs", type: "JSON[]", description: "The inputs." }, { name: "config", type: "object | object[]", description: "One config for all, or one per input." }],
+  returns: "Outputs in the same order as the inputs.",
+  notes: ["Batch size is bounded by your model's rate limits: keep batches small."],
+  useCases: ["Classifying or summarising many items at once"],
+  code: lines("curl -s http://localhost:8000/joke/batch -H 'Content-Type: application/json' \\", "  -d '{\"inputs\": [{\"topic\": \"cats\"}, {\"topic\": \"compilers\"}]}' | jq .output"),
+  related: ["POST /invoke"],
+});
+add("langserve", "Endpoints", "POST /stream", "SVC", "s", {
+  page: LANGSERVE, packageName: "langserve (HTTP)", language: "bash",
+  description: "Streams the runnable's output chunks as server-sent events while it runs: the REST form of runnable.stream().",
+  signature: lines("POST {path}/stream  (text/event-stream)", "Body: { \"input\": <input>, \"config\"?: object }", "Events: metadata (run_id) → data (one chunk each) → end;  error on failure"),
+  parameters: [{ name: "input", type: "JSON", description: "As for /invoke." }],
+  returns: "An SSE stream of output chunks.",
+  notes: ["Use RemoteRunnable.stream() (Python or JavaScript) instead of parsing SSE by hand."],
+  useCases: ["Typing-effect chat UIs"],
+  code: lines("curl -N http://localhost:8000/joke/stream -H 'Content-Type: application/json' \\", "  -d '{\"input\": {\"topic\": \"git\"}}'"),
+  related: ["POST /stream_events", "RemoteRunnable"],
+});
+add("langserve", "Endpoints", "POST /stream_log", "SVC", "s", {
+  page: LANGSERVE, packageName: "langserve (HTTP)", language: "bash",
+  description: "Streams every intermediate step of the run (retrievers, prompts, model calls) as JSON Patch operations on a run log.",
+  signature: lines("POST {path}/stream_log  (text/event-stream)", "Body: { \"input\": <input>, \"config\"?, \"include_names\"?, \"include_types\"?, \"include_tags\"?, \"exclude_*\"? }"),
+  parameters: [{ name: "include_names / include_types / include_tags", type: "string[]", description: "Limit which inner runs are streamed." }],
+  returns: "SSE events whose data are RunLogPatch operations.",
+  notes: ["Prefer /stream_events for new clients: events are easier to consume."],
+  useCases: ["Showing retrieved documents while the answer streams"],
+  code: lines("curl -N http://localhost:8000/rag/stream_log -H 'Content-Type: application/json' \\", "  -d '{\"input\": \"What is our refund policy?\", \"include_types\": [\"retriever\"]}'"),
+  related: ["POST /stream_events"],
+});
+add("langserve", "Endpoints", "POST /stream_events", "SVC", "s", {
+  page: LANGSERVE, packageName: "langserve (HTTP)", language: "bash",
+  description: "Streams typed events from every step of the run (on_chat_model_stream, on_retriever_end, on_tool_start, ...): the REST form of astream_events().",
+  signature: lines("POST {path}/stream_events  (text/event-stream)", "Body: { \"input\": <input>, \"config\"?, \"include_names\"?, \"include_types\"?, \"include_tags\"?, \"exclude_*\"? }"),
+  parameters: [{ name: "include_types", type: "string[]", description: "e.g. [\"chat_model\"] for token events only." }],
+  returns: "SSE events with event, name, run_id and data.",
+  notes: ["Filter on the server with include_* to keep the stream small."],
+  useCases: ["Token streaming plus tool-call progress in one stream"],
+  code: lines("curl -N http://localhost:8000/agent/stream_events -H 'Content-Type: application/json' \\", "  -d '{\"input\": {\"messages\": [[\"human\", \"hi\"]]}, \"include_types\": [\"chat_model\"]}'"),
+  related: ["POST /stream", "RemoteRunnable"],
+});
+add("langserve", "Endpoints", "GET /input_schema", "SVC", "s", {
+  page: LANGSERVE, packageName: "langserve (HTTP)", language: "bash",
+  description: "Returns the JSON Schema of the runnable's input, inferred from it or from input_type.",
+  signature: lines("GET {path}/input_schema", "GET {path}/output_schema", "GET {path}/config_schema"),
+  parameters: [],
+  returns: "JSON Schema documents for input, output and configurable fields.",
+  notes: ["The same schemas drive /docs (OpenAPI) and the playground forms."],
+  useCases: ["Generating client types", "Validating requests in a gateway"],
+  code: lines("curl -s http://localhost:8000/joke/input_schema | jq", "curl -s http://localhost:8000/joke/output_schema | jq"),
+  related: ["input_type and output_type"],
+});
+add("langserve", "Endpoints", "GET /playground", "SVC", "s", {
+  page: LANGSERVE, packageName: "langserve (HTTP)", language: "bash",
+  description: "A web page to try the runnable: a form from its input schema (or a chat UI), streamed output and intermediate steps.",
+  signature: "GET {path}/playground/",
+  parameters: [],
+  returns: "An HTML playground.",
+  notes: ["Disable it in production with disabled_endpoints=[\"playground\"] if the API is public."],
+  useCases: ["Demos and manual testing"],
+  code: lines("# Start the server, then open:", "open http://localhost:8000/joke/playground/"),
+  related: ["playground_type"],
+});
+
+add("langserve", "Client", "RemoteRunnable", "C", "s", {
+  page: LANGSERVE, packageName: "langserve",
+  description: "A Runnable that calls a LangServe server, so a deployed chain behaves like a local one: invoke, batch, stream, astream_events, and composition with other runnables.",
+  signature: "RemoteRunnable(url: str, *, timeout: float | None = None, auth=None, headers: dict | None = None, cookies: dict | None = None, cert=None, verify: bool = True, use_server_callback_events: bool = True)",
+  parameters: [
+    { name: "url", type: "str", description: "The route's base URL, e.g. http://localhost:8000/joke/." },
+    { name: "timeout", type: "float | None", description: "Seconds per request." },
+    { name: "headers / auth / cookies", type: "dict | httpx auth", description: "Credentials for protected servers." },
+    { name: "verify / cert", type: "bool | path", description: "TLS verification and client certificates." },
+  ],
+  returns: "A Runnable with invoke/ainvoke, batch/abatch, stream/astream, astream_log and astream_events.",
+  notes: ["Errors from the server are raised as httpx exceptions with the response attached."],
+  useCases: ["Calling a deployed chain from another Python service", "Composing remote and local runnables"],
+  code: lines(
+    "from langserve import RemoteRunnable",
+    "",
+    "joke = RemoteRunnable(\"http://localhost:8000/joke/\", headers={\"x-api-key\": \"dev-key\"})",
+    "print(joke.invoke({\"topic\": \"Kubernetes\"}).content)",
+    "",
+    "for chunk in joke.stream({\"topic\": \"Python\"}):",
+    "    print(chunk.content, end=\"\", flush=True)"),
+  related: ["RemoteRunnable (JavaScript)", "add_routes"],
+});
+add("langserve", "Client", "RemoteRunnable (JavaScript)", "C", "s", {
+  page: LANGSERVE, packageName: "@langchain/core/runnables/remote", language: "typescript",
+  description: "The JavaScript client for a LangServe route: call Python chains from Node.js or the browser with invoke, batch and stream.",
+  signature: "new RemoteRunnable({ url: string; options?: { timeout?: number; headers?: Record<string, string> } })",
+  parameters: [
+    { name: "url", type: "string", description: "The route's base URL." },
+    { name: "options.timeout", type: "number", description: "Milliseconds per request." },
+    { name: "options.headers", type: "Record<string, string>", description: "Headers such as an API key." },
+  ],
+  returns: "A Runnable with invoke, batch, stream and streamEvents.",
+  notes: ["Do not put secret keys in browser code: call through your own backend."],
+  useCases: ["Next.js or Node.js apps using a Python chain"],
+  code: lines(
+    'import { RemoteRunnable } from "@langchain/core/runnables/remote";',
+    "",
+    'const joke = new RemoteRunnable({ url: "http://localhost:8000/joke/", options: { timeout: 10000 } });',
+    'const stream = await joke.stream({ topic: "TypeScript" });',
+    "for await (const chunk of stream) process.stdout.write(String((chunk as { content?: string }).content ?? \"\"));"),
+  related: ["RemoteRunnable", "POST /stream"],
+});
+
+add("langserve", "Configuration", "per_req_config_modifier", "OPT", "s", {
+  page: LANGSERVE, packageName: "langserve",
+  description: "A function add_routes calls for every request to change the runnable's config from the request: the user ID from a verified header, a per-tenant model, a session ID.",
+  signature: "per_req_config_modifier: Callable[[dict, Request], dict] | Callable[[dict, Request], Awaitable[dict]]",
+  parameters: [{ name: "config", type: "dict", description: "The config built from the client request." }, { name: "request", type: "fastapi.Request", description: "The incoming HTTP request." }],
+  returns: "The config to run with.",
+  notes: ["Derive identity from verified credentials, never from a client-supplied configurable field."],
+  useCases: ["Per-user chat history", "Multi-tenant model selection"],
+  code: lines(
+    "from fastapi import HTTPException, Request",
+    "from langserve import add_routes",
+    "",
+    "async def with_user(config: dict, request: Request) -> dict:",
+    "    user_id = request.headers.get(\"x-user-id\")  # set by your auth gateway",
+    "    if not user_id:",
+    "        raise HTTPException(401, \"missing user\")",
+    "    config.setdefault(\"configurable\", {})[\"user_id\"] = user_id",
+    "    return config",
+    "",
+    "add_routes(app, chat_chain, path=\"/chat\", per_req_config_modifier=with_user)"),
+  related: ["config_keys", "add_routes"],
+});
+add("langserve", "Configuration", "config_keys", "OPT", "s", {
+  page: LANGSERVE, packageName: "langserve",
+  description: "Which parts of the RunnableConfig a client may send. The default allows only configurable, so callers cannot set callbacks or other internals.",
+  signature: "config_keys: Sequence[str] = (\"configurable\",)",
+  parameters: [{ name: "config_keys", type: "Sequence[str]", description: "Allowed keys, e.g. (\"configurable\", \"tags\")." }],
+  returns: "Disallowed keys in client config are ignored.",
+  notes: ["Combine with configurable_fields / configurable_alternatives on the runnable to expose safe choices."],
+  useCases: ["Letting clients pick a temperature or prompt variant"],
+  code: lines(
+    "from langchain_core.runnables import ConfigurableField",
+    "",
+    "model = init_chat_model(\"anthropic:claude-haiku-5-5\").configurable_fields(",
+    "    temperature=ConfigurableField(id=\"temperature\", name=\"Temperature\")",
+    ")",
+    "add_routes(app, prompt | model, path=\"/joke\", config_keys=(\"configurable\", \"tags\"))",
+    "# client: {\"input\": {...}, \"config\": {\"configurable\": {\"temperature\": 0.2}}}"),
+  related: ["per_req_config_modifier"],
+});
+add("langserve", "Configuration", "input_type and output_type", "OPT", "s", {
+  page: LANGSERVE, packageName: "langserve",
+  description: "Explicit Pydantic types for a route's input and output, when the schema inferred from the runnable is too loose (e.g. a lambda or a dict).",
+  signature: "add_routes(app, runnable.with_types(input_type=Model), ...)  # or add_routes(..., input_type=Model, output_type=Model)",
+  parameters: [{ name: "input_type / output_type", type: "type[BaseModel] | type", description: "The types exposed in schemas, /docs and the playground." }],
+  returns: "Validated requests and accurate generated docs.",
+  notes: ["runnable.with_types(...) keeps the types with the runnable itself."],
+  useCases: ["Clear API contracts", "Better playground forms"],
+  code: lines(
+    "from pydantic import BaseModel, Field",
+    "",
+    "class Question(BaseModel):",
+    "    question: str = Field(description=\"What to ask\")",
+    "    top_k: int = 4",
+    "",
+    "add_routes(app, rag_chain.with_types(input_type=Question), path=\"/rag\")"),
+  related: ["GET /input_schema"],
+});
+add("langserve", "Configuration", "playground_type", "OPT", "s", {
+  page: LANGSERVE, packageName: "langserve",
+  description: "Chooses the playground UI: default (a form from the input schema) or chat (a chat window for runnables that take and return messages).",
+  signature: "playground_type: Literal[\"default\", \"chat\"] = \"default\"",
+  parameters: [{ name: "playground_type", type: "\"default\" | \"chat\"", description: "chat needs an input with a list of messages and a message (or string) output." }],
+  returns: "The playground at {path}/playground/ in that style.",
+  notes: ["For chat, the input model's messages field should be typed as a list of messages."],
+  useCases: ["Demoing a conversational chain"],
+  code: lines("add_routes(app, chat_chain.with_types(input_type=ChatInput), path=\"/chat\", playground_type=\"chat\")"),
+  related: ["GET /playground"],
+});
+add("langserve", "Configuration", "enabled_endpoints", "OPT", "s", {
+  page: LANGSERVE, packageName: "langserve",
+  description: "An allow list of the routes to create (or use disabled_endpoints as a block list), to reduce what a public API exposes.",
+  signature: "enabled_endpoints: Sequence[EndpointName] | None = None\ndisabled_endpoints: Sequence[EndpointName] | None = None",
+  parameters: [{ name: "EndpointName", type: "string", description: "invoke, batch, stream, stream_log, stream_events, playground, input_schema, output_schema, config_schema, config_hashes, feedback, token_feedback, public_trace_link." }],
+  returns: "Only the chosen endpoints are registered.",
+  notes: ["Set one of the two, not both."],
+  useCases: ["Production APIs without the playground or stream_log"],
+  code: lines("add_routes(app, chain, path=\"/joke\", enabled_endpoints=[\"invoke\", \"stream\", \"input_schema\", \"output_schema\"])"),
+  related: ["add_routes"],
+});
+
+add("langserve", "Tooling & migration", "langchain app new", "CLI", "s", {
+  page: LANGSERVE, packageName: "langchain-cli", language: "bash",
+  description: "Creates a LangServe project scaffold (FastAPI app, packages folder, Dockerfile) with the LangChain CLI; langchain serve runs it.",
+  signature: "langchain app new <name> [--package <template>]\nlangchain serve [--port 8000]",
+  parameters: [{ name: "<name>", type: "string", description: "Project folder." }, { name: "--port", type: "int", description: "Port for langchain serve." }],
+  returns: "A runnable project with app/server.py using add_routes.",
+  notes: ["Install with pip install -U langchain-cli."],
+  useCases: ["Starting a LangServe service quickly"],
+  code: lines("pip install -U langchain-cli", "langchain app new joke-api", "cd joke-api && langchain serve --port 8000"),
+  related: ["add_routes"],
+});
+add("langserve", "Tooling & migration", "Migrating to LangSmith Deployment", "M", "s", {
+  page: "langsmith/deploy-overview", packageName: "langserve → langgraph",
+  description: "LangServe is in maintenance mode: bug fixes, no new features. For new agents LangChain recommends LangGraph served by LangSmith Deployment (formerly LangGraph Platform), which adds threads, persistence, background runs and human-in-the-loop.",
+  signature: "langgraph.json { \"graphs\": { \"agent\": \"./agent.py:graph\" } }  →  langgraph dev | LangSmith Deployment",
+  parameters: [{ name: "graphs", type: "map", description: "Graph IDs to the compiled graphs the server exposes." }],
+  returns: "An Agent Server with REST and streaming APIs for runs, threads and assistants.",
+  notes: ["Existing LangServe services keep working; migrate when you need state, long runs or human review.", "Clients use the LangGraph SDK (langgraph_sdk) instead of RemoteRunnable."],
+  useCases: ["Planning a move from LangServe to LangGraph"],
+  language: "json",
+  code: lines("{", "  \"dependencies\": [\".\"],", "  \"graphs\": { \"agent\": \"./agent.py:graph\" },", "  \"env\": \".env\"", "}"),
+  related: ["add_routes", "RemoteRunnable"],
+});
+
+/** LangServe as a catalog technology (the imported catalog does not have it), built from its authored entries. */
+export const LANGSERVE_PACKAGE = {
+  id: "langserve", name: "LangServe", icon: "🛰️", accent: "#1C3C3C", docs: LANGSERVE,
+  description: "serving LangChain runnables as REST APIs with FastAPI",
+  topics: ["Serving chains", "REST endpoints", "Streaming", "Remote clients", "Configuration", "Migration"],
+  entries: AGENTIC_ADDITIONS.langserve,
+};
 
 export const AGENTIC_DETAILS = DETAILS;
 

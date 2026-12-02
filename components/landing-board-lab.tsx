@@ -1,4 +1,5 @@
 "use client";
+import { ResultReport } from "./result-report";
 import { createContext, useContext, useEffect, useId, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import Link from "@/components/site-link";
 import Image from "@/components/responsive-image";
@@ -612,9 +613,12 @@ function QuizSheet({ quiz, tr, onNext }: { quiz: Extract<LabContent, { kind: "qu
       <p><CircleHelp size={15} aria-hidden="true" />{tr(`Quiz ${quiz.set + 1} of ${quiz.sets}: ${quiz.mcqs.length} objective and ${quiz.written.length} subjective questions`, `क्विज़ ${quiz.set + 1} / ${quiz.sets}: ${quiz.mcqs.length} वस्तुनिष्ठ और ${quiz.written.length} विषयनिष्ठ प्रश्न`)}</p>
       {done && <b className={styles.score} role="status">{tr(`You scored ${score} / ${quiz.mcqs.length}`, `आपके अंक ${score} / ${quiz.mcqs.length}`)}</b>}
     </header>
+    {done && <ResultReport tr={tr} title={tr(`Quiz ${quiz.set + 1} of ${quiz.sets}`, `क्विज़ ${quiz.set + 1} / ${quiz.sets}`)} subtitle={tr("Part A · Objective", "भाग अ · वस्तुनिष्ठ")}
+      rows={quiz.mcqs.map(q => ({ status: picked[q.id] === undefined ? "skipped" : picked[q.id] === q.correct ? "correct" : "wrong", subject: q.ch }))}
+      onJump={i => document.getElementById(`lab-q-${quiz.mcqs[i].id}`)?.scrollIntoView({ behavior: "smooth", block: "center" })} />}
     <h5 className={styles.quizPart}>{tr("Part A · Objective", "भाग अ · वस्तुनिष्ठ")}</h5>
     <ol className={styles.questions}>{quiz.mcqs.map((q, n) => { const mine = picked[q.id];
-      return <li key={q.id} className={styles.question}>
+      return <li key={q.id} id={`lab-q-${q.id}`} className={styles.question}>
         <p className={styles.qMeta}><span className={styles.qNo}>{n + 1}</span><span>{q.ch}</span>
           {done && (mine === q.correct ? <span className={styles.right}><CheckCircle2 size={12} aria-hidden="true" />{tr("Correct", "सही")}</span> : <span className={styles.wrong}><XCircle size={12} aria-hidden="true" />{mine === undefined ? tr("Not answered", "उत्तर नहीं दिया") : tr("Wrong", "गलत")}</span>)}</p>
         {q.context && <details className={styles.context}><summary>{q.contextLabel ?? tr("Passage", "गद्यांश")}</summary><p>{q.context}</p></details>}

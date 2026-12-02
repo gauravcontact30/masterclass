@@ -1,6 +1,16 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { LandingApiDocs } from "@/components/landing-pro-sections";
 import { apiKindMix, landingProPreview } from "@/lib/landing-pro-preview";
+import { ApiStudio } from "@/components/api-studio";
+import { STUDIO_APIS } from "@/lib/api-studio";
+import { studioContent } from "@/lib/api-studio/content";
+import { freeExplorerNames, lockedEntry, studioFor } from "@/lib/server/api-studio-access";
+import type { ExplorerEntry } from "@/lib/api-studio/explorer";
+
+jest.mock("server-only", () => ({}));
+jest.mock("@/lib/server/subscription-access", () => ({ studyBuddyAccess: jest.fn() }));
+import { highlight } from "@/lib/api-studio/highlight";
+import { FIELD_GUIDES } from "@/lib/api-field-guides";
 
 // The landing API Docs sheet (components/landing-pro-sections.tsx): a header with install and source, the API anatomy
 // bar, and four tabs of free field-guide detail. Parameters and examples stay on the member pages.
@@ -19,7 +29,7 @@ test("a field-guide technology shows its anatomy and opens How it works, Watch o
   expect(screen.getByText("This week's pick")).toBeInTheDocument();
   const tabs = screen.getByRole("tablist", { name: `${guide.name} guide` });
   expect(within(tabs).getByRole("tab", { name: /Start here/ })).toHaveAttribute("aria-selected", "true");
-  expect(screen.getByText(guide.free[0].name, { selector: "code" })).toBeInTheDocument();
+  expect(within(screen.getByRole("tabpanel")).getByText(guide.free[0].name, { selector: "code" })).toBeInTheDocument();
 
   fireEvent.click(within(tabs).getByRole("tab", { name: /How it works/ }));
   expect(screen.getByRole("tabpanel")).toHaveTextContent(guide.mentalModel![0]);
@@ -41,4 +51,87 @@ test("choosing another technology replaces the sheet instead of stacking headers
     expect(container.querySelectorAll("[role=tablist]")).toHaveLength(1);
     expect(screen.getAllByRole("img", { name: /: \d+/ })).toHaveLength(1);
   }
+});
+
+/* ---------- API Studio (user request 2026-12-02): syntax, parameters, return type, and Simple/Hard/Complex code */
+test("every studio technology has a field guide, and its deep dives are complete", async () => {
+  const guides = new Set(FIELD_GUIDES.map(g => g.id));
+  for (const id of Object.keys(STUDIO_APIS)) expect(guides.has(id)).toBe(true);
+  for (const [id, names] of Object.entries(STUDIO_APIS)) {
+    const tech = await studioContent(id);
+    expect(tech?.apis.map(a => a.name)).toEqual(names);
+    for (const api of tech!.apis) {
+      expect(api.syntax.length).toBeGreaterThan(20);
+      expect(api.params.length).toBeGreaterThan(0);
+      expect(api.returns.type).toBeTruthy();
+      for (const level of ["simple", "hard", "complex"] as const) expect(api.examples[level].files.length).toBeGreaterThan(0);
+      expect(api.examples.complex.files.length).toBeGreaterThan(1);
+    }
+  }
+});
+
+test("the highlighter colours keywords, strings, comments and calls, line by line", () => {
+  const lines = highlight(["def go(x: int) -> str:", "    # note", '    return f"{x}"'].join("\n"), "py");
+  expect(lines).toHaveLength(3);
+  expect(lines[0].find(t => t.text === "def")?.kind).toBe("kw");
+  expect(lines[0].find(t => t.text === "go")?.kind).toBe("fn");
+  expect(lines[1].find(t => t.text.includes("# note"))?.kind).toBe("com");
+  expect(lines[2].find(t => t.text === 'f"{x}"')?.kind).toBe("str");
+  const tsx = highlight('<Button onClick={go}>"hi"</Button>', "tsx")[0];
+  expect(tsx.find(t => t.text === "<Button")?.kind).toBe("tag");
+  expect(tsx.find(t => t.text === "onClick")?.kind).toBe("attr");
+});
+
+/** Serves the studio routes as a member would get them, or as a visitor (first deep dive only). */
+async function serveStudio(member: boolean) {
+  const tech = (await studioContent("fastapi"))!;
+  const entries: ExplorerEntry[] = [
+    { name: "FastAPI", kind: "C", status: "s", origin: "official", summary: "Creates the app.", syntax: "app = FastAPI()", parameters: [], returns: "FastAPI", source: { title: "FastAPI docs", host: "fastapi.tiangolo.com" } },
+    { name: "Security", kind: "F", status: "s", origin: "official", summary: "Secret detail." },
+  ];
+  (globalThis as { fetch: unknown }).fetch = jest.fn((url: string) => Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(url.includes("/api-studio/")
+    ? { tech: studioFor(tech, member), member, reason: member ? null : "subscription_required" }
+    : { id: "fastapi", name: "FastAPI", member, reason: member ? null : "subscription_required", free: 1, entries: member ? entries : [entries[0], lockedEntry(entries[1])] }) }));
+}
+afterEach(() => { delete (globalThis as { fetch?: unknown }).fetch; });
+
+test("a visitor gets the first deep dive and a few APIs in full; the rest arrive as names only", async () => {
+  const tech = (await studioContent("fastapi"))!;
+  const open = studioFor(tech, false);
+  expect(open.apis[0]).toEqual(tech.apis[0]);
+  expect(open.apis[1]).toMatchObject({ name: "Depends", locked: true, syntax: "", params: [] });
+  expect(open.apis[1].examples.complex.files).toHaveLength(0);
+  expect(studioFor(tech, true).apis[1]).toEqual(tech.apis[1]);
+  const entries: ExplorerEntry[] = Array.from({ length: 9 }, (_, i) => ({ name: `api${i}`, kind: "F", status: "s", origin: i === 4 ? "name" : "official", summary: "x" }));
+  const free = freeExplorerNames("unknown-package", entries);
+  expect([...free]).toEqual(["api0", "api1", "api2", "api3", "api5"]);
+  expect(lockedEntry(entries[8])).toEqual({ name: "api8", kind: "F", status: "s", origin: "name", locked: true });
+});
+
+test("locked APIs show a subscribe panel instead of their content", async () => {
+  await serveStudio(false);
+  render(<ApiStudio id="fastapi" name="FastAPI" />);
+  expect(await screen.findByText("Complete syntax")).toBeInTheDocument();
+  fireEvent.click(within(screen.getByRole("group", { name: "FastAPI APIs" })).getByRole("button", { name: /Depends/ }));
+  expect(screen.getByRole("link", { name: "Subscribe to unlock every API" })).toHaveAttribute("href", "/subscribe");
+  // One sidebar lists the deep dives and every API, locked and unlocked.
+  expect(await screen.findByText("free to read")).toBeInTheDocument();
+  expect(screen.getByRole("complementary", { name: "FastAPI API list" })).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: /Security/ }));
+  expect(screen.getByLabelText("Security (locked)")).toBeInTheDocument();
+  expect(screen.queryByText("Secret detail.")).toBeNull();
+});
+
+test("the studio shows syntax, parameters and return type, and opens the complex project file by file", async () => {
+  await serveStudio(true);
+  render(<ApiStudio id="fastapi" name="FastAPI" />);
+  expect(await screen.findByText("Complete syntax")).toBeInTheDocument();
+  expect(within(screen.getAllByRole("list", { name: "Parameters" })[0]).getAllByRole("listitem").length).toBeGreaterThan(0);
+  expect(screen.getByText("Returns", { selector: "h4" })).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: /Complex/ }));
+  const files = screen.getByRole("navigation", { name: "Project files" });
+  fireEvent.click(within(files).getByRole("button", { name: /main\.py/ }));
+  expect(screen.getByLabelText("app/main.py source")).toHaveTextContent("include_router");
+  fireEvent.click(within(screen.getByRole("group", { name: "FastAPI APIs" })).getByRole("button", { name: /^Depends/ }));
+  expect(await screen.findByText(/Declares a dependency/)).toBeInTheDocument();
 });

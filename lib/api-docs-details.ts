@@ -1,6 +1,7 @@
 import type { CodeLanguage } from "./code-highlight";
 import { LANGFLOW_DETAILS } from "./api-docs-langflow";
 import { AGENTIC_DETAILS } from "./api-docs-agentic";
+import { AWS_DETAILS } from "./api-docs-aws-details";
 
 export type ApiDetail = { packageName: string; description: string; signature: string; parameters: { name: string; type: string; description: string }[]; returns: string; notes: string[]; useCases: string[]; code: string; language: CodeLanguage; source: string; related: string[] };
 
@@ -557,4 +558,5 @@ export const API_DETAILS: Record<string, ApiDetail> = {
   },
   ...LANGFLOW_DETAILS,
   ...AGENTIC_DETAILS,
+  ...AWS_DETAILS,
 };

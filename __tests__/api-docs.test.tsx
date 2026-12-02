@@ -24,7 +24,8 @@ test("reference catalog has unique identifiers, supported types and HTTPS docume
     }
   }
   for (const id of Object.keys(API_DETAILS)) {
-    const [pkg, name] = id.split(":");
+    // Split at the first colon only: names such as AWS::Serverless::Function contain colons.
+    const at = id.indexOf(":"); const pkg = id.slice(0, at), name = id.slice(at + 1);
     expect(API_PACKAGES.find(item => item.id === pkg)?.entries.some(entry => entry.name === name)).toBe(true);
   }
 });
@@ -107,4 +108,28 @@ test("each identifier type shows how many entries it holds, without changing its
   const hook = screen.getAllByRole("group", { name: "Identifier types" }).map(group => within(group).getByRole("button", { name: "Hook" })).find(button => /\d/.test(button.textContent ?? ""))!;
   const hooks = API_PACKAGES.reduce((sum, pkg) => sum + pkg.entries.filter(entry => entry.kind === "H").length, 0);
   expect(hook).toHaveTextContent(`Hook${hooks.toLocaleString("en-US")}`);
+});
+
+// AWS technologies (lib/api-docs-aws.ts, user request 2026-12-02): own categories, real API names, a field guide and
+// five authored pages each, so the landing page and the dashboard treat them like every other technology.
+test("the AWS technologies sit in one AWS category with a field guide and five authored pages each", async () => {
+  const { API_CATEGORIES } = await import("@/lib/api-docs");
+  const { AWS_PACKAGES } = await import("@/lib/api-docs-aws");
+  const { fieldGuide } = await import("@/lib/api-field-guides");
+  const aws = API_CATEGORIES.find(c => c.id === "aws")!;
+  expect(aws.label).toBe("AWS");
+  expect(API_CATEGORIES.some(c => c.id === "awsdevops")).toBe(false);
+  for (const id of ["aws-s3", "aws-ec2", "aws-lambda", "aws-dynamodb", "aws-iam", "aws-bedrock", "aws-cloudformation", "aws-cdk", "aws-cicd", "aws-ecs", "aws-eks", "aws-cloudwatch", "aws-ssm"]) expect(aws.packages).toContain(id);
+  expect(API_CATEGORIES.flatMap(c => c.packages).filter(id => id === "aws")).toHaveLength(1);
+  for (const pkg of AWS_PACKAGES) {
+    expect(API_PACKAGES.some(p => p.id === pkg.id)).toBe(true);
+    expect(pkg.entries.length).toBeGreaterThanOrEqual(30);
+    expect(pkg.entries.every(e => !e.name.includes("/"))).toBe(true);
+    const guide = fieldGuide(pkg.id)!;
+    expect(guide.essentials).toHaveLength(5);
+    for (const e of guide.essentials) {
+      expect(pkg.entries.some(entry => entry.name === e.name)).toBe(true);
+      expect(API_DETAILS[`${pkg.id}:${e.name}`]?.code.length).toBeGreaterThan(20);
+    }
+  }
 });

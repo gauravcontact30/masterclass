@@ -5,6 +5,7 @@ import Link from "@/components/site-link";
 import { usePathname } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { useLanguage } from "./language-provider";
+import { HeaderLanguageSwitch } from "./language-switch";
 
 /*
  * "Back to …" at the top left of every page but the landing page (user rule 2026-11-02). It goes up to the page this one
@@ -50,6 +51,11 @@ function BackLink() {
   </Link>;
 }
 
-export function PageBack() {
-  return <nav className="page-back-strip" aria-label="Back"><Suspense fallback={null}><BackLink /></Suspense></nav>;
+/**
+ * `language`: also show the EN / हिन्दी switch at the right of the strip, for pages without a header of their own
+ * (checkout, password reset, not found), so the language can be changed everywhere (user request 2026-12-02).
+ */
+export function PageBack({ language = false }: { language?: boolean } = {}) {
+  return <nav className="page-back-strip" aria-label="Back"><Suspense fallback={null}><BackLink /></Suspense>
+    {language && <span className="page-back-language"><HeaderLanguageSwitch /></span>}</nav>;
 }

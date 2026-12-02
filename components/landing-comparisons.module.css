@@ -94,3 +94,5 @@
 .answer { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 10px; margin: 0; padding: 14px 16px; border-radius: 12px; background: var(--nb-graphite, #141413); color: #f5f4ed; font-size: 14.5px; line-height: 1.55; text-align: left; }
 .answer svg { margin-top: 2px; color: #f0a57f; }
 .answer b { display: block; margin-bottom: 2px; font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: #f0a57f; }
+/* Outranks the landing sheet's `.page a { color: inherit }`. */
+.more.more, .more.more:visited { color: var(--deep, var(--nb-ink)); }

@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { requestJson } from "./client";
-import { HISTORY_PAGE, type AttemptDetail, type AttemptInput, type HistoryPage, type QuizDashboardId, type QuizSession } from "./quiz-progress";
+import { HISTORY_PAGE, type AttemptDetail, type AttemptInput, type HistoryPage, type QuizDashboardId, type QuizMode, type QuizSession, type Standing } from "./quiz-progress";
 
 /*
  * Quiz progress for the pages (user request 2026-12-01): submitted attempts, the test in progress, both kept in
@@ -102,3 +102,23 @@ export function useQuizSession(dashboard: QuizDashboardId) {
 
 /** An attempt as the result screen shows it, before (id "pending") or after it is saved. */
 export const attemptDetail = (input: AttemptInput, id: string): AttemptDetail => detailOf(input, id);
+
+/**
+ * Where a saved score stands among every student on the same test and mode (/api/quiz/standing): undefined while
+ * loading, null when there is nothing to compare yet (not saved to the account, or the database is not ready).
+ */
+export function useQuizStanding(dashboard: QuizDashboardId, source: string, mode: QuizMode, percent: number, enabled: boolean): Standing | null | undefined {
+  const [state, setState] = useState<{ key: string; standing: Standing | null } | null>(null);
+  const key = `${dashboard}|${source}|${mode}|${percent}|${enabled}`;
+  useEffect(() => {
+    if (!enabled) return;
+    let live = true;
+    const query = new URLSearchParams({ dashboard, source, mode, percent: String(percent) });
+    requestJson<{ standing: Standing | null }>(`/api/quiz/standing?${query}`)
+      .then(data => data.standing, () => null)
+      .then(standing => { if (live) setState({ key, standing }); });
+    return () => { live = false; };
+  }, [dashboard, source, mode, percent, enabled, key]);
+  if (!enabled) return null;
+  return state?.key === key ? state.standing : undefined;
+}

@@ -2,7 +2,7 @@ import "server-only";
 import { headers } from "next/headers";
 import { db } from "./db";
 import { PORTAL_HEADER, isScopedPortal } from "@/lib/portal";
-import { HISTORY_PAGE, type AttemptDetail, type AttemptInput, type AttemptSummary, type CoachState, type HistoryPage, type QuizDashboardId, type QuizSession } from "@/lib/quiz-progress";
+import { HISTORY_PAGE, type AttemptDetail, type AttemptInput, type AttemptSummary, type CoachState, type HistoryPage, type QuizDashboardId, type QuizMode, type QuizSession, type Standing } from "@/lib/quiz-progress";
 
 /*
  * Quiz progress in Supabase (supabase/migrations/0059_quiz_progress.sql): submitted attempts, the test in progress and
@@ -79,6 +79,19 @@ export async function missedItems(owner: string, portal: Portal, dashboard: Quiz
     if (answer.status !== "correct") missed.push(answer.id);
   }
   return missed.slice(0, limit);
+}
+
+/**
+ * Where a score stands among every account's best on the same test and mode (supabase/migrations/0060_quiz_standing.sql).
+ * Null until that migration runs.
+ */
+export async function standing(owner: string, portal: Portal, dashboard: QuizDashboardId, source: string, mode: QuizMode, percent: number): Promise<Standing | null> {
+  const { data, error } = await db().rpc("quiz_standing", { p_portal: portal, p_dashboard: dashboard, p_source: source, p_mode: mode, p_account: owner, p_percent: percent });
+  if (error) { if (missingTable(error.code) || error.code === "PGRST202" || error.code === "42883") return null; fail(error); }
+  const row = data as Partial<Standing> | null;
+  if (!row || !row.candidates) return null;
+  return { candidates: Number(row.candidates), rank: Number(row.rank), percentile: Number(row.percentile), topper: Number(row.topper), average: Number(row.average), attempts: Number(row.attempts),
+    buckets: Array.isArray(row.buckets) ? row.buckets.map(Number) : [] };
 }
 
 /* ---------- The test in progress */

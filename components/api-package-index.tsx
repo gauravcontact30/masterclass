@@ -8,6 +8,7 @@ import {
   BrainCircuit,
   Boxes,
   Cloud,
+  Wrench,
   Code2,
   Database,
   FlaskConical,
@@ -35,7 +36,8 @@ const CATEGORY_ICONS: Record<string, LucideIcon> = {
   auth: ShieldCheck,
   data: Database,
   testing: FlaskConical,
-  platform: Cloud,
+  platform: Wrench,
+  aws: Cloud,
 };
 
 const PREFS_KEY = "masterclass:api-index";

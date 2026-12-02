@@ -3,7 +3,7 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { TestQuiz } from "@/components/test-quiz";
-import { askedChips, gradeOf, pickQuestions, scoreboard, scoreQuiz, testSeconds, type Attempt, type QuizQuestion } from "@/lib/test-quiz";
+import { askedChips, gradeOf, mockSize, pickMock, pickQuestions, scoreboard, scoreQuiz, sectionOf, testSeconds, timeReport, type Attempt, type QuizQuestion } from "@/lib/test-quiz";
 import { quizSources } from "@/lib/test-quiz-sources";
 
 /*
@@ -186,4 +186,83 @@ test("when the timer runs out the test is submitted by itself", async () => {
     await waitFor(() => expect(screen.getByText(/Time was up/)).toBeInTheDocument());
     expect(screen.getByText("Score board")).toBeInTheDocument();
   } finally { jest.useRealTimers(); }
+});
+
+/* ---------- Full-length mocks, more banks, time and standing (user request 2026-12-02) */
+test("the exam dashboard offers NEET, JEE Main and Advanced, CPMT, B.Com and M.Com, with official mock patterns", () => {
+  const exams = quizSources("exams");
+  for (const id of ["entrance:jee-main", "entrance:jee-advanced", "entrance:neet", "entrance:cpmt", "bcom:all", "mcom:all", "exam:upsc", "exam:state-psc", "exam:cbi", "exam:nda", "exam:tet"]) expect(exams.some(s => s.id === id)).toBe(true);
+  const mock = (id: string) => exams.find(s => s.id === id)!.mock!;
+  expect([mockSize(mock("entrance:neet")), mock("entrance:neet").minutes]).toEqual([180, 180]);
+  expect([mockSize(mock("entrance:jee-main")), mock("entrance:jee-main").minutes]).toEqual([75, 180]);
+  expect([mockSize(mock("exam:upsc")), mock("exam:upsc").minutes]).toEqual([100, 120]);
+  expect(sectionOf(mock("entrance:neet"), "Biology")).toBe("Biology");
+  expect(sectionOf(mock("exam:cbi"), "Reasoning")).toBe("General Intelligence & Reasoning");
+  expect(sectionOf(mock("exam:cbi"), "Polity")).toBe("General Awareness");
+  // India-only exam banks never reach the worldwide Tech dashboard.
+  expect(quizSources("tech").some(s => /^(entrance|bcom|mcom|exam):/.test(s.id))).toBe(false);
+});
+
+test("a mock paper keeps the sections in order with their own quotas, as long as the bank allows", () => {
+  const pool = [...Array.from({ length: 30 }, (_, i) => q(`p${i}`, "Physics")), ...Array.from({ length: 30 }, (_, i) => q(`c${i}`, "Chemistry")), ...Array.from({ length: 5 }, (_, i) => q(`b${i}`, "Biology"))];
+  const mock = { paper: "P", minutes: 60, sections: [{ name: "Physics", match: /^Physics$/, count: 10 }, { name: "Chemistry", match: /^Chemistry$/, count: 10 }, { name: "Biology", count: 20 }] };
+  const paper = pickMock(pool, mock, 9);
+  expect(paper.map(x => x.subject)).toEqual([...Array(10).fill("Physics"), ...Array(10).fill("Chemistry"), ...Array(5).fill("Biology")]);
+  expect(new Set(paper.map(x => x.id)).size).toBe(25);
+  expect(pickMock(pool, mock, 9).map(x => x.id)).toEqual(paper.map(x => x.id));
+});
+
+test("the time report shows where the time went", () => {
+  const questions = [q("1", "Maths"), q("2", "Maths"), q("3", "English")];
+  const { rows } = scoreQuiz(questions, { 1: 1, 2: 0 });
+  const report = timeReport(rows, { 1: 30, 2: 90, 3: 6 });
+  expect(report).toMatchObject({ total: 126, average: 42, byStatus: { correct: 30, wrong: 90, skipped: 6 } });
+  expect(report.bySubject[0]).toEqual({ subject: "Maths", seconds: 120, average: 60 });
+  expect(report.slowest.map(s => s.no)).toEqual([2, 1, 3]);
+});
+
+test("a full-length mock opens on its instructions, runs in sections and records time per question", async () => {
+  const calls: { url: string; init?: RequestInit }[] = [];
+  (globalThis as { fetch: unknown }).fetch = jest.fn((url: string, init?: RequestInit) => {
+    calls.push({ url, init });
+    const body = url.startsWith("/api/quiz/attempts?") ? { attempts: [], total: 0, page: 0, pages: 1, stats: { attempts: 0, best: null, average: null, lastAt: null }, stored: true }
+      : url.startsWith("/api/quiz/session?") ? { session: null, stored: true } : url === "/api/quiz/attempts" ? { id: "7a1f8d1e-1111-4222-8333-944455556666", stored: true }
+      : url.startsWith("/api/quiz/standing?") ? { standing: { candidates: 40, rank: 7, percentile: 85.5, topper: 96, average: 58, attempts: 61, buckets: [0, 1, 2, 4, 6, 8, 7, 6, 4, 2] } } : { stored: true };
+    return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(body) });
+  });
+  try {
+    render(<TestQuiz dashboard="ielts" />);
+    await ready();
+    fireEvent.click(screen.getByRole("radio", { name: /Full-length mock/ }));
+    expect(screen.getByText("Paper pattern")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /Read instructions/ }));
+    expect(await screen.findByText("General instructions", { exact: false })).toBeInTheDocument();
+    const begin = screen.getByRole("button", { name: /I am ready to begin/ });
+    expect(begin).toBeDisabled();
+    fireEvent.click(screen.getByRole("checkbox"));
+    fireEvent.click(begin);
+    const tabs = screen.getByRole("group", { name: "Sections" });
+    expect(within(tabs).getAllByRole("button").map(b => b.textContent)).toEqual([expect.stringMatching(/^Reading/), expect.stringMatching(/^Vocabulary & Grammar/), expect.stringMatching(/^Band scores/)]);
+    expect(screen.getByRole("timer")).toHaveTextContent("1:00:00");
+    fireEvent.click(screen.getAllByRole("radio")[0]);
+    // Twelve seconds on the first question.
+    const real = Date.now; const t0 = real();
+    const clockSpy = jest.spyOn(Date, "now").mockImplementation(() => t0 + 12000);
+    fireEvent.click(screen.getByRole("button", { name: /Mark for review & next/ }));
+    clockSpy.mockRestore();
+    expect(screen.getByText(/Question 2 of 40/)).toBeInTheDocument();
+    fireEvent.click(within(tabs).getByRole("button", { name: /Band scores/ }));
+    expect(screen.getByText(/Question 36 of 40/)).toBeInTheDocument();
+    await submitAll();
+    expect(await screen.findByText("Time analysis")).toBeInTheDocument();
+    expect(await screen.findByText(/#7/)).toBeInTheDocument();
+    expect(screen.getByText("85.50")).toBeInTheDocument();
+    await waitFor(() => expect(calls.some(c => c.url === "/api/quiz/attempts" && c.init?.method === "POST")).toBe(true));
+    const sent = JSON.parse(String(calls.find(c => c.url === "/api/quiz/attempts" && c.init?.method === "POST")!.init!.body));
+    expect(sent).toMatchObject({ sourceName: "All skills · Full mock", settings: { mode: "mock", switches: 0 } });
+    expect(sent.answers).toHaveLength(40);
+    expect(sent.answers.every((a: { seconds?: number }) => typeof a.seconds === "number")).toBe(true);
+    expect(sent.answers[0].seconds).toBeGreaterThanOrEqual(12);
+    expect(calls.some(c => c.url.startsWith("/api/quiz/standing?") && c.url.includes("mode=mock"))).toBe(true);
+  } finally { delete (globalThis as { fetch?: unknown }).fetch; }
 });

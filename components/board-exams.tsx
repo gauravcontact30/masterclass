@@ -1,4 +1,5 @@
 "use client";
+import { ResultReport } from "./result-report";
 import Image from "@/components/responsive-image";
 import { ExamContent } from "./exam-locale";
 import { useExamLocale, useExamShard } from "./exam-locale";
@@ -296,6 +297,9 @@ function TestRunner({ test, prose, onExit }: { test: Test; prose: boolean; onExi
       {over ? <p className={styles.score}><Trophy size={18} aria-hidden="true" /><span>Objective score <b>{score} / {test.mcqs.length}</b></span></p>
         : <p className={styles.timer} role="timer" aria-label="Time left"><Timer size={18} aria-hidden="true" />{clock(left)}</p>}
     </header>
+    {over && <ResultReport title={test.title} subtitle="Section A · Objective" seconds={test.minutes * 60 - left}
+      rows={test.mcqs.map(m => ({ status: answers[m.id] === undefined ? "skipped" : answers[m.id] === m.correct ? "correct" : "wrong", subject: m.ch }))}
+      onJump={i => document.getElementsByName(test.mcqs[i].id)[0]?.closest("li")?.scrollIntoView({ behavior: "smooth", block: "center" })} />}
     {over && <p className={styles.note}>Objective answers are marked below. Check your written answers against each model solution and award yourself the marks you would earn step by step.</p>}
 
     <section aria-label="Section A: objective questions"><h4>Section A · Objective <small>1 mark each</small></h4>

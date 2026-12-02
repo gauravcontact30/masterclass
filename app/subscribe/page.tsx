@@ -15,7 +15,7 @@ export const metadata = { ...privateMetadata, title: "Subscribe" };
 export default async function Page({ searchParams }: { searchParams: Promise<{ [key: string]: string | string[] | undefined }> }) {
   if (authConfigured() && await currentUser()) redirect("/learning/plans");
   const plan = (await searchParams).plan;
-  return <><PageBack /><GuestCheckout
+  return <><PageBack language /><GuestCheckout
     initialTier={plan === "yearly" ? "yearly" : "monthly"}
     enabled={authConfigured() && billingConfigured()}
     prices={await visitorPrices(await headers())} /></>;

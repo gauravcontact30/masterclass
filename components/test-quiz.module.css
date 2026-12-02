@@ -163,7 +163,7 @@
 .scoreStats div[data-tone="good"] dd { color: #8fe0b3; }
 .scoreStats div[data-tone="bad"] dd { color: #ffaba3; }
 
-.resultGrid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); gap: 14px; }
+.resultGrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 14px; }
 .panel { display: grid; align-content: start; gap: 12px; padding: 18px 20px; border: 1px solid var(--line); border-radius: 18px; background: var(--sheet); }
 .panel h3, .improve h3, .review h3 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 15.5px; }
 .panel h3 svg, .improve h3 svg, .review h3 svg { color: var(--clay); }
@@ -337,3 +337,76 @@ li[data-status="skipped"] .status { background: #f1f0ea; color: var(--muted); }
 }
 @media print { .historyPanel, .reviewPaging { display: none; } }
 .reviewPaging .pages { margin-left: auto; }
+
+/* ---------- Full-length mock (2026-12-02): test type, paper pattern, instructions, sections, standing, time */
+.modeCards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 10px; }
+.modeCards button { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 4px 10px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 14px; background: var(--sheet); font: inherit; text-align: left; color: var(--read); cursor: pointer; transition: border-color .15s, box-shadow .15s; }
+.modeCards button svg { color: var(--clay); }
+.modeCards button b { font-size: 15px; color: var(--ink); }
+.modeCards button small { grid-column: 1 / -1; font-size: 13px; line-height: 1.45; color: var(--muted); }
+.modeCards button:hover { border-color: #d6c7b8; }
+.modeCards button[aria-checked="true"] { border-color: var(--clay); box-shadow: 0 0 0 3px var(--clay-soft); }
+.modeCards button:focus-visible { outline: 3px solid var(--clay); outline-offset: 2px; }
+.patternTable { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
+.patternTable th, .patternTable td { padding: 9px 10px; border-bottom: 1px solid var(--line); text-align: left; }
+.patternTable thead th { font-size: 12px; font-weight: 650; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
+.patternTable td small { color: var(--muted); }
+.patternNote { display: flex; align-items: flex-start; gap: 8px; margin: 0; padding: 10px 12px; border-radius: 11px; background: var(--info-soft); font-size: 13.5px; line-height: 1.5; color: var(--info); }
+.patternNote svg { flex: none; margin-top: 2px; }
+.mockBadge { display: inline-flex; align-items: center; margin: 0 6px; padding: 2px 8px; border-radius: 999px; background: var(--clay-soft); font-size: 11.5px; font-weight: 700; letter-spacing: .03em; color: var(--clay-deep); vertical-align: middle; }
+
+.instructions { display: grid; gap: 16px; max-width: 920px; padding: 26px 28px; border: 1px solid var(--line); border-radius: 22px; background: var(--sheet); }
+.instructions header { display: grid; gap: 8px; padding-bottom: 14px; border-bottom: 1px solid var(--line); }
+.instructions h1 { margin: 0; font-size: clamp(22px, 3vw, 28px); letter-spacing: -.01em; }
+.instructionFacts { display: flex; flex-wrap: wrap; gap: 10px; margin: 4px 0 0; }
+.instructionFacts div { padding: 8px 14px; border-radius: 12px; background: var(--paper); }
+.instructionFacts dt { font-size: 12px; color: var(--muted); }
+.instructionFacts dd { margin: 0; font-size: 17px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.instructionList { display: grid; gap: 10px; margin: 0; padding-left: 22px; font-size: 14.5px; line-height: 1.6; color: var(--read); }
+.legend[data-inline] { display: flex; flex-wrap: wrap; gap: 8px 16px; margin-top: 8px; }
+.legend li[data-state="marked-answered"]::before { background: #5b3aa8; border-color: #5b3aa8; box-shadow: inset 0 -3px 0 var(--good); }
+.instructionHead { display: flex; align-items: center; gap: 8px; margin: 4px 0 0; font-size: 16px; }
+.instructionHead svg { color: var(--clay); }
+.instructionSections { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; }
+.instructionSections li { display: grid; grid-template-columns: auto 1fr; gap: 0 10px; align-items: center; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; }
+.instructionSections span { grid-row: span 2; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--ink); font-size: 13px; font-weight: 700; color: #fff; }
+.instructionSections small { color: var(--muted); }
+.declaration { display: flex; align-items: flex-start; gap: 10px; padding: 14px 16px; border: 1px solid #ecd9a6; border-radius: 14px; background: var(--warn-soft); font-size: 14px; line-height: 1.55; color: #5c3d00; cursor: pointer; }
+.declaration input { width: 18px; height: 18px; margin-top: 2px; accent-color: var(--clay); }
+.instructionActions { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px; }
+
+.sectionTabs { display: flex; gap: 6px; overflow-x: auto; padding: 4px; border: 1px solid var(--line); border-radius: 14px; background: var(--paper); scrollbar-width: thin; }
+.sectionTabs button { display: inline-flex; flex: none; align-items: center; gap: 8px; min-height: 38px; padding: 0 14px; border: 0; border-radius: 10px; background: transparent; font: inherit; font-size: 14px; font-weight: 650; color: var(--read); cursor: pointer; }
+.sectionTabs button small { padding: 1px 7px; border-radius: 999px; background: rgba(20, 20, 19, .07); font-size: 11.5px; font-variant-numeric: tabular-nums; }
+.sectionTabs button[aria-pressed="true"] { background: var(--ink); color: #fff; }
+.sectionTabs button[aria-pressed="true"] small { background: rgba(255, 255, 255, .2); }
+.sectionTabs button:focus-visible { outline: 3px solid var(--clay); outline-offset: 1px; }
+.palette h3 small { display: block; margin-top: 2px; font-size: 12px; font-weight: 600; color: var(--muted); }
+.awayWarning { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 0; padding: 12px 14px; border: 1px solid #efc2bf; border-radius: 13px; background: var(--bad-soft); font-size: 14px; color: var(--bad); }
+.awayWarning span { flex: 1 1 260px; }
+.markNext { display: inline-flex; align-items: center; gap: 7px; min-height: 40px; padding: 0 14px; border: 1px solid #b9a2e6; border-radius: 11px; background: #f1ecfc; font: inherit; font-size: 14px; font-weight: 650; color: #5b3aa8; cursor: pointer; }
+.markNext:hover { background: #e7defb; }
+.markNext:focus-visible { outline: 3px solid var(--clay); outline-offset: 2px; }
+.boardStats dd small { margin-left: 4px; font-size: 12px; font-weight: 600; color: var(--muted); }
+
+.bands { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); align-items: end; gap: 4px; height: 110px; padding-top: 6px; }
+.bands span { display: grid; grid-template-rows: 1fr auto; align-items: end; height: 100%; gap: 4px; }
+.bands i { display: block; border-radius: 5px 5px 2px 2px; background: #e3ddd2; }
+.bands span[data-you] i { background: var(--clay); }
+.bands small { font-size: 10.5px; text-align: center; color: var(--muted); font-variant-numeric: tabular-nums; }
+.timeGrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 16px; }
+.timeGrid .muted { margin-bottom: 8px; font-size: 13px; }
+.slowest { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.slowest li { display: grid; grid-template-columns: 48px 1fr auto; align-items: center; gap: 10px; padding: 8px 12px; border-radius: 11px; background: var(--paper); font-variant-numeric: tabular-nums; }
+.slowest li small { padding: 2px 8px; border-radius: 999px; font-weight: 650; }
+.slowest li[data-status="correct"] small { background: var(--good-soft); color: var(--good); }
+.slowest li[data-status="wrong"] small { background: var(--bad-soft); color: var(--bad); }
+.slowest li[data-status="skipped"] small { background: rgba(20, 20, 19, .06); color: var(--muted); }
+
+.trend { display: grid; gap: 4px; margin: 0; padding: 10px 12px; border-radius: 13px; background: var(--paper); }
+.trend svg { width: 100%; height: 72px; }
+.trendGrid { stroke: var(--line); stroke-dasharray: 3 4; }
+.trendLine { fill: none; stroke: var(--clay); stroke-width: 2.25; stroke-linejoin: round; stroke-linecap: round; }
+.trendDot { fill: var(--sheet); stroke: var(--clay); stroke-width: 2; }
+.trend figcaption { font-size: 12.5px; color: var(--muted); }
+@media (max-width: 640px) { .instructions { padding: 18px 16px; } }

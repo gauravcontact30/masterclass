@@ -8,6 +8,11 @@ import { loadMoreQuestions } from "@/lib/workflow-prep/questions";
 import { API_PACKAGES, API_TYPES } from "@/lib/api-docs";
 import { officialApiCard } from "@/lib/server/official-content";
 import type { OfficialCard } from "@/lib/official-content/card";
+import { API_DETAILS } from "@/lib/api-docs-details";
+import { fieldGuide } from "@/lib/api-field-guides";
+
+/** When the authored AWS and LangServe pages were written from the official documentation. */
+const AUTHORED_CHECKED_AT = "2026-12-02";
 import { ENGLISH_EXAM_VOCABULARY } from "@/lib/pro-learn/english-exam-vocabulary";
 import { TECHNOLOGY_HANDBOOKS, type TechnologyHandbook } from "@/lib/pro-learn/technology-handbooks";
 
@@ -61,7 +66,22 @@ export const apiPackages = () => API_PACKAGES;
 export const apiPackage = (id: string) => API_PACKAGES.find(pkg => pkg.id === id);
 export const apiTypes = () => API_TYPES;
 
-export type ApiEntryPage = { name: string; kind: string; status: string; slug: string; card: OfficialCard | null };
+/** What a public entry page shows: the summary, syntax and related names (parameters and examples are for members). */
+export type PublicApiCard = Pick<OfficialCard, "summary" | "syntax" | "since" | "related" | "sourceTitle" | "sourceUrl" | "checkedAt">;
+export type ApiEntryPage = { name: string; kind: string; status: string; slug: string; card: PublicApiCard | null };
+/**
+ * The public card of an identifier: its verified official card, or, for a technology's free headline APIs (the field
+ * guide's essentials, already readable on the landing page), the summary and syntax of its authored page. Authored
+ * pages beyond those stay member-only (2026-12-02).
+ */
+function publicCard(pkgId: string, name: string): PublicApiCard | null {
+  const official = officialApiCard(pkgId, name);
+  if (official) return official;
+  if (!fieldGuide(pkgId)?.essentials.some(e => e.name === name)) return null;
+  const detail = API_DETAILS[`${pkgId}:${name}`];
+  if (!detail) return null;
+  return { summary: detail.description, syntax: detail.signature, since: "", related: detail.related, sourceTitle: detail.packageName ? `${detail.packageName} documentation` : "", sourceUrl: detail.source, checkedAt: AUTHORED_CHECKED_AT };
+}
 /**
  * A package's identifiers, each with a URL slug unique within the package and its verified official card when one
  * exists. Only identifiers with a card get their own page; the rest are listed on the package page. Cached for a
@@ -79,7 +99,7 @@ export async function apiPackageEntries(packageId: string): Promise<ApiEntryPage
     let slug = base;
     for (let n = 2; used.has(slug); n++) slug = `${base}-${n}`;
     used.add(slug);
-    return { ...entry, slug, card: officialApiCard(pkg.id, entry.name) ?? null };
+    return { ...entry, slug, card: publicCard(pkg.id, entry.name) };
   });
 }
 

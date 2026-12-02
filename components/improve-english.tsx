@@ -1,4 +1,5 @@
 "use client";
+import { ResultReport } from "./result-report";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   BookA, BookOpenCheck, BotMessageSquare, CheckCircle2, ChevronLeft, ChevronRight, Clock, Eye, EyeOff, GraduationCap, Highlighter, Languages, Lightbulb,
@@ -264,6 +265,8 @@ function VocabQuiz({ words, level, tr, onLevel }: { words: PracticeWord[]; level
     </div>
     <div className={styles.pagerTop}><PageButtons page={safe} pages={pages} onPage={goPage} tr={tr} label={tr("Quiz pages", "क्विज़ के पृष्ठ")} /></div>
 
+    {result && <ResultReport tr={tr} title={tr("Vocabulary quiz", "शब्दावली क्विज़")} subtitle={result.attempt.sourceName} seconds={result.attempt.seconds} printable={false}
+      rows={result.attempt.answers.map(r => ({ status: r.status, subject: r.subject }))} />}
     {result && <VocabResult result={result} tr={tr} onNew={() => reset()} onMistakes={() => reset({ mode: "mistakes" })} />}
 
     <ol className={styles.questions} start={safe * VOCAB_PAGE + 1}>

@@ -1,4 +1,5 @@
 "use client";
+import { ResultReport } from "./result-report";
 import { useEffect, useId, useMemo, useState, type ReactNode } from "react";
 import { BadgeCheck, CalendarDays, CheckCircle2, Printer, Send, Timer, ClipboardList, Clock, ExternalLink, History, RotateCcw, ScrollText, SlidersHorizontal, Star, X, XCircle } from "lucide-react";
 import { ExamContent } from "./exam-locale";
@@ -227,6 +228,10 @@ export function ExamSamplePapers({ set, title, boardName, officialHref = "", arc
         </div>
       </div>
     </div>}
+    {tab === "mock" && paper && test.submittedAt !== null && test.startedAt !== null && mcqs.length > 0 && <ResultReport title={paper.title ?? "Mock test"} subtitle={`${boardName} · objective section`}
+      seconds={Math.round((test.submittedAt - test.startedAt) / 1000)}
+      rows={mcqs.map(q => { const mine = chosen[q.id]; const status = mine === undefined ? "skipped" : mine === q.correct ? "correct" : "wrong";
+        return { status, subject: q.ch, marks: q.marks, earned: status === "correct" ? q.marks : status === "wrong" ? -(q.negative ?? 0) : 0 }; })} />}
     {tab === "years" && paper?.official && <p className={styles.note} data-official><BadgeCheck size={14} aria-hidden="true" /><span>{boardName}&apos;s own {paper.year} question paper, copied exactly from {paper.official.source.url
         ? <a href={paper.official.source.url} target="_blank" rel="noopener noreferrer">{paper.official.source.label}<ExternalLink size={12} aria-hidden="true" /></a> : paper.official.source.label}.
       Each answer says whether it follows the board&apos;s official marking scheme or was written by us. <button type="button" onClick={() => showPractice(true)}>Open our {paper.year} practice paper instead</button></span></p>}

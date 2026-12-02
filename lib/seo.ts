@@ -49,6 +49,14 @@ export const siteKeywords = [
   // /compare/docker-kubernetes, the daily Python-with-AI and AWS Tech Buzz stories and the DSA-patterns story
   "Python for AI tutorial", "AWS tutorial for developers", "Docker tutorial", "Kubernetes tutorial", "Docker vs Kubernetes",
   "DSA patterns for coding interviews",
+  // AWS services and DevOps on AWS (2026-12-02): /api-reference/aws-* pages with each service's headline APIs, syntax and examples
+  "AWS SDK for JavaScript v3 examples", "Amazon S3 presigned URL example", "AWS Lambda handler example", "DynamoDB query example",
+  "DynamoDB single-table design", "Amazon API Gateway HTTP API", "SQS vs SNS vs EventBridge", "AWS IAM policy examples",
+  "Amazon Bedrock Converse API example", "AWS Step Functions tutorial", "AWS CloudFormation template example", "AWS CDK tutorial",
+  "Amazon ECS Fargate tutorial", "Amazon EKS tutorial", "Amazon CloudWatch Logs Insights query", "AWS Systems Manager Parameter Store",
+  "GitHub Actions deploy to AWS with OIDC",
+  // LangServe (/api-reference/langserve)
+  "LangServe tutorial", "LangServe add_routes example", "deploy LangChain chain as REST API",
   // Interview preparation (/interview-questions)
   "interview questions and answers", "React interview questions", "Next.js interview questions", "JavaScript interview questions",
   "TypeScript interview questions", "Node.js interview questions", "Python interview questions", "AWS interview questions",

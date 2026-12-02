@@ -94,6 +94,19 @@ function scriptProject(pkg: ApiPackage, entry: ApiEntry, detail: ApiDetail, read
         { path: "/README.md", code: readme },
       ], instructions: ["This component renders inside your own app, so it runs on your machine, not in this page.", "Install the packages in package.json, then import the component from a page of your project."] };
     }
+    // Templates, policies, pipelines and commands (YAML, JSON, shell, HCL, Dockerfile): the file as you would save it.
+    const CONFIG: Partial<Record<CodeLanguage, { file: string; how: string }>> = {
+      yaml: { file: "/template.yaml", how: "Save it as a YAML file in your project and deploy or commit it with the tool it belongs to." },
+      json: { file: "/policy.json", how: "Save it as a JSON file and pass it to the service or CLI command it belongs to." },
+      bash: { file: "/commands.sh", how: "Run the commands in a terminal with the CLI installed and configured." },
+      hcl: { file: "/main.tf", how: "Save it in a Terraform module, then run terraform init and terraform plan." },
+      dockerfile: { file: "/Dockerfile", how: "Save it as Dockerfile, then run docker build." },
+    };
+    const config = CONFIG[detail.language];
+    if (config) return { title: `${entry.name} in practice`, template: "local", entry: config.file, dependencies: {}, files: [
+      { path: config.file, code: detail.code },
+      { path: "/README.md", code: readme },
+    ], instructions: [config.how, `Read the notes in README.md before using it with your own ${pkg.name} resources.`] };
     return null;
   }
   const code = normalizeCode(detail.code, language);
@@ -130,7 +143,7 @@ function scriptProject(pkg: ApiPackage, entry: ApiEntry, detail: ApiDetail, read
 }
 
 // Python-ecosystem packages render their examples as Python; everything else as TypeScript.
-const PYTHON_PACKAGES = new Set(["python", "numpy", "pandas", "polars", "scipy", "sklearn", "tensorflow", "pytorch", "keras", "fastapi", "seaborn", "plotly", "requests", "httpx", "scrapy", "pydantic", "deepagents", "langchain", "langgraph", "integrations", "langsmith", "langflow"]);
+const PYTHON_PACKAGES = new Set(["python", "numpy", "pandas", "polars", "scipy", "sklearn", "tensorflow", "pytorch", "keras", "fastapi", "seaborn", "plotly", "requests", "httpx", "scrapy", "pydantic", "deepagents", "langchain", "langgraph", "integrations", "langsmith", "langserve", "langflow"]);
 export const apiCodeLanguage = (packageId: string): CodeLanguage => PYTHON_PACKAGES.has(packageId) ? "python" : "typescript";
 
 /**

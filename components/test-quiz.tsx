@@ -3,16 +3,17 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import {
   Clock, ArrowLeft, ArrowRight, BarChart3, BookmarkCheck, Bookmark, CheckCircle2, ChevronLeft, ChevronRight, CircleSlash, ClipboardCheck, Crown, Eraser, Flag, Flame, Gauge,
   History, LayoutGrid, Layers, ListChecks, Loader2, Medal, Play, PlayCircle, Printer, RotateCcw, Scale, Search, Send, Sparkles, Square, Star, Target, Timer, Hourglass, Trash2, Trophy, XCircle,
+  Maximize2, Minimize2, ShieldAlert, Users, FileText, GraduationCap, Dumbbell,
 } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from "./ui/dialog";
 import { useLanguage } from "./language-provider";
 import { useExamLocale, useExamShards } from "./exam-locale";
 import {
-  askedChips, clock, eligible, pickQuestions, QUESTION_COUNTS, scoreQuiz, testSeconds, TIMERS,
-  type Answers, type QuizQuestion, type QuizResult, type QuizSource, type Rating, type TimerChoice,
+  askedChips, clock, eligible, mockSize, pickMock, pickQuestions, QUESTION_COUNTS, scoreQuiz, sectionOf, testSeconds, timeReport, TIMERS,
+  type Answers, type MockPattern, type QuizQuestion, type QuizResult, type QuizSource, type Rating, type TimerChoice,
 } from "@/lib/test-quiz";
-import { attemptDetail, useQuizHistory, useQuizSession } from "@/lib/use-quiz-progress";
-import type { AttemptDetail, AttemptInput, HistoryPage, QuizSession } from "@/lib/quiz-progress";
+import { attemptDetail, useQuizHistory, useQuizSession, useQuizStanding } from "@/lib/use-quiz-progress";
+import type { AttemptDetail, AttemptInput, HistoryPage, QuizDashboardId, QuizMode, QuizSession, Standing } from "@/lib/quiz-progress";
 import { QuizHistory } from "./quiz-history";
 import { quizSources, type QuizDashboard } from "@/lib/test-quiz-sources";
 import styles from "./test-quiz.module.css";
@@ -28,7 +29,7 @@ import styles from "./test-quiz.module.css";
  * and the test in progress is saved as they answer, so it resumes after a reload or on another device.
  */
 type Tr = (en: string, hi: string) => string;
-type Phase = "setup" | "test" | "result";
+type Phase = "setup" | "instructions" | "test" | "result";
 const LETTERS = ["A", "B", "C", "D", "E", "F"];
 const DASHBOARD: Record<QuizDashboard, [string, string]> = {
   tech: ["Tech Learning", "टेक लर्निंग"], boards: ["Board Exams", "बोर्ड परीक्षाएँ"], exams: ["Government Exams", "सरकारी परीक्षाएँ"], ielts: ["IELTS Preparation", "आईईएलटीएस तैयारी"],
@@ -67,6 +68,9 @@ export function TestQuiz({ dashboard }: { dashboard: QuizDashboard }) {
   const [count, setCount] = useState(20);
   const [timer, setTimer] = useState<TimerChoice>("pace");
   const [layout, setLayout] = useState<Layout>("page");
+  // Practice (choose everything) or a full-length mock on the paper's official pattern (user request 2026-12-02).
+  const [modeChoice, setMode] = useState<QuizMode>("practice");
+  const mode: QuizMode = source.mock ? modeChoice : "practice";
   useEffect(() => { try { const saved = localStorage.getItem(LAYOUT_KEY); if (saved === "page" || saved === "single") setLayout(saved); } catch {} }, []); // eslint-disable-line react-hooks/set-state-in-effect -- browser storage is only readable after hydration.
   const chooseLayout = (next: Layout) => { setLayout(next); try { localStorage.setItem(LAYOUT_KEY, next); } catch {} };
 
@@ -82,6 +86,23 @@ export function TestQuiz({ dashboard }: { dashboard: QuizDashboard }) {
   const [now, setNow] = useState(0);
   const [confirming, setConfirming] = useState(false);
   const submitting = useRef(false);
+  // The mode the running test was started in, seconds spent per question, and how often the test window was left.
+  const [testMode, setTestMode] = useState<QuizMode>("practice");
+  const spent = useRef<Record<string, number>>({});
+  const cursor = useRef<{ id: string; at: number } | null>(null);
+  const [switches, setSwitches] = useState(0);
+  const [away, setAway] = useState(false);
+  const [fullscreen, setFullscreen] = useState(false);
+  /** Adds the time since the current question was opened to it, and starts timing `next` (none: stop timing). */
+  const lap = useCallback((next?: string) => {
+    const t = Date.now(); const c = cursor.current;
+    // Never negative, even if the system clock moves back.
+    if (c) spent.current[c.id] = (spent.current[c.id] ?? 0) + Math.max(0, t - c.at) / 1000;
+    cursor.current = next ? { id: next, at: t } : null;
+  }, []);
+  const secondsOf = useCallback(() => Object.fromEntries(Object.entries(spent.current).map(([id, n]) => [id, Math.round(n)])), []);
+  // The seconds per question as the result shows them, fixed when the result opens.
+  const [resultSeconds, setResultSeconds] = useState<Record<string, number>>({});
 
   // ----- Result
   const [result, setResult] = useState<QuizResult | null>(null);
@@ -95,36 +116,49 @@ export function TestQuiz({ dashboard }: { dashboard: QuizDashboard }) {
   const top = useRef<HTMLDivElement>(null);
   const toTop = () => top.current?.scrollIntoView({ behavior: "smooth", block: "start" });
 
-  const begin = useCallback((rows: QuizQuestion[], paceSeconds: number, choice: TimerChoice) => {
-    const start = Date.now(); const seconds = testSeconds(choice, rows.length, paceSeconds);
+  const begin = useCallback((rows: QuizQuestion[], seconds: number | null, runMode: QuizMode) => {
+    const start = Date.now();
     const end = seconds ? start + seconds * 1000 : null;
     setQuestions(rows); setAnswers({}); setMarked(new Set()); setVisited(new Set(rows[0] ? [rows[0].id] : [])); setIndex(0);
     setStartedAt(start); setNow(start); setDeadline(end); setTimeUp(false); setResult(null); setAttempt(null); setReviewing(false); setNotice(null);
+    spent.current = {}; cursor.current = rows[0] ? { id: rows[0].id, at: start } : null; setSwitches(0); setAway(false); setTestMode(runMode);
     submitting.current = false; setPhase("test"); requestAnimationFrame(toTop);
-    session.put({ sourceId: source.id, questionIds: rows.map(q => q.id), answers: {}, marked: [], index: 0, startedAt: start, deadline: end, settings: { timer: choice, rating, subjects } }, true);
-  }, [session, source.id, rating, subjects]);
-  const start = () => { if (loaded) begin(pickQuestions(loaded, { subjects, rating, count, seed: Date.now() }), source.pace, timer); };
+    // A mock runs full screen, like the exam hall's computer (the browser may refuse; the test runs either way).
+    if (runMode === "mock") document.documentElement.requestFullscreen?.().catch(() => {});
+    session.put({ sourceId: source.id, questionIds: rows.map(q => q.id), answers: {}, marked: [], index: 0, startedAt: start, deadline: end, settings: { timer, rating, subjects, mode: runMode, spent: {}, switches: 0 } }, true);
+  }, [session, source.id, rating, subjects, timer]);
+  const paced = (rows: QuizQuestion[]) => testSeconds(timer, rows.length, source.pace);
+  const start = () => {
+    if (!loaded) return;
+    if (mode === "mock") { setPhase("instructions"); requestAnimationFrame(toTop); return; }
+    const rows = pickQuestions(loaded, { subjects, rating, count, seed: Date.now() }); begin(rows, paced(rows), "practice");
+  };
+  const startMock = () => { if (loaded && source.mock) begin(pickMock(loaded, source.mock, Date.now()), source.mock.minutes * 60, "mock"); };
 
   // Every answer, mark and move is saved (debounced) so a reload or another device resumes the test.
   useEffect(() => {
     if (phase !== "test" || !questions.length) return;
     session.put({ sourceId: source.id, questionIds: questions.map(q => q.id), answers: Object.fromEntries(Object.entries(answers).filter(([, v]) => v !== undefined)) as Record<string, number>,
-      marked: [...marked], index, startedAt, deadline, settings: { timer, rating, subjects } });
-  }, [phase, questions, answers, marked, index]); // eslint-disable-line react-hooks/exhaustive-deps -- saved on the learner's own changes only.
+      marked: [...marked], index, startedAt, deadline, settings: { timer, rating, subjects, mode: testMode, spent: secondsOf(), switches } });
+  }, [phase, questions, answers, marked, index, switches]); // eslint-disable-line react-hooks/exhaustive-deps -- saved on the learner's own changes only.
 
   const submit = useCallback(async (auto: boolean) => {
     if (submitting.current) return; submitting.current = true;
+    lap(); const seconds = secondsOf(); setResultSeconds(seconds);
+    if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
     const scored = scoreQuiz(questions, answers);
-    const input: AttemptInput = { dashboard, sourceId: source.id, sourceName: source.name, settings: { questionIds: questions.map(q => q.id), timer, rating, subjects },
+    const mock = testMode === "mock" && source.mock ? source.mock : null;
+    const input: AttemptInput = { dashboard, sourceId: source.id, sourceName: mock ? `${source.name} · Full mock` : source.name,
+      settings: { questionIds: questions.map(q => q.id), timer: mock ? "mock" : timer, rating, subjects, mode: testMode, switches, ...(mock ? { paper: mock.paper } : {}) },
       score: scored.score, max: scored.max, percent: scored.percent, correct: scored.correct, wrong: scored.wrong, skipped: scored.skipped,
       seconds: Math.min(86400, Math.max(0, Math.round((Date.now() - startedAt) / 1000))), timedOut: auto,
       subjects: scored.subjects.map(({ subject, total, correct, wrong, skipped, score, max, percent }) => ({ subject, total, correct, wrong, skipped, score, max, percent })),
-      answers: scored.rows.map(r => ({ id: r.question.id, subject: r.question.subject, chosen: r.chosen ?? null, correct: r.question.correct, status: r.status, earned: r.earned, marks: r.question.marks })),
+      answers: scored.rows.map(r => ({ id: r.question.id, subject: r.question.subject, chosen: r.chosen ?? null, correct: r.question.correct, status: r.status, earned: r.earned, marks: r.question.marks, seconds: Math.min(86400, seconds[r.question.id] ?? 0) })),
       startedAt: new Date(startedAt).toISOString() };
     setResult(scored); setAttempt(attemptDetail(input, "pending")); setTimeUp(auto); setReviewing(false); setConfirming(false); setPhase("result"); setSaving(true); requestAnimationFrame(toTop);
     session.clear();
     setAttempt(await progress.save(input)); setSaving(false);
-  }, [questions, answers, source, startedAt, dashboard, timer, rating, subjects, session, progress]);
+  }, [questions, answers, source, startedAt, dashboard, timer, rating, subjects, session, progress, lap, secondsOf, testMode, switches]);
 
   // The countdown: ticks every second and submits the whole test when time is up.
   const submitRef = useRef(submit); useEffect(() => { submitRef.current = submit; }, [submit]);
@@ -139,6 +173,17 @@ export function TestQuiz({ dashboard }: { dashboard: QuizDashboard }) {
     const warn = (event: BeforeUnloadEvent) => { event.preventDefault(); };
     window.addEventListener("beforeunload", warn); return () => window.removeEventListener("beforeunload", warn);
   }, [phase]);
+  // In a mock, leaving the test window (another tab or app) is counted and shown, as an exam invigilator would note it.
+  useEffect(() => {
+    if (phase !== "test" || testMode !== "mock") return;
+    const onVisibility = () => { if (document.hidden) { setSwitches(n => n + 1); setAway(true); } };
+    document.addEventListener("visibilitychange", onVisibility); return () => document.removeEventListener("visibilitychange", onVisibility);
+  }, [phase, testMode]);
+  useEffect(() => {
+    const onChange = () => setFullscreen(Boolean(document.fullscreenElement));
+    document.addEventListener("fullscreenchange", onChange); return () => document.removeEventListener("fullscreenchange", onChange);
+  }, []);
+  const toggleFullscreen = () => { if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {}); else document.documentElement.requestFullscreen?.().catch(() => {}); };
 
   // Resuming a saved test or opening a past attempt waits for its question bank, then rebuilds the questions by id.
   /* eslint-disable react-hooks/set-state-in-effect -- the questions can only be rebuilt once their bank has loaded. */
@@ -154,11 +199,16 @@ export function TestQuiz({ dashboard }: { dashboard: QuizDashboard }) {
       const at = Math.min(s.index, rows.length - 1);
       setQuestions(rows); setAnswers(s.answers); setMarked(new Set(s.marked)); setVisited(new Set(rows.slice(0, at + 1).map(q => q.id))); setIndex(at);
       setStartedAt(s.startedAt); setNow(Date.now()); setDeadline(s.deadline); setTimeUp(false); setResult(null); setAttempt(null); setReviewing(false);
+      const extra = s.settings as { mode?: QuizMode; spent?: Record<string, number>; switches?: number };
+      setTestMode(extra.mode === "mock" ? "mock" : "practice"); spent.current = { ...(extra.spent ?? {}) }; cursor.current = { id: rows[at].id, at: Date.now() };
+      setSwitches(extra.switches ?? 0); setAway(false);
       submitting.current = false; setPhase("test");
     } else {
       const a = pending.attempt; const rows = a.answers.map(r => byId.get(r.id)).filter((q): q is QuizQuestion => Boolean(q));
       if (!rows.length) { setNotice(tr("That test's questions are no longer in the bank.", "उस टेस्ट के प्रश्न अब बैंक में नहीं हैं।")); return; }
       const chosen: Answers = Object.fromEntries(a.answers.filter(r => r.chosen !== null).map(r => [r.id, r.chosen as number]));
+      setResultSeconds(Object.fromEntries(a.answers.filter(r => r.seconds !== undefined).map(r => [r.id, r.seconds as number])));
+      setTestMode(a.settings.mode === "mock" ? "mock" : "practice");
       setQuestions(rows); setAnswers(chosen); setResult(scoreQuiz(rows, chosen)); setAttempt(a); setTimeUp(a.timedOut); setReviewing(true); setSaving(false); setPhase("result");
     }
     requestAnimationFrame(toTop);
@@ -168,8 +218,8 @@ export function TestQuiz({ dashboard }: { dashboard: QuizDashboard }) {
     const s = session.saved; if (!s) return;
     if (!sources.some(x => x.id === s.sourceId)) { session.clear(); return; }
     setSourceId(s.sourceId);
-    const saved = s.settings as { timer?: TimerChoice; rating?: Rating; subjects?: string[] };
-    if (saved.timer !== undefined) setTimer(saved.timer); if (saved.rating) setRating(saved.rating); if (saved.subjects) setSubjects(saved.subjects);
+    const saved = s.settings as { timer?: TimerChoice | "mock"; rating?: Rating; subjects?: string[]; mode?: QuizMode };
+    if (saved.timer !== undefined && saved.timer !== "mock") setTimer(saved.timer); if (saved.mode) setMode(saved.mode); if (saved.rating) setRating(saved.rating); if (saved.subjects) setSubjects(saved.subjects);
     setPending({ kind: "resume", session: s });
   };
   const openAttempt = async (id: string) => {
@@ -180,8 +230,9 @@ export function TestQuiz({ dashboard }: { dashboard: QuizDashboard }) {
 
   const go = useCallback((next: number) => {
     const q = questions[next]; if (!q) return;
+    if (cursor.current?.id !== q.id) lap(q.id);
     setIndex(next); setVisited(current => current.has(q.id) ? current : new Set(current).add(q.id));
-  }, [questions]);
+  }, [questions, lap]);
   const answer = useCallback((id: string, option: number) => setAnswers(current => ({ ...current, [id]: option })), []);
   const clearAnswer = useCallback((id: string) => setAnswers(current => { const next = { ...current }; delete next[id]; return next; }), []);
   const toggleMark = useCallback((id: string) => setMarked(current => { const next = new Set(current); if (next.has(id)) next.delete(id); else next.add(id); return next; }), []);
@@ -211,12 +262,17 @@ export function TestQuiz({ dashboard }: { dashboard: QuizDashboard }) {
     {pending && <p className={styles.muted}><Loader2 size={15} className={styles.spin} aria-hidden="true" />{tr("Opening…", "खुल रहा है…")}</p>}
     {phase === "setup" && <Setup {...{ tr, say, dashboard, sources, source, loaded, failed, subjects, rating, count, timer, layout, stats: progress.history?.stats ?? null, history }}
       resume={session.saved && !pending ? { session: session.saved, name: sources.find(s => s.id === session.saved!.sourceId)?.name ?? "" } : null} onResume={resume} onDiscard={session.clear}
+      mode={mode} onMode={setMode}
       onSource={id => { setSourceId(id); setSubjects([]); setRating("any"); }} onSubjects={setSubjects} onRating={setRating} onCount={setCount} onTimer={setTimer} onLayout={chooseLayout} onStart={start} />}
-    {phase === "test" && <Test {...{ tr, say, source, questions: shown, answers, marked, visited, index, now, startedAt, deadline, layout }}
+    {phase === "instructions" && source.mock && <Instructions tr={tr} say={say} source={source} mock={source.mock} size={loaded ? pickMock(loaded, source.mock, 1).length : 0}
+      onBack={() => setPhase("setup")} onBegin={startMock} />}
+    {phase === "test" && <Test {...{ tr, say, source, questions: shown, answers, marked, visited, index, now, startedAt, deadline }} layout={testMode === "mock" ? "single" : layout}
+      mock={testMode === "mock" ? source.mock : undefined} switches={switches} away={away} onDismissAway={() => setAway(false)} fullscreen={fullscreen} onFullscreen={toggleFullscreen}
       onAnswer={answer} onClear={clearAnswer} onMark={toggleMark} onGo={go} onLayout={chooseLayout} onSubmit={() => setConfirming(true)} />}
-    {phase === "result" && result && attempt && <Result {...{ tr, say, source, result, attempt, timeUp, localize, reviewing, saving, history }} stats={progress.history?.stats ?? null} stored={progress.history?.stored ?? false}
-      onRetakeWrong={() => begin(result.rows.filter(r => r.status !== "correct").map(r => r.question), source.pace, timer)}
-      onRetake={() => begin(questions, source.pace, timer)}
+    {phase === "result" && result && attempt && <Result {...{ tr, say, source, result, attempt, timeUp, localize, reviewing, saving, history, dashboard }} stats={progress.history?.stats ?? null} stored={progress.history?.stored ?? false}
+      mode={testMode} seconds={resultSeconds}
+      onRetakeWrong={() => { const rows = result.rows.filter(r => r.status !== "correct").map(r => r.question); begin(rows, paced(rows), "practice"); }}
+      onRetake={() => begin(questions, testMode === "mock" && source.mock ? source.mock.minutes * 60 : paced(questions), testMode)}
       onPractise={weak => { setSubjects(weak); setPhase("setup"); requestAnimationFrame(toTop); }}
       onNew={() => { setPhase("setup"); setReviewing(false); requestAnimationFrame(toTop); }} />}
 
@@ -224,7 +280,7 @@ export function TestQuiz({ dashboard }: { dashboard: QuizDashboard }) {
       <DialogContent className={styles.confirm}>
         <DialogTitle>{tr("Submit the whole test?", "पूरा टेस्ट जमा करें?")}</DialogTitle>
         <DialogDescription>{tr("You cannot change answers after submitting. Your result, score board and answer review open at once and are saved to your account.", "जमा करने के बाद उत्तर नहीं बदल सकते। परिणाम, स्कोर बोर्ड और उत्तरों की समीक्षा तुरंत खुलेगी और आपके खाते में सहेजी जाएगी।")}</DialogDescription>
-        <SubmitSummary tr={tr} questions={questions} answers={answers} marked={marked} />
+        <SubmitSummary tr={tr} questions={questions} answers={answers} marked={marked} mock={testMode === "mock" ? source.mock : undefined} />
         <DialogFooter>
           <button type="button" className={styles.ghost} onClick={() => setConfirming(false)}><ArrowLeft size={15} aria-hidden="true" />{tr("Keep answering", "उत्तर देते रहें")}</button>
           <button type="button" className={styles.primary} onClick={() => void submit(false)}><Send size={15} aria-hidden="true" />{tr("Submit test", "टेस्ट जमा करें")}</button>
@@ -235,8 +291,9 @@ export function TestQuiz({ dashboard }: { dashboard: QuizDashboard }) {
 }
 
 /* ================================================================ Setup */
-function Setup({ tr, say, dashboard, sources, source, loaded, failed, subjects, rating, count, timer, layout, stats, history, resume, onResume, onDiscard, onSource, onSubjects, onRating, onCount, onTimer, onLayout, onStart }: {
+function Setup({ tr, say, dashboard, sources, source, loaded, failed, subjects, rating, count, timer, layout, stats, history, resume, mode, onMode, onResume, onDiscard, onSource, onSubjects, onRating, onCount, onTimer, onLayout, onStart }: {
   tr: Tr; say: (text: string) => string; dashboard: QuizDashboard; sources: QuizSource[]; source: QuizSource; loaded: QuizQuestion[] | null; failed: boolean;
+  mode: QuizMode; onMode: (mode: QuizMode) => void;
   subjects: string[]; rating: Rating; count: number; timer: TimerChoice; layout: Layout; stats: HistoryPage["stats"] | null; history: ReactNode;
   resume: { session: QuizSession; name: string } | null; onResume: () => void; onDiscard: () => void;
   onSource: (id: string) => void; onSubjects: (subjects: string[]) => void; onRating: (rating: Rating) => void; onCount: (count: number) => void; onTimer: (timer: TimerChoice) => void; onLayout: (layout: Layout) => void; onStart: () => void;
@@ -251,10 +308,18 @@ function Setup({ tr, say, dashboard, sources, source, loaded, failed, subjects, 
   const size = Math.min(count, available.length);
   const seconds = testSeconds(timer, size, source.pace);
   const marks = available.length ? [...new Set(available.map(q => `${q.marks}|${q.negative}`))] : [];
+  // (In a mock every bank question can appear, so `available` already spans its marks.)
   const markLine = marks.length === 1 ? (() => { const [m, n] = marks[0].split("|").map(Number); return n ? tr(`+${m} right · −${n} wrong`, `सही +${m} · गलत −${n}`) : tr(`+${m} each · no negative marking`, `हर प्रश्न +${m} · कोई ऋणात्मक अंकन नहीं`); })()
     : marks.length ? tr("The exam's own marks per subject, with negative marking", "विषय के अनुसार परीक्षा के अपने अंक, ऋणात्मक अंकन सहित") : "–";
   const maxMarks = Math.round(available.slice(0, size).reduce((n, q) => n + q.marks, 0) * 100) / 100;
   const ratingCount = (r: Rating) => loaded ? eligible(loaded, { subjects, rating: r }).length : 0;
+  // A full-length mock: the paper as the bank can fill it, its time and maximum marks.
+  const mock = mode === "mock" ? source.mock : undefined;
+  const mockRows = useMemo(() => mock && loaded ? pickMock(loaded, mock, 1) : [], [mock, loaded]);
+  const mockSections = useMemo(() => mock ? mock.sections.map(section => ({ ...section, filled: mockRows.filter(q => sectionOf(mock, q.subject) === section.name).length })) : [], [mock, mockRows]);
+  const shownSize = mock ? mockRows.length : size;
+  const shownMax = mock ? Math.round(mockRows.reduce((n, q) => n + q.marks, 0) * 100) / 100 : maxMarks;
+  const shownSeconds = mock ? mock.minutes * 60 : seconds;
   const toggle = (subject: string) => onSubjects(subjects.includes(subject) ? subjects.filter(s => s !== subject) : [...subjects, subject]);
 
   return <div className={styles.setup}>
@@ -299,6 +364,33 @@ function Setup({ tr, say, dashboard, sources, source, loaded, failed, subjects, 
           </div>
         </section>
 
+        {source.mock && <section className={styles.step} aria-labelledby="tq-step-mode">
+          <h2 id="tq-step-mode"><span><GraduationCap size={13} aria-hidden="true" /></span>{tr("Test type", "टेस्ट का प्रकार")}</h2>
+          <div className={styles.modeCards} role="radiogroup" aria-label={tr("Test type", "टेस्ट का प्रकार")}>
+            <button type="button" role="radio" aria-checked={mode === "practice"} onClick={() => onMode("practice")}>
+              <Dumbbell size={18} aria-hidden="true" /><b>{tr("Practice test", "अभ्यास टेस्ट")}</b>
+              <small>{tr("Choose subjects, number of questions, timer and rating.", "विषय, प्रश्नों की संख्या, टाइमर और रेटिंग चुनें।")}</small>
+            </button>
+            <button type="button" role="radio" aria-checked={mode === "mock"} onClick={() => onMode("mock")}>
+              <GraduationCap size={18} aria-hidden="true" /><b>{tr("Full-length mock", "पूर्ण मॉक टेस्ट")}</b>
+              <small>{tr(`${say(source.mock.paper)}: ${mockSize(source.mock)} questions, ${source.mock.minutes} minutes, official sections and marking, rank among all students.`,
+                `${say(source.mock.paper)}: ${mockSize(source.mock)} प्रश्न, ${source.mock.minutes} मिनट, आधिकारिक खंड और अंकन, सभी विद्यार्थियों में रैंक।`)}</small>
+            </button>
+          </div>
+        </section>}
+
+        {mock ? <section className={styles.step} aria-labelledby="tq-step-pattern" aria-busy={!loaded}>
+          <h2 id="tq-step-pattern"><span>2</span>{tr("Paper pattern", "प्रश्नपत्र का स्वरूप")}<small>{say(mock.paper)}</small></h2>
+          <table className={styles.patternTable}>
+            <thead><tr><th scope="col">{tr("Section", "खंड")}</th><th scope="col">{tr("Questions", "प्रश्न")}</th><th scope="col">{tr("Marks", "अंक")}</th></tr></thead>
+            <tbody>{mockSections.map(section => { const own = mockRows.filter(q => sectionOf(mock, q.subject) === section.name);
+              return <tr key={section.name}><th scope="row">{say(section.name)}</th>
+                <td>{loaded ? section.filled : "…"}{loaded && section.filled < section.count && <small>{tr(` of ${section.count}`, ` / ${section.count}`)}</small>}</td>
+                <td>{loaded ? Math.round(own.reduce((n, q) => n + q.marks, 0) * 100) / 100 : "…"}</td></tr>; })}</tbody>
+          </table>
+          {mock.note && <p className={styles.patternNote}><FileText size={14} aria-hidden="true" />{say(mock.note)}</p>}
+          {loaded && mockRows.length < mockSize(mock) && <p className={styles.patternNote}>{tr(`The question bank fills ${mockRows.length} of the paper's ${mockSize(mock)} questions; the time stays the paper's own.`, `प्रश्न बैंक से प्रश्नपत्र के ${mockSize(mock)} में से ${mockRows.length} प्रश्न बनते हैं; समय प्रश्नपत्र जितना ही रहेगा।`)}</p>}
+        </section> : <>
         <section className={styles.step} aria-labelledby="tq-step-2" aria-busy={!loaded}>
           <h2 id="tq-step-2"><span>2</span>{tr("Subjects", "विषय")}<small>{loaded ? tr(`${loaded.length} questions in ${say(source.name)}`, `${say(source.name)} में ${loaded.length} प्रश्न`) : ""}</small></h2>
           {failed ? <p className={styles.muted}>{tr("These questions could not load. Check your connection and choose the test again.", "प्रश्न लोड नहीं हो सके। कनेक्शन जाँचें और टेस्ट फिर से चुनें।")}</p>
@@ -342,18 +434,19 @@ function Setup({ tr, say, dashboard, sources, source, loaded, failed, subjects, 
             <button type="button" role="radio" aria-checked={layout === "single"} onClick={() => onLayout("single")}><Square size={13} aria-hidden="true" />{tr("One question at a time", "एक बार में एक प्रश्न")}</button>
           </div>
         </section>
+        </>}
       </div>
 
       <aside className={styles.summary} aria-label={tr("Your test", "आपका टेस्ट")}>
         <p className={styles.summaryKicker}>{tr("Your test", "आपका टेस्ट")}</p>
-        <h3>{say(source.name)}</h3>
+        <h3>{say(source.name)}{mock && <span className={styles.mockBadge}>{tr("Full mock", "पूर्ण मॉक")}</span>}</h3>
         <dl>
-          <div><dt><ListChecks size={14} aria-hidden="true" />{tr("Questions", "प्रश्न")}</dt><dd>{loaded ? size : "…"}</dd></div>
-          <div><dt><Trophy size={14} aria-hidden="true" />{tr("Maximum marks", "पूर्णांक")}</dt><dd>{loaded ? maxMarks : "…"}</dd></div>
-          <div><dt><Clock size={14} aria-hidden="true" />{tr("Time", "समय")}</dt><dd>{seconds ? clock(seconds) : tr("No limit", "असीमित")}</dd></div>
+          <div><dt><ListChecks size={14} aria-hidden="true" />{tr("Questions", "प्रश्न")}</dt><dd>{loaded ? shownSize : "…"}</dd></div>
+          <div><dt><Trophy size={14} aria-hidden="true" />{tr("Maximum marks", "पूर्णांक")}</dt><dd>{loaded ? shownMax : "…"}</dd></div>
+          <div><dt><Clock size={14} aria-hidden="true" />{tr("Time", "समय")}</dt><dd>{shownSeconds ? clock(shownSeconds) : tr("No limit", "असीमित")}</dd></div>
           <div><dt><Scale size={14} aria-hidden="true" />{tr("Marking", "अंकन")}</dt><dd>{markLine}</dd></div>
         </dl>
-        <button type="button" className={styles.startButton} disabled={!loaded || !size} onClick={onStart}><Play size={17} aria-hidden="true" />{tr("Start the test", "टेस्ट शुरू करें")}</button>
+        <button type="button" className={styles.startButton} disabled={!loaded || !shownSize} onClick={onStart}>{mock ? <><FileText size={17} aria-hidden="true" />{tr("Read instructions", "निर्देश पढ़ें")}</> : <><Play size={17} aria-hidden="true" />{tr("Start the test", "टेस्ट शुरू करें")}</>}</button>
         <ul className={styles.rules}>
           <li>{tr("Answer in any order; change an answer any time before you submit.", "किसी भी क्रम में उत्तर दें; जमा करने से पहले उत्तर कभी भी बदलें।")}</li>
           <li>{tr("Mark a question for review and come back from the palette.", "प्रश्न को समीक्षा के लिए चिह्नित करें और पैलेट से लौटें।")}</li>
@@ -365,6 +458,55 @@ function Setup({ tr, say, dashboard, sources, source, loaded, failed, subjects, 
     </div>
     {history}
   </div>;
+}
+
+/**
+ * The exam's instructions page before a full-length mock (as NTA, UPSC and SSC computer-based tests show them): the
+ * paper, its sections and marking, the timer, the palette colours, the buttons, and a declaration to tick before
+ * "I am ready to begin".
+ */
+function Instructions({ tr, say, source, mock, size, onBack, onBegin }: { tr: Tr; say: (text: string) => string; source: QuizSource; mock: MockPattern; size: number; onBack: () => void; onBegin: () => void }) {
+  const [agreed, setAgreed] = useState(false);
+  return <section className={styles.instructions} aria-labelledby="tq-instructions">
+    <header>
+      <p className={styles.kicker}><FileText size={15} aria-hidden="true" />{tr("General instructions", "सामान्य निर्देश")} · {say(source.name)}</p>
+      <h1 id="tq-instructions">{say(mock.paper)}</h1>
+      <dl className={styles.instructionFacts}>
+        <div><dt>{tr("Questions", "प्रश्न")}</dt><dd>{size}</dd></div>
+        <div><dt>{tr("Duration", "अवधि")}</dt><dd>{tr(`${mock.minutes} minutes`, `${mock.minutes} मिनट`)}</dd></div>
+        <div><dt>{tr("Sections", "खंड")}</dt><dd>{mock.sections.length}</dd></div>
+      </dl>
+    </header>
+    <ol className={styles.instructionList}>
+      <li>{tr(`The clock at the top counts down from ${mock.minutes} minutes. When it reaches zero, the paper is submitted for you with the answers you have saved.`, `ऊपर की घड़ी ${mock.minutes} मिनट से उल्टी गिनती करती है। शून्य होते ही सहेजे गए उत्तरों के साथ प्रश्नपत्र अपने-आप जमा हो जाएगा।`)}</li>
+      <li>{tr("The paper is in sections. Use the section tabs above the question to move between them; you can return to any section until you submit.", "प्रश्नपत्र खंडों में है। खंडों के बीच जाने के लिए प्रश्न के ऊपर के टैब का उपयोग करें; जमा करने तक किसी भी खंड में लौट सकते हैं।")}</li>
+      <li>{tr("The question palette on the right shows each question's status:", "दाईं ओर का प्रश्न पैलेट हर प्रश्न की स्थिति दिखाता है:")}
+        <ul className={styles.legend} data-inline="">
+          <li data-state="new">{tr("Not visited", "नहीं देखा")}</li>
+          <li data-state="skipped">{tr("Not answered", "उत्तर नहीं दिया")}</li>
+          <li data-state="answered">{tr("Answered", "उत्तर दिया")}</li>
+          <li data-state="marked">{tr("Marked for review", "समीक्षा हेतु")}</li>
+          <li data-state="marked-answered">{tr("Answered & marked for review (will be evaluated)", "उत्तर दिया व समीक्षा हेतु (मूल्यांकन होगा)")}</li>
+        </ul>
+      </li>
+      <li>{tr("Save & Next saves your answer and opens the next question. Mark for Review & Next flags the question to look at again. Clear Response removes your answer.", "सहेजें व अगला उत्तर सहेजकर अगला प्रश्न खोलता है। समीक्षा हेतु चिह्नित करें व अगला प्रश्न को दोबारा देखने के लिए चिह्नित करता है। उत्तर हटाएँ आपका उत्तर मिटा देता है।")}</li>
+      <li>{tr("An answered question marked for review is evaluated. A question marked without an answer is not.", "समीक्षा हेतु चिह्नित उत्तर दिया गया प्रश्न जाँचा जाएगा। बिना उत्तर वाला चिह्नित प्रश्न नहीं।")}</li>
+      <li>{tr("The test opens full screen. Leaving the test window (another tab or app) is counted and shown on your result.", "टेस्ट पूर्ण स्क्रीन में खुलेगा। टेस्ट विंडो छोड़ना (दूसरा टैब या ऐप) गिना जाएगा और परिणाम में दिखेगा।")}</li>
+      <li>{tr("Your answers are saved as you go, so a lost connection or reload resumes the paper where you left it, with the same time left.", "आपके उत्तर साथ-साथ सहेजे जाते हैं, इसलिए कनेक्शन टूटने या रीलोड होने पर प्रश्नपत्र उतने ही बचे समय के साथ वहीं से जारी होगा।")}</li>
+      <li>{tr("After you submit, you get your score, your rank and percentile among every student who took this mock, section-wise analysis, time analysis and every answer explained.", "जमा करने के बाद आपको स्कोर, इस मॉक को देने वाले सभी विद्यार्थियों में रैंक व पर्सेंटाइल, खंडवार विश्लेषण, समय विश्लेषण और हर उत्तर की व्याख्या मिलेगी।")}</li>
+    </ol>
+    <h2 className={styles.instructionHead}><Scale size={16} aria-hidden="true" />{tr("Sections and marking", "खंड और अंकन")}</h2>
+    <ul className={styles.instructionSections}>{mock.sections.map((section, i) => <li key={section.name}><span>{i + 1}</span><b>{say(section.name)}</b><small>{tr(`${section.count} questions`, `${section.count} प्रश्न`)}</small></li>)}</ul>
+    {mock.note && <p className={styles.patternNote}><FileText size={14} aria-hidden="true" />{say(mock.note)}</p>}
+    <label className={styles.declaration}>
+      <input type="checkbox" checked={agreed} onChange={event => setAgreed(event.target.checked)} />
+      <span>{tr("I have read and understood the instructions. I will not use any unfair means during this test, and I am ready to begin.", "मैंने निर्देश पढ़ और समझ लिए हैं। मैं इस टेस्ट में कोई अनुचित साधन नहीं अपनाऊँगा/अपनाऊँगी, और मैं शुरू करने के लिए तैयार हूँ।")}</span>
+    </label>
+    <div className={styles.instructionActions}>
+      <button type="button" className={styles.ghost} onClick={onBack}><ArrowLeft size={15} aria-hidden="true" />{tr("Back", "वापस")}</button>
+      <button type="button" className={styles.startButton} disabled={!agreed || !size} onClick={onBegin}><Play size={17} aria-hidden="true" />{tr("I am ready to begin", "मैं शुरू करने के लिए तैयार हूँ")}</button>
+    </div>
+  </section>;
 }
 
 /** An unfinished test from earlier (this or another device): resume it or discard it. */
@@ -396,10 +538,19 @@ export function PageButtons({ page, pages, onPage, tr, label }: { page: number; 
   </nav>;
 }
 
-function Test({ tr, say, source, questions, answers, marked, visited, index, now, startedAt, deadline, layout, onAnswer, onClear, onMark, onGo, onLayout, onSubmit }: {
+function Test({ tr, say, source, questions, answers, marked, visited, index, now, startedAt, deadline, layout, mock, switches, away, fullscreen, onDismissAway, onFullscreen, onAnswer, onClear, onMark, onGo, onLayout, onSubmit }: {
   tr: Tr; say: (text: string) => string; source: QuizSource; questions: QuizQuestion[]; answers: Answers; marked: Set<string>; visited: Set<string>; index: number; now: number; startedAt: number; deadline: number | null; layout: Layout;
+  mock?: MockPattern; switches: number; away: boolean; fullscreen: boolean; onDismissAway: () => void; onFullscreen: () => void;
   onAnswer: (id: string, option: number) => void; onClear: (id: string) => void; onMark: (id: string) => void; onGo: (index: number) => void; onLayout: (layout: Layout) => void; onSubmit: () => void;
 }) {
+  // A mock is in sections (the paper's own order); the palette shows the current section, as computer-based tests do.
+  const sections = useMemo(() => {
+    if (!mock) return [];
+    const out: { name: string; from: number; to: number }[] = [];
+    questions.forEach((x, i) => { const name = sectionOf(mock, x.subject); const last = out.at(-1); if (last?.name === name) last.to = i; else out.push({ name, from: i, to: i }); });
+    return out;
+  }, [mock, questions]);
+  const section = sections.find(x => index >= x.from && index <= x.to);
   const answered = questions.filter(x => answers[x.id] !== undefined).length;
   const left = deadline ? Math.max(0, Math.ceil((deadline - now) / 1000)) : null;
   const total = deadline ? Math.round((deadline - startedAt) / 1000) : null;
@@ -419,18 +570,26 @@ function Test({ tr, say, source, questions, answers, marked, visited, index, now
       {left !== null ? <span className={styles.clock} data-low={left <= 60 || undefined} role="timer" aria-live={left <= 60 ? "polite" : "off"} aria-label={tr(`Time left ${clock(left)}`, `बचा समय ${clock(left)}`)}>
         <Timer size={16} aria-hidden="true" />{clock(left)}{total ? <i style={{ width: `${(left / total) * 100}%` }} aria-hidden="true" /> : null}</span>
         : <span className={styles.clock}><History size={16} aria-hidden="true" />{clock((now - startedAt) / 1000)}</span>}
+      {mock && <button type="button" className={styles.ghost} onClick={onFullscreen} aria-pressed={fullscreen}>{fullscreen ? <Minimize2 size={15} aria-hidden="true" /> : <Maximize2 size={15} aria-hidden="true" />}{fullscreen ? tr("Exit full screen", "पूर्ण स्क्रीन बंद") : tr("Full screen", "पूर्ण स्क्रीन")}</button>}
       <button type="button" className={styles.primary} onClick={onSubmit}><Send size={15} aria-hidden="true" />{tr("Submit test", "टेस्ट जमा करें")}</button>
     </div>
+    {away && <p className={styles.awayWarning} role="alert"><ShieldAlert size={16} aria-hidden="true" />
+      <span>{tr(`You left the test window (${switches} time${switches === 1 ? "" : "s"}). In the real exam this is not allowed; it is recorded on your result.`, `आपने टेस्ट विंडो छोड़ी (${switches} बार)। असली परीक्षा में इसकी अनुमति नहीं है; यह आपके परिणाम में दर्ज होगा।`)}</span>
+      <button type="button" className={styles.ghost} onClick={onDismissAway}>{tr("Back to the test", "टेस्ट पर लौटें")}</button></p>}
+    {sections.length > 1 && <div className={styles.sectionTabs} role="group" aria-label={tr("Sections", "खंड")}>
+      {sections.map(x => { const own = questions.slice(x.from, x.to + 1); const done = own.filter(q => answers[q.id] !== undefined).length;
+        return <button key={x.name} type="button" aria-pressed={x === section} onClick={() => onGo(x.from)}>{say(x.name)}<small>{done}/{own.length}</small></button>; })}
+    </div>}
 
     <div className={styles.testGrid}>
       <div id="tq-page" className={styles.testMain}>
-        <div className={styles.layoutBar}>
+        {!mock && <div className={styles.layoutBar}>
           <div className={styles.segment} role="radiogroup" aria-label={tr("Layout", "लेआउट")}>
             <button type="button" role="radio" aria-checked={layout === "page"} onClick={() => onLayout("page")}><LayoutGrid size={14} aria-hidden="true" />{tr(`${QUIZ_PAGE} per page`, `हर पृष्ठ पर ${QUIZ_PAGE}`)}</button>
             <button type="button" role="radio" aria-checked={layout === "single"} onClick={() => onLayout("single")}><Square size={13} aria-hidden="true" />{tr("One at a time", "एक बार में एक")}</button>
           </div>
           {layout === "page" && <PageButtons page={page} pages={pages} onPage={goPage} tr={tr} label={tr("Test pages", "टेस्ट के पृष्ठ")} />}
-        </div>
+        </div>}
 
         {layout === "page" ? <>
           <ol className={styles.pageQuestions} start={page * QUIZ_PAGE + 1}>
@@ -448,6 +607,10 @@ function Test({ tr, say, source, questions, answers, marked, visited, index, now
         </> : <article className={styles.question} aria-labelledby={`tq-text-${index + 1}`}>
           <QuestionBody q={q} no={index + 1} tr={tr} chosen={answers[q.id]} marked={marked.has(q.id)} onAnswer={option => onAnswer(q.id, option)} onClear={() => onClear(q.id)} onMark={() => onMark(q.id)} big />
           <div className={styles.qActions}>
+            {mock && <>
+              <button type="button" className={styles.markNext} onClick={() => { if (!marked.has(q.id)) onMark(q.id); onGo(Math.min(index + 1, questions.length - 1)); }}><Bookmark size={14} aria-hidden="true" />{tr("Mark for review & next", "समीक्षा हेतु चिह्नित करें व अगला")}</button>
+              <button type="button" className={styles.ghost} onClick={() => onClear(q.id)} disabled={answers[q.id] === undefined}><Eraser size={14} aria-hidden="true" />{tr("Clear response", "उत्तर हटाएँ")}</button>
+            </>}
             <span className={styles.grow} />
             <button type="button" className={styles.ghost} onClick={() => onGo(index - 1)} disabled={index === 0}><ArrowLeft size={15} aria-hidden="true" />{tr("Previous", "पिछला")}</button>
             {index < questions.length - 1 ? <button type="button" className={styles.primary} onClick={() => onGo(index + 1)}>{tr("Save & next", "सहेजें व अगला")}<ArrowRight size={15} aria-hidden="true" /></button>
@@ -457,13 +620,14 @@ function Test({ tr, say, source, questions, answers, marked, visited, index, now
       </div>
 
       <aside className={styles.palette} aria-label={tr("Question palette", "प्रश्न पैलेट")}>
-        <h3>{tr("Question palette", "प्रश्न पैलेट")}</h3>
-        <ol>{questions.map((x, i) => <li key={x.id} data-page-start={i % QUIZ_PAGE === 0 && i > 0 || undefined}><button type="button" data-state={state(x)} aria-current={i === index ? "step" : undefined}
+        <h3>{tr("Question palette", "प्रश्न पैलेट")}{section && sections.length > 1 && <small>{say(section.name)}</small>}</h3>
+        <ol start={section && sections.length > 1 ? section.from + 1 : 1}>{questions.map((x, i) => ({ x, i })).filter(({ i }) => !section || sections.length < 2 || (i >= section.from && i <= section.to)).map(({ x, i }) => <li key={x.id} data-page-start={!mock && i % QUIZ_PAGE === 0 && i > 0 || undefined}><button type="button" data-state={state(x)} aria-current={i === index ? "step" : undefined}
           data-onpage={layout === "page" && Math.floor(i / QUIZ_PAGE) === page || undefined} onClick={() => jump(i)} aria-label={tr(`Question ${i + 1}`, `प्रश्न ${i + 1}`)}>{i + 1}</button></li>)}</ol>
         <ul className={styles.legend}>
-          <li data-state="answered">{tr("Answered", "उत्तर दिया")} · {answered}</li>
+          <li data-state="answered">{tr("Answered", "उत्तर दिया")} · {questions.filter(x => state(x) === "answered").length}</li>
           <li data-state="skipped">{tr("Not answered", "उत्तर नहीं दिया")} · {questions.filter(x => state(x) === "skipped").length}</li>
-          <li data-state="marked">{tr("Marked for review", "समीक्षा हेतु")} · {marked.size}</li>
+          <li data-state="marked">{tr("Marked for review", "समीक्षा हेतु")} · {questions.filter(x => state(x) === "marked").length}</li>
+          <li data-state="marked-answered">{tr("Answered & marked (evaluated)", "उत्तर दिया व चिह्नित (मूल्यांकन होगा)")} · {questions.filter(x => state(x) === "marked-answered").length}</li>
           <li data-state="new">{tr("Not visited", "नहीं देखा")} · {questions.filter(x => state(x) === "new").length}</li>
         </ul>
         <p className={styles.saved}><CheckCircle2 size={13} aria-hidden="true" />{tr("Your answers are saved as you go. You can leave and resume this test later.", "आपके उत्तर साथ-साथ सहेजे जा रहे हैं। आप बाद में यह टेस्ट जारी रख सकते हैं।")}</p>
@@ -495,19 +659,28 @@ function QuestionBody({ q, no, tr, chosen, marked, onAnswer, onClear, onMark, bi
   </>;
 }
 
-function SubmitSummary({ tr, questions, answers, marked }: { tr: Tr; questions: QuizQuestion[]; answers: Answers; marked: Set<string> }) {
+function SubmitSummary({ tr, questions, answers, marked, mock }: { tr: Tr; questions: QuizQuestion[]; answers: Answers; marked: Set<string>; mock?: MockPattern }) {
   const answered = questions.filter(q => answers[q.id] !== undefined).length;
-  return <dl className={styles.submitStats}>
-    <div data-tone="good"><dt>{tr("Answered", "उत्तर दिए")}</dt><dd>{answered}</dd></div>
-    <div data-tone="warn"><dt>{tr("Not answered", "बिना उत्तर")}</dt><dd>{questions.length - answered}</dd></div>
-    <div data-tone="info"><dt>{tr("Marked for review", "समीक्षा हेतु")}</dt><dd>{marked.size}</dd></div>
-  </dl>;
+  const names = mock ? [...new Set(questions.map(q => sectionOf(mock, q.subject)))] : [];
+  return <>
+    <dl className={styles.submitStats}>
+      <div data-tone="good"><dt>{tr("Answered", "उत्तर दिए")}</dt><dd>{answered}</dd></div>
+      <div data-tone="warn"><dt>{tr("Not answered", "बिना उत्तर")}</dt><dd>{questions.length - answered}</dd></div>
+      <div data-tone="info"><dt>{tr("Marked for review", "समीक्षा हेतु")}</dt><dd>{marked.size}</dd></div>
+    </dl>
+    {names.length > 1 && <table className={styles.patternTable}>
+      <thead><tr><th scope="col">{tr("Section", "खंड")}</th><th scope="col">{tr("Answered", "उत्तर दिए")}</th><th scope="col">{tr("Not answered", "बिना उत्तर")}</th><th scope="col">{tr("Marked", "चिह्नित")}</th></tr></thead>
+      <tbody>{names.map(name => { const own = questions.filter(q => sectionOf(mock!, q.subject) === name); const done = own.filter(q => answers[q.id] !== undefined).length;
+        return <tr key={name}><th scope="row">{name}</th><td>{done}</td><td>{own.length - done}</td><td>{own.filter(q => marked.has(q.id)).length}</td></tr>; })}</tbody>
+    </table>}
+  </>;
 }
 
 /* ================================================================ Result */
 type Filter = "all" | "correct" | "wrong" | "skipped";
-function Result({ tr, say, source, result, attempt, history, stats, stored, timeUp, reviewing, saving, localize, onRetakeWrong, onRetake, onPractise, onNew }: {
+function Result({ tr, say, source, result, attempt, history, stats, stored, timeUp, reviewing, saving, localize, dashboard, mode, seconds, onRetakeWrong, onRetake, onPractise, onNew }: {
   tr: Tr; say: (text: string) => string; source: QuizSource; result: QuizResult; attempt: AttemptDetail; history: ReactNode; stats: HistoryPage["stats"] | null; stored: boolean;
+  dashboard: QuizDashboardId; mode: QuizMode; seconds: Record<string, number>;
   timeUp: boolean; reviewing: boolean; saving: boolean; localize: <T>(value: T) => T;
   onRetakeWrong: () => void; onRetake: () => void; onPractise: (subjects: string[]) => void; onNew: () => void;
 }) {
@@ -521,8 +694,14 @@ function Result({ tr, say, source, result, attempt, history, stats, stored, time
   const circumference = 2 * Math.PI * 52;
   const counts: Record<Filter, number> = { all: result.rows.length, correct: result.correct, wrong: result.wrong, skipped: result.skipped };
   const average = result.rows.length ? Math.round(attempt.seconds / result.rows.length) : 0;
+  // Rank and percentile among every student's best on this test (saved attempts only: a browser-only one has no rank).
+  const standing = useQuizStanding(dashboard, attempt.sourceId, mode, attempt.percent, !saving && !attempt.id.startsWith("local-") && attempt.id !== "pending");
+  const times = useMemo(() => timeReport(result.rows, seconds), [result.rows, seconds]);
+  const timed = times.total > 0;
+  const switches = Number(attempt.settings.switches ?? 0);
   return <div className={styles.result}>
     {timeUp && <p className={styles.timeUp} role="status"><Clock size={16} aria-hidden="true" />{tr("Time was up, so your test was submitted with the answers you had given.", "समय पूरा हुआ, इसलिए दिए गए उत्तरों के साथ टेस्ट जमा हो गया।")}</p>}
+    {switches > 0 && <p className={styles.awayWarning} role="status"><ShieldAlert size={16} aria-hidden="true" /><span>{tr(`The test window was left ${switches} time${switches === 1 ? "" : "s"} during this mock. In the exam hall that would be reported.`, `इस मॉक के दौरान टेस्ट विंडो ${switches} बार छोड़ी गई। परीक्षा केंद्र में इसकी सूचना दी जाती।`)}</span></p>}
     <section className={styles.scoreCard} aria-labelledby="tq-score">
       <div className={styles.ring} data-grade={result.grade.mark}>
         <svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="52" className={styles.ringTrack} /><circle cx="60" cy="60" r="52" className={styles.ringValue} strokeDasharray={`${(result.percent / 100) * circumference} ${circumference}`} /></svg>
@@ -558,6 +737,8 @@ function Result({ tr, say, source, result, attempt, history, stats, stored, time
           : stats?.best != null ? tr(`${stats.best - attempt.percent} points below your best. Your full history is below.`, `आपके सर्वश्रेष्ठ से ${stats.best - attempt.percent} अंक कम। पूरा इतिहास नीचे है।`) : null}</p>
       </section>
 
+      <StandingPanel tr={tr} standing={standing} percent={attempt.percent} mode={mode} india={dashboard === "exams" || dashboard === "boards"} />
+
       <section className={styles.panel} aria-labelledby="tq-subjects">
         <h3 id="tq-subjects"><BarChart3 size={17} aria-hidden="true" />{tr("Subject-wise performance", "विषयवार प्रदर्शन")}</h3>
         <ul className={styles.subjects}>
@@ -568,6 +749,32 @@ function Result({ tr, say, source, result, attempt, history, stats, stored, time
         </ul>
       </section>
     </div>
+
+    {timed && <section className={styles.panel} aria-labelledby="tq-time">
+      <h3 id="tq-time"><Timer size={17} aria-hidden="true" />{tr("Time analysis", "समय विश्लेषण")}</h3>
+      <dl className={styles.boardStats}>
+        <div><dt>{tr("Per question", "प्रति प्रश्न")}</dt><dd>{times.average}s</dd></div>
+        <div><dt>{tr("On right answers", "सही उत्तरों पर")}</dt><dd>{times.byStatus.correct}s</dd></div>
+        <div><dt>{tr("On wrong answers", "गलत उत्तरों पर")}</dt><dd>{times.byStatus.wrong}s</dd></div>
+        <div><dt>{tr("On skipped", "छोड़े गए पर")}</dt><dd>{times.byStatus.skipped}s</dd></div>
+      </dl>
+      <div className={styles.timeGrid}>
+        <div>
+          <p className={styles.muted}>{tr("Average time by subject, slowest first", "विषय के अनुसार औसत समय, सबसे धीमा पहले")}</p>
+          <ul className={styles.subjects}>{times.bySubject.slice(0, 8).map(row => <li key={row.subject} data-level="fair">
+            <span className={styles.subjectName}><b>{say(localize({ subject: row.subject }).subject)}</b><small>{tr(`${clock(row.seconds)} in all`, `कुल ${clock(row.seconds)}`)}</small></span>
+            <span className={styles.bar}><i style={{ width: `${Math.min(100, (row.average / Math.max(1, times.bySubject[0].average)) * 100)}%` }} /></span><b>{row.average}s</b></li>)}</ul>
+        </div>
+        {times.slowest.length > 0 && <div>
+          <p className={styles.muted}>{tr("Questions that took longest", "सबसे ज़्यादा समय लेने वाले प्रश्न")}</p>
+          <ol className={styles.slowest}>{times.slowest.map(row => <li key={row.id} data-status={row.status}><b>{tr(`Q${row.no}`, `प्र${row.no}`)}</b><span>{clock(row.seconds)}</span>
+            <small>{row.status === "correct" ? tr("right", "सही") : row.status === "wrong" ? tr("wrong", "गलत") : tr("skipped", "छोड़ा")}</small></li>)}</ol>
+        </div>}
+      </div>
+      <p className={styles.boardNote}>{times.byStatus.wrong > times.byStatus.correct * 1.4 && result.wrong > 0
+        ? tr("You spent much longer on questions you got wrong. In the exam, skip a question after a minute and come back to it.", "आपने गलत हुए प्रश्नों पर काफ़ी ज़्यादा समय लगाया। परीक्षा में एक मिनट बाद प्रश्न छोड़कर बाद में लौटें।")
+        : tr("Your time was spread evenly. Keep the same pace and attempt more questions.", "आपका समय संतुलित रहा। यही गति रखें और अधिक प्रश्न हल करें।")}</p>
+    </section>}
 
     <section className={styles.improve} aria-labelledby="tq-improve">
       <div>
@@ -603,6 +810,7 @@ function Result({ tr, say, source, result, attempt, history, stats, stored, time
               <span className={styles.qNo}>{no}</span><span className={styles.tag}>{q.subject}</span>
               <span className={styles.status}>{row.status === "correct" ? <><CheckCircle2 size={13} aria-hidden="true" />{tr("Correct", "सही")}</> : row.status === "wrong" ? <><XCircle size={13} aria-hidden="true" />{tr("Wrong", "गलत")}</> : <><CircleSlash size={13} aria-hidden="true" />{tr("Skipped", "छोड़ा")}</>}</span>
               <span className={styles.earned} data-sign={row.earned > 0 ? "plus" : row.earned < 0 ? "minus" : "zero"}>{tr(`${signed(row.earned)} of ${q.marks} mark${q.marks === 1 ? "" : "s"}`, `${q.marks} में ${signed(row.earned)} अंक`)}</span>
+              {seconds[q.id] ? <span className={styles.tag}><Timer size={11} aria-hidden="true" />{clock(seconds[q.id])}</span> : null}
               {q.stars ? <span className={styles.stars} aria-label={tr(`${q.stars} stars`, `${q.stars} स्टार`)}>{Array.from({ length: q.stars }, (_, i) => <Star key={i} size={11} aria-hidden="true" />)}</span> : null}
             </p>
             {q.context && <details className={styles.context}><summary>{q.contextLabel ?? tr("Passage", "गद्यांश")}</summary><p>{q.context}</p></details>}
@@ -624,4 +832,31 @@ function Result({ tr, say, source, result, attempt, history, stats, stored, time
     </section>
     {history}
   </div>;
+}
+
+/**
+ * Where this score stands among every student who took the same test (supabase/migrations/0060_quiz_standing.sql):
+ * rank, NTA-style percentile, the topper's and the average score, and a bar per 10% band with the student's own band.
+ */
+function StandingPanel({ tr, standing, percent, mode, india }: { tr: Tr; standing: Standing | null | undefined; percent: number; mode: QuizMode; india: boolean }) {
+  const band = Math.min(9, Math.floor(percent / 10));
+  const top = standing ? Math.max(1, ...standing.buckets) : 1;
+  return <section className={styles.panel} aria-labelledby="tq-standing" aria-busy={standing === undefined}>
+    <h3 id="tq-standing"><Users size={17} aria-hidden="true" />{mode === "mock" && india ? tr("All-India standing", "अखिल भारतीय स्थिति") : tr("Among all students", "सभी विद्यार्थियों में")}</h3>
+    {standing === undefined ? <p className={styles.muted}><Loader2 size={15} className={styles.spin} aria-hidden="true" />{tr("Comparing with every student…", "सभी विद्यार्थियों से तुलना हो रही है…")}</p>
+      : !standing ? <p className={styles.muted}>{tr("Your rank appears here once this result is saved to your account.", "यह परिणाम आपके खाते में सहेजे जाने पर आपकी रैंक यहाँ दिखेगी।")}</p>
+      : <>
+        <dl className={styles.boardStats}>
+          <div><dt>{tr("Rank", "रैंक")}</dt><dd>#{standing.rank.toLocaleString("en-IN")}<small>{tr(` of ${standing.candidates.toLocaleString("en-IN")}`, ` / ${standing.candidates.toLocaleString("en-IN")}`)}</small></dd></div>
+          <div><dt>{tr("Percentile", "पर्सेंटाइल")}</dt><dd>{standing.percentile.toFixed(2)}</dd></div>
+          <div><dt>{tr("Topper", "टॉपर")}</dt><dd>{standing.topper}%</dd></div>
+          <div><dt>{tr("Average", "औसत")}</dt><dd>{standing.average}%</dd></div>
+        </dl>
+        <div className={styles.bands} role="img" aria-label={tr(`Scores of ${standing.candidates} students in 10% bands; yours is in ${band * 10}–${band * 10 + 10}%`, `${standing.candidates} विद्यार्थियों के स्कोर 10% समूहों में; आपका ${band * 10}–${band * 10 + 10}% में`)}>
+          {standing.buckets.map((n, i) => <span key={i} data-you={i === band || undefined} title={`${i * 10}–${i * 10 + 10}%: ${n}`}><i style={{ height: `${Math.max(4, (n / top) * 100)}%` }} /><small>{i * 10}</small></span>)}
+        </div>
+        <p className={styles.boardNote}>{tr(`You scored better than or equal to ${standing.percentile.toFixed(1)}% of the ${standing.candidates.toLocaleString("en-IN")} students who took this ${mode === "mock" ? "mock" : "test"} (each counted once, with their best).`,
+          `इस ${mode === "mock" ? "मॉक" : "टेस्ट"} को देने वाले ${standing.candidates.toLocaleString("en-IN")} विद्यार्थियों में से ${standing.percentile.toFixed(1)}% से आपका स्कोर बराबर या बेहतर है (हर विद्यार्थी एक बार, अपने सर्वश्रेष्ठ के साथ)।`)}</p>
+      </>}
+  </section>;
 }

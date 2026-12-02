@@ -12,8 +12,8 @@ jest.mock("next/headers", () => ({ headers: jest.fn() }));
 jest.mock("@/lib/server/db", () => ({ db: jest.fn() }));
 import { headers } from "next/headers";
 import { db } from "@/lib/server/db";
-import { deleteAttempts, getCoachState, listAttempts, missedItems, putSession, requestPortal, saveAttempt } from "@/lib/server/quiz-store";
-import { attemptSchema, coachStateSchema, sessionSchema } from "@/lib/quiz-progress";
+import { deleteAttempts, getCoachState, listAttempts, missedItems, putSession, requestPortal, saveAttempt, standing } from "@/lib/server/quiz-store";
+import { attemptSchema, coachStateSchema, sessionSchema, standingQuerySchema } from "@/lib/quiz-progress";
 
 type Result = { data?: unknown; error?: { code?: string; message: string } | null; count?: number };
 /** A PostgREST-like query that records every call and resolves to the next queued result. */
@@ -108,4 +108,25 @@ test("the migration creates the three tables, service-role only", () => {
     expect(sql).toContain(`alter table public.${table} enable row level security`);
   }
   expect(sql).toContain("revoke all on public.quiz_attempts, public.quiz_sessions, public.english_coach_state from anon, authenticated");
+});
+
+/* ---------- Standing among all students (supabase/migrations/0060_quiz_standing.sql, user request 2026-12-02) */
+test("a score's standing comes from the quiz_standing function for the caller, and is null until the migration runs", async () => {
+  const rpc = jest.fn().mockResolvedValueOnce({ data: { candidates: 5, rank: 3, percentile: 60, topper: 100, average: 77, attempts: 7, buckets: [0, 0, 0, 0, 0, 1, 0, 2, 0, 2] }, error: null })
+    .mockResolvedValueOnce({ data: null, error: { code: "PGRST202", message: "function not found" } });
+  jest.mocked(db).mockReturnValue({ rpc } as unknown as ReturnType<typeof db>);
+  expect(await standing("acct-1", "competitive", "exams", "entrance:neet", "mock", 70)).toEqual({ candidates: 5, rank: 3, percentile: 60, topper: 100, average: 77, attempts: 7, buckets: [0, 0, 0, 0, 0, 1, 0, 2, 0, 2] });
+  expect(rpc).toHaveBeenCalledWith("quiz_standing", { p_portal: "competitive", p_dashboard: "exams", p_source: "entrance:neet", p_mode: "mock", p_account: "acct-1", p_percent: 70 });
+  expect(await standing("acct-1", "competitive", "exams", "entrance:neet", "mock", 70)).toBeNull();
+  expect(standingQuerySchema.safeParse({ dashboard: "exams", source: "entrance:neet", mode: "mock", percent: "72" }).success).toBe(true);
+  expect(standingQuerySchema.safeParse({ dashboard: "exams", source: "x", percent: "140" }).success).toBe(false);
+});
+
+test("the standing migration ranks each account once by its best, keeps mocks apart from practice, service role only", () => {
+  const sql = readFileSync(path.join(process.cwd(), "supabase/migrations/0060_quiz_standing.sql"), "utf8");
+  expect(sql).toContain("create or replace function public.quiz_standing");
+  expect(sql).toContain("max(percent) as best");
+  expect(sql).toContain("coalesce(settings->>'mode', 'practice') = p_mode");
+  expect(sql).toContain("from public, anon, authenticated");
+  expect(sql).toContain("to service_role");
 });

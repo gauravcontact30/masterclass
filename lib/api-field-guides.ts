@@ -5,6 +5,8 @@
  * Facts come from each project's official documentation, checked on CHECKED_AT. The site does not link out, so
  * `source` is plain text (LangChain-family guides name the Docs by LangChain MCP servers they were checked against).
  */
+import { AWS_FIELD_GUIDES } from "./api-field-guides-aws";
+
 export type GuideEssential = { name: string; summary: string; signature: string };
 export type FieldGuide = {
   id: string; name: string; logo: string; tagline: string; version?: string; install: string; source: string;
@@ -15,7 +17,7 @@ export const CHECKED_AT = "2026-11-03";
 /** How many APIs a non-member can read, per technology. */
 export const FREE_APIS = 5;
 
-export const FIELD_GUIDES: FieldGuide[] = [
+const CORE_GUIDES: FieldGuide[] = [
   {
     id: "langchain", name: "LangChain", logo: "/images/tech/langchain.png", version: "v1", install: "pip install -U langchain", source: "Sourced from Docs by LangChain (MCP)",
     tagline: "Build an agent from a model, tools and middleware.",
@@ -83,6 +85,29 @@ export const FIELD_GUIDES: FieldGuide[] = [
       "Accounts outside the US must set LANGSMITH_ENDPOINT to their region, or the key is not recognised.",
       "Agent-based workspaces use LANGSMITH_AGENT_ID and LANGSMITH_AGENT_ENVIRONMENT. Remove LANGSMITH_PROJECT there.",
       "Register an agent once, not on every trace.",
+    ],
+  },
+  {
+    id: "langserve", name: "LangServe", logo: "/images/tech/langserve.svg", version: "0.3", install: "pip install \"langserve[all]\"", source: "Source: LangServe repository (langchain-ai/langserve)",
+    tagline: "Turn any LangChain runnable into a REST API with streaming and a playground.",
+    idea: "LangServe mounts a chain on FastAPI with one call. It generates invoke, batch and streaming endpoints, JSON schemas, OpenAPI docs and a playground, and RemoteRunnable lets Python or JavaScript call it like a local chain.",
+    mentalModel: [
+      "add_routes(app, runnable, path) creates /invoke, /batch, /stream, /stream_events and schema routes under path.",
+      "Input and output schemas are inferred from the runnable; with_types() or input_type makes them explicit.",
+      "Clients send only the config keys you allow; per_req_config_modifier adds trusted values from the request.",
+      "It is in maintenance mode: new stateful agents are served with LangGraph on LangSmith Deployment.",
+    ],
+    essentials: [
+      { name: "add_routes", summary: "Mounts a runnable on FastAPI as a REST API with streaming, schemas and a playground.", signature: "add_routes(app, runnable, path=\"/joke\")" },
+      { name: "RemoteRunnable", summary: "Calls a LangServe route as if the chain were local: invoke, batch and stream.", signature: "RemoteRunnable(\"http://localhost:8000/joke/\")" },
+      { name: "POST /invoke", summary: "Runs the runnable once on one input and returns its output.", signature: "POST /joke/invoke {\"input\": {...}}" },
+      { name: "POST /stream_events", summary: "Streams typed events from every step of a run as server-sent events.", signature: "POST /joke/stream_events {\"input\": {...}}" },
+      { name: "per_req_config_modifier", summary: "Adds trusted per-request values (user, tenant) to the runnable's config.", signature: "add_routes(..., per_req_config_modifier=with_user)" },
+    ],
+    pitfalls: [
+      "LangServe receives bug fixes only; start new agent projects on LangGraph and LangSmith Deployment.",
+      "Protect routes with FastAPI dependencies or a gateway: the playground and endpoints are public by default.",
+      "Keep config_keys at configurable, or clients could change callbacks and other run internals.",
     ],
   },
   {
@@ -316,6 +341,9 @@ export const FIELD_GUIDES: FieldGuide[] = [
     ],
   },
 ];
+
+/** The core guides, then the AWS technologies (lib/api-field-guides-aws.ts, 2026-12-02). */
+export const FIELD_GUIDES: FieldGuide[] = [...CORE_GUIDES, ...AWS_FIELD_GUIDES];
 
 const BY_ID = new Map(FIELD_GUIDES.map(guide => [guide.id, guide]));
 export const fieldGuide = (packageId: string) => BY_ID.get(packageId);

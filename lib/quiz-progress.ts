@@ -17,6 +17,8 @@ const scored = { total: z.number().int().min(0).max(500), correct: z.number().in
 export const answerRowSchema = z.object({
   id, subject: z.string().max(160), chosen: z.number().int().min(0).max(9).nullable(), correct: z.number().int().min(0).max(9),
   status: z.enum(["correct", "wrong", "skipped"]), earned: z.number().min(-50).max(50), marks: z.number().min(0).max(50),
+  /** Seconds spent on the question while testing (user request 2026-12-02). */
+  seconds: z.number().int().min(0).max(86400).optional(),
 }).strict();
 export type AnswerRow = z.infer<typeof answerRowSchema>;
 
@@ -50,6 +52,16 @@ export const sessionSchema = z.object({
   settings: z.record(z.string(), z.unknown()).default({}),
 }).strict();
 export type QuizSession = z.infer<typeof sessionSchema>;
+
+/**
+ * Where a score stands among every learner who took the same test (supabase/migrations/0060_quiz_standing.sql): rank,
+ * NTA-style percentile, the topper's and the average score, and scores per 10% band. `mode` keeps full-length mocks
+ * and practice tests apart.
+ */
+export const QUIZ_MODES = ["practice", "mock"] as const;
+export type QuizMode = (typeof QUIZ_MODES)[number];
+export const standingQuerySchema = z.object({ dashboard: dashboardSchema, source: z.string().min(1).max(80), mode: z.enum(QUIZ_MODES).default("practice"), percent: z.coerce.number().int().min(0).max(100) }).strict();
+export type Standing = { candidates: number; rank: number; percentile: number; topper: number; average: number; attempts: number; buckets: number[] };
 
 export const coachStateSchema = z.object({
   profile: z.object({ level: z.string().max(40), role: z.string().max(160), goals: z.string().max(600), minutes: z.string().max(40) }).partial().default({}),

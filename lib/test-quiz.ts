@@ -27,7 +27,34 @@ export type QuizQuestion = {
 export type QuizSource = { id: string; name: string; group: string; hint?: string; shards?: string[];
   /** Seconds a question gets at the exam's own pace (the "exam pace" timer). */
   pace: number;
+  /** The real paper's pattern, for a full-length mock (user request 2026-12-02): sections, questions and duration. */
+  mock?: MockPattern;
   load: () => Promise<QuizQuestion[]> };
+
+/**
+ * A full-length mock on the official pattern: the paper's sections in order, how many questions each holds and the
+ * whole paper's minutes. A section takes the subjects its `match` finds; a section without `match` takes the rest.
+ * When the bank holds fewer questions than a section needs, the section is as long as the bank allows.
+ */
+export type MockSection = { name: string; match?: RegExp; count: number };
+export type MockPattern = { paper: string; minutes: number; sections: MockSection[]; note?: string };
+
+/** The mock section a subject belongs to. */
+export function sectionOf(mock: MockPattern, subject: string): string {
+  return (mock.sections.find(s => s.match?.test(subject)) ?? mock.sections.find(s => !s.match) ?? mock.sections[0]).name;
+}
+/** Questions the pattern asks for in all. */
+export const mockSize = (mock: MockPattern) => mock.sections.reduce((n, s) => n + s.count, 0);
+
+/** A mock paper: each section's quota drawn from its own subjects (spread like pickQuestions), sections in paper order. */
+export function pickMock(pool: QuizQuestion[], mock: MockPattern, seed: number): QuizQuestion[] {
+  const out: QuizQuestion[] = [];
+  mock.sections.forEach((section, i) => {
+    const own = pool.filter(q => sectionOf(mock, q.subject) === section.name);
+    out.push(...pickQuestions(own, { subjects: [], rating: "any", count: section.count, seed: seed + i * 7919 }));
+  });
+  return out;
+}
 
 export const QUESTION_COUNTS = [10, 20, 30, 50, 100] as const;
 /** Timer choices: "pace" gives each question the bank's own pace; a number is minutes for the whole test; 0 is no timer. */
@@ -157,6 +184,24 @@ export function scoreboard(history: Attempt[], current?: Attempt) {
     average: history.length ? Math.round(history.reduce((n, a) => n + a.percent, 0) / history.length) : 0,
     rank: current ? sorted.findIndex(a => a.at === current.at) + 1 : 0,
     personalBest: Boolean(current && sorted[0]?.at === current.at && history.length > 1),
+  };
+}
+
+/**
+ * Where the time went (per-question seconds, recorded while testing): overall, on right, wrong and skipped answers, by
+ * subject, and the questions that took longest. Questions never opened count as 0 seconds.
+ */
+export type TimeReport = { total: number; average: number; byStatus: Record<QuestionResult["status"], number>; bySubject: { subject: string; seconds: number; average: number }[]; slowest: { no: number; id: string; seconds: number; status: QuestionResult["status"] }[] };
+export function timeReport(rows: QuestionResult[], seconds: Record<string, number>): TimeReport {
+  const of = (r: QuestionResult) => Math.round(seconds[r.question.id] ?? 0);
+  const total = rows.reduce((n, r) => n + of(r), 0);
+  const avg = (list: QuestionResult[]) => list.length ? Math.round(list.reduce((n, r) => n + of(r), 0) / list.length) : 0;
+  const subjects = [...new Set(rows.map(r => r.question.subject))];
+  return {
+    total, average: avg(rows),
+    byStatus: { correct: avg(rows.filter(r => r.status === "correct")), wrong: avg(rows.filter(r => r.status === "wrong")), skipped: avg(rows.filter(r => r.status === "skipped")) },
+    bySubject: subjects.map(subject => { const own = rows.filter(r => r.question.subject === subject); return { subject, seconds: own.reduce((n, r) => n + of(r), 0), average: avg(own) }; }).sort((a, b) => b.average - a.average),
+    slowest: rows.map((r, i) => ({ no: i + 1, id: r.question.id, seconds: of(r), status: r.status })).filter(r => r.seconds > 0).sort((a, b) => b.seconds - a.seconds).slice(0, 5),
   };
 }
 

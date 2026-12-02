@@ -10,7 +10,7 @@ import ts from 'typescript';
 import path from 'node:path';
 
 test.each(Object.entries(API_DETAILS))('curated %s has a complete project and all learning sections', (key,base)=>{
-  const [packageId,name]=key.split(':');
+  const at=key.indexOf(':'); const packageId=key.slice(0,at), name=key.slice(at+1);
   const pkg=API_PACKAGES.find(item=>item.id===packageId)!;
   const entry=pkg.entries.find(item=>item.name===name)!;
   const detail=apiDetailSchema.parse(enrichApiLearning(pkg,entry,base));

@@ -47,3 +47,9 @@ test.each([
 ])("%s carries the language switch", file => {
   expect(readFileSync(path.join(process.cwd(), file), "utf8")).toContain("<HeaderLanguageSwitch");
 });
+
+// Pages without a header of their own carry the switch in their back strip (user request 2026-12-02).
+test.each(["app/subscribe/page.tsx", "app/not-found.tsx", "app/(auth)/reset-password/page.tsx"])("%s shows the switch in its back strip", file => {
+  expect(readFileSync(path.join(process.cwd(), file), "utf8")).toContain("<PageBack language");
+  expect(readFileSync(path.join(process.cwd(), "components/page-back.tsx"), "utf8")).toContain("<HeaderLanguageSwitch");
+});

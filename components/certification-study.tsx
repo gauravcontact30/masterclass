@@ -1,4 +1,5 @@
 "use client";
+import { ResultReport } from "./result-report";
 import Image from "@/components/responsive-image";
 import { createElement, useEffect, useMemo, useState } from "react";
 import { AlertTriangle, ArrowRight, BookOpenCheck, Brain, Scale, ScrollText, SearchCheck, Check, CheckCircle2, ChevronLeft, ChevronRight, Code2, Eye, EyeOff, GraduationCap, Lightbulb, ListChecks, MessageSquareText, RotateCcw, Sparkles, Target, Terminal, Timer, Trophy, Workflow, X } from "lucide-react";
@@ -279,6 +280,8 @@ export function MockExam({ content, title }: { content: TrackContent; title: str
         <div><h4 id="mock-title">{percent >= PASS ? "Passed" : "Not yet"} · {percent}%</h4><p>{right} of {exam.questions.length} correct in about {minutes} min.{weak.length ? ` Revise step${weak.length > 1 ? "s" : ""} ${weak.join(", ")}.` : " No weak steps this time."}</p></div>
         <button type="button" className={styles.primary} onClick={start}><RotateCcw size={15} aria-hidden="true" />New mock exam</button>
       </div>
+      <ResultReport title={`Mock exam · ${title}`} subtitle={`pass mark ${PASS}%`} seconds={Math.round((exam.finished - exam.started) / 1000)}
+        rows={exam.questions.map((question, at) => ({ status: exam.answers[at] === question.answer ? "correct" : "wrong", subject: `Step ${question.step}` }))} />
       <h5 className={styles.label}>Review your wrong answers</h5>
       <ol className={styles.questions}>{exam.questions.map((question, at) => exam.answers[at] === question.answer ? null : <Choice key={at} question={question} number={at + 1} picked={exam.answers[at]} onPick={() => {}} />)}</ol>
     </section>;

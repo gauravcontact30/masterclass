@@ -64,6 +64,7 @@ export const AGENTIC_FRAMEWORK_ORDER = [
   "langgraph",
   "integrations",
   "langsmith",
+  "langserve",
   "langflow",
 ] as const;
 export const AGENTIC_FRAMEWORK_IDS = new Set<string>(AGENTIC_FRAMEWORK_ORDER);
