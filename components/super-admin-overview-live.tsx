@@ -21,6 +21,7 @@ import { LiveNowTable } from "./super-admin-time-on-site";
 import { SuperAdminTopContent } from "./super-admin-top-content";
 import { EngagedHero } from "./super-admin-engaged-hero";
 import { engagedAudience, isQualifiedVisitor } from "@/lib/engaged-audience";
+import { BriefVisitors, CountryRanking, EngagingContent, LiveTracking, RouteTraffic } from "./super-admin-audience-insights";
 // Its charts (Recharts) load with this section only, not with the console's first paint.
 const SuperAdminThreeDays = dynamic(() => import("./super-admin-three-days").then(module => module.SuperAdminThreeDays), { ssr: false });
 
@@ -294,6 +295,9 @@ export function OverviewLive({ snapshot, onRefreshSnapshot, visitorsOnly = false
   const exact = Boolean(stream && !stream.capped);
   // "Last three days" counts from this same read, so it can never disagree with the panels above it.
   const daysFeed = useMemo(() => ({ everyone: stream ? everyone : null, now: clockNow, capped: Boolean(stream?.capped) }), [stream, everyone, clockNow]);
+  // Live tracking, brief visitors (10 s – 1 min), engaging content, routes and countries read every real visitor, not just
+  // the engaged ones: the brief band and the routes need the visitors this page otherwise leaves out.
+  const insightFeed = useMemo(() => ({ all: allVisitors, now: clockNow, dayStart, days: streamDays, exact, ownHosts }), [allVisitors, clockNow, dayStart, streamDays, exact, ownHosts]);
   const todaySum = useMemo(() => periodSummary(everyone, dayStart, Infinity, ownHosts), [everyone, dayStart, ownHosts]);
   // The engaged-audience banner: only from the complete stream, never the SQL report (it cannot time each person on screen).
   const engagedToday = useMemo(() => visitorsOnly && exact ? engagedAudience(allVisitors, dayStart, Infinity, ownHosts) : null, [visitorsOnly, exact, allVisitors, dayStart, ownHosts]);
@@ -794,7 +798,10 @@ export function OverviewLive({ snapshot, onRefreshSnapshot, visitorsOnly = false
       <LiveNowTable everyone={everyone} from={dayStart} now={clockNow} ownHosts={ownHosts} />
       <div className={styles.grid}>{readingPanel}</div>
 
-      <SectionHead id="ov-glance" index={2} title="Today at a glance" question="How today's engaged audience compares with yesterday at the same time: audience, engagement, growth and what needs a look." icon={Gauge} tone="sky" live />
+      <SectionHead id="ov-pulse" index={2} title="Live tracking & tracing" question="Everyone on the site this second, engaged or not: what they are reading, how long they have been on it, the path that led there, and where they are from." icon={Radio} tone="mint" live />
+      <LiveTracking feed={insightFeed} />
+
+      <SectionHead id="ov-glance" index={3} title="Today at a glance" question="How today's engaged audience compares with yesterday at the same time: audience, engagement, growth and what needs a look." icon={Gauge} tone="sky" live />
       <SuperAdminGlance {...glance} part="today" />
       <details className={styles.howCounted}>
         <summary>How these numbers are counted</summary>
@@ -810,20 +817,32 @@ export function OverviewLive({ snapshot, onRefreshSnapshot, visitorsOnly = false
       </details>
 
       <div className={styles.grid}>
-        <SectionHead id="ov-first" index={3} title="Who came today: new, returning and old" question="Which engaged visitors came for the first time, who came back and who has been here before: where from, what they read, how often they return." icon={Sparkles} tone="lavender" live />
+        <SectionHead id="ov-first" index={4} title="Who came today: new, returning and old" question="Which engaged visitors came for the first time, who came back and who has been here before: where from, what they read, how often they return." icon={Sparkles} tone="lavender" live />
         <NewVisitorsToday everyone={everyone} rows={streamRows} dayStart={dayStart} now={clockNow} ownHosts={ownHosts} recordsFrom={clockNow - streamDays * 86_400_000} engagedOnly />
-        <SectionHead id="ov-stream" index={4} title="Visitor stream" question="Every engaged visitor of the last few days, one card each: who they are, where they came from and what they read, newest first." icon={Activity} tone="sky" live />
+        <SectionHead id="ov-stream" index={5} title="Visitor stream" question="Every engaged visitor of the last few days, one card each: who they are, where they came from and what they read, newest first." icon={Activity} tone="sky" live />
         {streamPanel}
       </div>
 
+      <SectionHead id="ov-brief" index={6} title="Brief visitors: 10 seconds to a minute" question="Who stayed more than 10 seconds but not a full minute: who they are, where from, which page they landed on and how long they gave it." icon={Timer} tone="butter" live />
+      <BriefVisitors feed={insightFeed} />
+
+      <SectionHead id="ov-engaging" index={7} title="Most engaging learning content" question="Which learning pages held attention the longest: reading time, time per reader and readers who came back, Rank 1 to Rank 10." icon={Flame} tone="lavender" live />
+      <EngagingContent feed={insightFeed} />
+
       {/* Rank 1 to 10 of the learning pages the most engaged visitors opened, from the same visitors. */}
-      <SectionHead id="ov-content" index={5} title="Most visited learning content" question="Which learning pages the most engaged visitors opened, Rank 1 to Rank 10, and who read each one." icon={Trophy} tone="butter" live />
+      <SectionHead id="ov-content" index={8} title="Most visited learning content" question="Which learning pages the most engaged visitors opened, Rank 1 to Rank 10, and who read each one." icon={Trophy} tone="butter" live />
       <SuperAdminTopContent everyone={everyone} dayStart={dayStart} now={clockNow} days={streamDays} exact={exact} />
 
-      <SectionHead id="ov-hours" index={6} title="Today by hour" question="How many engaged visitors came in each hour of today (IST), and which hours brought the most." icon={Clock} tone="peach" live />
+      <SectionHead id="ov-routes" index={9} title="Most visited routes & pages" question="Every route and page ranked by views: visitors, time per view, where visits started and ended, and which parts of the site get the traffic." icon={Route} tone="sky" live />
+      <RouteTraffic feed={insightFeed} />
+
+      <SectionHead id="ov-countries" index={10} title="Countries, ranked" question="Which countries the visitors come from, most visitors first: views, time per visitor, engaged and live visitors, and the top city in each." icon={Globe2} tone="peach" live />
+      <CountryRanking feed={insightFeed} />
+
+      <SectionHead id="ov-hours" index={11} title="Today by hour" question="How many engaged visitors came in each hour of today (IST), and which hours brought the most." icon={Clock} tone="peach" live />
       <SuperAdminHourlyVisitors everyone={everyone} now={clockNow} exact={exact} ownHosts={ownHosts} days={1} />
 
-      <SectionHead id="ov-days" index={7} title="Last three days" question="How today's engaged audience compares with yesterday and the day before, hour by hour." icon={CalendarDays} tone="sky" live />
+      <SectionHead id="ov-days" index={12} title="Last three days" question="How today's engaged audience compares with yesterday and the day before, hour by hour." icon={CalendarDays} tone="sky" live />
       <SuperAdminThreeDays feed={daysFeed} />
       <p className={styles.note}><UserRound size={13} aria-hidden="true" /> Visits come from the first-party page beacon in your Supabase database (bots excluded, IPs masked). Emails show only for signed-in learners.</p>
     </> : <>

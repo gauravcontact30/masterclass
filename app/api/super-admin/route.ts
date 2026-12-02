@@ -5,6 +5,11 @@ import { db, check } from "@/lib/server/db";
 import { billingConfigured } from "@/lib/server/config";
 import { cacheFetch, cacheGet, cacheSet } from "@/lib/redis";
 import { inngest } from "@/lib/inngest/client";
+import { after } from "next/server";
+
+/** Snapshot reads are audited at most this often per admin (per server instance). */
+const AUDIT_EVERY_MS = 10 * 60_000;
+const audited = new Map<string, number>();
 
 
 export async function GET(request: Request) {
@@ -45,8 +50,13 @@ export async function GET(request: Request) {
     );
     const snapshotAt = typeof data.snapshotAt === "string" ? data.snapshotAt : new Date().toISOString();
 
-    // 4. Inngest Asynchronous Background Audit Logging
-    void inngest.send({
+    // 4. Audit, after the response and at most once per admin every AUDIT_EVERY_MS: the Overview re-reads this route
+    // every 5 seconds, which sent ~720 Inngest events an hour per open tab and could be cut off mid-send.
+    const lastAudit = audited.get(user.id) ?? 0;
+    if (Date.now() - lastAudit >= AUDIT_EVERY_MS) {
+      audited.set(user.id, Date.now());
+      if (audited.size > 500) audited.clear();
+      const audit = () => inngest.send({
       name: "masterclass/user.audit",
       data: {
         userId: user.id,
@@ -55,7 +65,9 @@ export async function GET(request: Request) {
         timestamp: Date.now(),
         metadata: { days, databaseMs: Math.round(performance.now() - started) },
       },
-    }).catch(() => {});
+    }).then(() => undefined, () => undefined);
+      try { after(audit); } catch { void audit(); /* no request scope (unit tests) */ }
+    }
 
     return Response.json({
       ...data,

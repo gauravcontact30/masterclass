@@ -1,4 +1,5 @@
 import "server-only";
+import { after } from "next/server";
 import { db } from "./db";
 import { VISIT_RETENTION_DAYS } from "@/lib/visit-retention";
 
@@ -70,11 +71,19 @@ export async function pruneZeroEngagement(now = Date.now()): Promise<{ ok: boole
 let lastSweep = 0;
 let sweeping: Promise<unknown> | null = null;
 
-/** Runs a sweep before Super Admin data is read, at most every SWEEP_EVERY_MS; never fails the request. */
-export async function sweepZeroEngagement() {
-  if (sweeping) return sweeping.then(() => undefined, () => undefined);
-  if (Date.now() - lastSweep < SWEEP_EVERY_MS) return;
+/**
+ * Starts a sweep at most every SWEEP_EVERY_MS, after the response has gone out; never delays or fails the request.
+ * It used to be awaited: it pages through every visit and heartbeat in the retention window (tens of round trips to the
+ * database), so every couple of minutes an Overview poll, and every admin request queued behind it, stalled for
+ * seconds. Nothing on screen depends on it finishing first: the visitor stream drops sub-second visitors itself
+ * (lib/live-visits.ts streamVisitors), and the next read sees the rows gone.
+ */
+export function sweepZeroEngagement() {
+  if (sweeping || Date.now() - lastSweep < SWEEP_EVERY_MS) return;
   lastSweep = Date.now();
-  sweeping = pruneZeroEngagement().catch(error => console.error("zero_engagement_sweep_failed", String(error).slice(0, 200))).finally(() => { sweeping = null; });
-  await sweeping;
+  const run = () => {
+    sweeping = pruneZeroEngagement().catch(error => console.error("zero_engagement_sweep_failed", String(error).slice(0, 200))).finally(() => { sweeping = null; });
+    return sweeping;
+  };
+  try { after(run); } catch { void run(); /* outside a request (scripts, tests) */ }
 }

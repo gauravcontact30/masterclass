@@ -44,7 +44,7 @@
 .cards { display: contents; }
 
 /* Five link columns: 3 on tablets, 2 on phones, 1 below 330 px. */
-.columns { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 32px 28px; padding: 40px 0 44px; }
+.columns { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 32px 24px; padding: 40px 0 44px; }
 .columns h3 { margin: 0 0 16px; font-size: 12px; font-weight: 650; letter-spacing: .08em; text-transform: uppercase; color: #d97757; }
 .columns ul { display: grid; gap: 13px; margin: 0; padding: 0; list-style: none; }
 /* Colour, padding and the sliding hover pill come from FooterLinks (components/footer-links.module.css). */

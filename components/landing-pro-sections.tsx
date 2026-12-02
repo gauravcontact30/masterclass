@@ -3,7 +3,7 @@
 import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
 import Image from "@/components/responsive-image";
 import Link from "@/components/site-link";
-import { ArrowRight, ArrowUpRight, Bot, Braces, BrainCircuit, Check, ChevronLeft, ChevronRight, Cloud, Code2, Copy, Database, FileCode2, FlaskConical, Layers, LayoutTemplate, Lightbulb, Lock, Pause, Play, Puzzle, Search, Server, ShieldCheck, Sparkles, Star, Tags, Terminal, TriangleAlert, Waypoints, Wrench, X, type LucideIcon } from "lucide-react";
+import { ArrowRight, ArrowUpRight, Braces, Check, ChevronLeft, ChevronRight, Code2, Copy, FileCode2, Layers, Lightbulb, Lock, Pause, Play, Puzzle, Search, ShieldCheck, Sparkles, Star, Tags, Terminal, TriangleAlert, Waypoints, X, type LucideIcon } from "lucide-react";
 import type { ApiKindCount, LandingApiGuide, LandingApiTech, LandingProPreview } from "@/lib/landing-pro-preview";
 import { ExpandedText } from "./expanded-text";
 import { useLanguage } from "./language-provider";
@@ -13,6 +13,8 @@ import { useStudyBuddyAccess } from "@/lib/study-buddy-access";
 import { CodeFiles } from "./code-files";
 import { ApiStudio } from "./api-studio";
 import { STUDIO_API_COUNT, STUDIO_APIS } from "@/lib/api-studio";
+import { API_KIND_ICON, API_TAB_LOOK } from "./api-tab-look";
+import { LandingApiSearch } from "./landing-api-search";
 import home from "./landing-home.module.css";
 import frame from "./landing-section.module.css";
 import styles from "./landing-pro-sections.module.css";
@@ -30,13 +32,6 @@ const TONES = ["mint", "sky", "butter", "rose", "lavender", "peach", "sage", "sa
 const CARDS_PER_PAGE = 6;
 const AUTOPLAY_MS = 9000;
 const LANGUAGE_MS = 4500;
-/** Each API Docs tab keeps its own icon and light colour on every page of tabs. Labels are short so a tab stays on one line; the full name is its tooltip. */
-const API_TAB_LOOK: Record<string, { icon: LucideIcon; tone: string; short: string }> = {
-  popular: { icon: Star, tone: "butter", short: "Most popular" }, agentic: { icon: Bot, tone: "lavender", short: "Agentic AI" }, ai: { icon: BrainCircuit, tone: "sky", short: "AI & data" }, languages: { icon: Code2, tone: "mint", short: "Languages" },
-  frontend: { icon: LayoutTemplate, tone: "rose", short: "Frontend" }, backend: { icon: Server, tone: "peach", short: "Backend" }, auth: { icon: ShieldCheck, tone: "sage", short: "Security" }, data: { icon: Database, tone: "aqua", short: "Databases" },
-  testing: { icon: FlaskConical, tone: "lilac", short: "Testing" }, platform: { icon: Wrench, tone: "sand", short: "Tools & architecture" },
-  aws: { icon: Cloud, tone: "peach", short: "AWS" },
-};
 const API_TABS_PER_PAGE = 4;
 const API_MEMBER_FEATURES = ["Parameters and return values", "Worked code examples", "Common mistakes", "Interview practice"];
 
@@ -294,6 +289,26 @@ function ApiVault({ guide, visible }: Readonly<{ guide: LandingApiGuide; visible
   </div>;
 }
 
+/** The API picked in search, over its technology's sheet: its kind, its free summary when it is one of the five, and the way to its full page. */
+function FoundApi({ found, guide, type, member, href, onClose }: Readonly<{ found: { name: string; kind: string }; guide: LandingApiGuide; type?: ApiType; member: boolean; href: string; onClose: () => void }>) {
+  const Icon = API_KIND_ICON[found.kind] ?? FileCode2;
+  const free = guide.free.find(item => item.name === found.name);
+  return <div className={styles.found} role="status" style={{ "--kind": type?.c ?? "#87867f" } as CSSProperties}>
+    <span className={styles.foundIcon}><Icon size={18} aria-hidden="true" /></span>
+    <div className={styles.foundBody}>
+      <p className={styles.foundHead}><Search size={13} aria-hidden="true" />Found in {guide.name}{type && <small>{type.label}</small>}</p>
+      <code className={styles.foundName}>{found.name}</code>
+      {free ? <p>{free.summary}</p> : <p>{member ? "Open its page for the syntax, parameters, return value and worked examples." : "Its syntax, parameters, return value and worked examples are in the members' library."}</p>}
+      {free?.signature && <div className={styles.guideSignatureRow}><code className={styles.guideSignature}>{free.signature}</code><CopyCode text={free.signature} label={`Copy ${free.name} usage`} /></div>}
+    </div>
+    <div className={styles.foundActions}>
+      {member || free ? <Link href={member ? href : "/subscribe"}>{member ? "Open full page" : "Go deeper"}<ArrowUpRight size={14} aria-hidden="true" /></Link>
+        : <Link href="/subscribe"><Lock size={13} aria-hidden="true" />Subscribe to read<ArrowRight size={14} aria-hidden="true" /></Link>}
+      <button type="button" onClick={onClose} aria-label={`Close ${found.name}`}><X size={15} aria-hidden="true" /></button>
+    </div>
+  </div>;
+}
+
 /**
  * API Docs as a field guide: choose any technology, read five short descriptions, and see the rest of its APIs locked
  * in the members' library. The page is cached for everyone, so a member's rows open after the access check; the full
@@ -310,6 +325,9 @@ export function LandingApiDocs({ data }: Readonly<{ data: LandingProPreview["api
   const tabPages = Math.max(1, Math.ceil(tabs.length / API_TABS_PER_PAGE));
   // The server puts this week's technology first (landingProPreview rotates them).
   const [guideId, setGuideId] = useState(data.guides[0]?.id);
+  // The API picked in search, spotlighted over its technology's sheet.
+  const [found, setFound] = useState<{ tech: string; name: string; kind: string } | null>(null);
+  const sheet = useRef<HTMLElement>(null);
   // Technologies without a field guide arrive together, the first time a visitor opens one.
   const [extra, setExtra] = useState<Record<string, Pick<LandingApiGuide, "tagline" | "count" | "free" | "locked" | "topics" | "kinds">> | null>(null);
   const [failed, setFailed] = useState(false);
@@ -334,6 +352,21 @@ export function LandingApiDocs({ data }: Readonly<{ data: LandingProPreview["api
     const first = id === "popular" ? popular[0]?.id : data.technologies.find(item => item.category === id)?.id;
     if (first) choose(first);
   };
+  /** Search picks: open the technology's category tab (and its page of tabs), choose it, and bring the sheet into view. */
+  const openTech = (id: string) => {
+    const tech = data.technologies.find(item => item.id === id);
+    if (!tech) return;
+    const inPopular = category === "popular" && popular.some(item => item.id === id);
+    if (!inPopular) {
+      setCategory(tech.category);
+      const at = tabs.findIndex(item => item.id === tech.category);
+      if (at >= 0) setTabPage(Math.floor(at / API_TABS_PER_PAGE));
+    }
+    choose(id);
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    requestAnimationFrame(() => sheet.current?.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" }));
+  };
+  const suggestions = useMemo(() => popular.slice(0, 6).flatMap(item => item.free[0] ? [{ name: item.free[0].name, tech: item.id }] : []), [popular]);
   const typeOf = (k: string) => data.types.find(type => type.k === k);
   const entryHref = (name: string) => `/learning/api-docs/${encodeURIComponent(guideId ?? "")}/${encodeURIComponent(name)}`;
   const count = (value: number) => value.toLocaleString("en-IN");
@@ -353,6 +386,8 @@ export function LandingApiDocs({ data }: Readonly<{ data: LandingProPreview["api
         </dl>
       </div>
     </header>
+    <LandingApiSearch technologies={data.technologies} categories={data.categories} types={data.types} total={data.identifierCount} suggestions={suggestions}
+      onPickTech={id => { setFound(null); openTech(id); }} onPickApi={(tech, name, kind) => { setFound({ tech, name, kind }); openTech(tech); }} />
     <div className={styles.guideDock}>
       <div id="api-docs-tabs" key={tabPage} className={styles.guideCats} role="group" aria-label="Technology categories">
         {tabs.slice(tabPage * API_TABS_PER_PAGE, (tabPage + 1) * API_TABS_PER_PAGE).map(item => {
@@ -368,7 +403,7 @@ export function LandingApiDocs({ data }: Readonly<{ data: LandingProPreview["api
       </div>
       <PillPager className={styles.guideCatPager} page={tabPage} pages={tabPages} total={tabs.length} perPage={API_TABS_PER_PAGE} onPage={setTabPage} label="Technology categories" noun="categories" controls="api-docs-tabs" />
     </div>
-    <article className={styles.guide} aria-label="API Docs preview">
+    <article ref={sheet} className={styles.guide} aria-label="API Docs preview">
       <div className={styles.guideRail} role="group" aria-label="Technologies">
         {rail.map(item => <button type="button" key={item.id} aria-pressed={item.id === guideId} onClick={() => choose(item.id)}>
           {item.logo ? <Image src={item.logo} alt="" width={22} height={22} loading="lazy" unoptimized={item.logo.endsWith(".svg")} /> : <em aria-hidden="true">{item.icon}</em>}<span>{item.name}</span><small>{count(item.count)}</small>
@@ -390,6 +425,7 @@ export function LandingApiDocs({ data }: Readonly<{ data: LandingProPreview["api
             </div>
             {guide.kinds && guide.kinds.length > 0 && <ApiAnatomy kinds={guide.kinds} total={guide.count} typeOf={typeOf} />}
           </div>
+          {found?.tech === guide.id && <FoundApi key={`found-${found.name}`} found={found} guide={guide} type={typeOf(found.kind)} member={member} href={entryHref(found.name)} onClose={() => setFound(null)} />}
           <GuideTabs key={`tabs-${guide.id}`} guide={guide} typeOf={typeOf} />
           {seen && <ApiStudio key={`studio-${guide.id}`} id={guide.id} name={guide.name} kinds={data.types} count={guide.count} />}
           {member

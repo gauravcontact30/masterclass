@@ -135,3 +135,66 @@ test("the studio shows syntax, parameters and return type, and opens the complex
   fireEvent.click(within(screen.getByRole("group", { name: "FastAPI APIs" })).getByRole("button", { name: /^Depends/ }));
   expect(await screen.findByText(/Declares a dependency/)).toBeInTheDocument();
 });
+
+/* ---------- API Docs search (user request 2026-12-02): suggestions, clear, icon filters */
+import { scoreApi, searchApis, NO_API_FILTERS } from "@/lib/landing-api-search";
+import { LandingApiSearch } from "@/components/landing-api-search";
+import type { LandingApiIndex } from "@/lib/landing-search-types";
+
+const API_INDEX: LandingApiIndex = {
+  packages: ["react", "fastapi"], kinds: ["F", "H", "C"], statuses: ["s", "p", "x", "d"],
+  entries: [["useState", 1, 0, 0], ["useEffect", 1, 0, 0], ["createRoot", 0, 0, 0], ["Depends", 0, 1, 0], ["FastAPI", 2, 1, 0], ["useFormState", 1, 0, 3]],
+};
+const API_TECHS = { react: { name: "React", category: "frontend" }, fastapi: { name: "FastAPI", category: "backend" } };
+
+test("smart match ranks exact, prefix, word start, contains, then letters in order", () => {
+  expect(scoreApi("useState", "React", "usestate")).toBeGreaterThan(scoreApi("useState", "React", "use"));
+  expect(scoreApi("useState", "React", "use")).toBeGreaterThan(scoreApi("useState", "React", "state"));
+  expect(scoreApi("useState", "React", "state")).toBeGreaterThan(scoreApi("useState", "React", "seSt"));
+  expect(scoreApi("useState", "React", "usst")).toBeGreaterThan(0);
+  expect(scoreApi("useState", "React", "state", "prefix")).toBe(0);
+  expect(scoreApi("useState", "React", "usestate", "exact")).toBe(100);
+  expect(scoreApi("useState", "React", "react state")).toBeGreaterThan(0);
+});
+
+test("filters narrow by type, status and category", () => {
+  const hooks = searchApis(API_INDEX, API_TECHS, "", { ...NO_API_FILTERS, kinds: ["H"] });
+  expect(hooks.hits.map(hit => hit.name)).toEqual(["useState", "useEffect", "useFormState"]);
+  expect(searchApis(API_INDEX, API_TECHS, "state", { ...NO_API_FILTERS, statuses: ["d"] }).hits.map(hit => hit.name)).toEqual(["useFormState"]);
+  expect(searchApis(API_INDEX, API_TECHS, "", { ...NO_API_FILTERS, categories: ["backend"] }).techs).toBe(1);
+  expect(searchApis(API_INDEX, API_TECHS, "", NO_API_FILTERS).hits).toHaveLength(0);
+});
+
+test("the search suggests APIs as you type, opens one with Enter, and clears", async () => {
+  (globalThis as { fetch: unknown }).fetch = jest.fn(() => Promise.resolve({ ok: true, json: () => Promise.resolve(API_INDEX) }));
+  const technologies = [{ id: "react", name: "React", logo: null, icon: "⚛", count: 4, category: "frontend" }, { id: "fastapi", name: "FastAPI", logo: null, icon: "⚡", count: 2, category: "backend" }];
+  const onPickApi = jest.fn();
+  render(<LandingApiSearch technologies={technologies} categories={[{ id: "frontend", label: "Frontend" }, { id: "backend", label: "Backend" }]} types={[{ k: "F", label: "Function", c: "#0FA678" }, { k: "H", label: "Hook", c: "#8B5CF6" }, { k: "C", label: "Class", c: "#6366F1" }]}
+    total={6} suggestions={[]} onPickTech={jest.fn()} onPickApi={onPickApi} />);
+  expect(await screen.findByRole("button", { name: /Hook/ })).toBeInTheDocument();
+  const box = screen.getByRole("combobox", { name: "Search APIs" });
+  fireEvent.focus(box);
+  fireEvent.change(box, { target: { value: "dep" } });
+  expect(await screen.findByRole("option", { name: /Depends/ })).toHaveAttribute("aria-selected", "true");
+  fireEvent.keyDown(box, { key: "Enter" });
+  expect(onPickApi).toHaveBeenCalledWith("fastapi", "Depends", "F");
+  fireEvent.click(screen.getByRole("button", { name: "Clear API search" }));
+  expect(box).toHaveValue("");
+  fireEvent.click(screen.getByRole("button", { name: /Hook/ }));
+  fireEvent.focus(box);
+  expect(screen.getAllByRole("option")).toHaveLength(3);
+  // The Refine panel: Hook plus Stable leaves two, and the footer action shows them.
+  fireEvent.click(screen.getByRole("button", { name: /^Filters/ }));
+  const panel = screen.getByRole("region", { name: "Refine APIs" });
+  fireEvent.click(within(panel).getByRole("tab", { name: /Status/ }));
+  fireEvent.click(within(panel).getByRole("button", { name: /Stable/ }));
+  expect(within(panel).getByRole("button", { name: /Stable/ })).toHaveAttribute("aria-pressed", "true");
+  // The status shows as a removable token in the field.
+  expect(within(screen.getByRole("list", { name: "Applied filters" })).getByText("Stable")).toBeInTheDocument();
+  fireEvent.click(within(panel).getByRole("button", { name: "Show 2 APIs" }));
+  expect(screen.queryByRole("region", { name: "Refine APIs" })).toBeNull();
+  expect(screen.getAllByRole("option")).toHaveLength(2);
+  // Backspace in the empty field removes the last token.
+  fireEvent.keyDown(box, { key: "Backspace" });
+  expect(screen.queryByRole("list", { name: "Applied filters" })).toBeNull();
+});
