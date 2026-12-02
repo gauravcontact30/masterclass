@@ -25,13 +25,16 @@ test("pages ten rows at a time", () => {
 test("search and filters narrow the rows, count what each option would show, and go back to page 1", () => {
   render(<List rows={ROWS} />);
   fireEvent.click(screen.getByRole("button", { name: "Next page" }));
-  const country = screen.getByRole("combobox", { name: /Country/ });
-  expect(within(country).getByRole("option", { name: "US (15)" })).toBeInTheDocument();
-  fireEvent.change(country, { target: { value: "IN" } });
+  // shadcn faceted filter: a button opening a searchable list; each option shows how many rows it would leave.
+  fireEvent.click(screen.getByRole("button", { name: /Filter by Country/ }));
+  expect(screen.getByRole("option", { name: /^US/ })).toHaveTextContent("15");
+  fireEvent.click(screen.getByRole("option", { name: /^IN/ }));
   expect(names()).toEqual(["visitor-1", "visitor-4", "visitor-7", "visitor-10", "visitor-13", "visitor-16", "visitor-19", "visitor-22"]);
+  expect(screen.getByRole("button", { name: "Filter by Country: IN" })).toBeInTheDocument();
   expect(screen.getByText("of 23 visitors", { exact: false })).toBeInTheDocument();
   // The device menu now counts only Indian visitors.
-  expect(within(screen.getByRole("combobox", { name: /Device/ })).getByRole("option", { name: "Desktop (4)" })).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: /Filter by Device/ }));
+  expect(screen.getByRole("option", { name: /^Desktop/ })).toHaveTextContent("4");
   fireEvent.change(screen.getByRole("searchbox", { name: "Search visitors" }), { target: { value: "visitor-1" } });
   expect(names()).toEqual(["visitor-1", "visitor-10", "visitor-13", "visitor-16", "visitor-19"]);
   fireEvent.change(screen.getByRole("searchbox", { name: "Search visitors" }), { target: { value: "nobody" } });

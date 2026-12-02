@@ -5,6 +5,7 @@ import { Flag, countryName } from "./super-admin-audience";
 import type { StreamVisitor } from "@/lib/live-visits";
 import { BRIEF_BANDS, BRIEF_MAX_MS, BRIEF_MIN_MS, briefAudience, routeGroup, type BriefVisitor, type LiveTrace, countryRanking, engagingContent, liveTracking, routeTraffic, type Tier } from "@/lib/audience-insights";
 import { useListControls, type ListFilterDef } from "./super-admin-list-controls";
+import { Segmented } from "./super-admin-segmented";
 import styles from "./super-admin-audience-insights.module.css";
 
 /*
@@ -50,9 +51,7 @@ function useSpan(feed: Feed) {
   const [span, setSpan] = useState<Span>("today");
   const from = span === "today" ? feed.dayStart : span === "24h" ? feed.now - 86_400_000 : feed.now - feed.days * 86_400_000;
   const label = span === "today" ? "today (since 00:00 IST)" : span === "24h" ? "in the last 24 hours" : `in the last ${feed.days} days`;
-  const control = <div className={styles.span} role="group" aria-label="Period">
-    {([["today", "Today"], ["24h", "24 h"], ["all", `${feed.days} days`]] as const).map(([id, text]) => <button key={id} type="button" aria-pressed={span === id} onClick={() => setSpan(id)}>{text}</button>)}
-  </div>;
+  const control = <Segmented label="Period" value={span} onChange={setSpan} options={[{ value: "today", label: "Today", icon: Clock }, { value: "24h", label: "24 h" }, { value: "all", label: `${feed.days} days` }]} />;
   return { from, label, control };
 }
 function Waiting({ exact }: { exact: boolean }) {
@@ -186,7 +185,7 @@ export function RouteTraffic({ feed }: { feed: Feed }) {
   const lead = data.rows[0]?.views ?? 1;
   return <section className={styles.panel} data-tone="sky" aria-label="Most visited routes and pages">
     <div className={styles.bar}><p className={styles.lede}><b>{n(data.views)}</b> page views by <b>{n(data.visitors)}</b> real visitors across <b>{n(data.pages)}</b> pages {label}; <b>{pct(data.views ? data.learningViews / data.views : 0)}</b> of views were learning content.</p>
-      <div className={styles.barRight}><div className={styles.span} role="group" aria-label="Show"><button type="button" aria-pressed={view === "pages"} onClick={() => setView("pages")}>Pages</button><button type="button" aria-pressed={view === "groups"} onClick={() => setView("groups")}>Route groups</button></div>{control}</div>
+      <div className={styles.barRight}><Segmented label="Show" value={view} onChange={setView} options={[{ value: "pages", label: "Pages", icon: BookOpenText }, { value: "groups", label: "Route groups", icon: RouteIcon }]} />{control}</div>
     </div>
     {!data.rows.length ? <p className={styles.empty}><RouteIcon size={15} aria-hidden="true" />No pages were opened {label}.</p>
       : view === "pages" ? <>{pageList.controls}{pageList.shown.length > 0 && <div className={styles.tableWrap}><table className={styles.table}>

@@ -20,6 +20,9 @@ import { SuperAdminHourlyVisitors } from "./super-admin-hourly-visitors";
 import { LiveNowTable } from "./super-admin-time-on-site";
 import { SuperAdminTopContent } from "./super-admin-top-content";
 import { useListControls } from "./super-admin-list-controls";
+import { Segmented } from "./super-admin-segmented";
+import { Button } from "./ui/button";
+import { Toggle } from "./ui/toggle";
 import { EngagedHero } from "./super-admin-engaged-hero";
 import { engagedAudience, isQualifiedVisitor } from "@/lib/engaged-audience";
 import { BriefVisitors, CountryRanking, EngagingContent, LiveTracking, RouteTraffic } from "./super-admin-audience-insights";
@@ -426,7 +429,7 @@ export function OverviewLive({ snapshot, onRefreshSnapshot, visitorsOnly = false
         <div><dt>Reading time per visitor</dt><dd>{counts.engaged == null ? "—" : spent(counts.engaged / 1000)}</dd><small>pages on screen, all {streamDays} days</small></div>
         <div><dt>Pages per visitor</dt><dd>{counts.pages ?? "—"}</dd><small>{n(counts.signed)} signed in · {n(counts.new)} new guests</small></div>
       </dl>
-      <div className={styles.filters} role="group" aria-label="Show visitors">{STREAM_FILTERS.filter(f => !visitorsOnly || f.id !== "private").map(f => <button key={f.id} type="button" aria-pressed={streamFilter === f.id} onClick={() => setStreamFilter(f.id)}><f.icon size={12} aria-hidden="true" />{f.label} <b>{n(counts[f.id])}</b></button>)}</div>
+      <Segmented label="Show visitors" value={streamFilter} onChange={setStreamFilter} options={STREAM_FILTERS.filter(f => !visitorsOnly || f.id !== "private").map(f => ({ value: f.id, label: f.label, icon: f.icon, count: n(counts[f.id]) }))} />
     </div>}
     {streamList.controls}
     {visitors.length ? <>
@@ -788,8 +791,8 @@ export function OverviewLive({ snapshot, onRefreshSnapshot, visitorsOnly = false
     <header className={styles.head}>
       <div><p className={styles.kicker}><span className={styles.dot} data-paused={paused || undefined} aria-hidden="true" />{paused ? "Live updates paused" : instant ? "Live · instant updates from Supabase" : "Live · updates every 5 s"}</p><h2>Live command centre</h2></div>
       <div className={styles.actions}>
-        <button type="button" className={styles.button} onClick={() => { refused.current = false; void load(); onRefreshSnapshot(); }}><RefreshCw size={14} aria-hidden="true" />Refresh</button>
-        <button type="button" className={styles.button} aria-pressed={paused} onClick={() => setPaused(p => !p)}>{paused ? <Play size={14} aria-hidden="true" /> : <Pause size={14} aria-hidden="true" />}{paused ? "Resume" : "Pause"}</button>
+        <Button variant="outline" size="lg" onClick={() => { refused.current = false; void load(); onRefreshSnapshot(); }}><RefreshCw aria-hidden="true" />Refresh</Button>
+        <Toggle variant="outline" size="lg" pressed={paused} onPressedChange={setPaused}>{paused ? <Play aria-hidden="true" /> : <Pause aria-hidden="true" />}{paused ? "Resume" : "Pause"}</Toggle>
       </div>
     </header>
     {error && <p className={styles.warn} role="status">{error}</p>}
@@ -889,7 +892,7 @@ export function OverviewLive({ snapshot, onRefreshSnapshot, visitorsOnly = false
 
       {!visitorsOnly && <article className={`${styles.panel} ${styles.wide}`} data-tone="lavender">
         <h3><Route size={16} aria-hidden="true" />Request tracing
-          <span className={styles.filters} role="group" aria-label="Trace filter">{TRACE_FILTERS.map(f => <button key={f.id} type="button" aria-pressed={traceFilter === f.id} onClick={() => { setTraceFilter(f.id); setTracePage(1); }}><f.icon size={12} aria-hidden="true" />{f.label}</button>)}</span>
+          <Segmented label="Trace filter" value={traceFilter} onChange={next => { setTraceFilter(next); setTracePage(1); }} options={TRACE_FILTERS.map(f => ({ value: f.id, label: f.label, icon: f.icon }))} />
         </h3>
         <dl className={styles.traceStats}>
           <div><dt>Requests</dt><dd>{n(snapshot?.requests.count)}</dd><small>in the reporting window · successful admin calls are not logged</small></div>

@@ -7,6 +7,7 @@ import { stayText } from "@/lib/time-on-site";
 import { countryName } from "./super-admin-audience";
 import { CountryFlag } from "./country-flag";
 import { useListControls } from "./super-admin-list-controls";
+import { Segmented } from "./super-admin-segmented";
 import styles from "./super-admin-hourly-visitors.module.css";
 
 const n = (value: number) => value.toLocaleString("en-IN");
@@ -57,11 +58,8 @@ export function SuperAdminHourlyVisitors({ everyone, now, exact, ownHosts, days 
     <div className={styles.head}>
       <h3 id="hourly-visitors-title"><Clock size={16} aria-hidden="true" />Visitors by hour
         <span>{dayName(data.dayStart)} · 00:00:00 to 24:00:00 IST{today ? "" : " · complete day"}</span></h3>
-      <div className={styles.days} role="group" aria-label="Day">
-        {Array.from({ length: days }, (_, i) => <button key={i} type="button" aria-pressed={daysAgo === i} onClick={() => setDaysAgo(i)}>
-          {i === 0 ? "Today" : i === 1 ? "Yesterday" : dayName(istDayStart(now) - i * 86_400_000)}
-        </button>)}
-      </div>
+      <Segmented label="Day" value={String(daysAgo)} onChange={value => setDaysAgo(Number(value))}
+        options={Array.from({ length: days }, (_, i) => ({ value: String(i), label: i === 0 ? "Today" : i === 1 ? "Yesterday" : dayName(istDayStart(now) - i * 86_400_000), icon: i === 0 ? Radio : undefined }))} />
     </div>
 
     {today && <div className={styles.liveBar} role="status">

@@ -22,10 +22,13 @@ it("shows the whole day, ranks the top three hours and marks the live hour", () 
   expect(screen.getByText("Showing 1–10 of 24")).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "3" }));
   expect(within(body()).getByText("23:00:00–24:00:00")).toBeTruthy();
-  fireEvent.change(screen.getByRole("combobox", { name: /Hours/ }), { target: { value: "Upcoming" } });
+  fireEvent.click(screen.getByRole("button", { name: /Filter by Hours/ }));
+  fireEvent.click(screen.getByRole("option", { name: /^Upcoming/ }));
   expect(within(body()).getAllByRole("row")).toHaveLength(9);
   expect(within(body()).getAllByText("Upcoming")).toHaveLength(9);
-  fireEvent.change(screen.getByRole("combobox", { name: /Hours/ }), { target: { value: "With visitors" } });
+  // Several values can be picked; turning Upcoming off and With visitors on leaves the four busy hours.
+  fireEvent.click(screen.getByRole("option", { name: /^Upcoming/ }));
+  fireEvent.click(screen.getByRole("option", { name: /^With visitors/ }));
   expect(within(body()).getAllByRole("row")).toHaveLength(4);
   expect(screen.getByText(/Live · 14:30:00/)).toBeTruthy();
   expect(screen.getByRole("button", { name: "Yesterday" })).toBeTruthy();

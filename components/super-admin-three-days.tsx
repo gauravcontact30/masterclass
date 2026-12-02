@@ -6,6 +6,7 @@ import { periodSummary, type PeriodSummary, type StreamVisitor } from "@/lib/liv
 import { useStreamVisitors } from "./use-stream-visitors";
 import { AdminLoading } from "./super-admin-feedback";
 import { useListControls } from "./super-admin-list-controls";
+import { Segmented } from "./super-admin-segmented";
 
 /** Hours per page of the hour-by-hour table (user request 2026-11-01: 8 rows a page, so 3 pages for 24 hours). */
 import styles from "./super-admin-three-days.module.css";
@@ -103,8 +104,8 @@ export function SuperAdminThreeDays({ feed }: Readonly<{ feed?: { everyone: Stre
       <div className={styles.cardHead}>
         <h3>Hourly {unit}, IST</h3>
         <div className={styles.toggles}>
-          <div role="group" aria-label="Measure">{(["views", "people"] as const).map(id => <button key={id} type="button" aria-pressed={metric === id} onClick={() => setMetric(id)}>{id === "views" ? <><MousePointerClick size={13} aria-hidden="true" />Page views</> : <><Users size={13} aria-hidden="true" />Visitors</>}</button>)}</div>
-          <div role="group" aria-label="Chart style">{(["lines", "bars"] as const).map(id => <button key={id} type="button" aria-pressed={mode === id} onClick={() => setMode(id)}>{id === "lines" ? <><LineIcon size={13} aria-hidden="true" />Lines</> : <><BarChart3 size={13} aria-hidden="true" />Bars</>}</button>)}</div>
+          <Segmented label="Measure" value={metric} onChange={setMetric} options={[{ value: "views", label: "Page views", icon: MousePointerClick }, { value: "people", label: "Visitors", icon: Users }]} />
+          <Segmented label="Chart style" value={mode} onChange={setMode} options={[{ value: "lines", label: "Lines", icon: LineIcon }, { value: "bars", label: "Bars", icon: BarChart3 }]} />
         </div>
       </div>
       <HourlyCompare rows={rows} labels={days.map(day => `${day.label} (${day.date})`)} mode={mode} unit={unit} nowHour={nowHour} />

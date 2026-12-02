@@ -4,6 +4,7 @@ import { CalendarClock, Compass, EyeOff, Globe2, History, Laptop, LogOut, MapPin
 import { countryName } from "./super-admin-audience";
 import { CountryFlag } from "./country-flag";
 import { useListControls } from "./super-admin-list-controls";
+import { Tabs, TabsList, TabsTab } from "./ui/tabs";
 import type { StreamVisit, StreamVisitor } from "@/lib/live-visits";
 import { GROUP_LABEL, uncountedBrowsers, visitorReport, type Count, type VisitorGroup, type VisitorRow } from "@/lib/visitor-report";
 import live from "./super-admin-overview-live.module.css";
@@ -57,12 +58,14 @@ export function NewVisitorsToday({ everyone, rows, dayStart, now, ownHosts, reco
 
   return <article className={`${live.panel} ${live.full}`} data-tone="lavender" aria-labelledby="visitors-today-title">
     <h3 id="visitors-today-title"><Users size={16} aria-hidden="true" />Visitors today<span>since 00:00 IST · live · the tabs split today&apos;s {n(report.people)} visitors</span></h3>
-    <div className={styles.groupTabs} role="tablist" aria-label="Visitor group">
-      {(["new", "returning", "old"] as VisitorGroup[]).map(id => { const Icon = GROUP_ICON[id]; return <button key={id} type="button" role="tab" aria-selected={group === id} onClick={() => pick(id)}>
-        <Icon size={14} aria-hidden="true" />{GROUP_LABEL[id]}<b>{n(report.groups[id].people)}</b>
-        <small>{id === "new" ? "first visit ever today" : id === "returning" ? "first came earlier this week" : `known from before ${records}`}</small>
-      </button>; })}
-    </div>
+    <Tabs value={group} onValueChange={value => pick(value as VisitorGroup)}>
+      <TabsList className={styles.groupTabs} aria-label="Visitor group">
+        {(["new", "returning", "old"] as VisitorGroup[]).map(id => { const Icon = GROUP_ICON[id]; return <TabsTab key={id} value={id}>
+          <Icon size={14} aria-hidden="true" />{GROUP_LABEL[id]}<b>{n(report.groups[id].people)}</b>
+          <small>{id === "new" ? "first visit ever today" : id === "returning" ? "first came earlier this week" : `known from before ${records}`}</small>
+        </TabsTab>; })}
+      </TabsList>
+    </Tabs>
     <dl className={styles.stats}>
       <div><dt>{GROUP_LABEL[group]} today</dt><dd>{n(g.people)}</dd><small>{pct(g.people, report.people)} of today&apos;s visitors</small></div>
       <div><dt>Signed in</dt><dd>{n(g.signedIn)}</dd><small>{n(g.people - g.signedIn)} {g.people - g.signedIn === 1 ? "guest" : "guests"}</small></div>

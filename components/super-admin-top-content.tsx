@@ -5,6 +5,7 @@ import { Flag, countryName } from "./super-admin-audience";
 import type { StreamVisitor } from "@/lib/live-visits";
 import { topLearningContent, type ContentReader } from "@/lib/top-content";
 import { useListControls } from "./super-admin-list-controls";
+import { Segmented } from "./super-admin-segmented";
 import styles from "./super-admin-top-content.module.css";
 
 /*
@@ -55,10 +56,7 @@ export function SuperAdminTopContent({ everyone, dayStart, now, days, exact }: {
           ? <><b>{plural(top.readers, "real visitor")}</b> read learning content {label}, out of <b>{n(top.visitors)}</b> on the site. They opened <b>{plural(top.pages, "learning page")}</b>, ranked below by the people who opened each.</>
           : <>No real visitor has opened a learning page {label} yet.</>}
       </p>
-      <div className={styles.toggle} role="group" aria-label="Window">
-        <button type="button" aria-pressed={span === "today"} onClick={() => { setSpan("today"); setOpen(null); }}>Today</button>
-        <button type="button" aria-pressed={span === "all"} onClick={() => { setSpan("all"); setOpen(null); }}>Last {plural(days, "day")}</button>
-      </div>
+      <Segmented label="Window" value={span} onChange={next => { setSpan(next); setOpen(null); }} options={[{ value: "today", label: "Today", icon: Clock }, { value: "all", label: `Last ${plural(days, "day")}` }]} />
     </div>
     {!exact && <p className={styles.partial}><AlertTriangle size={14} aria-hidden="true" />The visitor stream has not finished loading the whole window, so this ranking may still change. It settles once the stream is complete.</p>}
 

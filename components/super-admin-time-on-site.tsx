@@ -9,6 +9,7 @@ import { LIVE_MS } from "@/lib/live-visits";
 import { countryName } from "./super-admin-audience";
 import { CountryFlag } from "./country-flag";
 import { useListControls } from "./super-admin-list-controls";
+import { Segmented } from "./super-admin-segmented";
 import styles from "./super-admin-time-on-site.module.css";
 
 const n = (value: number) => value.toLocaleString("en-IN");
@@ -140,10 +141,8 @@ function TimeLeaderboard({ everyone, from, windowLabel, recordsFrom, recordsLabe
   return <article className={styles.card} data-tone="rank">
     <div className={styles.cardHead}>
       <h3><Trophy size={16} aria-hidden="true" />Visitors ranked by time spent<span>{label} · most time on screen first · {n(leaders.length)} {leaders.length === 1 ? "visitor" : "visitors"}</span></h3>
-      {recordsFrom != null && <div className={styles.toggle} role="group" aria-label="Ranking window">
-        <button type="button" aria-pressed={range === "window"} onClick={() => { setRange("window"); setPage(0); }}>{windowLabel.replace(/ since.*/, "").replace(/^./, c => c.toUpperCase())}</button>
-        <button type="button" aria-pressed={range === "records"} onClick={() => { setRange("records"); setPage(0); }}>{(recordsLabel ?? "All records").replace(/^./, c => c.toUpperCase())}</button>
-      </div>}
+      {recordsFrom != null && <Segmented label="Ranking window" value={range} onChange={next => { setRange(next); setPage(0); }}
+        options={[{ value: "window", label: windowLabel.replace(/ since.*/, "").replace(/^./, c => c.toUpperCase()) }, { value: "records", label: (recordsLabel ?? "All records").replace(/^./, c => c.toUpperCase()) }]} />}
     </div>
     {rows.length ? <><div className={styles.tableWrap}><table>
       <thead><tr><th scope="col">Rank</th><th scope="col">Visitor</th><th scope="col">Time spent</th><th scope="col">Share</th><th scope="col">Visit length</th><th scope="col">Visits</th><th scope="col">Pages</th><th scope="col">Most read page</th><th scope="col">Came from</th><th scope="col">Location</th><th scope="col">Last seen (IST)</th></tr></thead>

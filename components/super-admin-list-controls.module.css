@@ -1,26 +1,42 @@
-/* Search, filters and pages for the Overview's lists (super-admin-list-controls.tsx). */
-.toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px; border: 1px solid #e8e6dc; border-radius: 12px; background: #fff; }
-.search { display: flex; flex: 1 1 220px; align-items: center; gap: 7px; min-width: 0; max-width: 340px; height: 34px; padding: 0 6px 0 10px; border: 1px solid #e3e1d8; border-radius: 9px; background: #faf9f5; color: #6c6b63; transition: border-color .15s ease, box-shadow .15s ease, background-color .15s ease; }
-.search:focus-within { border-color: #b5573a; background: #fff; box-shadow: 0 0 0 3px rgba(181, 87, 58, .14); }
-.search input { flex: 1; min-width: 0; height: 100%; border: 0; background: transparent; font: inherit; font-size: 13px; color: #141413; outline: none; }
+/* The Overview lists' toolbar (super-admin-list-controls.tsx): shadcn/ui InputGroup, faceted filters (Button + Popover +
+   Command), Badges and Separator, tuned to the console's warm palette. */
+.toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; padding: 8px; border: 1px solid #e8e6dc; border-radius: 14px; background: linear-gradient(180deg, #fff, #fcfbf8); box-shadow: 0 1px 2px rgba(20, 20, 19, .04), 0 12px 26px -24px rgba(143, 63, 35, .4); }
+.search { flex: 1 1 240px; max-width: 320px; height: 34px; border-radius: 10px; background: #faf9f5; }
+.search:focus-within { background: #fff; }
 .search input::-webkit-search-cancel-button { display: none; -webkit-appearance: none; }
-.search button { display: grid; place-items: center; width: 22px; height: 22px; border: 0; border-radius: 50%; background: #efeee8; color: #5e5d59; cursor: pointer; }
-.filter { position: relative; display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 4px 0 10px; border: 1px solid #e3e1d8; border-radius: 9px; background: #fff; color: #6c6b63; font-size: 12.5px; cursor: pointer; }
-.filter span { font-weight: 600; color: #4d4c48; }
-.filter select { max-width: 170px; height: 28px; padding: 0 6px; border: 0; border-radius: 6px; background: transparent; font: inherit; font-size: 12.5px; color: #141413; cursor: pointer; }
-.filter select:focus-visible { outline: 2px solid #b5573a; outline-offset: 1px; }
-.filter[data-on] { border-color: #b5573a; background: #fdf3ee; }
-.filter[data-on] svg, .filter[data-on] span { color: #8f3f23; }
-.count { margin-left: auto; font-size: 12.5px; color: #6c6b63; white-space: nowrap; }
-.count b { color: #141413; font-variant-numeric: tabular-nums; }
-.reset { display: inline-flex; align-items: center; gap: 5px; height: 30px; padding: 0 10px; border: 1px solid #e3e1d8; border-radius: 999px; background: #fff; color: #8f3f23; font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; }
+.facets { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; flex: 1 1 auto; min-width: 0; }
+
+.facet { height: 32px; gap: 6px; border-style: dashed; border-radius: 10px; color: #4d4c48; font-size: 12.5px; font-weight: 500; background: #fff; }
+.facet:hover { border-color: #d6c7b6; background: #fdf8f3; }
+.facet[data-active] { border-style: solid; border-color: #e2c2ae; background: #fdf3ee; color: #6f2f19; }
+.facetIcon { width: 14px; height: 14px; opacity: .8; }
+.facet[data-active] .facetIcon { color: #b5573a; opacity: 1; }
+.facetRule { height: 14px; margin: 0 2px; }
+.facetBadge { height: 20px; padding: 0 6px; border-radius: 6px; background: #fff; color: #6f2f19; font-size: 11.5px; font-weight: 600; box-shadow: 0 0 0 1px #f0d6c7; }
+
+.facetMenu { width: 250px; padding: 0; overflow: hidden; border-radius: 12px; }
+.check { display: grid; place-items: center; flex: none; width: 16px; height: 16px; border: 1.5px solid #cfcdc4; border-radius: 4px; background: #fff; }
+.check[data-on] { border-color: #b5573a; background: #b5573a; }
+.check[data-on]::after { content: ""; width: 8px; height: 4px; margin-top: -2px; border-left: 2px solid #fff; border-bottom: 2px solid #fff; transform: rotate(-45deg); }
+.optionLabel { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.optionCount { margin-left: auto; padding: 0 6px; border-radius: 6px; background: #f3f2ec; color: #6c6b63; font-family: "JetBrains Mono", ui-monospace, monospace; font-size: 11px; font-variant-numeric: tabular-nums; }
+/* The built-in check of CommandItem: the checkbox square above already shows the state. */
+.facetMenu [data-slot="command-item"] > svg:last-child { display: none; }
+.clearItem { justify-content: center; color: #8f3f23; font-weight: 600; }
+
+.reset { height: 32px; color: #8f3f23; font-weight: 600; }
+.count { height: 28px; margin-left: auto; padding: 0 10px; border-radius: 999px; border-color: #e8e6dc; background: #fff; color: #6c6b63; font-size: 12px; font-weight: 500; white-space: nowrap; }
+.count b { margin-right: 3px; color: #141413; font-weight: 700; font-variant-numeric: tabular-nums; }
 .pager { padding-top: 2px; }
-.none { margin: 0; padding: 12px 14px; border: 1px dashed #e3e1d8; border-radius: 11px; background: #fff; font-size: 13.5px; color: #5e5d59; }
-.none button { padding: 0; border: 0; background: none; color: #8f3f23; font: inherit; font-weight: 600; text-decoration: underline; cursor: pointer; }
-.search button:focus-visible, .reset:focus-visible, .none button:focus-visible { outline: 2px solid #b5573a; outline-offset: 2px; }
+
+.none { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 14px 16px; border: 1px dashed #e3d6c9; border-radius: 12px; background: #fffaf6; }
+.noneIcon { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 10px; background: #fdeee5; color: #b5573a; }
+.noneIcon svg { width: 17px; height: 17px; }
+.none > div { flex: 1; min-width: 180px; }
+.none b { font-size: 14px; color: #141413; }
+.none p { margin: 2px 0 0; font-size: 13px; color: #6c6b63; }
+
 @media (max-width: 640px) {
   .search { max-width: none; flex-basis: 100%; }
-  .filter { flex: 1 1 calc(50% - 4px); }
-  .filter select { flex: 1; max-width: none; }
   .count { margin-left: 0; }
 }
