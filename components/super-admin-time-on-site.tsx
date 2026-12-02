@@ -8,6 +8,7 @@ import { GROUP_LABEL } from "@/lib/visitor-report";
 import { LIVE_MS } from "@/lib/live-visits";
 import { countryName } from "./super-admin-audience";
 import { CountryFlag } from "./country-flag";
+import { useListControls } from "./super-admin-list-controls";
 import styles from "./super-admin-time-on-site.module.css";
 
 const n = (value: number) => value.toLocaleString("en-IN");
@@ -22,6 +23,18 @@ const placeOf = (city: string | null, country: string | null) => [city, country 
  */
 export function LiveNowTable({ everyone, from, now, ownHosts }: Readonly<{ everyone: StreamVisitor[]; from: number; now: number; ownHosts: readonly string[] }>) {
   const live = useMemo(() => timeOnSite(everyone, from, Infinity, ownHosts).live, [everyone, from, ownHosts]);
+  // 10 rows a page, with search and filters (user request 2026-12-02).
+  const list = useListControls(live, {
+    noun: "visitors on the site", placeholder: "Search visitor, page, city…",
+    search: v => `${v.who} ${v.page} ${v.pageTitle ?? ""} ${v.source} ${v.city ?? ""} ${v.country ? countryName(v.country) : ""} ${v.device ?? ""} ${v.browser ?? ""}`,
+    filters: [
+      { id: "who", label: "Visitor", value: v => v.signedIn ? "Signed in" : GROUP_LABEL[v.group] },
+      { id: "reading", label: "Tab", value: v => v.reading ? "Reading now" : "In background", order: ["Reading now", "In background"] },
+      { id: "country", label: "Country", value: v => v.country, format: countryName },
+      { id: "device", label: "Device", value: v => v.device },
+      { id: "source", label: "Source", value: v => v.source },
+    ],
+  });
   // Time since this read landed, ticking each second while anyone is on the site; a new read starts it again at zero.
   const [elapsed, setElapsed] = useState({ now, ms: 0 });
   const anyoneLive = live.length > 0;
@@ -36,9 +49,9 @@ export function LiveNowTable({ everyone, from, now, ownHosts }: Readonly<{ every
   return <section className={styles.panel}>
     <article className={styles.card} data-tone="live">
       <h3><Radio size={16} aria-hidden="true" />Who is on the site now<span>{live.length ? `${n(live.length)} ${live.length === 1 ? "visitor" : "visitors"} · clocks run live, IST ${clockIST(now + extra)}` : "nobody at the moment"}</span></h3>
-      {live.length ? <div className={styles.tableWrap}><table>
+      {live.length ? <>{list.controls}{list.shown.length > 0 && <div className={styles.tableWrap}><table>
         <thead><tr><th scope="col">Visitor</th><th scope="col">On site for</th><th scope="col">On screen</th><th scope="col">Reading now</th><th scope="col">Pages</th><th scope="col">Came from</th><th scope="col">Location</th><th scope="col">Device</th></tr></thead>
-        <tbody>{live.map(v => <tr key={v.key}>
+        <tbody>{list.shown.map(v => <tr key={v.key}>
           <th scope="row"><span className={styles.pulse} aria-hidden="true" />{v.who}<small>{v.signedIn ? "Signed in" : GROUP_LABEL[v.group]}{v.visitsBefore ? ` · ${v.visitsBefore} earlier ${v.visitsBefore === 1 ? "visit" : "visits"}` : ""} · since {clockIST(v.arrivedAt)}</small></th>
           <td className={styles.clock}>{stayClock(v.stayMs + extra)}</td>
           <td className={styles.clock}>{stayClock(v.onScreenMs + (v.reading ? extra : 0))}</td>
@@ -47,7 +60,7 @@ export function LiveNowTable({ everyone, from, now, ownHosts }: Readonly<{ every
           <td><span className={styles.place}><CountryFlag code={v.country} size={16} />{placeOf(v.city, v.country)}</span></td>
           <td>{[v.device, v.browser].filter(Boolean).join(" · ")}</td>
         </tr>)}</tbody>
-      </table></div> : <p className={styles.empty}>No page has sent a heartbeat in the last {Math.round(LIVE_MS / 1000)} seconds. Visitors appear here the moment they open a page.</p>}
+      </table></div>}{list.pager}</> : <p className={styles.empty}>No page has sent a heartbeat in the last {Math.round(LIVE_MS / 1000)} seconds. Visitors appear here the moment they open a page.</p>}
     </article>
   </section>;
 }

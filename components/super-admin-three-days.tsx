@@ -5,10 +5,9 @@ import { ArrowDownRight, ArrowUpRight, BarChart3, CalendarClock, LineChart as Li
 import { periodSummary, type PeriodSummary, type StreamVisitor } from "@/lib/live-visits";
 import { useStreamVisitors } from "./use-stream-visitors";
 import { AdminLoading } from "./super-admin-feedback";
-import { PillPager } from "./pill-pager";
+import { useListControls } from "./super-admin-list-controls";
 
 /** Hours per page of the hour-by-hour table (user request 2026-11-01: 8 rows a page, so 3 pages for 24 hours). */
-const HOURS_PER_PAGE = 8;
 import styles from "./super-admin-three-days.module.css";
 
 // Recharts loads with this section only (as in super-admin-week.tsx), never with the console's first paint.
@@ -53,7 +52,6 @@ export function SuperAdminThreeDays({ feed }: Readonly<{ feed?: { everyone: Stre
   const stream = feed ?? own;
   const [metric, setMetric] = useState<"views" | "people">("views");
   const [mode, setMode] = useState<"lines" | "bars">("lines");
-  const [hourPage, setHourPage] = useState<number | null>(null);
   const data = useMemo(() => {
     if (!stream.everyone) return null;
     // The server's clock (refreshed every minute), so the windows match the rows' stamps.
@@ -68,16 +66,23 @@ export function SuperAdminThreeDays({ feed }: Readonly<{ feed?: { everyone: Stre
     return { now, today, days, sameTime, nowHour: new Date(now + IST_MS).getUTCHours() };
   }, [stream]);
 
+  // The side-by-side hour table: 10 hours a page, with search and filters (user request 2026-12-02).
+  const hourRows = useMemo(() => data ? Array.from({ length: 24 }, (_, hour) => ({ index: hour, hour: hourLabel(hour), values: data.days.map((day, i) => i === 2 && hour > data.nowHour ? null : (metric === "views" ? day.sum.hours : day.sum.hourPeople)[hour]) })) : [], [data, metric]);
+  const hourList = useListControls(hourRows, {
+    noun: "hours", placeholder: "Search an hour, e.g. 14:00…", search: row => `${hourRange(row.index)} ${row.hour}`,
+    filters: [
+      { id: "today", label: "Today", value: row => row.values[2] == null ? "Not yet" : row.values[2] ? "Had activity" : "No activity", order: ["Had activity", "No activity", "Not yet"] },
+      { id: "part", label: "Part of day", value: row => BANDS.find(([, from, to]) => row.index >= from && row.index < to)?.[0] ?? null, order: BANDS.map(([name]) => name) },
+      { id: "trend", label: "Vs yesterday", value: row => row.values[2] == null ? null : row.values[2] > (row.values[1] ?? 0) ? "Up" : row.values[2] < (row.values[1] ?? 0) ? "Down" : "Same", order: ["Up", "Same", "Down"] },
+    ],
+  });
   if (!data) return <section className={styles.panel} aria-labelledby="three-days-title"><h2 id="three-days-title" className={styles.loadingTitle}>Three days, hour by hour</h2><AdminLoading>Reading the last three days of visits…</AdminLoading></section>;
   const { days, sameTime, nowHour, now } = data;
   const [dby, yesterday, today] = days;
   const series = (day: Day) => metric === "views" ? day.sum.hours : day.sum.hourPeople;
   const unit = metric === "views" ? "page views" : "visitors";
   // Hours of today that have not started yet are null: unknown, not zero.
-  const rows = Array.from({ length: 24 }, (_, hour) => ({ hour: hourLabel(hour), values: days.map((day, i) => i === 2 && hour > nowHour ? null : series(day)[hour]) }));
-  // Opens on the page holding the current hour; the pager takes over once used.
-  const hourPages = Math.ceil(rows.length / HOURS_PER_PAGE);
-  const shownHourPage = Math.min(hourPage ?? Math.floor(nowHour / HOURS_PER_PAGE), hourPages - 1);
+  const rows = hourRows;
   const peaks = days.map(day => peakOf(series(day)));
   const totals = days.map(day => series(day).reduce((sum, value) => sum + value, 0));
   const bandSlices = (day: Day, i: number) => BANDS.map(([name, from, to]) => ({ name, value: series(day).slice(from, i === 2 ? Math.min(to, nowHour + 1) : to).reduce((sum, value) => sum + value, 0) }));
@@ -113,16 +118,17 @@ export function SuperAdminThreeDays({ feed }: Readonly<{ feed?: { everyone: Stre
 
     <article className={styles.card}>
       <div className={styles.cardHead}><h3>Hour by hour, side by side</h3><small>{unit} · <span className={styles.peakKey}>peak hour</span> · <span className={styles.nowKey}>current hour</span></small></div>
+      {hourList.controls}
       <div className={styles.tableWrap}><table id="three-days-hours">
         <thead><tr><th scope="col">Hour (IST)</th>{days.map((day, i) => <th scope="col" key={day.label}><i style={{ background: COLOURS[i] }} aria-hidden="true" />{day.label}<small>{day.date}</small></th>)}<th scope="col">Today vs yesterday</th></tr></thead>
-        <tbody>{rows.slice(shownHourPage * HOURS_PER_PAGE, (shownHourPage + 1) * HOURS_PER_PAGE).map((row, at) => { const hour = shownHourPage * HOURS_PER_PAGE + at; return <tr key={row.hour} data-now={hour === nowHour || undefined}>
+        <tbody>{hourList.shown.map(row => { const hour = row.index; return <tr key={row.hour} data-now={hour === nowHour || undefined}>
           <th scope="row">{hourRange(hour)}</th>
           {row.values.map((value, i) => <td key={i} data-peak={peaks[i].hour === hour && value ? true : undefined}>{value == null ? <span className={styles.future}>not yet</span> : n(value)}</td>)}
           <td>{row.values[2] == null ? "—" : <Change now={row.values[2]} before={row.values[1]} label="" />}</td>
         </tr>; })}</tbody>
         <tfoot><tr><th scope="row">Total</th>{totals.map((total, i) => <td key={i}>{n(total)}</td>)}<td><Change now={totals[2]} before={metric === "views" ? sameTime[1].views : sameTime[1].hourPeople.reduce((a, b) => a + b, 0)} label="vs yesterday by now" /></td></tr></tfoot>
       </table></div>
-      <PillPager className={styles.hourPager} page={shownHourPage} pages={hourPages} total={rows.length} perPage={HOURS_PER_PAGE} onPage={setHourPage} label="Hours" noun="hours" controls="three-days-hours" />
+      {hourList.pager}
     </article>
 
   </section>;

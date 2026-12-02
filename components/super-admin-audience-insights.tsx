@@ -3,7 +3,8 @@ import { useMemo, useState, type CSSProperties } from "react";
 import { ArrowRight, BookOpenText, Clock, Compass, Eye, Globe2, Laptop, LogIn, MapPin, Medal, Radio, Repeat, Route as RouteIcon, Smartphone, Sparkles, Tablet, Timer, Trophy, UserRound, Users, Zap } from "lucide-react";
 import { Flag, countryName } from "./super-admin-audience";
 import type { StreamVisitor } from "@/lib/live-visits";
-import { BRIEF_MAX_MS, BRIEF_MIN_MS, briefAudience, countryRanking, engagingContent, liveTracking, routeTraffic, type Tier } from "@/lib/audience-insights";
+import { BRIEF_BANDS, BRIEF_MAX_MS, BRIEF_MIN_MS, briefAudience, routeGroup, type BriefVisitor, type LiveTrace, countryRanking, engagingContent, liveTracking, routeTraffic, type Tier } from "@/lib/audience-insights";
+import { useListControls, type ListFilterDef } from "./super-admin-list-controls";
 import styles from "./super-admin-audience-insights.module.css";
 
 /*
@@ -25,6 +26,15 @@ const spent = (ms: number | null) => {
 const ago = (at: number, now: number) => { const s = Math.max(0, (now - at) / 1000); return s < 60 ? "just now" : s < 3600 ? `${Math.round(s / 60)}m ago` : s < 86400 ? `${Math.round(s / 3600)}h ago` : `${Math.round(s / 86400)}d ago`; };
 const clock = (at: number) => new Intl.DateTimeFormat("en-IN", { hour: "2-digit", minute: "2-digit", hour12: true, timeZone: "Asia/Kolkata" }).format(new Date(at));
 const TIER: Record<Tier, { label: string; tone: string }> = { engaged: { label: "Engaged · 1 min +", tone: "mint" }, brief: { label: "Brief · 10 s – 1 min", tone: "butter" }, glance: { label: "Just arrived", tone: "sky" } };
+
+/** Filters shared by the people lists: account, country, device and source. */
+type PersonRow = { signedIn: boolean; firstTime: boolean; country: string | null; device: string | null; source: string };
+const personFilters = <T extends PersonRow>(): ListFilterDef<T>[] => [
+  { id: "who", label: "Visitor", value: r => r.signedIn ? "Signed in" : r.firstTime ? "New guest" : "Returning guest", order: ["Signed in", "New guest", "Returning guest"] },
+  { id: "country", label: "Country", value: r => r.country, format: countryName },
+  { id: "device", label: "Device", value: r => r.device },
+  { id: "source", label: "Source", value: r => r.source },
+];
 
 function DeviceIcon({ device }: { device: string | null }) {
   const d = (device ?? "").toLowerCase();
@@ -55,7 +65,11 @@ function Stat({ icon: Icon, label, value, note, tone }: { icon: typeof Users; la
 /* ---------- 1. Live tracking and tracing ---------- */
 export function LiveTracking({ feed }: { feed: Feed }) {
   const data = useMemo(() => liveTracking(feed.all, feed.ownHosts), [feed.all, feed.ownHosts]);
-  const [shown, setShown] = useState(6);
+  const list = useListControls(data.people, {
+    noun: "live visitors", placeholder: "Search visitor, page, city…",
+    search: p => `${p.who} ${p.title} ${p.path} ${p.city ?? ""} ${p.country ? countryName(p.country) : ""} ${p.source} ${p.device ?? ""} ${p.browser ?? ""}`,
+    filters: [{ id: "tier", label: "Engagement", value: p => TIER[p.tier].label, order: Object.values(TIER).map(t => t.label) }, ...personFilters<LiveTrace>()],
+  });
   return <section className={styles.panel} data-tone="mint" aria-label="Live tracking and tracing">
     <div className={styles.pulseBar}>
       <div className={styles.pulseLead}><span className={styles.beacon} aria-hidden="true"><i /><i /></span><b>{n(data.people.length)}</b><span>{data.people.length === 1 ? "person" : "people"} on the site now</span></div>
@@ -66,7 +80,7 @@ export function LiveTracking({ feed }: { feed: Feed }) {
     </div>
     {data.pages.length > 0 && <p className={styles.hotPages}><Zap size={13} aria-hidden="true" /><span>Being read now</span>{data.pages.map(page => <code key={page.path} title={page.path}>{page.title}<b>{page.people}</b></code>)}</p>}
     {!data.people.length ? <p className={styles.empty}><Radio size={15} aria-hidden="true" />No one is on the site at this moment. A visitor appears here within seconds of opening a page.</p>
-      : <ol className={styles.traces}>{data.people.slice(0, shown).map(p => <li key={p.key} className={styles.trace} data-tier={p.tier}>
+      : <>{list.controls}<ol className={styles.traces}>{list.shown.map(p => <li key={p.key} className={styles.trace} data-tier={p.tier}>
         <div className={styles.traceHead}>
           <span className={styles.liveDot} aria-hidden="true" />
           <b className={styles.who}>{p.signedIn ? p.who : p.firstTime ? "New guest" : "Returning guest"}</b>
@@ -77,8 +91,7 @@ export function LiveTracking({ feed }: { feed: Feed }) {
         <div className={styles.now}><span>Reading</span><b>{p.title}</b><code>{p.path}</code><em>{spent(p.pageMs)} on this page</em></div>
         {p.trail.length > 1 && <ol className={styles.trail} aria-label="This visit's path">{p.trail.slice(-5).map((step, i, list) => <li key={`${step.path}-${i}`} data-now={i === list.length - 1 || undefined} title={step.path}>{step.title}{step.ms != null && i < list.length - 1 && <small>{spent(step.ms)}</small>}</li>)}</ol>}
         <p className={styles.meta}><Place country={p.country} city={p.city} /><span><DeviceIcon device={p.device} />{[p.device, p.browser, p.os].filter(Boolean).join(" · ") || "Device not reported"}</span><span><Compass size={12} aria-hidden="true" />{p.source}</span><span><Clock size={12} aria-hidden="true" />arrived {clock(p.arrivedAt)} IST</span></p>
-      </li>)}</ol>}
-    {data.people.length > shown && <button type="button" className={styles.more} onClick={() => setShown(value => value + 6)}>Show {Math.min(6, data.people.length - shown)} more of {n(data.people.length - shown)}<ArrowRight size={14} aria-hidden="true" /></button>}
+      </li>)}</ol>{list.pager}</>}
   </section>;
 }
 
@@ -86,7 +99,12 @@ export function LiveTracking({ feed }: { feed: Feed }) {
 export function BriefVisitors({ feed }: { feed: Feed }) {
   const { from, label, control } = useSpan(feed);
   const data = useMemo(() => feed.exact ? briefAudience(feed.all, from, Infinity, feed.ownHosts) : null, [feed.exact, feed.all, from, feed.ownHosts]);
-  const [shown, setShown] = useState(9);
+  const list = useListControls(data?.people ?? [], {
+    noun: "brief visitors", placeholder: "Search visitor, page, city…",
+    search: p => `${p.who} ${p.pages.map(page => `${page.title} ${page.path}`).join(" ")} ${p.city ?? ""} ${p.country ? countryName(p.country) : ""} ${p.source} ${p.device ?? ""}`,
+    filters: [{ id: "live", label: "Now", value: p => p.live ? "On the site" : "Left", order: ["On the site", "Left"] }, ...personFilters<BriefVisitor>(),
+      { id: "time", label: "Time", value: p => BRIEF_BANDS.find(band => p.ms < band.maxMs)?.label ?? null, order: BRIEF_BANDS.map(band => band.label) }],
+  });
   if (!data) return <section className={styles.panel} data-tone="butter"><Waiting exact={feed.exact} /></section>;
   const peak = Math.max(1, ...data.bands.map(b => b.people));
   const share = data.realVisitors ? data.people.length / data.realVisitors : 0;
@@ -111,7 +129,8 @@ export function BriefVisitors({ feed }: { feed: Feed }) {
           : <p className={styles.muted}>No brief visits {label}.</p>}
       </div>
     </div>
-    {data.people.length > 0 && <ul className={styles.briefGrid}>{data.people.slice(0, shown).map(p => <li key={p.key} className={styles.brief}>
+    {list.controls}
+    {list.shown.length > 0 && <ul className={styles.briefGrid}>{list.shown.map(p => <li key={p.key} className={styles.brief}>
       <div className={styles.ring} style={{ "--p": Math.min(1, p.ms / BRIEF_MAX_MS) } as CSSProperties} aria-label={`${spent(p.ms)} on screen`}><span>{Math.round(p.ms / 1000)}<small>s</small></span></div>
       <div className={styles.briefBody}>
         <p className={styles.briefWho}>{p.live && <span className={styles.liveDot} aria-label="On the site now" />}<b>{p.signedIn ? p.who : p.firstTime ? "New guest" : "Returning guest"}</b>{p.privateWindow && <span className={styles.tag}>Private</span>}</p>
@@ -119,21 +138,25 @@ export function BriefVisitors({ feed }: { feed: Feed }) {
         <p className={styles.meta}><Place country={p.country} city={p.city} /><span><DeviceIcon device={p.device} />{p.device ?? "—"}</span><span><Compass size={12} aria-hidden="true" />{p.source}</span><span><Clock size={12} aria-hidden="true" />{ago(p.lastAt, feed.now)}</span></p>
       </div>
     </li>)}</ul>}
-    {data.people.length > shown && <button type="button" className={styles.more} onClick={() => setShown(value => value + 9)}>Show more brief visitors ({n(data.people.length - shown)} left)<ArrowRight size={14} aria-hidden="true" /></button>}
+    {list.pager}
   </section>;
 }
 
 /* ---------- 3. Most engaging learning content ---------- */
 export function EngagingContent({ feed }: { feed: Feed }) {
   const { from, label, control } = useSpan(feed);
-  const data = useMemo(() => feed.exact ? engagingContent(feed.all, from, Infinity, 10) : null, [feed.exact, feed.all, from]);
+  const data = useMemo(() => feed.exact ? engagingContent(feed.all, from, Infinity, Infinity) : null, [feed.exact, feed.all, from]);
+  const list = useListControls(data?.rows ?? [], {
+    noun: "learning pages", placeholder: "Search page title or path…", search: r => `${r.title} ${r.path} ${r.category}`,
+    filters: [{ id: "category", label: "Kind", value: r => r.category }, { id: "back", label: "Readers", value: r => r.returning ? "Some came back" : "No repeat readers", order: ["Some came back", "No repeat readers"] }],
+  });
   if (!data) return <section className={styles.panel} data-tone="lavender"><Waiting exact={feed.exact} /></section>;
   const lead = data.rows[0]?.readingMs ?? 1;
   return <section className={styles.panel} data-tone="lavender" aria-label="Most engaging learning content">
     <div className={styles.bar}><p className={styles.lede}>Learning pages ranked by <b>attention</b>: the on-screen time visitors gave them {label}, from everyone with more than {BRIEF_MIN_MS / 1000} seconds on the site. <b>{spent(data.totalMs)}</b> of reading across <b>{n(data.pages)}</b> pages.</p>{control}</div>
     {data.categories.length > 0 && <div className={styles.catMix} aria-label="Reading time by kind of content">{data.categories.map(c => <span key={c.category} style={{ flexGrow: c.ms }} title={`${c.category}: ${spent(c.ms)}`}><b>{c.category}</b><small>{pct(data.totalMs ? c.ms / data.totalMs : 0)}</small></span>)}</div>}
     {!data.rows.length ? <p className={styles.empty}><BookOpenText size={15} aria-hidden="true" />No learning page was read {label}.</p>
-      : <ol className={styles.ranks}>{data.rows.map(row => <li key={row.path} data-rank={row.rank}>
+      : <>{list.controls}<ol className={styles.ranks}>{list.shown.map(row => <li key={row.path} data-rank={row.rank}>
         <span className={styles.rankNo}>{row.rank <= 3 ? <Medal size={14} aria-hidden="true" /> : null}{row.rank}</span>
         <div className={styles.rankWhat}><b title={row.title}>{row.title}</b><small><span className={styles.cat}>{row.category}</span><code>{row.path}</code></small><i className={styles.meter}><b style={{ width: `${(row.readingMs / lead) * 100}%` }} /></i></div>
         <dl className={styles.figs}>
@@ -142,7 +165,7 @@ export function EngagingContent({ feed }: { feed: Feed }) {
           <div><dt>Readers</dt><dd>{n(row.visitors)}</dd></div>
           <div><dt>Came back</dt><dd><Repeat size={11} aria-hidden="true" />{n(row.returning)}</dd></div>
         </dl>
-      </li>)}</ol>}
+      </li>)}</ol>{list.pager}</>}
   </section>;
 }
 
@@ -150,7 +173,15 @@ export function EngagingContent({ feed }: { feed: Feed }) {
 export function RouteTraffic({ feed }: { feed: Feed }) {
   const { from, label, control } = useSpan(feed);
   const [view, setView] = useState<"pages" | "groups">("pages");
-  const data = useMemo(() => feed.exact ? routeTraffic(feed.all, from, Infinity, 15) : null, [feed.exact, feed.all, from]);
+  const data = useMemo(() => feed.exact ? routeTraffic(feed.all, from, Infinity, Infinity) : null, [feed.exact, feed.all, from]);
+  const pageList = useListControls(data?.rows ?? [], {
+    noun: "pages", placeholder: "Search page title or path…", search: r => `${r.title} ${r.path} ${r.category}`,
+    filters: [{ id: "kind", label: "Kind", value: r => r.learning ? "Learning content" : "Site page", order: ["Learning content", "Site page"] }, { id: "group", label: "Route", value: r => routeGroup(r.path) }, { id: "category", label: "Section", value: r => r.category }],
+  });
+  const groupList = useListControls(data?.groups ?? [], {
+    noun: "route groups", placeholder: "Search a route…", search: g => g.group,
+    filters: [{ id: "learning", label: "Content", value: g => g.learning ? "Has learning pages" : "No learning pages", order: ["Has learning pages", "No learning pages"] }],
+  });
   if (!data) return <section className={styles.panel} data-tone="sky"><Waiting exact={feed.exact} /></section>;
   const lead = data.rows[0]?.views ?? 1;
   return <section className={styles.panel} data-tone="sky" aria-label="Most visited routes and pages">
@@ -158,15 +189,15 @@ export function RouteTraffic({ feed }: { feed: Feed }) {
       <div className={styles.barRight}><div className={styles.span} role="group" aria-label="Show"><button type="button" aria-pressed={view === "pages"} onClick={() => setView("pages")}>Pages</button><button type="button" aria-pressed={view === "groups"} onClick={() => setView("groups")}>Route groups</button></div>{control}</div>
     </div>
     {!data.rows.length ? <p className={styles.empty}><RouteIcon size={15} aria-hidden="true" />No pages were opened {label}.</p>
-      : view === "pages" ? <div className={styles.tableWrap}><table className={styles.table}>
+      : view === "pages" ? <>{pageList.controls}{pageList.shown.length > 0 && <div className={styles.tableWrap}><table className={styles.table}>
         <thead><tr><th scope="col">#</th><th scope="col">Page</th><th scope="col">Views</th><th scope="col">Visitors</th><th scope="col">Avg. per view</th><th scope="col">Entries</th><th scope="col">Exits</th></tr></thead>
-        <tbody>{data.rows.map(row => <tr key={row.path}>
+        <tbody>{pageList.shown.map(row => <tr key={row.path}>
           <td className={styles.num}>{row.rank}</td>
           <td><div className={styles.pageCell}><b title={row.title}>{row.title}</b><span><code>{row.path}</code>{row.learning ? <em data-tone="lavender">Learning</em> : <em>Site page</em>}</span><i className={styles.meter}><b style={{ width: `${(row.views / lead) * 100}%` }} /></i></div></td>
           <td className={styles.num}><b>{n(row.views)}</b><small>{pct(row.share)}</small></td><td className={styles.num}>{n(row.visitors)}</td><td className={styles.num}>{spent(row.avgPerViewMs)}</td><td className={styles.num}>{n(row.entries)}</td><td className={styles.num}>{n(row.exits)}</td>
         </tr>)}</tbody>
-      </table></div>
-      : <ul className={styles.groups}>{data.groups.slice(0, 12).map(g => <li key={g.group}><code>{g.group === "/" ? "/ (home)" : `${g.group}/*`}</code><i className={styles.meter}><b style={{ width: `${g.share * 100}%` }} /></i><span><b>{n(g.views)}</b> views · {pct(g.share)}</span><small>{n(g.pages)} {g.pages === 1 ? "page" : "pages"} · {spent(g.readingMs)} read</small></li>)}</ul>}
+      </table></div>}{pageList.pager}</>
+      : <>{groupList.controls}<ul className={styles.groups}>{groupList.shown.map(g => <li key={g.group}><code>{g.group === "/" ? "/ (home)" : `${g.group}/*`}</code><i className={styles.meter}><b style={{ width: `${g.share * 100}%` }} /></i><span><b>{n(g.views)}</b> views · {pct(g.share)}</span><small>{n(g.pages)} {g.pages === 1 ? "page" : "pages"} · {spent(g.readingMs)} read</small></li>)}</ul>{groupList.pager}</>}
   </section>;
 }
 
@@ -174,8 +205,14 @@ export function RouteTraffic({ feed }: { feed: Feed }) {
 export function CountryRanking({ feed }: { feed: Feed }) {
   const { from, label, control } = useSpan(feed);
   const data = useMemo(() => feed.exact ? countryRanking(feed.all, from) : null, [feed.exact, feed.all, from]);
+  const list = useListControls(data?.rows ?? [], {
+    noun: "countries", placeholder: "Search country or city…", search: r => `${countryName(r.code)} ${r.code} ${r.topCity ?? ""}`,
+    filters: [{ id: "live", label: "Live", value: r => r.live ? "Visitors on the site" : "Nobody on now", order: ["Visitors on the site", "Nobody on now"] },
+      { id: "engaged", label: "Engaged", value: r => r.engaged ? "Has engaged visitors" : "No engaged visitors", order: ["Has engaged visitors", "No engaged visitors"] },
+      { id: "signed", label: "Accounts", value: r => r.signedIn ? "Has signed-in visitors" : "Guests only", order: ["Has signed-in visitors", "Guests only"] }],
+  });
   if (!data) return <section className={styles.panel} data-tone="peach"><Waiting exact={feed.exact} /></section>;
-  const podium = data.rows.slice(0, 3), rest = data.rows.slice(3, 15);
+  const podium = data.rows.slice(0, 3);
   return <section className={styles.panel} data-tone="peach" aria-label="Countries ranked by visitors">
     <div className={styles.bar}><p className={styles.lede}><b>{n(data.visitors)}</b> real visitors from <b>{n(data.countries)}</b> {data.countries === 1 ? "country" : "countries"} {label}, ranked by people.{data.unknown ? ` ${n(data.unknown)} did not report a location.` : ""}</p>{control}</div>
     {!data.rows.length ? <p className={styles.empty}><Globe2 size={15} aria-hidden="true" />No visitors {label}.</p> : <>
@@ -187,11 +224,13 @@ export function CountryRanking({ feed }: { feed: Feed }) {
         <p className={styles.podiumMeta}><span><Eye size={12} aria-hidden="true" />{n(row.views)} views</span><span><Timer size={12} aria-hidden="true" />{spent(row.avgPerVisitorMs)} each</span><span><UserRound size={12} aria-hidden="true" />{n(row.engaged)} engaged</span>{row.live > 0 && <span className={styles.liveNow}><i />{n(row.live)} live</span>}</p>
         {row.topCity && <small className={styles.podiumCity}><MapPin size={11} aria-hidden="true" />{row.topCity}{row.cities > 1 ? ` +${row.cities - 1} more` : ""}</small>}
       </li>)}</ol>
-      {rest.length > 0 && <ol className={styles.countryList} start={4}>{rest.map(row => <li key={row.code}>
+      {list.controls}
+      {list.shown.length > 0 && <ol className={styles.countryList}>{list.shown.map(row => <li key={row.code}>
         <span className={styles.num}>{row.rank}</span><span className={styles.countryName}><Flag code={row.code} />{countryName(row.code)}{row.live > 0 && <span className={styles.liveNow}><i />{row.live}</span>}</span>
         <i className={styles.meter}><b style={{ width: `${(row.visitors / podium[0].visitors) * 100}%` }} /></i>
         <span className={styles.num}><b>{n(row.visitors)}</b> · {pct(row.share)}</span><small>{n(row.views)} views · {spent(row.avgPerVisitorMs)} each{row.topCity ? ` · ${row.topCity}` : ""}</small>
       </li>)}</ol>}
+      {list.pager}
     </>}
   </section>;
 }

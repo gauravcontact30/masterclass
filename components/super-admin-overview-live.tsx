@@ -6,7 +6,7 @@ import { Flag, countryName } from "./super-admin-audience";
 import { Pager } from "./super-admin-table";
 import styles from "./super-admin-overview-live.module.css";
 import { VISIT_RETENTION_DAYS } from "@/lib/visit-retention";
-import { indexVisits, periodSummary, streamVisitors, type Presence, type StreamApiCall, type StreamClick, type StreamVisitor } from "@/lib/live-visits";
+import { getLearningCategory, indexVisits, periodSummary, sourceName, streamVisitors, type Presence, type StreamApiCall, type StreamClick, type StreamVisitor } from "@/lib/live-visits";
 import { verifyLiveFigures, MAX_READ_AGE_MS } from "@/lib/live-verify";
 import { localityPin } from "@/lib/new-user-locations";
 import { VisitorRoutes } from "./super-admin-visitor-routes";
@@ -19,6 +19,7 @@ import { SuperAdminGlance, type GlanceProps } from "./super-admin-glance";
 import { SuperAdminHourlyVisitors } from "./super-admin-hourly-visitors";
 import { LiveNowTable } from "./super-admin-time-on-site";
 import { SuperAdminTopContent } from "./super-admin-top-content";
+import { useListControls } from "./super-admin-list-controls";
 import { EngagedHero } from "./super-admin-engaged-hero";
 import { engagedAudience, isQualifiedVisitor } from "@/lib/engaged-audience";
 import { BriefVisitors, CountryRanking, EngagingContent, LiveTracking, RouteTraffic } from "./super-admin-audience-insights";
@@ -44,7 +45,8 @@ export type OverviewSnapshot = { generatedAt: string; events: Row[]; requests: {
 // rows since the last read); the report and the snapshot skip a tick while the previous read is still in flight.
 const REFRESH_MS = 5_000;
 // Rows per page in each paginated panel.
-const STREAM_PAGE = 3, TRACE_PAGE = 10, READING_PAGE = 6;
+// The visitor stream and the pages read now take 10 rows a page, with search and filters (user request 2026-12-02).
+const TRACE_PAGE = 10;
 const pageOf = <T,>(rows: T[], page: number, size: number) => rows.slice((Math.min(page, Math.max(1, Math.ceil(rows.length / size))) - 1) * size, Math.min(page, Math.max(1, Math.ceil(rows.length / size))) * size);
 const pagesOf = (rows: unknown[], size: number) => Math.max(1, Math.ceil(rows.length / size));
 const n = (value: number | null | undefined) => value == null ? "—" : new Intl.NumberFormat("en-IN").format(value);
@@ -128,9 +130,7 @@ export function OverviewLive({ snapshot, onRefreshSnapshot, visitorsOnly = false
   const [paused, setPaused] = useState(false);
   const [now, setNow] = useState(() => Date.now());
   const [traceFilter, setTraceFilter] = useState<TraceFilter>("all");
-  const [visitPage, setVisitPage] = useState(1);
   const [tracePage, setTracePage] = useState(1);
-  const [readPage, setReadPage] = useState(1);
   const [streamFilter, setStreamFilter] = useState<StreamFilter>("all");
   // The server's clock minus this browser's, so "reading for 1m 03s" is measured on the clock that stamped the rows.
   const [offset, setOffset] = useState(0);
@@ -375,7 +375,22 @@ export function OverviewLive({ snapshot, onRefreshSnapshot, visitorsOnly = false
     };
   }, [requests]);
   const slowest = Math.max(1, ...traces.map(e => Number(e.duration_ms) || 0));
-  const visitRows = pageOf(visitors, visitPage, STREAM_PAGE), traceRows = pageOf(traces, tracePage, TRACE_PAGE), readRows = pageOf(reading, readPage, READING_PAGE);
+  const streamList = useListControls(visitors, {
+    noun: "visitors", placeholder: "Search email, page, city, source…",
+    search: v => `${v.email ?? ""} ${v.key} ${v.current.path} ${v.current.title ?? ""} ${v.trail.join(" ")} ${v.current.city ?? ""} ${v.current.region ?? ""} ${v.current.country ? countryName(v.current.country) : ""} ${sourceName(v.source, ownHosts)} ${v.current.device ?? ""} ${v.current.browser ?? ""} ${v.stage}`,
+    filters: [
+      { id: "country", label: "Country", value: v => v.current.country ?? v.first.country, format: code => countryName(code) || code },
+      { id: "device", label: "Device", value: v => v.current.device },
+      { id: "source", label: "Source", value: v => sourceName(v.source, ownHosts) },
+      { id: "stage", label: "Journey", value: v => v.stage },
+      { id: "depth", label: "Focus", value: v => v.intensityTier },
+    ],
+  });
+  const readList = useListControls(reading, {
+    noun: "pages", placeholder: "Search page title or path…", search: p => `${p.path} ${p.title}`,
+    filters: [{ id: "kind", label: "Section", value: p => getLearningCategory(p.path) }],
+  });
+  const visitRows = streamList.shown, traceRows = pageOf(traces, tracePage, TRACE_PAGE), readRows = readList.shown;
   const hours = fig.hours;
   const peak = Math.max(1, ...hours);
   const h = snapshot?.health;
@@ -411,8 +426,9 @@ export function OverviewLive({ snapshot, onRefreshSnapshot, visitorsOnly = false
         <div><dt>Reading time per visitor</dt><dd>{counts.engaged == null ? "—" : spent(counts.engaged / 1000)}</dd><small>pages on screen, all {streamDays} days</small></div>
         <div><dt>Pages per visitor</dt><dd>{counts.pages ?? "—"}</dd><small>{n(counts.signed)} signed in · {n(counts.new)} new guests</small></div>
       </dl>
-      <div className={styles.filters} role="group" aria-label="Show visitors">{STREAM_FILTERS.filter(f => !visitorsOnly || f.id !== "private").map(f => <button key={f.id} type="button" aria-pressed={streamFilter === f.id} onClick={() => { setStreamFilter(f.id); setVisitPage(1); }}><f.icon size={12} aria-hidden="true" />{f.label} <b>{n(counts[f.id])}</b></button>)}</div>
+      <div className={styles.filters} role="group" aria-label="Show visitors">{STREAM_FILTERS.filter(f => !visitorsOnly || f.id !== "private").map(f => <button key={f.id} type="button" aria-pressed={streamFilter === f.id} onClick={() => setStreamFilter(f.id)}><f.icon size={12} aria-hidden="true" />{f.label} <b>{n(counts[f.id])}</b></button>)}</div>
     </div>}
+    {streamList.controls}
     {visitors.length ? <>
       {!visitorsOnly && <VisitorRoutes visitors={visitors} apiCalls={streamApiCalls} />}
       <div className={styles.streamTableWrap}>
@@ -429,7 +445,7 @@ export function OverviewLive({ snapshot, onRefreshSnapshot, visitorsOnly = false
           {visitRows.map((row, i) => {
             const v = row.current;
             // Position in the filtered list, newest first, counted across pages: #1 is the latest activity.
-            const rank = (Math.min(visitPage, pagesOf(visitors, STREAM_PAGE)) - 1) * STREAM_PAGE + i + 1;
+            const rank = streamList.offset + i + 1;
             const Device = DEVICE_ICON[(v.device || "desktop").toLowerCase()] ?? Laptop;
             const code = v.country ?? row.first.country ?? "";
             const cleanCountry = code ? countryName(code) || code : "";
@@ -755,7 +771,7 @@ export function OverviewLive({ snapshot, onRefreshSnapshot, visitorsOnly = false
         </ol>
       </div>
     </> : <p className={styles.empty}>{everyone.length ? "No visitors match this filter." : visitorsOnly && stream ? `No visitor has spent more than a minute on screen in the last ${streamDays} ${streamDays === 1 ? "day" : "days"} yet.` : report || stream ? `No page views recorded in ${streamDays === 1 ? "the last 24 hours" : `the last ${streamDays} days`} yet.` : "Connecting to live tracking…"}</p>}
-    <Pager page={Math.min(visitPage, pagesOf(visitors, STREAM_PAGE))} pages={pagesOf(visitors, STREAM_PAGE)} total={visitors.length} size={STREAM_PAGE} onPage={setVisitPage} />
+    {streamList.pager}
     {stream && !heartbeats && <p className={styles.streamNote}>Live status is estimated: apply migration 0034 (page heartbeats) so a visitor counts as on the site only while their page is open, timed to the second. Until then a page without a leave beacon counts as open for up to 30 minutes.</p>}
     {stream?.capped && <p className={styles.streamNote}>Showing the newest 20,000 events of the window; older visitors are left out.</p>}
   </article>
@@ -763,8 +779,7 @@ export function OverviewLive({ snapshot, onRefreshSnapshot, visitorsOnly = false
   const readingPanel = (
   <article className={`${styles.panel}${visitorsOnly ? ` ${styles.full}` : ""}`} data-tone="sky">
     <h3><BookOpenText size={16} aria-hidden="true" />Pages read, last 30 min<span>most visitors first · avg. read per finished page view</span></h3>
-    {reading.length ? <><div className={`${styles.listHead} ${styles.readingHead}`} aria-hidden="true"><span>Page</span><span>Visitors</span><span>Views</span><span>Avg. read</span></div><ul className={styles.reading}>{readRows.map(p => <li key={p.path}><code title={`${p.title} · ${p.path}`}>{p.path}</code><span title="Different people"><Users size={12} aria-hidden="true" />{p.people}</span><span title="Times opened"><MousePointerClick size={12} aria-hidden="true" />{p.views}</span><span title={p.avgReadMs == null ? "Still open, or closed without a recorded time" : "Average visible time per finished view"}><Timer size={12} aria-hidden="true" />{p.avgReadMs == null ? "—" : spent(p.avgReadMs / 1000)}</span></li>)}</ul></> : <p className={styles.empty}>Nobody has opened a page in the last 30 minutes.</p>}
-    {reading.length > READING_PAGE && <Pager page={Math.min(readPage, pagesOf(reading, READING_PAGE))} pages={pagesOf(reading, READING_PAGE)} total={reading.length} size={READING_PAGE} onPage={setReadPage} />}
+    {reading.length ? <>{readList.controls}{readRows.length > 0 && <><div className={`${styles.listHead} ${styles.readingHead}`} aria-hidden="true"><span>Page</span><span>Visitors</span><span>Views</span><span>Avg. read</span></div><ul className={styles.reading}>{readRows.map(p => <li key={p.path}><code title={`${p.title} · ${p.path}`}>{p.path}</code><span title="Different people"><Users size={12} aria-hidden="true" />{p.people}</span><span title="Times opened"><MousePointerClick size={12} aria-hidden="true" />{p.views}</span><span title={p.avgReadMs == null ? "Still open, or closed without a recorded time" : "Average visible time per finished view"}><Timer size={12} aria-hidden="true" />{p.avgReadMs == null ? "—" : spent(p.avgReadMs / 1000)}</span></li>)}</ul></>}{readList.pager}</> : <p className={styles.empty}>Nobody has opened a page in the last 30 minutes.</p>}
     {!visitorsOnly && devices.length > 0 && <div className={styles.devices}>{devices.map(({ device, people }) => { const Icon = DEVICE_ICON[device] ?? Laptop; return <span key={device}><Icon size={13} aria-hidden="true" />{device} <b>{people}</b></span>; })}<small>visitors in the last hour</small></div>}
   </article>
   );

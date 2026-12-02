@@ -3,7 +3,7 @@ import { useMemo, useState } from "react";
 import { CalendarClock, Compass, EyeOff, Globe2, History, Laptop, LogOut, MapPin, Radio, Repeat, Smartphone, Sparkles, Tablet, Timer, UserCheck, UserPlus, Users, type LucideIcon } from "lucide-react";
 import { countryName } from "./super-admin-audience";
 import { CountryFlag } from "./country-flag";
-import { Pager } from "./super-admin-table";
+import { useListControls } from "./super-admin-list-controls";
 import type { StreamVisit, StreamVisitor } from "@/lib/live-visits";
 import { GROUP_LABEL, uncountedBrowsers, visitorReport, type Count, type VisitorGroup, type VisitorRow } from "@/lib/visitor-report";
 import live from "./super-admin-overview-live.module.css";
@@ -19,7 +19,6 @@ import styles from "./super-admin-first-look.module.css";
  * returning and old visitors how often and how recently they came, what they came back to and their favourite page.
  * Page loads with no time on screen (scrapers, prefetchers) are left out and counted separately.
  */
-const PAGE_SIZE = 8;
 const DEVICE_ICON: Record<string, LucideIcon> = { mobile: Smartphone, tablet: Tablet, desktop: Laptop };
 const n = (value: number) => new Intl.NumberFormat("en-IN").format(value);
 const spent = (ms: number) => { const s = Math.max(0, Math.round(ms / 1000)); return s < 60 ? `${s}s` : s < 3600 ? `${Math.floor(s / 60)}m ${s % 60}s` : `${Math.floor(s / 3600)}h ${Math.floor((s % 3600) / 60)}m`; };
@@ -34,18 +33,27 @@ const GROUP_ICON: Record<VisitorGroup, LucideIcon> = { new: UserPlus, returning:
 /** `engagedOnly` (the Overview): `everyone` holds only visitors with more than a minute on screen, so the left-out note says so. */
 export function NewVisitorsToday({ everyone, rows, dayStart, now, ownHosts, recordsFrom, engagedOnly = false }: { everyone: StreamVisitor[]; rows: StreamVisit[]; dayStart: number; now: number; ownHosts: string[]; recordsFrom: number; engagedOnly?: boolean }) {
   const [group, setGroup] = useState<VisitorGroup>("new");
-  const [page, setPage] = useState(1);
   const report = useMemo(() => visitorReport(everyone, dayStart, Infinity, ownHosts), [everyone, dayStart, ownHosts]);
   const left = useMemo(() => uncountedBrowsers(rows, everyone, dayStart), [rows, everyone, dayStart]);
   const g = report.groups[group];
   const list = useMemo(() => report.rows.filter(r => r.group === group).sort((a, b) => group === "new" ? Date.parse(b.arrived) - Date.parse(a.arrived) : b.lastAt - a.lastAt), [report, group]);
   const countries = useMemo(() => tally(list, r => r.country, code => countryName(code) || code), [list]);
   const devices = useMemo(() => tally(list, r => r.device.split(" · ")[0] || "Desktop", d => d), [list]);
-  const pages = Math.max(1, Math.ceil(list.length / PAGE_SIZE));
-  const current = Math.min(page, pages);
-  const shown = list.slice((current - 1) * PAGE_SIZE, current * PAGE_SIZE);
+  // 10 rows a page, with search and filters (user request 2026-12-02); switching tabs starts the list afresh.
+  const table = useListControls(list, {
+    noun: `${GROUP_LABEL[group].toLowerCase()} visitors`, placeholder: "Search visitor, page, city, source…",
+    search: r => `${r.label} ${r.email ?? ""} ${r.landing} ${r.landingTitle} ${r.lastPage} ${r.favourite?.title ?? ""} ${r.place} ${r.sourceLabel} ${r.referrer ?? ""} ${r.device} ${r.browser ?? ""}`,
+    filters: [
+      { id: "account", label: "Account", value: r => r.signedIn ? "Signed in" : "Guest", order: ["Signed in", "Guest"] },
+      { id: "now", label: "Now", value: r => r.live ? "On the site" : "Left", order: ["On the site", "Left"] },
+      { id: "country", label: "Country", value: r => r.country, format: code => countryName(code) || code },
+      { id: "device", label: "Device", value: r => r.device.split(" · ")[0] || "Desktop" },
+      { id: "source", label: "Source", value: r => r.sourceLabel },
+      { id: "depth", label: "Pages", value: r => r.viewsInPeriod > 1 ? "Explored (2+ pages)" : "One page", order: ["Explored (2+ pages)", "One page"] },
+    ],
+  });
   const records = date.format(recordsFrom);
-  const pick = (next: VisitorGroup) => { setGroup(next); setPage(1); };
+  const pick = (next: VisitorGroup) => setGroup(next);
 
   return <article className={`${live.panel} ${live.full}`} data-tone="lavender" aria-labelledby="visitors-today-title">
     <h3 id="visitors-today-title"><Users size={16} aria-hidden="true" />Visitors today<span>since 00:00 IST · live · the tabs split today&apos;s {n(report.people)} visitors</span></h3>
@@ -70,13 +78,14 @@ export function NewVisitorsToday({ everyone, rows, dayStart, now, ownHosts, reco
       <Breakdown title="Device" icon={Laptop} items={devices} total={g.people} />
     </div>}
     {list.length ? <>
-      <div className={styles.tableWrap}>
+      {table.controls}
+      {table.shown.length > 0 && <div className={styles.tableWrap}>
         <table className={styles.table}>
           <thead><tr><th scope="col">Visitor</th>{group === "new" ? <th scope="col">Arrived (IST)</th> : <><th scope="col">First seen</th><th scope="col">Last time</th></>}<th scope="col">{group === "new" ? "Came from" : "Today via"}</th><th scope="col">{group === "new" ? "Landed on" : "Came back to"}</th><th scope="col">Read today</th>{group !== "new" && <th scope="col">Favourite page</th>}<th scope="col">Status</th><th scope="col">Location</th><th scope="col">Device</th></tr></thead>
-          <tbody>{shown.map(r => <Row key={r.key} r={r} now={now} records={records} />)}</tbody>
+          <tbody>{table.shown.map(r => <Row key={r.key} r={r} now={now} records={records} />)}</tbody>
         </table>
-      </div>
-      <Pager page={current} pages={pages} total={list.length} size={PAGE_SIZE} onPage={setPage} />
+      </div>}
+      {table.pager}
     </> : <p className={styles.empty}><Sparkles size={14} aria-hidden="true" />No {GROUP_LABEL[group].toLowerCase()} visitors yet today.</p>}
     <p className={live.note}>{left > 0 ? engagedOnly
       ? <>Left out today: <b>{n(left)}</b> {left === 1 ? "browser" : "browsers"} whose visitor had a minute or less on screen, or that never showed a page at all (scrapers, link prefetchers, tabs closed at once). They stay in the database but are not counted on this page. </>

@@ -6,6 +6,7 @@ import { HOUR_MS, hourlyVisitors, hourSpan, istClock, istDayStart, istHourStart,
 import { stayText } from "@/lib/time-on-site";
 import { countryName } from "./super-admin-audience";
 import { CountryFlag } from "./country-flag";
+import { useListControls } from "./super-admin-list-controls";
 import styles from "./super-admin-hourly-visitors.module.css";
 
 const n = (value: number) => value.toLocaleString("en-IN");
@@ -32,6 +33,18 @@ export function SuperAdminHourlyVisitors({ everyone, now, exact, ownHosts, days 
     return () => clearInterval(timer);
   }, [now, daysAgo]);
 
+  // The hour table: 10 hours a page, with search and filters (user request 2026-12-02).
+  const hours = useListControls(data?.slots ?? [], {
+    noun: "hours", placeholder: "Search an hour, country or source…",
+    search: s => `${hourSpan(s.hour)} ${String(s.hour).padStart(2, "0")}:00 ${s.topCountry ? countryName(s.topCountry) : ""} ${s.topSource ?? ""}`,
+    filters: [
+      { id: "activity", label: "Hours", value: s => s.future ? "Upcoming" : s.people ? "With visitors" : "No visitors", order: ["With visitors", "No visitors", "Upcoming"] },
+      { id: "part", label: "Part of day", value: s => s.hour < 6 ? "Night (00–06)" : s.hour < 12 ? "Morning (06–12)" : s.hour < 18 ? "Afternoon (12–18)" : "Evening (18–24)", order: ["Night (00–06)", "Morning (06–12)", "Afternoon (12–18)", "Evening (18–24)"] },
+      { id: "rank", label: "Rank", value: s => s.rank ? "Top 3 hours" : null },
+      { id: "country", label: "Top country", value: s => s.topCountry, format: code => countryName(code) || code },
+      { id: "source", label: "Top source", value: s => s.topSource },
+    ],
+  });
   if (!data) return <section className={styles.panel} aria-busy="true"><p className={styles.wait}>Counting visitors hour by hour once the visitor stream has loaded…</p></section>;
   // Never more than a minute ahead of the last read: if reads stop, the clock stops instead of running on.
   const clockNow = now + (elapsed.now === now ? Math.min(60_000, Math.max(0, elapsed.ms)) : 0);
@@ -94,14 +107,16 @@ export function SuperAdminHourlyVisitors({ everyone, now, exact, ownHosts, days 
     <div className={styles.scale} aria-hidden="true"><span>00:00:00</span><span>06:00:00</span><span>12:00:00</span><span>18:00:00</span><span>24:00:00</span></div>
     <p className={styles.legend}><span><i data-key="all" />Visitors</span><span><i data-key="new" />Hatched: new visitors</span><span><i data-key="r1" />1st</span><span><i data-key="r2" />2nd</span><span><i data-key="r3" />3rd</span>{today && <span><i data-key="now" />This hour</span>}</p>
 
-    <div className={styles.tableWrap}>
+    {hours.controls}
+    {hours.shown.length > 0 && <div className={styles.tableWrap}>
       <table>
         <caption className={styles.srOnly}>Visitors in each hour of {dayName(data.dayStart)}, 00:00:00 to 24:00:00 IST</caption>
         <thead><tr><th scope="col">Rank</th><th scope="col">Hour span (IST)</th><th scope="col">Visitors</th><th scope="col">New</th><th scope="col">Returning</th><th scope="col">Signed in</th><th scope="col">Page views</th><th scope="col">Reading</th><th scope="col">Top country</th><th scope="col">Top source</th></tr></thead>
-        <tbody>{slots.map(s => <Row key={s.start} slot={s} max={maxPeople} clockNow={clockNow} />)}</tbody>
+        <tbody>{hours.shown.map(s => <Row key={s.start} slot={s} max={maxPeople} clockNow={clockNow} />)}</tbody>
         <tfoot><tr><th scope="row" colSpan={2}>Whole day</th><td><b>{n(data.people)}</b><small>different people</small></td><td>{n(data.newVisitors)}</td><td colSpan={2} /><td>{n(data.views)}</td><td>{stayText(slots.reduce((sum, s) => sum + s.readingMs, 0))}</td><td colSpan={2} /></tr></tfoot>
       </table>
-    </div>
+    </div>}
+    {hours.pager}
     <p className={styles.note}>A visitor is counted in every hour they opened a page, so the hours add up to more than the day&apos;s different people. New: their first visit ever began in that hour. Returning: guests seen here before. Reading: time on screen of the pages opened in that hour. Ranks go to the hours with the most visitors (ties broken by page views, then the earlier hour). Crawlers, automated browsers and visitors with a minute or less on screen are left out, as everywhere on this page.</p>
   </section>;
 }

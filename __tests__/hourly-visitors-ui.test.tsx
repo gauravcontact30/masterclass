@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { indexVisits, streamVisitors, type StreamVisit } from "@/lib/live-visits";
 import { SuperAdminHourlyVisitors } from "@/components/super-admin-hourly-visitors";
 
@@ -16,10 +16,17 @@ it("shows the whole day, ranks the top three hours and marks the live hour", () 
   expect(within(podium).getByText("08:00:00–09:00:00")).toBeTruthy();
   expect(within(podium).getByText("10:00:00–11:00:00")).toBeTruthy();
   expect(within(podium).getByText("12:00:00–13:00:00")).toBeTruthy();
-  const body = screen.getAllByRole("rowgroup")[1];
-  expect(within(body).getAllByRole("row")).toHaveLength(24);
-  expect(within(body).getByText("23:00:00–24:00:00")).toBeTruthy();
-  expect(screen.getAllByText("Upcoming")).toHaveLength(9);
+  // The table pages the 24 hours ten at a time (user request 2026-12-02), and filters them.
+  const body = () => screen.getAllByRole("rowgroup")[1];
+  expect(within(body()).getAllByRole("row")).toHaveLength(10);
+  expect(screen.getByText("Showing 1–10 of 24")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "3" }));
+  expect(within(body()).getByText("23:00:00–24:00:00")).toBeTruthy();
+  fireEvent.change(screen.getByRole("combobox", { name: /Hours/ }), { target: { value: "Upcoming" } });
+  expect(within(body()).getAllByRole("row")).toHaveLength(9);
+  expect(within(body()).getAllByText("Upcoming")).toHaveLength(9);
+  fireEvent.change(screen.getByRole("combobox", { name: /Hours/ }), { target: { value: "With visitors" } });
+  expect(within(body()).getAllByRole("row")).toHaveLength(4);
   expect(screen.getByText(/Live · 14:30:00/)).toBeTruthy();
   expect(screen.getByRole("button", { name: "Yesterday" })).toBeTruthy();
 });

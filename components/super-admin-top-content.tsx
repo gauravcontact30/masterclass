@@ -4,6 +4,7 @@ import { AlertTriangle, BookOpenText, ChevronDown, Clock, Eye, Laptop, Smartphon
 import { Flag, countryName } from "./super-admin-audience";
 import type { StreamVisitor } from "@/lib/live-visits";
 import { topLearningContent, type ContentReader } from "@/lib/top-content";
+import { useListControls } from "./super-admin-list-controls";
 import styles from "./super-admin-top-content.module.css";
 
 /*
@@ -33,7 +34,17 @@ export function SuperAdminTopContent({ everyone, dayStart, now, days, exact }: {
   const [span, setSpan] = useState<"today" | "all">("today");
   const [open, setOpen] = useState<string | null>(null);
   const from = span === "today" ? dayStart : now - days * 86_400_000;
-  const top = useMemo(() => topLearningContent(everyone, from, Infinity, 10), [everyone, from]);
+  // Every learning page, ranked, 10 a page with search and filters (user request 2026-12-02); it used to stop at ten.
+  const top = useMemo(() => topLearningContent(everyone, from, Infinity, Infinity), [everyone, from]);
+  const list = useListControls(top.rows, {
+    noun: "learning pages", placeholder: "Search page title, path or reader…",
+    search: r => `${r.title} ${r.path} ${r.category} ${r.readers.map(reader => `${reader.email ?? ""} ${reader.city ?? ""} ${reader.country ? countryName(reader.country) : ""}`).join(" ")}`,
+    filters: [
+      { id: "category", label: "Kind", value: r => r.category },
+      { id: "readers", label: "Readers", value: r => r.signedIn && r.guests ? "Learners and guests" : r.signedIn ? "Signed-in learners only" : "Guests only", order: ["Learners and guests", "Signed-in learners only", "Guests only"] },
+      { id: "new", label: "First-timers", value: r => r.firstTime ? "Read by first-time visitors" : "No first-time visitors", order: ["Read by first-time visitors", "No first-time visitors"] },
+    ],
+  });
   const leader = top.rows[0]?.visitors ?? 0;
   const label = span === "today" ? "today (since 00:00 IST)" : `in the last ${plural(days, "day")}`;
 
@@ -41,7 +52,7 @@ export function SuperAdminTopContent({ everyone, dayStart, now, days, exact }: {
     <div className={styles.bar}>
       <p className={styles.summary}>
         {top.readers
-          ? <><b>{plural(top.readers, "real visitor")}</b> read learning content {label}, out of <b>{n(top.visitors)}</b> on the site. They opened <b>{plural(top.pages, "learning page")}</b>; the ten that the most people opened are ranked below.</>
+          ? <><b>{plural(top.readers, "real visitor")}</b> read learning content {label}, out of <b>{n(top.visitors)}</b> on the site. They opened <b>{plural(top.pages, "learning page")}</b>, ranked below by the people who opened each.</>
           : <>No real visitor has opened a learning page {label} yet.</>}
       </p>
       <div className={styles.toggle} role="group" aria-label="Window">
@@ -51,8 +62,9 @@ export function SuperAdminTopContent({ everyone, dayStart, now, days, exact }: {
     </div>
     {!exact && <p className={styles.partial}><AlertTriangle size={14} aria-hidden="true" />The visitor stream has not finished loading the whole window, so this ranking may still change. It settles once the stream is complete.</p>}
 
-    {top.rows.length > 0 && <ol className={styles.list}>
-      {top.rows.map(row => { const expanded = open === row.path;
+    {list.controls}
+    {list.shown.length > 0 && <ol className={styles.list}>
+      {list.shown.map(row => { const expanded = open === row.path;
         return <li key={row.path} className={styles.item} data-rank={row.rank <= 3 ? row.rank : undefined}>
           <button type="button" className={styles.row} aria-expanded={expanded} onClick={() => setOpen(expanded ? null : row.path)}>
             <span className={styles.rank} aria-label={`Rank ${row.rank}`}>{row.rank <= 3 ? <Trophy size={14} aria-hidden="true" /> : null}{row.rank}</span>
@@ -89,6 +101,7 @@ export function SuperAdminTopContent({ everyone, dayStart, now, days, exact }: {
           </div>}
         </li>; })}
     </ol>}
+    {list.pager}
     <p className={styles.note}>Counted from the same real visitors as the rest of the Overview: crawlers, automated browsers, this site&apos;s own machines and anyone with a minute or less on screen are left out, and one person is one visitor however many times they open a page. Learning content means every content page; the home page, sign-in, plans, legal pages, settings and a learner&apos;s own notes are not ranked. Visits are kept for {plural(days, "day")}, so that is the longest window.</p>
   </section>;
 }
