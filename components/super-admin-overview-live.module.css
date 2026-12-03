@@ -101,8 +101,13 @@
 .departedVerified { font-size: 10px; color: #8e8c83; }
 
 /* Meaningful 3-Column Command Grid */
-.compact3Cols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
-@media (max-width: 1024px) { .compact3Cols { grid-template-columns: 1fr; } }
+/* Origin and Timeline stack on the left, the journey (usually the tallest) spans both rows on the right, so no column is
+   stretched to the height of another and left half empty (user request 2026-12-03). */
+.compact3Cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); grid-template-rows: auto 1fr; grid-template-areas: "origin learning" "timeline learning"; gap: 10px; align-items: start; }
+.compact3Cols > .colOrigin { grid-area: origin; }
+.compact3Cols > .colTimeline { grid-area: timeline; }
+.compact3Cols > .colLearning { grid-area: learning; align-self: stretch; }
+@media (max-width: 1024px) { .compact3Cols { grid-template-columns: 1fr; grid-template-rows: none; grid-template-areas: "origin" "timeline" "learning"; } .compact3Cols > .colLearning { align-self: start; } }
 .compactCol { display: flex; flex-direction: column; justify-content: space-between; gap: 8px; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--col-border); background: var(--col-bg); box-shadow: 0 1px 3px rgba(20, 20, 19, 0.03); min-width: 0; }
 .colOrigin { --col-bg: linear-gradient(180deg, #ffffff 0%, #f7f5fd 100%); --col-border: #e0d9fa; --col-accent: #483ba5; }
 .colTimeline { --col-bg: linear-gradient(180deg, #ffffff 0%, #f0faf4 100%); --col-border: #caebd6; --col-accent: #197043; }

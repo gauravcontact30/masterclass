@@ -24,7 +24,7 @@ test("arrival and visibility-end timestamps show seconds and their own IST dates
   expect(card.getByText("12:00:03 am")).toHaveAttribute("dateTime", left);
   expect(card.getByText(/30 Oct 2026/)).toBeVisible();
   expect(card.getByText(/31 Oct 2026/)).toBeVisible();
-  expect(card.getByText("Estimated arrival")).toBeVisible();
+  expect(card.getByText(/Arrived \(IST, est\.\)/)).toBeVisible();
   expect(card.getByText("Left / hidden (IST)")).toBeVisible();
   expect(card.getByText("Visibility ended; exit unconfirmed")).toBeVisible();
   expect(card.getAllByText("5s")).toHaveLength(2);

@@ -527,7 +527,7 @@ export function OverviewLive({ snapshot, onRefreshSnapshot, visitorsOnly = false
                           <LogOut size={11} aria-hidden="true" />
                           <span>Left {since(row.left, clockNow)}</span>
                           <small className={styles.departedVerified} title={row.beacon ? "The page sent a leave beacon as it closed" : "No leave beacon arrived (closed tab, lost network); the time is the last activity seen"}>
-                            {row.beacon ? "✓ Leave beacon (exact)" : "Estimated from last activity"}
+                            {row.beacon ? "Page closed or hidden (beacon)" : "Estimated from last activity"}
                           </small>
                         </div>
                       )}
@@ -622,7 +622,7 @@ export function OverviewLive({ snapshot, onRefreshSnapshot, visitorsOnly = false
                         <div className={styles.timelineTimesGrid}>
                           <div className={styles.timelineTimeCell} title="Estimated first page opening from recorded views and visible durations in the loaded window; network delay can affect this time">
                             <span className={styles.cellLabel}>
-                              <LogIn size={10} aria-hidden="true" /> Arrived (IST)
+                              <LogIn size={10} aria-hidden="true" /> Arrived (IST, est.)
                             </span>
                             <time className={styles.clockValue} dateTime={row.sessionArrived}>
                               {clock(row.sessionArrived)}
@@ -630,10 +630,9 @@ export function OverviewLive({ snapshot, onRefreshSnapshot, visitorsOnly = false
                             <small className={styles.dateValue}>
                               {dayOf(row.sessionArrived)} · {since(row.sessionArrived, clockNow)}
                             </small>
-                            <small className={styles.dateValue}>Estimated arrival</small>
                           </div>
 
-                          <div className={`${styles.timelineTimeCell} ${row.left == null ? styles.timelineTimeCellLive : ""}`}>
+                          <div className={`${styles.timelineTimeCell} ${row.left == null ? styles.timelineTimeCellLive : ""}`} title={row.left == null ? undefined : row.beacon ? "When the last page was closed or hidden, from its leave beacon: the visitor may still come back to the tab" : "No leave beacon arrived (closed tab, lost network): this is the last activity seen"}>
                             <span className={styles.cellLabel}>
                               {row.left == null ? <Radio size={10} aria-hidden="true" /> : <LogOut size={10} aria-hidden="true" />}
                               {row.left == null ? "Status (IST)" : row.beacon ? "Left / hidden (IST)" : "Last seen (IST)"}
@@ -837,7 +836,7 @@ export function OverviewLive({ snapshot, onRefreshSnapshot, visitorsOnly = false
       <div className={styles.grid}>
         <SectionHead id="ov-first" index={4} title="Who came today: new, returning and old" question="Which engaged visitors came for the first time, who came back and who has been here before: where from, what they read, how often they return." icon={Sparkles} tone="lavender" live />
         <NewVisitorsToday everyone={everyone} rows={streamRows} dayStart={dayStart} now={clockNow} ownHosts={ownHosts} recordsFrom={clockNow - streamDays * 86_400_000} engagedOnly />
-        <SectionHead id="ov-stream" index={5} title="Visitor stream" question="Every engaged visitor of the last few days, one card each: who they are, where they came from and what they read, newest first." icon={Activity} tone="sky" live />
+        <SectionHead id="ov-stream" index={5} title="Visitor stream" question={`Every engaged visitor (more than a minute on screen) of the last ${streamDays === 1 ? "24 hours" : `${streamDays} days`}, one card each: who they are, where they came from and what they read, newest first.`} icon={Activity} tone="sky" live />
         {streamPanel}
       </div>
 
