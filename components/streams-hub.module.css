@@ -32,7 +32,7 @@
 .part { display: grid; gap: 10px; }
 .part h3 { display: flex; align-items: center; gap: 10px; margin: 0; font-size: 13px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--cat); }
 .part h3::after { content: ""; flex: 1; height: 1px; background: var(--cat-line); }
-.playlists { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 14px; margin: 0; padding: 0; list-style: none; }
+.playlists { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(250px, 100%), 1fr)); gap: 14px; margin: 0; padding: 0; list-style: none; }
 
 /* Playlist card */
 .card { --accent: #3d3d3a; display: grid; grid-template-rows: auto 1fr; width: 100%; height: 100%; padding: 0; overflow: hidden; border: 1px solid var(--line); border-radius: 18px; background: #fff; font: inherit; text-align: left; color: var(--ink); cursor: pointer; transition: transform .15s, box-shadow .15s, border-color .15s; }

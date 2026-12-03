@@ -331,7 +331,7 @@ export async function cachedCourseOutline(trackId: string) {
   if (course?.status !== "ready") return [];
   const ready = check(await db().from("generated_course_topics").select("topic_id").eq("track_id", trackId).eq("status", "ready")) as { topic_id: string }[];
   const written = new Set(ready.map(row => row.topic_id));
-  return course.topics.map(topic => ({ id: topic.id, title: topic.title, written: written.has(topic.id) }));
+  return course.topics.map(topic => ({ id: topic.id, title: topic.title, module: topic.module, level: topic.level, minutes: topic.minutes, summary: topic.summary, written: written.has(topic.id) }));
 }
 
 function ensureConfigured() {

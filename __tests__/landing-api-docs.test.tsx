@@ -126,14 +126,23 @@ test("the studio shows syntax, parameters and return type, and opens the complex
   await serveStudio(true);
   render(<ApiStudio id="fastapi" name="FastAPI" />);
   expect(await screen.findByText("Complete syntax")).toBeInTheDocument();
-  expect(within(screen.getAllByRole("list", { name: "Parameters" })[0]).getAllByRole("listitem").length).toBeGreaterThan(0);
+  // Core features first, then mandatory and optional parameters as separate lists (user request 2026-12-03).
+  expect(within(screen.getByRole("region", { name: "Core features" })).getAllByRole("listitem").length).toBeGreaterThanOrEqual(4);
+  expect(screen.getByRole("region", { name: "Mandatory parameters" })).toBeInTheDocument();
+  expect(within(screen.getAllByRole("list", { name: /^(Mandatory|Optional) parameters$/ })[0]).getAllByRole("listitem").length).toBeGreaterThan(0);
   expect(screen.getByText("Returns", { selector: "h4" })).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: /Complex/ }));
   const files = screen.getByRole("navigation", { name: "Project files" });
   fireEvent.click(within(files).getByRole("button", { name: /main\.py/ }));
   expect(screen.getByLabelText("app/main.py source")).toHaveTextContent("include_router");
+  // Each file has its own output panel: the run output for the file the command starts, what a module provides otherwise.
+  expect(screen.getByText("Run output")).toBeInTheDocument();
+  expect(screen.getByText("$")).toBeInTheDocument();
+  fireEvent.click(within(files).getByRole("button", { name: /schemas\.py/ }));
+  expect(screen.getByText("Module")).toBeInTheDocument();
+  expect(screen.getByText("class Product")).toBeInTheDocument();
   fireEvent.click(within(screen.getByRole("group", { name: "FastAPI APIs" })).getByRole("button", { name: /^Depends/ }));
-  expect(await screen.findByText(/Declares a dependency/)).toBeInTheDocument();
+  expect((await screen.findAllByText(/Declares a dependency/)).length).toBeGreaterThan(0);
 });
 
 /* ---------- API Docs search (user request 2026-12-02): suggestions, clear, icon filters */

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "@/components/site-link";
 import { notFound } from "next/navigation";
 import { workflow, workflowPrep, workflowQuestions, workflows } from "@/lib/public-learning";
-import { learningMetadata, siteUrl } from "@/lib/seo";
+import { fitTitle, learningMetadata, siteUrl } from "@/lib/seo";
 import { LibraryIntro } from "@/components/public-learning/library-intro";
 import { QuestionList, faqData } from "@/components/public-learning/question-list";
 import { WorkflowDiagram } from "@/components/workflow-diagram";
@@ -24,7 +24,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   if (!item) return { title: "Blueprint not found", robots: { index: false } };
   return learningMetadata({
     path: `/workflows/${item.id}`,
-    title: `${item.title}: ${item.group} blueprint and interview questions`,
+    title: fitTitle(`${item.title} (${item.group} blueprint)`, `${item.title} blueprint`, item.title),
     description: `${item.summary} ${item.problem} Architecture diagram, steps, tech stack, design decisions, common mistakes and 60+ interview questions with answers.`,
     keywords: [`${item.title} system design`, `${item.title} architecture`, `${item.title} interview questions`, `${item.group} workflow`],
   });

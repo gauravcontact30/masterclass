@@ -50,7 +50,7 @@ async function Blog() {
 }
 
 export const metadata: Metadata = {
-  title: "Tech Buzz: Technology Blogs Rated by Developers",
+  title: "Tech Buzz: Developer-Rated Tech Blogs",
   description: DESCRIPTION,
   keywords: [
     "technology blogs", "developer blog India", "Agentic AI tutorial", "LangChain tutorial", "LangGraph agents",
@@ -63,14 +63,14 @@ export const metadata: Metadata = {
     type: "website",
     url: "/tech-buzz",
     siteName,
-    title: "Tech Buzz: Technology Blogs Rated by Developers",
+    title: "Tech Buzz: Developer-Rated Tech Blogs",
     description: DESCRIPTION,
     locale: "en_IN"
     // The card comes from ./opengraph-image.tsx; Next serves it at a hashed URL, so it is never named here.
   },
   twitter: {
     card: "summary_large_image",
-    title: "Tech Buzz: Technology Blogs Rated by Developers",
+    title: "Tech Buzz: Developer-Rated Tech Blogs",
     description: DESCRIPTION
   }
 };

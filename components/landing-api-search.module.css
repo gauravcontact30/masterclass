@@ -104,7 +104,7 @@
 
 /* Option tiles: an icon in the option's colour, the name and one line of detail, and a check. */
 .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
-.tiles[data-wide] { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
+.tiles[data-wide] { grid-template-columns: repeat(auto-fill, minmax(min(220px, 100%), 1fr)); }
 .tiles button { --tab-bg: #f5f4ed; --tab-edge: #e3e1d8; --tab-ink: #4d4c48; position: relative; display: flex; align-items: center; gap: 10px; min-width: 0; min-height: 54px; padding: 8px 30px 8px 8px; border: 1px solid var(--nb-rule-2); border-radius: 12px; background: var(--nb-sheet); color: var(--nb-graphite); text-align: left; cursor: pointer; transition: border-color .12s ease, background-color .12s ease, box-shadow .12s ease, transform .12s ease; }
 .tiles button:hover { border-color: var(--tab-edge); background: var(--tab-bg); transform: translateY(-1px); box-shadow: 0 10px 18px -16px var(--tab-ink); }
 .tiles button:active { transform: scale(.98); }
@@ -138,7 +138,7 @@
 .resultsCount b { font-weight: 700; color: var(--nb-graphite); font-variant-numeric: tabular-nums; }
 @keyframes bump { from { opacity: .4; transform: translateY(2px); } to { opacity: 1; transform: none; } }
 .resultsHead small { font-size: 12px; color: var(--nb-muted); }
-.resultGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; }
+.resultGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(230px, 100%), 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; }
 .resultGrid li { animation: cardUp .22s ease both; animation-delay: calc(var(--i, 0) * 14ms); }
 @keyframes cardUp { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: none; } }
 .resultGrid button { display: grid; grid-template-columns: 32px minmax(0, 1fr) auto; align-items: center; gap: 10px; width: 100%; min-height: 54px; padding: 8px 10px; border: 1px solid var(--nb-rule-2); border-left: 3px solid var(--kind); border-radius: 11px; background: var(--nb-sheet); color: var(--nb-graphite); text-align: left; cursor: pointer; transition: border-color .12s ease, box-shadow .12s ease, transform .12s ease; }

@@ -336,3 +336,69 @@
 .exUnlock.exUnlock, .exUnlock.exUnlock:hover, .exUnlock.exUnlock:visited,
 .lockedCta.lockedCta, .lockedCta.lockedCta:hover, .lockedCta.lockedCta:visited { color: #fff; }
 .lockedGhostBtn.lockedGhostBtn, .lockedGhostBtn.lockedGhostBtn:hover, .lockedGhostBtn.lockedGhostBtn:visited { color: var(--ink); }
+
+/* ---------------------------------------------------------------- API page, in order (user request 2026-12-03):
+   core features, syntax, import, return type with required and optional parameters, examples with a per-file output
+   panel, and key details as light colour-coded cards. Pastel tones follow Apple's system colours, softened. */
+.detail, .exDetail { --t-blue: #0a66c2; --t-blue-bg: #eef5ff; --t-blue-line: #d6e6fb; --t-green: #1f7a4a; --t-green-bg: #edf8f1; --t-green-line: #d2eedc;
+  --t-violet: #5b3aa8; --t-violet-bg: #f4f0fd; --t-violet-line: #e3daf9; --t-amber: #9a5b00; --t-amber-bg: #fff6e8; --t-amber-line: #f6e0bb;
+  --t-pink: #b8326a; --t-pink-bg: #fdf0f5; --t-pink-line: #f7d6e4; --t-teal: #0f766e; --t-teal-bg: #ecf8f6; --t-teal-line: #cdebe6; }
+.stepN { display: inline-grid; place-items: center; min-width: 26px; height: 20px; padding: 0 6px; border-radius: 999px; background: #1d1d1f; color: #fff; font-family: var(--mono); font-size: 10.5px; font-weight: 700; letter-spacing: .02em; }
+
+.features { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 10px; margin: 0; padding: 0; list-style: none; }
+.features li { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; align-items: start; padding: 12px 14px; border: 1px solid var(--tl, var(--line)); border-radius: 14px; background: var(--tb, var(--canvas)); }
+.features li > span { display: grid; place-items: center; width: 22px; height: 22px; margin-top: 1px; border-radius: 50%; background: var(--tc, var(--accent)); color: #fff; }
+.features p { margin: 0; font-size: 13.75px; line-height: 1.55; color: var(--read); }
+.features li[data-tone="blue"], .keyCard[data-tone="blue"] { --tc: var(--t-blue); --tb: var(--t-blue-bg); --tl: var(--t-blue-line); }
+.features li[data-tone="green"], .keyCard[data-tone="green"] { --tc: var(--t-green); --tb: var(--t-green-bg); --tl: var(--t-green-line); }
+.features li[data-tone="violet"], .keyCard[data-tone="violet"] { --tc: var(--t-violet); --tb: var(--t-violet-bg); --tl: var(--t-violet-line); }
+.features li[data-tone="amber"], .keyCard[data-tone="amber"] { --tc: var(--t-amber); --tb: var(--t-amber-bg); --tl: var(--t-amber-line); }
+.features li[data-tone="pink"], .keyCard[data-tone="pink"] { --tc: var(--t-pink); --tb: var(--t-pink-bg); --tl: var(--t-pink-line); }
+.features li[data-tone="teal"], .keyCard[data-tone="teal"] { --tc: var(--t-teal); --tb: var(--t-teal-bg); --tl: var(--t-teal-line); }
+
+.paramGroups { display: grid; gap: 12px; }
+.paramGroup { display: grid; gap: 8px; min-width: 0; }
+.paramGroup h5 { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; font-size: 13.5px; font-weight: 650; color: var(--ink); }
+.paramGroup h5 small { padding: 1px 8px; border-radius: 999px; background: #ececf1; font-size: 11.5px; font-weight: 600; color: var(--muted); font-variant-numeric: tabular-nums; }
+.paramGroup h5 .req, .opt { display: inline-block; margin: 0; padding: 2px 8px; border-radius: 999px; font-size: 10.5px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
+.opt { background: var(--t-blue-bg); color: var(--t-blue); }
+.paramGroup[data-group="required"] .paramList { border-color: #f3d3cf; }
+.paramGroup[data-group="required"] .paramList li { box-shadow: inset 3px 0 0 #e5534b; }
+.paramGroup[data-group="optional"] .paramList li { box-shadow: inset 3px 0 0 #7fb1ea; }
+.paramNone { margin: 0; padding: 12px 14px; border: 1px dashed #d8dbe2; border-radius: 12px; font-size: 13px; color: var(--muted); }
+
+/* The output panel of the open file, under the code: a separate, light console. */
+.output { border-top: 1px solid #e3e3e8; background: #fbfbfc; }
+.outputHead { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0; padding: 7px 12px; border-bottom: 1px solid #ececf0; background: linear-gradient(180deg, #f7f7f9, #f1f1f4); font-size: 11.5px; font-weight: 650; color: var(--read); }
+.outputHead > span { font-family: var(--mono); font-weight: 600; color: var(--ink); }
+.outputHead small { display: inline-flex; align-items: center; gap: 4px; margin-left: auto; padding: 2px 8px; border-radius: 999px; font-size: 10.5px; font-weight: 700; letter-spacing: .03em; text-transform: uppercase; }
+.outputHead small[data-kind="run"] { background: #e4f6ea; color: #1f7a4a; }
+.outputHead small[data-kind="module"] { background: var(--t-violet-bg); color: var(--t-violet); }
+.outputHead small[data-kind="config"] { background: var(--t-amber-bg); color: var(--t-amber); }
+.outputBody { display: grid; gap: 8px; padding: 10px 14px 12px; }
+.outputBody .prompt { padding: 0; }
+.outputBody pre { margin: 0; padding: 10px 12px; overflow-x: auto; border-radius: 10px; background: #fff; box-shadow: inset 0 0 0 1px #ececf0; font-size: 12.5px; line-height: 1.6; color: #3a3a3c; white-space: pre-wrap; }
+.outputNote { margin: 0; font-size: 12.75px; line-height: 1.55; color: var(--muted); }
+.outputNote button, .outputFacts button { padding: 0; border: 0; background: none; font: inherit; color: var(--accent); cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
+.outputNote button { font-family: var(--mono); font-size: 12.25px; }
+.outputFacts { display: grid; gap: 6px; margin: 0; }
+.outputFacts div { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 10px; align-items: baseline; }
+.outputFacts dt { font-size: 11.5px; font-weight: 650; color: var(--muted); }
+.outputFacts dd { display: flex; flex-wrap: wrap; gap: 5px; margin: 0; font-size: 12.75px; color: var(--read); }
+.outputFacts dd code { padding: 1px 7px; border-radius: 6px; background: #fff; box-shadow: inset 0 0 0 1px #e5e5ea; font-size: 12px; color: var(--ink); }
+.outputFacts button { text-decoration: none; }
+.entryMark { flex: none; margin-left: 2px; color: #28a745; fill: #28a745; }
+@media (max-width: 520px) { .outputFacts div { grid-template-columns: minmax(0, 1fr); gap: 4px; } }
+
+/* Key API details: light, colour-coded cards of points. */
+.keyCards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 12px; }
+.keyCard { display: grid; align-content: start; gap: 10px; min-width: 0; padding: 14px 16px; border: 1px solid var(--tl); border-radius: 16px; background: linear-gradient(180deg, var(--tb), #fff 140%); }
+.keyCard h5 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 13.5px; font-weight: 650; color: var(--ink); }
+.keyCard h5 span { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 9px; background: #fff; color: var(--tc); box-shadow: 0 1px 2px rgba(0, 0, 0, .06); }
+.keyCard ul { display: grid; gap: 7px; margin: 0; padding: 0; list-style: none; }
+.keyCard li { position: relative; padding-left: 16px; font-size: 13px; line-height: 1.5; color: var(--read); overflow-wrap: anywhere; }
+.keyCard li::before { content: ""; position: absolute; left: 2px; top: .6em; width: 6px; height: 6px; border-radius: 50%; background: var(--tc); }
+.keyCard li code { padding: 0 5px; border-radius: 5px; background: rgba(255, 255, 255, .8); font-size: 12px; color: var(--ink); }
+.keyCard li b { color: var(--ink); }
+.detail .returns, .exDetail .returns { margin-bottom: 2px; }
+.detail p, .exDetail p, .features p, .keyCard li, .paramList p, .outputNote { text-align: left; hyphens: manual; }

@@ -314,11 +314,14 @@ function FoundApi({ found, guide, type, member, href, onClose }: Readonly<{ foun
  * in the members' library. The page is cached for everyone, so a member's rows open after the access check; the full
  * pages are gated on the server either way, and no in-depth content is in this section's data.
  */
-export function LandingApiDocs({ data }: Readonly<{ data: LandingProPreview["api"] }>) {
+/** `member`: the page already knows (the Learning Dashboard's /learning/api-docs reads it on the server), so the
+ *  section skips its own access check; the landing page leaves it out and asks once the section is in view. */
+export function LandingApiDocs({ data, member: known }: Readonly<{ data: LandingProPreview["api"]; member?: boolean }>) {
   const section = useRef<HTMLElement>(null); const visible = useVisiblePlayback(section);
   const [seen, setSeen] = useState(false);
   if (visible && !seen) setSeen(true);
-  const member = useStudyBuddyAccess(seen) === "member";
+  const checked = useStudyBuddyAccess(seen && known === undefined) === "member";
+  const member = known ?? checked;
   const [category, setCategory] = useState("popular");
   const [tabPage, setTabPage] = useState(0);
   const tabs = useMemo(() => [{ id: "popular", label: "Most popular" }, ...data.categories], [data.categories]);

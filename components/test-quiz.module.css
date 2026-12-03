@@ -58,7 +58,7 @@
 .search { display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 12px; border: 1px solid var(--line); border-radius: 11px; background: var(--paper); color: var(--muted); }
 .search:focus-within { border-color: var(--clay); }
 .search input { flex: 1; min-width: 0; border: 0; outline: 0; background: none; font: inherit; font-size: 14px; color: var(--ink); }
-.sources { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; max-height: 340px; overflow-y: auto; padding: 2px; }
+.sources { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(200px, 100%), 1fr)); gap: 10px; max-height: 340px; overflow-y: auto; padding: 2px; }
 .sources button { position: relative; display: grid; align-content: start; gap: 3px; min-height: 64px; padding: 11px 30px 11px 13px; border: 1px solid var(--line); border-radius: 13px; background: var(--paper); font: inherit; text-align: left; color: var(--ink); cursor: pointer; transition: border-color .15s, box-shadow .15s; }
 .sources button:hover { border-color: #d6c7b8; }
 .sources button[aria-checked="true"] { border-color: var(--clay); background: linear-gradient(160deg, #fff, var(--clay-soft)); box-shadow: 0 0 0 1px var(--clay); }

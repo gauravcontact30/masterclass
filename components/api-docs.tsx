@@ -1,16 +1,16 @@
 "use client";
 import { RouteH1 } from "@/components/route-heading";
+import { LearnPath, RelatedApis } from "@/components/api-next-steps";
 import { AccordionChevron, AccordionSummary } from "@/components/ui/accordion-chevron";
 
 import { NativeSelect, NativeSelectOptGroup, NativeSelectOption } from "@/components/ui/native-select";
 import { Button } from "@/components/ui/button";
 import { Badge as UiBadge } from "@/components/ui/badge";
-import { memo, useDeferredValue, useEffect, useId, useMemo, useState, type CSSProperties, type ReactNode } from "react";
+import { memo, useDeferredValue, useEffect, useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import Link from "@/components/site-link";
 import Image from "@/components/responsive-image";
 import { vocabularyIcon } from "@/lib/vocabulary-icons";
 import { BrandMark, BrandOrGlyph } from "./topic-media";
-import { PillPager } from "./pill-pager";
 import { splitUseCase, toPoints } from "@/lib/text-points";
 import type { StoredApiPage } from "@/lib/server/api-detail-store";
 import { usePathname, useSearchParams } from "next/navigation";
@@ -20,7 +20,6 @@ import {
   BriefcaseBusiness,
   Quote,
   ArrowLeft,
-  ArrowUpRight,
   FileCode2,
   Lock,
   RotateCcw,
@@ -86,21 +85,8 @@ function packageMark(pkg: ApiPackage) {
   return <BrandOrGlyph label={pkg.name} glyph={pkg.icon} size={16} />;
 }
 
-const PILLS_PER_PAGE = 6;
 
 /** A row of link pills, six to a page. */
-function PagedPills<T>({ items, label, noun, itemKey, renderItem }: { items: readonly T[]; label: string; noun: string; itemKey: (item: T) => string; renderItem: (item: T) => ReactNode }) {
-  const id = useId();
-  const [page, setPage] = useState(0);
-  const pages = Math.max(1, Math.ceil(items.length / PILLS_PER_PAGE));
-  const at = Math.min(page, pages - 1);
-  return <>
-    <ul id={id} className={styles.pillGrid}>
-      {items.slice(at * PILLS_PER_PAGE, (at + 1) * PILLS_PER_PAGE).map(item => <li key={itemKey(item)}>{renderItem(item)}</li>)}
-    </ul>
-    <PillPager className={styles.pillPager} page={at} pages={pages} total={items.length} perPage={PILLS_PER_PAGE} onPage={setPage} label={label} noun={noun} controls={id} />
-  </>;
-}
 
 /** Stored content only, passed in by the page: opening an entry never generates anything (lib/server/api-detail-store.ts). */
 export function ApiDetail({
@@ -317,30 +303,8 @@ export function ApiDetail({
               </details>
             </>
           )}
-          {learn.length > 0 && (
-            <section id="api-topics">
-              <h2>Learn {pkg.name} in the app</h2>
-              <PagedPills items={learn} label={`${pkg.name} lessons`} noun="lessons" itemKey={(topic) => topic.title} renderItem={(topic) => (
-                <Link className={styles.pill} href={topic.href}>
-                  <BookOpen size={15} aria-hidden="true" />
-                  <span>{topic.title}</span>
-                  {topic.soon ? <small className={styles.soon}>Soon</small> : <ArrowUpRight size={13} aria-hidden="true" />}
-                </Link>
-              )} />
-            </section>
-          )}
-          {seeAlso.length > 0 && (
-            <section id="api-related">
-              <h2>See also</h2>
-              <PagedPills items={seeAlso} label={`More ${pkg.name} identifiers`} noun="identifiers" itemKey={(name) => name} renderItem={(name) => (
-                <Link className={styles.pill} href={apiTopicHref(pathname, pkg.id, name)}>
-                  <FileCode2 size={15} aria-hidden="true" />
-                  <span>{name}</span>
-                  <ArrowUpRight size={13} aria-hidden="true" />
-                </Link>
-              )} />
-            </section>
-          )}
+          {learn.length > 0 && <LearnPath packageName={pkg.name} topics={learn} />}
+          {seeAlso.length > 0 && <RelatedApis packageName={pkg.name} items={seeAlso} href={name => apiTopicHref(pathname, pkg.id, name)} />}
           <p className={styles.provenance}>
             {page.provenance} Behaviour can differ between versions; verify against the version installed in your
             project.
@@ -528,7 +492,10 @@ function GuideShelf({ guides, pathname }: { guides: ApiGuideCard[]; pathname: st
  * `member` comes from the server, and the props hold only what this reader may see: a non-member's previews are short
  * descriptions, and everything else is a disabled name. The detail page is gated on the server as well.
  */
-export function ApiDocs({ member = true, previews = {}, summaries = {}, agentic = {}, guides = [] }: { member?: boolean; previews?: Record<string, ApiPreview[]>; summaries?: Record<string, string>; agentic?: AgenticIndex; guides?: ApiGuideCard[] }) {
+/** `fieldGuide`: the landing page's API Docs section (components/learning-api-field-guide.tsx), shown first on
+ *  /learning/api-docs (user request 2026-12-03). It carries its own field guides and figures, so the shelf and facts
+ *  below give way to it, and the full filterable index follows under its own heading. */
+export function ApiDocs({ member = true, previews = {}, summaries = {}, agentic = {}, guides = [], fieldGuide }: { member?: boolean; previews?: Record<string, ApiPreview[]>; summaries?: Record<string, string>; agentic?: AgenticIndex; guides?: ApiGuideCard[]; fieldGuide?: ReactNode }) {
   const pathname = usePathname();
   const params = useSearchParams();
   const [query, setQuery] = useState("");
@@ -667,9 +634,16 @@ export function ApiDocs({ member = true, previews = {}, summaries = {}, agentic 
       />
 
       {!member && <ApiMemberNotice />}
-      <GuideShelf guides={guides} pathname={pathname} />
+      {fieldGuide ? <>
+        {fieldGuide}
+        <header className={ref.indexHead} id="api-index">
+          <p>Complete index</p>
+          <h2>Every API, by technology</h2>
+          <span>Filter {catalogFacts.identifiers.toLocaleString("en-US")} identifiers across {catalogFacts.packages} technologies by package, stability and type, then open any of them.</span>
+        </header>
+      </> : <GuideShelf guides={guides} pathname={pathname} />}
 
-      <dl className={ref.facts} aria-label="Catalog at a glance">
+      {!fieldGuide && <dl className={ref.facts} aria-label="Catalog at a glance">
         <div>
           <dt>Technologies</dt>
           <dd>{catalogFacts.packages}</dd>
@@ -686,7 +660,7 @@ export function ApiDocs({ member = true, previews = {}, summaries = {}, agentic 
           <dt>Field guides</dt>
           <dd>{catalogFacts.guides}</dd>
         </div>
-      </dl>
+      </dl>}
 
       <div className={ref.layout} data-rail={indexRail || undefined}>
         <ApiPackageIndex

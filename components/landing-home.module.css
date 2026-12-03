@@ -73,6 +73,9 @@
 /* ---------- Navbar: transparent over the photographs, a paper bar once scrolled ---------- */
 .navbar { position: fixed; inset: 0 0 auto; z-index: 50; padding-top: env(safe-area-inset-top, 0px); color: #fff; background: transparent; border-bottom: 1px solid transparent; transition: background-color .35s ease, border-color .35s ease, box-shadow .35s ease, color .35s ease; }
 .navbar[data-solid] { color: var(--nb-graphite); background: rgba(255, 253, 248, .9); -webkit-backdrop-filter: saturate(1.5) blur(14px); backdrop-filter: saturate(1.5) blur(14px); border-bottom-color: var(--nb-rule); box-shadow: 0 10px 28px -24px rgba(143, 63, 35, .55); }
+/* Phones and tablets (measured 2026-12-03, 360px at 4x CPU): the blur behind the solid bar was repainted on each tap
+   that toggled the menus, adding up to ~300 ms to the frame. A near-opaque sheet looks the same there and costs nothing. */
+@media (max-width: 900px), (pointer: coarse) { .navbar[data-solid] { -webkit-backdrop-filter: none; backdrop-filter: none; background: rgba(255, 253, 248, .98); } }
 .navbarInner { position: relative; width: min(calc(var(--landing-max, 1240px) + 240px), calc(100% - 40px)); margin-inline: auto; height: var(--nav-h); display: flex; align-items: center; gap: 16px; }
 .home .brand { flex-shrink: 0; color: inherit; text-decoration: none; }
 .navbar:not([data-solid]) .brand :global(.brand-name) { color: #fff; }

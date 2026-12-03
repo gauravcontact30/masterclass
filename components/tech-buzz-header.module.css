@@ -74,7 +74,12 @@
   .primary svg { display: none; }
   .actions { gap: 2px; }
 }
-/* The smallest phones (Galaxy Fold, 280px): the header stays inside the screen. */
+/* The smallest phones (Galaxy Fold, 280px): the header stays inside the screen. Measured 2026-12-03: at 320px the
+   "Start learning" button ended 11px past the edge, so the icon buttons shrink first, then the Write shortcut (an author
+   tool, not a reading path) goes, then the brand mark (the menu drawer still carries it). */
+@media (max-width: 360px) { .iconButton, .write { width: 36px; height: 36px; min-height: 36px; } .primary { padding: 0 9px; } }
+@media (max-width: 340px) { .write { display: none; } }
 @media (max-width: 320px) { .primary { padding: 0 8px; font-size: 12px; } }
+@media (max-width: 300px) { .brand { display: none; } }
 @media (prefers-reduced-motion: reduce) { .drawer[open] .drawerPanel { animation: none; } }
 @media print { .header { display: none; } }

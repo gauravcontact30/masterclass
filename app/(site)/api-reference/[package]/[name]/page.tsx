@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "@/components/site-link";
 import { notFound } from "next/navigation";
 import { apiPackage, apiPackageEntries, apiPackages, apiTypes } from "@/lib/public-learning";
-import { learningMetadata, siteUrl } from "@/lib/seo";
+import { learningMetadata, siteUrl, fitTitle } from "@/lib/seo";
 import { LibraryIntro } from "@/components/public-learning/library-intro";
 import styles from "@/components/public-learning/library.module.css";
 
@@ -30,7 +30,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { pkg, entry, card } = found;
   return learningMetadata({
     path: `/api-reference/${pkg.id}/${entry.slug}`,
-    title: `${entry.name} in ${pkg.name}: what it does and its syntax`,
+    title: fitTitle(`${entry.name} in ${pkg.name}: what it does and its syntax`, `${entry.name} in ${pkg.name}: syntax and examples`, `${entry.name} in ${pkg.name}`, entry.name),
     description: card.summary.replace(/`/g, ""),
     keywords: [`${entry.name}`, `${pkg.name} ${entry.name}`, `${entry.name} example`, `${entry.name} syntax`],
   });

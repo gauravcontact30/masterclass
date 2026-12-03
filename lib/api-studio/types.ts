@@ -19,6 +19,8 @@ export type StudioApi = {
   /** function, class, hook, decorator, method, directive, endpoint, ... */
   kind: string;
   summary: string;
+  /** Its core features, pointwise (./features.ts, merged in by ./content.ts). */
+  features?: string[];
   importLine?: string;
   /** The complete signature, as the library declares it. */
   syntax: string; syntaxLang: StudioLang;

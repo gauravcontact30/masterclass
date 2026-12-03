@@ -5,7 +5,7 @@ import Link from "@/components/site-link";
 import { PagedItems } from "@/components/paged-items";
 import { notFound } from "next/navigation";
 import { slugify, vocabularyGroup, vocabularyGroups } from "@/lib/public-learning";
-import { learningMetadata, siteUrl } from "@/lib/seo";
+import { learningMetadata, siteUrl, fitTitle } from "@/lib/seo";
 import { LibraryIntro } from "@/components/public-learning/library-intro";
 import styles from "@/components/public-learning/library.module.css";
 
@@ -23,7 +23,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   if (!group) return { title: "Vocabulary not found", robots: { index: false } };
   return learningMetadata({
     path: `/vocabulary/${group.slug}`,
-    title: `${group.name} vocabulary: meanings and examples`,
+    title: fitTitle(`${group.name} vocabulary: meanings and examples`, `${group.name} vocabulary with examples`),
     description: `${group.words.length} ${group.name.toLowerCase()} words such as ${group.words.slice(0, 5).map(word => word.word).join(", ")}, each with its meaning, pronunciation, an example sentence, synonyms and antonyms.`,
     keywords: group.words.slice(0, 8).map(word => `${word.word} meaning`),
   });

@@ -13,13 +13,19 @@ import { officialApiCard } from "./official-content";
 
 const LANGCHAIN_DOCS = new Set(["langchain", "langgraph", "langsmith"]);
 
-/** A pill under "Learn <package> in the app". */
-export type LearnTopic = { title: string; href: string; soon?: boolean };
+/**
+ * A card under "Learn <package> in the app" (user request 2026-12-03: more detailed learning content): a written
+ * lesson with its module, level, study time and one-line outcome from the course outline, one of the package's core
+ * topics (which opens the course), or a lesson still being written (`soon`).
+ */
+export type LearnTopic = { title: string; href: string; soon?: boolean; kind: "lesson" | "topic"; module?: string; level?: "Beginner" | "Intermediate" | "Advanced"; minutes?: number; summary?: string };
+/** A card under "Related APIs": the identifier with its kind, status, a short summary when one is written, and why it is listed. */
+export type RelatedApi = { name: string; kind: string; status: string; written: boolean; reason: "related" | "kind" | "more"; summary?: string };
 /**
  * What an API Docs page shows. `written`: a pre-generated page. `summary`: only the catalogue's facts, because this
  * identifier's page has not been written yet. Opening a page never generates anything (user rule 2026-10-30).
  */
-export type StoredApiPage = { detail: GeneratedApiDetail; language: CodeLanguage; status: "written" | "summary"; seeAlso: string[]; learn: LearnTopic[]; provenance: string };
+export type StoredApiPage = { detail: GeneratedApiDetail; language: CodeLanguage; status: "written" | "summary"; seeAlso: RelatedApi[]; learn: LearnTopic[]; provenance: string };
 
 const isWritten = (pkg: ApiPackage, name: string) => !!API_DETAILS[`${pkg.id}:${name}`] || !!officialApiCard(pkg.id, name) || hasAuthoredReference(pkg.id, name);
 
@@ -29,11 +35,28 @@ const COURSE_OF: Record<string, string> = { deepagents: "langchain", integration
 /** "polars.col" and "pl.col" are the same identifier: official pages use the full path, the catalogue the short one. */
 const shortName = (name: string) => name.toLowerCase().replace(/\(\)$/, "").split(".").at(-1) ?? name.toLowerCase();
 
+/** How many related cards carry a summary: enough for the first pages, without sending every summary of a large package. */
+const SUMMARIES = 48;
+/** The first sentence of a summary, at most about 150 characters. */
+function brief(text: string | undefined) {
+  const clean = (text ?? "").replace(/\s+/g, " ").trim();
+  if (!clean) return undefined;
+  const sentence = /^(.{20,}?[.!?])(\s|$)/.exec(clean)?.[1] ?? clean;
+  return sentence.length > 150 ? `${sentence.slice(0, 147).replace(/\s+\S*$/, "")}…` : sentence;
+}
+
 /** Every other identifier of the package: related first, then the same kind, then the rest; written pages before summaries. */
-function seeAlsoFor(pkg: ApiPackage, entry: ApiEntry, related: readonly string[]) {
+function seeAlsoFor(pkg: ApiPackage, entry: ApiEntry, related: readonly string[]): RelatedApi[] {
   const wanted = related.map(shortName);
-  const rank = (item: ApiEntry) => (isWritten(pkg, item.name) ? 0 : 4) + (wanted.includes(shortName(item.name)) ? 0 : item.kind === entry.kind ? 1 : 2);
-  return pkg.entries.filter(item => item.name !== entry.name).map((item, at) => ({ item, at })).sort((a, b) => rank(a.item) - rank(b.item) || a.at - b.at).map(({ item }) => item.name);
+  const reasonOf = (item: ApiEntry): RelatedApi["reason"] => wanted.includes(shortName(item.name)) ? "related" : item.kind === entry.kind ? "kind" : "more";
+  const order = { related: 0, kind: 1, more: 2 } as const;
+  const rank = (item: ApiEntry) => (isWritten(pkg, item.name) ? 0 : 4) + order[reasonOf(item)];
+  return pkg.entries.filter(item => item.name !== entry.name).map((item, at) => ({ item, at })).sort((a, b) => rank(a.item) - rank(b.item) || a.at - b.at)
+    .map(({ item }, at) => {
+      const written = isWritten(pkg, item.name);
+      const summary = at < SUMMARIES && written ? brief(API_DETAILS[`${pkg.id}:${item.name}`]?.description ?? officialApiCard(pkg.id, item.name)?.summary) : undefined;
+      return { name: item.name, kind: item.kind, status: item.status, written, reason: reasonOf(item), ...(summary ? { summary } : {}) };
+    });
 }
 
 /** The course's written lessons, its core topics (which open the course), then lessons still being written. */
@@ -42,10 +65,11 @@ async function learnTopicsFor(pkg: ApiPackage): Promise<LearnTopic[]> {
   const known = isCatalogCourse(course);
   const lessons = known ? await cachedCourseOutline(course).catch(() => []) : [];
   const seen = new Set<string>();
-  const lesson = (topic: { id: string; title: string }) => ({ title: topic.title, href: `/learning/lessons/${encodeURIComponent(course)}/${encodeURIComponent(topic.id)}` });
+  const lesson = (topic: Awaited<ReturnType<typeof cachedCourseOutline>>[number]): LearnTopic => ({ kind: "lesson", title: topic.title, href: `/learning/lessons/${encodeURIComponent(course)}/${encodeURIComponent(topic.id)}`,
+    module: topic.module, level: topic.level, minutes: topic.minutes, summary: topic.summary });
   return [
     ...lessons.filter(topic => topic.written).map(lesson),
-    ...pkg.topics.map(title => ({ title, href: known ? `/learning/lessons/${encodeURIComponent(course)}` : "/learning/lessons" })),
+    ...pkg.topics.map((title): LearnTopic => ({ kind: "topic", title, href: known ? `/learning/lessons/${encodeURIComponent(course)}` : "/learning/lessons" })),
     ...lessons.filter(topic => !topic.written).map(topic => ({ ...lesson(topic), soon: true })),
   ].filter(topic => { const key = topic.title.toLowerCase(); if (seen.has(key)) return false; seen.add(key); return true; });
 }

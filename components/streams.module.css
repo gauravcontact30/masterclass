@@ -83,7 +83,7 @@
 .morePlaylists small { font-size: 11.5px; font-weight: 500; color: var(--s-muted); }
 
 /* Dashboard: playlists, playlist header, resume and step view */
-.playlists { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; margin: 0; padding: 0; list-style: none; }
+.playlists { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr)); gap: 14px; margin: 0; padding: 0; list-style: none; }
 .playlists button { --accent: inherit; display: grid; width: 100%; height: 100%; padding: 0; overflow: hidden; border: 1px solid var(--s-line); border-radius: 16px; background: #fff; font: inherit; text-align: left; color: var(--s-ink); cursor: pointer; transition: transform .15s, box-shadow .15s, border-color .15s; }
 .playlists button:hover { transform: translateY(-2px); border-color: color-mix(in srgb, var(--accent) 35%, var(--s-line)); box-shadow: 0 16px 32px -24px rgba(20, 20, 19, .6); }
 .playlistBody { display: grid; gap: 6px; padding: 12px 14px 14px; }

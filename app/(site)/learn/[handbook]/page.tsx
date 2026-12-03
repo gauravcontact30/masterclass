@@ -5,7 +5,7 @@ import type { Metadata } from "next";
 import Link from "@/components/site-link";
 import { notFound } from "next/navigation";
 import { handbook, handbookName, handbookSlug, handbooks, slugify } from "@/lib/public-learning";
-import { learningMetadata, siteUrl } from "@/lib/seo";
+import { learningMetadata, siteUrl, fitTitle } from "@/lib/seo";
 import { LibraryIntro, InlineText } from "@/components/public-learning/library-intro";
 import styles from "@/components/public-learning/library.module.css";
 
@@ -24,7 +24,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const name = handbookName(item);
   return learningMetadata({
     path: `/learn/${handbookSlug(item)}`,
-    title: `${name} handbook: ${item.topics.length} topics with examples`,
+    title: fitTitle(`${name} handbook: ${item.topics.length} topics with examples`, `${name} handbook: ${item.topics.length} topics`, `${name} handbook`),
     description: item.description,
     keywords: [`${name} tutorial`, `${name} examples`, `${name} interview questions`, ...item.categories.slice(0, 4).map(category => `${name} ${category.name}`)],
   });

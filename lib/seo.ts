@@ -123,17 +123,17 @@ export const PUBLIC_PAGES: readonly PublicPage[] = [
   { path: "/", title: siteTitle, label: "Home", description: siteDescription, changeFrequency: "weekly", priority: 1 },
   { path: "/courses", title: "Courses & learning paths", label: "Courses", description: "Browse every MasterClass learning path: technology handbooks and interviews, system design case studies, and IELTS and professional vocabulary.", changeFrequency: "weekly", priority: 0.9 },
   { path: "/library", title: "Free learning library", label: "Library", description: "Free interview questions for 31 technologies, system design and AI agent blueprints, an API reference for 60 technologies, handbooks and English vocabulary.", changeFrequency: "weekly", priority: 0.9 },
-  { path: "/about", title: "About MasterClass", label: "About", description: `MasterClass Buddy is ${HINDI_ENABLED ? "a bilingual English and Hindi" : "a"} learning space for tech careers worldwide: courses, interview prep, Tech Buzz blogs, IELTS English, worked answers and mock tests.`, changeFrequency: "monthly", priority: 0.7 },
+  { path: "/about", title: "About MasterClass", label: "About", description: `MasterClass Buddy is ${HINDI_ENABLED ? "an English and Hindi" : "a"} learning space for tech careers: courses, interview prep, Tech Buzz blogs, IELTS English and mock tests.`, changeFrequency: "monthly", priority: 0.7 },
   { path: "/contact", title: "Contact & support", label: "Contact", description: "Get help with your MasterClass account, membership, billing or study content, and find answers to common questions.", changeFrequency: "yearly", priority: 0.5 },
   { path: "/privacy", title: "Privacy policy", label: "Privacy", description: "How MasterClass collects, uses and protects your account, payment and learning data, and what stays only in your browser.", changeFrequency: "yearly", priority: 0.3 },
   { path: "/terms", title: "Terms & conditions", label: "Terms", description: "The terms that apply when you create a MasterClass account, buy a membership and use study content and AI-assisted answers.", changeFrequency: "yearly", priority: 0.3 },
-  { path: "/streams", title: "MCB Streams — Step-by-Step Video Playlists in Ultra HD", label: "MCB Streams", description: "Step-by-step video playlists in Full HD and 4K: Next.js, React, TypeScript, Python, DSA, AI agents, n8n, AWS, DevOps and system design; CBSE, ICSE and ISC Class 10 and 12; government exams; and IELTS.", changeFrequency: "weekly", priority: 0.9 },
-  { path: "/tech-buzz", title: "Tech Buzz — Weekly Technology Blogs on Agentic AI, LangChain & Next.js", label: "Tech Buzz", description: "Five new tech blogs every Monday at 00:00 IST, one per track: Agentic AI with LangChain, LangGraph and n8n, System Design, AWS & DevOps, Kubernetes & Docker, and Next.js & React. Reviewed, rated and clapped by developers.", changeFrequency: "weekly", priority: 0.95 },
-  { path: "/board-exams", title: "UP Board, CBSE & ICSE Class 10–12 Questions", label: "Board Exams", description: "Class 10 and 12 board exam prep for UP Board, CBSE and ICSE: chapter-wise questions with worked answers, MCQs, most-asked questions and past papers, in English and Hindi.", changeFrequency: "weekly", priority: 0.9 },
-  { path: "/competitive-exams", title: "SSC, Bank, Railway, NDA & UPSC Exam Questions", label: "Competitive Exams", description: "Government exam prep for SSC, banks, railways, NDA, UPSC, state PSC, police and more: 400+ objective questions per exam with explanations, model answers and marking schemes.", changeFrequency: "weekly", priority: 0.9 },
-  { path: "/tet-exam", title: "CTET & UPTET Exam Prep: Child Pedagogy", label: "TET Exams", description: "CTET, UPTET and state TET preparation: child development and pedagogy, Piaget, Vygotsky, learning theories, inclusive education and EVS pedagogy, with answers, in English and Hindi.", changeFrequency: "weekly", priority: 0.85 },
-  { path: "/ielts-preparation", title: "IELTS Writing, Speaking & Band Calculator", label: "IELTS Preparation", description: "IELTS Academic and General Training prep: practice for all four skills, 30 Writing Task 2 and Speaking topics with vocabulary, a band score calculator and a study plan.", changeFrequency: "weekly", priority: 0.85 },
-  { path: "/site-map", title: "Site map: every technology and learning page", label: "Site map", description: "Find any free MasterClass page: interview questions, handbooks and API reference for each technology, plus system design blueprints, comparisons, vocabulary and Tech Buzz.", changeFrequency: "weekly", priority: 0.6 },
+  { path: "/streams", title: "MCB Streams: 4K Step-by-Step Videos", label: "MCB Streams", description: "Step-by-step video playlists in Full HD and 4K: Next.js, React, TypeScript, Python, DSA, AI agents, n8n, AWS, DevOps, system design and IELTS.", changeFrequency: "weekly", priority: 0.9 },
+  { path: "/tech-buzz", title: "Tech Buzz: Developer-Rated Tech Blogs", label: "Tech Buzz", description: "Five new tech blogs every Monday, one per track: Agentic AI, System Design, AWS & DevOps, Kubernetes & Docker, and Next.js & React. Rated by developers.", changeFrequency: "weekly", priority: 0.95 },
+  { path: "/board-exams", title: "UP Board, CBSE & ICSE Class 10–12 Prep", label: "Board Exams", description: "Class 10 and 12 prep for UP Board, CBSE and ICSE: chapter-wise questions with worked answers, MCQs and past papers, in English and Hindi.", changeFrequency: "weekly", priority: 0.9 },
+  { path: "/competitive-exams", title: "SSC, Bank, Railway, NDA & UPSC Questions", label: "Competitive Exams", description: "Government exam prep for SSC, banks, railways, NDA, UPSC, state PSC and police: 400+ questions per exam with explanations and model answers.", changeFrequency: "weekly", priority: 0.9 },
+  { path: "/tet-exam", title: "CTET & UPTET Exam Prep: Child Pedagogy", label: "TET Exams", description: "CTET, UPTET and state TET prep: child development and pedagogy, Piaget, Vygotsky, inclusive education and EVS pedagogy, with answers, in English and Hindi.", changeFrequency: "weekly", priority: 0.85 },
+  { path: "/ielts-preparation", title: "IELTS Writing, Speaking & Band Score", label: "IELTS Preparation", description: "IELTS Academic and General Training prep: all four skills, 30 Writing Task 2 and Speaking topics with vocabulary, a band score calculator and a study plan.", changeFrequency: "weekly", priority: 0.85 },
+  { path: "/site-map", title: "Site map: every learning page", label: "Site map", description: "Find any free MasterClass page: interview questions, handbooks and API reference per technology, system design blueprints, comparisons and vocabulary.", changeFrequency: "weekly", priority: 0.6 },
   { path: "/refund-policy", title: "Cancellation & refund policy", label: "Refunds", description: "How to cancel a MasterClass membership, how long your access continues, and when payments are refunded, including duplicate and failed charges.", changeFrequency: "yearly", priority: 0.3 },
 ];
 
@@ -210,6 +210,14 @@ export function pageMetadata(path: PublicPage["path"]): Metadata {
   };
 }
 
+/** Characters of a title search results show before cutting it off, and what the root layout's title template adds. */
+export const TITLE_MAX = 60;
+export const BRAND_SUFFIX = ` | ${siteName}`;
+/** The most descriptive of several titles, longest first, that search results show whole; the last one if none fits. */
+export function fitTitle(...candidates: [string, ...string[]]): string {
+  return candidates.find(candidate => candidate.length <= TITLE_MAX) ?? candidates[candidates.length - 1];
+}
+
 /**
  * Complete metadata for a generated learning page (interview questions, blueprints, API reference, vocabulary,
  * handbooks), which is not in PUBLIC_PAGES: canonical URL, Open Graph and Twitter cards, all from one title and
@@ -218,7 +226,10 @@ export function pageMetadata(path: PublicPage["path"]): Metadata {
 export function learningMetadata({ path, title, description: full, keywords }: { path: `/${string}`; title: string; description: string; keywords?: string[] }): Metadata {
   const description = snippet(full);
   return {
-    title,
+    // Search results show about 60 characters of a title. When "| MasterClass Buddy" would push a generated title past
+    // that, the title goes alone: the page's own words stay visible, and the brand is still in og:site_name and the
+    // structured data.
+    title: title.length + BRAND_SUFFIX.length <= TITLE_MAX ? title : { absolute: title },
     description,
     ...(keywords?.length ? { keywords } : {}),
     alternates: { canonical: path },

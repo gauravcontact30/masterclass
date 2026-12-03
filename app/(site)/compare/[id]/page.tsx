@@ -7,7 +7,7 @@ import { byStars } from "@/lib/interview-questions";
 
 /** Difference questions a public comparison page shows; the rest are for members in the dashboard. */
 const PUBLIC_DIFFERENCES = 10;
-import { learningMetadata } from "@/lib/seo";
+import { fitTitle, learningMetadata } from "@/lib/seo";
 import { COMPARISON_GUIDES } from "@/lib/comparisons-guide";
 import { LibraryIntro } from "@/components/public-learning/library-intro";
 import { QuestionList, faqData } from "@/components/public-learning/question-list";
@@ -36,7 +36,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const names = item.techs.map(tech => tech.name);
   return learningMetadata({
     path: `/compare/${item.id}`,
-    title: item.question.replace(/\?$/, ""),
+    // The question itself is the page's h1; the title falls back to "A vs B" when the question runs past what search shows.
+    title: fitTitle(item.question.replace(/\?$/, ""), `${names.join(" vs ")}: differences and when to use each`, `${names.join(" vs ")}: the differences`, names.join(" vs ")),
     description: `${item.summary} Definitions, a comparison table and 40+ difference questions with answers.`,
     keywords: [names.join(" vs "), `${names[0]} vs ${names[1]}`, `difference between ${names.join(" and ")}`, `${names.join(" or ")}: which to choose`, `when to use ${names[0]}`, ...names],
   });

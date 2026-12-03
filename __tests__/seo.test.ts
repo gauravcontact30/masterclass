@@ -1,7 +1,7 @@
 /** @jest-environment node */
 import { existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
-import { INDIA_ONLY_PAGES, PUBLIC_PAGES, faqSchema, isIndexable, jsonLd, pageMetadata, siteUrl, webPageSchema, websiteSchema } from "@/lib/seo";
+import { BRAND_SUFFIX, INDIA_ONLY_PAGES, PUBLIC_PAGES, TITLE_MAX, faqSchema, fitTitle, learningMetadata, isIndexable, jsonLd, pageMetadata, siteUrl, webPageSchema, websiteSchema } from "@/lib/seo";
 import robots from "@/app/robots";
 import sitemap from "@/app/sitemap";
 
@@ -69,4 +69,18 @@ test("structured data is well formed and safe to inline", () => {
   expect(webPageSchema("/terms").breadcrumb.itemListElement.map(item => item.item)).toEqual(["https://learning.example.com/", "https://learning.example.com/terms"]);
   expect(faqSchema([{ question: "Q?", answer: "A." }]).mainEntity[0]).toEqual({ "@type": "Question", name: "Q?", acceptedAnswer: { "@type": "Answer", text: "A." } });
   expect(jsonLd({ text: "</script><script>alert(1)</script>" })).not.toContain("</script>");
+});
+
+/* Search results show about 60 characters of a title and 160 of a description (audit 2026-12-03 found pages at 74–101). */
+test("public page titles and descriptions fit in a search result", () => {
+  for (const page of PUBLIC_PAGES) {
+    expect((page.path === "/" ? page.title : page.title + BRAND_SUFFIX).length).toBeLessThanOrEqual(TITLE_MAX);
+    expect(page.description.length).toBeLessThanOrEqual(158);
+  }
+});
+test("a long generated title falls back to a shorter one, and drops the brand rather than run past the limit", () => {
+  expect(fitTitle("x".repeat(70), "Short title", "S")).toBe("Short title");
+  expect(fitTitle("x".repeat(70), "y".repeat(65))).toBe("y".repeat(65));
+  expect(learningMetadata({ path: "/learn", title: "Short", description: "d" }).title).toBe("Short");
+  expect(learningMetadata({ path: "/learn", title: "z".repeat(50), description: "d" }).title).toEqual({ absolute: "z".repeat(50) });
 });

@@ -79,6 +79,14 @@
 @media (max-width: 400px) {
   .header :global(.brand-name) { display: none; }
 }
+/* Galaxy Fold and other 280–340 px screens (measured 2026-12-03): the menu button sat 3–23 px past the right edge.
+   The call to action drops its arrow and tightens up, so the whole header fits. */
+@media (max-width: 340px) {
+  .header { padding-inline: 12px; gap: 8px; }
+  .actions { gap: 6px; }
+  .cta { padding: 0 10px; }
+  .cta svg { display: none; }
+}
 /* Widescreens: the header content line up with a centred column instead of the far window edges. */
 @media (min-width: 1536px) {
   .header { padding-inline: max(48px, calc((100% - 1440px) / 2)); }

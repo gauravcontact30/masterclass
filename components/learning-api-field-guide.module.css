@@ -1,0 +1,45 @@
+/* Fits the landing API Docs band (landing-section.module.css .section, landing-home.module.css .inner) into the
+   dashboard's content column: no full-bleed padding, a card edge instead of a band, the column's own width. */
+.wrap { display: grid; gap: 18px; margin: 6px 0 0; background: transparent; }
+.wrap > section[id="api-docs"] { padding: clamp(18px, 3vw, 34px) clamp(14px, 2.6vw, 32px); border: 1px solid var(--nb-rule, #e8e6dc); border-radius: 20px; box-shadow: 0 1px 2px rgba(20, 20, 19, .04), 0 28px 60px -48px rgba(143, 63, 35, .45); overflow: clip; }
+.wrap > section[id="api-docs"] > div { width: 100%; max-width: none; }
+.wrap [id] { scroll-margin-top: 80px; }
+
+/* The HD banner: the painting fills the column edge to edge; the copy sits on a soft light wash on the calm left side. */
+.banner { position: relative; display: grid; min-height: clamp(300px, 34vw, 440px); overflow: hidden; border-radius: 22px; background: #efe6d8; isolation: isolate;
+  box-shadow: 0 1px 2px rgba(20, 20, 19, .05), 0 30px 60px -40px rgba(120, 72, 40, .5); }
+.bannerArt { position: absolute; inset: 0; z-index: -2; }
+.bannerArt img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 62% 50%; }
+.banner::before { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(90deg, rgba(255, 252, 246, .94) 0%, rgba(255, 252, 246, .86) 32%, rgba(255, 252, 246, .35) 56%, rgba(255, 252, 246, 0) 72%); }
+.bannerCopy { display: grid; align-content: center; gap: 14px; text-align: left; max-width: min(560px, 58%); padding: clamp(22px, 4vw, 48px); }
+.bannerKicker { display: inline-flex; align-items: center; gap: 7px; width: max-content; max-width: 100%; margin: 0; padding: 5px 11px; border-radius: 999px; background: rgba(255, 255, 255, .8); box-shadow: inset 0 0 0 1px rgba(198, 97, 63, .22); font-size: 11.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #a94f31; }
+.banner h2 { margin: 0; font-family: Georgia, "Nirmala UI", serif; font-size: clamp(26px, 3.3vw, 42px); font-weight: 400; line-height: 1.12; letter-spacing: -.02em; color: #1f1e1c; }
+.banner h2 em { color: #b5522f; }
+.bannerLede { margin: 0; max-width: 52ch; font-size: clamp(14px, 1.2vw, 15.5px); line-height: 1.65; color: #4a4843; }
+.bannerStats { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.bannerStats li { display: inline-flex; align-items: center; gap: 6px; padding: 6px 11px; border-radius: 999px; background: rgba(255, 255, 255, .86); box-shadow: 0 1px 2px rgba(0, 0, 0, .05), inset 0 0 0 1px #ece4d6; font-size: 12.5px; color: #5e5d59; }
+.bannerStats svg { color: #c6613f; }
+.bannerStats b { font-variant-numeric: tabular-nums; color: #1f1e1c; }
+.bannerActions { display: flex; flex-wrap: wrap; gap: 10px; }
+.bannerActions a { display: inline-flex; align-items: center; gap: 8px; min-height: 42px; padding: 0 18px; border-radius: 12px; background: linear-gradient(135deg, #e08563, #c6613f); color: #fff; font-size: 14px; font-weight: 700; text-decoration: none; box-shadow: 0 10px 22px -12px rgba(198, 97, 63, .8); transition: transform .15s, box-shadow .15s; }
+.bannerActions a:hover { transform: translateY(-1px); }
+.bannerActions a[data-ghost] { background: rgba(255, 255, 255, .9); color: #3d3d3a; box-shadow: inset 0 0 0 1px #e3d9cc; }
+.bannerActions a:focus-visible { outline: 2px solid #d97757; outline-offset: 2px; }
+
+/* Tablets: the copy takes more of the width, over a stronger wash. */
+@media (max-width: 1024px) {
+  .bannerCopy { max-width: min(560px, 72%); }
+  .banner::before { background: linear-gradient(90deg, rgba(255, 252, 246, .95) 0%, rgba(255, 252, 246, .88) 45%, rgba(255, 252, 246, .3) 78%, rgba(255, 252, 246, .1) 100%); }
+}
+/* Phones: the 4:3 crop on top, the copy beneath it on a light card. */
+@media (max-width: 640px) {
+  .wrap > section[id="api-docs"] { border-radius: 16px; padding: 16px 12px; }
+  .banner { min-height: 0; border-radius: 18px; background: #fffdf8; box-shadow: inset 0 0 0 1px #ece4d6; }
+  .banner::before { display: none; }
+  .bannerArt { position: static; aspect-ratio: 4 / 3; }
+  .bannerArt img { object-position: 50% 50%; }
+  .bannerCopy { max-width: none; padding: 18px 16px 20px; }
+  .bannerActions a { flex: 1 1 auto; justify-content: center; }
+}
+@media (prefers-reduced-motion: reduce) { .bannerActions a { transition: none; } .bannerActions a:hover { transform: none; } }
+.bannerCopy p, .bannerCopy h2 { text-align: left; hyphens: manual; }

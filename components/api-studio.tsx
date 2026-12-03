@@ -1,11 +1,12 @@
 "use client";
-import { createElement, useEffect, useMemo, useState, type CSSProperties } from "react";
-import { Anchor, AtSign, BadgeCheck, BookOpen, Box, Braces, Check, ChevronRight, CodeXml, Component, Copy, CornerDownLeft, FileCode2, FlaskConical, Folder, Gauge, Globe, Layers, Lightbulb, Lock, Package, Quote, Rocket, Search, ShieldCheck, SlidersHorizontal, Sparkles, SquareFunction, SquareTerminal, Target, TriangleAlert, Unlock, Workflow, type LucideIcon } from "lucide-react";
+import { createElement, useEffect, useMemo, useState, type CSSProperties, type ReactNode } from "react";
+import { Anchor, AtSign, BadgeCheck, BookOpen, Box, Braces, Check, ChevronRight, CodeXml, Component, Copy, CornerDownLeft, FileCode2, FlaskConical, Folder, Gauge, Globe, Layers, Lightbulb, Lock, Package, Play, Quote, Rocket, Search, ShieldCheck, SlidersHorizontal, Sparkles, SquareFunction, SquareTerminal, Target, TriangleAlert, Unlock, Workflow, type LucideIcon } from "lucide-react";
 import Link from "@/components/site-link";
 import { Boxes, CheckCheck, Filter, Hash, Layers as LayersIcon, Lightbulb as LightbulbIcon, ListOrdered, Network, Pin, Plug, Puzzle, Server, Shapes, Sigma, SlidersHorizontal as Sliders, SquareTerminal as Terminal, TriangleAlert as Alert, Type, Variable, Wrench } from "lucide-react";
 import { STUDIO_APIS, loadStudio, type StudioResponse } from "@/lib/api-studio";
 import { highlight } from "@/lib/api-studio/highlight";
 import type { ExampleLevel, StudioApi, StudioFile, StudioLang, StudioTech } from "@/lib/api-studio/types";
+import { entryFile, fileOutput } from "@/lib/api-studio/file-output";
 import { studioLang, type ExplorerEntry, type ExplorerPayload } from "@/lib/api-studio/explorer";
 import styles from "./api-studio.module.css";
 
@@ -71,12 +72,43 @@ function tree(files: StudioFile[]) {
   return rows;
 }
 
-/** The editor window: title bar, explorer (projects), file tabs, code, status bar and a terminal. */
+/** The output panel of the open file: the run's output for the file the command starts, else what the file contributes. */
+function OutputPanel({ file, files, run, output, onOpen }: { file: StudioFile; files: StudioFile[]; run?: string; output?: string; onOpen: (path: string) => void }) {
+  const result = fileOutput(file, files, run, output);
+  const name = file.path.split("/").at(-1);
+  const entry = result.kind === "run" ? null : files.find(f => f.path === result.entry);
+  return <div className={styles.output} data-kind={result.kind} aria-live="polite">
+    <p className={styles.outputHead}>
+      <SquareTerminal size={13} aria-hidden="true" />Output<ChevronRight size={11} aria-hidden="true" /><span>{name}</span>
+      <small data-kind={result.kind}>{result.kind === "run" ? <><Play size={10} aria-hidden="true" />Run output</> : result.kind === "config" ? "Configuration" : "Module"}</small>
+    </p>
+    {result.kind === "run" ? <div className={styles.outputBody}>
+      {result.run && <p className={styles.prompt}><b>$</b> {result.run}</p>}
+      {result.output ? <pre>{result.output}</pre> : <p className={styles.outputNote}>This file prints nothing to the terminal.</p>}
+    </div> : <div className={styles.outputBody}>
+      <p className={styles.outputNote}>No terminal output of its own{entry ? <>: its result shows when you run <button type="button" onClick={() => onOpen(entry.path)}>{entry.path.split("/").at(-1)}</button>.</> : "."}</p>
+      <dl className={styles.outputFacts}>
+        {result.kind === "module" ? <>
+          {result.exports.length > 0 && <div><dt>Exports</dt><dd>{result.exports.map(item => <code key={item}>{item}</code>)}</dd></div>}
+          {result.usedBy.length > 0 && <div><dt>Imported by</dt><dd>{result.usedBy.map(path => <button key={path} type="button" onClick={() => onOpen(path)}><code>{path}</code></button>)}</dd></div>}
+          {result.loadedBy && <div><dt>Loaded by</dt><dd><span>{result.loadedBy}</span></dd></div>}
+        </> : result.items.length > 0 && <div><dt>{result.label}</dt><dd>{result.items.map(item => <code key={item}>{item}</code>)}</dd></div>}
+      </dl>
+    </div>}
+  </div>;
+}
+
+/**
+ * The editor window (user request 2026-12-03): a light, Apple-style IDE with a title bar, an explorer for multi-file
+ * projects, a tab per file, line numbers and a status bar, and under the code a separate output panel for the open
+ * file (lib/api-studio/file-output.ts).
+ */
 function Ide({ project, files, run, output }: { project: string; files: StudioFile[]; run?: string; output?: string }) {
   const [path, setPath] = useState(files[0].path);
   const file = files.find(f => f.path === path) ?? files[0];
   const many = files.length > 1;
   const lineCount = file.code.split("\n").length;
+  const entry = entryFile(files, run);
   return <div className={styles.ide}>
     <div className={styles.titleBar}>
       <span className={styles.lights} aria-hidden="true"><i /><i /><i /></span>
@@ -87,36 +119,32 @@ function Ide({ project, files, run, output }: { project: string; files: StudioFi
       {many && <nav className={styles.explorer} aria-label="Project files">
         <p>Explorer</p>
         <ul>{tree(files).map(row => <li key={`${row.depth}-${row.name}-${row.path ?? "dir"}`} style={{ "--depth": row.depth } as CSSProperties}>
-          {row.path ? <button type="button" aria-pressed={row.path === file.path} onClick={() => setPath(row.path!)}><FileCode2 size={13} aria-hidden="true" />{row.name}</button>
+          {row.path ? <button type="button" aria-pressed={row.path === file.path} onClick={() => setPath(row.path!)}><FileCode2 size={13} aria-hidden="true" />{row.name}{row.path === entry && <Play size={10} className={styles.entryMark} aria-label="runs" />}</button>
             : <span><Folder size={13} aria-hidden="true" />{row.name}</span>}
         </li>)}</ul>
       </nav>}
       <div className={styles.editor}>
         <div className={styles.tabs} role="group" aria-label="Open files">
-          {files.map(f => <button key={f.path} type="button" aria-pressed={f.path === file.path} onClick={() => setPath(f.path)} title={f.path}>
-            <span className={styles.dot} data-lang={f.lang} aria-hidden="true" />{f.path.split("/").at(-1)}</button>)}
+          {files.map(f => <button key={f.path} type="button" aria-pressed={f.path === file.path} onClick={() => setPath(f.path)} title={f.path === entry ? `${f.path} (runs)` : f.path}>
+            <span className={styles.dot} data-lang={f.lang} aria-hidden="true" />{f.path.split("/").at(-1)}{many && f.path === entry && <Play size={10} className={styles.entryMark} aria-hidden="true" />}</button>)}
         </div>
         <Code key={file.path} code={file.code} lang={file.lang} label={`${file.path} source`} />
         <div className={styles.status}><span>{LANG_NAME[file.lang]}</span><span>Ln {lineCount}</span><span>UTF-8</span><span>{file.lang === "py" ? "Spaces: 4" : "Spaces: 2"}</span>{many && <span>{files.length} files</span>}</div>
+        <OutputPanel key={`output-${file.path}`} file={file} files={files} run={run} output={output} onOpen={setPath} />
       </div>
     </div>
-    {(run || output) && <div className={styles.terminal}>
-      <p className={styles.terminalHead}><SquareTerminal size={13} aria-hidden="true" />Terminal<small>sample output</small></p>
-      {run && <p className={styles.prompt}><b>$</b> {run}</p>}
-      {output && <pre>{output}</pre>}
-    </div>}
   </div>;
 }
 
+type Param = { name: string; type: string; description: string; required?: boolean; default?: string };
 /**
- * Parameters as full-width rows (user request 2026-12-02): name, required, type and default on one line, the
- * description beneath, so nothing is cut off however narrow the column.
+ * Parameters as full-width rows (user request 2026-12-02): name, type and default on one line, the description
+ * beneath, so nothing is cut off however narrow the column.
  */
-function ParamList({ params }: { params: { name: string; type: string; description: string; required?: boolean; default?: string }[] }) {
-  return <ul className={styles.paramList} aria-label="Parameters">{params.map(p => <li key={p.name}>
+function ParamList({ params, label }: { params: Param[]; label: string }) {
+  return <ul className={styles.paramList} aria-label={label}>{params.map(p => <li key={p.name}>
     <div className={styles.paramTop}>
       <code className={styles.paramName}>{p.name}</code>
-      {p.required && <span className={styles.req}>required</span>}
       {p.type && <code className={styles.type}>{p.type}</code>}
       {p.default && <span className={styles.paramDefault}>default <code>{p.default}</code></span>}
     </div>
@@ -124,10 +152,57 @@ function ParamList({ params }: { params: { name: string; type: string; descripti
   </li>)}</ul>;
 }
 
+/** Required and optional parameters as two separate lists (user request 2026-12-03), each with its types. */
+function ParamGroups({ params }: { params: Param[] }) {
+  const required = params.filter(p => p.required);
+  const optional = params.filter(p => !p.required);
+  return <div className={styles.paramGroups}>
+    <section className={styles.paramGroup} data-group="required" aria-label="Mandatory parameters">
+      <h5><span className={styles.req}>Mandatory</span>Required parameters<small>{required.length}</small></h5>
+      {required.length ? <ParamList params={required} label="Mandatory parameters" /> : <p className={styles.paramNone}>None: every parameter has a default or can be left out.</p>}
+    </section>
+    <section className={styles.paramGroup} data-group="optional" aria-label="Optional parameters">
+      <h5><span className={styles.opt}>Optional</span>Optional parameters<small>{optional.length}</small></h5>
+      {optional.length ? <ParamList params={optional} label="Optional parameters" /> : <p className={styles.paramNone}>None: every parameter must be passed.</p>}
+    </section>
+  </div>;
+}
+
+/** A numbered section of an API page, so the page reads in order: features, syntax, import, types, examples, details. */
+function Step({ n, icon: Icon, title, action, children, wide }: { n: number; icon: LucideIcon; title: string; action?: ReactNode; children: ReactNode; wide?: boolean }) {
+  return <section className={styles.block} aria-label={title} data-wide={wide ? "" : undefined}>
+    <div className={styles.blockHead}><h4><span className={styles.stepN} aria-hidden="true">{String(n).padStart(2, "0")}</span><Icon size={15} aria-hidden="true" />{title}</h4>{action}</div>
+    {children}
+  </section>;
+}
+
+/** Core features, pointwise, each with a tick. */
+function Features({ items }: { items: string[] }) {
+  return <ul className={styles.features}>{items.map((item, i) => <li key={item} data-tone={TONES[i % TONES.length]}><span aria-hidden="true"><Check size={13} /></span><p>{item}</p></li>)}</ul>;
+}
+
+const TONES = ["blue", "green", "violet", "amber", "pink", "teal"] as const;
+type KeyCard = { title: string; icon: LucideIcon; items: ReactNode[] };
+/** Key details as light, colour-coded cards of points (user request 2026-12-03). */
+function KeyCards({ cards }: { cards: KeyCard[] }) {
+  const shown = cards.filter(card => card.items.length);
+  if (!shown.length) return null;
+  return <div className={styles.keyCards}>{shown.map(({ title, icon: Icon, items }, i) => <section key={title} className={styles.keyCard} data-tone={TONES[i % TONES.length]} aria-label={title}>
+    <h5><span aria-hidden="true"><Icon size={15} /></span>{title}</h5>
+    <ul>{items.map((item, k) => <li key={k}>{item}</li>)}</ul>
+  </section>)}</div>;
+}
+
+/** The module an import line reads from: "from x import y" → x, "import { a } from 'x'" → x. */
+const importSource = (line: string) => /from\s+["']([^"']+)["']/.exec(line)?.[1] ?? /^\s*from\s+([\w.]+)\s+import/.exec(line)?.[1] ?? /^\s*import\s+([\w.]+)/.exec(line)?.[1];
+
 function ApiDetail({ api, tech }: { api: StudioApi; tech: string }) {
   const [level, setLevel] = useState<ExampleLevel>("simple");
   const example = api.examples[level];
   const required = api.params.filter(p => p.required).length;
+  const fileTotal = Object.values(api.examples).reduce((n, e) => n + e.files.length, 0);
+  const source = api.importLine ? importSource(api.importLine) : undefined;
+  let n = 0;
   return <div className={styles.detail}>
     <header className={styles.apiHead}>
       <div>
@@ -135,46 +210,53 @@ function ApiDetail({ api, tech }: { api: StudioApi; tech: string }) {
         <p className={styles.apiSummary}>{api.summary}</p>
       </div>
       <dl className={styles.apiFacts}>
-        <div data-tone="blue"><dt><SlidersHorizontal size={13} aria-hidden="true" />Parameters</dt><dd>{api.params.length}<small>{required} required</small></dd></div>
+        <div data-tone="blue"><dt><SlidersHorizontal size={13} aria-hidden="true" />Parameters</dt><dd>{api.params.length}<small>{required} required · {api.params.length - required} optional</small></dd></div>
         <div data-tone="green"><dt><CornerDownLeft size={13} aria-hidden="true" />Returns</dt><dd className={styles.returnsShort}>{api.returns.type.split(/[<[(| ]/)[0]}</dd></div>
-        <div data-tone="violet"><dt><FlaskConical size={13} aria-hidden="true" />Examples</dt><dd>3<small>{Object.values(api.examples).reduce((n, e) => n + e.files.length, 0)} files</small></dd></div>
+        <div data-tone="violet"><dt><FlaskConical size={13} aria-hidden="true" />Examples</dt><dd>3<small>{fileTotal} files</small></dd></div>
       </dl>
     </header>
 
-    {api.importLine && <div className={styles.importRow}><span className={styles.importIcon} aria-hidden="true"><Package size={14} /></span><code>{api.importLine}</code><CopyButton text={api.importLine} label="Copy import" /></div>}
+    {api.features?.length ? <Step n={++n} icon={Sparkles} title="Core features" wide><Features items={api.features} /></Step> : null}
 
-    <section className={styles.block} aria-label={`${api.name} syntax`}>
-      <div className={styles.blockHead}><h4><Braces size={15} aria-hidden="true" />Complete syntax</h4><CopyButton text={api.syntax} label={`Copy ${api.name} syntax`} /></div>
+    <Step n={++n} icon={Braces} title="Complete syntax" wide action={<CopyButton text={api.syntax} label={`Copy ${api.name} syntax`} />}>
       <div className={styles.syntaxCard}><Code code={api.syntax} lang={api.syntaxLang} label={`${api.name} signature`} /></div>
-    </section>
+    </Step>
 
-    <div className={styles.specGrid} data-wide="">
-      <section className={styles.block} aria-label="Parameters">
-        <div className={styles.blockHead}><h4><Layers size={15} aria-hidden="true" />Parameters</h4></div>
-        <ParamList params={api.params} />
+    {api.importLine && <Step n={++n} icon={Package} title="Import" wide>
+      <div className={styles.importRow}><span className={styles.importIcon} aria-hidden="true"><Package size={14} /></span><code>{api.importLine}</code><CopyButton text={api.importLine} label="Copy import" /></div>
+    </Step>}
+
+    <Step n={++n} icon={Layers} title="Return type and parameters" wide>
+      <section className={styles.returns} aria-label="Return type">
+        <h4><BadgeCheck size={15} aria-hidden="true" />Returns</h4>
+        <code className={styles.type}>{api.returns.type}</code>
+        <p>{api.returns.description}</p>
       </section>
-      <aside className={styles.side}>
-        <section className={styles.returns} aria-label="Return type">
-          <h4><BadgeCheck size={15} aria-hidden="true" />Returns</h4>
-          <code className={styles.type}>{api.returns.type}</code>
-          <p>{api.returns.description}</p>
-        </section>
-        {api.throws?.length ? <section className={styles.throws} aria-label="Errors"><h4><TriangleAlert size={15} aria-hidden="true" />Raises / errors</h4><ul>{api.throws.map(t => <li key={t}>{t}</li>)}</ul></section> : null}
-        {api.notes?.length ? <section className={styles.notes} aria-label="Notes"><h4><Lightbulb size={15} aria-hidden="true" />Good to know</h4><ul>{api.notes.map(t => <li key={t}>{t}</li>)}</ul></section> : null}
-      </aside>
-    </div>
+      <ParamGroups params={api.params} />
+    </Step>
 
-    <section className={styles.block} aria-label="Examples" data-wide="">
-      <div className={styles.blockHead}>
-        <h4><Rocket size={15} aria-hidden="true" />Real-world examples</h4>
-        <div className={styles.levels} role="group" aria-label="Example level">
-          {LEVELS.map(({ id, label, icon: Icon, hint }) => <button key={id} type="button" aria-pressed={level === id} data-level={id} title={hint} onClick={() => setLevel(id)}>
-            <Icon size={14} aria-hidden="true" />{label}</button>)}
-        </div>
-      </div>
+    <Step n={++n} icon={Rocket} title="Code examples" wide action={<div className={styles.levels} role="group" aria-label="Example level">
+      {LEVELS.map(({ id, label, icon: Icon, hint }) => <button key={id} type="button" aria-pressed={level === id} data-level={id} title={hint} onClick={() => setLevel(id)}>
+        <Icon size={14} aria-hidden="true" />{label}</button>)}
+    </div>}>
       <p className={styles.exampleTitle}><b>{example.title}</b><span>{example.summary}</span></p>
       <Ide key={`${api.name}-${level}`} project={`${tech}-${level}`} files={example.files} run={example.run} output={example.output} />
-    </section>
+    </Step>
+
+    <Step n={++n} icon={Lightbulb} title="Key API details" wide>
+      <KeyCards cards={[
+        { title: "At a glance", icon: Target, items: [
+          <>Kind: <b>{api.kind}</b></>,
+          ...(source ? [<>Import from <code>{source}</code></>] : []),
+          <>Returns <code>{api.returns.type.length > 48 ? `${api.returns.type.slice(0, 46)}…` : api.returns.type}</code></>,
+          <>{required} mandatory and {api.params.length - required} optional parameters</>,
+        ] },
+        { title: "Good to know", icon: Lightbulb, items: api.notes ?? [] },
+        { title: "Raises and errors", icon: TriangleAlert, items: api.throws ?? [] },
+        { title: "Examples in this page", icon: FlaskConical, items: LEVELS.map(({ id, label }) => <><b>{label}:</b> {api.examples[id].title}</>) },
+        { title: "Required at a glance", icon: SlidersHorizontal, items: api.params.filter(p => p.required).map(p => <><code>{p.name}</code>: {p.type}</>) },
+      ]} />
+    </Step>
   </div>;
 }
 
@@ -199,11 +281,29 @@ function LockedPanel({ name, summary, reason }: { name: string; summary?: string
 type KindLook = { k: string; label: string; c: string };
 const PAGE = 40;
 
-/** One API from the official card (or the hand-written reference): what it does, syntax, parameters, returns, example. */
+const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+/**
+ * Whether a catalog parameter is optional. The official cards do not flag required ones, but they mark optional ones:
+ * "optional", "| undefined", "| None" or "Optional[...]" in the type, "Optional" / "defaults to" / "if omitted" in the
+ * description, a "?" or "*" on the name, or a default ("name=", "name?:") in the syntax. Anything unmarked is treated
+ * as required, which is how the official docs read.
+ */
+export function isOptional(p: { name: string; type: string; description: string }, syntax = ""): boolean {
+  const raw = p.name.trim();
+  // A "?" or rest marker on the name, a command-line flag, or a property of an options object.
+  if (/\?$/.test(raw) || /^(\*{1,2}|\.\.\.|-)/.test(raw) || /^(options|opts|config|init)\./i.test(raw)) return true;
+  if (/\boptional\b|\|\s*(undefined|None)\b|\bNone\s*\||Optional\[|\bdefault\b/i.test(p.type)) return true;
+  if (/^\(?optional\b|\bdefaults? (to|is)\b|\bomitted\b|\bif not (given|set|provided|passed)\b|\(optional\)|\bby default\b/i.test(p.description)) return true;
+  if (!/^[\w$.]+$/.test(raw)) return false;
+  return new RegExp(`(^|[\\s,({])${escapeRegExp(raw)}\\s*(\\?\\s*:|(:[^,=)]*)?=(?!=|>))`).test(syntax);
+}
+
+/** One API from the official card (or the hand-written reference), in the deep dive's order: features, syntax, types, example, details. */
 function ExplorerDetail({ entry, tech, kindOf, onRelated, has, reason }: { entry: ExplorerEntry; tech: string; kindOf: (k: string) => KindLook | undefined; onRelated: (name: string) => void; has: (name: string) => boolean; reason: ExplorerPayload["reason"] }) {
   const kind = kindOf(entry.kind);
   const lang = studioLang(entry.example?.language);
   if (entry.locked) return <article className={styles.exDetail} aria-label={`${entry.name} (locked)`}><LockedPanel name={entry.name} reason={reason} /></article>;
+  let n = 0;
   return <article className={styles.exDetail} aria-label={`${entry.name} reference`}>
     <header className={styles.exHead}>
       <p className={styles.apiName}><code>{entry.name}</code>{kind && <span className={styles.kind} style={{ "--kc": kind.c } as CSSProperties}>{kind.label}</span>}{entry.since && <span className={styles.since}>since {entry.since}</span>}</p>
@@ -213,28 +313,26 @@ function ExplorerDetail({ entry, tech, kindOf, onRelated, has, reason }: { entry
     {entry.origin === "name" ? <p className={styles.exEmpty}>The full {entry.name} page is being written from the official documentation. Its kind and status are in the catalog today; members can prepare the complete page in API Docs.</p> : <>
       {entry.summary && <p className={styles.apiSummary}>{entry.summary}</p>}
       {entry.explanation && <p className={styles.exText}>{entry.explanation}</p>}
-      {entry.syntax && <section className={styles.block} aria-label="Syntax">
-        <div className={styles.blockHead}><h4><Braces size={15} aria-hidden="true" />Syntax</h4><CopyButton text={entry.syntax} label={`Copy ${entry.name} syntax`} /></div>
+      {entry.keyPoints?.length ? <Step n={++n} icon={Sparkles} title="Core features" wide><Features items={entry.keyPoints} /></Step> : null}
+      {entry.syntax && <Step n={++n} icon={Braces} title="Complete syntax" wide action={<CopyButton text={entry.syntax} label={`Copy ${entry.name} syntax`} />}>
         <div className={styles.syntaxCard}><Code code={entry.syntax} lang={lang} label={`${entry.name} syntax`} /></div>
-      </section>}
-      {(entry.parameters?.length || entry.returns) ? <div className={styles.specGrid} data-wide="">
-        {entry.parameters?.length ? <section className={styles.block} aria-label="Parameters">
-          <div className={styles.blockHead}><h4><Layers size={15} aria-hidden="true" />Parameters</h4></div>
-          <ParamList params={entry.parameters} />
-        </section> : <span />}
-        {entry.returns && <aside className={styles.side}><section className={styles.returns} aria-label="Return type"><h4><BadgeCheck size={15} aria-hidden="true" />Returns</h4><p>{entry.returns}</p></section></aside>}
-      </div> : null}
-      {entry.example && <section className={styles.block} aria-label="Example" data-wide="">
-        <div className={styles.blockHead}><h4><Rocket size={15} aria-hidden="true" />Example · {entry.example.title}</h4></div>
+      </Step>}
+      {(entry.parameters?.length || entry.returns) ? <Step n={++n} icon={Layers} title={entry.parameters?.length ? "Return type and parameters" : "Return type"} wide>
+        {entry.returns && <section className={styles.returns} aria-label="Return type"><h4><BadgeCheck size={15} aria-hidden="true" />Returns</h4><p>{entry.returns}</p></section>}
+        {entry.parameters?.length ? <ParamGroups params={entry.parameters.map(p => ({ ...p, required: !isOptional(p, entry.syntax) }))} /> : null}
+      </Step> : null}
+      {entry.example && <Step n={++n} icon={Rocket} title={`Code example · ${entry.example.title}`} wide>
         <Ide key={entry.name} project={tech} files={[{ path: `example.${lang === "py" ? "py" : lang === "bash" ? "sh" : lang}`, lang, code: entry.example.code }]} />
         {entry.example.explanation && <p className={styles.exText}>{entry.example.explanation}</p>}
-      </section>}
-      <div className={styles.exCards} data-wide="">
-        {entry.keyPoints?.length ? <section className={styles.notes}><h4><Lightbulb size={15} aria-hidden="true" />Key points</h4><ul>{entry.keyPoints.map(t => <li key={t}>{t}</li>)}</ul></section> : null}
-        {entry.gotchas?.length ? <section className={styles.throws}><h4><TriangleAlert size={15} aria-hidden="true" />Watch out</h4><ul>{entry.gotchas.map(t => <li key={t}>{t}</li>)}</ul></section> : null}
-        {entry.useCases?.length ? <section className={styles.notes}><h4><Target size={15} aria-hidden="true" />Use cases</h4><ul>{entry.useCases.map(u => <li key={u.title}><b>{u.title}</b>{u.scenario && <>: {u.scenario}</>}</li>)}</ul></section> : null}
-      </div>
-      {entry.related?.length ? <p className={styles.related} data-wide=""><span>Related</span>{entry.related.map(r => has(r) ? <button key={r} type="button" onClick={() => onRelated(r)}><code>{r}</code></button> : <code key={r}>{r}</code>)}</p> : null}
+      </Step>}
+      {(entry.gotchas?.length || entry.useCases?.length || entry.related?.length) ? <Step n={++n} icon={Lightbulb} title="Key API details" wide>
+        <KeyCards cards={[
+          { title: "Use cases", icon: Target, items: (entry.useCases ?? []).map(u => <><b>{u.title}</b>{u.scenario && <>: {u.scenario}</>}</>) },
+          { title: "Watch out", icon: TriangleAlert, items: entry.gotchas ?? [] },
+          { title: "At a glance", icon: BookOpen, items: [...(kind ? [<>Kind: <b>{kind.label}</b></>] : []), ...(entry.since ? [<>Available since {entry.since}</>] : []), ...(entry.status ? [<>Status: {entry.status}</>] : [])] },
+        ]} />
+        {entry.related?.length ? <p className={styles.related}><span>Related</span>{entry.related.map(r => has(r) ? <button key={r} type="button" onClick={() => onRelated(r)}><code>{r}</code></button> : <code key={r}>{r}</code>)}</p> : null}
+      </Step> : null}
     </>}
   </article>;
 }

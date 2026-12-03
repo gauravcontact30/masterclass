@@ -1,7 +1,7 @@
 import { JsonLd } from "@/components/json-ld";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
-import { siteName, siteUrl } from "@/lib/seo";
+import { siteName, siteUrl, BRAND_SUFFIX, TITLE_MAX } from "@/lib/seo";
 import { getPublishedTechBuzzArticle, listPublishedTechBuzzArticles, withUnsplashCovers } from "@/lib/server/tech-buzz-storage";
 import { TechBuzzArticleView } from "@/components/tech-buzz-article-view";
 import { isTechnologyStory, techIdOf, toCard, toPreview } from "@/lib/tech-buzz-public";
@@ -39,7 +39,8 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 
   return {
     // The root template appends "| MasterClass Buddy"; a "| Tech Buzz" here too pushed most titles past 70 characters.
-    title: article.title,
+    // A headline too long to share the line with the brand goes alone (search results show about 60 characters).
+    title: article.title.length + BRAND_SUFFIX.length <= TITLE_MAX ? article.title : { absolute: article.title },
     description: article.subtitle,
     keywords: [
       article.technology,
