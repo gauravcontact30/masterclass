@@ -1,6 +1,5 @@
 "use client";
 import { useIndiaAccess } from "./audience-provider";
-import { ExamLocaleProvider } from "./exam-locale";
 /*
  * Direction contract (Impeccable; user-pinned brief 2026-09-24: "remove the hero, a four-image autoplay slider with arrows directly under the navbar, a more creative and professional navbar, Claude Code design system").
  * THESIS: the photographs are the hero; each slide is a real learner moment carrying its own headline and actions.
@@ -35,6 +34,7 @@ import type { BlogTeaser } from "@/lib/coffee-and-code";
 import { ContentProvider } from "./content-editing";
 import type { ContentOverrides } from "@/lib/content-overrides";
 import type { WorkflowPreview } from "@/lib/landing-workflows-preview";
+import type { LabSection } from "@/lib/exam-lab";
 import { useLanguage } from "./language-provider";
 import styles from "./learn-landing.module.css";
 import { LandingWorkflows } from "./landing-workflows";
@@ -48,20 +48,18 @@ import { CategoryBand } from "./landing-categories";
 // The interview, AI pulse and feature sections stay in the main chunk: the others share their carousel controls and
 // accordions, and a shared module imported only by split chunks is copied into each of them.
 const LandingVocabulary = dynamic(() => import("./landing-vocabulary").then(m => m.LandingVocabulary));
-const StudentReviews = dynamic(() => import("./student-reviews").then(m => m.StudentReviews));
 const LandingCoffee = dynamic(() => import("./landing-coffee").then(m => m.LandingCoffee));
 const LandingApiDocs = dynamic(() => import("./landing-pro-sections").then(m => m.LandingApiDocs));
-const LandingBoardExams = dynamic(() => import("./landing-exams").then(m => m.LandingBoardExams));
-const LandingCompetitiveExams = dynamic(() => import("./landing-exams").then(m => m.LandingCompetitiveExams));
-const LandingBoardHighlights = dynamic(() => import("./landing-categories").then(m => m.LandingBoardHighlights));
-const LandingCompetitiveHighlights = dynamic(() => import("./landing-categories").then(m => m.LandingCompetitiveHighlights));
-const CompetitiveFaq = dynamic(() => import("./landing-categories").then(m => m.CompetitiveFaq));
 // The three showcases (user request 2026-11-24): each opens its own category since 2026-11-28; Tech for everyone, the two exam ones in India.
 // Streams (2026-11-26): video courses below the fold; nothing from YouTube loads until a visitor presses play.
 const LandingStreams = dynamic(() => import("./landing-streams").then(m => m.LandingStreams));
 const LandingTechShowcase = dynamic(() => import("./landing-showcase").then(m => m.LandingTechShowcase));
 const LandingBoardShowcase = dynamic(() => import("./landing-showcase-exams").then(m => m.LandingBoardShowcase));
 const LandingGovtShowcase = dynamic(() => import("./landing-showcase-exams").then(m => m.LandingGovtShowcase));
+const LandingLabs = dynamic(() => import("./landing-labs").then(m => m.LandingLabs));
+/** Competitive Exams' labs, the widest audiences first: the government-exam overview, then SSC, UPSC, police, TET,
+ *  medical and engineering entrance, Income Tax, and the higher-education labs. */
+const COMPETITIVE_LABS: LabSection["id"][] = ["govt", "ssc", "upsc", "police", "tet", "medical", "engineering", "income-tax", "higher", "management", "ca", "bcom", "mcom", "computer"];
 
 /**
  * Each section hydrates on its own instead of in one long task: nothing here suspends, so the fallback never shows, but
@@ -106,46 +104,46 @@ export function LandingPage({ features, answers, certifications, techBuzz, workf
   // Competitive Exams. A navigator lists the three; a band opens each, followed by that category's sections in their
   // existing order. The exam categories (navigator, bands, sections) render only for visitors in India; everyone else sees Tech.
   const beforePlans = useMemo(() => <>
-    {/* Order (user request 2026-11-30): every Tech section first, one after another, straight under the slider.
-        1. Tech: API Docs, Tech Buzz and the Interview studio showcase straight under the slider, then this week's
-           news, Coffee & Code and the route planner; then the Tech band (Category 01) directly above interview prep,
-           workflow blueprints and comparisons; then the daily
-           AI pulse, the library and certification paths.
-        2. MCB Streams (video courses, the Board Exam Lab and the Exam Labs) and Word power, the non-Tech extras.
-        3. Board and Competitive Exams (India only), each opening with its showcase, then sections, highlights and FAQ.
-        4. What the dashboard adds (AI Search, featured lessons, notes), then reviews, straight before membership.
-        Nothing is removed; sections only moved. The learning slots sit between the groups. */}
+    {/* Order (user requests 2026-12-03: arrange the page so visitors stay and engage longer; then API Docs, Tech Buzz
+        and the Tech Interview studio straight under the slider, in that order). Each category keeps its labs:
+        1. Under the slider: API Docs, Tech Buzz and the Interview studio showcase.
+        2. Hook: the route planner (pick a goal, get a route), then MCB Streams, where a free first step plays here.
+        3. Tech (band): interview prep (practice), this fortnight's news, the weekly AI pulse and Coffee & Code (fresh
+           reading that brings people back), workflow blueprints and comparisons (deep reference), the Technologies
+           lab, the library and certification paths.
+        4. English, for everyone: Word power and the IELTS lab.
+        5. Board Exams and Competitive Exams (India only): band, showcase, then the category's labs.
+        6. What the dashboard adds, membership and the questions.
+        The learning slots sit between the groups. */}
     {pro && <LandingApiDocs data={pro.api} />}
     <Part>{techBuzz}</Part>
     <Part><LandingTechShowcase /></Part>
-    <Part><LandingNews /></Part>
-    {coffee && <LandingCoffee posts={coffee} />}
-    <LearningSlot surface="landing" page="home" section="after-slider" className={styles.learningSlot} />
     <Part><LandingPathFinder day={today} fresh={fresh?.goals} /></Part>
+    <Part><LandingStreams /></Part>
+    <LearningSlot surface="landing" page="home" section="after-slider" className={styles.learningSlot} />
     <CategoryBand id="tech" india={india} />
     <Part><LandingInterview preview day={today} fresh={fresh?.interview} /></Part>
+    <Part><LandingNews /></Part>
+    {daily && <Part><LandingAiPulse cards={daily.pulse} total={daily.totals?.pulse} day={daily.day} locked={daily.locked?.pulse} preview /></Part>}
+    {coffee && <LandingCoffee posts={coffee} />}
     <Part><LandingWorkflows {...(workflows ?? {})} preview /></Part>
     <Part><LandingComparisons preview official={techDocs} day={today} fresh={fresh?.difference} /></Part>
-    {daily && <Part><LandingAiPulse cards={daily.pulse} total={daily.totals?.pulse} day={daily.day} locked={daily.locked?.pulse} preview /></Part>}
+    <Part><LandingLabs ids={["tech"]} label="Technologies Learning Lab" /></Part>
     {library && <Part><SubjectRibbon entries={library.entries} /></Part>}
     <Part>{certifications}</Part>
     <LearningSlot surface="landing" page="home" section="middle" className={styles.learningSlot} />
-    <Part><LandingStreams /></Part>
     {daily && <LandingVocabulary words={daily.words} total={daily.totals?.words} day={daily.day} locked={daily.locked?.word} preview />}
+    <Part><LandingLabs ids={["ielts"]} label="IELTS Lab" /></Part>
     {/* Board and Competitive Exams are for visitors in India only (server geo decision via /api/geo). */}
     {india && <>
     <CategoryBand id="board" india={india} />
     <Part><LandingBoardShowcase /></Part>
-    <Part><ExamLocaleProvider><LandingBoardExams /></ExamLocaleProvider></Part>
-    <Part><LandingBoardHighlights /></Part>
+    <Part><LandingLabs board label="Board Exam Lab" /></Part>
     <CategoryBand id="competitive" india={india} />
     <Part><LandingGovtShowcase /></Part>
-    <Part><ExamLocaleProvider><LandingCompetitiveExams /></ExamLocaleProvider></Part>
-    <Part><LandingCompetitiveHighlights /></Part>
-    <Part><CompetitiveFaq /></Part>
+    <Part><LandingLabs ids={COMPETITIVE_LABS} label="Competitive Exam Labs" /></Part>
     </>}
     <Part>{features}</Part>
-    <StudentReviews />
     <LearningSlot surface="landing" page="home" section="before-plans" className={styles.learningSlot} />
   </>, [india, today, fresh, library, daily, workflows, certifications, techBuzz, coffee, features, techDocs, pro]);
   return <ContentProvider overrides={overrides}><div className={`${styles.page} ${home.home} ${font.variable} ${font.className}`}><a className={styles.skip} href="#main-content">{t("skipToContent") || "Skip to content"}</a>

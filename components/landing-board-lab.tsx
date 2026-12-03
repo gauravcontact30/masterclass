@@ -366,7 +366,7 @@ export function Videos({ steps, initial, topics, tr, onSyllabus, onPapers }: { s
   const locked = steps.filter(s => !canWatch(s, access)).length;
   return <div className={styles.videos}>
     <div className={styles.videoMain}>
-      <StreamPlayer step={step} playing={playing} onPlay={() => setPlaying(true)} label={tr("Play", "चलाएँ")} stepWord={stepWord} />
+      <StreamPlayer step={step} playing={playing} onPlay={() => setPlaying(true)} label={tr("Play", "चलाएँ")} stepWord={stepWord} tr={tr} />
       <div className={styles.nowPlaying}>
         <p className={styles.meta}><span>{step.chapter.title}</span><span><Clock size={12} aria-hidden="true" />{clockTime(step.seconds)}</span><QualityBadge value={quality(step.id)} />
           {isFree(step) ? <span className={styles.free}><Gift size={12} aria-hidden="true" />{tr("Free", "मुफ़्त")}</span> : !canWatch(step, access) && <span className={styles.members}><Lock size={12} aria-hidden="true" />{tr("Members", "सदस्य")}</span>}</p>
@@ -387,7 +387,7 @@ export function Videos({ steps, initial, topics, tr, onSyllabus, onPapers }: { s
         </>} />
       {matching.length ? <>
         <Showing from={safePage * VIDEO_PAGE + 1} to={safePage * VIDEO_PAGE + shownSteps.length} total={matching.length} query={search.applied} noun={["videos", "वीडियो"]} tr={tr} />
-        <StepList steps={shownSteps} active={step.id} done={progress.done} onPick={s => { setStepId(s.id); setPlaying(true); }} label={tr("Video lessons", "वीडियो पाठ")} stepWord={stepWord} />
+        <StepList steps={shownSteps} active={step.id} done={progress.done} onPick={s => { setStepId(s.id); setPlaying(true); }} label={tr("Video lessons", "वीडियो पाठ")} stepWord={stepWord} tr={tr} />
         {pages > 1 && <Pager page={safePage} pages={pages} onPage={setPage} label={tr("Video pages", "वीडियो पृष्ठ")} />}
       </> : <NoMatch onClear={reset} tr={tr} />}
     </aside>

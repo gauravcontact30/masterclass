@@ -6,7 +6,8 @@ import { SECTION_ICONS } from "./exam-lab-icons";
 import styles from "./landing-exam-lab.module.css";
 
 /**
- * A row of links to every Exam Lab further down MCB Streams (lib/exam-lab.ts), so the labs are one click from the
+ * A row of links to every learning lab further down the page (lib/exam-lab.ts; each sits in its own category since
+ * 2026-12-03, components/landing-labs.tsx), so the labs are one click from the
  * top of the section. Exam labs are listed only where exam content is offered.
  */
 export function ExamLabsNav({ tr, india }: { tr: (en: string, hi: string) => string; india: boolean }) {

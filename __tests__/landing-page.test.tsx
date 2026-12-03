@@ -46,14 +46,12 @@ test("in-page links point at sections that exist", async () => {
   }
 });
 
-test("sample reviews step forwards and backwards", async () => {
+test("the student stories and the exam sections removed on 2026-12-03 stay off the landing page", async () => {
   render(<LandingPage/>); await ready();
-  const reviews=within(screen.getByRole("region",{name:"Sample student reviews"}));
-  expect(reviews.getByRole("group",{name:"Sample review 1 of 5"})).toHaveTextContent("Aditi S.");
-  fireEvent.click(reviews.getByRole("button",{name:"Next review"}));
-  expect(reviews.getByRole("group",{name:"Sample review 2 of 5"})).toHaveTextContent("Rohan M.");
-  fireEvent.click(reviews.getByRole("button",{name:"Previous review"}));
-  expect(reviews.getByRole("group",{name:"Sample review 1 of 5"})).toBeVisible();
+  expect(screen.queryByRole("region",{name:"Sample student reviews"})).toBeNull();
+  expect(screen.queryByText("questions aspirants ask")).toBeNull();
+  expect(screen.queryByText("Indian Government Jobs")).toBeNull();
+  expect(screen.queryByText("Class 10 · Class 12")).toBeNull();
 });
 
 test("live pricing switches billing cycles and leads to membership setup", async () => {

@@ -216,7 +216,7 @@ function ApiDetail({ api, tech }: { api: StudioApi; tech: string }) {
       </dl>
     </header>
 
-    {api.features?.length ? <Step n={++n} icon={Sparkles} title="Core features" wide><Features items={api.features} /></Step> : null}
+    {api.features?.length ? <Step n={++n} icon={Sparkles} title="Core features"><Features items={api.features} /></Step> : null}
 
     <Step n={++n} icon={Braces} title="Complete syntax" wide action={<CopyButton text={api.syntax} label={`Copy ${api.name} syntax`} />}>
       <div className={styles.syntaxCard}><Code code={api.syntax} lang={api.syntaxLang} label={`${api.name} signature`} /></div>
@@ -313,7 +313,7 @@ function ExplorerDetail({ entry, tech, kindOf, onRelated, has, reason }: { entry
     {entry.origin === "name" ? <p className={styles.exEmpty}>The full {entry.name} page is being written from the official documentation. Its kind and status are in the catalog today; members can prepare the complete page in API Docs.</p> : <>
       {entry.summary && <p className={styles.apiSummary}>{entry.summary}</p>}
       {entry.explanation && <p className={styles.exText}>{entry.explanation}</p>}
-      {entry.keyPoints?.length ? <Step n={++n} icon={Sparkles} title="Core features" wide><Features items={entry.keyPoints} /></Step> : null}
+      {entry.keyPoints?.length ? <Step n={++n} icon={Sparkles} title="Core features"><Features items={entry.keyPoints} /></Step> : null}
       {entry.syntax && <Step n={++n} icon={Braces} title="Complete syntax" wide action={<CopyButton text={entry.syntax} label={`Copy ${entry.name} syntax`} />}>
         <div className={styles.syntaxCard}><Code code={entry.syntax} lang={lang} label={`${entry.name} syntax`} /></div>
       </Step>}

@@ -49,8 +49,9 @@ export type LabSection = {
   accent: string; soft: string;
   entries: LabEntry[];
   /**
-   * Hindi first (user request 2026-12-01): the lab opens in Hindi medium whatever the site language, with a medium
-   * switch (हिन्दी / English) of its own, and asks the server for Hindi questions and papers.
+   * Hindi medium on offer (user requests 2026-12-01 and 2026-12-03): the lab has a medium switch (English / हिन्दी) of
+   * its own. It opens in English (Hindi when the site is in Hindi); picking Hindi turns the whole lab, and the
+   * questions and papers the server sends, into Hindi.
    */
   hindiFirst?: boolean;
 };

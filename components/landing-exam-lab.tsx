@@ -6,6 +6,7 @@ import { Pager } from "./pager";
 import { CATEGORY_ICONS, entryIcon, SECTION_ICONS } from "./exam-lab-icons";
 import { courseSyllabus, entrySteps, hasHindiMedium, LAB_CATEGORIES, labSectionsFor, type ExamLabInfo, type ExamLabSummary, type LabEntry, type LabSection } from "@/lib/exam-lab";
 import { matchesTerms } from "@/lib/board-lab";
+import { hindiSteps, hindiSyllabus } from "@/lib/exam-lab-hindi";
 import styles from "./landing-board-lab.module.css";
 import own from "./landing-exam-lab.module.css";
 
@@ -35,24 +36,35 @@ const GROUPS = (hasSyllabus: boolean): TabGroup[] => [
 ];
 /** Tabs anyone may open; every other tab is for members (the server checks). */
 const OPEN_TABS = new Set<Tab>(["videos", "syllabus", "papers", "exam"]);
-/** Every Exam Lab this visitor may see, one section after another. */
-export function LandingExamLabs({ tr, india }: { tr: Tr; india: boolean }) {
-  return <div className={own.labs}>{labSectionsFor(india).map(section => <LandingExamLab key={section.id} section={section} tr={tr} />)}</div>;
+/** The Exam Labs this visitor may see, one section after another: those named in `ids`, in that order, or all. */
+export function LandingExamLabs({ tr, india, ids }: { tr: Tr; india: boolean; ids?: readonly string[] }) {
+  const sections = labSectionsFor(india);
+  const shown = ids ? ids.flatMap(id => sections.filter(section => section.id === id)) : sections;
+  if (!shown.length) return null;
+  return <div className={own.labs}>{shown.map(section => <LandingExamLab key={section.id} section={section} tr={tr} />)}</div>;
 }
 
 /**
- * The language a lab reads in. A Hindi-first lab (TET, user request 2026-12-01) opens in Hindi medium whatever the
- * site language, and remembers the visitor's own choice in this browser; every other lab follows the site language.
+ * The language a lab reads in. A lab with its own medium switch (TET) opens in English (user request 2026-12-03),
+ * or in Hindi when the site is in Hindi, and switches wholly to Hindi when the visitor picks Hindi; the visitor's
+ * own choice is remembered in this browser until they change the site language. Every other lab follows the site.
  */
 const MEDIUM_KEY = "mc-lab-medium-";
 function useMedium(section: LabSection, siteHindi: boolean) {
   const [chosen, setChosen] = useState<"hi" | "en" | null>(null);
+  const [site, setSite] = useState(siteHindi);
   useEffect(() => {
     if (!section.hindiFirst) return;
-    // Read after hydration, so the server and first render agree (Hindi); a saved choice then applies.
+    // Read after hydration, so the server and first render agree (English); a saved choice then applies.
     try { const saved = localStorage.getItem(MEDIUM_KEY + section.id); if (saved === "hi" || saved === "en") setChosen(saved); } catch {} // eslint-disable-line react-hooks/set-state-in-effect -- a saved choice is only readable after hydration.
   }, [section]);
-  const medium: "hi" | "en" = section.hindiFirst ? chosen ?? "hi" : siteHindi ? "hi" : "en";
+  // Changing the site language (A / अ) moves the lab with it, replacing the lab's own choice.
+  if (site !== siteHindi) {
+    setSite(siteHindi);
+    setChosen(null);
+    try { localStorage.removeItem(MEDIUM_KEY + section.id); } catch {}
+  }
+  const medium: "hi" | "en" = section.hindiFirst ? chosen ?? (siteHindi ? "hi" : "en") : siteHindi ? "hi" : "en";
   const choose = (next: "hi" | "en") => { setChosen(next); try { localStorage.setItem(MEDIUM_KEY + section.id, next); } catch {} };
   return [medium, choose] as const;
 }
@@ -65,11 +77,12 @@ export function LandingExamLab({ section, tr: siteTr }: { section: LabSection; t
   const [key, setKey] = useState(section.entries[0].key);
   const entry = section.entries.find(e => e.key === key) ?? section.entries[0];
   const entryName = medium === "hi" && entry.hindi ? entry.hindi[0] : entry.name;
-  const steps = useMemo(() => entrySteps(entry), [entry]);
+  // In Hindi the course's lessons, chapters and study points read in Hindi too (lib/exam-lab-hindi.ts).
+  const steps = useMemo(() => medium === "hi" ? hindiSteps(entrySteps(entry)) : entrySteps(entry), [entry, medium]);
   // CA papers and B.Com / M.Com subjects bring their own chapter-wise syllabus from the server (in the summary);
   // other exams show the syllabus of their MCB Streams course, when they have one.
   const courseEntry = entry.source.kind === "course";
-  const videoSyllabus = useMemo(() => courseSyllabus(entry.video), [entry]);
+  const videoSyllabus = useMemo(() => medium === "hi" ? hindiSyllabus(courseSyllabus(entry.video)) : courseSyllabus(entry.video), [entry, medium]);
   const hasSyllabus = courseEntry || videoSyllabus.length > 0;
   const [chosen, setChosen] = useState<Tab | null>(null);
   // Opens on the chapter-wise syllabus for CA, B.Com and M.Com, on the videos where the exam has a course, and
@@ -118,7 +131,7 @@ export function LandingExamLab({ section, tr: siteTr }: { section: LabSection; t
       {section.hindiFirst && <div className={own.medium}>
         <div className={styles.segment} role="group" aria-label="माध्यम / Medium">
           <Languages size={15} aria-hidden="true" className={styles.segmentIcon} />
-          {(["hi", "en"] as const).map(l => <button key={l} type="button" lang={l} aria-pressed={l === medium} onClick={() => setMedium(l)}>{l === "hi" ? "हिन्दी माध्यम" : "English medium"}</button>)}
+          {(["en", "hi"] as const).map(l => <button key={l} type="button" lang={l} aria-pressed={l === medium} onClick={() => setMedium(l)}>{l === "hi" ? "हिन्दी माध्यम" : "English medium"}</button>)}
         </div>
         <p>{medium === "hi" ? "प्रश्न, विकल्प, उत्तर, व्याख्या, सैंपल पेपर, क्विज़ और त्वरित प्रश्नोत्तर हिन्दी में। अंग्रेज़ी में पढ़ने के लिए English medium चुनें।"
           : "Questions, options, answers, explanations, papers, quizzes and quick Q&A in English. Choose हिन्दी माध्यम to read them in Hindi."}</p>

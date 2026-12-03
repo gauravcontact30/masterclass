@@ -1,0 +1,105 @@
+"use client";
+import { useMemo, useState } from "react";
+import { Clock, Crown, EyeOff, Hourglass, MapPin, Monitor, Radio, Search, ShieldCheck, Sparkles, Timer, UserRound, Users, type LucideIcon } from "lucide-react";
+import type { StreamVisitor } from "@/lib/live-visits";
+import { staySections, type StayRow, type StaySection } from "@/lib/stay-sections";
+import { stayText } from "@/lib/time-on-site";
+import { GROUP_LABEL } from "@/lib/visitor-report";
+import { countryName } from "./super-admin-audience";
+import { CountryFlag } from "./country-flag";
+import { PillPager } from "./pill-pager";
+import styles from "./super-admin-stay-sections.module.css";
+
+/*
+ * Overview → Live command centre: today's visitors by how long they stayed (user request 2026-12-03), one light-toned
+ * section per band, no overlap: 1–5 minutes, 5–15 minutes, 15 minutes or more and < 1 minute. The figures and lists come from the
+ * visitor stream the rest of the Overview reads from Supabase (site_visits and site_presence, refreshed every 5 s and
+ * on each Realtime signal) through lib/stay-sections.ts, so they agree with the visitor cards to the second.
+ */
+const PER_PAGE = 10;
+const ICONS: Record<StaySection["id"], LucideIcon> = { "1m": Timer, "5m": Clock, "15m": Hourglass, under1m: Radio };
+const n = (value: number) => new Intl.NumberFormat("en-IN").format(value);
+const clock = (ms: number) => new Intl.DateTimeFormat("en-IN", { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: true, timeZone: "Asia/Kolkata" }).format(new Date(ms));
+const place = (row: StayRow) => [row.city, row.region, row.country ? countryName(row.country) : null].filter(Boolean).join(", ") || "Unknown";
+
+/**
+ * `everyone`: every real visitor of the stream (not only the engaged ones), so "< 1 minute" is complete.
+ * `ready`: the stream has loaded the whole day; until then nothing is shown, so the first figure on screen is right.
+ */
+export function StaySections({ everyone, from, ownHosts, ready }: Readonly<{ everyone: StreamVisitor[]; from: number; ownHosts: readonly string[]; ready: boolean }>) {
+  const summary = useMemo(() => ready ? staySections(everyone, from, ownHosts) : null, [ready, everyone, from, ownHosts]);
+  if (!summary) return <p className={styles.wait} role="status">Loading today&apos;s visits from Supabase…</p>;
+  return <div className={styles.wrap}>
+    <nav className={styles.summary} aria-label="Visitors by time on the site today">
+      {summary.sections.map(section => { const Icon = ICONS[section.id];
+        return <a key={section.id} href={`#stay-${section.id}`} data-tone={section.tone}>
+          <span className={styles.sumIcon} aria-hidden="true"><Icon size={16} /></span>
+          <span className={styles.sumText}><small>{section.short}</small><b>{n(section.rows.length)}</b><em>{section.share == null ? "—" : `${section.share}% of ${n(summary.visitors)}`}</em></span>
+        </a>; })}
+    </nav>
+    {summary.sections.map(section => <Section key={section.id} section={section} total={summary.visitors} />)}
+    <p className={styles.note}><ShieldCheck size={14} aria-hidden="true" /><span><b>How the time is measured.</b> Time on site is the time the site&apos;s pages were visible on screen today (from 00:00 IST), across all of a visitor&apos;s visits: each page&apos;s leave beacon, plus the running clock of a page still open from its heartbeat. A hidden tab or a second window is not counted twice. Visit length runs from arrival to the last activity and includes hidden-tab time. The bands do not overlap: each visitor is in exactly one (1&ndash;5 min means at least 1 and under 5 minutes; 5&ndash;15 min means at least 5 and under 15), so the four counts add up to today&apos;s visitors. Crawlers, automated browsers and loads under a second are not counted. Everything comes from site_visits and site_presence in Supabase and updates as visits arrive.</span></p>
+  </div>;
+}
+
+function Section({ section, total }: Readonly<{ section: StaySection; total: number }>) {
+  const [query, setQuery] = useState("");
+  const [page, setPage] = useState(0);
+  const Icon = ICONS[section.id];
+  const terms = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const shown = terms.length ? section.rows.filter(row => {
+    const text = [row.who, row.email, row.city, row.region, row.country && countryName(row.country), row.country, row.device, row.browser, row.os, row.source, row.topPage, row.entry, row.exit, row.currentPage].filter(Boolean).join(" ").toLowerCase();
+    return terms.every(term => text.includes(term));
+  }) : section.rows;
+  const pages = Math.max(1, Math.ceil(shown.length / PER_PAGE)), at = Math.min(page, pages - 1);
+  const rows = shown.slice(at * PER_PAGE, (at + 1) * PER_PAGE);
+  const listId = `stay-${section.id}-list`;
+  const stats: [string, string, LucideIcon][] = [
+    ["Share of today's visitors", section.share == null ? "—" : `${section.share}%`, Users],
+    ["Avg. time on site", stayText(section.avgOnScreenMs), Timer],
+    ["Avg. visit length", stayText(section.avgStayMs), Clock],
+    ["Total time on site", stayText(section.totalOnScreenMs), Hourglass],
+    ["On the site now", n(section.live), Radio],
+    ["Signed in", n(section.signedIn), UserRound],
+    ["New today", n(section.newVisitors), Sparkles],
+    ["Pages viewed", n(section.views), Monitor],
+  ];
+  return <section id={`stay-${section.id}`} className={styles.section} data-tone={section.tone} aria-labelledby={`stay-${section.id}-title`}>
+    <header className={styles.head}>
+      <span className={styles.icon} aria-hidden="true"><Icon size={20} /></span>
+      <div>
+        <p className={styles.kicker}>{section.short} · today</p>
+        <h3 id={`stay-${section.id}-title`}>{section.label}</h3>
+      </div>
+      <p className={styles.count}><b>{n(section.rows.length)}</b><span>of {n(total)} visitors</span></p>
+    </header>
+    <dl className={styles.stats}>{stats.map(([label, value, StatIcon]) => <div key={label}><dt><StatIcon size={12} aria-hidden="true" />{label}</dt><dd>{value}</dd></div>)}</dl>
+    {section.rows.length ? <>
+      <label className={styles.search}><Search size={14} aria-hidden="true" /><input type="search" value={query} onChange={e => { setQuery(e.target.value); setPage(0); }} placeholder="Search visitor, page, place, device or source" aria-label={`Search ${section.label.toLowerCase()}`} /></label>
+      {rows.length ? <div className={styles.tableWrap}><table className={styles.table} id={listId}>
+        <thead><tr><th scope="col">Visitor</th><th scope="col">Time on site</th><th scope="col">Visit length</th><th scope="col">Visits · pages</th><th scope="col">First came · last seen (IST)</th><th scope="col">Pages</th><th scope="col">Came from</th><th scope="col">Location</th><th scope="col">Device</th></tr></thead>
+        <tbody>{rows.map(row => <tr key={row.key} data-live={row.live || undefined}>
+          <td data-label="Visitor"><b className={styles.who}>{row.who}</b><span className={styles.badges}>
+            {row.live && <span data-kind="live"><Radio size={11} aria-hidden="true" />On the site now</span>}
+            {row.signedIn ? <span data-kind="signed"><Crown size={11} aria-hidden="true" />Signed in</span> : <span data-kind="guest">Guest</span>}
+            <span data-kind={row.group}>{GROUP_LABEL[row.group]}</span>
+            {row.privateWindow && <span data-kind="private"><EyeOff size={11} aria-hidden="true" />Private window</span>}
+          </span></td>
+          <td data-label="Time on site"><b className={styles.time}>{stayText(row.onScreenMs)}</b></td>
+          <td data-label="Visit length">{stayText(row.stayMs)}</td>
+          <td data-label="Visits · pages">{n(row.visits)} · {n(row.views)}</td>
+          <td data-label="First came · last seen">{clock(row.firstAt)}<small>{row.live ? "still here" : clock(row.lastAt)}</small></td>
+          <td data-label="Pages" className={styles.pages}>
+            <span><i>Entry</i><code>{row.entry}</code></span>
+            {row.topPage && <span><i>Most read</i><code>{row.topPage}</code>{row.topPageMs > 0 && <small>{stayText(row.topPageMs)}</small>}</span>}
+            <span><i>{row.live ? "Now on" : "Left from"}</i><code>{row.live ? row.currentPage : row.exit ?? "—"}</code></span>
+          </td>
+          <td data-label="Came from">{row.source}</td>
+          <td data-label="Location"><span className={styles.place}>{row.country ? <CountryFlag code={row.country} size={16} title={countryName(row.country)} /> : <MapPin size={13} aria-hidden="true" />}{place(row)}</span></td>
+          <td data-label="Device">{row.device}<small>{[row.browser, row.os].filter(Boolean).join(" · ") || "—"}</small></td>
+        </tr>)}</tbody>
+      </table></div> : <p className={styles.empty}>No visitor in this section matches &ldquo;{query}&rdquo;.</p>}
+      {pages > 1 && <PillPager className={styles.pager} page={at} pages={pages} total={shown.length} perPage={PER_PAGE} onPage={setPage} label={section.label} noun="visitors" controls={listId} />}
+    </> : <p className={styles.empty}>No visitor {section.id === "under1m" ? "has left within a minute" : section.id === "15m" ? "has stayed 15 minutes or more" : `has stayed ${section.short}`} today yet.</p>}
+  </section>;
+}

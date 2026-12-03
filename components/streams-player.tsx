@@ -7,6 +7,7 @@ import { McbCover } from "./streams-cover";
 import { canWatch, forgetStreamAccess, useStreamAccess } from "./streams-access";
 import { clockTime, findStep, isFree, type StreamStep, type StreamTech } from "@/lib/streams";
 import { signInFor } from "@/lib/safe-redirect";
+import { inHindi } from "@/lib/exam-lab-hindi";
 import styles from "./streams.module.css";
 
 /*
@@ -50,7 +51,10 @@ function usePlayback(stepId: string, playing: boolean, attempt: number): Playbac
   return playing ? (result?.key === key ? result.value : { state: "loading" }) : null;
 }
 
-export function StreamPlayer({ step, playing, onPlay, label = "Play", stepWord }: { step: StreamStep; playing: boolean; onPlay: () => void; label?: string; stepWord?: string }) {
+/** English unless a caller passes its language (the landing page's TET lab in Hindi). */
+const english = (en: string) => en;
+
+export function StreamPlayer({ step, playing, onPlay, label = "Play", stepWord, tr = english }: { step: StreamStep; playing: boolean; onPlay: () => void; label?: string; stepWord?: string; tr?: (en: string, hi: string) => string }) {
   const [attempt, setAttempt] = useState(0);
   const playback = usePlayback(step.id, playing, attempt);
   const access = useStreamAccess(); const open = canWatch(step, access);
@@ -61,23 +65,23 @@ export function StreamPlayer({ step, playing, onPlay, label = "Play", stepWord }
           referrerPolicy="strict-origin-when-cross-origin" allowFullScreen />
       : <>
         <button type="button" className={styles.facade} onClick={onPlay} onPointerEnter={warmConnections} onFocus={warmConnections} disabled={playback?.state === "loading"}
-          aria-label={`${label}: ${step.title} (${clockTime(step.seconds)})${open ? "" : " — members only"}`}>
-          <McbPoster step={step} size="stage" stepWord={stepWord} />
+          aria-label={`${label}: ${step.title} (${clockTime(step.seconds)})${open ? "" : tr(" — members only", " — केवल सदस्यों के लिए")}`}>
+          <McbPoster step={step} size="stage" stepWord={stepWord} tr={tr} />
           <span className={styles.playMark} aria-hidden="true">{playback?.state === "loading" ? <Loader2 size={56} className={styles.spin} /> : open ? <CirclePlay size={72} strokeWidth={1.3} /> : <Lock size={52} strokeWidth={1.6} />}</span>
-          {!open && !playback && <span className={styles.memberBadge}><Crown size={13} aria-hidden="true" />Members</span>}
+          {!open && !playback && <span className={styles.memberBadge}><Crown size={13} aria-hidden="true" />{tr("Members", "सदस्य")}</span>}
         </button>
         {playback?.state === "denied" && <div className={styles.gate} role="alert">
           <span className={styles.gateIcon}>{playback.reason === "signin_required" ? <LogIn size={22} aria-hidden="true" /> : <Crown size={22} aria-hidden="true" />}</span>
-          <b>{playback.reason === "signin_required" ? "Sign in to keep watching" : playback.reason === "subscription_required" ? "Members watch every step" : "This course is not available here"}</b>
-          <p>{playback.reason === "region_unavailable" ? "Exam courses are offered in India." : `The first step of every course is free. ${playback.reason === "signin_required" ? "Sign in, then become a member to watch" : "Become a member to watch"} step ${step.step} and every other step, with notes and progress.`}</p>
+          <b>{playback.reason === "signin_required" ? tr("Sign in to keep watching", "देखते रहने के लिए साइन इन करें") : playback.reason === "subscription_required" ? tr("Members watch every step", "सदस्य हर चरण देखते हैं") : tr("This course is not available here", "यह कोर्स यहाँ उपलब्ध नहीं है")}</b>
+          <p>{playback.reason === "region_unavailable" ? tr("Exam courses are offered in India.", "परीक्षा कोर्स भारत में उपलब्ध हैं।") : tr(`The first step of every course is free. ${playback.reason === "signin_required" ? "Sign in, then become a member to watch" : "Become a member to watch"} step ${step.step} and every other step, with notes and progress.`, `हर कोर्स का पहला चरण मुफ़्त है। चरण ${step.step} और बाकी सभी चरण नोट्स व प्रगति के साथ देखने के लिए ${playback.reason === "signin_required" ? "साइन इन करें, फिर सदस्य बनें" : "सदस्य बनें"}।`)}</p>
           {playback.reason !== "region_unavailable" && <span className={styles.gateActions}>
-            {playback.reason === "signin_required" && <Link href={signInFor(here)} prefetch={false} className={styles.gatePrimary}><LogIn size={15} aria-hidden="true" />Sign in</Link>}
-            <Link href="/subscribe" prefetch={false} className={playback.reason === "signin_required" ? styles.gateSecondary : styles.gatePrimary}><Crown size={15} aria-hidden="true" />See membership plans</Link>
+            {playback.reason === "signin_required" && <Link href={signInFor(here)} prefetch={false} className={styles.gatePrimary}><LogIn size={15} aria-hidden="true" />{tr("Sign in", "साइन इन")}</Link>}
+            <Link href="/subscribe" prefetch={false} className={playback.reason === "signin_required" ? styles.gateSecondary : styles.gatePrimary}><Crown size={15} aria-hidden="true" />{tr("See membership plans", "सदस्यता योजनाएँ देखें")}</Link>
           </span>}
         </div>}
         {playback?.state === "error" && <div className={styles.gate} role="alert">
-          <b>The video could not start</b><p>Check your connection and try again.</p>
-          <span className={styles.gateActions}><button type="button" className={styles.gatePrimary} onClick={() => setAttempt(a => a + 1)}><RotateCcw size={15} aria-hidden="true" />Try again</button></span>
+          <b>{tr("The video could not start", "वीडियो शुरू नहीं हो सका")}</b><p>{tr("Check your connection and try again.", "अपना कनेक्शन जाँचें और फिर से कोशिश करें।")}</p>
+          <span className={styles.gateActions}><button type="button" className={styles.gatePrimary} onClick={() => setAttempt(a => a + 1)}><RotateCcw size={15} aria-hidden="true" />{tr("Try again", "फिर कोशिश करें")}</button></span>
         </div>}
       </>}
   </div>;
@@ -85,8 +89,8 @@ export function StreamPlayer({ step, playing, onPlay, label = "Play", stepWord }
 
 /** A playlist's steps in order; with `chapters`, each chapter's title heads its steps. Members-only steps show a padlock
  *  for viewers without a membership (`locked` overrides that). */
-export function StepList({ steps, active, done, onPick, locked, chapters = false, label, stepWord }: {
-  steps: StreamStep[]; active?: string; done: Record<string, true>; onPick: (step: StreamStep) => void; locked?: (step: StreamStep) => boolean; chapters?: boolean; label: string; stepWord?: string;
+export function StepList({ steps, active, done, onPick, locked, chapters = false, label, stepWord, tr = english }: {
+  steps: StreamStep[]; active?: string; done: Record<string, true>; onPick: (step: StreamStep) => void; locked?: (step: StreamStep) => boolean; chapters?: boolean; label: string; stepWord?: string; tr?: (en: string, hi: string) => string;
 }) {
   const access = useStreamAccess();
   return <ol className={styles.playlist} aria-label={label}>
@@ -97,8 +101,8 @@ export function StepList({ steps, active, done, onPick, locked, chapters = false
           <button type="button" aria-current={current || undefined} onClick={() => onPick(step)} data-locked={isLocked || undefined}>
             <span className={styles.thumb}><McbCover tech={step.tech} step={step} size="sm" locked={isLocked} stepWord={stepWord} /></span>
             <span className={styles.lessonText}>
-              <span className={styles.lessonNo}>{done[step.id] ? <CheckCircle2 size={14} aria-label="Watched" /> : isLocked ? <Lock size={12} aria-label="Members only" /> : step.step}</span>
-              <span><b>{step.title}</b><small>{clockTime(step.seconds)} · {isLocked ? "Members" : isFree(step) ? "Free" : step.level}</small></span>
+              <span className={styles.lessonNo}>{done[step.id] ? <CheckCircle2 size={14} aria-label={tr("Watched", "देखा गया")} /> : isLocked ? <Lock size={12} aria-label={tr("Members only", "केवल सदस्य")} /> : step.step}</span>
+              <span><b>{step.title}</b><small>{clockTime(step.seconds)} · {isLocked ? tr("Members", "सदस्य") : isFree(step) ? tr("Free", "मुफ़्त") : tr(step.level, inHindi(step.level))}</small></span>
             </span>
           </button>
         </li>

@@ -174,3 +174,7 @@
 .gatePrimary { background: #fff; color: #141413 !important; }
 .gateSecondary { border: 1px solid rgba(255, 255, 255, .5); background: transparent; color: #fff !important; }
 @media (prefers-reduced-motion: reduce) { .spin { animation: none; } }
+
+/* A category's learning labs, placed outside MCB Streams (components/landing-labs.tsx, 2026-12-03). */
+.labsBlock { padding-block: clamp(28px, 4vw, 52px); }
+.labsBlock:empty { display: none; }
