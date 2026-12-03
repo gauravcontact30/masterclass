@@ -5,7 +5,7 @@ import Link from "@/components/site-link";
 import { Boxes, CheckCheck, Filter, Hash, Layers as LayersIcon, Lightbulb as LightbulbIcon, ListOrdered, Network, Pin, Plug, Puzzle, Server, Shapes, Sigma, SlidersHorizontal as Sliders, SquareTerminal as Terminal, TriangleAlert as Alert, Type, Variable, Wrench } from "lucide-react";
 import { STUDIO_APIS, loadStudio, type StudioResponse } from "@/lib/api-studio";
 import { highlight } from "@/lib/api-studio/highlight";
-import type { ExampleLevel, StudioApi, StudioFile, StudioLang, StudioTech } from "@/lib/api-studio/types";
+import type { ExampleLevel, StudioApi, StudioExample, StudioFile, StudioLang, StudioTech } from "@/lib/api-studio/types";
 import { entryFile, fileOutput } from "@/lib/api-studio/file-output";
 import { studioLang, type ExplorerEntry, type ExplorerPayload } from "@/lib/api-studio/explorer";
 import styles from "./api-studio.module.css";
@@ -176,6 +176,26 @@ function Step({ n, icon: Icon, title, action, children, wide }: { n: number; ico
   </section>;
 }
 
+/**
+ * The "Code examples" step: Simple, Hard and Complex in the same editor, one level at a time (user request 2026-12-03:
+ * the same for every API as for the Next.js 16 deep dives). A level not written yet is shown, disabled, so the page
+ * says what is coming rather than hiding it.
+ */
+function ExampleSteps({ n, name, project, examples }: { n: number; name: string; project: string; examples: Partial<Record<ExampleLevel, StudioExample>> }) {
+  const [level, setLevel] = useState<ExampleLevel>(() => LEVELS.find(({ id }) => examples[id])?.id ?? "simple");
+  const example = examples[level];
+  const missing = LEVELS.filter(({ id }) => !examples[id]);
+  if (!example) return null;
+  return <Step n={n} icon={Rocket} title="Code examples" wide action={<div className={styles.levels} role="group" aria-label="Example level">
+    {LEVELS.map(({ id, label, icon: Icon, hint }) => <button key={id} type="button" aria-pressed={level === id} data-level={id} disabled={!examples[id]} title={examples[id] ? hint : `${label}: being written`} onClick={() => setLevel(id)}>
+      <Icon size={14} aria-hidden="true" />{label}</button>)}
+  </div>}>
+    <p className={styles.exampleTitle}><b>{example.title}</b>{example.summary && <span>{example.summary}</span>}</p>
+    <Ide key={`${name}-${level}`} project={`${project}-${level}`} files={example.files} run={example.run} output={example.output} />
+    {missing.length ? <p className={styles.levelNote}>The {missing.map(({ label }) => label).join(" and ")} example{missing.length > 1 ? "s" : ""} for <code>{name}</code> {missing.length > 1 ? "are" : "is"} being written.</p> : null}
+  </Step>;
+}
+
 /** Core features, pointwise, each with a tick. */
 function Features({ items }: { items: string[] }) {
   return <ul className={styles.features}>{items.map((item, i) => <li key={item} data-tone={TONES[i % TONES.length]}><span aria-hidden="true"><Check size={13} /></span><p>{item}</p></li>)}</ul>;
@@ -197,8 +217,6 @@ function KeyCards({ cards }: { cards: KeyCard[] }) {
 const importSource = (line: string) => /from\s+["']([^"']+)["']/.exec(line)?.[1] ?? /^\s*from\s+([\w.]+)\s+import/.exec(line)?.[1] ?? /^\s*import\s+([\w.]+)/.exec(line)?.[1];
 
 function ApiDetail({ api, tech }: { api: StudioApi; tech: string }) {
-  const [level, setLevel] = useState<ExampleLevel>("simple");
-  const example = api.examples[level];
   const required = api.params.filter(p => p.required).length;
   const fileTotal = Object.values(api.examples).reduce((n, e) => n + e.files.length, 0);
   const source = api.importLine ? importSource(api.importLine) : undefined;
@@ -235,13 +253,7 @@ function ApiDetail({ api, tech }: { api: StudioApi; tech: string }) {
       <ParamGroups params={api.params} />
     </Step>
 
-    <Step n={++n} icon={Rocket} title="Code examples" wide action={<div className={styles.levels} role="group" aria-label="Example level">
-      {LEVELS.map(({ id, label, icon: Icon, hint }) => <button key={id} type="button" aria-pressed={level === id} data-level={id} title={hint} onClick={() => setLevel(id)}>
-        <Icon size={14} aria-hidden="true" />{label}</button>)}
-    </div>}>
-      <p className={styles.exampleTitle}><b>{example.title}</b><span>{example.summary}</span></p>
-      <Ide key={`${api.name}-${level}`} project={`${tech}-${level}`} files={example.files} run={example.run} output={example.output} />
-    </Step>
+    <ExampleSteps n={++n} name={api.name} project={tech} examples={api.examples} />
 
     <Step n={++n} icon={Lightbulb} title="Key API details" wide>
       <KeyCards cards={[
@@ -321,10 +333,10 @@ function ExplorerDetail({ entry, tech, kindOf, onRelated, has, reason }: { entry
         {entry.returns && <section className={styles.returns} aria-label="Return type"><h4><BadgeCheck size={15} aria-hidden="true" />Returns</h4><p>{entry.returns}</p></section>}
         {entry.parameters?.length ? <ParamGroups params={entry.parameters.map(p => ({ ...p, required: !isOptional(p, entry.syntax) }))} /> : null}
       </Step> : null}
-      {entry.example && <Step n={++n} icon={Rocket} title={`Code example · ${entry.example.title}`} wide>
-        <Ide key={entry.name} project={tech} files={[{ path: `example.${lang === "py" ? "py" : lang === "bash" ? "sh" : lang}`, lang, code: entry.example.code }]} />
-        {entry.example.explanation && <p className={styles.exText}>{entry.example.explanation}</p>}
-      </Step>}
+      {entry.example && <ExampleSteps n={++n} name={entry.name} project={tech} examples={{
+        simple: { title: entry.example.title, summary: entry.example.explanation, files: [{ path: `example.${lang === "py" ? "py" : lang === "bash" ? "sh" : lang}`, lang, code: entry.example.code }] },
+        hard: entry.examples?.hard, complex: entry.examples?.complex,
+      }} />}
       {(entry.gotchas?.length || entry.useCases?.length || entry.related?.length) ? <Step n={++n} icon={Lightbulb} title="Key API details" wide>
         <KeyCards cards={[
           { title: "Use cases", icon: Target, items: (entry.useCases ?? []).map(u => <><b>{u.title}</b>{u.scenario && <>: {u.scenario}</>}</>) },

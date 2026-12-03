@@ -5,7 +5,9 @@
  */
 jest.mock("server-only", () => ({}));
 jest.mock("@/lib/server/subscription-access", () => ({ studyBuddyAccess: jest.fn() }));
+jest.mock("@/lib/server/api-examples", () => ({ apiExamples: jest.fn() }));
 import { studyBuddyAccess } from "@/lib/server/subscription-access";
+import { apiExamples } from "@/lib/server/api-examples";
 import { GET } from "@/app/api/landing/api-reference/[pkg]/route";
 import { FREE_APIS } from "@/lib/api-field-guides";
 import type { ExplorerPayload } from "@/lib/api-studio/explorer";
@@ -30,4 +32,19 @@ test("a member gets every API, most of them written from the official docs", asy
   expect(body.entries.some(e => e.locked)).toBe(false);
   expect(body.entries.filter(e => e.origin === "official").length).toBeGreaterThan(100);
   expect((await GET(new Request("http://localhost/x"), { params: Promise.resolve({ pkg: "nope" }) })).status).toBe(404);
+});
+
+test("an API's Hard and Complex examples ride beside its Simple one, and never reach a visitor while it is locked", async () => {
+  const level = (title: string) => ({ title, summary: "s", files: [{ path: "main.py", lang: "py" as const, code: "df.groupby('a')" }] });
+  jest.mocked(apiExamples).mockImplementation((pkg, name) => pkg === "pandas" ? { hard: level(`hard ${name}`), complex: level(`complex ${name}`), checkedAt: "2026-12-03" } : undefined);
+  jest.mocked(studyBuddyAccess).mockResolvedValue({ access: true, reason: null });
+  const member = await call("pandas");
+  const withExample = member.entries.find(e => e.example)!;
+  expect(withExample.examples).toMatchObject({ hard: { title: `hard ${withExample.name}` }, complex: { title: `complex ${withExample.name}` } });
+  expect(member.entries.filter(e => !e.example).every(e => !e.examples)).toBe(true);
+  jest.mocked(studyBuddyAccess).mockResolvedValue({ access: false, reason: "subscription_required" });
+  const visitor = await call("pandas");
+  expect(visitor.entries.filter(e => e.locked).every(e => !e.examples)).toBe(true);
+  expect(visitor.entries.filter(e => !e.locked && e.example).every(e => e.examples)).toBe(true);
+  jest.mocked(apiExamples).mockReset();
 });

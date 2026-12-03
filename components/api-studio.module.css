@@ -74,6 +74,9 @@
 .levels button[data-level="complex"][aria-pressed="true"] svg { color: #d6336c; }
 .exampleTitle { display: grid; gap: 2px; margin: 0; font-size: 14px; color: var(--read); }
 .exampleTitle b { font-size: 15px; color: var(--ink); }
+.levels button:disabled { opacity: .45; cursor: not-allowed; }
+.levelNote { margin: 0; font-size: 12.5px; color: var(--read); }
+.levelNote code { font-size: 12px; }
 
 /* ---------- The editor window */
 .ide { overflow: hidden; border: 1px solid #d2d2d7; border-radius: 14px; background: var(--canvas); box-shadow: 0 18px 40px -24px rgba(0, 0, 0, .35), 0 2px 6px rgba(0, 0, 0, .06); }

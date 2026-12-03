@@ -1,6 +1,7 @@
 import { API_PACKAGES } from "@/lib/api-docs";
 import { API_DETAILS } from "@/lib/api-docs-details";
 import { officialApiCard } from "@/lib/server/official-content";
+import { apiExamples } from "@/lib/server/api-examples";
 import type { ExplorerEntry, ExplorerPayload } from "@/lib/api-studio/explorer";
 import { freeExplorerNames, lockedEntry, studioViewer } from "@/lib/server/api-studio-access";
 
@@ -16,22 +17,30 @@ import { freeExplorerNames, lockedEntry, studioViewer } from "@/lib/server/api-s
 
 const host = (url: string) => { try { return new URL(url).hostname.replace(/^www\./, ""); } catch { return ""; } };
 
+/** One API as the explorer shows it: its official card, else the hand-written reference, else its name and kind. */
+function entryOf(pkgId: string, pkgName: string, name: string, kind: string, status: string): ExplorerEntry {
+  const card = officialApiCard(pkgId, name);
+  if (card) return { name, kind, status, origin: "official", summary: card.summary, explanation: card.explanation, syntax: card.syntax, parameters: card.parameters, returns: card.returns,
+    example: card.example.code ? { title: card.example.title, code: card.example.code, language: card.example.language, explanation: card.example.explanation } : undefined,
+    useCases: card.useCases, keyPoints: card.keyPoints, gotchas: card.gotchas, since: card.since, related: card.related,
+    source: { title: card.sourceTitle, host: host(card.sourceUrl) }, checkedAt: card.checkedAt };
+  const detail = API_DETAILS[`${pkgId}:${name}`];
+  if (detail) return { name, kind, status, origin: "reference", summary: detail.description, explanation: "", syntax: detail.signature, parameters: detail.parameters, returns: detail.returns,
+    example: detail.code ? { title: `${name} in use`, code: detail.code, language: detail.language, explanation: "" } : undefined,
+    useCases: detail.useCases.map(title => ({ title, scenario: "" })), keyPoints: detail.notes, gotchas: [], since: "", related: detail.related,
+    source: { title: `${pkgName} documentation`, host: host(detail.source) } };
+  return { name, kind, status, origin: "name" };
+}
+
 export async function GET(_request: Request, { params }: { params: Promise<{ pkg: string }> }) {
   const { pkg: id } = await params;
   const pkg = API_PACKAGES.find(item => item.id === id);
   if (!pkg) return Response.json({ error: "not_found" }, { status: 404 });
   const entries: ExplorerEntry[] = pkg.entries.map(({ name, kind, status }) => {
-    const card = officialApiCard(pkg.id, name);
-    if (card) return { name, kind, status, origin: "official", summary: card.summary, explanation: card.explanation, syntax: card.syntax, parameters: card.parameters, returns: card.returns,
-      example: card.example.code ? { title: card.example.title, code: card.example.code, language: card.example.language, explanation: card.example.explanation } : undefined,
-      useCases: card.useCases, keyPoints: card.keyPoints, gotchas: card.gotchas, since: card.since, related: card.related,
-      source: { title: card.sourceTitle, host: host(card.sourceUrl) }, checkedAt: card.checkedAt };
-    const detail = API_DETAILS[`${pkg.id}:${name}`];
-    if (detail) return { name, kind, status, origin: "reference", summary: detail.description, explanation: "", syntax: detail.signature, parameters: detail.parameters, returns: detail.returns,
-      example: detail.code ? { title: `${name} in use`, code: detail.code, language: detail.language, explanation: "" } : undefined,
-      useCases: detail.useCases.map(title => ({ title, scenario: "" })), keyPoints: detail.notes, gotchas: [], since: "", related: detail.related,
-      source: { title: `${pkg.name} documentation`, host: host(detail.source) } };
-    return { name, kind, status, origin: "name" };
+    const entry = entryOf(pkg.id, pkg.name, name, kind, status);
+    // Hard and Complex beside the Simple example, once scripts/generate-api-examples.ts has written them.
+    const levels = entry.example ? apiExamples(pkg.id, name) : undefined;
+    return levels ? { ...entry, examples: { hard: levels.hard, complex: levels.complex } } : entry;
   });
   const viewer = await studioViewer();
   const free = freeExplorerNames(pkg.id, entries);

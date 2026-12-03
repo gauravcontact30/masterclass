@@ -1,3 +1,5 @@
+import type { StudioExample } from "./types";
+
 /*
  * One API in the landing API Studio's explorer (/api/landing/api-reference/[pkg]): the official card written from the
  * project's documentation ("official"), the hand-written reference ("reference"), or only its name and kind ("name").
@@ -8,6 +10,8 @@ export type ExplorerEntry = {
   parameters?: { name: string; type: string; description: string }[];
   returns?: string;
   example?: { title: string; code: string; language: string; explanation: string };
+  /** The Hard and Complex levels beside `example` (the Simple one), once written (lib/api-studio/example-levels.ts). */
+  examples?: { hard: StudioExample; complex: StudioExample };
   useCases?: { title: string; scenario: string }[];
   keyPoints?: string[]; gotchas?: string[]; since?: string; related?: string[];
   source?: { title: string; host: string }; checkedAt?: string;
