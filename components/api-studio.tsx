@@ -181,19 +181,42 @@ function Step({ n, icon: Icon, title, action, children, wide }: { n: number; ico
  * the same for every API as for the Next.js 16 deep dives). A level not written yet is shown, disabled, so the page
  * says what is coming rather than hiding it.
  */
-function ExampleSteps({ n, name, project, examples }: { n: number; name: string; project: string; examples: Partial<Record<ExampleLevel, StudioExample>> }) {
-  const [level, setLevel] = useState<ExampleLevel>(() => LEVELS.find(({ id }) => examples[id])?.id ?? "simple");
+function ExampleSteps({ n, name, project, examples, locked = [], reason = null }: { n: number; name: string; project: string; examples: Partial<Record<ExampleLevel, StudioExample>>; locked?: ExampleLevel[]; reason?: StudioReason }) {
+  // A locked level (Hard and Complex for a non-member) is offered, with a lock, rather than disabled as "being written".
+  const isLocked = (id: ExampleLevel) => locked.includes(id);
+  const has = (id: ExampleLevel) => Boolean(examples[id]) || isLocked(id);
+  const [level, setLevel] = useState<ExampleLevel>(() => LEVELS.find(({ id }) => examples[id] && !isLocked(id))?.id ?? "simple");
   const example = examples[level];
-  const missing = LEVELS.filter(({ id }) => !examples[id]);
-  if (!example) return null;
+  const missing = LEVELS.filter(({ id }) => !has(id));
+  if (!example && !isLocked(level)) return null;
   return <Step n={n} icon={Rocket} title="Code examples" wide action={<div className={styles.levels} role="group" aria-label="Example level">
-    {LEVELS.map(({ id, label, icon: Icon, hint }) => <button key={id} type="button" aria-pressed={level === id} data-level={id} disabled={!examples[id]} title={examples[id] ? hint : `${label}: being written`} onClick={() => setLevel(id)}>
-      <Icon size={14} aria-hidden="true" />{label}</button>)}
+    {LEVELS.map(({ id, label, icon: Icon, hint }) => <button key={id} type="button" aria-pressed={level === id} data-level={id} data-locked={isLocked(id) ? "" : undefined} disabled={!has(id)} title={isLocked(id) ? `${label}: for members` : has(id) ? hint : `${label}: being written`} onClick={() => setLevel(id)}>
+      {isLocked(id) ? <Lock size={13} aria-hidden="true" /> : <Icon size={14} aria-hidden="true" />}{label}</button>)}
   </div>}>
-    <p className={styles.exampleTitle}><b>{example.title}</b>{example.summary && <span>{example.summary}</span>}</p>
-    <Ide key={`${name}-${level}`} project={`${project}-${level}`} files={example.files} run={example.run} output={example.output} />
+    {isLocked(level) ? <LevelLock name={name} level={LEVELS.find(({ id }) => id === level)!.label} title={example?.title} reason={reason} /> : example && <>
+      <p className={styles.exampleTitle}><b>{example.title}</b>{example.summary && <span>{example.summary}</span>}</p>
+      <Ide key={`${name}-${level}`} project={`${project}-${level}`} files={example.files} run={example.run} output={example.output} />
+    </>}
     {missing.length ? <p className={styles.levelNote}>The {missing.map(({ label }) => label).join(" and ")} example{missing.length > 1 ? "s" : ""} for <code>{name}</code> {missing.length > 1 ? "are" : "is"} being written.</p> : null}
   </Step>;
+}
+
+type StudioReason = "signin_required" | "subscription_required" | null;
+
+/** A members-only example level: what it holds, under a lock, and the way in. No code: the page never received it. */
+function LevelLock({ name, level, title, reason }: { name: string; level: string; title?: string; reason: StudioReason }) {
+  return <div className={styles.levelLock} role="note" aria-label={`${level} example (members only)`}>
+    <div className={styles.lockedGhost} aria-hidden="true"><i /><i /><i /><i /><i /></div>
+    <div className={styles.levelLockCard}>
+      <span className={styles.lockedIcon} aria-hidden="true"><Lock size={18} /></span>
+      <p className={styles.levelLockTitle}>The {level} example{title ? <>: <b>{title}</b></> : null}</p>
+      <p className={styles.lockedText}>Simple is free for every API. The {level} example for <code>{name}</code>, with every file and its output, is for subscribers.</p>
+      <div className={styles.lockedActions}>
+        <Link className={styles.lockedCta} href="/subscribe">Subscribe to unlock</Link>
+        {reason !== "subscription_required" && <Link className={styles.lockedGhostBtn} href="/sign-in?next=%2F%23api-docs">Already a member? Sign in</Link>}
+      </div>
+    </div>
+  </div>;
 }
 
 /**
@@ -225,7 +248,7 @@ function KeyCards({ cards }: { cards: KeyCard[] }) {
 /** The module an import line reads from: "from x import y" → x, "import { a } from 'x'" → x. */
 const importSource = (line: string) => /from\s+["']([^"']+)["']/.exec(line)?.[1] ?? /^\s*from\s+([\w.]+)\s+import/.exec(line)?.[1] ?? /^\s*import\s+([\w.]+)/.exec(line)?.[1];
 
-function ApiDetail({ api, tech }: { api: StudioApi; tech: string }) {
+function ApiDetail({ api, tech, reason }: { api: StudioApi; tech: string; reason: StudioReason }) {
   const required = api.params.filter(p => p.required).length;
   const fileTotal = Object.values(api.examples).reduce((n, e) => n + e.files.length, 0);
   const source = api.importLine ? importSource(api.importLine) : undefined;
@@ -262,7 +285,7 @@ function ApiDetail({ api, tech }: { api: StudioApi; tech: string }) {
       <ParamGroups params={api.params} />
     </Step>
 
-    <ExampleSteps n={++n} name={api.name} project={tech} examples={api.examples} />
+    <ExampleSteps n={++n} name={api.name} project={tech} examples={api.examples} locked={api.lockedLevels} reason={reason} />
 
     <Step n={++n} icon={Lightbulb} title="Key API details" wide>
       <KeyCards cards={[
@@ -345,7 +368,7 @@ function ExplorerDetail({ entry, tech, kindOf, onRelated, has, reason }: { entry
       {entry.example && <ExampleSteps n={++n} name={entry.name} project={tech} examples={{
         simple: { title: entry.example.title, summary: entry.example.explanation, files: [{ path: `example.${lang === "py" ? "py" : lang === "bash" ? "sh" : lang}`, lang, code: entry.example.code }] },
         hard: entry.examples?.hard, complex: entry.examples?.complex,
-      }} />}
+      }} locked={entry.lockedLevels} reason={reason} />}
       {(entry.gotchas?.length || entry.useCases?.length || entry.related?.length) ? <Step n={++n} icon={Lightbulb} title="Key API details" wide>
         <KeyCards cards={[
           { title: "Use cases", icon: Target, items: (entry.useCases ?? []).map(u => <><b>{u.title}</b>{u.scenario && <>: {u.scenario}</>}</>) },
@@ -455,7 +478,7 @@ export function ApiStudio({ id, name, kinds = [], count }: { id: string; name: s
         {current?.deep ? (tech === undefined ? <div className={styles.loading} role="status"><span /><span /><span />Opening the {name} studio…</div>
           : !deepApi ? <p className={styles.loading} role="status">This studio could not load. Choose the technology again to retry.</p>
           : deepApi.locked ? <LockedPanel name={deepApi.name} summary={deepApi.summary} reason={reason} />
-          : <ApiDetail key={`${id}-${deepApi.name}`} api={deepApi} tech={id} />)
+          : <ApiDetail key={`${id}-${deepApi.name}`} api={deepApi} tech={id} reason={reason} />)
           : entry ? <ExplorerDetail key={entry.name} entry={entry} tech={id} kindOf={kindOf} onRelated={n => setChoice({ deep: false, name: n })} has={n => entries.some(e => e.name === n)} reason={reason} />
           : payload === undefined ? <div className={styles.loading} role="status"><span /><span /><span />Opening the {name} studio…</div> : null}
       </div>

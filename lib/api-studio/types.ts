@@ -31,6 +31,8 @@ export type StudioApi = {
   examples: { simple: StudioExample; hard: StudioExample; complex: StudioExample };
   /** Members only: sent to a non-member as its name, kind and summary (lib/server/api-studio-access.ts). */
   locked?: boolean;
+  /** Levels a non-member sees only as a lock: their titles, no files (user rule 2026-12-04: Simple is free). */
+  lockedLevels?: ExampleLevel[];
 };
 export type StudioTech = { id: string; apis: StudioApi[] };
 export type ExampleLevel = keyof StudioApi["examples"];

@@ -321,8 +321,8 @@ export function LandingApiDocs({ data, member: known }: Readonly<{ data: Landing
   const section = useRef<HTMLElement>(null); const visible = useVisiblePlayback(section);
   const [seen, setSeen] = useState(false);
   if (visible && !seen) setSeen(true);
-  const checked = useStudyBuddyAccess(seen && known === undefined) === "member";
-  const member = known ?? checked;
+  const access = useStudyBuddyAccess(seen && known === undefined);
+  const member = known ?? access === "member";
   const [category, setCategory] = useState("popular");
   const [tabPage, setTabPage] = useState(0);
   const tabs = useMemo(() => [{ id: "popular", label: "Most popular" }, ...data.categories], [data.categories]);
@@ -376,7 +376,7 @@ export function LandingApiDocs({ data, member: known }: Readonly<{ data: Landing
   const count = (value: number) => value.toLocaleString("en-IN");
   const heroLogos = useMemo(() => Object.fromEntries(data.technologies.map(item => [item.id, item.logo])), [data.technologies]);
   return <section ref={section} id="api-docs" className={frame.section} data-ground="paper" aria-labelledby="landing-api-title"><div className={home.inner}>
-    <LandingApiHero identifierCount={data.identifierCount} technologyCount={data.technologyCount} logoOf={heroLogos} facts={[
+    <LandingApiHero showcase={data.showcase} member={member} reason={access === "subscription_required" ? "subscription_required" : "signin_required"} identifierCount={data.identifierCount} technologyCount={data.technologyCount} logoOf={heroLogos} facts={[
       { label: "APIs catalogued", value: data.identifierCount, hint: "Each with its syntax, parameters and return type" },
       { label: "Technologies", value: data.technologyCount, hint: `Across ${data.categories.length} categories, from frontend to AI` },
       { label: "Deep-dive APIs", value: STUDIO_API_COUNT, hint: `In the API Studio, across ${Object.keys(STUDIO_APIS).length} technologies` },

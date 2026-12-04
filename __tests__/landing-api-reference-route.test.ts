@@ -34,7 +34,7 @@ test("a member gets every API, most of them written from the official docs", asy
   expect((await GET(new Request("http://localhost/x"), { params: Promise.resolve({ pkg: "nope" }) })).status).toBe(404);
 });
 
-test("an API's Hard and Complex examples ride beside its Simple one, and never reach a visitor while it is locked", async () => {
+test("an API's Hard and Complex examples ride beside its Simple one for members; a visitor gets Simple only", async () => {
   const level = (title: string) => ({ title, summary: "s", files: [{ path: "main.py", lang: "py" as const, code: "df.groupby('a')" }] });
   jest.mocked(apiExamples).mockImplementation((pkg, name) => pkg === "pandas" ? { hard: level(`hard ${name}`), complex: level(`complex ${name}`), checkedAt: "2026-12-03" } : undefined);
   jest.mocked(studyBuddyAccess).mockResolvedValue({ access: true, reason: null });
@@ -45,6 +45,9 @@ test("an API's Hard and Complex examples ride beside its Simple one, and never r
   jest.mocked(studyBuddyAccess).mockResolvedValue({ access: false, reason: "subscription_required" });
   const visitor = await call("pandas");
   expect(visitor.entries.filter(e => e.locked).every(e => !e.examples)).toBe(true);
-  expect(visitor.entries.filter(e => !e.locked && e.example).every(e => e.examples)).toBe(true);
+  // A free API keeps its Simple example; its Hard and Complex are withheld and marked locked (user rule 2026-12-04).
+  const free = visitor.entries.filter(e => !e.locked && e.example);
+  expect(free.length).toBeGreaterThan(0);
+  expect(free.every(e => !e.examples && e.example?.code && JSON.stringify(e.lockedLevels) === JSON.stringify(["hard", "complex"]))).toBe(true);
   jest.mocked(apiExamples).mockReset();
 });

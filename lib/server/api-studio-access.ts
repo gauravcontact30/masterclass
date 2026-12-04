@@ -39,5 +39,18 @@ export const lockedApi = (api: StudioApi): StudioApi => ({
   name: api.name, kind: api.kind, summary: api.summary, syntax: "", syntaxLang: api.syntaxLang, params: [], returns: { type: "", description: "" }, locked: true,
   examples: { simple: { title: "", summary: "", files: [] }, hard: { title: "", summary: "", files: [] }, complex: { title: "", summary: "", files: [] } },
 });
+/**
+ * What a non-member reads of an API's examples (user rule 2026-12-04: "only one code example in Simple tab must be
+ * unlocked ... and rest must be locked"): the Simple level in full; Hard and Complex keep their titles, so the page
+ * says what they hold, but no files.
+ */
+export const LOCKED_LEVELS = ["hard", "complex"] as const;
+export const simpleOnly = (api: StudioApi): StudioApi => ({
+  ...api, lockedLevels: [...LOCKED_LEVELS],
+  examples: { simple: api.examples.simple, hard: { title: api.examples.hard.title, summary: api.examples.hard.summary, files: [] }, complex: { title: api.examples.complex.title, summary: api.examples.complex.summary, files: [] } },
+});
 export const studioFor = (tech: StudioTech, member: boolean): StudioTech =>
-  member ? tech : { ...tech, apis: tech.apis.map((api, i) => (i < FREE_DEEP_DIVES ? api : lockedApi(api))) };
+  member ? tech : { ...tech, apis: tech.apis.map((api, i) => (i < FREE_DEEP_DIVES ? simpleOnly(api) : lockedApi(api))) };
+/** A free explorer entry for a non-member: its Simple example only; Hard and Complex, when written, are locked. */
+export const explorerSimpleOnly = ({ examples, ...entry }: ExplorerEntry): ExplorerEntry =>
+  examples ? { ...entry, lockedLevels: [...LOCKED_LEVELS] } : entry;

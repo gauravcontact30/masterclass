@@ -5,6 +5,7 @@ import { pickDaily, rotateDaily, takeDaily } from "./daily-rotation";
 import { TECHY_PUZZLES } from "./techy-additional-examples";
 import { POLYGLOT, type PolyglotConcept } from "./landing-polyglot";
 import { TECHY_TOPICS, TECHY_VOCABULARY } from "./techy-content";
+import { publicShowcase, type ShowcaseSlide } from "./landing-api-showcase";
 
 export type LandingTechyTopic = { id: string; title: string; category: string; summary: string; feature: string; question: string; answer: string; questionNumber: number; questionCount: number };
 export type LandingPuzzle = { title: string; code: string; output: string; explanation: string };
@@ -32,7 +33,7 @@ export function apiKindMix(entries: readonly { kind: string }[], top = 5): ApiKi
 export type LandingApiTech = { id: string; name: string; logo: string | null; icon: string; count: number; category: string };
 export type LandingProPreview = {
   techy: { topics: LandingTechyTopic[]; questionCount: number; vocabularyCount: number; puzzleCount: number; puzzles: LandingPuzzle[]; polyglot: PolyglotConcept };
-  api: { guides: LandingApiGuide[]; technologies: LandingApiTech[]; categories: { id: string; label: string }[]; identifierCount: number; technologyCount: number; types: { k: string; label: string; c: string }[] };
+  api: { guides: LandingApiGuide[]; technologies: LandingApiTech[]; categories: { id: string; label: string }[]; identifierCount: number; technologyCount: number; types: { k: string; label: string; c: string }[]; showcase: ShowcaseSlide[] };
 };
 
 /**
@@ -80,6 +81,8 @@ export function landingProPreview(day = 0): LandingProPreview {
       identifierCount: API_PACKAGES.reduce((sum, pkg) => sum + pkg.entries.length, 0),
       technologyCount: API_PACKAGES.length,
       types: API_TYPES,
+      // The header's code carousel: the free technologies in full, the rest without code.
+      showcase: publicShowcase(),
     },
   };
 }

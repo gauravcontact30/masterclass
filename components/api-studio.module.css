@@ -414,3 +414,12 @@
 .keyCard li b { color: var(--ink); }
 .detail .returns, .exDetail .returns { margin-bottom: 2px; }
 .detail p, .exDetail p, .features p, .keyCard li, .paramList p, .outputNote { text-align: left; hyphens: manual; }
+
+/* A members-only example level (LevelLock): ghost lines under a lock card, in the editor's place. */
+.levelLock { position: relative; display: grid; min-height: 300px; overflow: hidden; border: 1px solid var(--line); border-radius: 16px; background: var(--canvas); }
+.levelLockCard { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 10px; padding: 24px; text-align: center; background: radial-gradient(70% 70% at 50% 50%, rgba(255, 255, 255, .97) 35%, rgba(255, 255, 255, .75) 100%); }
+.levelLockTitle { margin: 0; font-size: 16px; font-weight: 600; color: var(--ink); }
+.levelLockTitle b { font-weight: 650; }
+.levels button[data-locked] { color: var(--muted); }
+.levels button[data-locked] svg { color: #b0892a; }
+.levels button[data-locked][aria-pressed="true"] { color: var(--ink); }

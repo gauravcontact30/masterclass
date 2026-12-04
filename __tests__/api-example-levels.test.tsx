@@ -67,3 +67,15 @@ test("the learning API Docs page shows the same three levels outside the studio"
   expect((step.getByRole("button", { name: "Complex" }) as HTMLButtonElement).disabled).toBe(true);
   expect(step.getByText(/The Complex example for/)).toBeTruthy();
 });
+
+test("for a non-member, Hard and Complex show a lock instead of code, and Simple stays open", async () => {
+  const step = await open({ ...base, lockedLevels: ["hard", "complex"] });
+  expect(step.getByText("Parse safely")).toBeTruthy();
+  const hardButton = step.getByRole("button", { name: "Hard" }) as HTMLButtonElement;
+  expect(hardButton.disabled).toBe(false);
+  fireEvent.click(hardButton);
+  expect(step.getByRole("note", { name: "Hard example (members only)" })).toBeTruthy();
+  expect(step.getByRole("link", { name: "Subscribe to unlock" }).getAttribute("href")).toBe("/subscribe");
+  expect(step.queryByText(/being written/)).toBeNull();
+});
+

@@ -29,26 +29,27 @@ test("a field-guide technology shows its anatomy and opens How it works, Watch o
   expect(screen.getByText("This week's pick")).toBeInTheDocument();
   const tabs = screen.getByRole("tablist", { name: `${guide.name} guide` });
   expect(within(tabs).getByRole("tab", { name: /Start here/ })).toHaveAttribute("aria-selected", "true");
-  expect(within(screen.getByRole("tabpanel")).getByText(guide.free[0].name, { selector: "code" })).toBeInTheDocument();
+  expect(within(within(screen.getByRole("article", { name: "API Docs preview" })).getByRole("tabpanel")).getByText(guide.free[0].name, { selector: "code" })).toBeInTheDocument();
 
   fireEvent.click(within(tabs).getByRole("tab", { name: /How it works/ }));
-  expect(screen.getByRole("tabpanel")).toHaveTextContent(guide.mentalModel![0]);
+  expect(within(screen.getByRole("article", { name: "API Docs preview" })).getByRole("tabpanel")).toHaveTextContent(guide.mentalModel![0]);
   fireEvent.keyDown(tabs, { key: "ArrowRight" });
   expect(within(tabs).getByRole("tab", { name: /Watch out/ })).toHaveAttribute("aria-selected", "true");
-  expect(screen.getByRole("tabpanel")).toHaveTextContent(guide.pitfalls![0]);
+  expect(within(screen.getByRole("article", { name: "API Docs preview" })).getByRole("tabpanel")).toHaveTextContent(guide.pitfalls![0]);
   fireEvent.keyDown(tabs, { key: "End" });
-  expect(screen.getByRole("tabpanel")).toHaveTextContent(guide.topics![0]);
+  expect(within(screen.getByRole("article", { name: "API Docs preview" })).getByRole("tabpanel")).toHaveTextContent(guide.topics![0]);
 });
 
 test("choosing another technology replaces the sheet instead of stacking headers", () => {
   const { api } = landingProPreview(0);
-  const { container } = render(<LandingApiDocs data={api} />);
+  render(<LandingApiDocs data={api} />);
+  const sheet = () => screen.getByRole("article", { name: "API Docs preview" });
   const rail = screen.getByRole("group", { name: "Technologies" });
   const buttons = within(rail).getAllByRole("button");
   for (const button of buttons.slice(1, 4)) {
     fireEvent.click(button);
     expect(button).toHaveAttribute("aria-pressed", "true");
-    expect(container.querySelectorAll("[role=tablist]")).toHaveLength(1);
+    expect(sheet().querySelectorAll("[role=tablist]")).toHaveLength(1);
     expect(screen.getAllByRole("img", { name: /: \d+/ })).toHaveLength(1);
   }
 });
@@ -95,10 +96,15 @@ async function serveStudio(member: boolean) {
 }
 afterEach(() => { delete (globalThis as { fetch?: unknown }).fetch; });
 
-test("a visitor gets the first deep dive and a few APIs in full; the rest arrive as names only", async () => {
+test("a visitor gets the first deep dive and a few APIs with their Simple example; the rest arrive as names only", async () => {
   const tech = (await studioContent("fastapi"))!;
   const open = studioFor(tech, false);
-  expect(open.apis[0]).toEqual(tech.apis[0]);
+  // The free deep dive: everything but the Hard and Complex code, which keep only their titles.
+  expect(open.apis[0]).toEqual({ ...tech.apis[0], lockedLevels: ["hard", "complex"], examples: {
+    simple: tech.apis[0].examples.simple,
+    hard: { title: tech.apis[0].examples.hard.title, summary: tech.apis[0].examples.hard.summary, files: [] },
+    complex: { title: tech.apis[0].examples.complex.title, summary: tech.apis[0].examples.complex.summary, files: [] } } });
+  expect(studioFor(tech, true).apis[0]).toEqual(tech.apis[0]);
   expect(open.apis[1]).toMatchObject({ name: "Depends", locked: true, syntax: "", params: [] });
   expect(open.apis[1].examples.complex.files).toHaveLength(0);
   expect(studioFor(tech, true).apis[1]).toEqual(tech.apis[1]);

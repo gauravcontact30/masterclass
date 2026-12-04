@@ -17,6 +17,8 @@ export type ExplorerEntry = {
   source?: { title: string; host: string }; checkedAt?: string;
   /** Members only: a non-member receives the name, kind and status (lib/server/api-studio-access.ts). */
   locked?: boolean;
+  /** Example levels written but withheld from a non-member: Hard and Complex (Simple is free). */
+  lockedLevels?: ("hard" | "complex")[];
 };
 /** `member` false: only the free APIs are complete; `reason` says what unlocks the rest. */
 export type ExplorerPayload = { id: string; name: string; entries: ExplorerEntry[]; member: boolean; reason: "signin_required" | "subscription_required" | null; free: number };

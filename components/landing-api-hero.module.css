@@ -63,15 +63,15 @@
 }
 .chrome { display: flex; align-items: center; gap: 12px; padding: 9px 12px 9px 16px; border-bottom: 1px solid var(--line); background: #fbfbfd; }
 .lights { display: inline-flex; gap: 7px; }
-.chrome i { width: 11px; height: 11px; border-radius: 50%; background: #ff5f57; }
-.chrome i:nth-child(2) { background: #febc2e; }
-.chrome i:nth-child(3) { background: #28c840; }
+.lights i { width: 11px; height: 11px; border-radius: 50%; background: #ff5f57; }
+.lights i:nth-child(2) { background: #febc2e; }
+.lights i:nth-child(3) { background: #28c840; }
 .path b { font-weight: 600; color: var(--tech); transition: color .4s ease; }
 /* The slideshow controls in the title bar: the count, then previous, play/pause with its countdown ring, next. */
 .nav { display: inline-flex; align-items: center; gap: 6px; }
 .counter { display: inline-flex; align-items: baseline; gap: 3px; margin-right: 6px; font-family: var(--mono); font-size: 12px; color: #8e8e93; font-variant-numeric: tabular-nums; }
 .counter b { display: inline-block; font-size: 14px; color: var(--ink); font-weight: 700; animation: tick .45s cubic-bezier(.2, .8, .2, 1); }
-.counter i { font-style: normal; color: #c7c7cc; }
+.counterSep { color: #c7c7cc; }
 .navStep, .playButton { position: relative; display: inline-grid; place-items: center; padding: 0; border: 0; border-radius: 50%; font: inherit; cursor: pointer; transition: background-color .2s ease, color .2s ease, transform .2s ease; }
 .navStep { width: 30px; height: 30px; background: #f0f0f3; color: var(--read); }
 .navStep:hover { background: #e5e5ea; color: var(--ink); }
@@ -113,8 +113,9 @@
 .kind, .pkg { padding: 2px 8px; border-radius: 999px; font-size: 11.5px; font-weight: 600; }
 .kind { background: #e8f2fd; color: #0a66c2; }
 .pkg { background: #f5f4ed; color: var(--read); }
-.syntax { padding: 9px 12px; border: 1px solid var(--line); border-radius: 10px; background: #f8f8fa; overflow-x: auto; scrollbar-width: thin; }
-.syntax code { font-family: var(--mono); font-size: 12.5px; white-space: nowrap; color: #3900a0; }
+.syntax { padding: 9px 12px; border: 1px solid var(--line); border-radius: 10px; background: #f8f8fa; }
+/* Long signatures wrap onto the next line: no sideways scrolling. */
+.syntax code { display: block; font-family: var(--mono); font-size: 12.5px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; color: #3900a0; }
 .returns { font-size: 13px; line-height: 1.45; color: var(--read); }
 .returns b { color: var(--ink); }
 
@@ -128,9 +129,13 @@
 
 .editor { margin: 0 18px; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
 .tabs { display: flex; align-items: center; gap: 2px; padding: 0 6px; border-bottom: 1px solid var(--line); background: #f5f5f7; font-size: 12px; }
-.tabs span { padding: 8px 10px; font-family: var(--mono); color: #6e6e73; }
-.tabs span[data-active] { background: #fff; color: var(--ink); box-shadow: inset 0 2px 0 var(--accent); }
-.tabs em { margin-left: auto; padding-right: 6px; font-style: normal; font-size: 11.5px; color: #6e6e73; white-space: nowrap; }
+.fileTabs { display: flex; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.fileTabs::-webkit-scrollbar { display: none; }
+.fileTabs button { flex: none; padding: 8px 11px; border: 0; background: transparent; font-family: var(--mono); font-size: 12px; color: #6e6e73; cursor: pointer; transition: background-color .15s ease, color .15s ease; }
+.fileTabs button:hover { background: #ececf0; color: var(--ink); }
+.fileTabs button[aria-selected="true"] { background: #fff; color: var(--ink); box-shadow: inset 0 2px 0 var(--tech); }
+.fileTabs button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.tabs em { flex: none; margin-left: auto; padding: 0 6px 0 10px; font-style: normal; font-size: 11.5px; color: #6e6e73; white-space: nowrap; }
 .code { margin: 0; padding: 12px 12px 12px 0; height: 288px; overflow: auto; font-family: var(--mono); font-size: 12.5px; line-height: 1.65; scrollbar-width: thin; scrollbar-color: #d6d6dc transparent; }
 .code code { display: grid; font-family: inherit; }
 .line { display: grid; grid-template-columns: 34px minmax(0, 1fr); white-space: pre-wrap; overflow-wrap: anywhere;
@@ -177,6 +182,30 @@
 .steps button[data-state="current"] .fill[data-running] { animation-play-state: running; }
 @keyframes fill { to { transform: scaleX(1); } }
 
+/* A locked technology: ghost lines under a lock card, in the editor's place. */
+.fileTabs span { display: inline-flex; align-items: center; gap: 5px; flex: none; padding: 8px 11px; font-family: var(--mono); font-size: 12px; color: #8e8e93; }
+.fileTabs span[data-active] { background: #fff; color: var(--read); box-shadow: inset 0 2px 0 var(--tech); }
+.lockedCode { position: relative; height: 288px; overflow: hidden; background: #fff; }
+.ghost { display: grid; gap: 12px; padding: 18px 18px 18px 46px; filter: blur(1.5px); opacity: .7; }
+.ghost i { display: block; height: 10px; border-radius: 999px; background: linear-gradient(90deg, #ececf1, color-mix(in srgb, var(--tech) 16%, #f1f1f4)); }
+.ghost i[style*="width: 0%"] { height: 4px; background: transparent; }
+.lockCard { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 8px; padding: 20px; text-align: center; background: radial-gradient(70% 70% at 50% 50%, rgba(255, 255, 255, .96) 30%, rgba(255, 255, 255, .7) 100%); animation: lockIn .5s .15s cubic-bezier(.2, .8, .2, 1) both; }
+@keyframes lockIn { from { opacity: 0; transform: translateY(8px) scale(.98); } }
+.lockIcon { display: inline-grid; place-items: center; width: 42px; height: 42px; border-radius: 50%; background: color-mix(in srgb, var(--tech) 12%, white); color: var(--tech); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tech) 25%, white); }
+.lockTitle { font-size: 15px; font-weight: 650; color: var(--ink); }
+.lockText { max-width: 38ch; font-size: 13px; line-height: 1.5; color: var(--read); }
+.lockText code { font-family: var(--mono); font-size: 12px; color: var(--ink); }
+.lockActions { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px 14px; margin-top: 4px; }
+.hero .lockCta, .hero .lockCta:visited, .hero .lockCta:hover { color: #fff; }
+.hero .lockCta { display: inline-flex; align-items: center; gap: 7px; min-height: 38px; padding: 0 16px; border-radius: 999px; background: linear-gradient(135deg, #d0683f 0%, #b5522f 55%, #9c4527 100%); font-size: 13.5px; font-weight: 650; text-decoration: none; box-shadow: 0 8px 18px -10px rgba(156, 69, 39, .8); transition: transform .2s ease; }
+.hero .lockCta:hover { transform: translateY(-1px); }
+.hero .lockLink, .hero .lockLink:visited { font-size: 13px; font-weight: 600; color: #0a66c2; text-decoration: none; }
+.hero .lockLink:hover { text-decoration: underline; }
+.hero :is(.lockCta, .lockLink):focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.levels button[data-locked] { color: #8e8e93; }
+.levels button[data-locked] svg { color: #b0892a; }
+.levels button[data-locked][aria-pressed="true"] { color: var(--ink); }
+
 /* The numbers: one card each, with what the number means. */
 .facts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
 .facts > div { display: grid; gap: 4px; align-content: start; padding: 18px 20px; border: 1px solid var(--nb-rule); border-radius: 16px; background: var(--nb-sheet); }
@@ -193,13 +222,13 @@
   .specimenHead, .verified { padding: 0 14px; }
   .levels, .editor { margin: 0 14px; }
   .tabs em { display: none; }
-  .code { height: 260px; }
+  .code, .lockedCode { height: 260px; }
   .counter, .deck { display: none; }
   .steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .facts > div { padding: 14px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .slide, .slide::after, .line, .apiLogo, .counter b, .caret { animation: none; }
+  .slide, .slide::after, .line, .apiLogo, .counter b, .caret, .lockCard { animation: none; }
   .slide::after { display: none; }
   .fill, .ring { animation: none !important; }
   .steps button[data-state="current"] .fill { transform: scaleX(1); }
