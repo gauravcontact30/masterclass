@@ -844,6 +844,141 @@
   ],
   "checkedAt": "2026-12-04"
  },
+ "Astra DB Data API": {
+  "sourceUrl": "https://docs.langflow.org/bundles-datastax",
+  "sourceTitle": "DataStax | Langflow Documentation",
+  "summary": "Astra DB Data API performs direct document operations on an Astra DB collection through astrapy. It supports reads, writes, updates, deletes, counts, and agent-tool use.",
+  "explanation": "The Astra DB Data API component performs document operations directly through the astrapy Python SDK. You select an operation and provide its matching input, such as a filter, document, update, or count bound; the component returns Data, Table, and raw-result outputs. Tool Mode lets an agent control selected operation inputs while database settings remain fixed.",
+  "syntax": "Astra DB Data API component: operation + operation-specific inputs",
+  "parameters": [
+   {
+    "name": "token",
+    "type": "Astra DB Application Token",
+    "description": "Astra application token used to access the database."
+   },
+   {
+    "name": "environment",
+    "type": "Environment",
+    "description": "Astra environment, usually prod."
+   },
+   {
+    "name": "database_name",
+    "type": "Database",
+    "description": "Name of the Astra database."
+   },
+   {
+    "name": "keyspace",
+    "type": "Keyspace",
+    "description": "Name of the keyspace."
+   },
+   {
+    "name": "collection",
+    "type": "Collection",
+    "description": "Name of the collection."
+   },
+   {
+    "name": "operation",
+    "type": "Operation",
+    "description": "Selected Data API operation."
+   },
+   {
+    "name": "filter_query",
+    "type": "Filter",
+    "description": "MongoDB-style filter for matching documents."
+   },
+   {
+    "name": "projection",
+    "type": "Projection",
+    "description": "Fields to return from matching documents."
+   },
+   {
+    "name": "sort",
+    "type": "Sort",
+    "description": "Sort specification for query results."
+   },
+   {
+    "name": "limit",
+    "type": "Limit",
+    "description": "Maximum number of documents to return."
+   },
+   {
+    "name": "document",
+    "type": "Document",
+    "description": "One JSON document for an insert operation."
+   },
+   {
+    "name": "documents",
+    "type": "Documents",
+    "description": "JSON document list for Insert Many."
+   }
+  ],
+  "returns": "Data: a list of JSON documents, or a one-item write summary. Table: the same result in tabular form. Raw Result: the astrapy result envelope.",
+  "example": {
+   "title": "Find documents with astrapy",
+   "code": "from astrapy import DataAPIClient\n\nclient = DataAPIClient(\"AstraCS:your-token\")\ndb = client.get_database(\"https://example-12345.apps.astra.datastax.com\")\ncollection = db.get_collection(\"users\", keyspace=\"default_keyspace\")\n\nresult = collection.find(\n    {\"role\": \"engineer\", \"active\": True},\n    projection={\"name\": 1, \"role\": 1},\n    limit=10,\n)\n\nfor document in result:\n    print(document)",
+   "language": "python",
+   "explanation": "This direct astrapy example finds active engineer documents and returns selected fields."
+  },
+  "useCases": [
+   {
+    "title": "Query collection documents",
+    "scenario": "Use find, find_one, filters, projections, sorting, and limits for exact-match or compound metadata queries."
+   },
+   {
+    "title": "Modify documents",
+    "scenario": "Use insert, update, delete, and Data API operators to manage collection records."
+   },
+   {
+    "title": "Build an agent tool",
+    "scenario": "Expose operation and payload inputs to an Agent while retaining database, keyspace, and collection control."
+   },
+   {
+    "title": "Count records",
+    "scenario": "Use count_documents with an upper bound or estimated_document_count for document counts."
+   }
+  ],
+  "related": [
+   "Astra DB",
+   "Astra DB Tool",
+   "Astra DB CQL",
+   "Astra DB Chat Memory",
+   "Graph RAG",
+   "Hyper-Converged Database (HCD)",
+   "Create a vector RAG chatbot"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "What is the Astra DB Data API component?",
+    "answer": "It runs document-level operations such as find, insert, update, delete, and count against an Astra DB collection. It passes these operations directly to the astrapy SDK instead of using the langchain-astradb code path.",
+    "followUp": "When would the Astra DB component be a better choice? It is aimed at vector ingestion and search through AstraDBVectorStore, while this component is aimed at direct document operations."
+   },
+   {
+    "question": "What outputs does it provide?",
+    "answer": "The component exposes Data, Table, and Raw Result outputs. Data contains documents or a one-item write summary, Table presents the same result for tabular use, and Raw Result preserves the astrapy response envelope.",
+    "followUp": "Why use Raw Result? It lets a flow inspect fields such as matched_count and modified_count that may matter when interpreting an update."
+   },
+   {
+    "question": "How can an agent use this component?",
+    "answer": "Tool Mode allows an agent to control tool-enabled inputs such as operation, filter_query, limit, document, documents, and update. The flow author still controls the database, keyspace, and collection configuration.",
+    "followUp": "Why keep those connection settings fixed? It limits the agent's scope to the configured Astra DB location while allowing it to choose the operation and payload."
+   }
+  ],
+  "keyPoints": [
+   "It supports document-level reads, writes, updates, deletes, and count operations.",
+   "The component calls astrapy directly and does not use the langchain-astradb runtime path.",
+   "Updates can use Data API operators such as $set, $inc, $push, and $unset.",
+   "For count_documents, upper_bound limits how many records the operation scans.",
+   "Write operations return one summary item, which can include inserted IDs or modified and deleted counts.",
+   "Several operation and payload inputs can be exposed to an agent through Tool Mode."
+  ],
+  "gotchas": [
+   "Only inputs for the selected operation appear in the visual editor. Other operation fields are hidden.",
+   "A collection can be created from the component, including one with a vectorize integration, without installing langchain-astradb.",
+   "An LFX-only installation needs the DataStax bundle installed separately, followed by a Langflow restart."
+  ],
+  "checkedAt": "2026-12-04"
+ },
  "Azure OpenAI": {
   "sourceUrl": "https://docs.langflow.org/bundles-azure",
   "sourceTitle": "Azure | Langflow Documentation",
@@ -1061,6 +1196,74 @@
   ],
   "gotchas": [
    "Use the component inspection panel to view or change parameters that are not shown in the visual editor."
+  ],
+  "checkedAt": "2026-12-04"
+ },
+ "BigQuery": {
+  "sourceUrl": "https://docs.langflow.org/bundles-google",
+  "sourceTitle": "Google components | Langflow Documentation",
+  "summary": "Langflow's BigQuery component runs SQL queries against Google BigQuery datasets and tables. It authenticates with an uploaded Google service-account JSON file.",
+  "explanation": "The BigQuery component connects Langflow to Google BigQuery. It uses an uploaded Google service-account JSON file and can run SQL queries against configured datasets and tables.",
+  "syntax": "SELECT film, category, year_film FROM `project.dataset.table` LIMIT 10",
+  "parameters": [],
+  "returns": "Query results from a BigQuery dataset or table.",
+  "example": {
+   "title": "Query BigQuery",
+   "code": "from langflow.components.google import BigQueryComponent\n\ncomponent = BigQueryComponent()\nresult = component.build_results(\n    query=\"SELECT film, category, year_film FROM `project.dataset.oscar_winners` LIMIT 10\"\n)\nprint(result)",
+   "language": "python",
+   "explanation": "This Python example shows the component query shape, but the page does not document a runnable Python API signature."
+  },
+  "useCases": [
+   {
+    "title": "Retrieve warehouse data",
+    "scenario": "Run a SQL query against a BigQuery table from a Langflow flow."
+   },
+   {
+    "title": "Test database access",
+    "scenario": "Connect chat input and output to inspect query results in the Playground."
+   },
+   {
+    "title": "Authenticate a flow",
+    "scenario": "Use a service-account JSON file for component authentication."
+   }
+  ],
+  "related": [
+   "Google Generative AI",
+   "Google Generative AI Embeddings",
+   "Google Search API",
+   "Google Workspace actions",
+   "Google Vertex AI"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "What does the BigQuery component do?",
+    "answer": "The BigQuery component lets a Langflow flow execute SQL against BigQuery datasets and tables. It needs a Google Cloud project, the BigQuery API, a suitable service account, and a running Langflow server.",
+    "followUp": "What credentials does it use? Upload the service account's JSON private-key file in the component's Upload Service Account JSON field."
+   },
+   {
+    "question": "How is BigQuery authentication configured?",
+    "answer": "Create a Google Cloud service account, assign BigQuery Job User, create a JSON key, and upload that file in the component. Dataset permissions may also be needed.",
+    "followUp": "How can you verify access? Connect Chat Input and Chat Output, then submit a valid SQL query in the Playground."
+   },
+   {
+    "question": "How do you test the connection?",
+    "answer": "A flow can connect Chat Input and Chat Output to the BigQuery component. A successful SQL response confirms that the component can reach the selected table.",
+    "followUp": "What should the test query contain? It should use valid BigQuery SQL and reference the target dataset and table."
+   }
+  ],
+  "keyPoints": [
+   "BigQuery support is provided by the Google bundle's BigQuery component.",
+   "The component runs SQL and returns data from BigQuery datasets.",
+   "The Google Cloud project must have the BigQuery API enabled.",
+   "The flow needs an existing BigQuery dataset and table to query.",
+   "After upload, the component uses the service-account JSON file to query datasets and tables.",
+   "A successful chat response verifies access to the selected BigQuery table."
+  ],
+  "gotchas": [
+   "Direct LFX installations need the separate Google bundle before the BigQuery component is available.",
+   "The service account must have the BigQuery Job User role, and dataset access may also be required.",
+   "This warning applies to the Google Search API component on the same page, not to BigQuery."
   ],
   "checkedAt": "2026-12-04"
  },
@@ -2838,6 +3041,1230 @@
   ],
   "checkedAt": "2026-12-04"
  },
+ "DeepSeek text generation": {
+  "sourceUrl": "https://docs.langflow.org/bundles-deepseek",
+  "sourceTitle": "DeepSeek | Langflow Documentation",
+  "summary": "Langflow's DeepSeek component generates text with DeepSeek language models. It can return a message or a language-model object for other LLM-based components.",
+  "explanation": "The DeepSeek component connects Langflow to a DeepSeek language model. It can return generated text as a message or provide a language-model output for components such as agents and Smart Transform.",
+  "syntax": "uv pip install \"lfx-bundles[deepseek]\"",
+  "parameters": [
+   {
+    "name": "max_tokens",
+    "type": "Integer",
+    "description": "Maximum number of output tokens. Use 0 for unlimited; allowed range is 0–128000."
+   },
+   {
+    "name": "model_kwargs",
+    "type": "Dictionary",
+    "description": "Extra keyword arguments for the model."
+   },
+   {
+    "name": "json_mode",
+    "type": "Boolean",
+    "description": "Forces JSON output when true, even without a schema."
+   },
+   {
+    "name": "model_name",
+    "type": "String",
+    "description": "DeepSeek model name. Defaults to `deepseek-chat`."
+   },
+   {
+    "name": "api_base",
+    "type": "String",
+    "description": "Base URL used for API requests. Defaults to `https://api.deepseek.com`."
+   },
+   {
+    "name": "api_key",
+    "type": "SecretString",
+    "description": "DeepSeek API key used for authentication."
+   },
+   {
+    "name": "temperature",
+    "type": "Float",
+    "description": "Response randomness, from 0.0 to 2.0. Defaults to 1.0."
+   },
+   {
+    "name": "seed",
+    "type": "Integer",
+    "description": "Seed for random generation. Reusing it can improve reproducibility."
+   }
+  ],
+  "returns": "The component returns either a Model Response (Message) or a Language Model (LanguageModel).",
+  "example": {
+   "title": "Generate text with DeepSeek",
+   "code": "from langflow.components.models import DeepSeekModel\n\nmodel = DeepSeekModel(\n    model_name=\"deepseek-chat\",\n    api_key=\"YOUR_DEEPSEEK_API_KEY\",\n    temperature=1.0,\n)\nresponse = model.invoke(\"Explain recursion in one sentence.\")\nprint(response)",
+   "language": "python",
+   "explanation": "This example creates a DeepSeek model with an API key and asks it to generate text."
+  },
+  "useCases": [
+   {
+    "title": "Generate text",
+    "scenario": "Use the component to produce generated text as a message for an application or workflow."
+   },
+   {
+    "title": "Power another LLM component",
+    "scenario": "Connect the language-model output to an Agent or Smart Transform component."
+   },
+   {
+    "title": "Request JSON output",
+    "scenario": "Set JSON mode when a workflow needs JSON output from the model."
+   }
+  ],
+  "related": [
+   "Language model components",
+   "Agent",
+   "Smart Transform",
+   "lfx-bundles",
+   "Additional bundles"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "What does the DeepSeek text generation component do?",
+    "answer": "The component uses the DeepSeek API to generate text. It can return either a message response or a language-model value.",
+    "followUp": "When should the language-model output be used? Use it when another LLM-based component, such as an agent or Smart Transform, needs DeepSeek as its model."
+   },
+   {
+    "question": "Which settings select and authenticate the DeepSeek model?",
+    "answer": "The default model is `deepseek-chat`. The API base defaults to `https://api.deepseek.com`, and an API key is used for authentication.",
+    "followUp": "How can the endpoint be changed? Set the `api_base` parameter to the required API request base URL."
+   },
+   {
+    "question": "How do temperature and seed affect generation?",
+    "answer": "`temperature` controls response randomness and accepts values from 0.0 to 2.0, with 1.0 as the default. The `seed` parameter can make results more reproducible when the same integer is reused.",
+    "followUp": "How would you increase variation while keeping other settings unchanged? Use a different seed, or adjust temperature upward within its documented range."
+   }
+  ],
+  "keyPoints": [
+   "The component has two useful output forms: a generated message or a language-model object.",
+   "Choose the language-model output when another LLM-based component must use DeepSeek.",
+   "`max_tokens` limits how many tokens the model can produce.",
+   "`model_kwargs` passes extra model options that are not exposed as separate fields.",
+   "`model_name` selects the DeepSeek model and defaults to `deepseek-chat`.",
+   "`temperature` controls randomness, from 0.0 to 2.0, and defaults to 1.0."
+  ],
+  "gotchas": [
+   "Install the DeepSeek provider bundle before using the component. It is not included by default.",
+   "The maximum token setting accepts 0 through 128000. A value of 0 means no stated limit.",
+   "Enabling JSON mode forces JSON output even when no schema is supplied."
+  ],
+  "checkedAt": "2026-12-04"
+ },
+ "DuckDuckGo Search": {
+  "sourceUrl": "https://docs.langflow.org/bundles-duckduckgo",
+  "sourceTitle": "DuckDuckGo | Langflow Documentation",
+  "summary": "DuckDuckGo Search queries DuckDuckGo and returns limited search results. It provides controls for result count and snippet length.",
+  "explanation": "The component sends input_value to DuckDuckGo and limits both the number of results and the snippet size. It returns the results in a Table whose text field contains all results as one string.",
+  "syntax": "",
+  "parameters": [
+   {
+    "name": "input_value",
+    "type": "String",
+    "description": "Search query sent to DuckDuckGo."
+   },
+   {
+    "name": "max_results",
+    "type": "Integer",
+    "description": "Maximum number of results. Default: 5."
+   },
+   {
+    "name": "max_snippet_length",
+    "type": "Integer",
+    "description": "Maximum length of each result snippet. Default: 100."
+   }
+  ],
+  "returns": "A Table containing a list of search results. The text key contains the results as one string.",
+  "example": {
+   "title": "Run a DuckDuckGo search",
+   "code": "from lfx.components.tools.duckduckgo import DuckDuckGoSearch\n\nsearch = DuckDuckGoSearch(\n    input_value=\"Langflow documentation\",\n    max_results=3,\n    max_snippet_length=80,\n)\nprint(search.build_results())",
+   "language": "python",
+   "explanation": "Creates the search component, sets result limits, and prints its output."
+  },
+  "useCases": [
+   {
+    "title": "Web lookup",
+    "scenario": "Find web pages or facts from a Langflow workflow."
+   },
+   {
+    "title": "Controlled search output",
+    "scenario": "Reduce output size by limiting result count and snippet length."
+   }
+  ],
+  "related": [
+   "Web Search component",
+   "SearchApi bundle"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "What does DuckDuckGo Search do?",
+    "answer": "The component searches DuckDuckGo with the value provided by input_value. It returns a Table, and the text key contains the results as one string.",
+    "followUp": "How can output size be controlled? Set max_results to limit the number of results and max_snippet_length to limit each snippet."
+   },
+   {
+    "question": "What are the main input parameters?",
+    "answer": "input_value is the search query. max_results defaults to 5, and max_snippet_length defaults to 100 characters per snippet.",
+    "followUp": "Which setting changes the amount of text in each result? max_snippet_length changes the maximum snippet length."
+   },
+   {
+    "question": "How do you enable this component?",
+    "answer": "Install the DuckDuckGo bundle with uv pip install lfx-duckduckgo, then restart Langflow. Use lfx extension list to check that the bundle loaded.",
+    "followUp": "How can all no-Torch optional providers be installed? Use uv pip install \"langflow[bundles]\"."
+   }
+  ],
+  "keyPoints": [
+   "It searches the web with DuckDuckGo and supports limits for the returned results.",
+   "The output is a Table containing the search results under the text key.",
+   "input_value holds the query sent to DuckDuckGo.",
+   "max_results controls how many search results are returned.",
+   "max_snippet_length controls the maximum size of each result snippet."
+  ],
+  "gotchas": [
+   "Install the optional DuckDuckGo bundle before using this component."
+  ],
+  "checkedAt": "2026-12-04"
+ },
+ "Elasticsearch": {
+  "sourceUrl": "https://docs.langflow.org/bundles-elastic",
+  "sourceTitle": "Elastic | Langflow Documentation",
+  "summary": "The Elastic bundle adds Langflow components for Elasticsearch and OpenSearch. The Elasticsearch component uses ElasticsearchStore to read and write vector data.",
+  "explanation": "The Elastic bundle provides Langflow components for Elasticsearch and OpenSearch. The Elasticsearch component uses ElasticsearchStore to read and write vector data. You configure the connection, index, authentication, embeddings, and search settings through component inputs.",
+  "syntax": "uv pip install \"lfx-bundles[elastic]\"",
+  "parameters": [
+   {
+    "name": "server_url",
+    "type": "String",
+    "description": "Elasticsearch server URL."
+   },
+   {
+    "name": "cloud_id",
+    "type": "String",
+    "description": "Elasticsearch Cloud ID."
+   },
+   {
+    "name": "index_name",
+    "type": "String",
+    "description": "Name of the Elasticsearch index."
+   },
+   {
+    "name": "ingest_data",
+    "type": "JSON",
+    "description": "Records to load into the vector store."
+   },
+   {
+    "name": "search_query",
+    "type": "String",
+    "description": "Query string for similarity search."
+   },
+   {
+    "name": "cache_vector_store",
+    "type": "Boolean",
+    "description": "Cache the vector store in memory when true; enabled by default."
+   },
+   {
+    "name": "username",
+    "type": "String",
+    "description": "Username for Elasticsearch authentication."
+   },
+   {
+    "name": "password",
+    "type": "SecretString",
+    "description": "Password for Elasticsearch authentication."
+   },
+   {
+    "name": "embedding",
+    "type": "Embeddings",
+    "description": "Embedding model to use."
+   },
+   {
+    "name": "search_type",
+    "type": "String",
+    "description": "Search mode: similarity or mmr."
+   },
+   {
+    "name": "number_of_results",
+    "type": "Integer",
+    "description": "Number of search results to return; default 4."
+   },
+   {
+    "name": "search_score_threshold",
+    "type": "Float",
+    "description": "Minimum similarity score; default 0."
+   }
+  ],
+  "returns": "The component reads and writes vector data. Vector-store queries can produce search results as a list of JSON objects or as a table when both output formats are supported.",
+  "example": {
+   "title": "Install the Elastic bundle",
+   "code": "uv pip install \"lfx-bundles[elastic]\"",
+   "language": "bash",
+   "explanation": "Install the optional Elastic bundle before using the component."
+  },
+  "useCases": [
+   {
+    "title": "Semantic search",
+    "scenario": "Store documents with embeddings and retrieve similar records from an Elasticsearch index."
+   },
+   {
+    "title": "Elastic Cloud integration",
+    "scenario": "Use a Cloud ID and API key to connect a Langflow flow to Elastic Cloud."
+   },
+   {
+    "title": "Flow data handoff",
+    "scenario": "Pass vector-store search results to later flow components as JSON objects or a table."
+   }
+  ],
+  "related": [
+   "OpenSearch",
+   "OpenSearch (Multi-Model Multi-Embedding)",
+   "ElasticsearchStore",
+   "OpenSearchVectorSearch"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "How does the Elasticsearch component work?",
+    "answer": "The Elasticsearch component reads and writes vector data through ElasticsearchStore. Its inputs include the server connection, index, records, embeddings, and search settings.",
+    "followUp": "How can search behavior be changed? Set search_type to similarity or mmr, and adjust number_of_results and search_score_threshold."
+   },
+   {
+    "question": "How is Elasticsearch authentication configured?",
+    "answer": "Local deployments require username and password. Elastic Cloud can use an API key instead; when the key is supplied, username and password are not required.",
+    "followUp": "What connection details identify the service? Use the server URL for a regular connection or cloud_id for Elastic Cloud."
+   },
+   {
+    "question": "What does a vector store component produce?",
+    "answer": "A vector store component can return search results as a list of JSON objects or as a table when both formats are supported. The selected output can be passed to later flow components.",
+    "followUp": "What controls the returned results? The search type, result count, and minimum score threshold affect the search output."
+   }
+  ],
+  "keyPoints": [
+   "Use this component to store and retrieve embedded data in Elasticsearch.",
+   "Set index_name to choose the index used by the component.",
+   "Connect an embedding model through the embedding input.",
+   "search_type supports similarity by default and also supports mmr.",
+   "number_of_results controls how many matches are returned; its default is 4.",
+   "Use search_score_threshold to filter out results below a chosen similarity score."
+  ],
+  "gotchas": [
+   "The provider is not included by default. Install the optional bundle before using its components.",
+   "For a local Elasticsearch deployment, provide both a username and password.",
+   "For Elastic Cloud, an API key can replace username and password.",
+   "Certificate verification is enabled by default, so disable it only when your connection requires that setting."
+  ],
+  "checkedAt": "2026-12-04"
+ },
+ "EmpirioLabs AI image generation": {
+  "sourceUrl": "https://docs.langflow.org/bundles-empiriolabs",
+  "sourceTitle": "EmpirioLabs AI | Langflow Documentation",
+  "summary": "EmpirioLabs AI image generation creates images from text prompts through EmpirioLabs AI image models. It returns the API response as Data, which can include an image URL or base64 image content.",
+  "explanation": "The component sends a text prompt to an EmpirioLabs AI image model through the provider's OpenAI-compatible Images endpoint. It returns API data that can contain a generated image URL or base64 image content. A valid API key lets the component load current image models.",
+  "syntax": "",
+  "parameters": [
+   {
+    "name": "api_key",
+    "type": "SecretString",
+    "description": "EmpirioLabs API key used for authentication."
+   },
+   {
+    "name": "prompt",
+    "type": "String",
+    "description": "Text prompt used to create the image."
+   },
+   {
+    "name": "model_name",
+    "type": "String",
+    "description": "Image model to use. The component can fetch available models when the API key is valid."
+   },
+   {
+    "name": "aspect_ratio",
+    "type": "String",
+    "description": "Requested image aspect ratio when supported by the model."
+   },
+   {
+    "name": "size",
+    "type": "String",
+    "description": "Optional pixel size, such as 1024x1024. It overrides aspect_ratio when supported."
+   },
+   {
+    "name": "n",
+    "type": "Integer",
+    "description": "Number of images to generate."
+   },
+   {
+    "name": "seed",
+    "type": "Integer",
+    "description": "Seed for deterministic generation when supported."
+   },
+   {
+    "name": "negative_prompt",
+    "type": "String",
+    "description": "Text describing content to avoid when supported."
+   }
+  ],
+  "returns": "Data containing the EmpirioLabs AI image-generation API response, including a generated image URL or base64 content when available.",
+  "example": {
+   "title": "Generate an image",
+   "code": "from langflow.components.empiriolabs import EmpirioLabsImageGeneration\n\ncomponent = EmpirioLabsImageGeneration(\n    api_key=\"YOUR_EMPIRIOLABS_API_KEY\",\n    prompt=\"A small red cabin beside a lake\",\n    model_name=\"YOUR_IMAGE_MODEL\",\n    aspect_ratio=\"1:1\",\n    n=1,\n)\nresult = component.image_generation_results\nprint(result)",
+   "language": "python",
+   "explanation": "This example configures image generation with an API key, prompt, model, aspect ratio, and image count."
+  },
+  "useCases": [
+   {
+    "title": "Prompt-based image creation",
+    "scenario": "Create an image from a written description in a Langflow workflow."
+   },
+   {
+    "title": "Multiple image candidates",
+    "scenario": "Request several results for a single prompt."
+   },
+   {
+    "title": "Controlled output dimensions",
+    "scenario": "Guide image composition with a requested ratio or pixel size."
+   },
+   {
+    "title": "Negative prompting",
+    "scenario": "Exclude unwanted objects or styles when the selected model supports it."
+   }
+  ],
+  "related": [
+   "EmpirioLabs AI text generation",
+   "Chat Input",
+   "Chat Output",
+   "Prompt Template",
+   "Agent",
+   "Smart Transform"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "What does the EmpirioLabs AI image generation component do?",
+    "answer": "It creates an image from a text prompt by calling EmpirioLabs AI's OpenAI-compatible Images endpoint. The result is returned as Data and may include an image URL or base64 content.",
+    "followUp": "How can the output be used? Pass the returned Data to later flow components that accept image-generation results or inspect its URL or encoded content."
+   },
+   {
+    "question": "How are authentication and model selection configured?",
+    "answer": "The API key authenticates the request. The component uses the selected model_name, and with a valid key it can automatically retrieve the latest available image models.",
+    "followUp": "What should an application do if the model list is unavailable? Verify the API key and provider connection, then choose a supported model explicitly if the flow allows it."
+   },
+   {
+    "question": "How do size and aspect ratio interact?",
+    "answer": "aspect_ratio sets the requested shape when supported. size can set explicit pixels, such as 1024x1024, and takes precedence over aspect_ratio when the model supports explicit sizes.",
+    "followUp": "When should seed be used? Use it when the selected model supports deterministic generation and repeatable output is useful."
+   }
+  ],
+  "keyPoints": [
+   "The component turns a text prompt into an image with an EmpirioLabs AI image model.",
+   "Requests use EmpirioLabs AI's OpenAI-compatible Images endpoint.",
+   "The output type is Data, containing the provider response.",
+   "The result can include either an image URL or base64 image content.",
+   "The component can load the current image-model choices automatically.",
+   "The n parameter controls how many images the request asks for."
+  ],
+  "gotchas": [
+   "Install the provider bundle separately before using the component.",
+   "If the chosen model supports pixel dimensions, size overrides aspect_ratio.",
+   "Some options, such as seed and negative_prompt, depend on model support."
+  ],
+  "checkedAt": "2026-12-04"
+ },
+ "EmpirioLabs AI text generation": {
+  "sourceUrl": "https://docs.langflow.org/bundles-empiriolabs",
+  "sourceTitle": "EmpirioLabs AI | Langflow Documentation",
+  "summary": "The EmpirioLabs AI component generates text through EmpirioLabs OpenAI-compatible endpoints. It can return a message or a language model for other Langflow components.",
+  "explanation": "The EmpirioLabs AI component sends text to EmpirioLabs language models through OpenAI-compatible endpoints. It can return a message for direct output or a language model that another component, such as an Agent, can use.",
+  "syntax": "uv pip install lfx-empiriolabs\nlfx extension list",
+  "parameters": [
+   {
+    "name": "api_key",
+    "type": "SecretString",
+    "description": "EmpirioLabs API key used for authentication."
+   },
+   {
+    "name": "model_name",
+    "type": "String",
+    "description": "EmpirioLabs model identifier."
+   },
+   {
+    "name": "input_value",
+    "type": "String",
+    "description": "Text sent to the model."
+   },
+   {
+    "name": "system_message",
+    "type": "String",
+    "description": "Message that guides assistant behavior."
+   },
+   {
+    "name": "max_tokens",
+    "type": "Integer",
+    "description": "Maximum number of generated tokens; 0 means unlimited."
+   },
+   {
+    "name": "temperature",
+    "type": "Float",
+    "description": "Output randomness from 0.0 to 1.0; default 0.1."
+   },
+   {
+    "name": "seed",
+    "type": "Integer",
+    "description": "Seed used to control job reproducibility."
+   },
+   {
+    "name": "model_kwargs",
+    "type": "Dict",
+    "description": "Additional keyword arguments sent to the model."
+   },
+   {
+    "name": "json_mode",
+    "type": "Boolean",
+    "description": "When true, output JSON even without a schema."
+   },
+   {
+    "name": "stream",
+    "type": "Boolean",
+    "description": "Whether to stream the response; default false."
+   }
+  ],
+  "returns": "model: LanguageModel output containing a ChatOpenAI instance configured with EmpirioLabs AI parameters; the component can also output a Message response.",
+  "example": {
+   "title": "Install and verify the bundle",
+   "code": "uv pip install lfx-empiriolabs\nlfx extension list",
+   "language": "bash",
+   "explanation": "Install the optional bundle, then list extensions to verify that it loaded."
+  },
+  "useCases": [
+   {
+    "title": "Basic chat test",
+    "scenario": "Connect Chat Input and Chat Output to test text generation in Playground."
+   },
+   {
+    "title": "Use EmpirioLabs as another component's LLM",
+    "scenario": "Pass the LanguageModel output into an Agent or Smart Transform component."
+   },
+   {
+    "title": "Template-driven generation",
+    "scenario": "Connect Prompt Template to shape the input before generation."
+   }
+  ],
+  "related": [
+   "Language model components",
+   "Agent",
+   "Smart Transform",
+   "Chat Input",
+   "Chat Output",
+   "Prompt Template",
+   "Playground",
+   "EmpirioLabs AI image generation"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "How does the EmpirioLabs AI text generation component connect to the provider?",
+    "answer": "The component uses EmpirioLabs OpenAI-compatible endpoints. It accepts an API key, model name, input text, and generation settings.",
+    "followUp": "How can the model be used by another flow component? Connect its LanguageModel output to an Agent or Smart Transform component."
+   },
+   {
+    "question": "What are the component's output choices?",
+    "answer": "It can output a Message for direct use or a LanguageModel for another LLM-driven component. The model output is a ChatOpenAI instance configured with EmpirioLabs settings.",
+    "followUp": "Which output should be selected for an Agent? Use LanguageModel, because the Agent needs an LLM object."
+   },
+   {
+    "question": "How does model selection work?",
+    "answer": "The API key authenticates the request. With a valid key, the component automatically fetches the latest available models from EmpirioLabs.",
+    "followUp": "What should be checked if the model list does not update? Verify that the API key is valid and that the optional bundle is installed and loaded."
+   }
+  ],
+  "keyPoints": [
+   "Choose Message for generated output, or LanguageModel when another component needs the model.",
+   "A valid API key lets the component refresh the available model list.",
+   "Temperature controls randomness and accepts values from 0.0 through 1.0.",
+   "Streaming is off by default and can be enabled with the stream setting.",
+   "Use system_message to guide the assistant's behavior."
+  ],
+  "gotchas": [
+   "Install the optional bundle before using its components.",
+   "A zero max_tokens value removes the token limit, so use it only when that behavior is intended.",
+   "Keep temperature between 0.0 and 1.0; the default is 0.1."
+  ],
+  "checkedAt": "2026-12-04"
+ },
+ "Exa Search": {
+  "sourceUrl": "https://docs.langflow.org/bundles-exa",
+  "sourceTitle": "Exa | Langflow Documentation",
+  "summary": "Exa Search adds web search and content retrieval tools to Langflow Agents and MCP clients. It can return highlights, full text, and filtered results.",
+  "explanation": "The Exa Search component gives a Langflow Agent or MCP client two tools. One searches the web and can return highlights; the other retrieves highlights or full text for result IDs from the search.",
+  "syntax": "uv pip install lfx-exa\nlfx extension list",
+  "parameters": [
+   {
+    "name": "exa_api_key",
+    "type": "SecretString",
+    "description": "Your Exa API key."
+   },
+   {
+    "name": "search_type",
+    "type": "Dropdown",
+    "description": "Search mode: auto, fast, instant, or deep. Defaults to auto."
+   },
+   {
+    "name": "search_num_results",
+    "type": "Integer",
+    "description": "Maximum number of search results. Defaults to 10."
+   },
+   {
+    "name": "include_highlights",
+    "type": "Boolean",
+    "description": "Whether each result includes highlights. Defaults to true."
+   },
+   {
+    "name": "highlights_max_characters",
+    "type": "Integer",
+    "description": "Optional maximum characters per highlight; 0 uses Exa's default."
+   },
+   {
+    "name": "include_text",
+    "type": "Boolean",
+    "description": "Whether to return full page text. Defaults to false."
+   },
+   {
+    "name": "category",
+    "type": "Dropdown",
+    "description": "Optional result category filter."
+   },
+   {
+    "name": "max_age_hours",
+    "type": "Integer",
+    "description": "Optional maximum age of cached content in hours."
+   },
+   {
+    "name": "include_domains",
+    "type": "String",
+    "description": "Optional comma-separated domain allowlist."
+   },
+   {
+    "name": "exclude_domains",
+    "type": "String",
+    "description": "Optional comma-separated excluded domains."
+   }
+  ],
+  "returns": "Tools only: search and get_contents.",
+  "example": {
+   "title": "Install and verify the bundle",
+   "code": "uv pip install lfx-exa\nlfx extension list",
+   "language": "bash",
+   "explanation": "Install the Exa bundle, then list loaded extensions to check that it is available."
+  },
+  "useCases": [
+   {
+    "title": "Web research with highlights",
+    "scenario": "An Agent needs current web information and concise passages instead of complete pages."
+   },
+   {
+    "title": "Retrieve result content",
+    "scenario": "A workflow must read the full content of selected search results."
+   },
+   {
+    "title": "Filter by category",
+    "scenario": "A search should focus on a result type such as news or research papers."
+   },
+   {
+    "title": "Restrict domains",
+    "scenario": "A workflow should limit searches to approved sources."
+   }
+  ],
+  "related": [
+   "Langflow Agent component",
+   "MCP client",
+   "Exa Search API guide",
+   "Additional bundles",
+   "Install LFX with bundle components",
+   "lfx extension list"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "What tools does Exa Search provide?",
+    "answer": "The component exposes search and get_contents. Search returns Exa results and includes highlights by default; get_contents uses result IDs to fetch highlights or full text.",
+    "followUp": "How would you reduce context size? Keep highlights enabled and avoid requesting full text unless the workflow needs it."
+   },
+   {
+    "question": "What search types are available?",
+    "answer": "auto is the default search type and is recommended for most uses. Other choices are fast, instant, and deep.",
+    "followUp": "When might a workflow use another mode? It can select a different mode when its latency or search-depth needs differ from the default."
+   },
+   {
+    "question": "What configuration and output does the component have?",
+    "answer": "The component accepts an Exa API key, search controls, content options, filters, and cache settings. It outputs only tools, rather than ordinary text data.",
+    "followUp": "How can results be restricted? Use a category, an include-domains allowlist, or excluded domains."
+   }
+  ],
+  "keyPoints": [
+   "The search tool queries the web and normally adds highlights to each result.",
+   "The content tool needs result IDs produced by a search.",
+   "Search mode can be auto, fast, instant, or deep.",
+   "The result limit is an integer and defaults to ten.",
+   "Category filtering supports six documented result categories.",
+   "Include domains accepts a comma-separated domain allowlist."
+  ],
+  "gotchas": [
+   "Install the separate Exa bundle before using this component.",
+   "Full page text can use more tokens, so highlights are the preferred default output.",
+   "The cache-age setting has special zero and negative-one meanings."
+  ],
+  "checkedAt": "2026-12-04"
+ },
+ "Execute Figranium Task": {
+  "sourceUrl": "https://docs.langflow.org/bundles-figranium",
+  "sourceTitle": "Figranium | Langflow Documentation",
+  "summary": "Execute Figranium Task runs a saved Figranium task and returns its execution result as Data. It connects to Figranium with an instance URL and API key.",
+  "explanation": "The Execute Figranium Task component sends a task request to a Figranium instance using the supplied URL and API key. It waits for the synchronous browser run to finish, passes optional JSON variables, and returns the execution result as Data.",
+  "syntax": "",
+  "parameters": [
+   {
+    "name": "Figranium URL (base_url)",
+    "type": "String",
+    "description": "Base URL of the Figranium instance, for example https://figranium.example.com or http://localhost:11345."
+   },
+   {
+    "name": "API Key (api_key)",
+    "type": "SecretString",
+    "description": "Figranium API key."
+   },
+   {
+    "name": "Task ID (task_id)",
+    "type": "String",
+    "description": "ID of the saved task to run."
+   },
+   {
+    "name": "Variables (task_variables)",
+    "type": "String",
+    "description": "Optional task variables encoded as a JSON object. Default: {}."
+   },
+   {
+    "name": "Timeout (timeout)",
+    "type": "Integer",
+    "description": "Maximum wait time for task completion, in seconds. Default: 120."
+   }
+  ],
+  "returns": "Execution result as Data.",
+  "example": {
+   "title": "Component inputs and output",
+   "code": "from langflow.custom import Component\nfrom langflow.io import DataInput, SecretStrInput, StrInput, IntInput\nfrom langflow.schema import Data\n\nclass ExecuteFigraniumTask(Component):\n    display_name = \"Execute Figranium Task\"\n    description = \"Run a saved Figranium task.\"\n    inputs = [\n        StrInput(name=\"base_url\"),\n        SecretStrInput(name=\"api_key\"),\n        StrInput(name=\"task_id\"),\n        StrInput(name=\"task_variables\", value=\"{}\"),\n        IntInput(name=\"timeout\", value=120),\n    ]\n    outputs = [\n        {\"name\":\"result\", \"display_name\":\"Result\", \"method\":\"run_task\"}\n    ]\n\n    def run_task(self) -> Data:\n        return self.execute_task()\n",
+   "language": "python",
+   "explanation": "Illustrative component shape showing the documented inputs and Data output; the page does not publish a standalone runnable API snippet."
+  },
+  "useCases": [
+   {
+    "title": "Run a saved browser task",
+    "scenario": "A flow needs to run a browser automation already saved in Figranium."
+   },
+   {
+    "title": "Pass task variables",
+    "scenario": "A flow must send changing input values to the same saved automation."
+   },
+   {
+    "title": "Continue with the execution result",
+    "scenario": "A flow needs the completed automation result for later processing."
+   }
+  ],
+  "related": [
+   "List Figranium Tasks",
+   "List Figranium Executions",
+   "Figranium"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "What inputs does Execute Figranium Task use?",
+    "answer": "The component requires the Figranium base URL, API key, and saved task ID. It can also receive task variables as a JSON object and has a timeout setting whose default is 120 seconds.",
+    "followUp": "How would you make a long task safer? Increase the timeout to match the browser automation duration and use HTTPS when the server is outside the private network."
+   },
+   {
+    "question": "How does the component execute and return a task?",
+    "answer": "It runs a saved task through the Figranium HTTP API. Figranium performs the task synchronously, so the component waits for completion and returns the execution result as Data.",
+    "followUp": "What output type should downstream Langflow components expect? A Data object containing the task execution result."
+   },
+   {
+    "question": "How is the Figranium integration installed?",
+    "answer": "The bundle is an optional provider in the lfx-bundles metapackage. Install the Figranium extra, or use the broader bundles extras for Langflow or standalone LFX.",
+    "followUp": "Why might a user choose the provider extra instead of every bundle? It installs only the integration needed, reducing unnecessary dependencies."
+   }
+  ],
+  "keyPoints": [
+   "Use it to start an existing saved task and receive its result.",
+   "Pass runtime values such as a query through the task_variables input.",
+   "The component's output is a Langflow Data value.",
+   "The integration communicates with Figranium over its HTTP API."
+  ],
+  "gotchas": [
+   "Long browser automations need a timeout greater than the default of 120 seconds.",
+   "Use HTTPS when the Figranium server is outside the private network because the API key is sent in request headers.",
+   "The API key is required and must be created in Figranium under Settings.",
+   "The task ID must identify a saved task; use the list component to discover it."
+  ],
+  "checkedAt": "2026-12-04"
+ },
+ "FAISS vector store": {
+  "sourceUrl": "https://docs.langflow.org/bundles-faiss",
+  "sourceTitle": "FAISS | Langflow Documentation",
+  "summary": "The FAISS component connects Langflow to the FAISS vector library through a LangChain vector-store instance. It supports ingesting data, embedding it, and searching for a query.",
+  "explanation": "The FAISS component connects Langflow to a FAISS vector store. It uses LangChain vector-store instances for reading and writing. Configure the component with inputs such as embeddings, data to ingest, a search query, and a result count. Search output can be passed to later flow components as JSON objects or a table.",
+  "syntax": "uv pip install \"lfx-bundles[faiss]\"",
+  "parameters": [
+   {
+    "name": "query",
+    "type": "Input parameter",
+    "description": "The query to search for in the vector store."
+   },
+   {
+    "name": "ingest_data",
+    "type": "JSON Input parameter",
+    "description": "The list of data to ingest into the vector store."
+   },
+   {
+    "name": "allow_dangerous_deserialization",
+    "type": "Boolean Input parameter",
+    "description": "Allows loading pickle files from untrusted sources when set to True."
+   },
+   {
+    "name": "embedding",
+    "type": "Embeddings Input parameter",
+    "description": "The embedding function used by the vector store."
+   },
+   {
+    "name": "number_of_results",
+    "type": "Integer Input parameter",
+    "description": "Number of results returned from the search. Default: 4."
+   }
+  ],
+  "returns": "Search results that can be passed to downstream components as a list of JSON objects or a tabular Table.",
+  "example": {
+   "title": "Install the FAISS bundle",
+   "code": "uv pip install \"lfx-bundles[faiss]\"",
+   "language": "bash",
+   "explanation": "Install the optional FAISS bundle before using the component."
+  },
+  "useCases": [
+   {
+    "title": "Store documents",
+    "scenario": "Use the component to add embedded content to a FAISS vector store for later similarity searches."
+   },
+   {
+    "title": "Search indexed content",
+    "scenario": "Send a query and a result limit to retrieve matching content from the vector store."
+   },
+   {
+    "title": "Continue a retrieval flow",
+    "scenario": "Pass returned matches to later nodes as JSON objects or a table."
+   }
+  ],
+  "related": [
+   "FAISS vector store",
+   "LangChain vector store",
+   "embedding",
+   "ingest_data",
+   "query",
+   "number_of_results",
+   "allow_dangerous_deserialization"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "What does the FAISS component provide?",
+    "answer": "The component provides access to the FAISS library through a FAISS vector-store instance. Because Langflow uses LangChain, the instance handles the underlying vector-store read and write operations.",
+    "followUp": "How can search results move through a flow? They can be emitted as JSON objects or as a tabular Table, with the format selectable near the output port when both are supported."
+   },
+   {
+    "question": "What are the main data and search inputs?",
+    "answer": "The embedding input supplies the embedding function used by the vector store. The component also accepts data for ingestion and a query for searching.",
+    "followUp": "What controls the result size? The number_of_results input controls how many search results are returned, and its documented default is 4."
+   },
+   {
+    "question": "How is FAISS made available in Langflow?",
+    "answer": "The bundle is optional. Install the FAISS provider through the lfx-bundles extra, or install the broader bundles extra when appropriate.",
+    "followUp": "Where should provider-specific options be checked? Consult the LangChain API reference and the provider documentation, because some options are not exposed as component parameters."
+   }
+  ],
+  "keyPoints": [
+   "FAISS is an optional provider bundle, not a required part of every installation.",
+   "The component exposes FAISS through a vector-store integration.",
+   "Langflow relies on a LangChain vector-store instance for the component's read and write behavior.",
+   "The ingest_data input supplies items that should be added to the store.",
+   "The query input specifies the search text or request sent to the vector store.",
+   "number_of_results sets the search result limit and defaults to four."
+  ],
+  "gotchas": [
+   "Allowing dangerous deserialization can load pickle files from untrusted sources. Use this option only when that risk is acceptable.",
+   "The editor may hide some inputs. Use the component inspection panel to view or change all parameters."
+  ],
+  "checkedAt": "2026-12-04"
+ },
+ "Firecrawl Crawl API": {
+  "sourceUrl": "https://docs.langflow.org/bundles-firecrawl",
+  "sourceTitle": "Firecrawl | Langflow Documentation",
+  "summary": "Firecrawl Crawl API crawls a URL and its accessible sub-pages. It returns the Firecrawl API response as Data.",
+  "explanation": "Firecrawl Crawl API crawls a starting URL and its accessible sub-pages. It sends the API key, URL, timeout, optional idempotency key, crawler options, and scrape options, then returns the Firecrawl response as Data.",
+  "syntax": "Firecrawl Crawl API(api_key, url, timeout, idempotency_key, crawlerOptions, scrapeOptions)",
+  "parameters": [
+   {
+    "name": "api_key",
+    "type": "SecretString",
+    "description": "SecretString input containing the Firecrawl API key."
+   },
+   {
+    "name": "url",
+    "type": "String",
+    "description": "Starting URL to crawl."
+   },
+   {
+    "name": "timeout",
+    "type": "Integer",
+    "description": "Request timeout in milliseconds."
+   },
+   {
+    "name": "idempotency_key",
+    "type": "String",
+    "description": "Optional key used to ensure unique requests."
+   },
+   {
+    "name": "crawlerOptions",
+    "type": "Data",
+    "description": "Crawler settings sent with the request."
+   },
+   {
+    "name": "scrapeOptions",
+    "type": "Data",
+    "description": "Page settings sent with the request."
+   }
+  ],
+  "returns": "Data containing the Firecrawl API response.",
+  "example": {
+   "title": "Configure a crawl request",
+   "code": "from langflow.components.firecrawl import FirecrawlCrawlAPI\n\ncomponent = FirecrawlCrawlAPI(\n    api_key=\"fc-your-key\",\n    url=\"https://example.com\",\n    timeout=30000,\n    crawler_options={},\n    scrape_options={},\n)\nresult = component.build_results()",
+   "language": "python",
+   "explanation": "This example shows the documented inputs for a crawl component. Use the component inside Langflow rather than running this standalone snippet."
+  },
+  "useCases": [
+   {
+    "title": "Crawl related pages",
+    "scenario": "Collect content from a site section by starting at its main URL and following accessible sub-pages."
+   },
+   {
+    "title": "Configure crawl and scrape behavior",
+    "scenario": "Send page-processing settings together with crawl settings for a customized request."
+   },
+   {
+    "title": "Identify a request",
+    "scenario": "Use a request key when an operation must be uniquely identified."
+   }
+  ],
+  "related": [
+   "Firecrawl Scrape API",
+   "Firecrawl Map API",
+   "Firecrawl Search API",
+   "Additional bundles",
+   "Install LFX with bundle components"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "What does the Firecrawl Crawl API component do?",
+    "answer": "The component starts with one URL and crawls that URL plus accessible sub-pages. Its result is returned as Data.",
+    "followUp": "How can request behavior be customized? Pass crawler options and scrape options to control the crawl and page processing."
+   },
+   {
+    "question": "What are the main inputs?",
+    "answer": "The API key authenticates the Firecrawl request. The URL identifies the starting page, and timeout sets the request limit in milliseconds.",
+    "followUp": "What other request input can prevent duplicate operations? An optional idempotency key can ensure unique requests."
+   },
+   {
+    "question": "Why are there separate crawler and scrape options?",
+    "answer": "Crawler options contain crawl settings, while scrape options contain page-level settings sent with the request. Both are Data inputs.",
+    "followUp": "How does this differ from the Map API? Map returns related URLs, while Crawl returns results from the URL and accessible sub-pages."
+   }
+  ],
+  "keyPoints": [
+   "Crawling begins with the supplied URL and includes its accessible sub-pages.",
+   "The component exposes the Firecrawl API response as a Data output.",
+   "The API key is a SecretString input used to authenticate Firecrawl.",
+   "Timeout is an integer measured in milliseconds.",
+   "An idempotency key may be supplied when unique requests are needed.",
+   "Crawler options are sent as Data with the crawl request.",
+   "Scrape options provide page settings for the crawl request."
+  ],
+  "gotchas": [
+   "Install the Firecrawl bundle separately before using these components.",
+   "The idempotency key is optional, but it can help make repeated requests unique."
+  ],
+  "checkedAt": "2026-12-04"
+ },
+ "Firecrawl Map API": {
+  "sourceUrl": "https://docs.langflow.org/bundles-firecrawl",
+  "sourceTitle": "Firecrawl | Langflow Documentation",
+  "summary": "Firecrawl Map API maps starting URLs and returns related URLs as Langflow Data. It can use sitemap settings and optionally scan subdomains.",
+  "explanation": "Firecrawl Map API maps one or more starting URLs and returns related URLs. The component sends options that control sitemap use and whether subdomains are included, then exposes the API response as Data.",
+  "syntax": "FirecrawlMapAPI(api_key, urls, ignore_sitemap, sitemap_only, include_subdomains)",
+  "parameters": [
+   {
+    "name": "api_key",
+    "type": "SecretString",
+    "description": "SecretString input containing the Firecrawl API key."
+   },
+   {
+    "name": "urls",
+    "type": "String",
+    "description": "Starting URLs, separated by commas or new lines."
+   },
+   {
+    "name": "ignore_sitemap",
+    "type": "Boolean",
+    "description": "Whether to ignore sitemap.xml during crawling."
+   },
+   {
+    "name": "sitemap_only",
+    "type": "Boolean",
+    "description": "Whether to return only links found in the sitemap."
+   },
+   {
+    "name": "include_subdomains",
+    "type": "Boolean",
+    "description": "Whether to scan subdomains of the supplied URL."
+   }
+  ],
+  "returns": "The Firecrawl API response as Data, containing the mapped related URLs.",
+  "example": {
+   "title": "Map a website",
+   "code": "from langflow.components.firecrawl import FirecrawlMapAPI\n\ncomponent = FirecrawlMapAPI(\n    api_key=\"fc-your-key\",\n    urls=\"https://example.com\",\n    ignore_sitemap=False,\n    sitemap_only=False,\n    include_subdomains=False,\n)\nresult = component.build_results()",
+   "language": "python",
+   "explanation": "This creates a map request for one website. The result contains the API response as Langflow Data."
+  },
+  "useCases": [
+   {
+    "title": "Find related URLs",
+    "scenario": "Discover pages for a website before building a crawl or indexing workflow."
+   },
+   {
+    "title": "Use sitemap links",
+    "scenario": "Limit discovery to sitemap entries when a site publishes a reliable sitemap."
+   },
+   {
+    "title": "Scan subdomains",
+    "scenario": "Include pages hosted on subdomains during site mapping."
+   }
+  ],
+  "related": [
+   "Firecrawl Scrape API",
+   "Firecrawl Crawl API",
+   "Firecrawl Search API"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "What does the Firecrawl Map API component do?",
+    "answer": "The Firecrawl Map API component takes a list of starting URLs and returns a list of related URLs. Its output is the Firecrawl API response as Data.",
+    "followUp": "How can sitemap behavior be changed? Set Ignore Sitemap to true to skip sitemap.xml, or set Sitemap Only to true to return only sitemap links."
+   },
+   {
+    "question": "What are the main inputs?",
+    "answer": "The api_key parameter is a SecretString containing the key used for Firecrawl API requests. The urls parameter is a String containing one or more starting URLs.",
+    "followUp": "How would you pass several URLs? Use commas or new lines between the URLs."
+   },
+   {
+    "question": "Which options control URL discovery?",
+    "answer": "Ignore Sitemap controls whether sitemap.xml is skipped. Sitemap Only limits results to links found in the sitemap, and Include Subdomains also scans subdomains.",
+    "followUp": "What is a practical use for Include Subdomains? It can include related pages hosted on subdomains when mapping a site."
+   }
+  ],
+  "keyPoints": [
+   "Use this component to discover related links from a starting website.",
+   "The component exposes the Firecrawl response through Langflow's Data output.",
+   "Pass a Firecrawl API key through the api_key input.",
+   "The urls input accepts one or more URLs separated by commas or line breaks.",
+   "Set ignore_sitemap to true when sitemap.xml should not be used.",
+   "Set sitemap_only to true to restrict results to sitemap links.",
+   "Set include_subdomains to true to scan subdomains too."
+  ],
+  "gotchas": [
+   "Install the Firecrawl bundle separately before using this component.",
+   "Provide multiple starting URLs as comma-separated values or on separate lines."
+  ],
+  "checkedAt": "2026-12-04"
+ },
+ "Firecrawl Scrape API": {
+  "sourceUrl": "https://docs.langflow.org/bundles-firecrawl",
+  "sourceTitle": "Firecrawl | Langflow Documentation",
+  "summary": "Firecrawl Scrape API scrapes one URL through Langflow and returns the Firecrawl response as Data. It supports a secret API key, timeout, scrape options, and extractor options.",
+  "explanation": "The component sends a request to Firecrawl for one URL. It can include page settings and extractor settings. The component returns Firecrawl's response as Data. The API key is supplied as a secret input, while the URL and timeout control the request.",
+  "syntax": "FirecrawlScrapeAPI(api_key, url, timeout, scrapeOptions, extractorOptions)",
+  "parameters": [
+   {
+    "name": "api_key",
+    "type": "SecretString",
+    "description": "Firecrawl API key used for the request."
+   },
+   {
+    "name": "url",
+    "type": "String",
+    "description": "URL to scrape."
+   },
+   {
+    "name": "timeout",
+    "type": "Integer",
+    "description": "Request timeout in milliseconds."
+   },
+   {
+    "name": "scrapeOptions",
+    "type": "Data",
+    "description": "Page options sent with the request."
+   },
+   {
+    "name": "extractorOptions",
+    "type": "Data",
+    "description": "Extractor options sent with the request."
+   }
+  ],
+  "returns": "The Firecrawl API response as Data.",
+  "example": {
+   "title": "Scrape one URL",
+   "code": "from lfx.components.firecrawl import FirecrawlScrapeAPI\n\nscraper = FirecrawlScrapeAPI(\n    api_key=\"fc-your-key\",\n    url=\"https://example.com\",\n    timeout=30000,\n)\nresult = scraper.build_results()\nprint(result)",
+   "language": "python",
+   "explanation": "This creates the component with an API key, a target URL, and a timeout, then prints its Data result."
+  },
+  "useCases": [
+   {
+    "title": "Single-page collection",
+    "scenario": "Retrieve content from one known web page for a Langflow workflow."
+   },
+   {
+    "title": "Configured scraping",
+    "scenario": "Send page-specific settings with a scrape request."
+   },
+   {
+    "title": "Content extraction",
+    "scenario": "Request extraction behavior while scraping a page."
+   }
+  ],
+  "related": [
+   "Firecrawl Crawl API",
+   "Firecrawl Map API",
+   "Firecrawl Search API"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "What does the Firecrawl Scrape API component do?",
+    "answer": "The Firecrawl Scrape API component fetches content from one URL. Its output is the Firecrawl API response represented as Data.",
+    "followUp": "How can you check whether the component is available after installation? Restart Langflow, then run `lfx extension list`."
+   },
+   {
+    "question": "What inputs does the component support?",
+    "answer": "It requires a Firecrawl API key and a URL. It also accepts a timeout in milliseconds, plus optional scrape and extractor option data.",
+    "followUp": "What changes when using the Crawl API? Crawl accepts a starting URL and returns results from that URL and accessible sub-pages."
+   },
+   {
+    "question": "How is the Firecrawl bundle installed?",
+    "answer": "The Firecrawl bundle is not part of the default installation. Install it with `uv pip install lfx-firecrawl`, restart Langflow, and verify that the extension loaded.",
+    "followUp": "How can all supported no-Torch opt-in providers be installed together? Use `uv pip install \"langflow[bundles]\"`."
+   }
+  ],
+  "keyPoints": [
+   "Use this component when one target URL must be scraped.",
+   "The result uses Langflow's Data type.",
+   "Provide a Firecrawl API key through the secret key input.",
+   "Set the request timeout as an integer number of milliseconds.",
+   "Use scrape options to pass page-level settings.",
+   "Use extractor options when sending extraction settings."
+  ],
+  "gotchas": [
+   "Install the Firecrawl bundle separately before using this component.",
+   "Restart Langflow and check the extension list after installation."
+  ],
+  "checkedAt": "2026-12-04"
+ },
+ "Firecrawl Search API": {
+  "sourceUrl": "https://docs.langflow.org/bundles-firecrawl",
+  "sourceTitle": "Firecrawl | Langflow Documentation",
+  "summary": "Firecrawl Search API searches the web and returns its response as Data. Provide an API key and query, then optionally set a result limit and location bias.",
+  "explanation": "The component sends a search query to Firecrawl. You can set the maximum result count and bias results toward a location. The response is returned as Data, so another Langflow component can use it in a workflow.",
+  "syntax": "FirecrawlSearchAPI(api_key, query, limit, location)",
+  "parameters": [
+   {
+    "name": "api_key",
+    "type": "SecretString",
+    "description": "The API key to use for Firecrawl."
+   },
+   {
+    "name": "query",
+    "type": "String",
+    "description": "The search query to run."
+   },
+   {
+    "name": "limit",
+    "type": "Integer",
+    "description": "The maximum number of results to return."
+   },
+   {
+    "name": "location",
+    "type": "String",
+    "description": "A country or region used to bias search results."
+   }
+  ],
+  "returns": "Data containing the Firecrawl search API response.",
+  "example": {
+   "title": "Search the web",
+   "code": "from langflow.components.firecrawl import FirecrawlSearchAPI\n\nsearch = FirecrawlSearchAPI(\n    api_key=\"fc-your-key\",\n    query=\"Langflow documentation\",\n    limit=5,\n    location=\"US\",\n)\nresults = search.run_model()\nprint(results)",
+   "language": "python",
+   "explanation": "Create the component with an API key and search settings, then run it to receive the Firecrawl response."
+  },
+  "useCases": [
+   {
+    "title": "Web search",
+    "scenario": "Find current web information for an agent workflow."
+   },
+   {
+    "title": "Result control",
+    "scenario": "Restrict the number of results passed to later components."
+   },
+   {
+    "title": "Regional search",
+    "scenario": "Favor results from a target country or region."
+   }
+  ],
+  "related": [
+   "Firecrawl Scrape API",
+   "Firecrawl Crawl API",
+   "Firecrawl Map API"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "What does the Firecrawl Search API component do?",
+    "answer": "Firecrawl Search API searches the web and returns the API response as Data. Its main inputs are an API key, query, result limit, and optional location bias.",
+    "followUp": "How can results be region-focused? Set the location input to a country or region, such as a country code or region name."
+   },
+   {
+    "question": "What are the main inputs?",
+    "answer": "The API key is a SecretString input. The query is the text sent to Firecrawl, and limit sets the maximum number of results returned.",
+    "followUp": "What happens if a limit is not supplied? The documentation lists it as an Integer input, but does not state a default value."
+   },
+   {
+    "question": "What must be done before using the component?",
+    "answer": "The component belongs to the Firecrawl bundle. Install the bundle with the documented package command and restart Langflow so the component can load.",
+    "followUp": "How can you verify that the bundle loaded? Run the extension-list command described in the documentation."
+   }
+  ],
+  "keyPoints": [
+   "Use this component when a workflow needs web search results.",
+   "The output is Data, which can connect to components that accept Data.",
+   "The API key input uses the SecretString type.",
+   "Query is a string containing the search text.",
+   "Limit controls the maximum number of returned results.",
+   "Location can bias results toward a country or region."
+  ],
+  "gotchas": [
+   "Install the Firecrawl bundle separately before using this component."
+  ],
+  "checkedAt": "2026-12-04"
+ },
  "GET /api/v1/version": {
   "sourceUrl": "https://docs.langflow.org/api-projects",
   "sourceTitle": "Projects endpoints | Langflow Documentation",
@@ -2911,6 +4338,543 @@
    "The endpoint supports more than reading projects. Use the correct HTTP method for creating, updating, or deleting them."
   ],
   "checkedAt": "2026-11-03"
+ },
+ "Glean Search API": {
+  "sourceUrl": "https://docs.langflow.org/bundles-glean",
+  "sourceTitle": "Glean | Langflow Documentation",
+  "summary": "Glean Search API is a Langflow component that sends search queries to Glean. It returns the results as a Table.",
+  "explanation": "The component sends a search query to Glean using the configured API URL and access token. It accepts optional request settings and returns the search response as a table containing a list of results.",
+  "syntax": "",
+  "parameters": [
+   {
+    "name": "glean_api_url",
+    "type": "String",
+    "description": "URL of the Glean API."
+   },
+   {
+    "name": "glean_access_token",
+    "type": "SecretString",
+    "description": "Access token for Glean API authentication."
+   },
+   {
+    "name": "query",
+    "type": "String",
+    "description": "Search query input."
+   },
+   {
+    "name": "page_size",
+    "type": "Integer",
+    "description": "Number of results per page. Default: 10."
+   },
+   {
+    "name": "request_options",
+    "type": "Dict",
+    "description": "Additional options for the API request."
+   }
+  ],
+  "returns": "A Table containing a list of Glean search results.",
+  "example": {
+   "title": "Run a Glean search",
+   "code": "from langflow.components.glean import GleanSearchAPI\n\nsearch = GleanSearchAPI(\n    glean_api_url=\"https://instance-be.glean.com\",\n    glean_access_token=\"YOUR_TOKEN\",\n    query=\"security policy\",\n    page_size=10,\n    request_options={}\n)\nresults = search.run_model()\nprint(results)",
+   "language": "python",
+   "explanation": "Create the component with the Glean API URL, access token, query, page size, and optional request settings, then run it."
+  },
+  "useCases": [
+   {
+    "title": "Internal knowledge search",
+    "scenario": "Search internal company knowledge from a Langflow workflow."
+   },
+   {
+    "title": "Workflow search results",
+    "scenario": "Pass user text to Glean and show matching results in a table."
+   },
+   {
+    "title": "Custom request settings",
+    "scenario": "Add supported API request settings through the component's request_options input."
+   }
+  ],
+  "related": [
+   "Web Search component",
+   "Glean bundle"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "What does the Glean Search API component do?",
+    "answer": "The component calls the Glean Search API. It needs the API URL, an access token, and a query. It returns the results as a table.",
+    "followUp": "How can less common settings be changed? Use the inspection panel and edit request_options or other hidden parameters there."
+   },
+   {
+    "question": "What inputs are required for Glean authentication?",
+    "answer": "The access token is provided through the SecretString parameter named glean_access_token. The API URL is supplied separately through glean_api_url.",
+    "followUp": "Why keep the token separate from the URL? The token authenticates the request, while the URL identifies the Glean API endpoint."
+   },
+   {
+    "question": "What do page_size and request_options control?",
+    "answer": "page_size controls the number of results returned per page, and its default is 10. request_options is a dictionary for extra API request settings.",
+    "followUp": "When would request_options be useful? Use it when the standard component inputs do not cover an additional option supported by the API."
+   }
+  ],
+  "keyPoints": [
+   "The Glean bundle provides components for connecting Langflow workflows to Glean.",
+   "Glean Search API is the component used to send searches to Glean.",
+   "The output is a Table containing the search results.",
+   "Use glean_access_token to authenticate requests to Glean.",
+   "Use query to provide the text that Glean should search for.",
+   "page_size sets the number of results on each page and defaults to 10."
+  ],
+  "gotchas": [
+   "Install the provider bundle before using this component. It is not included by default.",
+   "Open the component inspection panel to view or change every parameter."
+  ],
+  "checkedAt": "2026-12-04"
+ },
+ "Google Generative AI": {
+  "sourceUrl": "https://docs.langflow.org/bundles-google",
+  "sourceTitle": "Google components | Langflow Documentation",
+  "summary": "The Google Generative AI component creates text with Google Gemini models. It accepts an API key and generation settings, then returns a configured chat language model.",
+  "explanation": "The Google Generative AI component builds a chat model from the Google API key and generation settings. You can choose a Gemini model and control output length, sampling, and the number of completions. The component returns a configured language-model object for use in a Langflow flow.",
+  "syntax": "GoogleGenerativeAI(google_api_key, model, max_output_tokens, temperature, top_k, top_p, n)",
+  "parameters": [
+   {
+    "name": "Google API Key",
+    "type": "SecretString",
+    "description": "Secret API key used to access Google Generative AI."
+   },
+   {
+    "name": "Model",
+    "type": "String",
+    "description": "Name of the model, for example gemini-2.5-flash or gemini-3-pro-preview."
+   },
+   {
+    "name": "Max Output Tokens",
+    "type": "Integer",
+    "description": "Maximum number of generated tokens."
+   },
+   {
+    "name": "Temperature",
+    "type": "Float",
+    "description": "Sampling temperature used for inference."
+   },
+   {
+    "name": "Top K",
+    "type": "Integer",
+    "description": "Number of likely tokens considered during sampling."
+   },
+   {
+    "name": "Top P",
+    "type": "Float",
+    "description": "Maximum cumulative token probability considered during sampling."
+   },
+   {
+    "name": "N",
+    "type": "Integer",
+    "description": "Number of chat completions generated for each prompt."
+   }
+  ],
+  "returns": "A LanguageModel output containing a configured ChatGoogleGenerativeAI instance.",
+  "example": {
+   "title": "Configure a Google Generative AI model",
+   "code": "from langflow.components.google import GoogleGenerativeAI\n\ncomponent = GoogleGenerativeAI()\ncomponent.google_api_key = \"YOUR_GOOGLE_API_KEY\"\ncomponent.model = \"gemini-2.5-flash\"\ncomponent.max_output_tokens = 256\ncomponent.temperature = 0.2\n\nresult = component.build_model()\nprint(result)",
+   "language": "python",
+   "explanation": "This creates a Google Generative AI model configuration with an API key, model name, token limit, and temperature."
+  },
+  "useCases": [
+   {
+    "title": "Generate model responses",
+    "scenario": "Create a chat or text-generation step in a Langflow flow."
+   },
+   {
+    "title": "Control generation",
+    "scenario": "Adjust response randomness and length for a task."
+   },
+   {
+    "title": "Provide a language-model output",
+    "scenario": "Connect a Google model to downstream Langflow components."
+   },
+   {
+    "title": "Create Google text embeddings",
+    "scenario": "Use embeddings for retrieval workflows."
+   }
+  ],
+  "related": [
+   "BigQuery",
+   "Google Generative AI Embeddings",
+   "Google Search API",
+   "Google Workspace actions",
+   "Google Vertex AI"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "Which settings control Google Generative AI text generation?",
+    "answer": "The component uses a Google API key and a model name such as gemini-2.5-flash. It exposes controls for output tokens, temperature, top-k, top-p, and the number of completions.",
+    "followUp": "How can the model be used in a flow? The component returns a language-model object, which can connect to components that accept a language-model input."
+   },
+   {
+    "question": "What does the Google Generative AI Embeddings component return?",
+    "answer": "The embedding component creates a GoogleGenerativeAIEmbeddings object. Its required API key authenticates the service, and its model name selects the embedding model; the documented default is models/text-embedding-004.",
+    "followUp": "What is the difference from the text component? Embeddings represent text as vectors for retrieval or similarity tasks, while the generative component produces model responses."
+   },
+   {
+    "question": "What types of Google integrations are documented in the bundle?",
+    "answer": "The Google bundle includes BigQuery, Google Generative AI, Google Generative AI Embeddings, Google Workspace components, and search-related components. BigQuery can execute SQL queries and retrieve data from BigQuery datasets.",
+    "followUp": "What must be ready before using BigQuery? A Google Cloud project and an enabled BigQuery API are required."
+   }
+  ],
+  "keyPoints": [
+   "Google Generative AI creates text with Google models.",
+   "The documented model families include Gemini 1.5, 2.0, 2.5, and 3.0.",
+   "Max Output Tokens limits the generated response length.",
+   "Temperature changes how the model samples its output.",
+   "Top K limits sampling to the most probable candidate tokens.",
+   "Top P sets the cumulative probability boundary for sampling.",
+   "N controls how many completions are produced for one prompt."
+  ],
+  "gotchas": [
+   "Direct LFX installations need the Google bundle installed separately before these components are available.",
+   "The Google Search API component is scheduled to stop working on January 1, 2027."
+  ],
+  "checkedAt": "2026-12-04"
+ },
+ "Google Generative AI Embeddings": {
+  "sourceUrl": "https://docs.langflow.org/bundles-google",
+  "sourceTitle": "Google components | Langflow Documentation",
+  "summary": "Google Generative AI Embeddings connects Langflow to Google’s generative AI embedding service. It takes an API key and model name, then returns a configured embeddings object.",
+  "explanation": "The component connects Langflow to Google’s generative AI embedding service. It builds a GoogleGenerativeAIEmbeddings object from the supplied API key and embedding model name, then exposes that object as its output.",
+  "syntax": "GoogleGenerativeAIEmbeddings(api_key, model_name)",
+  "parameters": [
+   {
+    "name": "api_key",
+    "type": "SecretString",
+    "description": "Secret API key for accessing Google’s generative AI service. Required."
+   },
+   {
+    "name": "model_name",
+    "type": "String",
+    "description": "Name of the embedding model to use. Default: models/text-embedding-004."
+   }
+  ],
+  "returns": "A configured GoogleGenerativeAIEmbeddings object.",
+  "example": {
+   "title": "Create Google embeddings",
+   "code": "from langflow.components.embeddings import GoogleGenerativeAIEmbeddings\n\nembeddings = GoogleGenerativeAIEmbeddings(\n    api_key=\"YOUR_API_KEY\",\n    model_name=\"models/text-embedding-004\",\n)",
+   "language": "python",
+   "explanation": "This creates the embeddings object with an API key and the documented default model."
+  },
+  "useCases": [
+   {
+    "title": "Text embeddings",
+    "scenario": "Create vector representations of text for semantic search or retrieval flows."
+   },
+   {
+    "title": "Embedding model setup",
+    "scenario": "Configure a Google embedding model as an embedding component in a Langflow flow."
+   }
+  ],
+  "related": [
+   "Google Generative AI",
+   "Google Generative AI parameters",
+   "Embedding model components",
+   "langchain-google-genai"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "What does the Google Generative AI Embeddings component do?",
+    "answer": "It creates an embeddings object backed by Google’s generative AI service. The output is a configured GoogleGenerativeAIEmbeddings object.",
+    "followUp": "Which input selects the embedding model? The model_name input specifies the model, and its documented default is models/text-embedding-004."
+   },
+   {
+    "question": "What is the purpose of api_key?",
+    "answer": "The api_key authenticates access to Google’s generative AI embedding service. It is a required input.",
+    "followUp": "What security concern applies? The key is a secret, so it should not be exposed in source code or shared publicly."
+   },
+   {
+    "question": "How do you choose the embedding model?",
+    "answer": "model_name chooses the embedding model. If it is not changed, the component uses models/text-embedding-004.",
+    "followUp": "What does the component return after configuration? It returns the constructed Embeddings object for use in a flow."
+   }
+  ],
+  "keyPoints": [
+   "The component provides Google generative AI embeddings inside Langflow.",
+   "It uses the GoogleGenerativeAIEmbeddings class from the langchain-google-genai package.",
+   "Use api_key to authenticate with the Google service.",
+   "Use model_name to select the embedding model.",
+   "The default model is models/text-embedding-004.",
+   "The output is the configured GoogleGenerativeAIEmbeddings object."
+  ],
+  "gotchas": [
+   "The API key is required and must be kept secret."
+  ],
+  "checkedAt": "2026-12-04"
+ },
+ "Google Search API": {
+  "sourceUrl": "https://docs.langflow.org/bundles-google",
+  "sourceTitle": "Google components | Langflow Documentation",
+  "summary": "The Google Search API component sends queries to Google's Custom Search JSON API. It needs an API key, a Custom Search Engine ID, and a query, but it is deprecated and scheduled to stop working on January 1, 2027.",
+  "explanation": "The Google Search API component sends a query to Google's Custom Search JSON API. It uses an API key and a Custom Search Engine ID, accepts a result-count limit, and exposes both result data and a search tool for LangChain.",
+  "syntax": "",
+  "parameters": [
+   {
+    "name": "google_api_key",
+    "type": "SecretString",
+    "description": "Google API key used for authentication."
+   },
+   {
+    "name": "google_cse_id",
+    "type": "SecretString",
+    "description": "Google Custom Search Engine ID."
+   },
+   {
+    "name": "input_value",
+    "type": "String",
+    "description": "Search query text."
+   },
+   {
+    "name": "k",
+    "type": "Integer",
+    "description": "Number of search results to return."
+   }
+  ],
+  "returns": "results: List[Data]; tool: Google Search tool",
+  "example": {
+   "title": "Run a Google Search API query",
+   "code": "from langflow.components.google import GoogleSearchAPI\n\nsearch = GoogleSearchAPI()\nsearch.google_api_key = \"YOUR_GOOGLE_API_KEY\"\nsearch.google_cse_id = \"YOUR_CUSTOM_SEARCH_ENGINE_ID\"\nsearch.input_value = \"Langflow documentation\"\nsearch.k = 3\nresults = search.build_results()\nprint(results)",
+   "language": "python",
+   "explanation": "This creates the component, sets its required credentials and query, and requests three results."
+  },
+  "useCases": [
+   {
+    "title": "Collect search results",
+    "scenario": "Retrieve web pages or references for a flow from Google Custom Search."
+   },
+   {
+    "title": "Provide a search tool",
+    "scenario": "Give a LangChain agent a Google search capability through the tool output."
+   },
+   {
+    "title": "Limit result count",
+    "scenario": "Control the number of returned results with the k input."
+   }
+  ],
+  "related": [
+   "Serper Google Search API component",
+   "SearchApi component",
+   "Serp Search API component",
+   "Serply Search component",
+   "Apify Actors component",
+   "Web Search component"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "What inputs does the Google Search API component require?",
+    "answer": "The component needs a Google API key, a Custom Search Engine ID, and a text query. The integer parameter k controls how many results it returns.",
+    "followUp": "What should replace it in a new flow? Use the Serper Google Search API, SearchApi with the Google engine, or Serply Search."
+   },
+   {
+    "question": "What outputs does this component provide?",
+    "answer": "The results output is a list of Data objects. The tool output is a Google Search tool that can be used with LangChain.",
+    "followUp": "Why might the tool output be useful? It lets an agent call the search capability through LangChain tool interfaces rather than handling result data directly."
+   },
+   {
+    "question": "What is the main lifecycle concern with this component?",
+    "answer": "The component calls Google's Custom Search JSON API. That API is closed to new customers and is scheduled to stop working for existing customers on January 1, 2027.",
+    "followUp": "How should an existing flow be maintained? Replace this component before the shutdown with one of the documented search alternatives."
+   }
+  ],
+  "keyPoints": [
+   "It sends searches through Google's Custom Search API.",
+   "Use google_api_key to provide authentication.",
+   "Use google_cse_id to select the Custom Search Engine.",
+   "input_value contains the text to search for.",
+   "k sets the requested result count.",
+   "results returns search results as a list of Data values.",
+   "tool exposes a LangChain-compatible Google Search tool."
+  ],
+  "gotchas": [
+   "New customers cannot use this API. Existing users should plan a replacement.",
+   "Existing flows will stop getting search results after this date.",
+   "The component is hidden from the menu, although older flows can still load.",
+   "Use another search component for new or migrated flows."
+  ],
+  "checkedAt": "2026-12-04"
+ },
+ "Google Workspace actions": {
+  "sourceUrl": "https://docs.langflow.org/bundles-google",
+  "sourceTitle": "Google components | Langflow Documentation",
+  "summary": "Google Workspace actions run Gmail, Drive, and Calendar operations through a managed Google connection. OAuth credentials stay encrypted on the server and are not stored in flow JSON.",
+  "explanation": "Google Workspace action components perform Gmail, Drive, and Calendar operations through a managed connection. The connection keeps OAuth credentials in encrypted server-side storage, refreshes them when needed, and does not put tokens in flow JSON.",
+  "syntax": "",
+  "parameters": [
+   {
+    "name": "Google Connection",
+    "type": "connection",
+    "description": "Managed Google OAuth connection selected in the component."
+   },
+   {
+    "name": "Action",
+    "type": "Google Workspace action",
+    "description": "The Gmail, Drive, or Calendar operation to run."
+   }
+  ],
+  "returns": "The result of the selected Gmail, Drive, or Calendar operation.",
+  "example": {
+   "title": "Configure a Google Workspace action",
+   "code": "from langflow.components.google import GoogleWorkspaceAction\n\n# Configure the component in Langflow with a managed\n# Google Connection and choose the required action.",
+   "language": "python",
+   "explanation": "Add the Google Workspace action component to a flow and select its managed Google Connection. The component performs the chosen Gmail, Drive, or Calendar operation."
+  },
+  "useCases": [
+   {
+    "title": "Send Gmail messages",
+    "scenario": "Send an email from a connected mailbox without putting its token in the flow."
+   },
+   {
+    "title": "Work with Drive files",
+    "scenario": "List or fetch files available through the app's Drive access."
+   },
+   {
+    "title": "Manage Calendar events",
+    "scenario": "Read existing events or create new events in a connected calendar."
+   }
+  ],
+  "related": [
+   "Connections",
+   "Triggers API",
+   "Google Calendar: On Event",
+   "Google Drive: On File",
+   "Gmail: On Message",
+   "Gmail: Send Email",
+   "Drive: List Files",
+   "Drive: Fetch File"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "How do Google Workspace actions handle OAuth credentials?",
+    "answer": "The component uses a managed Google Connection rather than a token pasted into the flow. The connection stores the OAuth credential on the server, refreshes it in the worker, and keeps it out of flow JSON.",
+    "followUp": "What limits the permissions? Each action requests exactly one scope, matching the operation it performs."
+   },
+   {
+    "question": "Which operations are supported by the Google Workspace actions?",
+    "answer": "The available actions include sending Gmail, listing or fetching Drive files, listing Calendar events, and creating Calendar events. Each action has a matching Google API scope.",
+    "followUp": "Which scope is needed to create an event? The Calendar events scope: https://www.googleapis.com/auth/calendar.events."
+   },
+   {
+    "question": "How are Google Workspace source triggers enabled?",
+    "answer": "Add a Google Calendar, Drive, or Gmail source trigger at the beginning of a flow. Save the flow, then enable the trigger through the Triggers API.",
+    "followUp": "What connection rules apply? The connection must belong to the Flow owner and allow background runs; shared and instance connections cannot arm these sources."
+   }
+  ],
+  "keyPoints": [
+   "OAuth credentials stay in encrypted server-side storage.",
+   "The flow JSON does not contain the OAuth token.",
+   "The Gmail action sends email from the connected mailbox.",
+   "The Drive list action returns files available to the app.",
+   "The Calendar list action reads events.",
+   "The Calendar create action adds an event."
+  ],
+  "gotchas": [
+   "Each action requests one scope for its operation, but Gmail source triggers use separate customer-owned OAuth requirements.",
+   "Google Workspace source triggers require a connection owned by the Flow owner with background runs enabled; shared and instance connections cannot enable them.",
+   "Gmail source triggers need additional customer-owned OAuth setup beyond the normal managed connection."
+  ],
+  "checkedAt": "2026-12-04"
+ },
+ "Google Workspace source triggers": {
+  "sourceUrl": "https://docs.langflow.org/bundles-google",
+  "sourceTitle": "Google components | Langflow Documentation",
+  "summary": "Google Workspace source triggers start a Langflow when Calendar events, Drive files, or Gmail messages change. Add a trigger, select an authorized connection, save the Flow, and enable it through the Triggers API.",
+  "explanation": "A Google Workspace source trigger starts a Flow when a matching Calendar event, Drive file, or Gmail message changes. The trigger uses the selected Google connection and must be enabled after the Flow is saved. Its delivery mode can use push notifications or polling, depending on deployment and configuration.",
+  "syntax": "Google Calendar: On Event | Google Drive: On File | Gmail: On Message",
+  "parameters": [
+   {
+    "name": "Google Connection",
+    "type": "Google connection",
+    "description": "The Google account connection selected in the component. It must belong to the Flow owner and allow background runs."
+   },
+   {
+    "name": "Delivery Mode",
+    "type": "auto | poll | push",
+    "description": "Controls automatic selection of push or polling delivery."
+   },
+   {
+    "name": "Calendar",
+    "type": "Calendar selection",
+    "description": "For Calendar, selects the calendar to monitor. The primary calendar is used by default."
+   },
+   {
+    "name": "Customer Pub/Sub Topic",
+    "type": "Pub/Sub topic",
+    "description": "For Gmail customer deployments, identifies the customer-owned Pub/Sub topic."
+   }
+  ],
+  "returns": "The changed Google Workspace item is delivered to the Flow.",
+  "example": {
+   "title": "Add a Google Calendar source trigger",
+   "code": "from langflow.components.google import GoogleCalendarOnEvent\n\ntrigger = GoogleCalendarOnEvent()\n# Configure the Google Connection in the Langflow UI.\n# Save the Flow, then enable the trigger through the Triggers API.",
+   "language": "python",
+   "explanation": "Add the trigger to the beginning of a Flow, choose an authorized Google connection, save the Flow, and enable the trigger."
+  },
+  "useCases": [
+   {
+    "title": "Calendar event automation",
+    "scenario": "Start a workflow when a calendar event changes."
+   },
+   {
+    "title": "Drive file processing",
+    "scenario": "Process files created or opened through the connected app."
+   },
+   {
+    "title": "Gmail message processing",
+    "scenario": "Handle new or changed inbox messages on a customer deployment."
+   }
+  ],
+  "related": [
+   "Google Calendar: On Event",
+   "Google Drive: On File",
+   "Gmail: On Message",
+   "Google Workspace actions",
+   "Google Connection",
+   "Triggers API",
+   "Google Search API",
+   "Google Generative AI"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "Which Google services can provide source triggers, and what do they receive?",
+    "answer": "These are Google Workspace source triggers for Calendar, Drive, and Gmail. Calendar uses the calendar events read-only scope, Drive uses drive.file, and Gmail uses gmail.readonly. Each trigger watches the provider and passes the changed item into the Flow.",
+    "followUp": "What does the Drive trigger reach? It can see files created with the app or files that the user explicitly opened with the app."
+   },
+   {
+    "question": "How do you activate a Google Workspace source trigger?",
+    "answer": "First add the source trigger at the start of the Flow. Select a Google connection, save the Flow, and enable the trigger through the Triggers API. The connection must belong to the Flow owner and allow background runs.",
+    "followUp": "Why can a valid shared connection still fail? Shared and instance connections cannot arm these source triggers."
+   },
+   {
+    "question": "How does delivery mode choose between push and polling?",
+    "answer": "In auto mode, Langflow uses Google push channels when ingress is enabled and the OAuth registration provides a public HTTPS callback. Otherwise, Calendar and Drive use polling. You can select poll explicitly, while push requires push configuration.",
+    "followUp": "What extra setup does Gmail need? A customer deployment, customer-owned OAuth registration, public HTTPS ingress, a customer Pub/Sub topic, and an authenticated push subscription are required."
+   }
+  ],
+  "keyPoints": [
+   "Place one of the three source triggers at the beginning of a Flow: Calendar on event, Drive on file, or Gmail on message.",
+   "Calendar watches the selected calendar. If none is selected, it watches the primary calendar.",
+   "The Drive trigger reaches files created by the app or files explicitly opened with the app.",
+   "When a watched change is found, the Flow receives the changed Calendar event, Drive file, or Gmail message.",
+   "Choose poll to force listener-based delivery, or choose push when push configuration is available.",
+   "If a provider rejects the sync token, Langflow rebuilds the comparison from a fresh snapshot and stored item versions."
+  ],
+  "gotchas": [
+   "The connection must belong to the Flow owner and allow background runs. Shared and instance connections cannot arm these sources.",
+   "Turning on the trigger does not process items that already existed. Only later changes can start the Flow.",
+   "Gmail source triggers require a customer deployment. Hosted Langflow cannot run them.",
+   "A push notification does not contain the full change. Langflow scans for changes and schedules a backup scan if a notification is missed."
+  ],
+  "checkedAt": "2026-12-04"
  },
  "Graph RAG": {
   "sourceUrl": "https://docs.langflow.org/bundles-datastax",
@@ -3018,6 +4982,179 @@
   ],
   "checkedAt": "2026-12-04"
  },
+ "Groq text generation": {
+  "sourceUrl": "https://docs.langflow.org/bundles-groq",
+  "sourceTitle": "Groq | Langflow Documentation",
+  "summary": "Groq text generation creates text with Groq language models. It can return a message response or a reusable language model for other Langflow components.",
+  "explanation": "The Groq text generation component builds a ChatGroq language model from the supplied settings. You can use its model output as the language model for another Langflow component, or produce a message response directly.",
+  "syntax": "uv pip install \"lfx-bundles[groq]\"",
+  "parameters": [
+   {
+    "name": "groq_api_key",
+    "type": "SecretString",
+    "description": "Your Groq API key."
+   },
+   {
+    "name": "groq_api_base",
+    "type": "String",
+    "description": "Base URL path for API requests. Default: https://api.groq.com."
+   },
+   {
+    "name": "max_tokens",
+    "type": "Integer",
+    "description": "The maximum number of tokens to generate."
+   },
+   {
+    "name": "temperature",
+    "type": "Float",
+    "description": "Controls randomness in the output. Range: [0.0, 1.0]. Default: 0.1."
+   },
+   {
+    "name": "n",
+    "type": "Integer",
+    "description": "Number of chat completions to generate for each prompt."
+   },
+   {
+    "name": "model_name",
+    "type": "String",
+    "description": "The name of the Groq model to use."
+   },
+   {
+    "name": "tool_mode_enabled",
+    "type": "Boolean",
+    "description": "Shows only models that work with tools when enabled."
+   }
+  ],
+  "returns": "A Model Response (Message) or a Language Model (LanguageModel). The LanguageModel output is a ChatGroq instance configured with the component parameters.",
+  "example": {
+   "title": "Create and call a Groq model",
+   "code": "from langflow.components.groq import GroqTextGeneration\n\ncomponent = GroqTextGeneration(\n    groq_api_key=\"gsk_example\",\n    model_name=\"llama-3.1-8b-instant\",\n    temperature=0.1,\n    max_tokens=100,\n)\nresponse = component.build_model().invoke(\"Explain APIs in one sentence.\")\nprint(response.content)",
+   "language": "python",
+   "explanation": "This example configures the component with a Groq key, model, token limit, and temperature, then invokes the resulting language model."
+  },
+  "useCases": [
+   {
+    "title": "Text generation",
+    "scenario": "Generate text directly from a Langflow flow."
+   },
+   {
+    "title": "Reuse a language model",
+    "scenario": "Provide Groq as the LLM for an Agent or Smart Transform component."
+   },
+   {
+    "title": "Tool-aware model selection",
+    "scenario": "Limit model choices to tool-capable models for tool-based workflows."
+   }
+  ],
+  "related": [
+   "Language model components",
+   "Agent",
+   "Smart Transform",
+   "ChatGroq",
+   "Message",
+   "LanguageModel"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "What can the Groq text generation component output?",
+    "answer": "The component uses the API key and base URL to configure a ChatGroq model. Its output can be a Message or a LanguageModel.",
+    "followUp": "When should the LanguageModel output be used? Use it as the LLM input for another LLM-based component, such as an Agent or Smart Transform."
+   },
+   {
+    "question": "What does temperature control?",
+    "answer": "The temperature controls randomness, and the documented default is 0.1. Its allowed range is 0.0 through 1.0.",
+    "followUp": "What setting would you change for more varied output? Increase temperature while keeping it within the documented 0.0–1.0 range."
+   },
+   {
+    "question": "How are Groq models selected?",
+    "answer": "The model name is selected from options fetched from the Groq API after the key and URL are entered. Refresh reloads that model list.",
+    "followUp": "How can tool-compatible choices be narrowed? Enable tool mode so the component shows only models that work with tools."
+   }
+  ],
+  "keyPoints": [
+   "Use this component to generate text with a Groq language model.",
+   "The component supports either a message response or a reusable language-model output.",
+   "Choose the LanguageModel output when another component needs Groq as its LLM.",
+   "max_tokens limits how many tokens the model can generate.",
+   "temperature changes how random the generated text is.",
+   "model_name identifies the Groq model used for generation."
+  ],
+  "gotchas": [
+   "The model list depends on a valid API key and base URL. Enter them before choosing a model.",
+   "Tool mode filters the available model choices. It does not make every Groq model support tools."
+  ],
+  "checkedAt": "2026-12-04"
+ },
+ "Hyper-Converged Database (HCD)": {
+  "sourceUrl": "https://docs.langflow.org/bundles-datastax",
+  "sourceTitle": "DataStax | Langflow Documentation",
+  "summary": "The HCD component uses a cluster's Data API to read and write a Hyper-Converged Database vector store. Internally, it uses LangChain's AstraDBVectorStore.",
+  "explanation": "The HCD component connects to a Hyper-Converged Database cluster through its Data API. It uses LangChain's AstraDBVectorStore internally to read from and write to the HCD vector store. Its settings define the provider-specific connection and vector-store behavior.",
+  "syntax": "",
+  "parameters": [],
+  "returns": "Search results from the vector store, available as a list of JSON objects or as a tabular Table when supported.",
+  "example": {
+   "title": "Create an HCD component",
+   "code": "from langflow.components.datastax import HCD\n\ncomponent = HCD()\nprint(component)",
+   "language": "python",
+   "explanation": "This creates the HCD component object. Configure its connection and vector-store settings in Langflow before using it in a flow."
+  },
+  "useCases": [
+   {
+    "title": "Read and write vector data",
+    "scenario": "Connect a Langflow flow to an HCD vector store through the cluster Data API."
+   },
+   {
+    "title": "Pass search results downstream",
+    "scenario": "Run vector searches and send the returned records to later flow components."
+   },
+   {
+    "title": "Select an output format",
+    "scenario": "Choose a JSON or table-shaped result for later processing when both outputs are supported."
+   }
+  ],
+  "related": [
+   "Astra DB",
+   "Astra DB Data API",
+   "AstraDBVectorStore",
+   "Graph RAG",
+   "Cassandra bundle",
+   "Create a vector RAG chatbot"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "How does the HCD component access the database?",
+    "answer": "The HCD component uses the cluster's Data API server for vector-store reads and writes. Internally, it uses an AstraDBVectorStore instance because the Data API originated from Astra DB.",
+    "followUp": "Why does the component use an Astra DB vector-store class? The underlying Data API functions are based on Astra DB, so the component reuses that LangChain implementation."
+   },
+   {
+    "question": "How are HCD vector-store settings applied?",
+    "answer": "Langflow vector-store components use provider-specific LangChain vector-store instances. The HCD component configures its instance from component settings such as the connection string, index name, and schema.",
+    "followUp": "What if a provider option is not exposed as a component input? It may use a default value or be configurable through an environment variable when the provider supports that option."
+   },
+   {
+    "question": "What output does the HCD component provide?",
+    "answer": "A vector-store query produces search results that downstream flow components can consume. The result can be a list of JSON objects or a tabular Table, depending on the supported output setting.",
+    "followUp": "How can an engineer choose the result representation? Set the desired output type near the component's output port in the visual editor when both formats are supported."
+   }
+  ],
+  "keyPoints": [
+   "HCD uses the cluster Data API for both reading and writing vector data.",
+   "Its underlying LangChain vector-store implementation is AstraDBVectorStore.",
+   "LangChain vector-store instances perform the component's database operations.",
+   "The component's parameters configure a provider-specific vector-store instance.",
+   "Important configuration includes the connection string, index name, and schema.",
+   "Query results can be sent to later components in the flow."
+  ],
+  "gotchas": [
+   "The component depends on the cluster's Data API server. Ensure that this service is available and configured before using the component.",
+   "The editor may not show every setting initially. Use the component inspection panel to view or change hidden parameters.",
+   "Search results can be emitted as JSON objects or as a Table when both output formats are available."
+  ],
+  "checkedAt": "2026-12-04"
+ },
  "LANGFLOW_SUPERUSER_PASSWORD": {
   "sourceUrl": "https://docs.langflow.org/api-keys-and-authentication",
   "sourceTitle": "API keys and authentication | Langflow Documentation",
@@ -3088,6 +5225,348 @@
    "Turning off automatic login does not invalidate sessions or API keys that already exist."
   ],
   "checkedAt": "2026-11-03"
+ },
+ "List Figranium Executions": {
+  "sourceUrl": "https://docs.langflow.org/bundles-figranium",
+  "sourceTitle": "Figranium | Langflow Documentation",
+  "summary": "List Figranium Executions retrieves execution history from a Figranium instance. It returns one Data object for each execution.",
+  "explanation": "The component sends a request to a Figranium instance to retrieve execution history. It uses the configured instance URL and API key, then returns one Data object for each execution with identifiers, status, task details, duration, and time information.",
+  "syntax": "",
+  "parameters": [
+   {
+    "name": "Figranium URL (base_url)",
+    "type": "String",
+    "description": "The base URL of the Figranium instance."
+   },
+   {
+    "name": "API Key (api_key)",
+    "type": "SecretString",
+    "description": "The API key for the Figranium instance."
+   }
+  ],
+  "returns": "One Data object per Figranium execution. Each object includes id, status, taskId, taskName, durationMs, and timestamp.",
+  "example": {
+   "title": "List execution history",
+   "code": "from langflow.components.figranium import ListFigraniumExecutions\n\ncomponent = ListFigraniumExecutions()\ncomponent.base_url = \"https://your-figranium.example\"\ncomponent.api_key = \"your-api-key\"\nexecutions = component.build_results()\nfor item in executions:\n    print(item.data)",
+   "language": "python",
+   "explanation": "This creates the component, sets the Figranium instance URL and API key, then prints each returned execution object."
+  },
+  "useCases": [
+   {
+    "title": "Inspect execution history",
+    "scenario": "Review recent automation runs and their outcomes."
+   },
+   {
+    "title": "Measure task runs",
+    "scenario": "Check task duration and completion time for operational reporting."
+   },
+   {
+    "title": "Use a self-hosted instance",
+    "scenario": "Read execution records from a private Figranium deployment."
+   }
+  ],
+  "related": [
+   "Execute Figranium Task",
+   "List Figranium Tasks"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "What does List Figranium Executions return?",
+    "answer": "It lists the execution history from a Figranium instance. The result contains one Data object per execution, with fields such as the execution ID, status, task ID, task name, duration, and timestamp.",
+    "followUp": "How can the component connect to a private deployment? Set the base URL to that self-hosted Figranium instance and provide its API key."
+   },
+   {
+    "question": "What configuration does the component require?",
+    "answer": "It needs the base URL of the Figranium instance and an API key. The key authenticates the HTTP request through the x-api-key header.",
+    "followUp": "What changes when using Figranium Cloud? The component still calls the Figranium HTTP API directly; only the configured instance URL changes."
+   },
+   {
+    "question": "How is this component made available in Langflow?",
+    "answer": "The component is part of the optional Figranium bundle. The bundle must be installed as an extra of the lfx-bundles metapackage before using the component.",
+    "followUp": "How can a full Langflow installation include bundles without manually selecting this provider? Install the Langflow bundles extra, as documented for a torch-free full installation."
+   }
+  ],
+  "keyPoints": [
+   "It retrieves saved execution history from the selected Figranium instance.",
+   "Each execution is returned as its own Data object.",
+   "Returned execution data includes identifiers, status, task name, duration, and timestamp.",
+   "The component communicates with Figranium through its HTTP API.",
+   "It supports both Figranium Cloud and self-hosted deployments."
+  ],
+  "gotchas": [
+   "Both the instance URL and API key are required.",
+   "The API key is sent in the x-api-key request header."
+  ],
+  "checkedAt": "2026-12-04"
+ },
+ "List Figranium Tasks": {
+  "sourceUrl": "https://docs.langflow.org/bundles-figranium",
+  "sourceTitle": "Figranium | Langflow Documentation",
+  "summary": "List Figranium's saved tasks in Langflow. The component needs a Figranium instance URL and API key, and returns one Data object for each task.",
+  "explanation": "Use this component to query a Figranium instance for saved tasks. Provide the instance URL and API key; the component calls the Figranium HTTP API and returns one Data object for each task, containing its ID, name, and optional description.",
+  "syntax": "",
+  "parameters": [
+   {
+    "name": "base_url",
+    "type": "String",
+    "description": "The base URL of your Figranium instance."
+   },
+   {
+    "name": "api_key",
+    "type": "SecretString",
+    "description": "Your Figranium API key."
+   }
+  ],
+  "returns": "One Data object per saved task. Each object contains the task's id, name, and, when set, description.",
+  "example": {
+   "title": "List saved Figranium tasks",
+   "code": "from langflow.custom import Component\nfrom langflow.io import StrInput, SecretStrInput, DataOutput\nfrom langflow.schema import Data\nimport requests\n\nclass ListFigraniumTasks(Component):\n    display_name = \"List Figranium Tasks\"\n    description = \"List saved Figranium tasks\"\n    inputs = [\n        StrInput(name=\"base_url\", display_name=\"Figranium URL\"),\n        SecretStrInput(name=\"api_key\", display_name=\"API Key\"),\n    ]\n    outputs = [DataOutput(name=\"tasks\", display_name=\"Tasks\")]\n\n    def build(self):\n        response = requests.get(\n            f\"{self.base_url.rstrip('/')}/api/tasks\",\n            headers={\"x-api-key\": self.api_key},\n            timeout=30,\n        )\n        response.raise_for_status()\n        return [Data(data=task) for task in response.json()]",
+   "language": "python",
+   "explanation": "This example shows the component inputs and an HTTP request pattern. The documentation describes the Langflow component, but it does not publish the Figranium endpoint path or a runnable Python implementation, so the path may need adjustment for your instance."
+  },
+  "useCases": [
+   {
+    "title": "Find task IDs",
+    "scenario": "Choose a saved Figranium task before running it."
+   },
+   {
+    "title": "Build a task catalogue",
+    "scenario": "Show available browser automation tasks in a workflow."
+   },
+   {
+    "title": "Route work by task metadata",
+    "scenario": "Read task names and descriptions for routing or selection."
+   }
+  ],
+  "related": [
+   "Execute Figranium Task",
+   "List Figranium Executions",
+   "Figranium"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "What does List Figranium Tasks do?",
+    "answer": "The component lists saved tasks from a Figranium instance. It needs the instance URL and an API key, then returns one Data object per task with its ID, name, and optional description.",
+    "followUp": "How can a task ID be found for another component? Use this component's output, or use the task list to obtain the saved task ID before running a task."
+   },
+   {
+    "question": "Which Figranium deployments can it use?",
+    "answer": "It connects to the configured Figranium base URL and authenticates with the configured API key. The page describes the component as an HTTP API integration, so it can work with Figranium Cloud and self-hosted instances.",
+    "followUp": "What deployment difference must the client handle? It must use the correct base URL for either the cloud service or the self-hosted instance."
+   },
+   {
+    "question": "What configuration does the component require?",
+    "answer": "The component's documented inputs are Figranium URL and API Key. The key is a SecretString input, and the documentation says to create it in the Figranium instance under Settings.",
+    "followUp": "Why should the key be treated as secret data? It authenticates API requests, so it should not be exposed in ordinary text or logs."
+   }
+  ],
+  "keyPoints": [
+   "It retrieves the saved tasks available from the configured Figranium instance.",
+   "Each task is returned as a separate Data object.",
+   "A task result includes its ID and name, plus a description when one exists.",
+   "Set Figranium URL to the base address of the instance.",
+   "Set API Key to the key created for Figranium access.",
+   "Create the API key in Figranium's Settings area."
+  ],
+  "gotchas": [
+   "Install the provider bundle before using these components.",
+   "Both connection values are required for the component to work.",
+   "The API key must be sent using the x-api-key header."
+  ],
+  "checkedAt": "2026-12-04"
+ },
+ "OpenSearch": {
+  "sourceUrl": "https://docs.langflow.org/bundles-elastic",
+  "sourceTitle": "Elastic | Langflow Documentation",
+  "summary": "The OpenSearch component reads and writes vector data in an OpenSearch cluster. It supports similarity, score-threshold, MMR, and optional hybrid search.",
+  "explanation": "The OpenSearch component uses OpenSearchVectorSearch to read and write vector data. Configure the cluster URL, index, credentials, embedding model, search type, and result settings. Query output can be passed onward as JSON objects or a table.",
+  "syntax": "OpenSearch(opensearch_url, index_name, embedding, search_type, number_of_results, search_score_threshold, username, password, use_ssl, verify_certs, hybrid_search_query)",
+  "parameters": [
+   {
+    "name": "opensearch_url",
+    "type": "String",
+    "description": "URL for the OpenSearch cluster."
+   },
+   {
+    "name": "index_name",
+    "type": "String",
+    "description": "Index name where vectors are stored."
+   },
+   {
+    "name": "embedding",
+    "type": "Embedding",
+    "description": "Embedding model used to generate search-query embeddings."
+   },
+   {
+    "name": "search_type",
+    "type": "String",
+    "description": "Search method: similarity, similarity_score_threshold, or mmr."
+   },
+   {
+    "name": "number_of_results",
+    "type": "Integer",
+    "description": "Number of search results. Default: 4."
+   },
+   {
+    "name": "search_score_threshold",
+    "type": "Float",
+    "description": "Minimum similarity score for returned results. Default: 0."
+   },
+   {
+    "name": "username",
+    "type": "String",
+    "description": "OpenSearch username. Default: admin."
+   },
+   {
+    "name": "password",
+    "type": "SecretString",
+    "description": "OpenSearch password."
+   },
+   {
+    "name": "use_ssl",
+    "type": "Boolean",
+    "description": "Whether to use SSL. Default: true."
+   },
+   {
+    "name": "verify_certs",
+    "type": "Boolean",
+    "description": "Whether to verify SSL certificates. Default: false."
+   },
+   {
+    "name": "hybrid_search_query",
+    "type": "String",
+    "description": "Custom hybrid search query in JSON format."
+   }
+  ],
+  "returns": "Search results as a list of JSON objects or a table. The component also exposes a deprecated Vector Store Connection output.",
+  "example": {
+   "title": "Configure OpenSearch",
+   "code": "from langflow.components.vectorstores import OpenSearch\n\nstore = OpenSearch(\n    opensearch_url=\"http://localhost:9200\",\n    index_name=\"langflow\",\n    username=\"admin\",\n    password=\"password\",\n    use_ssl=False,\n    verify_certs=False,\n)\n",
+   "language": "python",
+   "explanation": "Create an OpenSearch vector-store component with a cluster URL, index, credentials, and SSL settings."
+  },
+  "useCases": [
+   {
+    "title": "Vector search",
+    "scenario": "Store and retrieve embedded documents in an OpenSearch index."
+   },
+   {
+    "title": "Threshold filtering",
+    "scenario": "Return only results meeting a configured similarity score."
+   },
+   {
+    "title": "Hybrid retrieval",
+    "scenario": "Combine vector similarity with keyword matching using a JSON query."
+   }
+  ],
+  "related": [
+   "Elasticsearch",
+   "OpenSearch (Multi-Model Multi-Embedding)",
+   "OpenSearchVectorSearch",
+   "Vector Store Connection"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "What does the OpenSearch component do?",
+    "answer": "The component reads and writes OpenSearch data through OpenSearchVectorSearch. Its settings include the cluster URL, index name, embedding model, search type, and result count.",
+    "followUp": "How can search behavior be changed? Set search_type to similarity, similarity_score_threshold, or mmr, and use search_score_threshold when applying a minimum score."
+   },
+   {
+    "question": "How do you configure retrieval?",
+    "answer": "The search_type setting chooses the retrieval method. The documented options are similarity, similarity_score_threshold, and mmr; number_of_results defaults to 4.",
+    "followUp": "How would you limit weak matches? Set search_score_threshold to the minimum similarity score accepted by the search."
+   },
+   {
+    "question": "What output does the component provide?",
+    "answer": "The component returns vector-store query results as a list of JSON objects or as a table. The output format can be selected near the component's output port when both formats are supported.",
+    "followUp": "What is the deprecated connection output for? It only connects to a VectorStore input and was intended for dedicated Graph RAG components."
+   }
+  ],
+  "keyPoints": [
+   "It uses OpenSearchVectorSearch for reading and writing vector data.",
+   "Set opensearch_url to the address of the OpenSearch cluster.",
+   "index_name selects where vectors are stored.",
+   "Connect an embedding model so the search query can be converted into a vector.",
+   "Choose similarity, score-threshold search, or MMR retrieval.",
+   "number_of_results controls the result count and defaults to four."
+  ],
+  "gotchas": [
+   "The editor may hide inputs. Use the component inspection panel to view or change all parameters.",
+   "Some inputs appear only after required settings or option choices are made.",
+   "The Vector Store Connection output is deprecated and is limited to VectorStore inputs."
+  ],
+  "checkedAt": "2026-12-04"
+ },
+ "OpenSearch (Multi-Model Multi-Embedding)": {
+  "sourceUrl": "https://docs.langflow.org/bundles-elastic",
+  "sourceTitle": "Elastic | Langflow Documentation",
+  "summary": "OpenSearch (Multi-Model Multi-Embedding) stores and searches embeddings from multiple models in one OpenSearch index. It supports hybrid retrieval by combining semantic and keyword search.",
+  "explanation": "The OpenSearch (Multi-Model Multi-Embedding) component reads from and writes to OpenSearch. It creates embedding fields for different models in one index, finds available models, and combines semantic and keyword search for hybrid retrieval.",
+  "syntax": "uv pip install \"lfx-bundles[elastic]\"",
+  "parameters": [],
+  "returns": "search_results and raw_search outputs.",
+  "example": {
+   "title": "Install the Elastic bundle",
+   "code": "uv pip install \"lfx-bundles[elastic]\"",
+   "language": "bash",
+   "explanation": "Install the optional Elastic bundle for standalone LFX or Langflow components."
+  },
+  "useCases": [
+   {
+    "title": "Multi-model vector search",
+    "scenario": "An application needs to keep vectors from several embedding models in one OpenSearch index."
+   },
+   {
+    "title": "Hybrid retrieval",
+    "scenario": "A retrieval workflow needs both semantic similarity and keyword matching."
+   },
+   {
+    "title": "Flexible query outputs",
+    "scenario": "A workflow needs either formatted search results or the original OpenSearch response."
+   }
+  ],
+  "related": [
+   "Elasticsearch",
+   "OpenSearch",
+   "OpenSearch (Multi-Model Multi-Embedding) parameters",
+   "search_results",
+   "raw_search"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "What makes this component different from the regular OpenSearch component?",
+    "answer": "It supports multiple embedding models in one OpenSearch index. It creates dynamic fields for each model, detects available models, and combines semantic and keyword search.",
+    "followUp": "How can a user inspect options that are not shown initially? Select the component and open its inspection panel; conditional inputs may require other settings first."
+   },
+   {
+    "question": "What outputs does the component provide?",
+    "answer": "The component exposes search_results for hybrid results as documents and metadata. It also exposes raw_search for a raw OpenSearch query or text query.",
+    "followUp": "When would raw_search be useful? Use it when the application needs the unprocessed OpenSearch response rather than the component's table of results."
+   },
+   {
+    "question": "How does Langflow perform vector-store reads and writes?",
+    "answer": "The component uses a provider-specific LangChain vector store instance for read and write operations. Its settings include connection details, index information, and schema-related configuration.",
+    "followUp": "Are all provider options exposed as component inputs? No. Some options use defaults or may be configurable through supported environment variables."
+   }
+  ],
+  "keyPoints": [
+   "One OpenSearch index can contain embeddings from several models.",
+   "The component creates a separate dynamic embedding field for each model.",
+   "It checks the index to find which embedding models are available.",
+   "Search can combine meaning-based retrieval with keyword matching.",
+   "The search_results output returns hybrid results in a document-and-metadata table.",
+   "The raw_search output runs a raw or text query and returns the unprocessed response."
+  ],
+  "gotchas": [
+   "The visual editor may hide some inputs. Use the component inspection panel to view and change all parameters.",
+   "Some inputs appear only after you set their required dependency or choose a related option.",
+   "The Elastic provider is optional. Install the matching bundle extra before using these components."
+  ],
+  "checkedAt": "2026-12-04"
  },
  "POST /api/v1/custom_component": {
   "sourceUrl": "https://docs.langflow.org/api-reference-api-examples",

@@ -718,6 +718,69 @@
   ],
   "checkedAt": "2026-12-04"
  },
+ "dtype.kind": {
+  "sourceUrl": "https://numpy.org/doc/stable/reference/generated/numpy.dtype.kind.html#numpy.dtype.kind",
+  "sourceTitle": "numpy.dtype.kind — NumPy v2.5 Manual",
+  "summary": "`numpy.dtype.kind` is a one-character code for the broad category of data in a dtype. Examples include `i` for signed integers, `f` for floating-point values, and `V` for structured or void data.",
+  "explanation": "The `kind` attribute gives one character that describes the broad category of a NumPy data type. For example, integers use `i`, floating-point types use `f`, and structured dtypes use `V`.",
+  "syntax": "dtype.kind",
+  "parameters": [],
+  "returns": "A one-character code identifying the dtype's general kind of data.",
+  "example": {
+   "title": "Read dtype.kind",
+   "code": "import numpy as np\n\nfor value in (np.int32, np.float64, [('field1', np.float64)]):\n    dtype = np.dtype(value)\n    print(dtype.kind)",
+   "language": "python",
+   "explanation": "This prints the kind code for an integer, a floating-point type, and a structured dtype."
+  },
+  "useCases": [
+   {
+    "title": "Branch by data kind",
+    "scenario": "Check a dtype category before choosing numeric or text handling."
+   },
+   {
+    "title": "Classify dtypes",
+    "scenario": "Inspect an array or field definition without checking every exact dtype name."
+   },
+   {
+    "title": "Identify structured data",
+    "scenario": "Detect structured dtypes through the `V` code."
+   }
+  ],
+  "related": [
+   "numpy.dtype"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "What does `numpy.dtype.kind` return?",
+    "answer": "`dtype.kind` returns a one-character code for the dtype's general data category. For example, `np.dtype(np.int32).kind` is `i`, while `np.dtype(np.float64).kind` is `f`.",
+    "followUp": "What kind does a structured dtype use? It uses `V`, as shown by a dtype created from a field definition."
+   },
+   {
+    "question": "Which codes identify common numeric dtype categories?",
+    "answer": "Signed integers use `i`, unsigned integers use `u`, floating-point types use `f`, and complex floating-point types use `c`. These codes classify the broad type family.",
+    "followUp": "Which code represents Boolean data? The code is `b`."
+   },
+   {
+    "question": "What does `kind` report for the documented structured-dtype example?",
+    "answer": "A dtype created from `[('field1', np.float64)]` has kind `V`. The `V` code identifies the general kind of that structured dtype.",
+    "followUp": "Does the field's `float64` type change the outer dtype's kind? No. The example shows that the outer dtype still reports `V`."
+   }
+  ],
+  "keyPoints": [
+   "`kind` is a single-character classification of a dtype.",
+   "The codes `b`, `i`, `u`, and `f` represent Boolean, signed integer, unsigned integer, and floating-point data.",
+   "The codes `c`, `m`, and `M` represent complex floating-point, timedelta, and datetime data.",
+   "The remaining documented codes cover object, byte-string, StringDType string, Unicode, and void data.",
+   "For `np.int32`, the attribute returns `i`.",
+   "For `np.float64`, the attribute returns `f`.",
+   "For the documented structured dtype, the attribute returns `V`."
+  ],
+  "gotchas": [
+   "The value is a category code, not the complete dtype name. A structured dtype can therefore have kind `V` even when its fields contain other types."
+  ],
+  "checkedAt": "2026-12-04"
+ },
  "dtype.metadata": {
   "sourceUrl": "https://numpy.org/doc/stable/reference/generated/numpy.dtype.metadata.html#numpy.dtype.metadata",
   "sourceTitle": "numpy.dtype.metadata — NumPy v2.5 Manual",
@@ -778,6 +841,438 @@
    "Metadata may be kept by some operations but lost by others, so do not depend on universal propagation.",
    "For an operation on arrays with different metadata, the result can use metadata from the first array.",
    "The feature has limited support, and its behavior may change."
+  ],
+  "checkedAt": "2026-12-04"
+ },
+ "dtype.name": {
+  "sourceUrl": "https://numpy.org/doc/stable/reference/generated/numpy.dtype.name.html#numpy.dtype.name",
+  "sourceTitle": "numpy.dtype.name — NumPy v2.5 Manual",
+  "summary": "`dtype.name` returns the bit-width name of a sized NumPy data type. For example, a dtype made from Python `float` has the name `float64`.",
+  "explanation": "Use `dtype.name` to get the bit-width name of a sized NumPy data type. For example, a floating-point dtype created from Python `float` has the name `float64`.",
+  "syntax": "dtype.name",
+  "parameters": [],
+  "returns": "A string containing the bit-width name of the data type; unsized flexible data types do not provide this attribute.",
+  "example": {
+   "title": "Read a dtype name",
+   "code": "import numpy as np\n\nnumber_type = np.dtype(float)\nprint(number_type.name)  # float64\n\nrecord_type = np.dtype([(\"a\", np.int32, 8), (\"b\", np.float64, 6)])\nprint(record_type.name)  # void640",
+   "language": "python",
+   "explanation": "The property returns a name for each dtype. Structured dtypes can produce a name such as `void640`."
+  },
+  "useCases": [
+   {
+    "title": "Inspect a dtype",
+    "scenario": "Display or log the kind and size of a NumPy dtype."
+   },
+   {
+    "title": "Check a type name",
+    "scenario": "Compare a dtype name with an expected NumPy type name."
+   },
+   {
+    "title": "Explain array data",
+    "scenario": "Show the type name when explaining array data."
+   }
+  ],
+  "related": [
+   "numpy.dtype",
+   "numpy.dtype.fields",
+   "numpy.dtype.itemsize"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "What does `numpy.dtype.name` return?",
+    "answer": "`dtype.name` gives the bit-width name of a sized NumPy data type. For example, `np.dtype(float).name` is `float64`.",
+    "followUp": "What happens for an unsized flexible dtype? It does not have this attribute, so code must handle that case separately."
+   },
+   {
+    "question": "What can `dtype.name` return for a structured dtype?",
+    "answer": "For a structured dtype, the property still returns a dtype name. The documented example returns `void640` for a record with an `int32` field and a `float64` field.",
+    "followUp": "Why should code avoid parsing this string to infer the full structured layout? The name is only the dtype name; inspect the dtype's fields for layout details."
+   },
+   {
+    "question": "What does `np.dtype(float).name` produce?",
+    "answer": "A dtype made from Python `float` reports `float64` through this property. The result is a string containing the dtype's name.",
+    "followUp": "How can you create the dtype used in the example? Pass `float` to `np.dtype`, then read its `name` property."
+   }
+  ],
+  "keyPoints": [
+   "The property returns the bit-width name associated with the dtype.",
+   "Unsized flexible dtypes are an exception and do not provide this property.",
+   "Create a dtype from Python's `float` type with `np.dtype(float)`.",
+   "The name of a dtype created from Python `float` is `float64`.",
+   "A structured dtype can have a name such as `void640`."
+  ],
+  "gotchas": [
+   "An unsized flexible dtype does not provide `name`, so do not assume every dtype has this attribute."
+  ],
+  "checkedAt": "2026-12-04"
+ },
+ "dtype.names": {
+  "sourceUrl": "https://numpy.org/doc/stable/reference/generated/numpy.dtype.names.html#numpy.dtype.names",
+  "sourceTitle": "numpy.dtype.names — NumPy v2.5 Manual",
+  "summary": "Returns the field names of a structured dtype in increasing byte-offset order. Returns None when the dtype has no fields.",
+  "explanation": "This property gives the names of all fields in a structured data type. The result is a tuple ordered by each field's starting byte offset; a data type without fields returns None.",
+  "syntax": "dtype.names",
+  "parameters": [],
+  "returns": "A tuple of field names, ordered by increasing byte offset, or None when the dtype has no fields.",
+  "example": {
+   "title": "Read structured dtype field names",
+   "code": "import numpy as np\n\ndt = np.dtype([('name', np.str_, 16), ('grades', np.float64, (2,))])\n\nprint(dt.names)",
+   "language": "python",
+   "explanation": "This prints the field names in their byte-offset order."
+  },
+  "useCases": [
+   {
+    "title": "Discover field names",
+    "scenario": "Inspect a structured dtype before processing its fields."
+   },
+   {
+    "title": "Walk fields by offset",
+    "scenario": "Visit fields in their memory-layout order."
+   },
+   {
+    "title": "Detect structured data",
+    "scenario": "Check whether a dtype contains named fields."
+   }
+  ],
+  "related": [
+   "numpy.dtype",
+   "numpy.dtype.fields",
+   "numpy.dtype.itemsize"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "What does dtype.names return?",
+    "answer": "It returns a tuple containing the field names of a structured dtype. The names are ordered by increasing byte offset.",
+    "followUp": "What does it return for a dtype without fields? It returns None."
+   },
+   {
+    "question": "How are the names ordered?",
+    "answer": "The tuple order follows field offsets, not necessarily the order used when accessing fields by name. This lets code visit named fields in memory order.",
+    "followUp": "Why can this order matter? It matters when processing fields sequentially according to their layout in the dtype."
+   },
+   {
+    "question": "How do you read the field names?",
+    "answer": "Use the property on a dtype object, such as dt.names. For a dtype containing name and grades fields, it returns ('name', 'grades').",
+    "followUp": "How can you handle both structured and unstructured dtypes? Check whether dt.names is None before iterating over it."
+   }
+  ],
+  "keyPoints": [
+   "The property provides the names of fields in a structured dtype.",
+   "The returned tuple follows the fields' increasing memory offsets.",
+   "You can use the result to process named fields in memory-layout order.",
+   "The documented example returns the two field names as ('name', 'grades')."
+  ],
+  "gotchas": [
+   "A dtype with no named fields has None instead of a tuple of names."
+  ],
+  "checkedAt": "2026-12-04"
+ },
+ "dtype.ndim": {
+  "sourceUrl": "https://numpy.org/doc/stable/reference/generated/numpy.dtype.ndim.html#numpy.dtype.ndim",
+  "sourceTitle": "numpy.dtype.ndim — NumPy v2.5 Manual",
+  "summary": "dtype.ndim returns the number of dimensions in a dtype's sub-array. It returns 0 when the dtype does not describe a sub-array.",
+  "explanation": "Read dtype.ndim to find how many dimensions a sub-array has inside a NumPy data type. It returns 0 when the dtype does not describe a sub-array.",
+  "syntax": "dtype.ndim",
+  "parameters": [],
+  "returns": "An integer containing the number of dimensions in the dtype's sub-array, or 0 when there is no sub-array.",
+  "example": {
+   "title": "Read dimensions from dtypes",
+   "code": "import numpy as np\n\nscalar = np.dtype(float)\nvector = np.dtype((float, 8))\nmatrix = np.dtype(('i4', (3, 4)))\n\nprint(scalar.ndim)  # 0\nprint(vector.ndim)  # 1\nprint(matrix.ndim)  # 2",
+   "language": "python",
+   "explanation": "Create dtypes for a scalar, a one-dimensional sub-array, and a two-dimensional sub-array. Read ndim to get the sub-array dimension count."
+  },
+  "useCases": [
+   {
+    "title": "Inspect structured data types",
+    "scenario": "Check whether a dtype contains a nested array and determine its dimension count."
+   },
+   {
+    "title": "Validate dtype structure",
+    "scenario": "Distinguish scalar dtypes from dtypes that store fixed-shape sub-arrays."
+   },
+   {
+    "title": "Branch on sub-array rank",
+    "scenario": "Handle one-dimensional and multi-dimensional sub-arrays with shared code."
+   }
+  ],
+  "related": [
+   "numpy.dtype",
+   "numpy.dtype.shape",
+   "numpy.dtype.subdtype"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "What does dtype.ndim measure?",
+    "answer": "dtype.ndim reports the number of dimensions in the sub-array described by the dtype. For a dtype that does not describe a sub-array, it returns 0.",
+    "followUp": "What does np.dtype((float, 8)).ndim return? It returns 1 because the sub-array shape contains one dimension."
+   },
+   {
+    "question": "What is the result for np.dtype(float).ndim?",
+    "answer": "A scalar float dtype has no sub-array dimensions, so its value is 0. A dtype built with a one-dimensional shape has value 1.",
+    "followUp": "How can a two-dimensional value be represented? Use a sub-array shape such as (3, 4), which gives ndim equal to 2."
+   },
+   {
+    "question": "How does a sub-array shape affect dtype.ndim?",
+    "answer": "The property counts dimensions from the sub-array shape stored in the dtype. For example, a shape of (3, 4) describes two dimensions, so ndim is 2.",
+    "followUp": "Does ndim report the dimensions of an ndarray using this dtype? No. It describes the sub-array part of the dtype itself."
+   }
+  ],
+  "keyPoints": [
+   "The property gives the number of dimensions in the sub-array described by the dtype.",
+   "It applies to the nested array part of a dtype when such a part exists.",
+   "If the dtype has no sub-array, the property returns 0.",
+   "A dtype made with float and the shape 8 describes a one-dimensional sub-array.",
+   "A dtype using integer type i4 and shape (3, 4) describes a two-dimensional sub-array."
+  ],
+  "gotchas": [
+   "A regular scalar dtype returns 0, not 1."
+  ],
+  "checkedAt": "2026-12-04"
+ },
+ "dtype.newbyteorder": {
+  "sourceUrl": "https://numpy.org/doc/stable/reference/generated/numpy.dtype.newbyteorder.html#numpy.dtype.newbyteorder",
+  "sourceTitle": "numpy.dtype.newbyteorder — NumPy v2.5 Manual",
+  "summary": "Creates a new NumPy dtype with a selected byte order. By default, it swaps the dtype's current byte order.",
+  "explanation": "Call `newbyteorder` on a dtype to create another dtype with a selected byte order. The change also applies to every field and sub-array inside a structured dtype.",
+  "syntax": "dtype.newbyteorder(new_order='S', /)",
+  "parameters": [
+   {
+    "name": "new_order",
+    "type": "string, optional",
+    "description": "Byte order to force. The default swaps the current byte order. Accepted codes include 'S', '<', 'little', '>', 'big', '=', 'native', '|', and 'I'."
+   }
+  ],
+  "returns": "A new dtype object with the requested byte-order change.",
+  "example": {
+   "title": "Change a dtype's byte order",
+   "code": "import numpy as np\n\nnative = np.dtype(\"<i2\")\nswapped = native.newbyteorder()\n\nprint(swapped)\nprint(native.newbyteorder(\"=\"))\n",
+   "language": "python",
+   "explanation": "Creates a 16-bit integer dtype, then makes a dtype with the opposite byte order and another using native order."
+  },
+  "useCases": [
+   {
+    "title": "Match a file format",
+    "scenario": "Reading or writing binary data that uses a known endian format."
+   },
+   {
+    "title": "Change nested dtype fields",
+    "scenario": "Preparing structured dtypes whose fields need a consistent byte order."
+   },
+   {
+    "title": "Use native order",
+    "scenario": "Selecting the machine's native order for dtype comparisons or processing."
+   }
+  ],
+  "related": [
+   "numpy.dtype",
+   "numpy.dtype.byteorder"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "What does dtype.newbyteorder do?",
+    "answer": "It returns a new dtype with a different byte order. With no argument, it swaps the current order.",
+    "followUp": "How can you request a specific order? Use '<' or 'little' for little-endian, and '>' or 'big' for big-endian."
+   },
+   {
+    "question": "Which values can new_order use?",
+    "answer": "The method accepts byte-order codes such as '<', '>', '=', '|', and 'S'. It also accepts the aliases listed by the documentation, including 'little', 'big', 'native', and 'ignore'.",
+    "followUp": "What does '=' mean? It selects the machine's native byte order."
+   },
+   {
+    "question": "Does it mutate the original dtype?",
+    "answer": "It creates a new dtype object rather than changing the original dtype in place. The selected byte-order change is applied to nested fields and sub-arrays as well.",
+    "followUp": "How can you keep the current byte order? Pass '|' or 'I', which means no byte-order change."
+   }
+  ],
+  "keyPoints": [
+   "The method produces a dtype object with a changed byte order.",
+   "The default argument is 'S', which changes the dtype to the opposite endian order.",
+   "Use '<' or 'little' to request little-endian byte order.",
+   "Use '>' or 'big' to request big-endian byte order.",
+   "Use '=' or 'native' to select the host machine's native byte order.",
+   "Use '|' or 'I' when the byte order should remain unchanged."
+  ],
+  "gotchas": [
+   "Calling the method without an argument swaps the current byte order.",
+   "Nested fields and sub-arrays are changed too, not only the outer dtype."
+  ],
+  "checkedAt": "2026-12-04"
+ },
+ "dtype.num": {
+  "sourceUrl": "https://numpy.org/doc/stable/reference/generated/numpy.dtype.num.html#numpy.dtype.num",
+  "sourceTitle": "numpy.dtype.num — NumPy v2.5 Manual",
+  "summary": "`dtype.num` is a unique number for each of NumPy's 21 built-in types. The values are roughly ordered from lower to higher precision.",
+  "explanation": "The `num` attribute gives a NumPy data type its built-in type number. NumPy assigns one number to each of its 21 built-in types, with the numbers roughly arranged from lower to higher precision.",
+  "syntax": "dtype.num",
+  "parameters": [],
+  "returns": "An integer that uniquely identifies one of NumPy's 21 built-in types.",
+  "example": {
+   "title": "Read dtype numbers",
+   "code": "import numpy as np\n\ndt = np.dtype(float)\nprint(dt.num)  # 12\n\ntext_dt = np.dtype(str)\nprint(text_dt.num)  # 19",
+   "language": "python",
+   "explanation": "This creates two NumPy data types and prints each type's unique number."
+  },
+  "useCases": [
+   {
+    "title": "Identify a built-in type",
+    "scenario": "Inspect a dtype's built-in type identifier when working with NumPy type metadata."
+   },
+   {
+    "title": "Inspect dtype behavior",
+    "scenario": "Print or log dtype information while checking how NumPy interprets Python types."
+   }
+  ],
+  "related": [
+   "numpy.dtype",
+   "numpy.dtype.str",
+   "numpy.dtype.kind",
+   "numpy.dtype.itemsize"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "What does `dtype.num` represent?",
+    "answer": "`dtype.num` is an integer that identifies a built-in NumPy data type. Each of the 21 built-in types has its own number.",
+    "followUp": "Does a larger number always mean more precision? No. The documentation says the ordering is only rough."
+   },
+   {
+    "question": "What values do the documented examples return?",
+    "answer": "For `np.dtype(str)`, the value is 19. For `np.dtype(float)`, the value is 12.",
+    "followUp": "How can you inspect a type's number? Create a dtype with `np.dtype(...)`, then read its `num` attribute."
+   },
+   {
+    "question": "How do you access this property?",
+    "answer": "Use the attribute on a dtype object, such as `np.dtype(float).num`. It is not called directly on the NumPy module.",
+    "followUp": "What should you do when comparing data types? Compare dtype objects or use documented dtype tools instead of assuming numeric order gives full type semantics."
+   }
+  ],
+  "keyPoints": [
+   "Each built-in NumPy type has its own identifying number.",
+   "The numbers are approximately ordered by precision.",
+   "Create a dtype from Python's `str` type before reading `num`.",
+   "A dtype can also be created from Python's `float` type."
+  ],
+  "gotchas": [
+   "The numbers have an approximate precision order. Do not treat the number as an exact measure of precision."
+  ],
+  "checkedAt": "2026-12-04"
+ },
+ "dtype.shape": {
+  "sourceUrl": "https://numpy.org/doc/stable/reference/generated/numpy.dtype.shape.html#numpy.dtype.shape",
+  "sourceTitle": "numpy.dtype.shape — NumPy v2.5 Manual",
+  "summary": "Returns the shape tuple of the sub-array described by a data type. It returns `()` when the data type is not a sub-array.",
+  "explanation": "`dtype.shape` returns the dimensions stored in a NumPy data type when that type describes a sub-array. For a data type that does not describe a sub-array, it returns an empty tuple.",
+  "syntax": "dtype.shape",
+  "parameters": [],
+  "returns": "A tuple containing the sub-array shape, or `()` when the data type does not describe a sub-array.",
+  "example": {
+   "title": "Get a sub-array shape",
+   "code": "import numpy as np\n\ndt = np.dtype((\"i4\", (2, 3)))\nprint(dt.shape)  # (2, 3)",
+   "language": "python",
+   "explanation": "This data type describes a 2-by-3 sub-array, so its shape is `(2, 3)`."
+  },
+  "useCases": [
+   {
+    "title": "Inspect a data type",
+    "scenario": "Check whether a structured data type contains sub-array dimensions."
+   },
+   {
+    "title": "Use dimensions in code",
+    "scenario": "Read the dimensions before allocating or processing values with a sub-array data type."
+   }
+  ],
+  "related": [
+   "numpy.dtype"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "What does `numpy.dtype.shape` return?",
+    "answer": "`dtype.shape` gives the shape of the sub-array described by the data type. If the data type does not describe a sub-array, the result is `()`.",
+    "followUp": "What shape does a data type with a four-element sub-array have? It has `(4,)`, a one-dimensional tuple."
+   },
+   {
+    "question": "What is the shape for a four-element sub-array data type?",
+    "answer": "For `np.dtype(('i4', 4))`, the shape is `(4,)`. The integer value becomes a one-dimensional sub-array shape.",
+    "followUp": "What does a nested shape specification produce? A tuple with each specified dimension, such as `(2, 3)`."
+   },
+   {
+    "question": "How is a two-dimensional sub-array represented?",
+    "answer": "For `np.dtype(('i4', (2, 3)))`, the shape is `(2, 3)`. Each number represents one sub-array dimension.",
+    "followUp": "How can you tell whether the result describes a sub-array? Compare it with `()`; a nonempty tuple indicates dimensions."
+   }
+  ],
+  "keyPoints": [
+   "The attribute returns a tuple containing the sub-array dimensions.",
+   "The dimensions are present when the data type represents a sub-array.",
+   "A data type made from `i4` and `4` has shape `(4,)`.",
+   "A data type made from `i4` and `(2, 3)` has shape `(2, 3)`."
+  ],
+  "gotchas": [],
+  "checkedAt": "2026-12-04"
+ },
+ "dtype.subdtype": {
+  "sourceUrl": "https://numpy.org/doc/stable/reference/generated/numpy.dtype.subdtype.html#numpy.dtype.subdtype",
+  "sourceTitle": "numpy.dtype.subdtype — NumPy v2.5 Manual",
+  "summary": "Returns the item dtype and fixed shape when a dtype describes a sub-array. Returns None for other dtypes.",
+  "explanation": "For a dtype that describes a fixed-size sub-array, this property gives two values: the dtype of one item and the sub-array shape. For a regular scalar dtype, it gives None. This is useful when inspecting structured or array-valued fields.",
+  "syntax": "dtype.subdtype",
+  "parameters": [],
+  "returns": "A tuple containing the item dtype and fixed sub-array shape, or None when the dtype does not describe a sub-array.",
+  "example": {
+   "title": "Read a dtype's sub-array information",
+   "code": "import numpy as np\n\nvector_dtype = np.dtype(\"8f\")\nprint(vector_dtype.subdtype)\n\nscalar_dtype = np.dtype(np.int16)\nprint(scalar_dtype.subdtype)",
+   "language": "python",
+   "explanation": "The first dtype stores a fixed sub-array of eight float32 values. The scalar dtype does not describe a sub-array."
+  },
+  "useCases": [
+   {
+    "title": "Detect array-valued dtypes",
+    "scenario": "Inspect a dtype before processing it to determine whether each value is a fixed-size sub-array."
+   },
+   {
+    "title": "Inspect sub-array structure",
+    "scenario": "Read the element type and dimensions from a dtype such as np.dtype(\"8f\")."
+   },
+   {
+    "title": "Handle structured fields",
+    "scenario": "Account for added dimensions when reading fields in structured arrays."
+   }
+  ],
+  "related": [
+   "dtype.base"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "What does dtype.subdtype return?",
+    "answer": "It returns a tuple for a dtype that describes a sub-array. The tuple contains the dtype of one item and the fixed shape of the sub-array.",
+    "followUp": "What does it return for a scalar dtype? It returns None because the dtype does not describe a sub-array."
+   },
+   {
+    "question": "What is the result for np.dtype('8f')?",
+    "answer": "For np.dtype('8f'), the result is (dtype('float32'), (8,)). The string describes eight float32 values in each sub-array.",
+    "followUp": "How can you tell the number of values? Use the shape tuple; here, its only dimension is 8."
+   },
+   {
+    "question": "What happens when a field with a sub-array dtype is retrieved?",
+    "answer": "A field using such a dtype exposes the sub-array dimensions when the field is retrieved. Those dimensions are appended to the retrieved array's shape.",
+    "followUp": "Where do the added dimensions go? They are added at the end, after the field array's existing dimensions."
+   }
+  ],
+  "keyPoints": [
+   "The property returns a two-part tuple when the dtype represents a fixed sub-array.",
+   "The shape part tells you the sub-array's fixed dimensions.",
+   "The item_dtype part identifies the type of each value in the sub-array.",
+   "Reading a structured field with this dtype includes the described sub-array dimensions."
+  ],
+  "gotchas": [
+   "A normal scalar dtype returns None, not a tuple.",
+   "When reading a field with this dtype, the sub-array dimensions appear at the end of the retrieved array's shape."
   ],
   "checkedAt": "2026-12-04"
  },
@@ -12780,6 +13275,139 @@
   ],
   "checkedAt": "2026-10-15"
  },
+ "np.e": {
+  "sourceUrl": "https://numpy.org/doc/stable/reference/constants.html#numpy.e",
+  "sourceTitle": "Constants — NumPy v2.5 Manual",
+  "summary": "`numpy.e` is Euler’s number, the base of natural logarithms. Its value is approximately 2.718281828459045.",
+  "explanation": "`numpy.e` provides the mathematical constant used as the base of natural logarithms. Use it when code needs this fixed value instead of calculating or typing the digits yourself.",
+  "syntax": "numpy.e",
+  "parameters": [],
+  "returns": "",
+  "example": {
+   "title": "Read Euler's number",
+   "code": "import numpy as np\n\nvalue = np.e\nprint(value)\nprint(np.exp(1) == np.e)",
+   "language": "python",
+   "explanation": "This prints NumPy's stored value for Euler's number and checks that it matches the exponential function evaluated at 1."
+  },
+  "useCases": [
+   {
+    "title": "Natural-log formulas",
+    "scenario": "Use the mathematical base of natural logarithms in a formula."
+   },
+   {
+    "title": "Constant-based calculations",
+    "scenario": "Compare a value with Euler’s number in a calculation."
+   }
+  ],
+  "related": [
+   "numpy.exp",
+   "numpy.log"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "What does `numpy.e` represent?",
+    "answer": "`numpy.e` is Euler's number, approximately 2.71828. It is the base used by natural logarithms.",
+    "followUp": "How can you calculate the exponential function in NumPy? Use `numpy.exp`, which is listed with `numpy.e` as a related function."
+   },
+   {
+    "question": "How is `numpy.e` commonly accessed in Python?",
+    "answer": "The constant is available as `np.e` after importing NumPy with the alias `np`. It is a scalar constant, not an array.",
+    "followUp": "What related logarithm operation should you use? Use `numpy.log` for the natural logarithm."
+   },
+   {
+    "question": "What value does `numpy.e` provide?",
+    "answer": "Its documented value begins with 2.718281828459045. The additional digits shown in the documentation describe Euler's number.",
+    "followUp": "Why might an equality check be unsuitable for computed floating-point values? Floating-point calculations can introduce rounding differences, so comparisons often need a tolerance."
+   }
+  ],
+  "keyPoints": [
+   "`numpy.e` is Euler’s number. It is the base of natural logarithms.",
+   "The documented decimal expansion starts with approximately 2.718281828459045.",
+   "The related `numpy.exp` function calculates exponential values.",
+   "The related `numpy.log` function calculates natural logarithms."
+  ],
+  "gotchas": [],
+  "checkedAt": "2026-12-04"
+ },
+ "np.ediff1d": {
+  "sourceUrl": "https://numpy.org/doc/stable/reference/generated/numpy.ediff1d.html#numpy.ediff1d",
+  "sourceTitle": "numpy.ediff1d — NumPy v2.5 Manual",
+  "summary": "Computes differences between consecutive elements of an array. It can prepend or append extra values, and always returns a one-dimensional array.",
+  "explanation": "NumPy flattens the input when needed, then subtracts each element from the next one. Optional values can be added before or after the differences, and the result is always one-dimensional.",
+  "syntax": "numpy.ediff1d(ary, to_end=None, to_begin=None)",
+  "parameters": [
+   {
+    "name": "ary",
+    "type": "array_like",
+    "description": "Array-like input. It is flattened if necessary before differences are calculated."
+   },
+   {
+    "name": "to_end",
+    "type": "array_like, optional",
+    "description": "Optional values to append after the differences."
+   },
+   {
+    "name": "to_begin",
+    "type": "array_like, optional",
+    "description": "Optional values to prepend before the differences."
+   }
+  ],
+  "returns": "A one-dimensional NumPy array containing the consecutive differences, with any requested prepended or appended values.",
+  "example": {
+   "title": "Find consecutive differences",
+   "code": "import numpy as np\n\nx = np.array([1, 2, 4, 7, 0])\nprint(np.ediff1d(x))\nprint(np.ediff1d(x, to_begin=-99, to_end=[88, 99]))",
+   "language": "python",
+   "explanation": "This prints consecutive differences and adds values at the beginning and end."
+  },
+  "useCases": [
+   {
+    "title": "Measure step-to-step changes",
+    "scenario": "Analyze changes in a sequence of measurements or samples."
+   },
+   {
+    "title": "Mark output boundaries",
+    "scenario": "Add sentinel or boundary values around calculated differences."
+   },
+   {
+    "title": "Flatten and compare",
+    "scenario": "Process nested lists as one sequence."
+   }
+  ],
+  "related": [
+   "numpy.diff",
+   "numpy.gradient"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "What does numpy.ediff1d do?",
+    "answer": "It computes differences between neighboring elements after flattening the input if needed. The result is a one-dimensional array equivalent to subtracting each flattened element from its predecessor.",
+    "followUp": "What happens to a two-dimensional input? It is flattened in row-major order before the neighboring differences are calculated."
+   },
+   {
+    "question": "How do to_begin and to_end affect the result?",
+    "answer": "to_begin adds values before the calculated differences, while to_end adds values after them. Both arguments are optional and can contain array-like values.",
+    "followUp": "Can multiple values be added with one argument? Yes. Pass an array-like object, such as a list or NumPy array."
+   },
+   {
+    "question": "What shape does ediff1d return?",
+    "answer": "Unlike an input with multiple dimensions, the returned array is always one-dimensional. For example, a two-dimensional array is flattened before the differences are returned.",
+    "followUp": "How can you preserve array dimensions instead? Use a different NumPy function designed for dimension-aware differences, such as numpy.diff with an appropriate axis."
+   }
+  ],
+  "keyPoints": [
+   "The function calculates the difference between each pair of neighboring elements.",
+   "The input is flattened when necessary before calculation.",
+   "to_end places one or more values after the calculated differences.",
+   "to_begin places one or more values before the calculated differences.",
+   "The output always has one dimension, even when the input has several dimensions."
+  ],
+  "gotchas": [
+   "Using to_begin or to_end with a masked array removes its mask information."
+  ],
+  "checkedAt": "2026-12-04"
+ },
  "np.einsum": {
   "sourceUrl": "https://numpy.org/doc/stable/reference/generated/numpy.einsum.html",
   "sourceTitle": "numpy.einsum",
@@ -12886,6 +13514,707 @@
   ],
   "checkedAt": "2026-10-15"
  },
+ "np.einsum_path": {
+  "sourceUrl": "https://numpy.org/doc/stable/reference/generated/numpy.einsum_path.html#numpy.einsum_path",
+  "sourceTitle": "numpy.einsum_path — NumPy v2.5 Manual",
+  "summary": "Finds a good order for contracting the operands in an einsum expression. It also reports estimated scaling, operation counts, and intermediate size.",
+  "explanation": "The function examines possible contraction orders for an einsum expression and estimates their costs, including intermediate arrays. It returns both a path that can guide contraction and a printable report describing scaling, operation counts, and the largest intermediate.",
+  "syntax": "numpy.einsum_path(subscripts, *operands, optimize='greedy')",
+  "parameters": [
+   {
+    "name": "subscripts",
+    "type": "str",
+    "description": "Subscript expression that defines the summation and output indices."
+   },
+   {
+    "name": "*operands",
+    "type": "list of array_like",
+    "description": "Input arrays or array-like operands used by the expression."
+   },
+   {
+    "name": "optimize",
+    "type": "bool, list, tuple, or 'greedy' or 'optimal'",
+    "description": "Path-selection mode, a supplied path, or a mode with an intermediate-size limit."
+   }
+  ],
+  "returns": "A two-item result: a list representation of the einsum path and a printable string representation.",
+  "example": {
+   "title": "Find an einsum contraction path",
+   "code": "import numpy as np\n\na = np.random.rand(2, 2)\nb = np.random.rand(2, 5)\nc = np.random.rand(5, 2)\n\npath, report = np.einsum_path(\n    \"ij,jk,kl->il\", a, b, c, optimize=\"greedy\"\n)\nprint(path)\nprint(report)",
+   "language": "python",
+   "explanation": "This finds and prints a contraction order and its readable cost report for three matrices."
+  },
+  "useCases": [
+   {
+    "title": "Plan a contraction order",
+    "scenario": "You have several arrays in one einsum expression and want to reduce temporary array sizes."
+   },
+   {
+    "title": "Estimate computation cost",
+    "scenario": "You need to inspect estimated scaling and operation counts before running a costly expression."
+   },
+   {
+    "title": "Reuse a known path",
+    "scenario": "You repeatedly run the same contraction and want to reuse a selected path."
+   }
+  ],
+  "related": [
+   "einsum",
+   "linalg.multi_dot"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "What does `einsum_path` return?",
+    "answer": "The function returns a path list and a printable string. The path starts with `einsum_path` and then contains operand-index pairs; after each pair is contracted, the result is appended to the remaining list.",
+    "followUp": "How can the path be reused? Pass the returned path list as the `optimize` value in a later einsum operation."
+   },
+   {
+    "question": "How do `greedy` and `optimal` differ?",
+    "answer": "`greedy` selects the best pair at each step and normally has cubic scaling in the number of terms. `optimal` checks all possible contraction orders, so its search scales exponentially.",
+    "followUp": "When should `optimal` be avoided? Avoid it for expressions with many operands when path-search time matters."
+   },
+   {
+    "question": "What can the `optimize` argument contain?",
+    "answer": "The `optimize` argument controls path selection. `False` disables optimization, `True` selects the greedy method, and a tuple can also set a maximum intermediate size.",
+    "followUp": "How can a caller force a known order? Supply a list beginning with `einsum_path` followed by the desired contraction tuples."
+   }
+  ],
+  "keyPoints": [
+   "It searches for a low-cost order in which the operands should be contracted.",
+   "The `optimize` parameter selects how the path is found or supplied.",
+   "Use `False` when the expression should use no path optimization.",
+   "Use `True` as a shorthand for greedy path selection.",
+   "Greedy usually produces the same path as optimal for common contractions.",
+   "The second returned value is a human-readable report of the chosen path and estimated costs."
+  ],
+  "gotchas": [
+   "The optimal algorithm can become very slow as the number of operands grows because it examines all contraction orders.",
+   "A single size limit is compared with the largest input or output size, so provide a tuple when you need a specific limit."
+  ],
+  "checkedAt": "2026-12-04"
+ },
+ "np.emath.arccos": {
+  "sourceUrl": "https://numpy.org/doc/stable/reference/generated/numpy.emath.arccos.html#numpy.emath.arccos",
+  "sourceTitle": "numpy.emath.arccos — NumPy v2.5 Manual",
+  "summary": "Computes the principal inverse cosine. Real inputs within [-1, 1] give real results; other real inputs give complex results instead of NaN.",
+  "explanation": "Call this function with a scalar or array-like value. Inputs from -1 through 1 produce real principal values from 0 through π. Other real inputs produce complex principal values instead of NaN.",
+  "syntax": "numpy.emath.arccos(x)",
+  "parameters": [
+   {
+    "name": "x",
+    "type": "array_like or scalar",
+    "description": "The value or values for which to calculate inverse cosine."
+   }
+  ],
+  "returns": "An ndarray or scalar containing the inverse cosine values. Scalar input gives a scalar; other input gives an array object.",
+  "example": {
+   "title": "Compute inverse cosine",
+   "code": "import numpy as np\n\nvalues = np.emath.arccos([1, 2])\nprint(values)",
+   "language": "python",
+   "explanation": "The first input gives zero. The second input is outside the real range, so NumPy returns a complex value."
+  },
+  "useCases": [
+   {
+    "title": "Allow complex results",
+    "scenario": "You need inverse cosine for values that may be outside the real interval [-1, 1]."
+   },
+   {
+    "title": "Process scalar or array-like input",
+    "scenario": "You want inverse cosine over one value or many values."
+   }
+  ],
+  "related": [
+   "numpy.arccos"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "What does numpy.emath.arccos return outside the real interval?",
+    "answer": "It computes the principal inverse cosine. For real inputs whose absolute value is at most 1, the result is real and lies from 0 to π; otherwise, it returns the complex principal value.",
+    "followUp": "What should you use when invalid real inputs must become NaN? Use numpy.arccos, which the page identifies for that behavior."
+   },
+   {
+    "question": "What input forms does the function accept?",
+    "answer": "The input can be a scalar or array-like value. A scalar input produces a scalar result, while an array-like input produces an ndarray.",
+    "followUp": "How can you predict the result container? Check whether the input is scalar: scalar input gives a scalar; non-scalar input gives an array object."
+   },
+   {
+    "question": "What is meant by the principal value here?",
+    "answer": "The function returns the inverse cosine using the principal value. Values in the real domain are in the closed interval from 0 to π.",
+    "followUp": "What happens for an input such as 2? The function returns a complex principal value rather than a real number."
+   }
+  ],
+  "keyPoints": [
+   "The function computes inverse cosine.",
+   "Real inputs are handled as real values when their absolute value is at most 1.",
+   "Such real results are between 0 and π, including both endpoints.",
+   "Other real inputs produce a complex principal value.",
+   "The argument may be one value or an array-like collection.",
+   "The output keeps scalar shape for scalar input."
+  ],
+  "gotchas": [
+   "Use numpy.arccos instead if out-of-range real inputs should produce NaN."
+  ],
+  "checkedAt": "2026-12-04"
+ },
+ "np.emath.arcsin": {
+  "sourceUrl": "https://numpy.org/doc/stable/reference/generated/numpy.emath.arcsin.html#numpy.emath.arcsin",
+  "sourceTitle": "numpy.emath.arcsin — NumPy v2.5 Manual",
+  "summary": "Computes principal-value inverse sine. Out-of-range real inputs return complex results instead of NaN.",
+  "explanation": "`numpy.emath.arcsin` computes inverse sine and uses complex results when a real input is outside the interval from -1 to 1. A scalar input returns a scalar, while an array-like input returns an array.",
+  "syntax": "numpy.emath.arcsin(x)",
+  "parameters": [
+   {
+    "name": "x",
+    "type": "array_like or scalar",
+    "description": "The value or values for which to compute inverse sine."
+   }
+  ],
+  "returns": "A scalar for scalar input, or an ndarray for other input; values are the inverse sine results.",
+  "example": {
+   "title": "Compute inverse sine",
+   "code": "import numpy as np\n\nvalues = np.emath.arcsin([-2, 0, 1, 2])\nprint(values)",
+   "language": "python",
+   "explanation": "This computes inverse sine for several values. Values outside the real interval produce complex results."
+  },
+  "useCases": [
+   {
+    "title": "Real inverse sine",
+    "scenario": "Compute inverse sine for values in the usual real domain."
+   },
+   {
+    "title": "Complex-domain calculation",
+    "scenario": "Handle real inputs outside -1 to 1 without first filtering them."
+   },
+   {
+    "title": "Scalar and array input",
+    "scenario": "Process one value or many values with the same function."
+   }
+  ],
+  "related": [
+   "numpy.arcsin"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "What does `numpy.emath.arcsin` compute?",
+    "answer": "`numpy.emath.arcsin` returns the principal inverse-sine value. For real inputs whose absolute value is at most 1, the result is real and lies from \\(-\\pi/2\\) to \\(\\pi/2\\).",
+    "followUp": "What happens for a real input outside that range? It returns the complex principal value instead of a real result."
+   },
+   {
+    "question": "What input and output shapes does this function support?",
+    "answer": "The input can be a scalar or array-like value. A scalar produces a scalar result; another input produces an ndarray.",
+    "followUp": "How can you compute several inverse sines at once? Pass a list or another array-like object, such as `[-1, 0, 1]`."
+   },
+   {
+    "question": "What does “principal value” mean here?",
+    "answer": "The function follows the principal-value convention described for `numpy.arcsin`. Within the real domain, outputs are bounded between \\(-\\pi/2\\) and \\(\\pi/2\\).",
+    "followUp": "Which function should be used for NaN behavior on out-of-range real values? Use `numpy.arcsin`."
+   }
+  ],
+  "keyPoints": [
+   "It computes inverse sine for the supplied value or values.",
+   "Real inputs with absolute value no greater than 1 produce real results.",
+   "Other real inputs produce the complex principal value.",
+   "The argument contains the value or values for which inverse sine is needed.",
+   "The output keeps scalar input as scalar and returns an array for non-scalar input."
+  ],
+  "gotchas": [
+   "Use `numpy.arcsin` instead when out-of-range real inputs should produce NaN rather than complex values."
+  ],
+  "checkedAt": "2026-12-04"
+ },
+ "np.emath.arctanh": {
+  "sourceUrl": "https://numpy.org/doc/stable/reference/generated/numpy.emath.arctanh.html#numpy.emath.arctanh",
+  "sourceTitle": "numpy.emath.arctanh — NumPy v2.5 Manual",
+  "summary": "Computes the principal inverse hyperbolic tangent. Real inputs inside (-1, 1) stay real; inputs outside that interval or complex inputs produce complex results.",
+  "explanation": "The function applies the inverse hyperbolic tangent element by element. It keeps results real for real inputs with absolute value below 1, but uses complex values for inputs outside that range or for complex inputs. The boundary values 1 and -1 produce positive and negative infinity.",
+  "syntax": "numpy.emath.arctanh(x)",
+  "parameters": [
+   {
+    "name": "x",
+    "type": "array_like",
+    "description": "The value or values for which to calculate the inverse hyperbolic tangent."
+   }
+  ],
+  "returns": "The inverse hyperbolic tangent of each input value. The result is a scalar for scalar input and an ndarray otherwise.",
+  "example": {
+   "title": "Compute inverse hyperbolic tangents",
+   "code": "import numpy as np\n\nvalues = np.array([0.5, 1.0, 2.0, 1j])\nresult = np.emath.arctanh(values)\nprint(result)",
+   "language": "python",
+   "explanation": "This computes inverse hyperbolic tangents for real and complex values. Values outside the real interval from -1 to 1 use complex results."
+  },
+  "useCases": [
+   {
+    "title": "Real-valued calculations",
+    "scenario": "Calculate inverse hyperbolic tangents for ordinary real values inside the valid real interval."
+   },
+   {
+    "title": "Automatic complex results",
+    "scenario": "Process values outside the real interval without manually converting them to complex numbers."
+   },
+   {
+    "title": "Array calculations",
+    "scenario": "Apply the operation to lists or NumPy arrays in one call."
+   }
+  ],
+  "related": [
+   "numpy.arctanh"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "What does numpy.emath.arctanh compute?",
+    "answer": "It computes the principal value of the inverse hyperbolic tangent. Real inputs with absolute value below 1 give real results; inputs outside that range or complex inputs give complex results.",
+    "followUp": "What happens at the boundaries? Inputs 1 and -1 return positive and negative infinity."
+   },
+   {
+    "question": "What input and output shapes does it support?",
+    "answer": "The input can be array-like, so the function accepts scalars, lists, and arrays. A scalar input produces a scalar result, while another input produces an array.",
+    "followUp": "How can you choose NaN behavior for invalid real inputs? Use numpy.arctanh instead."
+   },
+   {
+    "question": "How does it differ from numpy.arctanh?",
+    "answer": "For real values outside the interval from -1 to 1, this function returns complex results. This differs from numpy.arctanh, which returns NaN for real values outside that interval.",
+    "followUp": "Does numpy.arctanh also handle the exact boundaries? Yes, it returns positive or negative infinity for 1 and -1."
+   }
+  ],
+  "keyPoints": [
+   "The function computes the inverse hyperbolic tangent of its input.",
+   "It returns the principal value of the inverse hyperbolic tangent.",
+   "A real input with absolute value below 1 produces a real result.",
+   "Inputs with absolute value above 1, and all complex inputs, produce complex results.",
+   "The result is scalar for scalar input and an array for other input forms."
+  ],
+  "gotchas": [
+   "Use numpy.arctanh instead when invalid real inputs should produce NaN rather than complex results.",
+   "The two boundary inputs return positive or negative infinity."
+  ],
+  "checkedAt": "2026-12-04"
+ },
+ "np.emath.log": {
+  "sourceUrl": "https://numpy.org/doc/stable/reference/generated/numpy.emath.log.html#numpy.emath.log",
+  "sourceTitle": "numpy.emath.log — NumPy v2.5 Manual",
+  "summary": "Computes the natural logarithm. Negative real inputs return complex principal values instead of NaN.",
+  "explanation": "`numpy.emath.log` computes the natural logarithm element by element. Positive real inputs produce real results, while negative real inputs produce complex principal values; scalar input returns a scalar and array input returns an array.",
+  "syntax": "numpy.emath.log(x)",
+  "parameters": [
+   {
+    "name": "x",
+    "type": "array_like",
+    "description": "The value or values for which the natural logarithm is required."
+   }
+  ],
+  "returns": "The logarithm of `x`, returned as a scalar for scalar input or as an array otherwise.",
+  "example": {
+   "title": "Compute real and complex logarithms",
+   "code": "import numpy as np\n\nvalues = np.array([np.e, -np.e, 0, np.inf])\nresult = np.emath.log(values)\nprint(result)",
+   "language": "python",
+   "explanation": "This computes natural logarithms. The negative input produces a complex principal value, while zero and infinity produce special floating-point results."
+  },
+  "useCases": [
+   {
+    "title": "Handle negative inputs",
+    "scenario": "Use it when logarithms may receive negative real values and complex results are acceptable."
+   },
+   {
+    "title": "Process arrays",
+    "scenario": "Use it for element-wise logarithms over NumPy arrays."
+   },
+   {
+    "title": "Preserve scalar shape",
+    "scenario": "Use it when scalar inputs should produce scalar outputs."
+   }
+  ],
+  "related": [
+   "numpy.log"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "What does `numpy.emath.log` compute?",
+    "answer": "It computes the natural logarithm, using the principal value for complex results. Positive real values stay real, while negative real values produce complex outputs.",
+    "followUp": "What happens at zero and infinity? Zero returns negative infinity, and positive infinity returns positive infinity."
+   },
+   {
+    "question": "What types of input and output does it support?",
+    "answer": "The function accepts array-like input. A scalar input gives a scalar result, while non-scalar input gives an array.",
+    "followUp": "How can you apply it to several values? Pass a list or NumPy array as `x`; the operation is performed element by element."
+   },
+   {
+    "question": "How does it differ from `numpy.log`?",
+    "answer": "For negative real inputs, `numpy.emath.log` returns a complex principal value. Use `numpy.log` if negative real inputs should instead result in NaN.",
+    "followUp": "Are the two functions otherwise different? The documentation says their behavior is otherwise identical, including handling zero, infinity, and inputs with a nonzero imaginary part."
+   }
+  ],
+  "keyPoints": [
+   "The function computes the natural logarithm.",
+   "A positive real input produces a real result.",
+   "Other inputs use the complex principal value.",
+   "The `x` argument may contain one value or multiple values.",
+   "The result keeps scalar input scalar; array-like input produces an array."
+  ],
+  "gotchas": [
+   "Use `numpy.log` instead when negative real inputs should produce NaN rather than complex values.",
+   "Do not assume that applying exponential after this logarithm recovers every negative real input."
+  ],
+  "checkedAt": "2026-12-04"
+ },
+ "np.emath.log10": {
+  "sourceUrl": "https://numpy.org/doc/stable/reference/generated/numpy.emath.log10.html#numpy.emath.log10",
+  "sourceTitle": "numpy.emath.log10 — NumPy v2.5 Manual",
+  "summary": "numpy.emath.log10 computes base-10 logarithms. Negative real inputs return complex principal values instead of NaN.",
+  "explanation": "The function computes base-10 logarithms for a scalar or array-like input. Positive real values produce real results, while other real values use the complex principal value; zero and infinity produce negative and positive infinity.",
+  "syntax": "numpy.emath.log10(x)",
+  "parameters": [
+   {
+    "name": "x",
+    "type": "array_like or scalar",
+    "description": "The value or values for which to calculate the base-10 logarithm."
+   }
+  ],
+  "returns": "A scalar when x is scalar; otherwise an ndarray containing the base-10 logarithms.",
+  "example": {
+   "title": "Compute base-10 logarithms",
+   "code": "import numpy as np\n\nvalues = np.emath.log10([-10, -100, 100])\nprint(values)",
+   "language": "python",
+   "explanation": "This prints complex results for negative inputs and a real result for the positive input."
+  },
+  "useCases": [
+   {
+    "title": "Handle negative inputs with complex results",
+    "scenario": "You need logarithms for data that may contain negative real values."
+   },
+   {
+    "title": "Compute scalar or array logarithms",
+    "scenario": "You are processing one number or a collection of numbers."
+   },
+   {
+    "title": "Process zero and infinity",
+    "scenario": "You need NumPy's documented infinity behavior."
+   }
+  ],
+  "related": [
+   "numpy.log10"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "What does numpy.emath.log10 compute?",
+    "answer": "It computes the base-10 logarithm. Positive real inputs return real values, while negative real inputs return the complex principal value.",
+    "followUp": "What happens at zero and infinity? Zero returns negative infinity, and positive infinity returns positive infinity."
+   },
+   {
+    "question": "How does it handle negative real values?",
+    "answer": "For negative real inputs, this function returns complex results instead of NaN. For example, the logarithm of \u0010-10 is represented with a real part of 1 and an imaginary part.",
+    "followUp": "Which NumPy function should be used for NaN on negative real inputs? Use numpy.log10."
+   },
+   {
+    "question": "What input and output types does it support?",
+    "answer": "The input may be a scalar or array-like object. A scalar input gives a scalar result; another input gives an ndarray.",
+    "followUp": "Does the function differ from numpy.log10 for inputs with a nonzero imaginary part? No; the documentation says their behavior is otherwise identical."
+   }
+  ],
+  "keyPoints": [
+   "Use it to calculate log base 10.",
+   "Positive real inputs return real numbers.",
+   "Other real inputs use the complex principal value.",
+   "Zero maps to negative infinity, and positive infinity maps to positive infinity.",
+   "The input can contain one value or multiple values.",
+   "Its zero and infinity behavior matches numpy.log10."
+  ],
+  "gotchas": [
+   "Use numpy.log10 instead when negative real inputs should produce NaN rather than complex values.",
+   "The output keeps the input shape: a scalar returns a scalar, while a sequence returns an array."
+  ],
+  "checkedAt": "2026-12-04"
+ },
+ "np.emath.log2": {
+  "sourceUrl": "https://numpy.org/doc/stable/reference/generated/numpy.emath.log2.html#numpy.emath.log2",
+  "sourceTitle": "numpy.emath.log2 — NumPy v2.5 Manual",
+  "summary": "Computes the principal-value base-2 logarithm. Positive real inputs stay real; other real inputs use complex results, with zero and infinity returning negative and positive infinity.",
+  "explanation": "`numpy.emath.log2` computes the principal-value base-2 logarithm. Positive real inputs produce real results, while other real inputs use complex results; zero and infinity return negative and positive infinity.",
+  "syntax": "numpy.emath.log2(x)",
+  "parameters": [
+   {
+    "name": "x",
+    "type": "array_like",
+    "description": "The value or values for which to calculate the base-2 logarithm."
+   }
+  ],
+  "returns": "An ndarray or scalar containing the base-2 logarithm. A scalar input returns a scalar; other inputs return an array.",
+  "example": {
+   "title": "Compute complex-aware base-2 logarithms",
+   "code": "import numpy as np\n\nvalues = np.emath.log2([-4, -8, 8])\nprint(values)\n# [2.+4.5324j 3.+4.5324j 3.+0.j]",
+   "language": "python",
+   "explanation": "This computes base-2 logarithms for negative and positive values. Negative inputs produce complex results."
+  },
+  "useCases": [
+   {
+    "title": "Handle negative inputs",
+    "scenario": "Use when logarithms may receive negative real values and complex results are acceptable."
+   },
+   {
+    "title": "Compute one logarithm",
+    "scenario": "Use with a scalar when one base-2 logarithm is needed."
+   },
+   {
+    "title": "Process multiple values",
+    "scenario": "Use with a list or array to transform many values at once."
+   }
+  ],
+  "related": [
+   "numpy.log2"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "What does `numpy.emath.log2` compute?",
+    "answer": "It computes the base-2 logarithm and returns its principal value. Positive real inputs give real numbers, while other real inputs produce complex values.",
+    "followUp": "What happens for a negative real input? It returns the complex principal value instead of NaN."
+   },
+   {
+    "question": "What input and output forms does this function support?",
+    "answer": "The input can be array-like, including a scalar, list, or array. A scalar input produces a scalar output; otherwise, the result is an array.",
+    "followUp": "What determines the output container? The input shape and whether the input is scalar determine whether the result is a scalar or ndarray."
+   },
+   {
+    "question": "How does it differ from `numpy.log2`?",
+    "answer": "For real positive values, it returns the real base-2 logarithm. For negative real values, it returns a complex principal value; zero and infinity map to negative and positive infinity.",
+    "followUp": "How can negative real inputs return NaN instead? Use `numpy.log2`, which is documented for that behavior."
+   }
+  ],
+  "keyPoints": [
+   "The function computes the logarithm of each input value using base 2.",
+   "The result uses the principal value of the logarithm.",
+   "A positive real input produces a real result.",
+   "Other real inputs produce the complex principal value.",
+   "The parameter accepts one scalar or an array-like collection of values.",
+   "The output keeps scalar form for scalar input and uses an array otherwise.",
+   "For example, the base-2 logarithm of 8 is 3."
+  ],
+  "gotchas": [
+   "Use `numpy.log2` instead if negative real inputs should produce NaN rather than complex values.",
+   "Zero returns negative infinity, and positive infinity returns positive infinity."
+  ],
+  "checkedAt": "2026-12-04"
+ },
+ "np.emath.logn": {
+  "sourceUrl": "https://numpy.org/doc/stable/reference/generated/numpy.emath.logn.html#numpy.emath.logn",
+  "sourceTitle": "numpy.emath.logn — NumPy v2.5 Manual",
+  "summary": "Computes logarithms of `x` using `n` as the base. Negative values in `x` produce complex results.",
+  "explanation": "`np.emath.logn(n, x)` computes the logarithm of each value in `x` using `n` as the base. When `x` includes negative values, NumPy returns the result in the complex number domain.",
+  "syntax": "numpy.emath.logn(n, x)",
+  "parameters": [
+   {
+    "name": "n",
+    "type": "array_like",
+    "description": "The integer base or bases used for the logarithm."
+   },
+   {
+    "name": "x",
+    "type": "array_like",
+    "description": "The value or values whose logarithm is needed."
+   }
+  ],
+  "returns": "An ndarray or scalar containing the logarithm of x in base n. Scalar input returns a scalar; other input returns an array.",
+  "example": {
+   "title": "Calculate logarithms with negative inputs",
+   "code": "import numpy as np\n\nvalues = np.emath.logn(2, [-4, -8, 8])\nprint(values)",
+   "language": "python",
+   "explanation": "This calculates base-2 logarithms. Negative inputs produce complex results."
+  },
+  "useCases": [
+   {
+    "title": "Custom-base logarithms",
+    "scenario": "Use a base other than the natural logarithm base."
+   },
+   {
+    "title": "Array calculations",
+    "scenario": "Process many values in one call."
+   },
+   {
+    "title": "Complex logarithms",
+    "scenario": "Keep results when input values can be negative."
+   }
+  ],
+  "related": [
+   "numpy.emath",
+   "numpy.log"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "What does `np.emath.logn` calculate?",
+    "answer": "It calculates the logarithm of `x` with `n` as the base. Both arguments can be array-like, so NumPy can calculate multiple values.",
+    "followUp": "What happens for a negative value in `x`? The result is returned in the complex domain."
+   },
+   {
+    "question": "What are the two parameters?",
+    "answer": "The base is supplied as `n`, and the values are supplied as `x`. For example, base 2 with 4 gives 2.",
+    "followUp": "How can you calculate several values at once? Pass an array-like object such as `[4, 8]` for `x`."
+   },
+   {
+    "question": "How does the return type depend on the input?",
+    "answer": "A scalar input produces a scalar output. Non-scalar input produces an array.",
+    "followUp": "What output should be expected for a list input? An ndarray containing one result for each input value."
+   }
+  ],
+  "keyPoints": [
+   "The function finds logarithms with a user-supplied base.",
+   "`n` specifies the integer base or bases.",
+   "`x` contains the value or values to transform.",
+   "The result keeps scalar input scalar; other input returns an array.",
+   "For base 2, the values 4 and 8 produce 2 and 3.",
+   "Negative inputs can appear as complex values in the output."
+  ],
+  "gotchas": [
+   "Negative values in `x` produce complex results instead of real numbers."
+  ],
+  "checkedAt": "2026-12-04"
+ },
+ "np.emath.power": {
+  "sourceUrl": "https://numpy.org/doc/stable/reference/generated/numpy.emath.power.html#numpy.emath.power",
+  "sourceTitle": "numpy.emath.power — NumPy v2.5 Manual",
+  "summary": "Computes `x` raised to `p`. Negative values in `x` produce complex-domain results instead of staying in the real domain.",
+  "explanation": "`numpy.emath.power` raises each value in `x` to the corresponding power in `p`. It supports scalars and arrays. When `x` includes negative values, the result uses complex numbers instead of failing in the real-number domain.",
+  "syntax": "numpy.emath.power(x, p)",
+  "parameters": [
+   {
+    "name": "x",
+    "type": "array_like",
+    "description": "Input value or values to raise to a power."
+   },
+   {
+    "name": "p",
+    "type": "array_like of ints",
+    "description": "Integer power or powers. It can be a scalar, or it must match the number of values in `x`."
+   }
+  ],
+  "returns": "A scalar when both inputs are scalars; otherwise, an array containing the powers.",
+  "example": {
+   "title": "Compute powers safely for negative inputs",
+   "code": "import numpy as np\n\nprint(np.emath.power(-2, 0.5))\nprint(np.emath.power([2, 4], -2))\nprint(np.emath.power([2, 4], [2, 4]))",
+   "language": "python",
+   "explanation": "This computes powers for scalars and arrays. A negative input can produce a complex result."
+  },
+  "useCases": [
+   {
+    "title": "Raise several values to one power",
+    "scenario": "Use a scalar exponent for every item in an array."
+   },
+   {
+    "title": "Pair values with matching powers",
+    "scenario": "Use one exponent for each input item."
+   },
+   {
+    "title": "Handle negative bases",
+    "scenario": "Work with negative inputs that may need complex results."
+   }
+  ],
+  "related": [
+   "numpy.power"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "What does `numpy.emath.power` do?",
+    "answer": "It computes `x**p` and returns the result. Negative values in `x` are handled in the complex domain.",
+    "followUp": "What happens with array inputs? A scalar exponent applies to every value, or an exponent array can provide one power per value."
+   },
+   {
+    "question": "What are the parameters?",
+    "answer": "`x` is the input value or values. `p` contains integer powers and may be scalar or array-like.",
+    "followUp": "What size must an exponent array have? It must contain the same number of values as `x`."
+   },
+   {
+    "question": "What does the function return?",
+    "answer": "Two scalar inputs return a scalar. If either input is an array, the result is an array.",
+    "followUp": "What special result can negative inputs produce? The output is converted to the complex domain."
+   }
+  ],
+  "keyPoints": [
+   "It calculates the power operation `x**p`.",
+   "Negative input values make the result complex.",
+   "The `p` argument selects the exponent for each input.",
+   "Matching arrays are processed element by element.",
+   "The returned value contains the computed powers."
+  ],
+  "gotchas": [
+   "For an array `x`, use one scalar exponent or an exponent array with the same length.",
+   "The output type depends on the inputs: two scalars produce a scalar, while any array input produces an array."
+  ],
+  "checkedAt": "2026-12-04"
+ },
+ "np.emath.sqrt": {
+  "sourceUrl": "https://numpy.org/doc/stable/reference/generated/numpy.emath.sqrt.html#numpy.emath.sqrt",
+  "sourceTitle": "numpy.emath.sqrt — NumPy v2.5 Manual",
+  "summary": "Computes square roots while returning complex values for negative inputs. Scalar inputs return scalars, and array-like inputs return arrays.",
+  "explanation": "Use this function when an input may be negative and you want a complex square root instead of NaN. It accepts one scalar or an array-like value and returns a scalar or ndarray with matching structure.",
+  "syntax": "numpy.emath.sqrt(x)",
+  "parameters": [
+   {
+    "name": "x",
+    "type": "array_like",
+    "description": "The value or values for which to calculate square roots."
+   }
+  ],
+  "returns": "The square root of x. A scalar input returns a scalar; other inputs return an ndarray.",
+  "example": {
+   "title": "Square roots with negative inputs",
+   "code": "import numpy as np\n\nvalues = np.emath.sqrt([-1, 4])\nprint(values)  # [0.+1.j 2.+0.j]",
+   "language": "python",
+   "explanation": "This returns complex results for negative values while handling positive values normally."
+  },
+  "useCases": [
+   {
+    "title": "Handle negative values",
+    "scenario": "Use it when mathematical inputs can be negative and complex results are valid."
+   },
+   {
+    "title": "Process multiple values",
+    "scenario": "Use it with lists or arrays when each element needs a square root."
+   },
+   {
+    "title": "Control zero-sign behavior",
+    "scenario": "Use an explicit complex value when the sign of a result around zero matters."
+   }
+  ],
+  "related": [
+   "numpy.sqrt"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "How does numpy.emath.sqrt differ from numpy.sqrt?",
+    "answer": "It computes square roots and returns complex values for negative inputs. For non-negative real inputs, its results match the usual square-root function.",
+    "followUp": "What happens for an array containing both negative and positive values? Each element is handled separately, so the output contains complex values where needed."
+   },
+   {
+    "question": "What input and output forms does the function support?",
+    "answer": "The input can be a scalar or an array-like object. A scalar produces a scalar result; other inputs produce an ndarray.",
+    "followUp": "What output should be expected from a list containing -1 and 4? It produces an array containing 0+1j and 2+0j."
+   },
+   {
+    "question": "How are negative inputs handled?",
+    "answer": "A negative real input produces a complex square root rather than NaN. For example, the square root of -1 is 1j.",
+    "followUp": "How can the sign of the result for a negative real value be controlled? Pass a complex number whose imaginary part is explicitly positive or negative zero."
+   }
+  ],
+  "keyPoints": [
+   "The function computes the square root of its input.",
+   "Negative elements produce complex results instead of real-only output.",
+   "Unlike numpy.sqrt, it does not return NaN for negative real inputs.",
+   "The input may contain one value or multiple values.",
+   "A scalar input gives a scalar result.",
+   "A non-scalar input gives an array result."
+  ],
+  "gotchas": [
+   "The sign of zero can affect the sign of a complex result. Use an explicit complex value when that direction matters."
+  ],
+  "checkedAt": "2026-12-04"
+ },
  "np.empty": {
   "sourceUrl": "https://numpy.org/doc/stable/reference/generated/numpy.empty.html",
   "sourceTitle": "numpy.empty — NumPy v2.5 Manual",
@@ -12977,6 +14306,587 @@
    "Write every element before reading the array when you need repeatable results."
   ],
   "checkedAt": "2026-11-03"
+ },
+ "np.empty_like": {
+  "sourceUrl": "https://numpy.org/doc/stable/reference/generated/numpy.empty_like.html#numpy.empty_like",
+  "sourceTitle": "numpy.empty_like — NumPy v2.5 Manual",
+  "summary": "Creates a new NumPy array based on another array's shape and type. Its contents are uninitialized, so assign values before using them.",
+  "explanation": "Pass an array-like prototype to create a new array. By default, the result follows its shape, data type, memory layout, and possibly its subclass, but its elements are not initialized. Optional arguments can change the type, layout, shape, or device.",
+  "syntax": "numpy.empty_like(prototype, /, dtype=None, order='K', subok=True, shape=None, *, device=None)",
+  "parameters": [
+   {
+    "name": "prototype",
+    "type": "array_like",
+    "description": "Array-like object whose shape and data type provide the defaults."
+   },
+   {
+    "name": "dtype",
+    "type": "data-type",
+    "description": "Optional replacement data type."
+   },
+   {
+    "name": "order",
+    "type": "{'C', 'F', 'A', or 'K'}",
+    "description": "Optional memory-layout choice: 'C', 'F', 'A', or 'K'."
+   },
+   {
+    "name": "subok",
+    "type": "bool",
+    "description": "If true, preserve the prototype's subclass; otherwise use a base-class array."
+   },
+   {
+    "name": "shape",
+    "type": "int or sequence of ints",
+    "description": "Optional replacement shape, given as an integer or sequence of integers."
+   },
+   {
+    "name": "device",
+    "type": "str",
+    "description": "Optional placement device. If supplied, it must be \"cpu\"."
+   }
+  ],
+  "returns": "out ndarray: A new array with arbitrary initial data and the prototype's shape and type.",
+  "example": {
+   "title": "Create a matching array",
+   "code": "import numpy as np\n\nprototype = np.array([[1, 2], [3, 4]], dtype=np.float32)\nresult = np.empty_like(prototype)\nresult.fill(0)\nprint(result.shape, result.dtype)",
+   "language": "python",
+   "explanation": "Creates an array with the prototype's shape and data type, then fills it before reading its values."
+  },
+  "useCases": [
+   {
+    "title": "Avoid unnecessary initialization",
+    "scenario": "Allocate a temporary array whose every element will be assigned later."
+   },
+   {
+    "title": "Match another array",
+    "scenario": "Create a work array that matches an existing array's shape and data type."
+   },
+   {
+    "title": "Override defaults",
+    "scenario": "Control the result's type or dimensions while using an existing array as a template."
+   }
+  ],
+  "related": [
+   "numpy.ones_like",
+   "numpy.zeros_like",
+   "numpy.full_like",
+   "numpy.empty"
+  ],
+  "since": "2.0.0 (device parameter)",
+  "interview": [
+   {
+    "question": "What does numpy.empty_like do?",
+    "answer": "numpy.empty_like creates a new array whose shape and data type come from the prototype. Unlike zeros_like or ones_like, it leaves the elements uninitialized, so the values can be arbitrary.",
+    "followUp": "When is it useful? Use it when every element will be overwritten and avoiding initialization can help performance. What must happen first? Write all needed elements before reading them."
+   },
+   {
+    "question": "Which properties can be overridden?",
+    "answer": "By default, dtype is inherited from the prototype, but passing dtype replaces it. The shape can also be replaced with the shape argument.",
+    "followUp": "What happens to layout when shape changes? With order='K', layout is preserved when the dimensionality stays the same; otherwise C order is implied."
+   },
+   {
+    "question": "What does subok control?",
+    "answer": "With subok=True, the result can use the prototype's subclass type. With subok=False, NumPy returns a base-class array instead.",
+    "followUp": "Why might this matter? Subclasses can carry behavior or metadata, so setting subok=False can ensure a plain ndarray result."
+   }
+  ],
+  "keyPoints": [
+   "The prototype supplies the result's default shape and data type.",
+   "The default order='K' tries to follow the prototype's memory layout.",
+   "Order='A' chooses Fortran order for a Fortran-contiguous prototype and C order otherwise.",
+   "subok=True preserves a prototype subclass; false returns a base-class array.",
+   "The function returns a new array matching the prototype, but its initial data has no defined values."
+  ],
+  "gotchas": [
+   "Do not read the result before assigning values. Its initial contents are unspecified.",
+   "Changing the number of dimensions can prevent the requested layout from being preserved.",
+   "The device argument is only for Array-API interoperability and accepts only \"cpu\"."
+  ],
+  "checkedAt": "2026-12-04"
+ },
+ "np.equal": {
+  "sourceUrl": "https://numpy.org/doc/stable/reference/generated/numpy.equal.html#numpy.equal",
+  "sourceTitle": "numpy.equal — NumPy v2.5 Manual",
+  "summary": "np.equal compares two values or arrays element by element. It returns whether each pair is equal, with broadcasting used when needed.",
+  "explanation": "NumPy compares corresponding values in x1 and x2 and returns whether they are equal. The input arrays can have different shapes when broadcasting can make them compatible.",
+  "syntax": "numpy.equal(x1, x2, /, out=None, *, where=True, casting='same_kind', order='K', dtype=None, subok=True[, signature]) = <ufunc 'equal'>",
+  "parameters": [
+   {
+    "name": "x1",
+    "type": "array_like",
+    "description": "First array-like input to compare."
+   },
+   {
+    "name": "x2",
+    "type": "array_like",
+    "description": "Second array-like input to compare."
+   },
+   {
+    "name": "out",
+    "type": "ndarray, None, or tuple of ndarray and None, optional",
+    "description": "Destination for the result. It must match the broadcast output shape."
+   },
+   {
+    "name": "where",
+    "type": "array_like, optional",
+    "description": "Condition controlling where results are written. Other locations keep their prior values."
+   },
+   {
+    "name": "**kwargs",
+    "type": "ufunc keyword-only arguments",
+    "description": "Other keyword-only ufunc options."
+   }
+  ],
+  "returns": "An ndarray or scalar containing the element-wise equality results. It is usually Boolean, and is scalar when both inputs are scalars.",
+  "example": {
+   "title": "Compare array elements",
+   "code": "import numpy as np\n\nleft = np.array([2, 4, 6])\nright = np.array([2, 4, 2])\nresult = np.equal(left, right)\nprint(result)",
+   "language": "python",
+   "explanation": "This compares matching elements and returns a Boolean array."
+  },
+  "useCases": [
+   {
+    "title": "Compare arrays",
+    "scenario": "Check corresponding values in two arrays."
+   },
+   {
+    "title": "Compare scalar and array",
+    "scenario": "Compare a scalar with an array."
+   },
+   {
+    "title": "Reuse an output array",
+    "scenario": "Write selected comparison results into existing storage."
+   }
+  ],
+  "related": [
+   "not_equal",
+   "greater_equal",
+   "less_equal",
+   "greater",
+   "less"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "What does np.equal return?",
+    "answer": "np.equal compares x1 and x2 element by element and returns Boolean results in an array. If both inputs are scalars, the result is a scalar.",
+    "followUp": "What happens when the input shapes differ? They must be broadcastable to a common shape, which determines the output shape."
+   },
+   {
+    "question": "Can np.equal compare arrays with different shapes?",
+    "answer": "The inputs may have different shapes if NumPy can broadcast them together. The output uses the resulting broadcast shape.",
+    "followUp": "What can be supplied as out? An array with the broadcast shape, or a one-item output tuple supplied by keyword."
+   },
+   {
+    "question": "How does the where argument affect np.equal?",
+    "answer": "The where argument selects the positions where the comparison writes its result. Other positions keep their existing values in out.",
+    "followUp": "What is a risk when out is omitted? False positions in the newly allocated output may remain uninitialized."
+   }
+  ],
+  "keyPoints": [
+   "It performs an element-by-element equality comparison.",
+   "Different input shapes are allowed when broadcasting can produce one common shape.",
+   "Use out to place results in an existing array instead of creating a new one.",
+   "The result normally has Boolean values; object dtype changes this usual result type.",
+   "For ndarrays, the == operator is shorthand for this ufunc."
+  ],
+  "gotchas": [
+   "If where is used with the default out=None, positions where the condition is false can contain uninitialized values.",
+   "The comparison checks values, not whether the inputs have the same type."
+  ],
+  "checkedAt": "2026-12-04"
+ },
+ "np.errstate": {
+  "sourceUrl": "https://numpy.org/doc/stable/reference/generated/numpy.errstate.html#numpy.errstate",
+  "sourceTitle": "numpy.errstate — NumPy v2.5 Manual",
+  "summary": "`numpy.errstate` temporarily changes NumPy's floating-point error behavior. It restores the previous behavior when the context ends, and it can also decorate regular functions.",
+  "explanation": "Use `np.errstate` around code that needs temporary floating-point error rules. On entry, it applies the requested settings; on exit, it restores the settings that were active before the context.",
+  "syntax": "numpy.errstate(**kwargs)",
+  "parameters": [
+   {
+    "name": "**kwargs",
+    "type": "keyword arguments",
+    "description": "String policies for floating-point exceptions. Valid names are `divide`, `over`, `under`, and `invalid`."
+   }
+  ],
+  "returns": "",
+  "example": {
+   "title": "Raise an invalid floating-point error",
+   "code": "import numpy as np\n\nwith np.errstate(invalid=\"raise\"):\n    try:\n        result = np.sqrt(-1.0)\n    except FloatingPointError:\n        result = \"invalid input\"\n\nprint(result)",
+   "language": "python",
+   "explanation": "This raises a FloatingPointError when square root receives a negative value."
+  },
+  "useCases": [
+   {
+    "title": "Limit warning changes to a block",
+    "scenario": "Ignore expected division-by-zero warnings for one calculation without changing global behavior."
+   },
+   {
+    "title": "Catch invalid operations",
+    "scenario": "Turn invalid results into exceptions while validating numerical input."
+   },
+   {
+    "title": "Decorate a function",
+    "scenario": "Apply one error policy to a regular function."
+   }
+  ],
+  "related": [
+   "seterr",
+   "geterr",
+   "seterrcall",
+   "geterrcall"
+  ],
+  "since": "1.17.0",
+  "interview": [
+   {
+    "question": "What does `np.errstate` do?",
+    "answer": "`np.errstate` is a context manager for temporary floating-point error handling. It applies settings such as `divide=\"ignore\"` or `invalid=\"raise\"` while the block runs, then restores the previous settings.",
+    "followUp": "How can it affect a whole function? Use it as a decorator, but not on an async function."
+   },
+   {
+    "question": "Which errors and treatments can it configure?",
+    "answer": "The keywords are `divide`, `over`, `under`, and `invalid`. Each accepts a treatment such as `ignore`, `warn`, `raise`, `call`, `print`, or `log`.",
+    "followUp": "Which setting reports an error by raising an exception? Use `raise`, which produces a `FloatingPointError` for the relevant operation."
+   },
+   {
+    "question": "What happens when the context exits?",
+    "answer": "NumPy applies the requested error behavior when the context starts and restores the earlier behavior when it ends. This makes the change local to the protected code.",
+    "followUp": "Why is restoring the old state useful? Code outside the block keeps its original floating-point error policy."
+   }
+  ],
+  "keyPoints": [
+   "It temporarily controls how NumPy handles floating-point errors.",
+   "Put operations inside the `with` block when they need predictable error behavior.",
+   "The prior error settings return automatically after the block.",
+   "Since NumPy 1.17.0, it can also decorate a regular function.",
+   "Configure `divide`, `over`, `under`, and `invalid` independently.",
+   "Each option takes a string that selects the response to that error."
+  ],
+  "gotchas": [
+   "An errstate instance cannot be entered more than once. Create a new instance for a separate context.",
+   "Do not use errstate as a decorator for asynchronous functions."
+  ],
+  "checkedAt": "2026-12-04"
+ },
+ "np.exceptions.AxisError": {
+  "sourceUrl": "https://numpy.org/doc/stable/reference/generated/numpy.exceptions.AxisError.html#numpy.exceptions.AxisError",
+  "sourceTitle": "numpy.exceptions.AxisError — NumPy v2.5 Manual",
+  "summary": "NumPy raises AxisError when an axis does not fit an array's dimensions. The exception remains catchable as both ValueError and IndexError.",
+  "explanation": "AxisError reports that an axis argument does not fit an array's dimensions. It also keeps compatibility with code that catches ValueError or IndexError. The exception can store the original axis and the array dimension count.",
+  "syntax": "AxisError(axis, ndim=None, msg_prefix=None)",
+  "parameters": [
+   {
+    "name": "axis",
+    "type": "int or str",
+    "description": "An invalid axis integer, or a custom exception message string. Provide ndim when passing an axis."
+   },
+   {
+    "name": "ndim",
+    "type": "int, optional",
+    "description": "The number of dimensions in the array. It is optional when using a custom message."
+   },
+   {
+    "name": "msg_prefix",
+    "type": "str, optional",
+    "description": "Text placed before the generated error message."
+   }
+  ],
+  "returns": "",
+  "example": {
+   "title": "Catch an invalid axis",
+   "code": "import numpy as np\n\nvalues = np.arange(10)\n\ntry:\n    np.cumsum(values, axis=1)\nexcept np.exceptions.AxisError as error:\n    print(error)\n",
+   "language": "python",
+   "explanation": "This catches an AxisError because the one-dimensional array has no axis 1."
+  },
+  "useCases": [
+   {
+    "title": "Report an invalid axis",
+    "scenario": "Validate an axis before continuing an array operation."
+   },
+   {
+    "title": "Preserve compatibility",
+    "scenario": "Keep older exception handlers working while using newer NumPy behavior."
+   },
+   {
+    "title": "Read error details",
+    "scenario": "Inspect the caller's original axis and the array's dimension count during error handling."
+   }
+  ],
+  "related": [
+   "numpy.cumsum",
+   "ValueError",
+   "IndexError"
+  ],
+  "since": "1.22",
+  "interview": [
+   {
+    "question": "When does NumPy raise AxisError?",
+    "answer": "AxisError is raised when an axis is outside the dimensions available in an array. It subclasses both ValueError and IndexError, so existing handlers for either exception can still catch it.",
+    "followUp": "What happens to a negative axis in the exception? The original negative value is retained rather than replaced by a normalized index."
+   },
+   {
+    "question": "What arguments does AxisError accept?",
+    "answer": "The constructor accepts an axis, the number of dimensions, and an optional message prefix. The axis and dimension count are used to build the error message.",
+    "followUp": "What should be supplied when using a custom message? Pass the message as the axis argument; the stored axis and ndim then become None."
+   },
+   {
+    "question": "What information can AxisError expose?",
+    "answer": "The axis attribute contains the user-provided out-of-range axis. The ndim attribute contains the array's number of dimensions. Both attributes are unavailable when a custom exception message is supplied.",
+    "followUp": "Why keep the original axis? It lets callers inspect exactly what input caused the failure, including a negative value."
+   }
+  ],
+  "keyPoints": [
+   "Use AxisError for an axis value that cannot be used with the target array.",
+   "It inherits from both ValueError and IndexError for backward-compatible exception handling.",
+   "The first constructor argument can be an invalid axis or a complete custom message.",
+   "ndim records the target array's dimension count unless the exception uses a custom message.",
+   "The axis attribute stores the caller's original value, before negative-axis normalization."
+  ],
+  "gotchas": [
+   "The stored axis remains the value supplied by the caller, even when that value is negative.",
+   "When constructing the exception with an axis, also provide the number of dimensions."
+  ],
+  "checkedAt": "2026-12-04"
+ },
+ "np.exceptions.ComplexWarning": {
+  "sourceUrl": "https://numpy.org/doc/stable/reference/generated/numpy.exceptions.ComplexWarning.html#numpy.exceptions.ComplexWarning",
+  "sourceTitle": "numpy.exceptions.ComplexWarning — NumPy v2.5 Manual",
+  "summary": "NumPy raises ComplexWarning when a complex value is cast to a real data type. The conversion drops the imaginary part, so check that this loss is intended.",
+  "explanation": "NumPy raises ComplexWarning when a complex value is cast to a real data type. The conversion keeps the real part and drops the imaginary part, which may not be the intended result.",
+  "syntax": "numpy.exceptions.ComplexWarning",
+  "parameters": [],
+  "returns": "",
+  "example": {
+   "title": "Detect a complex-to-real cast",
+   "code": "import warnings\nimport numpy as np\n\nwith warnings.catch_warnings():\n    warnings.simplefilter(\"always\", np.exceptions.ComplexWarning)\n    real_values = np.array([1 + 2j]).astype(float)\n\nprint(real_values)  # [1.]",
+   "language": "python",
+   "explanation": "This conversion keeps the real part and raises a ComplexWarning about discarding the imaginary part."
+  },
+  "useCases": [
+   {
+    "title": "Check for lost imaginary values",
+    "scenario": "Reviewing numerical code that changes complex arrays to real arrays."
+   },
+   {
+    "title": "Verify warning behavior",
+    "scenario": "Testing code that should alert when complex data becomes real."
+   }
+  ],
+  "related": [],
+  "since": "",
+  "interview": [
+   {
+    "question": "When does NumPy raise ComplexWarning?",
+    "answer": "ComplexWarning is a warning class in NumPy. It is raised when a complex data type is cast to a real data type.",
+    "followUp": "What happens to the imaginary part? It is discarded during the cast, while the real part remains."
+   },
+   {
+    "question": "Does ComplexWarning stop the conversion?",
+    "answer": "The cast completes, but the result is real and no longer contains the imaginary component. The warning alerts the programmer to this information loss.",
+    "followUp": "How can you avoid the loss? Use a complex destination type or explicitly choose whether to use the real or imaginary component."
+   },
+   {
+    "question": "Why does this warning matter?",
+    "answer": "The warning exists because discarding the imaginary part might not match the programmer's intent. Code should check whether a real result is appropriate before converting.",
+    "followUp": "What should code review focus on? It should verify that the discarded imaginary values are expected and safe to ignore."
+   }
+  ],
+  "keyPoints": [
+   "NumPy uses ComplexWarning for casts from complex data to real data.",
+   "The warning concerns the data type conversion, not only a particular complex number.",
+   "The converted value keeps its real part and loses its imaginary part.",
+   "Treat the warning as a prompt to check the intended result before using the cast."
+  ],
+  "gotchas": [
+   "Casting from a complex data type to a real data type can discard the imaginary part.",
+   "The warning does not mean the conversion failed. It signals that dropping the imaginary part may be unintended."
+  ],
+  "checkedAt": "2026-12-04"
+ },
+ "np.exceptions.DTypePromotionError": {
+  "sourceUrl": "https://numpy.org/doc/stable/reference/generated/numpy.exceptions.DTypePromotionError.html#numpy.exceptions.DTypePromotionError",
+  "sourceTitle": "numpy.exceptions.DTypePromotionError — NumPy v2.5 Manual",
+  "summary": "NumPy raises DTypePromotionError when several dtypes cannot be converted to one common dtype. It is a TypeError subclass.",
+  "explanation": "NumPy raises DTypePromotionError when multiple dtypes cannot become one common dtype. The error is a TypeError subclass and can also appear as part of a more specific implementation error.",
+  "syntax": "class numpy.exceptions.DTypePromotionError",
+  "parameters": [],
+  "returns": "",
+  "example": {
+   "title": "Catch an incompatible dtype promotion",
+   "code": "import numpy as np\n\ntry:\n    np.result_type(np.dtype(\"M8[s]\"), np.complex128)\nexcept np.exceptions.DTypePromotionError as error:\n    print(type(error).__name__)\n    print(\"The dtypes have no common type.\")",
+   "language": "python",
+   "explanation": "This catches the error raised when a datetime dtype and a complex dtype cannot be promoted to one common dtype."
+  },
+  "useCases": [
+   {
+    "title": "Check dtype compatibility",
+    "scenario": "Validate or diagnose dtype combinations before an operation needs one result dtype."
+   },
+   {
+    "title": "Handle mixed input types",
+    "scenario": "Handle arrays whose dtypes may come from unrelated categories."
+   },
+   {
+    "title": "Debug structured dtype mismatches",
+    "scenario": "Inspect structured dtypes when their field layouts may differ."
+   }
+  ],
+  "related": [
+   "numpy.result_type",
+   "numpy.promote_types",
+   "numpy.dtype",
+   "numpy.exceptions"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "What is DTypePromotionError?",
+    "answer": "DTypePromotionError is a TypeError subclass. NumPy raises it when input dtypes cannot be converted into one common dtype.",
+    "followUp": "What is one reason promotion can fail? Dtypes can belong to incompatible categories, such as datetime and complex."
+   },
+   {
+    "question": "How can code encounter this exception?",
+    "answer": "Use dtype-promotion operations such as np.result_type or np.promote_types to expose the problem. Catch np.exceptions.DTypePromotionError when the inputs may not share a common dtype.",
+    "followUp": "What can make structured dtypes fail? A mismatch in their field structure, including a different number of fields."
+   },
+   {
+    "question": "Why can datetime and complex inputs fail promotion?",
+    "answer": "A datetime dtype and a complex dtype have no common promoted dtype. NumPy therefore raises DTypePromotionError rather than choosing a normal shared dtype.",
+    "followUp": "Can the values still be placed in one array? Yes, but the documentation notes that an object dtype may be used instead."
+   }
+  ],
+  "keyPoints": [
+   "The exception means that NumPy could not find one dtype for all supplied dtypes.",
+   "DTypePromotionError belongs to the TypeError exception family.",
+   "It is raised when promotion cannot produce one shared dtype.",
+   "Different dtype categories or classes can prevent promotion.",
+   "Promotion can also fail between incompatible dtypes from the same category.",
+   "For two arrays, promotion is invalid when their values cannot safely compare as equal."
+  ],
+  "gotchas": [
+   "A function may report this error together with another error that explains why no implementation accepts the input dtypes.",
+   "Incompatible dtypes cannot share one normal typed array; an object array is an exception.",
+   "Structured dtypes can fail promotion when their field layouts do not match."
+  ],
+  "checkedAt": "2026-12-04"
+ },
+ "np.exceptions.TooHardError": {
+  "sourceUrl": "https://numpy.org/doc/stable/reference/generated/numpy.exceptions.TooHardError.html#numpy.exceptions.TooHardError",
+  "sourceTitle": "numpy.exceptions.TooHardError — NumPy v2.5 Manual",
+  "summary": "NumPy raises TooHardError when an operation exceeds the maximum number of candidate solutions allowed by max_work. A finite max_work value can make the operation fail.",
+  "explanation": "TooHardError is raised when an operation exceeds the maximum number of candidate solutions allowed by its max_work setting. A finite max_work value can therefore make the operation fail.",
+  "syntax": "numpy.exceptions.TooHardError",
+  "parameters": [],
+  "returns": "",
+  "example": {
+   "title": "Catch TooHardError",
+   "code": "import numpy as np\n\ntry:\n    np.char.find([\"a\"], \"z\", max_work=0)\nexcept np.exceptions.TooHardError:\n    print(\"The work limit was exceeded\")",
+   "language": "python",
+   "explanation": "This catches the exception when a finite work limit prevents the operation from considering enough candidate solutions."
+  },
+  "useCases": [
+   {
+    "title": "Catch the exception",
+    "scenario": "Handle an operation that may exceed its configured work limit."
+   },
+   {
+    "title": "Inspect max_work",
+    "scenario": "Diagnose why an operation stopped before completing."
+   },
+   {
+    "title": "Review work limits",
+    "scenario": "Choose whether a finite work limit is appropriate."
+   }
+  ],
+  "related": [
+   "max_work",
+   "numpy.exceptions"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "What does numpy.exceptions.TooHardError indicate?",
+    "answer": "TooHardError means that an operation considered more candidate solutions than its max_work limit permits. The exception is defined in numpy.exceptions.",
+    "followUp": "What setting can lead to this error? A finite max_work value can limit the operation and cause it to fail."
+   },
+   {
+    "question": "What does max_work limit in this error?",
+    "answer": "The limit is based on candidate solutions that the operation considers. The error is raised when the configured maximum amount of work is exceeded.",
+    "followUp": "What should you inspect after catching it? Check whether max_work was set to a finite value and whether that limit is too low."
+   },
+   {
+    "question": "Is TooHardError caused by invalid input?",
+    "answer": "This exception is a signal that the operation could not continue within its allowed work limit. It does not describe an invalid input; it describes exceeded candidate-solution work.",
+    "followUp": "Can a finite max_work value cause an otherwise possible operation to fail? Yes. The page explicitly warns that assigning such a value may cause failure."
+   }
+  ],
+  "keyPoints": [
+   "TooHardError is an exception in the numpy.exceptions module.",
+   "The error means that the configured max_work limit was exceeded.",
+   "The limit counts candidate solutions that the operation is allowed to consider.",
+   "NumPy raises this error when the max_work parameter's candidate-solution limit is passed.",
+   "The exception is raised whenever the maximum candidate-solution work is exceeded."
+  ],
+  "gotchas": [
+   "Setting max_work to a finite value can be the reason the operation fails."
+  ],
+  "checkedAt": "2026-12-04"
+ },
+ "np.exceptions.VisibleDeprecationWarning": {
+  "sourceUrl": "https://numpy.org/doc/stable/reference/generated/numpy.exceptions.VisibleDeprecationWarning.html#numpy.exceptions.VisibleDeprecationWarning",
+  "sourceTitle": "numpy.exceptions.VisibleDeprecationWarning — NumPy v2.5 Manual",
+  "summary": "VisibleDeprecationWarning is a NumPy warning class for deprecations that should be easy to notice. Use it when hiding the warning could leave a likely user mistake undiscovered.",
+  "explanation": "VisibleDeprecationWarning is a warning class for deprecations that should be hard for users to miss. Python normally hides deprecation warnings, so this class is useful when the deprecated use is likely to be a user mistake.",
+  "syntax": "class numpy.exceptions.VisibleDeprecationWarning",
+  "parameters": [],
+  "returns": "",
+  "example": {
+   "title": "Creating an object array",
+   "code": "import numpy as np\n\nvalues = np.array([[], [1, 2]], dtype=object)\nprint(values)\n",
+   "language": "python",
+   "explanation": "This creates an object array with different-length nested sequences. A visible deprecation warning can be used when code needs to make such a warning especially noticeable."
+  },
+  "useCases": [
+   {
+    "title": "Highlight likely user mistakes",
+    "scenario": "A deprecated operation is likely caused by incorrect user input or code."
+   },
+   {
+    "title": "Make a deprecation noticeable",
+    "scenario": "A library needs users to notice a deprecation during normal Python execution."
+   }
+  ],
+  "related": [
+   "numpy.exceptions",
+   "VisibleDeprecationWarning"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "What is VisibleDeprecationWarning used for?",
+    "answer": "VisibleDeprecationWarning is a NumPy warning class for deprecations that should be especially noticeable. It is useful when the deprecated operation is likely to result from a user bug.",
+    "followUp": "Why not always use it? The documentation presents it for cases where a very visible warning is helpful, so ordinary deprecations do not automatically require it."
+   },
+   {
+    "question": "Why is this warning class needed?",
+    "answer": "Python normally does not display deprecation warnings. VisibleDeprecationWarning provides a warning type for situations where hiding the warning would make a likely user mistake harder to find.",
+    "followUp": "What problem does it address? It increases the chance that users notice a deprecation during normal use."
+   },
+   {
+    "question": "Where is this API defined, and what kind of API is it?",
+    "answer": "The class is in the numpy.exceptions module and is documented as VisibleDeprecationWarning. It represents a visible deprecation warning rather than a numerical result or an exception raised by an operation.",
+    "followUp": "How should code use the class? The page defines its purpose, but it does not document a constructor signature or a specific calling pattern."
+   }
+  ],
+  "keyPoints": [
+   "It represents a deprecation warning intended to be visible.",
+   "Use it when a deprecated behavior needs more attention than a normal deprecation warning provides.",
+   "A likely user mistake is one reason to make the warning especially noticeable."
+  ],
+  "gotchas": [
+   "Do not assume users will see ordinary deprecation warnings; this class exists for cases that need stronger visibility."
+  ],
+  "checkedAt": "2026-12-04"
  },
  "np.exp": {
   "sourceUrl": "https://numpy.org/doc/stable/reference/generated/numpy.exp.html",
@@ -13081,6 +14991,89 @@
   ],
   "checkedAt": "2026-10-15"
  },
+ "np.exp2": {
+  "sourceUrl": "https://numpy.org/doc/stable/reference/generated/numpy.exp2.html#numpy.exp2",
+  "sourceTitle": "numpy.exp2 — NumPy v2.5 Manual",
+  "summary": "Computes 2 raised to each input value. It returns an array for array input or a scalar for scalar input.",
+  "explanation": "`numpy.exp2` is a universal function that computes a power of two for each input value. It returns an array for array input and a scalar for scalar input, with optional control over output storage and selected positions.",
+  "syntax": "numpy.exp2(x, /, out=None, *, where=True, casting='same_kind', order='K', dtype=None, subok=True[, signature])",
+  "parameters": [
+   {
+    "name": "x",
+    "type": "array_like",
+    "description": "Input values."
+   },
+   {
+    "name": "out",
+    "type": "ndarray, None, or tuple of ndarray and None, optional",
+    "description": "Destination for the result. It must match the broadcast shape of the inputs. If omitted or `None`, a new array is returned."
+   },
+   {
+    "name": "where",
+    "type": "array_like, optional",
+    "description": "Broadcastable condition. True positions receive the result; false positions keep the existing value in `out`."
+   },
+   {
+    "name": "**kwargs",
+    "type": "keyword-only arguments",
+    "description": "Other keyword-only ufunc options. See the ufunc documentation."
+   }
+  ],
+  "returns": "An ndarray or scalar containing the element-wise value of 2 raised to x. A scalar is returned when x is a scalar.",
+  "example": {
+   "title": "Compute powers of two",
+   "code": "import numpy as np\n\nvalues = np.array([2, 3])\nresult = np.exp2(values)\nprint(result)  # [4. 8.]",
+   "language": "python",
+   "explanation": "This computes 2 raised to each value in the array."
+  },
+  "useCases": [
+   {
+    "title": "Vectorized powers of two",
+    "scenario": "Create powers of two from an array of exponents."
+   },
+   {
+    "title": "Reuse an output array",
+    "scenario": "Write results into an existing array to control storage."
+   },
+   {
+    "title": "Conditional calculation",
+    "scenario": "Update only positions selected by a broadcastable condition."
+   }
+  ],
+  "related": [
+   "power"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "What does `numpy.exp2` calculate?",
+    "answer": "It computes the element-wise value of 2 raised to the input. For an array, the result has one corresponding value for each input element.",
+    "followUp": "How can selected positions be left unchanged? Provide an `out` array and use `where` as a broadcastable condition; false positions keep their existing values."
+   },
+   {
+    "question": "What is the purpose of `out`?",
+    "answer": "The `out` argument specifies where to store the result. Its shape must be compatible with the shape produced by broadcasting the inputs.",
+    "followUp": "What happens when `out` is omitted? NumPy allocates and returns a new result array."
+   },
+   {
+    "question": "How does `where` affect the calculation?",
+    "answer": "`where` is a condition that broadcasts over the input. True positions receive the computed result, while false positions retain the prior value in `out`.",
+    "followUp": "What should be initialized when using `where` without relying on undefined values? Create and initialize `out` explicitly before calling the function."
+   }
+  ],
+  "keyPoints": [
+   "The function calculates powers of two element by element.",
+   "The input can be array-like, and the optional output can be an array, `None`, or a one-item tuple.",
+   "Without `out`, the function creates and returns a new array.",
+   "A supplied output must have the shape produced by broadcasting the inputs.",
+   "The `where` condition is broadcast across the input values.",
+   "The return value is the element-wise value of two raised to `x`."
+  ],
+  "gotchas": [
+   "If `where` is used with the default `out=None`, positions where the condition is false can contain uninitialized values."
+  ],
+  "checkedAt": "2026-12-04"
+ },
  "np.expand_dims": {
   "sourceUrl": "https://numpy.org/doc/stable/reference/generated/numpy.expand_dims.html",
   "sourceTitle": "numpy.expand_dims — NumPy v2.3 Manual",
@@ -13156,6 +15149,161 @@
   ],
   "gotchas": [],
   "checkedAt": "2026-10-15"
+ },
+ "np.expm1": {
+  "sourceUrl": "https://numpy.org/doc/stable/reference/generated/numpy.expm1.html#numpy.expm1",
+  "sourceTitle": "numpy.expm1 — NumPy v2.5 Manual",
+  "summary": "Computes exp(x) - 1 element by element. It is more precise than direct subtraction for small x.",
+  "explanation": "`numpy.expm1` applies the exponential-minus-one operation to each input element. For very small values, it keeps more precision than computing `numpy.exp(x) - 1` directly. A scalar input produces a scalar result; array input produces an array.",
+  "syntax": "numpy.expm1(x, /, out=None, *, where=True, casting='same_kind', order='K', dtype=None, subok=True[, signature])",
+  "parameters": [
+   {
+    "name": "x",
+    "type": "array_like",
+    "description": "Input values. Array-like data is accepted."
+   },
+   {
+    "name": "out",
+    "type": "ndarray, None, or tuple of ndarray and None, optional",
+    "description": "Destination for the result. It may be an array, `None`, or a one-item tuple for this one-output function."
+   },
+   {
+    "name": "where",
+    "type": "array_like, optional",
+    "description": "Boolean-like condition broadcast over the input. Results are written where it is true."
+   },
+   {
+    "name": "**kwargs",
+    "type": "keyword-only ufunc arguments",
+    "description": "Other keyword-only ufunc options, such as casting, order, dtype, subok, and signature."
+   }
+  ],
+  "returns": "An ndarray or scalar containing the element-wise value exp(x) - 1.",
+  "example": {
+   "title": "Compute exp(x) minus one",
+   "code": "import numpy as np\n\nx = np.array([1e-10, 1.0])\nprint(np.expm1(x))\nprint(np.exp(x) - 1)",
+   "language": "python",
+   "explanation": "This compares the stable result from `expm1` with direct subtraction."
+  },
+  "useCases": [
+   {
+    "title": "Preserve precision for small inputs",
+    "scenario": "You need exp(x) - 1 for values close to zero."
+   },
+   {
+    "title": "Apply the operation to arrays",
+    "scenario": "You have NumPy arrays and need one result per element."
+   },
+   {
+    "title": "Write into a supplied output array",
+    "scenario": "You want to reuse an existing result buffer."
+   }
+  ],
+  "related": [
+   "numpy.log1p"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "What does `numpy.expm1` compute?",
+    "answer": "`expm1(x)` computes \u001cexp(x) - 1\u001d element by element. It returns a scalar for scalar input and an array for array input.",
+    "followUp": "Why use it for small x? Direct subtraction can lose precision because two values near one are subtracted; `expm1` is designed to provide greater precision there."
+   },
+   {
+    "question": "How can the result be written into an existing array?",
+    "answer": "`out` specifies where NumPy stores the result. If it is omitted or `None`, NumPy creates a new array.",
+    "followUp": "What must be true of `out`? Its shape must be one that the input values broadcast to."
+   },
+   {
+    "question": "What does the `where` argument do?",
+    "answer": "`where` selects the positions where the ufunc writes its result. At false positions, an existing `out` keeps its previous values; an uninitialized default output keeps undefined values there.",
+    "followUp": "How should skipped positions be made predictable? Initialize an output array first, then pass it with `out`."
+   }
+  ],
+  "keyPoints": [
+   "The function applies \u001cexp(x) - 1\u001d element by element.",
+   "Use it instead of direct subtraction when small inputs require better numerical precision.",
+   "If `out` is a tuple, pass it by keyword and give it one entry per output.",
+   "Scalar input returns a scalar result."
+  ],
+  "gotchas": [
+   "With the default `out=None`, elements skipped by `where=False` are not initialized.",
+   "An `out` array must have a shape compatible with broadcasting the inputs."
+  ],
+  "checkedAt": "2026-12-04"
+ },
+ "np.extract": {
+  "sourceUrl": "https://numpy.org/doc/stable/reference/generated/numpy.extract.html#numpy.extract",
+  "sourceTitle": "numpy.extract — NumPy v2.5 Manual",
+  "summary": "np.extract returns the elements of an array selected by a condition. It returns the selected values as a one-dimensional NumPy array.",
+  "explanation": "np.extract checks condition and returns the corresponding values from arr as a one-dimensional array. True or nonzero condition entries select values; with a Boolean condition, direct Boolean indexing gives the same result.",
+  "syntax": "numpy.extract(condition, arr)",
+  "parameters": [
+   {
+    "name": "condition",
+    "type": "array_like",
+    "description": "Array-like selector. Nonzero or True entries choose elements from arr."
+   },
+   {
+    "name": "arr",
+    "type": "array_like",
+    "description": "Array-like input with the same size as condition."
+   }
+  ],
+  "returns": "A rank-1 ndarray containing values from arr where condition is True.",
+  "example": {
+   "title": "Select matching array values",
+   "code": "import numpy as np\n\narr = np.arange(12).reshape((3, 4))\ncondition = (arr % 3) == 0\nselected = np.extract(condition, arr)\nprint(selected)  # [0 3 6 9]",
+   "language": "python",
+   "explanation": "This selects all values in arr that are divisible by 3."
+  },
+  "useCases": [
+   {
+    "title": "Conditional filtering",
+    "scenario": "Filter values using a computed Boolean array, such as selecting numbers divisible by a value."
+   },
+   {
+    "title": "Flat selection",
+    "scenario": "Convert selected values from a multidimensional array into a flat result."
+   }
+  ],
+  "related": [
+   "take",
+   "put",
+   "copyto",
+   "compress",
+   "place"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "What does np.extract do?",
+    "answer": "np.extract returns values from arr at positions where condition is True or nonzero. The result is a rank-1 array.",
+    "followUp": "How can the same operation be written for a Boolean condition? Use arr[condition]."
+   },
+   {
+    "question": "How does condition control selection?",
+    "answer": "condition can be any array-like object. Its nonzero or True entries mark the values to select from arr.",
+    "followUp": "What must match between condition and arr? They must contain the same number of elements."
+   },
+   {
+    "question": "How does np.extract compare with related NumPy operations?",
+    "answer": "For Boolean conditions, np.extract(condition, arr) is equivalent to arr[condition]. It is also equivalent to np.compress(np.ravel(condition), np.ravel(arr)).",
+    "followUp": "What shape does the result have? It is rank 1, even when the input arrays are multidimensional."
+   }
+  ],
+  "keyPoints": [
+   "It selects array elements that meet a condition.",
+   "Nonzero or True condition entries mark selected elements.",
+   "arr must have the same size as condition.",
+   "Boolean conditions can be replaced with direct Boolean indexing.",
+   "The operation matches compress after flattening both inputs."
+  ],
+  "gotchas": [
+   "condition and arr must have the same size.",
+   "The result is always a one-dimensional array."
+  ],
+  "checkedAt": "2026-12-04"
  },
  "np.eye": {
   "sourceUrl": "https://numpy.org/doc/stable/reference/generated/numpy.eye.html",
@@ -13260,6 +15408,90 @@
   ],
   "checkedAt": "2026-10-15"
  },
+ "np.fabs": {
+  "sourceUrl": "https://numpy.org/doc/stable/reference/generated/numpy.fabs.html#numpy.fabs",
+  "sourceTitle": "numpy.fabs — NumPy v2.5 Manual",
+  "summary": "Computes element-wise absolute values for real numbers. It returns floats and does not handle complex input.",
+  "explanation": "`numpy.fabs` applies absolute value element by element to real numeric input. It returns floats and can write into an output array or update only positions selected by `where`.",
+  "syntax": "numpy.fabs(x, /, out=None, *, where=True, casting='same_kind', order='K', dtype=None, subok=True[, signature])",
+  "parameters": [
+   {
+    "name": "x",
+    "type": "array_like",
+    "description": "Real-valued scalar or array-like input whose magnitudes are computed."
+   },
+   {
+    "name": "out",
+    "type": "ndarray, None, or tuple of ndarray and None",
+    "description": "Optional destination array, or a one-item output tuple. Its shape must support broadcasting."
+   },
+   {
+    "name": "where",
+    "type": "array_like",
+    "description": "Optional broadcastable condition. True positions are computed; false positions preserve the output value."
+   },
+   {
+    "name": "**kwargs",
+    "type": "keyword-only ufunc arguments",
+    "description": "Other keyword-only ufunc options, including casting, order, dtype, subok, and signature."
+   }
+  ],
+  "returns": "An ndarray or scalar containing the absolute values of `x`; the values are always floats.",
+  "example": {
+   "title": "Compute real absolute values",
+   "code": "import numpy as np\n\nvalues = np.array([-1.2, 1.2, 0.0])\nresult = np.fabs(values)\nprint(result)",
+   "language": "python",
+   "explanation": "This returns the positive floating-point magnitude of each real value."
+  },
+  "useCases": [
+   {
+    "title": "Normalize real values",
+    "scenario": "Convert negative real measurements or calculations to non-negative floating-point values."
+   },
+   {
+    "title": "Write into an output array",
+    "scenario": "Store results in an existing array to control memory use or reuse storage."
+   },
+   {
+    "title": "Mask computations",
+    "scenario": "Apply absolute value only at selected positions with a broadcastable condition."
+   }
+  ],
+  "related": [
+   "absolute"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "What does `numpy.fabs` do?",
+    "answer": "`numpy.fabs` computes element-wise absolute values for real input. Its result is always a float, and scalar input produces a scalar.",
+    "followUp": "How should complex input be handled? Use `numpy.absolute`, because `fabs` does not handle complex values."
+   },
+   {
+    "question": "How does the `out` parameter work?",
+    "answer": "If `out` is supplied, the result is written there. The output must have a shape compatible with broadcasting the inputs.",
+    "followUp": "What happens when `out` is omitted? NumPy allocates and returns a new array, except that false `where` positions may remain uninitialized."
+   },
+   {
+    "question": "What does `where` control?",
+    "answer": "`where` is broadcast over the input. Positions where it is true receive the ufunc result; other positions keep their existing output values.",
+    "followUp": "Why initialize `out` before using `where`? False positions retain their prior values, so initialization gives them a defined result."
+   }
+  ],
+  "keyPoints": [
+   "The function applies absolute value independently to each input element.",
+   "Scalar input produces a scalar result.",
+   "Without `out`, NumPy creates a new result array.",
+   "An `out` array must match the broadcast shape of the inputs.",
+   "The `where` condition is broadcast across the input values.",
+   "The output values always use floating-point results."
+  ],
+  "gotchas": [
+   "Do not use `fabs` for complex numbers. Use `numpy.absolute` instead.",
+   "With `where` and the default output, positions where the condition is false can contain uninitialized data."
+  ],
+  "checkedAt": "2026-12-04"
+ },
  "np.fft.fft": {
   "sourceUrl": "https://numpy.org/doc/stable//reference/generated/numpy.fft.fft.html",
   "sourceTitle": "numpy.fft.fft — NumPy v2.5 Manual",
@@ -13354,6 +15586,792 @@
    "An invalid `axis` raises `IndexError`."
   ],
   "checkedAt": "2026-11-03"
+ },
+ "np.fft.fft2": {
+  "sourceUrl": "https://numpy.org/doc/stable/reference/generated/numpy.fft.fft2.html#numpy.fft.fft2",
+  "sourceTitle": "numpy.fft.fft2 — NumPy v2.5 Manual",
+  "summary": "Computes a two-dimensional discrete Fourier transform with a fast Fourier transform. By default, it transforms the last two axes of the input array.",
+  "explanation": "`fft2` applies a fast Fourier transform across two axes of an array. By default, these are the final two axes. You can choose the axes and output sizes, and the function returns complex values.",
+  "syntax": "numpy.fft.fft2(a, s=None, axes=(-2, -1), norm=None, out=None)",
+  "parameters": [
+   {
+    "name": "a",
+    "type": "array_like",
+    "description": "Input array. Complex values are allowed."
+   },
+   {
+    "name": "s",
+    "type": "sequence of ints, optional",
+    "description": "Output size for each transformed axis. Smaller sizes crop; larger sizes add zero padding."
+   },
+   {
+    "name": "axes",
+    "type": "sequence of ints, optional",
+    "description": "Axes on which to apply the transforms. The default is the last two axes."
+   },
+   {
+    "name": "norm",
+    "type": "{“backward”, “ortho”, “forward”}, optional",
+    "description": "Normalization mode: `backward`, `ortho`, or `forward`. The default is `backward`."
+   },
+   {
+    "name": "out",
+    "type": "ndarray, optional",
+    "description": "Optional output array receiving the transformed result."
+   }
+  ],
+  "returns": "A complex ndarray containing the input after cropping or zero-padding and transformation along the selected axes.",
+  "example": {
+   "title": "Compute a 2D Fourier transform",
+   "code": "import numpy as np\n\nimage = np.arange(16).reshape(4, 4)\nfrequency = np.fft.fft2(image)\nprint(frequency.shape)\nprint(frequency[0, 0])",
+   "language": "python",
+   "explanation": "This computes the two-dimensional Fourier transform of a 4-by-4 array and prints the result shape and zero-frequency value."
+  },
+  "useCases": [
+   {
+    "title": "Convert a 2D signal from spatial values to frequency values.",
+    "scenario": "Image or grid analysis"
+   },
+   {
+    "title": "Crop or zero-pad transformed axes by passing `s`.",
+    "scenario": "Custom transform sizes"
+   },
+   {
+    "title": "Transform selected dimensions by passing `axes`.",
+    "scenario": "Multidimensional arrays"
+   }
+  ],
+  "related": [
+   "numpy.fft",
+   "numpy.fft.ifft2",
+   "numpy.fft.fft",
+   "numpy.fft.fftn",
+   "numpy.fft.fftshift"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "What does `numpy.fft.fft2` do by default?",
+    "answer": "`fft2` computes a two-dimensional discrete Fourier transform using the fast Fourier transform algorithm. Unless `axes` is supplied, it transforms the last two axes of the input.",
+    "followUp": "How can the transform size differ from the input size? Set `s`; smaller sizes crop the input, larger sizes add zero padding."
+   },
+   {
+    "question": "How does the `s` parameter affect the result?",
+    "answer": "`s` gives the output length for each transformed axis. A smaller value crops that axis, while a larger value pads it with zeros. The value `-1` uses the full input length without cropping or padding.",
+    "followUp": "What must be true about `s` and `axes`? They must have matching lengths, and specified `s` values require corresponding axes."
+   },
+   {
+    "question": "What is the purpose of `norm`?",
+    "answer": "`norm` selects the scaling convention: `backward`, `ortho`, or `forward`. The default is `backward`, which places the normalization in the inverse direction.",
+    "followUp": "How can frequency components be displayed with zero frequency centered? Use the related `fftshift` function after transforming."
+   }
+  ],
+  "keyPoints": [
+   "The function computes a two-dimensional discrete Fourier transform.",
+   "Without `axes`, it transforms the input's last two axes.",
+   "In `s`, `-1` means use the complete input axis with no padding or trimming.",
+   "Repeating an axis index applies the transform on that axis more than once.",
+   "The zero-frequency term is stored in the low-order corner of each transformed axis.",
+   "The output contains complex Fourier coefficients arranged by frequency."
+  ],
+  "gotchas": [
+   "When you provide `s`, also provide the axes to transform; do not use `None` for those axes.",
+   "The lengths of `s` and `axes` must match. If `axes` is omitted, `s` must have two values."
+  ],
+  "checkedAt": "2026-12-04"
+ },
+ "np.fft.fftfreq": {
+  "sourceUrl": "https://numpy.org/doc/stable/reference/generated/numpy.fft.fftfreq.html#numpy.fft.fftfreq",
+  "sourceTitle": "numpy.fft.fftfreq — NumPy v2.5 Manual",
+  "summary": "Returns the frequency-bin centers for a discrete Fourier transform. The values are in cycles per unit of sample spacing, with zero first and negative frequencies at the end.",
+  "explanation": "The function builds the frequency labels for the output of a discrete Fourier transform. It uses the number of samples and the spacing between samples to return positive frequencies first, followed by negative frequencies.",
+  "syntax": "numpy.fft.fftfreq(n, d=1.0, device=None)",
+  "parameters": [
+   {
+    "name": "n",
+    "type": "int",
+    "description": "Window length."
+   },
+   {
+    "name": "d",
+    "type": "scalar, optional",
+    "description": "Sample spacing, which is the inverse of the sampling rate. Defaults to 1.0."
+   },
+   {
+    "name": "device",
+    "type": "str, optional",
+    "description": "Array location for Array-API interoperability. If provided, it must be \"cpu\". Defaults to None."
+   }
+  ],
+  "returns": "An ndarray of length n containing the sample frequencies.",
+  "example": {
+   "title": "Create FFT sample frequencies",
+   "code": "import numpy as np\n\nsignal = np.array([-2, 8, 6, 4, 1, 0, 3, 5], dtype=float)\nfourier = np.fft.fft(signal)\nfreq = np.fft.fftfreq(signal.size, d=0.1)\n\nprint(freq)\nprint(fourier)",
+   "language": "python",
+   "explanation": "This creates Fourier-transform sample frequencies for eight values sampled every 0.1 time units."
+  },
+  "useCases": [
+   {
+    "title": "Label FFT results",
+    "scenario": "Map FFT output positions to physical frequencies."
+   },
+   {
+    "title": "Work with time-series data",
+    "scenario": "Convert FFT bins into cycles per second when d is measured in seconds."
+   },
+   {
+    "title": "Build a frequency axis",
+    "scenario": "Create frequency coordinates for an array with a chosen sample count and spacing."
+   }
+  ],
+  "related": [
+   "numpy.fft.fft",
+   "numpy.fft.rfft",
+   "numpy.fft.fftshift"
+  ],
+  "since": "2.0.0 for the device parameter",
+  "interview": [
+   {
+    "question": "What does numpy.fft.fftfreq return?",
+    "answer": "It returns an array of length n with the frequency for each DFT output position. Frequencies are measured in cycles per unit of the sample spacing.",
+    "followUp": "How does the sample spacing affect the result? A larger d makes the frequency spacing smaller because frequencies are divided by d times n."
+   },
+   {
+    "question": "How are frequencies ordered for an even-length input?",
+    "answer": "For even n, the sequence starts at zero, increases through positive frequencies, then includes the negative Nyquist frequency and the remaining negative frequencies. The values are scaled by d times n.",
+    "followUp": "What changes when n is odd? There is no negative Nyquist term; the positive and negative ranges have matching counts around zero."
+   },
+   {
+    "question": "What do the parameters mean?",
+    "answer": "n is the window length, and d is the sample spacing. d defaults to 1.0, while device is optional and is intended for Array-API interoperability.",
+    "followUp": "What does d represent when samples are taken at rate fs? It is the inverse sampling rate, so d equals 1 divided by fs."
+   }
+  ],
+  "keyPoints": [
+   "Use this function to label the frequency bins produced by a discrete Fourier transform.",
+   "The result is a floating-point array, and its values use cycles per unit of sample spacing.",
+   "The first frequency value is zero.",
+   "The frequency values depend on both the number of samples and the distance between samples.",
+   "For an even sample count, the positive sequence is followed by the negative Nyquist value and other negative values.",
+   "For an odd sample count, the positive and negative frequencies follow the odd-length ordering shown in the formula."
+  ],
+  "gotchas": [
+   "If you provide device, its value must be \"cpu\"."
+  ],
+  "checkedAt": "2026-12-04"
+ },
+ "np.fft.fftn": {
+  "sourceUrl": "https://numpy.org/doc/stable/reference/generated/numpy.fft.fftn.html#numpy.fft.fftn",
+  "sourceTitle": "numpy.fft.fftn — NumPy v2.5 Manual",
+  "summary": "Computes the N-dimensional discrete Fourier Transform of an array along selected axes. It can crop or zero-pad each transformed axis to requested lengths.",
+  "explanation": "fftn applies the Fast Fourier Transform along the selected axes of an array. You can choose each output length with s; shorter lengths crop input values, while longer lengths add zero padding. The result is a complex array.",
+  "syntax": "numpy.fft.fftn(a, s=None, axes=None, norm=None, out=None)",
+  "parameters": [
+   {
+    "name": "a",
+    "type": "array_like",
+    "description": "Array-like input, which may contain complex values."
+   },
+   {
+    "name": "s",
+    "type": "sequence of ints, optional",
+    "description": "Optional integer output lengths for the transformed axes. Shorter lengths crop input; longer lengths add zero padding."
+   },
+   {
+    "name": "axes",
+    "type": "sequence of ints, optional",
+    "description": "Optional axis numbers on which to apply the transforms."
+   },
+   {
+    "name": "norm",
+    "type": "{“backward”, “ortho”, “forward”}, optional",
+    "description": "Normalization mode: backward, ortho, or forward. The default is backward."
+   },
+   {
+    "name": "out",
+    "type": "ndarray, optional",
+    "description": "Optional output array receiving the transformed result."
+   }
+  ],
+  "returns": "A complex ndarray containing the input after cropping or zero padding and Fourier transformation along the selected axes.",
+  "example": {
+   "title": "Transform an array over two axes",
+   "code": "import numpy as np\n\nx = np.arange(8).reshape(2, 4)\nresult = np.fft.fftn(x, axes=(0, 1))\nprint(result.shape)\n",
+   "language": "python",
+   "explanation": "This computes the two-dimensional Fourier transform of a 2-by-4 array over both axes."
+  },
+  "useCases": [
+   {
+    "title": "Analyze multidimensional signals",
+    "scenario": "Transform a multidimensional signal or data grid into its frequency representation."
+   },
+   {
+    "title": "Study image frequencies",
+    "scenario": "Inspect image or spatial-frequency content by transforming a 2D array."
+   },
+   {
+    "title": "Set output dimensions",
+    "scenario": "Control transform sizes by cropping or padding selected dimensions."
+   }
+  ],
+  "related": [
+   "numpy.fft",
+   "numpy.fft.ifftn",
+   "numpy.fft.fft",
+   "numpy.fft.rfftn",
+   "numpy.fft.fft2",
+   "numpy.fft.fftshift"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "What does numpy.fft.fftn do?",
+    "answer": "fftn computes an N-dimensional discrete Fourier Transform using the Fast Fourier Transform over selected axes. It returns a complex ndarray.",
+    "followUp": "How can output sizes differ from the input? Set s to the desired lengths; each axis is cropped when shorter or zero-padded when longer."
+   },
+   {
+    "question": "How are transform axes selected?",
+    "answer": "axes selects the dimensions that receive the transforms. Without axes, NumPy uses the last len(s) axes, or all axes when s is also omitted.",
+    "followUp": "What happens if an axis number is invalid? An axis larger than the array's number of axes raises IndexError."
+   },
+   {
+    "question": "What do s and norm control?",
+    "answer": "The norm argument selects backward, ortho, or forward normalization. Its default is backward, which determines which direction of the forward and inverse pair is scaled.",
+    "followUp": "What does s=-1 mean? It uses the complete input along that axis without trimming or padding."
+   }
+  ],
+  "keyPoints": [
+   "Use fftn to transform an array in multiple dimensions.",
+   "The function can operate on any chosen number of axes, not necessarily every dimension.",
+   "An output length larger than the input length causes zero padding.",
+   "In NumPy 2.0 and later, -1 keeps the full input on that axis.",
+   "The zero-frequency component is stored at the low-order corner before shifting.",
+   "Normalization supports backward, ortho, and forward modes."
+  ],
+  "gotchas": [
+   "When you provide s, also provide axes with the same number of entries.",
+   "A length mismatch between s and axes raises ValueError.",
+   "Repeated axis numbers are allowed and apply the transform more than once."
+  ],
+  "checkedAt": "2026-12-04"
+ },
+ "np.fft.fftshift": {
+  "sourceUrl": "https://numpy.org/doc/stable/reference/generated/numpy.fft.fftshift.html#numpy.fft.fftshift",
+  "sourceTitle": "numpy.fft.fftshift — NumPy v2.5 Manual",
+  "summary": "Moves the zero-frequency component of an array to the center of its spectrum. By default, it shifts every axis, but you can select specific axes.",
+  "explanation": "`fftshift` rearranges an array by swapping its two half-spaces. It applies this operation on every axis by default, or only on the axes named by `axes`. The returned array has the shifted values.",
+  "syntax": "numpy.fft.fftshift(x, axes=None)",
+  "parameters": [
+   {
+    "name": "x",
+    "type": "array_like",
+    "description": "The input array."
+   },
+   {
+    "name": "axes",
+    "type": "int or shape tuple, optional",
+    "description": "Axes on which to shift. If omitted, all axes are shifted."
+   }
+  ],
+  "returns": "An ndarray containing the shifted array.",
+  "example": {
+   "title": "Center frequency values",
+   "code": "import numpy as np\n\nfreqs = np.fft.fftfreq(10, 0.1)\ncentered = np.fft.fftshift(freqs)\nprint(centered)",
+   "language": "python",
+   "explanation": "This moves the zero-frequency value to the middle of the frequency array."
+  },
+  "useCases": [
+   {
+    "title": "Center a spectrum",
+    "scenario": "Center frequency values before displaying or analyzing a Fourier spectrum."
+   },
+   {
+    "title": "Align frequency coordinates",
+    "scenario": "Reorder frequency coordinates created with `numpy.fft.fftfreq`."
+   },
+   {
+    "title": "Select dimensions",
+    "scenario": "Shift only one dimension of a multidimensional array."
+   }
+  ],
+  "related": [
+   "numpy.fft.ifftshift",
+   "numpy.fft.fftfreq"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "What does `numpy.fft.fftshift` do?",
+    "answer": "`fftshift` moves the zero-frequency component to the center of the spectrum. It swaps half-spaces along all axes unless `axes` selects specific axes.",
+    "followUp": "How can you shift only one dimension? Pass that dimension as an integer or as a one-item tuple through `axes`."
+   },
+   {
+    "question": "What are the inputs and output?",
+    "answer": "The `x` argument is the array-like input. The function returns the shifted data as an ndarray.",
+    "followUp": "What happens when `axes` is omitted? Every axis is shifted."
+   },
+   {
+    "question": "How do you shift only selected axes?",
+    "answer": "Set `axes` to an integer or a shape tuple to control which axes are shifted. With `axes=(1,)`, only the second axis is rearranged.",
+    "followUp": "Why might selective shifting be useful? It preserves the original ordering along dimensions that should not be centered."
+   }
+  ],
+  "keyPoints": [
+   "The main purpose is to place the zero-frequency component at the center.",
+   "The operation swaps the two half-spaces on each selected axis.",
+   "If `axes` is not provided, all axes are shifted.",
+   "Use `axes` to choose the dimensions that receive the shift.",
+   "The result is returned as an ndarray."
+  ],
+  "gotchas": [
+   "The first value after shifting is the Nyquist component only when the input length is even."
+  ],
+  "checkedAt": "2026-12-04"
+ },
+ "np.fft.hfft": {
+  "sourceUrl": "https://numpy.org/doc/stable/reference/generated/numpy.fft.hfft.html#numpy.fft.hfft",
+  "sourceTitle": "numpy.fft.hfft — NumPy v2.5 Manual",
+  "summary": "numpy.fft.hfft computes the FFT of a Hermitian-symmetric signal and returns a real spectrum. It transforms one axis, with optional output length, axis, normalization, and destination-array controls.",
+  "explanation": "hfft takes the stored half of a signal with Hermitian symmetry and computes its real-valued FFT. It transforms along the selected axis, crops or zero-pads the input when n is given, and uses an even output length by default.",
+  "syntax": "numpy.fft.hfft(a, n=None, axis=-1, norm=None, out=None)",
+  "parameters": [
+   {
+    "name": "a",
+    "type": "array_like",
+    "description": "Input array."
+   },
+   {
+    "name": "n",
+    "type": "int, optional",
+    "description": "Output length along the transformed axis. The input is cropped or zero-padded as needed."
+   },
+   {
+    "name": "axis",
+    "type": "int, optional",
+    "description": "Axis over which to compute the FFT. Defaults to the last axis."
+   },
+   {
+    "name": "norm",
+    "type": "{\"backward\", \"ortho\", \"forward\"}, optional",
+    "description": "Normalization mode: backward, ortho, or forward. Defaults to backward."
+   },
+   {
+    "name": "out",
+    "type": "ndarray, optional",
+    "description": "Array that receives the result. It must have a suitable shape and dtype."
+   }
+  ],
+  "returns": "ndarray: the transformed result, with length n, or 2*m - 2 when n is omitted.",
+  "example": {
+   "title": "Compute a real spectrum",
+   "code": "import numpy as np\n\nsignal = np.array([1, 2, 3, 4, 3, 2])\nspectrum = np.fft.hfft(signal[:4])\nprint(spectrum)",
+   "language": "python",
+   "explanation": "The first half of a Hermitian-symmetric signal is transformed into a real spectrum."
+  },
+  "useCases": [
+   {
+    "title": "Transform symmetric data",
+    "scenario": "A signal is stored using Hermitian symmetry, and its FFT is expected to be real."
+   },
+   {
+    "title": "Transform one array axis",
+    "scenario": "The transform must run along a selected dimension of a multidimensional array."
+   },
+   {
+    "title": "Control output length",
+    "scenario": "The result must have a specific odd or even length."
+   },
+   {
+    "title": "Write into a destination array",
+    "scenario": "An existing correctly shaped array should receive the output."
+   }
+  ],
+  "related": [
+   "rfft",
+   "ihfft"
+  ],
+  "since": "2.0.0 for out; 1.20.0 for backward and forward norm values",
+  "interview": [
+   {
+    "question": "What does numpy.fft.hfft compute?",
+    "answer": "hfft computes the FFT for a signal with Hermitian symmetry, so its result is real. It is the counterpart of rfft for the opposite symmetry case.",
+    "followUp": "How can you request an odd output length? Pass an explicit n, such as 2*m - 1."
+   },
+   {
+    "question": "How does hfft determine the input and output lengths?",
+    "answer": "For output length n, the transformed axis needs n//2 + 1 input values. If the input is too long it is cropped; if it is too short it is padded with zeros.",
+    "followUp": "What happens when n is omitted? NumPy uses 2*(m-1), where m is the input length along the selected axis."
+   },
+   {
+    "question": "Which options control the transform?",
+    "answer": "axis selects the dimension to transform, and it defaults to the last axis. norm controls scaling and accepts backward, ortho, or forward.",
+    "followUp": "What is the default normalization? It is backward, which is the default scaling mode for the transform pair."
+   }
+  ],
+  "keyPoints": [
+   "Use hfft when the signal has Hermitian symmetry and its spectrum is real.",
+   "An output with n points needs n//2 + 1 input points along the transformed axis.",
+   "When n is set, extra input values are discarded if the axis is longer than required.",
+   "When n is set, missing input values are filled with zeros.",
+   "The axis argument chooses where the FFT runs.",
+   "The out argument was added in NumPy 2.0.0 and can receive the result in a correctly shaped array.",
+   "The backward and forward normalization values were added in NumPy 1.20.0."
+  ],
+  "gotchas": [
+   "The default output length is even. Set n explicitly when the desired output length is odd.",
+   "With the default even length, the final input value is treated as purely real because it aliases with its symmetric counterpart."
+  ],
+  "checkedAt": "2026-12-04"
+ },
+ "np.fft.ifft": {
+  "sourceUrl": "https://numpy.org/doc/stable/reference/generated/numpy.fft.ifft.html#numpy.fft.ifft",
+  "sourceTitle": "numpy.fft.ifft — NumPy v2.5 Manual",
+  "summary": "`numpy.fft.ifft` converts one-dimensional frequency-domain data into the corresponding time-domain values. It can select the transform length, axis, normalization, and output array.",
+  "explanation": "`ifft` transforms frequency-domain data back into a one-dimensional signal. It uses the selected axis and can crop or zero-pad that axis when `n` is provided.",
+  "syntax": "numpy.fft.ifft(a, n=None, axis=-1, norm=None, out=None)",
+  "parameters": [
+   {
+    "name": "a",
+    "type": "array_like",
+    "description": "Frequency-domain input array. Complex values are allowed."
+   },
+   {
+    "name": "n",
+    "type": "int, optional",
+    "description": "Length of the transformed axis. It crops or zero-pads the input; the default uses that axis's input length."
+   },
+   {
+    "name": "axis",
+    "type": "int, optional",
+    "description": "Axis for the inverse transform. The default is the last axis."
+   },
+   {
+    "name": "norm",
+    "type": "{\"backward\", \"ortho\", \"forward\"}, optional",
+    "description": "Normalization mode: `backward`, `ortho`, or `forward`. The default is `backward`."
+   },
+   {
+    "name": "out",
+    "type": "complex ndarray, optional",
+    "description": "Optional destination array. It must have a suitable shape and data type."
+   }
+  ],
+  "returns": "An array containing the one-dimensional inverse discrete Fourier transform, with complex output values.",
+  "example": {
+   "title": "Compute an inverse FFT",
+   "code": "import numpy as np\n\nspectrum = np.array([0, 4, 0, 0])\nsignal = np.fft.ifft(spectrum)\nprint(signal)",
+   "language": "python",
+   "explanation": "This converts four frequency-domain values into four complex time-domain values."
+  },
+  "useCases": [
+   {
+    "title": "Rebuild a signal",
+    "scenario": "Recover a sampled signal from its one-dimensional frequency spectrum."
+   },
+   {
+    "title": "Control transform length",
+    "scenario": "Create a transform with a chosen length by cropping or appending zeros."
+   },
+   {
+    "title": "Process multidimensional data",
+    "scenario": "Transform each row or column of an array by selecting an axis."
+   }
+  ],
+  "related": [
+   "numpy.fft",
+   "fft",
+   "ifft2",
+   "ifftn"
+  ],
+  "since": "1.20.0",
+  "interview": [
+   {
+    "question": "What does `numpy.fft.ifft` compute?",
+    "answer": "`ifft` computes the inverse of the one-dimensional transform produced by `fft`. Applying `ifft` to `fft(a)` returns the original values within numerical accuracy.",
+    "followUp": "What does `n` do? It sets the transformed-axis length: a shorter value crops the input, while a longer value appends zeros."
+   },
+   {
+    "question": "How do `norm` and `axis` affect the operation?",
+    "answer": "The default normalization is `backward`. The `norm` option can also be `ortho` or `forward`, which selects how scaling is divided between the forward and inverse transforms.",
+    "followUp": "Which axis is used if `axis` is omitted? The last axis, because the default is `-1`."
+   },
+   {
+    "question": "How must frequency data be arranged?",
+    "answer": "The input follows FFT ordering: index zero is the zero-frequency term, followed by positive-frequency terms and then negative-frequency terms.",
+    "followUp": "What happens when the input is shorter than `n`? It is cropped along the selected axis before the inverse transform."
+   }
+  ],
+  "keyPoints": [
+   "It performs a one-dimensional inverse discrete Fourier transform.",
+   "Applying `ifft` after `fft` reconstructs the input up to numerical error.",
+   "A smaller `n` crops the selected axis.",
+   "A larger `n` appends zero values before the transform.",
+   "Without `axis`, the last axis is transformed.",
+   "The optional `out` array receives the result when supplied."
+  ],
+  "gotchas": [
+   "When `n` is larger than the input length, zeros are added at the end. Use your own padding first if another placement is needed.",
+   "For even-length transforms, one array position combines the positive and negative Nyquist frequencies."
+  ],
+  "checkedAt": "2026-12-04"
+ },
+ "np.fft.ifft2": {
+  "sourceUrl": "https://numpy.org/doc/stable/reference/generated/numpy.fft.ifft2.html#numpy.fft.ifft2",
+  "sourceTitle": "numpy.fft.ifft2 — NumPy v2.5 Manual",
+  "summary": "Computes a two-dimensional inverse discrete Fourier transform. By default, it transforms the last two axes of an array and returns a complex ndarray.",
+  "explanation": "`ifft2` applies an inverse discrete Fourier transform across two dimensions. By default, it uses the final two axes, and it returns a complex array whose values reconstruct the original input when paired with `fft2`, within numerical accuracy.",
+  "syntax": "numpy.fft.ifft2(a, s=None, axes=(-2, -1), norm=None, out=None)",
+  "parameters": [
+   {
+    "name": "a",
+    "type": "array_like",
+    "description": "Input array. Complex values are allowed."
+   },
+   {
+    "name": "s",
+    "type": "sequence of ints, optional",
+    "description": "Optional sequence giving the output size for each transformed axis. Smaller sizes crop the input; larger sizes pad it with zeros. A value of `-1` uses the full input on that axis."
+   },
+   {
+    "name": "axes",
+    "type": "sequence of ints, optional",
+    "description": "Optional sequence of axes to transform. The default is the last two axes."
+   },
+   {
+    "name": "norm",
+    "type": "{None, “backward”, “ortho”, “forward”}, optional",
+    "description": "Optional normalization mode for the transform."
+   },
+   {
+    "name": "out",
+    "type": "ndarray, optional",
+    "description": "Optional output array that receives the result."
+   }
+  ],
+  "returns": "A complex ndarray containing the input after any requested cropping or zero-padding and the inverse transform along the selected axes.",
+  "example": {
+   "title": "Apply a 2D inverse FFT",
+   "code": "import numpy as np\n\nspectrum = np.zeros((4, 4), dtype=complex)\nspectrum[0, 0] = 16\nimage = np.fft.ifft2(spectrum)\nprint(image.real)",
+   "language": "python",
+   "explanation": "This creates a frequency-domain array and converts it back to a 4-by-4 spatial array."
+  },
+  "useCases": [
+   {
+    "title": "Convert a 2D frequency spectrum back to an image or signal",
+    "scenario": "Reconstructing spatial data"
+   },
+   {
+    "title": "Apply the transform to the last two dimensions of higher-dimensional arrays",
+    "scenario": "Processing batches"
+   },
+   {
+    "title": "Crop or zero-pad selected dimensions through `s`",
+    "scenario": "Changing transform size"
+   }
+  ],
+  "related": [
+   "numpy.fft",
+   "numpy.fft.fft2",
+   "numpy.fft.ifftn",
+   "numpy.fft.fft",
+   "numpy.fft.ifft"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "What does `numpy.fft.ifft2` do?",
+    "answer": "`ifft2` computes the inverse two-dimensional discrete Fourier transform using the FFT. It transforms the last two axes by default and returns a complex array.",
+    "followUp": "How can it transform different dimensions? Pass the desired axis indexes through `axes`; `ifft2` is equivalent to `ifftn` with a different default axis choice."
+   },
+   {
+    "question": "How does the `s` parameter affect the input?",
+    "answer": "`s` sets the output length for each transformed axis. A smaller value crops the input, while a larger value appends zeros before transforming.",
+    "followUp": "What does `s=-1` mean in NumPy 2.0 and later? It means to use the complete input on that axis without padding or trimming."
+   },
+   {
+    "question": "How must frequency-domain data be arranged?",
+    "answer": "The input uses the same frequency ordering produced by `fft2`: zero frequency is at the low-order corner, followed by positive frequencies, the Nyquist term, and negative frequencies.",
+    "followUp": "What happens if the frequency bins are arranged differently? The inverse transform interprets them using this convention, so another arrangement must be reordered before calling it."
+   }
+  ],
+  "keyPoints": [
+   "Use `ifft2` to convert a two-dimensional frequency-domain array back to its spatial-domain representation.",
+   "For arrays with more than two dimensions, the default transform still affects only the final two axes.",
+   "The input may have any number of dimensions; `axes` chooses which dimensions receive the transform.",
+   "The result reflects any cropping or zero-padding requested by `s`, then applies the inverse transform on the selected axes.",
+   "`ifft2` shares the general behavior of `ifftn`, but its default axis selection is specifically two final axes."
+  ],
+  "gotchas": [
+   "Padding is added at the end of each selected axis. If you need padding in another location, add it to the input before calling `ifft2`.",
+   "Without `s`, the transform keeps the input sizes on the selected axes."
+  ],
+  "checkedAt": "2026-12-04"
+ },
+ "np.fft.ifftn": {
+  "sourceUrl": "https://numpy.org/doc/stable/reference/generated/numpy.fft.ifftn.html#numpy.fft.ifftn",
+  "sourceTitle": "numpy.fft.ifftn — NumPy v2.5 Manual",
+  "summary": "`numpy.fft.ifftn` computes the inverse N-dimensional discrete Fourier transform. It reconstructs the original array from `fftn` output within numerical accuracy.",
+  "explanation": "`ifftn` applies the inverse discrete Fourier transform across multiple selected axes. It can crop or zero-pad those axes to the sizes in `s`, and returns a complex array.",
+  "syntax": "numpy.fft.ifftn(a, s=None, axes=None, norm=None, out=None)",
+  "parameters": [
+   {
+    "name": "a",
+    "type": "array_like",
+    "description": "Input array. It may contain complex values."
+   },
+   {
+    "name": "s",
+    "type": "sequence of ints, optional",
+    "description": "Optional integer output lengths for the transformed axes. Smaller values crop; larger values pad with zeros; `-1` uses the full input."
+   },
+   {
+    "name": "axes",
+    "type": "sequence of ints, optional",
+    "description": "Optional axis numbers to transform. If omitted, the function uses the axes implied by `s`, or the input dimensions by default."
+   },
+   {
+    "name": "norm",
+    "type": "str, optional",
+    "description": "Optional normalization mode for the transform."
+   },
+   {
+    "name": "out",
+    "type": "array_like, optional",
+    "description": "Optional output array."
+   }
+  ],
+  "returns": "A complex ndarray containing the inverse transform, with the selected axes cropped or zero-padded as requested.",
+  "example": {
+   "title": "Reconstruct an array",
+   "code": "import numpy as np\n\nx = np.zeros((2, 3), dtype=complex)\nx[0, 0] = 1 + 2j\n\nspectrum = np.fft.fftn(x)\nrestored = np.fft.ifftn(spectrum)\n\nprint(np.allclose(restored, x))\n# True",
+   "language": "python",
+   "explanation": "This computes a forward multidimensional FFT and then reconstructs the original array with the inverse transform."
+  },
+  "useCases": [
+   {
+    "title": "Inverse spectral transform",
+    "scenario": "Convert multidimensional frequency-domain data back to spatial or time-domain values."
+   },
+   {
+    "title": "FFT round trips",
+    "scenario": "Reconstruct an array after processing its multidimensional FFT coefficients."
+   },
+   {
+    "title": "Sized transforms",
+    "scenario": "Control transform sizes by cropping input data or appending zeros on selected axes."
+   }
+  ],
+  "related": [
+   "numpy.fft",
+   "numpy.fft.fftn",
+   "numpy.fft.ifft",
+   "numpy.fft.ifft2",
+   "numpy.fft.ifftshift"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "What does `numpy.fft.ifftn` do?",
+    "answer": "`ifftn` computes the inverse N-dimensional discrete Fourier transform with an FFT algorithm. For matching inputs, applying `fftn` and then `ifftn` reconstructs the original array within numerical accuracy.",
+    "followUp": "How can the transformed dimensions be chosen? Pass `axes` to select them, or use `s` to provide their output lengths."
+   },
+   {
+    "question": "How does the `s` argument affect the result?",
+    "answer": "`s` gives the output length for each transformed axis. A smaller length crops the input, while a larger length appends zeros; `-1` means to use the whole input for that axis.",
+    "followUp": "What happens when `s` is omitted? The input shape on the axes in `axes` determines the transform sizes."
+   },
+   {
+    "question": "How must frequency-domain input be ordered?",
+    "answer": "The input must use FFT ordering: zero frequency is in the low-order corner, positive frequencies occupy the first half, and negative frequencies occupy the second half of each transformed axis.",
+    "followUp": "Which related function reverses a frequency shift? `ifftshift` moves zero-frequency terms back to the beginning of the array."
+   }
+  ],
+  "keyPoints": [
+   "Use `ifftn` to convert frequency-domain data back into an array across multiple dimensions.",
+   "The transform can run over any number of axes in an array with any number of dimensions.",
+   "Frequency input follows FFT ordering, with zero frequency at the low-order corner of every transformed axis.",
+   "Positive-frequency terms appear in the first half of each transformed axis.",
+   "Negative-frequency terms appear in the second half, ordered from less negative to more negative frequency.",
+   "The result is a complex array after any requested cropping or zero-padding and the inverse transform."
+  ],
+  "gotchas": [
+   "Without `s`, the transform uses the input sizes on the selected axes.",
+   "Padding is appended along each selected dimension. Pad manually first when you need a different layout.",
+   "`s` and `axes` must have the same number of entries."
+  ],
+  "checkedAt": "2026-12-04"
+ },
+ "np.fft.ifftshift": {
+  "sourceUrl": "https://numpy.org/doc/stable/reference/generated/numpy.fft.ifftshift.html#numpy.fft.ifftshift",
+  "sourceTitle": "numpy.fft.ifftshift — NumPy v2.5 Manual",
+  "summary": "`numpy.fft.ifftshift` undoes the arrangement made by `fftshift`. It can shift every axis or only selected axes.",
+  "explanation": "`ifftshift` rearranges an array to undo the layout made by `fftshift`. By default, it applies the inverse shift along every axis. Pass one axis or a tuple of axes to limit which dimensions are changed.",
+  "syntax": "numpy.fft.ifftshift(x, axes=None)",
+  "parameters": [
+   {
+    "name": "x",
+    "type": "array_like",
+    "description": "Array-like input to rearrange."
+   },
+   {
+    "name": "axes",
+    "type": "int or shape tuple, optional",
+    "description": "Axes to shift. Use an integer or a tuple of dimensions. `None` means all axes."
+   }
+  ],
+  "returns": "A shifted NumPy ndarray.",
+  "example": {
+   "title": "Undo an FFT shift",
+   "code": "import numpy as np\n\nfreqs = np.arange(9).reshape(3, 3)\ncentered = np.fft.fftshift(freqs)\noriginal = np.fft.ifftshift(centered)\n\nprint(np.array_equal(original, freqs))",
+   "language": "python",
+   "explanation": "This moves the array's zero-frequency layout and then restores the original layout."
+  },
+  "useCases": [
+   {
+    "title": "Undo fftshift",
+    "scenario": "Restore an FFT array after displaying or processing it with its zero-frequency component centered."
+   },
+   {
+    "title": "Shift selected axes",
+    "scenario": "Reorder only one dimension of a multidimensional array."
+   },
+   {
+    "title": "Restore frequency-bin order",
+    "scenario": "Preserve the original ordering of frequency bins after a centered-spectrum workflow."
+   }
+  ],
+  "related": [
+   "numpy.fft.fftshift"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "What does `numpy.fft.ifftshift` do?",
+    "answer": "`ifftshift` reverses the arrangement produced by `fftshift`. With no `axes` argument, it shifts every axis.",
+    "followUp": "What changes when an axis has odd length? The inverse and forward shifts differ by one sample."
+   },
+   {
+    "question": "How can you restrict the operation to selected axes?",
+    "answer": "The `axes` argument selects the dimensions to shift. It can be one integer or a tuple of axis numbers; if omitted, all axes are used.",
+    "followUp": "How would you affect only the last dimension? Pass that dimension's axis number, such as `axes=-1`."
+   },
+   {
+    "question": "What are the input and output types?",
+    "answer": "The function returns the shifted result as an `ndarray`. It accepts an array-like input, so array-like values can be supplied directly.",
+    "followUp": "How can you verify a round trip? Apply `fftshift`, then `ifftshift`, and compare the result with the original array."
+   }
+  ],
+  "keyPoints": [
+   "It reverses the layout created by `numpy.fft.fftshift`.",
+   "Use `axes` to choose the dimensions where the inverse shift occurs.",
+   "If `axes` is omitted or `None`, every axis is shifted.",
+   "The result is a shifted NumPy `ndarray`.",
+   "For even-sized dimensions, the inverse operation has the same offset behavior as the forward shift."
+  ],
+  "gotchas": [
+   "For arrays with odd lengths, `ifftshift` and `fftshift` do not use exactly the same one-sample offset."
+  ],
+  "checkedAt": "2026-12-04"
  },
  "np.flip": {
   "sourceUrl": "https://numpy.org/doc/stable/reference/generated/numpy.flip.html",
