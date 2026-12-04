@@ -19368,6 +19368,55 @@
   },
   "checkedAt": "2026-12-04T16:41:21.680Z"
  },
+ "RunnableRetry": {
+  "hard": {
+   "title": "Retry only transient errors with a flaky lookup",
+   "summary": "Builds RunnableRetry directly with a custom exception tuple, attempt limit and backoff params, and shows a permanent error that is not retried.",
+   "files": [
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "from langchain_core.runnables import RunnableLambda\nfrom langchain_core.runnables.retry import RunnableRetry\n\n\nclass TransientError(Exception):\n    \"\"\"Temporary failure worth retrying.\"\"\"\n\n\nclass PermanentError(Exception):\n    \"\"\"Failure that retrying cannot fix.\"\"\"\n\n\ncalls = {\"count\": 0}\n\n\ndef lookup(user_id):\n    calls[\"count\"] += 1\n    if user_id == \"bad\":\n        raise PermanentError(\"unknown user\")\n    # Fail the first two attempts, succeed on the third\n    if calls[\"count\"] < 3:\n        raise TransientError(\"network blip\")\n    return {\"id\": user_id, \"name\": \"Ada\"}\n\n\n# Wrap only the flaky step, not a whole chain\nretrying = RunnableRetry(\n    bound=RunnableLambda(lookup),\n    retry_exception_types=(TransientError,),  # PermanentError is NOT retried\n    max_attempt_number=3,\n    wait_exponential_jitter=True,\n    exponential_jitter_params={\"initial\": 0.1, \"max\": 1.0},\n)\n\nprint(\"result:\", retrying.invoke(\"u1\"))\nprint(\"attempts used:\", calls[\"count\"])\n\ncalls[\"count\"] = 0\ntry:\n    retrying.invoke(\"bad\")\nexcept PermanentError as exc:\n    print(\"permanent error, not retried:\", exc)\n    print(\"attempts used:\", calls[\"count\"])\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "result: {'id': 'u1', 'name': 'Ada'}\nattempts used: 3\npermanent error, not retried: unknown user\nattempts used: 1"
+  },
+  "complex": {
+   "title": "Resilient profile enrichment pipeline",
+   "summary": "Applies retry to just the unreliable API step inside a larger chain, with settings in a config module and a test that checks retry counts and give-up behavior.",
+   "files": [
+    {
+     "path": "app/config.py",
+     "lang": "py",
+     "code": "# Retry settings kept in one place\nMAX_ATTEMPTS = 4\nBACKOFF = {\"initial\": 0.05, \"max\": 0.5}\n"
+    },
+    {
+     "path": "app/errors.py",
+     "lang": "py",
+     "code": "class ServiceUnavailable(Exception):\n    \"\"\"Temporary upstream failure; safe to retry.\"\"\"\n\n\nclass InvalidAccount(Exception):\n    \"\"\"Permanent error; retrying would not help.\"\"\"\n"
+    },
+    {
+     "path": "app/pipeline.py",
+     "lang": "py",
+     "code": "from langchain_core.runnables import RunnableLambda\nfrom langchain_core.runnables.retry import RunnableRetry\n\nfrom app.config import BACKOFF, MAX_ATTEMPTS\nfrom app.errors import InvalidAccount, ServiceUnavailable\n\n\ndef build_pipeline(fetch_fn):\n    \"\"\"fetch_fn(account_id) -> dict; may raise ServiceUnavailable.\"\"\"\n\n    def validate(account_id):\n        # Cheap, deterministic step: kept outside the retry\n        account_id = account_id.strip()\n        if not account_id:\n            raise InvalidAccount(\"empty account id\")\n        return account_id\n\n    # Only the network call is wrapped, so validation is not repeated\n    fetch = RunnableRetry(\n        bound=RunnableLambda(fetch_fn),\n        retry_exception_types=(ServiceUnavailable,),\n        max_attempt_number=MAX_ATTEMPTS,\n        wait_exponential_jitter=True,\n        exponential_jitter_params=BACKOFF,\n    )\n\n    def summarize(profile):\n        return f\"{profile['name']} <{profile['email']}>\"\n\n    return RunnableLambda(validate) | fetch | RunnableLambda(summarize)\n"
+    },
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "from app.errors import InvalidAccount, ServiceUnavailable\nfrom app.pipeline import build_pipeline\n\nattempts = {\"n\": 0}\n\n\ndef flaky_fetch(account_id):\n    attempts[\"n\"] += 1\n    if attempts[\"n\"] <= 2:\n        raise ServiceUnavailable(\"503 from upstream\")\n    return {\"name\": \"Grace\", \"email\": f\"{account_id}@example.com\"}\n\n\ndef always_down(account_id):\n    attempts[\"n\"] += 1\n    raise ServiceUnavailable(\"still down\")\n\n\nif __name__ == \"__main__\":\n    print(build_pipeline(flaky_fetch).invoke(\" grace \"))\n    print(\"attempts:\", attempts[\"n\"])\n\n    attempts[\"n\"] = 0\n    try:\n        build_pipeline(always_down).invoke(\"x\")\n    except ServiceUnavailable as exc:\n        print(f\"gave up after {attempts['n']} attempts: {exc}\")\n\n    attempts[\"n\"] = 0\n    try:\n        build_pipeline(flaky_fetch).invoke(\"   \")\n    except InvalidAccount as exc:\n        print(f\"invalid, fetch calls: {attempts['n']} ({exc})\")\n"
+    },
+    {
+     "path": "test_pipeline.py",
+     "lang": "py",
+     "code": "import pytest\n\nfrom app.config import MAX_ATTEMPTS\nfrom app.errors import InvalidAccount, ServiceUnavailable\nfrom app.pipeline import build_pipeline\n\n\ndef test_recovers_after_transient_failures():\n    calls = []\n\n    def fetch(account_id):\n        calls.append(1)\n        if len(calls) < 3:\n            raise ServiceUnavailable(\"down\")\n        return {\"name\": \"Ann\", \"email\": \"a@x.com\"}\n\n    assert build_pipeline(fetch).invoke(\"a\") == \"Ann <a@x.com>\"\n    assert len(calls) == 3\n\n\ndef test_gives_up_at_max_attempts():\n    calls = []\n\n    def fetch(account_id):\n        calls.append(1)\n        raise ServiceUnavailable(\"down\")\n\n    with pytest.raises(ServiceUnavailable):\n        build_pipeline(fetch).invoke(\"a\")\n    assert len(calls) == MAX_ATTEMPTS\n\n\ndef test_permanent_error_not_retried():\n    with pytest.raises(InvalidAccount):\n        build_pipeline(lambda a: {}).invoke(\"  \")\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "Grace <grace@example.com>\nattempts: 3\ngave up after 4 attempts: still down\ninvalid, fetch calls: 0 (empty account id)"
+  },
+  "checkedAt": "2026-12-04T16:41:28.907Z"
+ },
  "RunnableSequence": {
   "hard": {
    "title": "Named note pipeline: explicit first/middle/last steps and streaming",
@@ -19411,6 +19460,221 @@
    "output": "T-101 urgent platform\nT-102 high billing\nT-103 normal general\nstreaming ticket_triage_report:\nticket T-101\n  priority: urgent\n  team: platform\nticket T-103\n  priority: normal\n  team: general\nasync: T-102 -> billing (high)"
   },
   "checkedAt": "2026-12-04T02:52:35.018Z"
+ },
+ "RunnableSerializable": {
+  "hard": {
+   "title": "Price runnable with secrets, serialized attributes and schemas",
+   "summary": "Adds constructor keyword arguments, lc_secrets, lc_attributes, input/output schemas and input validation on top of a bare subclass.",
+   "files": [
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "from typing import Any\n\nfrom langchain_core.runnables import RunnableSerializable\n\n\nclass AddTax(RunnableSerializable[float, float]):\n    # Constructor keyword arguments become fields on the instance\n    rate: float\n    api_key: str = \"demo-key\"\n\n    @property\n    def lc_secrets(self) -> dict[str, str]:\n        # Maps the constructor argument name to a secret identifier,\n        # so the key itself is not what gets serialized\n        return {\"api_key\": \"PRICING_API_KEY\"}\n\n    @property\n    def lc_attributes(self) -> dict:\n        # Attributes that should appear in the serialized keyword arguments\n        return {\"rate\": self.rate}\n\n    def invoke(self, input: float, config=None, **kwargs: Any) -> float:\n        # Edge case: reject non-numbers (bool is an int subclass, so exclude it too)\n        if isinstance(input, bool) or not isinstance(input, (int, float)):\n            raise TypeError(f\"AddTax expects a number, got {type(input).__name__}\")\n        return round(input * (1 + self.rate), 2)\n\n\nrunnable = AddTax(rate=0.08)\n\nprint(\"result:\", runnable.invoke(100))\nprint(\"secrets:\", runnable.lc_secrets)\nprint(\"attributes:\", runnable.lc_attributes)\n\n# Schemas are Pydantic model types, so we can ask for JSON schema\nprint(\"input schema:\", runnable.input_schema.model_json_schema())\nprint(\"output schema:\", runnable.output_schema.model_json_schema())\n\ntry:\n    runnable.invoke(\"100\")\nexcept TypeError as exc:\n    print(\"error:\", exc)\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "result: 108.0\nsecrets: {'api_key': 'PRICING_API_KEY'}\nattributes: {'rate': 0.08}\ninput schema: {'title': 'AddTaxInput', 'type': 'number'}\noutput schema: {'title': 'AddTaxOutput', 'type': 'number'}\nerror: AddTax expects a number, got str"
+  },
+  "complex": {
+   "title": "Order total calculator built from serializable steps",
+   "summary": "Splits typed serializable runnables into a module, a runner that applies them in order with error handling, an entry script and tests.",
+   "files": [
+    {
+     "path": "src/steps.py",
+     "lang": "py",
+     "code": "from typing import Any\n\nfrom langchain_core.runnables import RunnableSerializable\n\n\nclass ApplyDiscount(RunnableSerializable[float, float]):\n    \"\"\"Subtracts a percentage from the order amount.\"\"\"\n\n    percent: float\n\n    @property\n    def lc_attributes(self) -> dict:\n        return {\"percent\": self.percent}\n\n    def invoke(self, input: float, config=None, **kwargs: Any) -> float:\n        if not 0 <= self.percent <= 100:\n            raise ValueError(\"percent must be between 0 and 100\")\n        return round(input * (1 - self.percent / 100), 2)\n\n\nclass AddShipping(RunnableSerializable[float, float]):\n    \"\"\"Adds a flat shipping fee, waived above a free-shipping threshold.\"\"\"\n\n    fee: float\n    free_over: float = 100.0\n\n    @property\n    def lc_attributes(self) -> dict:\n        return {\"fee\": self.fee, \"free_over\": self.free_over}\n\n    def invoke(self, input: float, config=None, **kwargs: Any) -> float:\n        if input >= self.free_over:\n            return input\n        return round(input + self.fee, 2)\n\n\nclass PaymentFee(RunnableSerializable[float, float]):\n    \"\"\"Adds a payment provider fee; the provider token is a secret argument.\"\"\"\n\n    rate: float\n    provider_token: str = \"\"\n\n    @property\n    def lc_secrets(self) -> dict[str, str]:\n        return {\"provider_token\": \"PAYMENT_PROVIDER_TOKEN\"}\n\n    @property\n    def lc_attributes(self) -> dict:\n        return {\"rate\": self.rate}\n\n    def invoke(self, input: float, config=None, **kwargs: Any) -> float:\n        return round(input * (1 + self.rate), 2)\n"
+    },
+    {
+     "path": "src/calculator.py",
+     "lang": "py",
+     "code": "from langchain_core.runnables import RunnableSerializable\n\nfrom src.steps import AddShipping, ApplyDiscount, PaymentFee\n\n\ndef build_steps(discount: float = 10.0) -> list[RunnableSerializable]:\n    # Order matters: discount first, then shipping, then payment fee\n    return [\n        ApplyDiscount(percent=discount),\n        AddShipping(fee=7.5, free_over=100.0),\n        PaymentFee(rate=0.03, provider_token=\"tok_local\"),\n    ]\n\n\ndef compute_total(subtotal: float, steps: list[RunnableSerializable]) -> float:\n    if subtotal < 0:\n        raise ValueError(\"subtotal cannot be negative\")\n    value = subtotal\n    for step in steps:\n        value = step.invoke(value)\n    return value\n\n\ndef describe(steps: list[RunnableSerializable]) -> list[str]:\n    lines = []\n    for step in steps:\n        name = type(step).__name__\n        # Show what would be serialized and which args are treated as secrets\n        lines.append(f\"{name}: attrs={step.lc_attributes} secrets={step.lc_secrets}\")\n    return lines\n"
+    },
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "from src.calculator import build_steps, compute_total, describe\n\nsteps = build_steps(discount=10.0)\n\nfor line in describe(steps):\n    print(line)\n\nfor subtotal in (50.0, 200.0):\n    print(f\"subtotal {subtotal} -> total {compute_total(subtotal, steps)}\")\n\n# Input schema exposed by the first step\nprint(\"first step input:\", steps[0].input_schema.model_json_schema())\n\ntry:\n    compute_total(-5, steps)\nexcept ValueError as exc:\n    print(\"error:\", exc)\n\ntry:\n    compute_total(80.0, build_steps(discount=150.0))\nexcept ValueError as exc:\n    print(\"error:\", exc)\n"
+    },
+    {
+     "path": "tests/test_steps.py",
+     "lang": "py",
+     "code": "from src.calculator import build_steps, compute_total\nfrom src.steps import AddShipping, ApplyDiscount, PaymentFee\n\n\ndef test_discount():\n    assert ApplyDiscount(percent=25).invoke(80.0) == 60.0\n\n\ndef test_free_shipping():\n    assert AddShipping(fee=5, free_over=100).invoke(120.0) == 120.0\n    assert AddShipping(fee=5, free_over=100).invoke(40.0) == 45.0\n\n\ndef test_secret_mapping():\n    step = PaymentFee(rate=0.03, provider_token=\"x\")\n    assert step.lc_secrets == {\"provider_token\": \"PAYMENT_PROVIDER_TOKEN\"}\n\n\ndef test_full_pipeline():\n    assert compute_total(50.0, build_steps(10.0)) == 49.55\n\n\nif __name__ == \"__main__\":\n    test_discount()\n    test_free_shipping()\n    test_secret_mapping()\n    test_full_pipeline()\n    print(\"all tests passed\")\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "ApplyDiscount: attrs={'percent': 10.0} secrets={}\nAddShipping: attrs={'fee': 7.5, 'free_over': 100.0} secrets={}\nPaymentFee: attrs={'rate': 0.03} secrets={'provider_token': 'PAYMENT_PROVIDER_TOKEN'}\nsubtotal 50.0 -> total 54.04\nsubtotal 200.0 -> total 185.4\nfirst step input: {'title': 'ApplyDiscountInput', 'type': 'number'}\nerror: subtotal cannot be negative\nerror: percent must be between 0 and 100"
+  },
+  "checkedAt": "2026-12-04T16:41:39.439Z"
+ },
+ "RunnableWithMessageHistory": {
+  "hard": {
+   "title": "Dictionary input with prompt history and per-session stores",
+   "summary": "Uses input_messages_key and history_messages_key with a prompt-style dictionary input, keeps separate sessions, and handles the missing session_id configuration error.",
+   "files": [
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "from langchain_core.runnables.history import RunnableWithMessageHistory\nfrom langchain_core.chat_history import InMemoryChatMessageHistory\nfrom langchain_core.runnables import RunnableLambda\n\nstore = {}\n\n\ndef get_history(session_id):\n    # One history object per session id; a new id starts a new conversation\n    return store.setdefault(session_id, InMemoryChatMessageHistory())\n\n\ndef answer(data):\n    # With input_messages_key and history_messages_key set, the input is a dict:\n    # data[\"question\"] holds the new message(s), data[\"history\"] the earlier ones\n    history = data[\"history\"]\n    question = data[\"question\"]\n    return f\"Turn {len(history) // 2 + 1}: you said '{question}' (history size: {len(history)})\"\n\n\nchain = RunnableLambda(answer)\n\nwith_history = RunnableWithMessageHistory(\n    chain,\n    get_history,\n    input_messages_key=\"question\",  # the key containing the new message\n    history_messages_key=\"history\",  # the key where prior messages get injected\n)\n\n\ndef ask(text, session):\n    return with_history.invoke(\n        {\"question\": text},\n        config={\"configurable\": {\"session_id\": session}},\n    )\n\n\nprint(ask(\"Hello\", \"alice\"))\nprint(ask(\"How are you?\", \"alice\"))\nprint(ask(\"Hi there\", \"bob\"))  # separate session, starts fresh\n\n# Gotcha: every call must carry the configuration the history factory needs\ntry:\n    with_history.invoke({\"question\": \"No config\"})\nexcept Exception as exc:\n    print(f\"Missing config -> {type(exc).__name__}\")\n\nprint({k: len(v.messages) for k, v in store.items()})\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "Turn 1: you said 'Hello' (history size: 0)\nTurn 2: you said 'How are you?' (history size: 2)\nTurn 1: you said 'Hi there' (history size: 0)\nMissing config -> ValueError\n{'alice': 4, 'bob': 2}"
+  },
+  "complex": {
+   "title": "Multi-user support chat service with per-user conversations",
+   "summary": "Builds a small service module where history_factory_config selects history by user_id and conversation_id, with input and output keys and a test-style runner.",
+   "files": [
+    {
+     "path": "src/history.py",
+     "lang": "py",
+     "code": "from langchain_core.chat_history import InMemoryChatMessageHistory\nfrom langchain_core.runnables import ConfigurableFieldSpec\n\n# In-memory for the demo; use persistent storage in production\n_store = {}\n\n\ndef get_history(user_id: str, conversation_id: str):\n    # Key by both fields so each user's conversations stay separate\n    return _store.setdefault((user_id, conversation_id), InMemoryChatMessageHistory())\n\n\n# Declares the fields that must be supplied in config[\"configurable\"]\nHISTORY_CONFIG = [\n    ConfigurableFieldSpec(\n        id=\"user_id\",\n        annotation=str,\n        name=\"User ID\",\n        description=\"Unique identifier for the user.\",\n        default=\"\",\n        is_shared=True,\n    ),\n    ConfigurableFieldSpec(\n        id=\"conversation_id\",\n        annotation=str,\n        name=\"Conversation ID\",\n        description=\"Unique identifier for the conversation.\",\n        default=\"\",\n        is_shared=True,\n    ),\n]\n\n\ndef size_of(user_id: str, conversation_id: str) -> int:\n    return len(get_history(user_id, conversation_id).messages)\n"
+    },
+    {
+     "path": "src/service.py",
+     "lang": "py",
+     "code": "from langchain_core.runnables import RunnableLambda\nfrom langchain_core.runnables.history import RunnableWithMessageHistory\n\nfrom src.history import HISTORY_CONFIG, get_history\n\n\ndef _respond(data):\n    # Toy \"assistant\": reports what it remembers so the memory is visible\n    history = data[\"history\"]\n    previous_user_turns = [m.content for m in history if m.type == \"human\"]\n    text = data[\"question\"]\n    if previous_user_turns:\n        reply = f\"Got '{text}'. Earlier you asked: {previous_user_turns[-1]!r}\"\n    else:\n        reply = f\"Got '{text}'. This is the start of our chat.\"\n    # A dict output; output_messages_key tells the wrapper which key to save\n    return {\"answer\": reply}\n\n\n_chain = RunnableLambda(_respond)\n\nsupport_bot = RunnableWithMessageHistory(\n    _chain,\n    get_history,\n    input_messages_key=\"question\",\n    history_messages_key=\"history\",\n    output_messages_key=\"answer\",\n    history_factory_config=HISTORY_CONFIG,\n)\n\n\ndef chat(user_id: str, conversation_id: str, text: str) -> str:\n    result = support_bot.invoke(\n        {\"question\": text},\n        config={\n            \"configurable\": {\n                \"user_id\": user_id,\n                \"conversation_id\": conversation_id,\n            }\n        },\n    )\n    return result[\"answer\"]\n"
+    },
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "from src.history import size_of\nfrom src.service import chat\n\n\ndef check(label, condition):\n    print(f\"[{'ok' if condition else 'FAIL'}] {label}\")\n\n\nfirst = chat(\"ann\", \"c1\", \"Where is my order?\")\nsecond = chat(\"ann\", \"c1\", \"Can I change the address?\")\nother_conv = chat(\"ann\", \"c2\", \"Do you ship abroad?\")\nother_user = chat(\"ben\", \"c1\", \"Reset my password\")\n\nfor reply in (first, second, other_conv, other_user):\n    print(reply)\n\ncheck(\"conversation remembers earlier question\", \"Where is my order?\" in second)\ncheck(\"new conversation starts fresh\", \"start of our chat\" in other_conv)\ncheck(\"other user is isolated\", \"start of our chat\" in other_user)\ncheck(\"ann/c1 saved 4 messages\", size_of(\"ann\", \"c1\") == 4)\ncheck(\"ann/c2 saved 2 messages\", size_of(\"ann\", \"c2\") == 2)\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "Got 'Where is my order?'. This is the start of our chat.\nGot 'Can I change the address?'. Earlier you asked: 'Where is my order?'\nGot 'Do you ship abroad?'. This is the start of our chat.\nGot 'Reset my password'. This is the start of our chat.\n[ok] conversation remembers earlier question\n[ok] new conversation starts fresh\n[ok] other user is isolated\n[ok] ann/c1 saved 4 messages\n[ok] ann/c2 saved 2 messages"
+  },
+  "checkedAt": "2026-12-04T16:41:49.984Z"
+ },
+ "RunState": {
+  "hard": {
+   "title": "Summarize a RunState with missing final output and filtered logs",
+   "summary": "Builds RunState values and reads them defensively, covering an absent final_output and a logs map that may not hold every sub-run.",
+   "files": [
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "from typing import Optional\nfrom langchain_core.tracers.log_stream import RunState\n\n\ndef resolve_text(state: RunState) -> Optional[str]:\n    \"\"\"Prefer final_output; fall back to joining streamed chunks.\"\"\"\n    final = state.get(\"final_output\")\n    if final is not None:\n        return final\n    # Not every runnable updates final_output, so rebuild from chunks.\n    chunks = state.get(\"streamed_output\", [])\n    if not chunks:\n        return None\n    return \"\".join(str(c) for c in chunks)\n\n\ndef describe(state: RunState) -> str:\n    text = resolve_text(state)\n    # logs may be filtered, so only report what is actually present.\n    sub_runs = sorted(state[\"logs\"].keys())\n    return (\n        f\"{state['name']} ({state['type']}) id={state['id']} \"\n        f\"text={text!r} sub_runs={sub_runs}\"\n    )\n\n\ncomplete: RunState = {\n    \"id\": \"run-1\",\n    \"streamed_output\": [\"Hel\", \"lo\"],\n    \"final_output\": \"Hello\",\n    \"name\": \"greeting\",\n    \"type\": \"chain\",\n    \"logs\": {},\n}\n\n# final_output was never set by this runnable; only chunks exist.\npartial: RunState = {\n    \"id\": \"run-2\",\n    \"streamed_output\": [\"Wor\", \"ld\"],\n    \"final_output\": None,\n    \"name\": \"farewell\",\n    \"type\": \"llm\",\n    \"logs\": {},\n}\n\nempty: RunState = {\n    \"id\": \"run-3\",\n    \"streamed_output\": [],\n    \"final_output\": None,\n    \"name\": \"silent\",\n    \"type\": \"prompt\",\n    \"logs\": {},\n}\n\nfor s in (complete, partial, empty):\n    print(describe(s))\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "greeting (chain) id=run-1 text='Hello' sub_runs=[]\nfarewell (llm) id=run-2 text='World' sub_runs=[]\nsilent (prompt) id=run-3 text=None sub_runs=[]"
+  },
+  "complex": {
+   "title": "Run progress tracker built on RunState",
+   "summary": "A small project that folds streamed chunks into a RunState, reports progress, and tests the behavior including a missing final output.",
+   "files": [
+    {
+     "path": "src/tracker.py",
+     "lang": "py",
+     "code": "from typing import Any, Optional\nfrom langchain_core.tracers.log_stream import RunState\n\n\ndef new_state(run_id: str, name: str, kind: str) -> RunState:\n    \"\"\"Create an empty state for a run that has just started.\"\"\"\n    return {\n        \"id\": run_id,\n        \"streamed_output\": [],\n        \"final_output\": None,\n        \"name\": name,\n        \"type\": kind,\n        \"logs\": {},\n    }\n\n\ndef add_chunk(state: RunState, chunk: Any) -> None:\n    \"\"\"Record one streamed chunk.\"\"\"\n    state[\"streamed_output\"].append(chunk)\n\n\ndef finish(state: RunState) -> None:\n    \"\"\"Build final_output from chunks if nothing set it already.\n\n    Not every runnable updates final_output itself, so we only fill\n    it in when it is still missing.\n    \"\"\"\n    if state[\"final_output\"] is None and state[\"streamed_output\"]:\n        state[\"final_output\"] = \"\".join(str(c) for c in state[\"streamed_output\"])\n\n\ndef result(state: RunState) -> Optional[str]:\n    return state[\"final_output\"]\n\n\ndef report(state: RunState) -> str:\n    # logs may be filtered, so this lists only the sub-runs present.\n    subs = \", \".join(sorted(state[\"logs\"])) or \"none\"\n    return (\n        f\"[{state['type']}] {state['name']} id={state['id']} \"\n        f\"chunks={len(state['streamed_output'])} sub_runs={subs}\"\n    )\n"
+    },
+    {
+     "path": "src/config.py",
+     "lang": "py",
+     "code": "# Fake token stream used by the demo, keyed by run name.\nSTREAMS = {\n    \"greeting\": [\"Hel\", \"lo\", \", \", \"world\"],\n    \"empty\": [],\n}\n\nRUN_TYPE = \"chain\"\n"
+    },
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "from src.config import RUN_TYPE, STREAMS\nfrom src.tracker import add_chunk, finish, new_state, report, result\n\nfor index, (name, chunks) in enumerate(STREAMS.items(), start=1):\n    state = new_state(f\"run-{index}\", name, RUN_TYPE)\n    for chunk in chunks:\n        add_chunk(state, chunk)\n        print(f\"  {name}: got {chunk!r}\")\n    finish(state)\n    print(report(state))\n    print(\"  result:\", result(state))\n"
+    },
+    {
+     "path": "test_tracker.py",
+     "lang": "py",
+     "code": "from src.tracker import add_chunk, finish, new_state, result\n\n\ndef test_final_output_built_from_chunks():\n    s = new_state(\"r1\", \"x\", \"chain\")\n    add_chunk(s, \"a\")\n    add_chunk(s, \"b\")\n    finish(s)\n    assert result(s) == \"ab\"\n\n\ndef test_existing_final_output_kept():\n    s = new_state(\"r2\", \"x\", \"chain\")\n    add_chunk(s, \"a\")\n    s[\"final_output\"] = \"custom\"\n    finish(s)\n    assert result(s) == \"custom\"\n\n\ndef test_no_chunks_leaves_none():\n    s = new_state(\"r3\", \"x\", \"chain\")\n    finish(s)\n    assert result(s) is None\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "  greeting: got 'Hel'\n  greeting: got 'lo'\n  greeting: got ', '\n  greeting: got 'world'\n[chain] greeting id=run-1 chunks=4 sub_runs=none\n  result: Hello, world\n[chain] empty id=run-2 chunks=0 sub_runs=none\n  result: None"
+  },
+  "checkedAt": "2026-12-04T16:41:42.113Z"
+ },
+ "sanitize_for_postgres": {
+  "hard": {
+   "title": "Sanitizing a batch of records with per-field replacement",
+   "summary": "Shows choosing the replacement string per field, checking for NUL bytes before and after, and counting how many were replaced, instead of one default call.",
+   "files": [
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "from langchain_core.utils.strings import sanitize_for_postgres\n\nNUL = \"\\x00\"\n\n# Each field gets its own replacement: a space for prose (so words don't\n# join together), an empty string for identifiers (so they stay compact).\nFIELD_REPLACEMENTS = {\n    \"title\": \" \",\n    \"body\": \" \",\n    \"slug\": \"\",\n}\n\n\ndef clean_record(record: dict) -> dict:\n    cleaned = {}\n    for key, value in record.items():\n        if not isinstance(value, str):\n            # sanitize_for_postgres only accepts str; pass other values through\n            cleaned[key] = value\n            continue\n        replacement = FIELD_REPLACEMENTS.get(key, \"\")\n        cleaned[key] = sanitize_for_postgres(value, replacement)\n    return cleaned\n\n\ndef main() -> None:\n    records = [\n        {\"id\": 1, \"title\": \"Hello\\x00world\", \"body\": \"First\\x00line\\x00here\", \"slug\": \"hello\\x00world\"},\n        {\"id\": 2, \"title\": \"Clean title\", \"body\": \"Nothing odd\", \"slug\": \"clean-title\"},\n    ]\n\n    for record in records:\n        cleaned = clean_record(record)\n        # Every NUL byte must be gone before the row goes to PostgreSQL\n        assert all(NUL not in v for v in cleaned.values() if isinstance(v, str))\n        removed = sum(\n            v.count(NUL) for v in record.values() if isinstance(v, str)\n        )\n        print(f\"id={record['id']} nul_bytes={removed}\")\n        print(\"  \", cleaned)\n\n\nif __name__ == \"__main__\":\n    main()\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "id=1 nul_bytes=4\n   {'id': 1, 'title': 'Hello world', 'body': 'First line here', 'slug': 'helloworld'}\nid=2 nul_bytes=0\n   {'id': 2, 'title': 'Clean title', 'body': 'Nothing odd', 'slug': 'clean-title'}"
+  },
+  "complex": {
+   "title": "Document ingestion pipeline with NUL cleaning",
+   "summary": "Builds a small ingestion module that sanitizes document text and metadata with a configurable replacement before storage, with tests and a config file.",
+   "files": [
+    {
+     "path": "src/config.py",
+     "lang": "py",
+     "code": "from dataclasses import dataclass\n\n\n@dataclass(frozen=True)\nclass IngestConfig:\n    # Replacement for NUL bytes in body text. A space avoids joining words.\n    text_replacement: str = \" \"\n    # Replacement for metadata values. Empty string simply deletes the byte.\n    metadata_replacement: str = \"\"\n"
+    },
+    {
+     "path": "src/ingest.py",
+     "lang": "py",
+     "code": "from dataclasses import dataclass, field\n\nfrom langchain_core.utils.strings import sanitize_for_postgres\n\nfrom src.config import IngestConfig\n\n\n@dataclass\nclass Document:\n    text: str\n    metadata: dict = field(default_factory=dict)\n\n\ndef sanitize_document(doc: Document, config: IngestConfig) -> Document:\n    \"\"\"Return a copy of doc that is safe for PostgreSQL text fields.\"\"\"\n    text = sanitize_for_postgres(doc.text, config.text_replacement)\n    metadata = {}\n    for key, value in doc.metadata.items():\n        # Keys and string values can both contain NUL bytes\n        clean_key = sanitize_for_postgres(key, config.metadata_replacement)\n        if isinstance(value, str):\n            value = sanitize_for_postgres(value, config.metadata_replacement)\n        metadata[clean_key] = value\n    return Document(text=text, metadata=metadata)\n\n\nclass FakeStore:\n    \"\"\"Stands in for a PostgreSQL table; rejects NUL like the real database.\"\"\"\n\n    def __init__(self) -> None:\n        self.rows: list[Document] = []\n\n    def insert(self, doc: Document) -> None:\n        strings = [doc.text, *doc.metadata.keys()]\n        strings += [v for v in doc.metadata.values() if isinstance(v, str)]\n        if any(\"\\x00\" in s for s in strings):\n            raise ValueError(\"NUL byte rejected by store\")\n        self.rows.append(doc)\n\n\ndef ingest(docs: list[Document], store: FakeStore, config: IngestConfig) -> int:\n    for doc in docs:\n        store.insert(sanitize_document(doc, config))\n    return len(store.rows)\n"
+    },
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "from src.config import IngestConfig\nfrom src.ingest import Document, FakeStore, ingest\n\ndocs = [\n    Document(\"Report\\x00final\", {\"author\": \"Ann\\x00a\", \"pages\": 3}),\n    Document(\"Plain text\", {\"source\": \"web\"}),\n]\n\nstore = FakeStore()\ncount = ingest(docs, store, IngestConfig())\nprint(f\"stored {count} documents\")\nfor row in store.rows:\n    print(repr(row.text), row.metadata)\n"
+    },
+    {
+     "path": "tests/test_ingest.py",
+     "lang": "py",
+     "code": "import pytest\n\nfrom src.config import IngestConfig\nfrom src.ingest import Document, FakeStore, sanitize_document\n\n\ndef test_text_uses_space_replacement():\n    doc = sanitize_document(Document(\"a\\x00b\"), IngestConfig())\n    assert doc.text == \"a b\"\n\n\ndef test_metadata_nul_removed():\n    doc = sanitize_document(Document(\"x\", {\"k\\x00\": \"v\\x00w\"}), IngestConfig())\n    assert doc.metadata == {\"k\": \"vw\"}\n\n\ndef test_unsanitized_text_is_rejected():\n    with pytest.raises(ValueError):\n        FakeStore().insert(Document(\"bad\\x00text\"))\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "stored 2 documents\n'Report final' {'author': 'Anna', 'pages': 3}\n'Plain text' {'source': 'web'}"
+  },
+  "checkedAt": "2026-12-04T16:41:53.152Z"
+ },
+ "ScoreAnswer": {
+  "hard": {
+   "title": "Build and validate a ScoreAnswer from probabilities",
+   "summary": "Computes the fractional expected score from level probabilities, and handles invalid confidence and mismatched level keys with pydantic validation.",
+   "files": [
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "from langchain_core.decisions.types import ScoreAnswer\n\nlegend = {0: \"low\", 1: \"medium\", 2: \"high\"}\nprobabilities = {0: 0.1, 1: 0.7, 2: 0.2}\n\n\ndef build_answer(probs, legend, confidence):\n    # Levels are zero-based integer keys; every probability key must have a legend entry\n    missing = set(probs) - set(legend)\n    if missing:\n        raise ValueError(f\"levels without legend entry: {sorted(missing)}\")\n    # score is the expected position, so it can be fractional\n    expected = sum(level * p for level, p in probs.items())\n    return ScoreAnswer(\n        type=\"score\",\n        score=expected,\n        legend=legend,\n        probabilities=probs,\n        confidence=confidence,\n    )\n\n\nanswer = build_answer(probabilities, legend, 0.7)\nprint(\"score:\", round(answer.score, 2))\n\n# Fractional score: find the nearest rubric level for display\nnearest = min(answer.legend, key=lambda lvl: abs(lvl - answer.score))\nprint(\"nearest level:\", nearest, answer.legend[nearest])\nprint(\"is exact level:\", float(answer.score).is_integer())\n\n# Edge case: a probability key that has no legend entry\ntry:\n    build_answer({0: 0.5, 3: 0.5}, legend, 0.5)\nexcept ValueError as err:\n    print(\"error:\", err)\n\n# Edge case: an invalid answer type literal is rejected by the model\ntry:\n    ScoreAnswer(\n        type=\"label\",\n        score=1.0,\n        legend=legend,\n        probabilities=probabilities,\n        confidence=0.5,\n    )\nexcept Exception as err:\n    print(\"rejected:\", type(err).__name__)\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "score: 1.1\nnearest level: 1 medium\nis exact level: False\nerror: levels without legend entry: [3]\nrejected: ValidationError"
+  },
+  "complex": {
+   "title": "Review sentiment rubric scorer",
+   "summary": "A small project that turns model-style level probabilities into ScoreAnswer values, routes reviews by score and confidence, and tests the logic.",
+   "files": [
+    {
+     "path": "src/rubric.py",
+     "lang": "py",
+     "code": "from langchain_core.decisions.types import ScoreAnswer\n\n# Ordered rubric, zero-based integer levels\nSENTIMENT_LEGEND = {\n    0: \"very negative\",\n    1: \"negative\",\n    2: \"neutral\",\n    3: \"positive\",\n    4: \"very positive\",\n}\n\n\ndef normalize(raw: dict[int, float]) -> dict[int, float]:\n    total = sum(raw.values())\n    if total <= 0:\n        raise ValueError(\"probabilities must have a positive total\")\n    return {level: p / total for level, p in raw.items()}\n\n\ndef make_answer(raw: dict[int, float]) -> ScoreAnswer:\n    unknown = set(raw) - set(SENTIMENT_LEGEND)\n    if unknown:\n        raise ValueError(f\"unknown levels: {sorted(unknown)}\")\n    probs = normalize(raw)\n    # Expected position on the rubric; may be fractional\n    score = sum(level * p for level, p in probs.items())\n    # Confidence: probability mass of the most likely level\n    confidence = max(probs.values())\n    return ScoreAnswer(\n        type=\"score\",\n        score=score,\n        legend=SENTIMENT_LEGEND,\n        probabilities=probs,\n        confidence=confidence,\n    )\n"
+    },
+    {
+     "path": "src/router.py",
+     "lang": "py",
+     "code": "from langchain_core.decisions.types import ScoreAnswer\n\n\ndef route(answer: ScoreAnswer) -> str:\n    # Low confidence goes to a human, whatever the score says\n    if answer.confidence < 0.5:\n        return \"human-review\"\n    # score is fractional, so compare against thresholds, not exact levels\n    if answer.score < 1.5:\n        return \"escalate\"\n    if answer.score < 2.5:\n        return \"standard-queue\"\n    return \"thank-you\"\n\n\ndef describe(answer: ScoreAnswer) -> str:\n    nearest = min(answer.legend, key=lambda lvl: abs(lvl - answer.score))\n    return f\"{answer.legend[nearest]} (score {answer.score:.2f}, confidence {answer.confidence:.2f})\"\n"
+    },
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "from src.rubric import make_answer\nfrom src.router import route, describe\n\nreviews = {\n    \"Broken on arrival\": {0: 8, 1: 2},\n    \"It works fine\": {1: 1, 2: 6, 3: 2},\n    \"Love it!\": {3: 2, 4: 8},\n    \"Not sure\": {0: 1, 1: 1, 2: 1, 3: 1, 4: 1},\n}\n\nfor text, raw in reviews.items():\n    answer = make_answer(raw)\n    print(f\"{text!r}: {describe(answer)} -> {route(answer)}\")\n\ntry:\n    make_answer({7: 1.0})\nexcept ValueError as err:\n    print(\"error:\", err)\n"
+    },
+    {
+     "path": "tests/test_rubric.py",
+     "lang": "py",
+     "code": "import pytest\n\nfrom src.rubric import make_answer\nfrom src.router import route\n\n\ndef test_fractional_score():\n    answer = make_answer({1: 1, 2: 1})\n    assert answer.score == pytest.approx(1.5)\n    assert set(answer.probabilities) == {1, 2}\n\n\ndef test_low_confidence_goes_to_human():\n    answer = make_answer({0: 1, 1: 1, 2: 1, 3: 1, 4: 1})\n    assert route(answer) == \"human-review\"\n\n\ndef test_unknown_level_rejected():\n    with pytest.raises(ValueError):\n        make_answer({9: 1.0})\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "'Broken on arrival': very negative (score 0.20, confidence 0.80) -> escalate\n'It works fine': neutral (score 2.10, confidence 0.60) -> standard-queue\n'Love it!': very positive (score 3.80, confidence 0.80) -> thank-you\n'Not sure': neutral (score 2.00, confidence 0.20) -> human-review\nerror: unknown levels: [7]"
+  },
+  "checkedAt": "2026-12-04T16:41:59.043Z"
  },
  "StrOutputParser": {
   "hard": {

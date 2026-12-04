@@ -6583,6 +6583,95 @@
   "gotchas": [],
   "checkedAt": "2026-12-04"
  },
+ "get_client": {
+  "sourceUrl": "https://reference.langchain.com/python/langgraph-sdk/_async/client/get_client",
+  "sourceTitle": "get_client | langgraph_sdk | LangChain Reference",
+  "summary": "Creates a LangGraph client for a remote API or an in-process Agent server connection. It also configures authentication, extra headers, and HTTP timeouts.",
+  "explanation": "get_client creates a LangGraph client for remote HTTP access or for an in-process connection inside an Agent server. It can use an explicit API key, load one from environment variables, add headers, and set HTTP timeouts.",
+  "syntax": "get_client(*, url: str | None = None, api_key: str | None = NOT_PROVIDED, headers: Mapping[str, str] | None = None, timeout: TimeoutTypes | None = None) -> LangGraphClient",
+  "parameters": [
+   {
+    "name": "url",
+    "type": "str | None",
+    "description": "Base URL of the LangGraph API. If None, the client attempts an in-process connection when used inside an Agent server."
+   },
+   {
+    "name": "api_key",
+    "type": "str | None",
+    "description": "API key. A string uses that key; None disables environment loading; omission enables environment lookup."
+   },
+   {
+    "name": "headers",
+    "type": "Mapping[str, str] | None",
+    "description": "Extra HTTP headers merged with authentication headers."
+   },
+   {
+    "name": "timeout",
+    "type": "TimeoutTypes | None",
+    "description": "HTTP timeout configuration. Accepts an httpx.Timeout, a float, or a connect/read/write/pool tuple."
+   }
+  ],
+  "returns": "LangGraphClient",
+  "example": {
+   "title": "Connect to a remote server",
+   "code": "from langgraph_sdk import get_client\n\nclient = get_client(url=\"http://localhost:8123\")\nassistants = await client.assistants.get(assistant_id=\"some_uuid\")\nprint(assistants)",
+   "language": "python",
+   "explanation": "This creates a client for a remote LangGraph server and retrieves an assistant."
+  },
+  "useCases": [
+   {
+    "title": "Remote server access",
+    "scenario": "Connect application code to a remote LangGraph API."
+   },
+   {
+    "title": "In-process access",
+    "scenario": "Call LangGraph from code running inside an Agent server."
+   },
+   {
+    "title": "Authentication and timeout setup",
+    "scenario": "Control credentials and request behavior for deployments."
+   }
+  ],
+  "related": [
+   "LangGraphClient",
+   "client.assistants.get",
+   "client.runs.wait",
+   "ASGI transport",
+   "Agent server"
+  ],
+  "since": "v0.3",
+  "interview": [
+   {
+    "question": "What does get_client do?",
+    "answer": "get_client returns a LangGraphClient. With a URL, it connects to a remote LangGraph API; with url=None, it can connect in process when used inside an Agent server.",
+    "followUp": "How can authentication be controlled? Pass a string to use that key, None to disable environment loading, or omit the argument to load the first available supported environment key."
+   },
+   {
+    "question": "How is the API key selected?",
+    "answer": "The default API-key behavior checks LANGGRAPH_API_KEY, then LANGSMITH_API_KEY, then LANGCHAIN_API_KEY. An explicit string overrides this lookup.",
+    "followUp": "How would you prevent accidental credential use? Set api_key=None explicitly."
+   },
+   {
+    "question": "What timeout forms does the client accept?",
+    "answer": "timeout accepts an httpx.Timeout object, one total number of seconds, or a four-value tuple for connect, read, write, and pool timeouts. The documented defaults are 5, 300, 300, and 5 seconds.",
+    "followUp": "Which timeout should be increased for long-running requests? Increase the read timeout while keeping connection and pool limits appropriate for the application."
+   }
+  ],
+  "keyPoints": [
+   "Use url to set the base address of the LangGraph API.",
+   "An API-key string is used exactly as supplied.",
+   "When api_key is omitted, the client checks these environment variables in the documented order.",
+   "Use headers to add request headers; they are merged with authentication headers.",
+   "Use timeout to configure how long HTTP operations may wait.",
+   "The client supports remote servers and local in-process connections."
+  ],
+  "gotchas": [
+   "Using url=None is intended for code running inside the Agent server. The client first tries an in-process connection and may defer registration until app initialization.",
+   "Pass api_key=None when the client must not read an API key from environment variables.",
+   "An in-process connection does not work from ordinary external application code."
+  ],
+  "checkedAt": "2026-12-04"
+ },
  "get_runtime": {
   "sourceUrl": "https://reference.langchain.com/python/langgraph/runtime/get_runtime",
   "sourceTitle": "get_runtime | langgraph | LangChain Reference",
@@ -7676,6 +7765,91 @@
   ],
   "gotchas": [
    "The schema fields may be missing when the SDK cannot generate JSON Schema for the related graph part."
+  ],
+  "checkedAt": "2026-12-04"
+ },
+ "HTTPException": {
+  "sourceUrl": "https://reference.langchain.com/python/langgraph-sdk/auth/exceptions/HTTPException",
+  "sourceTitle": "HTTPException | langgraph_sdk | LangChain Reference",
+  "summary": "HTTPException is an exception for returning a chosen HTTP error response. It defaults to status 401, and it can carry a detail message and response headers.",
+  "explanation": "HTTPException is an exception for returning a specific HTTP error response. It defaults to status 401 because it belongs to the authentication module; you can also provide a detail message and response headers.",
+  "syntax": "HTTPException(self, status_code: int = 401, detail: str | None = None, headers: Mapping[str, str] | None = None)",
+  "parameters": [
+   {
+    "name": "status_code",
+    "type": "int",
+    "description": "HTTP status code for the error. Defaults to 401 Unauthorized."
+   },
+   {
+    "name": "detail",
+    "type": "str | None",
+    "description": "Error message. If omitted, a default message based on the status code is used."
+   },
+   {
+    "name": "headers",
+    "type": "Mapping[str, str] | None",
+    "description": "Optional mapping of response header names to string values."
+   }
+  ],
+  "returns": "An HTTPException instance that can be raised to return a specific HTTP error response.",
+  "example": {
+   "title": "Raise a custom HTTP error",
+   "code": "from langgraph_sdk.auth.exceptions import HTTPException\n\nraise HTTPException(\n    status_code=403,\n    detail=\"Access denied\",\n    headers={\"X-Reason\": \"policy\"},\n)",
+   "language": "python",
+   "explanation": "Raise this exception when an authentication-related handler must return a chosen HTTP status, message, or response header."
+  },
+  "useCases": [
+   {
+    "title": "Return 401 Unauthorized",
+    "scenario": "An auth handler rejects a request without valid credentials."
+   },
+   {
+    "title": "Return another HTTP status",
+    "scenario": "A permission check rejects an authenticated user."
+   },
+   {
+    "title": "Provide error detail",
+    "scenario": "A client needs a specific error message."
+   },
+   {
+    "title": "Add response headers",
+    "scenario": "An error response must include protocol or application metadata."
+   }
+  ],
+  "related": [
+   "status_code",
+   "detail",
+   "headers",
+   "langgraph_sdk.auth.exceptions"
+  ],
+  "since": "v0.1",
+  "interview": [
+   {
+    "question": "What does HTTPException do, and what status does it use by default?",
+    "answer": "HTTPException is raised to return a specific HTTP error response. Its default status is 401 because the class is defined in the auth module.",
+    "followUp": "How can the response include extra metadata? Pass a mapping to headers, such as a custom header or an authentication challenge header."
+   },
+   {
+    "question": "What are the main constructor parameters?",
+    "answer": "status_code selects the HTTP status. detail supplies the error message; when it is omitted, the class uses a default message for that status.",
+    "followUp": "What happens if detail is None? The response uses the default message associated with the selected status code."
+   },
+   {
+    "question": "How do you add headers to the error response?",
+    "answer": "The constructor accepts headers as a string-to-string mapping. These values become response headers, so callers can add protocol or application-specific metadata.",
+    "followUp": "When would a header be useful? An authentication failure can include a WWW-Authenticate header to describe the required scheme."
+   }
+  ],
+  "keyPoints": [
+   "The class constructor takes an optional status code, detail message, and headers mapping.",
+   "status_code controls the HTTP status returned by the exception, and its default is 401 Unauthorized.",
+   "detail lets you choose the error text; leaving it unset selects a status-based default.",
+   "headers accepts optional key-value pairs where both keys and values are strings.",
+   "The documented constructor parameters are status_code, detail, and headers.",
+   "The object exposes status_code, detail, and headers as attributes."
+  ],
+  "gotchas": [
+   "Calling HTTPException() produces a 401 Unauthorized error unless you pass another status code."
   ],
   "checkedAt": "2026-12-04"
  },

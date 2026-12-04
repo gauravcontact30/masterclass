@@ -2758,3 +2758,10 @@
 {"at":"2026-12-04T16:41:02.034Z","file":"langchain","key":"RunnableEachBase","status":"ok","usage":{"input":2136,"output":2017,"cost":0.036663}}
 {"at":"2026-12-04T16:41:02.817Z","file":"langchain","key":"RunnableGenerator","status":"ok","usage":{"input":2341,"output":2328,"cost":0.041943}}
 {"at":"2026-12-04T16:41:09.259Z","file":"langchain","key":"RunnablePick","status":"ok","usage":{"input":2036,"output":2071,"cost":0.037173}}
+{"at":"2026-12-04T16:41:13.597Z","file":"langchain","key":"RunnableRetry","status":"ok","usage":{"input":2501,"output":2622,"cost":0.046833}}
+{"at":"2026-12-04T16:41:14.384Z","file":"langchain","key":"RunnableSerializable","status":"ok","usage":{"input":2002,"output":4200,"cost":0.069006}}
+{"at":"2026-12-04T16:41:28.939Z","file":"langchain","key":"RunState","status":"ok","usage":{"input":2017,"output":2410,"cost":0.042201}}
+{"at":"2026-12-04T16:41:17.374Z","file":"langchain","key":"RunnableWithFallbacks","status":"rejected","reason":"schema: complex.files.3.code Too small: expected string to have >=1 characters","usage":{"input":2035,"output":2221,"cost":0.08049}}
+{"at":"2026-12-04T16:41:21.707Z","file":"langchain","key":"RunnableWithMessageHistory","status":"ok","usage":{"input":2649,"output":2669,"cost":0.090564}}
+{"at":"2026-12-04T16:41:39.467Z","file":"langchain","key":"sanitize_for_postgres","status":"ok","usage":{"input":2163,"output":2399,"cost":0.042474}}
+{"at":"2026-12-04T16:41:44.398Z","file":"langchain","key":"ScoreAnswer","status":"ok","usage":{"input":2299,"output":2470,"cost":0.043947}}
