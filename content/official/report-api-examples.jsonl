@@ -793,3 +793,12 @@
 {"at":"2026-12-04T05:26:19.118Z","file":"zustand","key":"ExtractState","status":"ok","usage":{"input":2033,"output":4803,"cost":0.104192}}
 {"at":"2026-12-04T05:26:14.086Z","file":"zustand","key":"equality function","status":"ok","usage":{"input":2250,"output":6177,"cost":0.13254}}
 {"at":"2026-12-04T05:26:30.141Z","file":"zustand","key":"get","status":"ok","usage":{"input":2255,"output":4953,"cost":0.10808}}
+{"at":"2026-12-04T05:26:03.723Z","file":"zustand","key":"enabled","status":"rejected","reason":"complex: unfinished code","usage":{"input":2223,"output":5874,"cost":0.22842400000000002}}
+{"at":"2026-12-04T05:26:43.804Z","file":"zustand","key":"getInitialState","status":"ok","usage":{"input":1946,"output":6460,"cost":0.136984}}
+{"at":"2026-12-04T05:26:14.571Z","file":"zustand","key":"equalityFn","status":"ok","usage":{"input":2261,"output":9994,"cost":0.208924}}
+{"at":"2026-12-04T05:26:58.631Z","file":"zustand","key":"getState","status":"ok","usage":{"input":2038,"output":5618,"cost":0.120512}}
+{"at":"2026-12-04T05:27:08.848Z","file":"zustand","key":"getStorage","status":"ok","usage":{"input":2276,"output":5360,"cost":0.116304}}
+{"at":"2026-12-04T05:25:23.981Z","file":"zustand","key":"deserialize","status":"rejected","reason":"hard: does not use deserialize","usage":{"input":2324,"output":8920,"cost":0.388112}}
+{"at":"2026-12-04T05:27:46.090Z","file":"zustand","key":"limit (devtools)","status":"ok","usage":{"input":2276,"output":4808,"cost":0.105264}}
+{"at":"2026-12-04T05:26:23.083Z","file":"zustand","key":"Flux pattern","status":"rejected","reason":"hard: does not use Flux pattern","usage":{"input":2097,"output":8216,"cost":0.32929600000000003}}
+{"at":"2026-12-04T05:27:29.945Z","file":"zustand","key":"immer","status":"ok","usage":{"input":2201,"output":8892,"cost":0.186644}}
