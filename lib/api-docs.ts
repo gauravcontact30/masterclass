@@ -1,18 +1,23 @@
 import catalog from "./api-docs-catalog.json";
 import { AWS_CATEGORIES, AWS_PACKAGES } from "./api-docs-aws";
 import { AGENTIC_REFERENCE, LANGSERVE_PACKAGE } from "./api-docs-agentic";
+import PYTHON_REFERENCE from "./api-docs-python-reference.json";
 
 export type ApiEntry = { name: string; kind: string; status: string };
 export type ApiPackage = { id: string; name: string; icon: string; description: string; docs: string; accent: string; topics: string[]; entries: ApiEntry[] };
 /** The imported catalog, then the AWS technologies (lib/api-docs-aws.ts), which the import script does not own. */
 /** An agentic framework's authored rows, then the rest of its official reference (lib/api-docs-agentic.ts). */
+/** Likewise NumPy and Pydantic, from their official inventories (scripts/import-python-reference.mjs). */
+const REFERENCE_ROWS: Partial<Record<string, ApiEntry[]>> = { ...PYTHON_REFERENCE, ...AGENTIC_REFERENCE };
+/** Catalog code P is a property everywhere but Angular, whose one "pipe" (AsyncPipe) is a class. */
+const withKinds = (pkg: ApiPackage): ApiPackage => pkg.id === "angular" ? { ...pkg, entries: pkg.entries.map(entry => entry.kind === "P" ? { ...entry, kind: "C" } : entry) } : pkg;
 const withReference = (pkg: ApiPackage): ApiPackage => {
-  const rows = AGENTIC_REFERENCE[pkg.id]; if (!rows?.length) return pkg;
+  const rows = REFERENCE_ROWS[pkg.id]; if (!rows?.length) return pkg;
   const known = new Set(pkg.entries.map(entry => entry.name));
   return { ...pkg, entries: [...pkg.entries, ...rows.filter(row => !known.has(row.name)).map(({ name, kind, status }) => ({ name, kind, status }))] };
 };
-export const API_PACKAGES: ApiPackage[] = [...catalog.packages.map(withReference), withReference(LANGSERVE_PACKAGE), ...AWS_PACKAGES.map(({ category: _category, ...pkg }) => pkg)];
-export const API_TYPES = catalog.types;
+export const API_PACKAGES: ApiPackage[] = [...catalog.packages.map(withKinds).map(withReference), withReference(LANGSERVE_PACKAGE), ...AWS_PACKAGES.map(({ category: _category, ...pkg }) => pkg)];
+export const API_TYPES = catalog.types.map(type => type.k === "P" ? { ...type, label: "Property" } : type);
 export const API_STATUSES = [{ id: "s", label: "Stable" }, { id: "p", label: "Developer Preview" }, { id: "x", label: "Experimental" }, { id: "d", label: "Deprecated" }];
 
 // Entry objects are stable catalog data; reuse normalized text across the three filter passes.

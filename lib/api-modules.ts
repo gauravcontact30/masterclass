@@ -14,7 +14,7 @@
 
 const KIND_PLURAL: Record<string, string> = {
   C: "Classes", Co: "Components", F: "Functions", H: "Hooks", I: "Interfaces", T: "Types", K: "Constants", E: "Enums", "@": "Decorators",
-  M: "Modules", D: "Directives", P: "Pipes", CLI: "Commands", SVC: "Services", MTH: "Methods", CON: "Concepts", OPT: "Options",
+  M: "Modules", D: "Directives", P: "Properties", CLI: "Commands", SVC: "Services", MTH: "Methods", CON: "Concepts", OPT: "Options",
   ENV: "Environment variables", MAT: "Matchers", ERR: "Errors", PRV: "Providers", TL: "Tools", RES: "Resources", MAC: "Macros", TRT: "Traits",
   ND: "Nodes", EXP: "Expressions",
 };
@@ -62,7 +62,7 @@ const first = (name: string) => name.split(/[\s.(]/)[0];
 type Rule = (name: string, kind: string, url: string) => string | undefined;
 
 const PY_ALIAS: Record<string, Record<string, string>> = {
-  numpy: { np: "numpy", "np.random": "numpy.random", "np.linalg": "numpy.linalg", "np.fft": "numpy.fft", "np.ma": "numpy.ma", "np.char": "numpy.char", "np.polynomial": "numpy.polynomial", "np.testing": "numpy.testing", ndarray: "numpy.ndarray", arr: "numpy.ndarray", a: "numpy.ndarray", rng: "numpy.random.Generator" },
+  numpy: { np: "numpy", "np.random": "numpy.random", "np.linalg": "numpy.linalg", "np.fft": "numpy.fft", "np.ma": "numpy.ma", "np.char": "numpy.char", "np.polynomial": "numpy.polynomial", "np.testing": "numpy.testing", "np.strings": "numpy.strings", "np.emath": "numpy.emath", "np.lib": "numpy.lib", "np.exceptions": "numpy.exceptions", "np.rec": "numpy.rec", "np.ctypeslib": "numpy.ctypeslib", "np.random.Generator": "numpy.random.Generator", dtype: "numpy.dtype", ufunc: "numpy.ufunc", ndarray: "numpy.ndarray", arr: "numpy.ndarray", a: "numpy.ndarray", rng: "numpy.random.Generator" },
   pandas: { pd: "pandas", df: "pandas.DataFrame", DataFrame: "pandas.DataFrame", s: "pandas.Series", ser: "pandas.Series", series: "pandas.Series", Series: "pandas.Series", "df.groupby": "DataFrameGroupBy", gb: "DataFrameGroupBy", grouped: "DataFrameGroupBy", "s.str": "Series.str", "s.dt": "Series.dt", "df.plot": "DataFrame.plot", Index: "pandas.Index", idx: "pandas.Index" },
   polars: { pl: "polars", df: "polars.DataFrame", lf: "polars.LazyFrame", s: "polars.Series", "pl.col": "polars.Expr", expr: "polars.Expr" },
   scipy: { stats: "scipy.stats", integrate: "scipy.integrate", linalg: "scipy.linalg", optimize: "scipy.optimize", sparse: "scipy.sparse", signal: "scipy.signal", interpolate: "scipy.interpolate", fft: "scipy.fft", spatial: "scipy.spatial", ndimage: "scipy.ndimage", special: "scipy.special", cluster: "scipy.cluster", io: "scipy.io", constants: "scipy.constants" },
@@ -390,6 +390,10 @@ const RULES: Record<string, Rule> = {
   },
   pydantic(name, _kind, url) {
     const { parts } = segments(url);
+    // The companion packages' pages: /api/pydantic-core/pydantic_core_schema/, /api/pydantic_settings/, /api/pydantic-extra-types/...
+    if (parts.includes("pydantic-core")) return parts.includes("pydantic_core_schema") ? "pydantic_core.core_schema" : "pydantic_core";
+    if (parts.includes("pydantic-extra-types")) return "pydantic_extra_types";
+    if (parts.includes("pydantic_settings")) return "pydantic_settings";
     const at = parts.lastIndexOf("pydantic");
     if (at >= 0 && parts[at + 1]) return `pydantic.${parts[at + 1]}`;
     if (parts.includes("config")) return "pydantic.config";

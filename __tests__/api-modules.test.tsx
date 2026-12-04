@@ -120,3 +120,24 @@ test("each technology gets its own info colour", () => {
   expect(tint["--info-ink"]).toBe(tint["--mod-ink"]);
   expect(tint["--info-chip"]).toBe(tint["--mod-chip"]);
 });
+
+test("NumPy and Pydantic list their whole official reference, and P reads as Property", async () => {
+  const { API_PACKAGES, API_TYPES } = await import("@/lib/api-docs");
+  const numpy = API_PACKAGES.find(pkg => pkg.id === "numpy")!;
+  const pydantic = API_PACKAGES.find(pkg => pkg.id === "pydantic")!;
+  expect(numpy.entries.length).toBeGreaterThan(1000);
+  expect(pydantic.entries.length).toBeGreaterThan(550);
+  for (const name of ["np.ma.masked_where", "rng.normal", "ndarray.choose", "np.strings.upper"]) expect(numpy.entries.some(entry => entry.name === name)).toBe(true);
+  for (const name of ["TypeAdapter.dump_json", "core_schema.int_schema", "ConfigDict.validate_default", "SecretsSettingsSource"]) expect(pydantic.entries.some(entry => entry.name === name)).toBe(true);
+  // No name twice, and the hand-written rows keep their place at the top.
+  expect(new Set(numpy.entries.map(entry => entry.name)).size).toBe(numpy.entries.length);
+  expect(pydantic.entries[0].name).toBe("BaseModel");
+  expect(API_TYPES.find(type => type.k === "P")?.label).toBe("Property");
+  expect(API_PACKAGES.find(pkg => pkg.id === "angular")!.entries.find(entry => entry.name === "AsyncPipe")?.kind).toBe("C");
+});
+
+test("a name that starts from its module imports that module", () => {
+  expect(importStatement("ndarray.choose", "MTH", { from: "numpy.ndarray", full: "numpy.ndarray.choose" }, "py")).toBe("from numpy import ndarray");
+  expect(importStatement("core_schema.int_schema", "F", { from: "pydantic_core.core_schema", full: "pydantic_core.core_schema.int_schema" }, "py")).toBe("from pydantic_core import core_schema");
+  expect(importStatement("np.ma.masked_where", "F", { from: "numpy", full: "numpy.ma.masked_where" }, "py")).toBe("import numpy as np");
+});

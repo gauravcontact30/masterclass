@@ -13,13 +13,18 @@ import { API_DETAILS } from "@/lib/api-docs-details";
 import { apiModule, groupModules, isKindHeading, type CompactModules, type ModuleIndex } from "@/lib/api-modules";
 import { apiPath, headingPath, importLang, isModulePath, type ApiPath, type ImportLang } from "@/lib/api-paths";
 import AGENTIC_SOURCES from "@/content/official/agentic-reference.json";
+import PYTHON_SOURCES from "@/content/official/python-reference.json";
 import { apiExamples } from "./api-examples";
 import { officialApiCard } from "./official-content";
 
 /** A ModuleIndex with paths: `paths[name]` for an API, `headingPaths[heading]` for a heading's own module. */
 export type ModuleIndexWithPaths = ModuleIndex & { paths: Record<string, ApiPath>; headingPaths: Record<string, string>; lang: ImportLang };
-/** Where each reference-listed agentic API is defined (scripts/import-agentic-reference.mjs). */
-const SOURCES: Record<string, Record<string, { module: string; url: string }>> = AGENTIC_SOURCES;
+/** Where each reference-listed API is defined (scripts/import-agentic-reference.mjs, scripts/import-python-reference.mjs). */
+const SOURCES: Record<string, Record<string, { module: string; url: string }>> = { ...PYTHON_SOURCES, ...AGENTIC_SOURCES };
+/** Technologies listed whole from their official reference: room for every submodule's heading. */
+const WIDE = new Set(["numpy", "pydantic"]);
+/** The import line a technology's own docs open with, for names written through its alias (np.ma.masked_where). */
+const HOUSE_IMPORT: Record<string, string> = { numpy: "import numpy as np\n" };
 
 const cache = new Map<string, ModuleIndexWithPaths>();
 /** Technologies whose example labels do not say their language plainly. */
@@ -35,7 +40,7 @@ function headings(pkg: ApiPackage): ModuleIndex {
     const of = Object.fromEntries(pkg.entries.map(entry => [entry.name, javascriptGroup(entry.name)]));
     return { sections: [...new Set(Object.values(of))], of };
   }
-  return groupModules(pkg.entries.map(entry => ({ ...entry, module: apiModule(pkg.id, entry.name, entry.kind, officialApiCard(pkg.id, entry.name)?.sourceUrl ?? "") })));
+  return groupModules(pkg.entries.map(entry => ({ ...entry, module: apiModule(pkg.id, entry.name, entry.kind, officialApiCard(pkg.id, entry.name)?.sourceUrl ?? SOURCES[pkg.id]?.[entry.name]?.url ?? "") })), WIDE.has(pkg.id) ? 24 : 14);
 }
 
 export function moduleIndex(pkg: ApiPackage): ModuleIndexWithPaths {
@@ -59,6 +64,7 @@ export function moduleIndex(pkg: ApiPackage): ModuleIndexWithPaths {
       ...(card?.example.code && same(importLang(card.example.language)) ? [card.example.code] : []),
       ...(detail?.code && same(importLang(detail.language)) ? [detail.code] : []),
       ...(levels ? [...levels.hard.files, ...levels.complex.files].filter(file => same(FILE_LANG[file.path.split(".").pop() ?? ""] ?? "other")).map(file => file.code) : []),
+      ...(HOUSE_IMPORT[pkg.id] ? [HOUSE_IMPORT[pkg.id]] : []),
     ];
     const path = apiPath(name, { reference: detail?.packageName && isModulePath(detail.packageName) ? detail.packageName : SOURCES[pkg.id]?.[name]?.module ?? detail?.packageName, code, module: index.of[name] });
     if (path) paths[name] = path;

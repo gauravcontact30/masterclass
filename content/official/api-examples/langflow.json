@@ -1,0 +1,100 @@
+{
+ "LANGFLOW_SUPERUSER_PASSWORD": {
+  "hard": {
+   "title": "Preflight-checked Langflow launcher",
+   "summary": "Validates the auth environment variables, rejects the old default password and a missing secret key, then starts Langflow with automatic login off.",
+   "files": [
+    {
+     "path": "start_langflow.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\n# Launch Langflow only when the authentication settings are safe.\nset -euo pipefail\n\n# Fail early if a required variable is missing (the :? form aborts with a message).\n: \"${LANGFLOW_SUPERUSER_PASSWORD:?LANGFLOW_SUPERUSER_PASSWORD must be set}\"\n: \"${LANGFLOW_SECRET_KEY:?LANGFLOW_SECRET_KEY must be set to a non-default value}\"\n\n# The old password value \"langflow\" makes startup fail, so catch it here.\nif [ \"$LANGFLOW_SUPERUSER_PASSWORD\" = \"langflow\" ]; then\n  echo \"error: do not use the old password value 'langflow'\" >&2\n  exit 1\nfi\n\n# Automatic login must be off for the superuser password to be used.\nexport LANGFLOW_AUTO_LOGIN=false\n\necho \"Auth settings OK: auto login disabled, superuser password and secret key set.\"\necho \"Reminder: put a reverse proxy with authentication in front of the Langflow port.\"\necho \"Reminder: existing sessions and API keys stay valid after turning off auto login.\"\n\nexec uv run langflow run\n"
+    }
+   ],
+   "run": "LANGFLOW_SUPERUSER_PASSWORD='use-a-strong-password' LANGFLOW_SECRET_KEY='generate-and-store-a-secret-key' bash start_langflow.sh",
+   "output": "Auth settings OK: auto login disabled, superuser password and secret key set.\nReminder: put a reverse proxy with authentication in front of the Langflow port.\nReminder: existing sessions and API keys stay valid after turning off auto login.\n"
+  },
+  "complex": {
+   "title": "Secured Langflow deployment with a config check and API client",
+   "summary": "Splits the setup into an env file, a launcher that validates it, and a Python client that sends the Langflow API key in the x-api-key header.",
+   "files": [
+    {
+     "path": "deploy/langflow.env.example",
+     "lang": "bash",
+     "code": "# Copy to deploy/langflow.env and fill in real values. Never commit the real file.\nLANGFLOW_AUTO_LOGIN=false\nLANGFLOW_SUPERUSER_PASSWORD=change-me-to-a-strong-password\nLANGFLOW_SECRET_KEY=change-me-to-a-generated-secret\n# Optional: avoid usage-tracking writes under high concurrency.\nLANGFLOW_DISABLE_TRACK_APIKEY_USAGE=True\n"
+    },
+    {
+     "path": "deploy/check_env.py",
+     "lang": "py",
+     "code": "import os\nimport sys\n\n\ndef check(env):\n    \"\"\"Return a list of problems with the Langflow auth settings.\"\"\"\n    problems = []\n    if env.get(\"LANGFLOW_AUTO_LOGIN\", \"\").lower() != \"false\":\n        problems.append(\"LANGFLOW_AUTO_LOGIN must be false\")\n    password = env.get(\"LANGFLOW_SUPERUSER_PASSWORD\", \"\")\n    if not password:\n        problems.append(\"LANGFLOW_SUPERUSER_PASSWORD is not set\")\n    elif password == \"langflow\":\n        # The old value makes Langflow fail at startup.\n        problems.append(\"LANGFLOW_SUPERUSER_PASSWORD uses the old value 'langflow'\")\n    if not env.get(\"LANGFLOW_SECRET_KEY\"):\n        problems.append(\"LANGFLOW_SECRET_KEY is not set\")\n    return problems\n\n\nif __name__ == \"__main__\":\n    issues = check(os.environ)\n    for issue in issues:\n        print(\"problem:\", issue)\n    if issues:\n        sys.exit(1)\n    print(\"Langflow auth configuration looks good\")\n"
+    },
+    {
+     "path": "deploy/start.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\nset -euo pipefail\n\n# Load variables from the env file into this shell.\nset -a\nsource deploy/langflow.env\nset +a\n\n# Refuse to start if the configuration is unsafe.\npython deploy/check_env.py\n\n# Bind behind a reverse proxy; do not expose this port to the internet directly.\nexec uv run langflow run\n"
+    },
+    {
+     "path": "client/run_flow.py",
+     "lang": "py",
+     "code": "import json\nimport os\nimport sys\nimport urllib.error\nimport urllib.request\n\n# Base URL of the reverse proxy in front of Langflow.\nBASE_URL = os.environ.get(\"LANGFLOW_URL\", \"https://langflow.example.com\")\n\n\ndef run_flow(flow_id, api_key, text):\n    body = json.dumps({\"input_value\": text}).encode()\n    request = urllib.request.Request(\n        f\"{BASE_URL}/api/v1/run/{flow_id}\",\n        data=body,\n        method=\"POST\",\n        headers={\n            \"Content-Type\": \"application/json\",\n            # Running flows needs a Langflow API key in x-api-key.\n            \"x-api-key\": api_key,\n        },\n    )\n    try:\n        with urllib.request.urlopen(request, timeout=30) as response:\n            return json.load(response)\n    except urllib.error.HTTPError as err:\n        print(f\"request rejected: HTTP {err.code}\", file=sys.stderr)\n        sys.exit(1)\n\n\nif __name__ == \"__main__\":\n    key = os.environ.get(\"LANGFLOW_API_KEY\")\n    if not key:\n        sys.exit(\"set LANGFLOW_API_KEY first\")\n    print(run_flow(sys.argv[1], key, \"Hello\"))\n"
+    }
+   ],
+   "run": "cp deploy/langflow.env.example deploy/langflow.env && bash deploy/start.sh",
+   "output": "Langflow auth configuration looks good\n"
+  },
+  "checkedAt": "2026-12-04T16:47:49.609Z"
+ },
+ "POST /api/v1/custom_component": {
+  "hard": {
+   "title": "Send a component file with pre-flight checks",
+   "summary": "Builds the JSON body from a real Python file with jq, checks the file and the deployment's /docs first, and reports HTTP failures instead of ignoring them.",
+   "files": [
+    {
+     "path": "my_component.py",
+     "lang": "py",
+     "code": "from langflow.custom import Component\n\n\nclass MyComponent(Component):\n    display_name = \"My component\"\n    description = \"Example component\"\n\n    def build(self):\n        return \"Hello\"\n"
+    },
+    {
+     "path": "send.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\nset -euo pipefail\n\nBASE_URL=\"${LANGFLOW_URL:-http://localhost:7860}\"\nFILE=\"${1:-my_component.py}\"\n\n# Gotcha: a custom component must live in a Python file\nif [[ \"$FILE\" != *.py || ! -f \"$FILE\" ]]; then\n  echo \"error: $FILE is not an existing .py file\" >&2\n  exit 1\nfi\n\n# Gotcha: request fields can vary, so make sure /docs (OpenAPI) is reachable to check them\ndocs_status=$(curl -s -o /dev/null -w '%{http_code}' \"$BASE_URL/docs\" || true)\nif [[ \"$docs_status\" != \"200\" ]]; then\n  echo \"error: $BASE_URL/docs returned '$docs_status'; is Langflow running?\" >&2\n  exit 1\nfi\n\n# jq -Rs reads the whole file as one string and escapes newlines/quotes safely\npayload=$(jq -Rs '{code: .}' \"$FILE\")\n\n# -w appends the status code on its own last line so we can split body and status\nresponse=$(curl -s -w '\\n%{http_code}' -X POST \"$BASE_URL/api/v1/custom_component\" \\\n  -H \"Content-Type: application/json\" \\\n  -d \"$payload\")\nstatus=$(tail -n1 <<< \"$response\")\nbody=$(sed '$d' <<< \"$response\")\n\nif [[ \"$status\" =~ ^2 ]]; then\n  echo \"accepted (HTTP $status)\"\n  echo \"$body\" | jq . 2>/dev/null || echo \"$body\"\nelse\n  echo \"rejected (HTTP $status)\" >&2\n  echo \"$body\" >&2\n  echo \"hint: compare your request with the OpenAPI spec at $BASE_URL/docs\" >&2\n  exit 2\nfi\n"
+    }
+   ],
+   "run": "bash send.sh my_component.py",
+   "output": "accepted (HTTP 200)\n(the response body returned by your Langflow deployment, pretty-printed by jq)"
+  },
+  "complex": {
+   "title": "Component folder registration script",
+   "summary": "A small project that validates a component folder (Python file plus __init__.py), reads settings from a config file, and posts every component file to the endpoint with a pass/fail summary.",
+   "files": [
+    {
+     "path": "config.json",
+     "lang": "json",
+     "code": "{\n  \"url\": \"http://localhost:7860\",\n  \"components_dir\": \"custom_components\"\n}\n"
+    },
+    {
+     "path": "custom_components/greeter/__init__.py",
+     "lang": "py",
+     "code": "# Required: the component folder needs an __init__.py file\n"
+    },
+    {
+     "path": "custom_components/greeter/greeter.py",
+     "lang": "py",
+     "code": "from langflow.custom import Component\n\n\nclass GreeterComponent(Component):\n    display_name = \"Greeter\"\n    description = \"Returns a greeting\"\n\n    def build(self):\n        return \"Hello\"\n"
+    },
+    {
+     "path": "lib/http.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\n# Helper functions for talking to the Langflow API.\n\n# Prints the HTTP status of the deployment's /docs page (OpenAPI documentation).\ndocs_status() {\n  local url=$1\n  curl -s -o /dev/null -w '%{http_code}' \"$url/docs\" || echo \"000\"\n}\n\n# POSTs one Python file to /api/v1/custom_component.\n# Output: response body, then the HTTP status on the final line.\npost_component() {\n  local url=$1 file=$2 payload\n  # jq escapes the file content into a JSON string for the \"code\" field\n  payload=$(jq -Rs '{code: .}' \"$file\")\n  curl -s -w '\\n%{http_code}' -X POST \"$url/api/v1/custom_component\" \\\n    -H \"Content-Type: application/json\" \\\n    -d \"$payload\"\n}\n"
+    },
+    {
+     "path": "register.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\nset -uo pipefail\n\ncd \"$(dirname \"$0\")\"\nsource lib/http.sh\n\nURL=$(jq -r '.url' config.json)\nDIR=$(jq -r '.components_dir' config.json)\n\n# The request fields can vary between deployments, so we only proceed if /docs is up\nif [[ \"$(docs_status \"$URL\")\" != \"200\" ]]; then\n  echo \"Langflow not reachable at $URL (no /docs)\" >&2\n  exit 1\nfi\n\nok=0\nfailed=0\n\nfor folder in \"$DIR\"/*/; do\n  name=$(basename \"$folder\")\n\n  # Gotcha: the component folder needs an __init__.py to be loaded\n  if [[ ! -f \"$folder/__init__.py\" ]]; then\n    echo \"skip  $name: missing __init__.py\"\n    failed=$((failed + 1))\n    continue\n  fi\n\n  # Gotcha: components must be in Python files\n  shopt -s nullglob\n  files=(\"$folder\"*.py)\n  shopt -u nullglob\n\n  for file in \"${files[@]}\"; do\n    [[ \"$(basename \"$file\")\" == \"__init__.py\" ]] && continue\n\n    response=$(post_component \"$URL\" \"$file\")\n    status=$(tail -n1 <<< \"$response\")\n\n    if [[ \"$status\" =~ ^2 ]]; then\n      echo \"ok    $name/$(basename \"$file\") (HTTP $status)\"\n      ok=$((ok + 1))\n    else\n      echo \"FAIL  $name/$(basename \"$file\") (HTTP $status)\"\n      sed '$d' <<< \"$response\" | head -c 300\n      echo\n      failed=$((failed + 1))\n    fi\n  done\ndone\n\necho \"done: $ok sent, $failed failed\"\n# Non-zero exit lets CI notice failures\n[[ $failed -eq 0 ]]\n"
+    }
+   ],
+   "run": "bash register.sh",
+   "output": "ok    greeter/greeter.py (HTTP 200)\ndone: 1 sent, 0 failed"
+  },
+  "checkedAt": "2026-12-04T16:48:01.962Z"
+ }
+}

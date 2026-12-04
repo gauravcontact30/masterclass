@@ -1,0 +1,7106 @@
+{
+ "numpy": [
+  {
+   "name": "np.absolute",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.acos",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.acosh",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.all",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.amax",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.amin",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.angle",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.any",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.apply_over_axes",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.arccos",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.arccosh",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.arcsin",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.arcsinh",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.arctan",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.arctan2",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.arctanh",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.argpartition",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.argwhere",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.around",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.array2string",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.array_equal",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.array_equiv",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.array_repr",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.array_split",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.array_str",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.asanyarray",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.asarray",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.asarray_chkfinite",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.ascontiguousarray",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.asfortranarray",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.asin",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.asinh",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.asmatrix",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.astype",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.atan",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.atan2",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.atanh",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.atleast_1d",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.atleast_3d",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.average",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.bartlett",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.base_repr",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.binary_repr",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.bitwise_and",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.bitwise_count",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.bitwise_invert",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.bitwise_left_shift",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.bitwise_or",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.bitwise_right_shift",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.bitwise_xor",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.blackman",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.bmat",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.bool",
+   "kind": "C",
+   "status": "s"
+  },
+  {
+   "name": "np.broadcast",
+   "kind": "C",
+   "status": "s"
+  },
+  {
+   "name": "np.broadcast_arrays",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.broadcast_shapes",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.busday_count",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.busday_offset",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.busdaycalendar",
+   "kind": "C",
+   "status": "s"
+  },
+  {
+   "name": "np.byte",
+   "kind": "C",
+   "status": "s"
+  },
+  {
+   "name": "np.bytes_",
+   "kind": "C",
+   "status": "s"
+  },
+  {
+   "name": "np.c_",
+   "kind": "K",
+   "status": "s"
+  },
+  {
+   "name": "np.can_cast",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.cbrt",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.cdouble",
+   "kind": "C",
+   "status": "s"
+  },
+  {
+   "name": "np.choose",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.clongdouble",
+   "kind": "C",
+   "status": "s"
+  },
+  {
+   "name": "np.column_stack",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.common_type",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.complexfloating",
+   "kind": "C",
+   "status": "s"
+  },
+  {
+   "name": "np.compress",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.conj",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.conjugate",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.convolve",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.copy",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.copysign",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.copyto",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.correlate",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.cosh",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.count_nonzero",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.csingle",
+   "kind": "C",
+   "status": "s"
+  },
+  {
+   "name": "np.ctypeslib.as_array",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.ctypeslib.as_ctypes",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.ctypeslib.as_ctypes_type",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.ctypeslib.c_intp",
+   "kind": "C",
+   "status": "s"
+  },
+  {
+   "name": "np.ctypeslib.load_library",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.ctypeslib.ndpointer",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.cumulative_prod",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.cumulative_sum",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.datetime_as_string",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.datetime_data",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.deg2rad",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.degrees",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.diag_indices",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.diag_indices_from",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.diagflat",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.diagonal",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.diff",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.divmod",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.double",
+   "kind": "C",
+   "status": "s"
+  },
+  {
+   "name": "np.dsplit",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "dtype.alignment",
+   "kind": "P",
+   "status": "s"
+  },
+  {
+   "name": "dtype.base",
+   "kind": "P",
+   "status": "s"
+  },
+  {
+   "name": "dtype.byteorder",
+   "kind": "P",
+   "status": "s"
+  },
+  {
+   "name": "dtype.char",
+   "kind": "P",
+   "status": "s"
+  },
+  {
+   "name": "dtype.descr",
+   "kind": "P",
+   "status": "s"
+  },
+  {
+   "name": "dtype.fields",
+   "kind": "P",
+   "status": "s"
+  },
+  {
+   "name": "dtype.flags",
+   "kind": "P",
+   "status": "s"
+  },
+  {
+   "name": "dtype.hasobject",
+   "kind": "P",
+   "status": "s"
+  },
+  {
+   "name": "dtype.isalignedstruct",
+   "kind": "P",
+   "status": "s"
+  },
+  {
+   "name": "dtype.isbuiltin",
+   "kind": "P",
+   "status": "s"
+  },
+  {
+   "name": "dtype.isnative",
+   "kind": "P",
+   "status": "s"
+  },
+  {
+   "name": "dtype.itemsize",
+   "kind": "P",
+   "status": "s"
+  },
+  {
+   "name": "dtype.kind",
+   "kind": "P",
+   "status": "s"
+  },
+  {
+   "name": "dtype.metadata",
+   "kind": "P",
+   "status": "s"
+  },
+  {
+   "name": "dtype.name",
+   "kind": "P",
+   "status": "s"
+  },
+  {
+   "name": "dtype.names",
+   "kind": "P",
+   "status": "s"
+  },
+  {
+   "name": "dtype.ndim",
+   "kind": "P",
+   "status": "s"
+  },
+  {
+   "name": "dtype.newbyteorder",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "dtype.num",
+   "kind": "P",
+   "status": "s"
+  },
+  {
+   "name": "dtype.shape",
+   "kind": "P",
+   "status": "s"
+  },
+  {
+   "name": "dtype.str",
+   "kind": "P",
+   "status": "s"
+  },
+  {
+   "name": "dtype.subdtype",
+   "kind": "P",
+   "status": "s"
+  },
+  {
+   "name": "dtype.type",
+   "kind": "P",
+   "status": "s"
+  },
+  {
+   "name": "np.e",
+   "kind": "K",
+   "status": "s"
+  },
+  {
+   "name": "np.ediff1d",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.einsum_path",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.emath.arccos",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.emath.arcsin",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.emath.arctanh",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.emath.log",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.emath.log10",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.emath.log2",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.emath.logn",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.emath.power",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.emath.sqrt",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.empty_like",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.equal",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.errstate",
+   "kind": "C",
+   "status": "s"
+  },
+  {
+   "name": "np.euler_gamma",
+   "kind": "K",
+   "status": "s"
+  },
+  {
+   "name": "np.exceptions.AxisError",
+   "kind": "ERR",
+   "status": "s"
+  },
+  {
+   "name": "np.exceptions.ComplexWarning",
+   "kind": "ERR",
+   "status": "s"
+  },
+  {
+   "name": "np.exceptions.DTypePromotionError",
+   "kind": "ERR",
+   "status": "s"
+  },
+  {
+   "name": "np.exceptions.RankWarning",
+   "kind": "ERR",
+   "status": "s"
+  },
+  {
+   "name": "np.exceptions.TooHardError",
+   "kind": "ERR",
+   "status": "s"
+  },
+  {
+   "name": "np.exceptions.VisibleDeprecationWarning",
+   "kind": "ERR",
+   "status": "s"
+  },
+  {
+   "name": "np.exp2",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.expm1",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.extract",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.fabs",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.fft.fft2",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.fft.fftfreq",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.fft.fftn",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.fft.fftshift",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.fft.hfft",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.fft.ifft",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.fft.ifft2",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.fft.ifftn",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.fft.ifftshift",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.fft.ihfft",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.fft.irfft",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.fft.irfft2",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.fft.irfftn",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.fft.rfft",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.fft.rfft2",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.fft.rfftfreq",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.fft.rfftn",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.fill_diagonal",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.finfo",
+   "kind": "C",
+   "status": "s"
+  },
+  {
+   "name": "np.fix",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.flatiter",
+   "kind": "C",
+   "status": "s"
+  },
+  {
+   "name": "np.flatnonzero",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.flexible",
+   "kind": "C",
+   "status": "s"
+  },
+  {
+   "name": "np.fliplr",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.flipud",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.float_power",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.floating",
+   "kind": "C",
+   "status": "s"
+  },
+  {
+   "name": "np.floor_divide",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.fmax",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.fmin",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.fmod",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.format_float_positional",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.format_float_scientific",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.frexp",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.from_dlpack",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.frombuffer",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.fromfile",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.fromfunction",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.fromiter",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.frompyfunc",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.fromregex",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.fromstring",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.gcd",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.generic",
+   "kind": "C",
+   "status": "s"
+  },
+  {
+   "name": "np.geomspace",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.get_include",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.get_printoptions",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.getbufsize",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.geterr",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.geterrcall",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.gradient",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.greater",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.greater_equal",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.half",
+   "kind": "C",
+   "status": "s"
+  },
+  {
+   "name": "np.hamming",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.hanning",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.heaviside",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.histogram2d",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.histogram_bin_edges",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.histogramdd",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.hypot",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.i0",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.iinfo",
+   "kind": "C",
+   "status": "s"
+  },
+  {
+   "name": "np.imag",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.indices",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.inexact",
+   "kind": "C",
+   "status": "s"
+  },
+  {
+   "name": "np.inf",
+   "kind": "K",
+   "status": "s"
+  },
+  {
+   "name": "np.info",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.inner",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.int_",
+   "kind": "C",
+   "status": "s"
+  },
+  {
+   "name": "np.intc",
+   "kind": "C",
+   "status": "s"
+  },
+  {
+   "name": "np.integer",
+   "kind": "C",
+   "status": "s"
+  },
+  {
+   "name": "np.invert",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.is_busday",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.iscomplex",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.iscomplexobj",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.isdtype",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.isfinite",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.isfortran",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.isinf",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.isnat",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.isneginf",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.isposinf",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.isreal",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.isrealobj",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.isscalar",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.issubdtype",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.iterable",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.ix_",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.kaiser",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.kron",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.lcm",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.ldexp",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.left_shift",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.less",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.less_equal",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.lexsort",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.lib.Arrayterator",
+   "kind": "C",
+   "status": "s"
+  },
+  {
+   "name": "np.lib.NumpyVersion",
+   "kind": "C",
+   "status": "s"
+  },
+  {
+   "name": "np.lib.add_docstring",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.lib.add_newdoc",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.lib.array_utils.byte_bounds",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.lib.array_utils.normalize_axis_index",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.lib.array_utils.normalize_axis_tuple",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.lib.introspect.opt_func_info",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.lib.npyio.DataSource",
+   "kind": "C",
+   "status": "s"
+  },
+  {
+   "name": "np.lib.npyio.NpzFile",
+   "kind": "C",
+   "status": "s"
+  },
+  {
+   "name": "np.lib.npyio.NpzFile.close",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "np.lib.npyio.NpzFile.fid",
+   "kind": "P",
+   "status": "s"
+  },
+  {
+   "name": "np.lib.npyio.NpzFile.get",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "np.lib.npyio.NpzFile.items",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "np.lib.npyio.NpzFile.keys",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "np.lib.npyio.NpzFile.values",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "np.lib.npyio.NpzFile.zip",
+   "kind": "P",
+   "status": "s"
+  },
+  {
+   "name": "np.lib.recfunctions.append_fields",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.lib.recfunctions.apply_along_fields",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.lib.recfunctions.assign_fields_by_name",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.lib.recfunctions.drop_fields",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.lib.recfunctions.find_duplicates",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.lib.recfunctions.flatten_descr",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.lib.recfunctions.get_fieldstructure",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.lib.recfunctions.get_names",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.lib.recfunctions.get_names_flat",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.lib.recfunctions.join_by",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.lib.recfunctions.merge_arrays",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.lib.recfunctions.rec_append_fields",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.lib.recfunctions.rec_drop_fields",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.lib.recfunctions.rec_join",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.lib.recfunctions.recursive_fill_fields",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.lib.recfunctions.rename_fields",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.lib.recfunctions.repack_fields",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.lib.recfunctions.require_fields",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.lib.recfunctions.stack_arrays",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.lib.recfunctions.structured_to_unstructured",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.lib.recfunctions.unstructured_to_structured",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.lib.scimath.arccos",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.lib.scimath.arcsin",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.lib.scimath.arctanh",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.lib.scimath.log",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.lib.scimath.log10",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.lib.scimath.log2",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.lib.scimath.logn",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.lib.scimath.power",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.lib.scimath.sqrt",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.lib.stride_tricks.as_strided",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.lib.stride_tricks.sliding_window_view",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.lib.user_array.container",
+   "kind": "C",
+   "status": "s"
+  },
+  {
+   "name": "np.linalg.LinAlgError",
+   "kind": "ERR",
+   "status": "s"
+  },
+  {
+   "name": "np.linalg.cond",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.linalg.cross",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.linalg.diagonal",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.linalg.eigh",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.linalg.eigvals",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.linalg.eigvalsh",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.linalg.lstsq",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.linalg.matmul",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.linalg.matrix_norm",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.linalg.matrix_power",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.linalg.matrix_transpose",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.linalg.multi_dot",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.linalg.outer",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.linalg.slogdet",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.linalg.svdvals",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.linalg.tensordot",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.linalg.tensorinv",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.linalg.tensorsolve",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.linalg.trace",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.linalg.vecdot",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.linalg.vector_norm",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.log1p",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.logaddexp",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.logaddexp2",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.logical_and",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.logical_not",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.logical_or",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.logical_xor",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.longdouble",
+   "kind": "C",
+   "status": "s"
+  },
+  {
+   "name": "np.longlong",
+   "kind": "C",
+   "status": "s"
+  },
+  {
+   "name": "np.ma.MaskedArray",
+   "kind": "C",
+   "status": "s"
+  },
+  {
+   "name": "np.ma.all",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.ma.allclose",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.ma.allequal",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.ma.amax",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.ma.amin",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.ma.anom",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.ma.anomalies",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.ma.any",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.ma.append",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.ma.apply_along_axis",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.ma.apply_over_axes",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.ma.arange",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.ma.argmax",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.ma.argmin",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.ma.argsort",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.ma.around",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.ma.array",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.ma.asanyarray",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.ma.asarray",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.ma.atleast_1d",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.ma.atleast_2d",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.ma.atleast_3d",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.ma.average",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.ma.choose",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.ma.clip",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.ma.clump_masked",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.ma.clump_unmasked",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.ma.column_stack",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.ma.common_fill_value",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.ma.compress_cols",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.ma.compress_nd",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.ma.compress_rowcols",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.ma.compress_rows",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.ma.compressed",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.ma.concatenate",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.ma.conjugate",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.ma.convolve",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.ma.copy",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.ma.corrcoef",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.ma.correlate",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.ma.count",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.ma.count_masked",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.ma.cov",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.ma.cumprod",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.ma.cumsum",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.ma.default_fill_value",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.ma.diag",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.ma.diagflat",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.ma.diff",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.ma.dot",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.ma.dstack",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.ma.ediff1d",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.ma.empty",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.ma.empty_like",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.ma.expand_dims",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.ma.filled",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.ma.fix_invalid",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.ma.flatnotmasked_contiguous",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.ma.flatnotmasked_edges",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.ma.flatten_mask",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.ma.flatten_structured_array",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.ma.frombuffer",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.ma.fromflex",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.ma.fromfunction",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.ma.getdata",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.ma.getmask",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.ma.getmaskarray",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.ma.harden_mask",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.ma.hsplit",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.ma.hstack",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.ma.identity",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.ma.in1d",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.ma.indices",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.ma.inner",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.ma.innerproduct",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.ma.intersect1d",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.ma.isMA",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.ma.isMaskedArray",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.ma.is_mask",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.ma.is_masked",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.ma.isarray",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.ma.isin",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.ma.left_shift",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.ma.make_mask",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.ma.make_mask_descr",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.ma.make_mask_none",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.ma.mask_cols",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.ma.mask_or",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.ma.mask_rowcols",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.ma.mask_rows",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.ma.masked",
+   "kind": "K",
+   "status": "s"
+  },
+  {
+   "name": "np.ma.masked_all",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.ma.masked_all_like",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.ma.masked_equal",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.ma.masked_greater",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.ma.masked_greater_equal",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.ma.masked_inside",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.ma.masked_invalid",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.ma.masked_less",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.ma.masked_less_equal",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.ma.masked_not_equal",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.ma.masked_object",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.ma.masked_outside",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.ma.masked_print_option",
+   "kind": "K",
+   "status": "s"
+  },
+  {
+   "name": "np.ma.masked_values",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.ma.masked_where",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.ma.max",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.ma.maximum_fill_value",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.ma.mean",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.ma.median",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.ma.min",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.ma.minimum_fill_value",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.ma.mr_",
+   "kind": "K",
+   "status": "s"
+  },
+  {
+   "name": "np.ma.ndenumerate",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.ma.ndim",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.ma.nomask",
+   "kind": "K",
+   "status": "s"
+  },
+  {
+   "name": "np.ma.nonzero",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.ma.notmasked_contiguous",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.ma.notmasked_edges",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.ma.ones",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.ma.ones_like",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.ma.outer",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.ma.outerproduct",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.ma.polyfit",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.ma.power",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.ma.prod",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.ma.ptp",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.ma.put",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.ma.putmask",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.ma.ravel",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.ma.reshape",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.ma.resize",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.ma.right_shift",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.ma.round",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.ma.round_",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.ma.set_fill_value",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.ma.setdiff1d",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.ma.setxor1d",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.ma.shape",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.ma.size",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.ma.soften_mask",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.ma.sort",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.ma.squeeze",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.ma.stack",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.ma.std",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.ma.sum",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.ma.swapaxes",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.ma.take",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.ma.trace",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.ma.transpose",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.ma.union1d",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.ma.unique",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.ma.vander",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.ma.var",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.ma.vstack",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.ma.where",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.ma.zeros",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.ma.zeros_like",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.mask_indices",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.matrix",
+   "kind": "C",
+   "status": "s"
+  },
+  {
+   "name": "np.matrix_transpose",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.matvec",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.max",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.maximum",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.may_share_memory",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.memmap",
+   "kind": "C",
+   "status": "s"
+  },
+  {
+   "name": "np.mgrid",
+   "kind": "K",
+   "status": "s"
+  },
+  {
+   "name": "np.min",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.min_scalar_type",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.minimum",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.mintypecode",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.mod",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.modf",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.nan_to_num",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.nanargmax",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.nanargmin",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.nancumprod",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.nancumsum",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.nanmax",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.nanmedian",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.nanmin",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.nanpercentile",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.nanprod",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.nanquantile",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.nanstd",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.nansum",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.nanvar",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.ndarray",
+   "kind": "C",
+   "status": "s"
+  },
+  {
+   "name": "ndarray.all",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "ndarray.any",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "ndarray.argmax",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "ndarray.argmin",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "ndarray.argpartition",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "ndarray.argsort",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "ndarray.base",
+   "kind": "P",
+   "status": "s"
+  },
+  {
+   "name": "ndarray.byteswap",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "ndarray.choose",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "ndarray.clip",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "ndarray.compress",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "ndarray.conj",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "ndarray.conjugate",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "ndarray.ctypes",
+   "kind": "P",
+   "status": "s"
+  },
+  {
+   "name": "ndarray.cumprod",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "ndarray.cumsum",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "ndarray.data",
+   "kind": "P",
+   "status": "s"
+  },
+  {
+   "name": "ndarray.device",
+   "kind": "P",
+   "status": "s"
+  },
+  {
+   "name": "ndarray.diagonal",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "ndarray.dot",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "ndarray.dump",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "ndarray.dumps",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "ndarray.fill",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "ndarray.flags",
+   "kind": "P",
+   "status": "s"
+  },
+  {
+   "name": "ndarray.getfield",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "ndarray.item",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "ndarray.itemsize",
+   "kind": "P",
+   "status": "s"
+  },
+  {
+   "name": "ndarray.mT",
+   "kind": "P",
+   "status": "s"
+  },
+  {
+   "name": "ndarray.max",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "ndarray.mean",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "ndarray.min",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "ndarray.nbytes",
+   "kind": "P",
+   "status": "s"
+  },
+  {
+   "name": "ndarray.nonzero",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "ndarray.partition",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "ndarray.prod",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "ndarray.put",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "ndarray.ravel",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "ndarray.repeat",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "ndarray.resize",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "ndarray.round",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "ndarray.searchsorted",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "ndarray.setfield",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "ndarray.setflags",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "ndarray.sort",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "ndarray.squeeze",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "ndarray.std",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "ndarray.strides",
+   "kind": "P",
+   "status": "s"
+  },
+  {
+   "name": "ndarray.sum",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "ndarray.swapaxes",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "ndarray.take",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "ndarray.to_device",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "ndarray.tobytes",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "ndarray.tofile",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "ndarray.tolist",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "ndarray.trace",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "ndarray.transpose",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "ndarray.var",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "np.ndenumerate",
+   "kind": "C",
+   "status": "s"
+  },
+  {
+   "name": "np.ndim",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.ndindex",
+   "kind": "C",
+   "status": "s"
+  },
+  {
+   "name": "np.nditer",
+   "kind": "C",
+   "status": "s"
+  },
+  {
+   "name": "np.negative",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.nested_iters",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.newaxis",
+   "kind": "K",
+   "status": "s"
+  },
+  {
+   "name": "np.nextafter",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.not_equal",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.number",
+   "kind": "C",
+   "status": "s"
+  },
+  {
+   "name": "np.object_",
+   "kind": "C",
+   "status": "s"
+  },
+  {
+   "name": "np.ogrid",
+   "kind": "K",
+   "status": "s"
+  },
+  {
+   "name": "np.outer",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.packbits",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.pad",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.partition",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.permute_dims",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.pi",
+   "kind": "K",
+   "status": "s"
+  },
+  {
+   "name": "np.piecewise",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.place",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.poly",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.poly1d",
+   "kind": "C",
+   "status": "s"
+  },
+  {
+   "name": "np.polyadd",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.polyder",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.polydiv",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.polyint",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.polymul",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.polynomial.polynomial.Polynomial",
+   "kind": "C",
+   "status": "s"
+  },
+  {
+   "name": "np.polynomial.Polynomial.basis",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "np.polynomial.Polynomial.basis_name",
+   "kind": "P",
+   "status": "s"
+  },
+  {
+   "name": "np.polynomial.Polynomial.cast",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "np.polynomial.Polynomial.convert",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "np.polynomial.Polynomial.copy",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "np.polynomial.Polynomial.cutdeg",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "np.polynomial.Polynomial.degree",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "np.polynomial.Polynomial.deriv",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "np.polynomial.Polynomial.domain",
+   "kind": "P",
+   "status": "s"
+  },
+  {
+   "name": "np.polynomial.Polynomial.fit",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "np.polynomial.Polynomial.fromroots",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "np.polynomial.Polynomial.has_samecoef",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "np.polynomial.Polynomial.has_samedomain",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "np.polynomial.Polynomial.has_sametype",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "np.polynomial.Polynomial.has_samewindow",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "np.polynomial.Polynomial.identity",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "np.polynomial.Polynomial.integ",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "np.polynomial.Polynomial.linspace",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "np.polynomial.Polynomial.mapparms",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "np.polynomial.Polynomial.maxpower",
+   "kind": "P",
+   "status": "s"
+  },
+  {
+   "name": "np.polynomial.Polynomial.roots",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "np.polynomial.Polynomial.symbol",
+   "kind": "P",
+   "status": "s"
+  },
+  {
+   "name": "np.polynomial.Polynomial.trim",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "np.polynomial.Polynomial.truncate",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "np.polynomial.Polynomial.window",
+   "kind": "P",
+   "status": "s"
+  },
+  {
+   "name": "np.polynomial.polynomial.polyadd",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.polynomial.polynomial.polycompanion",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.polynomial.polynomial.polyder",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.polynomial.polynomial.polydiv",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.polynomial.polynomial.polydomain",
+   "kind": "K",
+   "status": "s"
+  },
+  {
+   "name": "np.polynomial.polynomial.polyfit",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.polynomial.polynomial.polyfromroots",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.polynomial.polynomial.polygrid2d",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.polynomial.polynomial.polygrid3d",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.polynomial.polynomial.polyint",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.polynomial.polynomial.polyline",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.polynomial.polynomial.polymul",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.polynomial.polynomial.polymulx",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.polynomial.polynomial.polyone",
+   "kind": "K",
+   "status": "s"
+  },
+  {
+   "name": "np.polynomial.polynomial.polypow",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.polynomial.polynomial.polyroots",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.polynomial.polynomial.polysub",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.polynomial.polynomial.polytrim",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.polynomial.polynomial.polyval",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.polynomial.polynomial.polyval2d",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.polynomial.polynomial.polyval3d",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.polynomial.polynomial.polyvalfromroots",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.polynomial.polynomial.polyvalnd",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.polynomial.polynomial.polyvander",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.polynomial.polynomial.polyvander2d",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.polynomial.polynomial.polyvander3d",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.polynomial.polynomial.polyx",
+   "kind": "K",
+   "status": "s"
+  },
+  {
+   "name": "np.polynomial.polynomial.polyzero",
+   "kind": "K",
+   "status": "s"
+  },
+  {
+   "name": "np.polynomial.polyutils.as_series",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.polynomial.polyutils.getdomain",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.polynomial.polyutils.mapdomain",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.polynomial.polyutils.mapparms",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.polynomial.polyutils.trimcoef",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.polynomial.polyutils.trimseq",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.polynomial.set_default_printstyle",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.polysub",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.polyval",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.positive",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.pow",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.printoptions",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.promote_types",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.ptp",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.put_along_axis",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.putmask",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.r_",
+   "kind": "K",
+   "status": "s"
+  },
+  {
+   "name": "np.rad2deg",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.radians",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.random.BitGenerator",
+   "kind": "C",
+   "status": "s"
+  },
+  {
+   "name": "rng.beta",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "rng.binomial",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "rng.bit_generator",
+   "kind": "P",
+   "status": "s"
+  },
+  {
+   "name": "rng.bytes",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "rng.chisquare",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "rng.choice",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "rng.dirichlet",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "rng.exponential",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "rng.f",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "rng.gamma",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "rng.geometric",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "rng.gumbel",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "rng.hypergeometric",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "rng.integers",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "rng.laplace",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "rng.logistic",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "rng.lognormal",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "rng.logseries",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "rng.multinomial",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "rng.multivariate_hypergeometric",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "rng.multivariate_normal",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "rng.negative_binomial",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "rng.noncentral_chisquare",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "rng.noncentral_f",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "rng.normal",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "rng.pareto",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "rng.permutation",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "rng.permuted",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "rng.poisson",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "rng.power",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "rng.random",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "rng.rayleigh",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "rng.shuffle",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "rng.spawn",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "rng.standard_cauchy",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "rng.standard_exponential",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "rng.standard_gamma",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "rng.standard_normal",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "rng.standard_t",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "rng.triangular",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "rng.uniform",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "rng.vonmises",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "rng.wald",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "rng.weibull",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "rng.zipf",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "np.random.MT19937",
+   "kind": "C",
+   "status": "s"
+  },
+  {
+   "name": "np.random.PCG64",
+   "kind": "C",
+   "status": "s"
+  },
+  {
+   "name": "np.random.PCG64DXSM",
+   "kind": "C",
+   "status": "s"
+  },
+  {
+   "name": "np.random.Philox",
+   "kind": "C",
+   "status": "s"
+  },
+  {
+   "name": "np.random.RandomState",
+   "kind": "C",
+   "status": "s"
+  },
+  {
+   "name": "np.random.SFC64",
+   "kind": "C",
+   "status": "s"
+  },
+  {
+   "name": "np.random.SeedSequence",
+   "kind": "C",
+   "status": "s"
+  },
+  {
+   "name": "np.random.beta",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.random.binomial",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.random.bit_generator.BitGenerator",
+   "kind": "C",
+   "status": "s"
+  },
+  {
+   "name": "np.random.bit_generator.SeedSequence",
+   "kind": "C",
+   "status": "s"
+  },
+  {
+   "name": "np.random.bytes",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.random.chisquare",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.random.dirichlet",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.random.exponential",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.random.f",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.random.gamma",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.random.geometric",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.random.get_state",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.random.gumbel",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.random.hypergeometric",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.random.laplace",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.random.logistic",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.random.lognormal",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.random.logseries",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.random.mtrand.RandomState",
+   "kind": "C",
+   "status": "s"
+  },
+  {
+   "name": "np.random.multinomial",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.random.multivariate_normal",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.random.negative_binomial",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.random.noncentral_chisquare",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.random.noncentral_f",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.random.pareto",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.random.permutation",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.random.poisson",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.random.power",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.random.random",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.random.random_integers",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.random.random_sample",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.random.ranf",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.random.rayleigh",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.random.sample",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.random.set_state",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.random.shuffle",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.random.standard_cauchy",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.random.standard_exponential",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.random.standard_gamma",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.random.standard_normal",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.random.standard_t",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.random.triangular",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.random.uniform",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.random.vonmises",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.random.wald",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.random.weibull",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.random.zipf",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.ravel_multi_index",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.real",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.real_if_close",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.rec.array",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.rec.find_duplicate",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.rec.format_parser",
+   "kind": "C",
+   "status": "s"
+  },
+  {
+   "name": "np.rec.fromarrays",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.rec.fromfile",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.rec.fromrecords",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.rec.fromstring",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.rec.recarray",
+   "kind": "C",
+   "status": "s"
+  },
+  {
+   "name": "np.recarray",
+   "kind": "C",
+   "status": "s"
+  },
+  {
+   "name": "np.reciprocal",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.record",
+   "kind": "C",
+   "status": "s"
+  },
+  {
+   "name": "np.remainder",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.require",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.resize",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.result_type",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.right_shift",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.rint",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.rollaxis",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.roots",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.rot90",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.round",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.s_",
+   "kind": "K",
+   "status": "s"
+  },
+  {
+   "name": "np.savez_compressed",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.select",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.set_printoptions",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.setbufsize",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.seterr",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.seterrcall",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.setxor1d",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.shape",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.shares_memory",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.short",
+   "kind": "C",
+   "status": "s"
+  },
+  {
+   "name": "np.show_config",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.show_runtime",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.signbit",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.signedinteger",
+   "kind": "C",
+   "status": "s"
+  },
+  {
+   "name": "np.sinc",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.single",
+   "kind": "C",
+   "status": "s"
+  },
+  {
+   "name": "np.sinh",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.size",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.sort_complex",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.spacing",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.square",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.str_",
+   "kind": "C",
+   "status": "s"
+  },
+  {
+   "name": "np.strings.add",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.strings.capitalize",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.strings.center",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.strings.count",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.strings.decode",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.strings.encode",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.strings.endswith",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.strings.equal",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.strings.expandtabs",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.strings.find",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.strings.greater",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.strings.greater_equal",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.strings.index",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.strings.isalnum",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.strings.isalpha",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.strings.isdecimal",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.strings.isdigit",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.strings.islower",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.strings.isnumeric",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.strings.isspace",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.strings.istitle",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.strings.isupper",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.strings.less",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.strings.less_equal",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.strings.ljust",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.strings.lower",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.strings.lstrip",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.strings.mod",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.strings.multiply",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.strings.not_equal",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.strings.partition",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.strings.replace",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.strings.rfind",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.strings.rindex",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.strings.rjust",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.strings.rpartition",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.strings.rstrip",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.strings.slice",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.strings.startswith",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.strings.str_len",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.strings.strip",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.strings.swapcase",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.strings.title",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.strings.translate",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.strings.upper",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.strings.zfill",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.take_along_axis",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.tanh",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.tensordot",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.test",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.testing.assert_",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.testing.assert_allclose",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.testing.assert_almost_equal",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.testing.assert_approx_equal",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.testing.assert_array_almost_equal",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.testing.assert_array_almost_equal_nulp",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.testing.assert_array_equal",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.testing.assert_array_less",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.testing.assert_array_max_ulp",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.testing.assert_equal",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.testing.assert_no_gc_cycles",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.testing.assert_no_warnings",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.testing.assert_raises",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.testing.assert_raises_regex",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.testing.assert_string_equal",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.testing.assert_warns",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.testing.clear_and_catch_warnings",
+   "kind": "C",
+   "status": "s"
+  },
+  {
+   "name": "np.testing.decorate_methods",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.testing.extbuild.build_and_import_extension",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.testing.measure",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.testing.print_assert_equal",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.testing.rundocs",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.testing.suppress_warnings",
+   "kind": "C",
+   "status": "s"
+  },
+  {
+   "name": "np.timedelta64",
+   "kind": "C",
+   "status": "s"
+  },
+  {
+   "name": "np.trace",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.tri",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.tril",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.tril_indices",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.tril_indices_from",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.trim_zeros",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.triu",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.triu_indices",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.triu_indices_from",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.true_divide",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.trunc",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.typename",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.ubyte",
+   "kind": "C",
+   "status": "s"
+  },
+  {
+   "name": "np.ufunc",
+   "kind": "C",
+   "status": "s"
+  },
+  {
+   "name": "ufunc.accumulate",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "ufunc.at",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "ufunc.identity",
+   "kind": "P",
+   "status": "s"
+  },
+  {
+   "name": "ufunc.nargs",
+   "kind": "P",
+   "status": "s"
+  },
+  {
+   "name": "ufunc.nin",
+   "kind": "P",
+   "status": "s"
+  },
+  {
+   "name": "ufunc.nout",
+   "kind": "P",
+   "status": "s"
+  },
+  {
+   "name": "ufunc.ntypes",
+   "kind": "P",
+   "status": "s"
+  },
+  {
+   "name": "ufunc.outer",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "ufunc.reduce",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "ufunc.reduceat",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "ufunc.resolve_dtypes",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "ufunc.signature",
+   "kind": "P",
+   "status": "s"
+  },
+  {
+   "name": "ufunc.types",
+   "kind": "P",
+   "status": "s"
+  },
+  {
+   "name": "np.uint",
+   "kind": "C",
+   "status": "s"
+  },
+  {
+   "name": "np.uintc",
+   "kind": "C",
+   "status": "s"
+  },
+  {
+   "name": "np.ulonglong",
+   "kind": "C",
+   "status": "s"
+  },
+  {
+   "name": "np.unique_all",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.unique_counts",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.unique_inverse",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.unique_values",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.unpackbits",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.unravel_index",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.unsignedinteger",
+   "kind": "C",
+   "status": "s"
+  },
+  {
+   "name": "np.unstack",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.unwrap",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.ushort",
+   "kind": "C",
+   "status": "s"
+  },
+  {
+   "name": "np.vander",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.vdot",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.vecdot",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.vecmat",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "np.void",
+   "kind": "C",
+   "status": "s"
+  }
+ ],
+ "pydantic": [
+  {
+   "name": "ArgsKwargs.args",
+   "kind": "P",
+   "status": "s"
+  },
+  {
+   "name": "ArgsKwargs.kwargs",
+   "kind": "P",
+   "status": "s"
+  },
+  {
+   "name": "FieldSerializationInfo.field_name",
+   "kind": "P",
+   "status": "s"
+  },
+  {
+   "name": "SerializationInfo.by_alias",
+   "kind": "P",
+   "status": "s"
+  },
+  {
+   "name": "SerializationInfo.context",
+   "kind": "P",
+   "status": "s"
+  },
+  {
+   "name": "SerializationInfo.exclude",
+   "kind": "P",
+   "status": "s"
+  },
+  {
+   "name": "SerializationInfo.exclude_computed_fields",
+   "kind": "P",
+   "status": "s"
+  },
+  {
+   "name": "SerializationInfo.exclude_defaults",
+   "kind": "P",
+   "status": "s"
+  },
+  {
+   "name": "SerializationInfo.exclude_none",
+   "kind": "P",
+   "status": "s"
+  },
+  {
+   "name": "SerializationInfo.exclude_unset",
+   "kind": "P",
+   "status": "s"
+  },
+  {
+   "name": "SerializationInfo.include",
+   "kind": "P",
+   "status": "s"
+  },
+  {
+   "name": "SerializationInfo.mode",
+   "kind": "P",
+   "status": "s"
+  },
+  {
+   "name": "SerializationInfo.polymorphic_serialization",
+   "kind": "P",
+   "status": "s"
+  },
+  {
+   "name": "SerializationInfo.round_trip",
+   "kind": "P",
+   "status": "s"
+  },
+  {
+   "name": "SerializationInfo.serialize_as_any",
+   "kind": "P",
+   "status": "s"
+  },
+  {
+   "name": "ValidationInfo.config",
+   "kind": "P",
+   "status": "s"
+  },
+  {
+   "name": "ValidationInfo.context",
+   "kind": "P",
+   "status": "s"
+  },
+  {
+   "name": "ValidationInfo.data",
+   "kind": "P",
+   "status": "s"
+  },
+  {
+   "name": "ValidationInfo.field_name",
+   "kind": "P",
+   "status": "s"
+  },
+  {
+   "name": "ValidationInfo.mode",
+   "kind": "P",
+   "status": "s"
+  },
+  {
+   "name": "ErrorDetails.ctx",
+   "kind": "P",
+   "status": "s"
+  },
+  {
+   "name": "ErrorDetails.input",
+   "kind": "P",
+   "status": "s"
+  },
+  {
+   "name": "ErrorDetails.loc",
+   "kind": "P",
+   "status": "s"
+  },
+  {
+   "name": "ErrorDetails.msg",
+   "kind": "P",
+   "status": "s"
+  },
+  {
+   "name": "ErrorDetails.type",
+   "kind": "P",
+   "status": "s"
+  },
+  {
+   "name": "ErrorDetails.url",
+   "kind": "P",
+   "status": "s"
+  },
+  {
+   "name": "ErrorTypeInfo.example_context",
+   "kind": "P",
+   "status": "s"
+  },
+  {
+   "name": "ErrorTypeInfo.example_message_json",
+   "kind": "P",
+   "status": "s"
+  },
+  {
+   "name": "ErrorTypeInfo.example_message_python",
+   "kind": "P",
+   "status": "s"
+  },
+  {
+   "name": "ErrorTypeInfo.message_template_json",
+   "kind": "P",
+   "status": "s"
+  },
+  {
+   "name": "ErrorTypeInfo.message_template_python",
+   "kind": "P",
+   "status": "s"
+  },
+  {
+   "name": "ErrorTypeInfo.type",
+   "kind": "P",
+   "status": "s"
+  },
+  {
+   "name": "InitErrorDetails.ctx",
+   "kind": "P",
+   "status": "s"
+  },
+  {
+   "name": "InitErrorDetails.input",
+   "kind": "P",
+   "status": "s"
+  },
+  {
+   "name": "InitErrorDetails.loc",
+   "kind": "P",
+   "status": "s"
+  },
+  {
+   "name": "InitErrorDetails.type",
+   "kind": "P",
+   "status": "s"
+  },
+  {
+   "name": "MultiHostHost.host",
+   "kind": "P",
+   "status": "s"
+  },
+  {
+   "name": "MultiHostHost.password",
+   "kind": "P",
+   "status": "s"
+  },
+  {
+   "name": "MultiHostHost.port",
+   "kind": "P",
+   "status": "s"
+  },
+  {
+   "name": "MultiHostHost.username",
+   "kind": "P",
+   "status": "s"
+  },
+  {
+   "name": "PydanticCustomError.context",
+   "kind": "P",
+   "status": "s"
+  },
+  {
+   "name": "PydanticCustomError.message_template",
+   "kind": "P",
+   "status": "s"
+  },
+  {
+   "name": "PydanticCustomError.type",
+   "kind": "P",
+   "status": "s"
+  },
+  {
+   "name": "PydanticKnownError.context",
+   "kind": "P",
+   "status": "s"
+  },
+  {
+   "name": "PydanticKnownError.message_template",
+   "kind": "P",
+   "status": "s"
+  },
+  {
+   "name": "PydanticKnownError.type",
+   "kind": "P",
+   "status": "s"
+  },
+  {
+   "name": "SchemaValidator.title",
+   "kind": "P",
+   "status": "s"
+  },
+  {
+   "name": "Some.value",
+   "kind": "P",
+   "status": "s"
+  },
+  {
+   "name": "ValidationError.title",
+   "kind": "P",
+   "status": "s"
+  },
+  {
+   "name": "CountryAlpha2.alpha3",
+   "kind": "P",
+   "status": "s"
+  },
+  {
+   "name": "CountryAlpha2.numeric_code",
+   "kind": "P",
+   "status": "s"
+  },
+  {
+   "name": "CountryAlpha2.short_name",
+   "kind": "P",
+   "status": "s"
+  },
+  {
+   "name": "CountryAlpha3.alpha2",
+   "kind": "P",
+   "status": "s"
+  },
+  {
+   "name": "CountryAlpha3.numeric_code",
+   "kind": "P",
+   "status": "s"
+  },
+  {
+   "name": "CountryAlpha3.short_name",
+   "kind": "P",
+   "status": "s"
+  },
+  {
+   "name": "CountryNumericCode.alpha2",
+   "kind": "P",
+   "status": "s"
+  },
+  {
+   "name": "CountryNumericCode.alpha3",
+   "kind": "P",
+   "status": "s"
+  },
+  {
+   "name": "CountryNumericCode.short_name",
+   "kind": "P",
+   "status": "s"
+  },
+  {
+   "name": "CountryShortName.alpha2",
+   "kind": "P",
+   "status": "s"
+  },
+  {
+   "name": "CountryShortName.alpha3",
+   "kind": "P",
+   "status": "s"
+  },
+  {
+   "name": "CountryShortName.numeric_code",
+   "kind": "P",
+   "status": "s"
+  },
+  {
+   "name": "UrlConstraints.defined_constraints",
+   "kind": "P",
+   "status": "s"
+  },
+  {
+   "name": "LanguageAlpha2.alpha3",
+   "kind": "P",
+   "status": "s"
+  },
+  {
+   "name": "LanguageAlpha2.name",
+   "kind": "P",
+   "status": "s"
+  },
+  {
+   "name": "LanguageName.alpha2",
+   "kind": "P",
+   "status": "s"
+  },
+  {
+   "name": "LanguageName.alpha3",
+   "kind": "P",
+   "status": "s"
+  },
+  {
+   "name": "PaymentCardNumber.bin",
+   "kind": "P",
+   "status": "s"
+  },
+  {
+   "name": "PaymentCardNumber.brand",
+   "kind": "P",
+   "status": "s"
+  },
+  {
+   "name": "PaymentCardNumber.last4",
+   "kind": "P",
+   "status": "s"
+  },
+  {
+   "name": "PaymentCardNumber.masked",
+   "kind": "P",
+   "status": "s"
+  },
+  {
+   "name": "PaymentCardNumber.max_length",
+   "kind": "P",
+   "status": "s"
+  },
+  {
+   "name": "PaymentCardNumber.min_length",
+   "kind": "P",
+   "status": "s"
+  },
+  {
+   "name": "PaymentCardNumber.strip_whitespace",
+   "kind": "P",
+   "status": "s"
+  },
+  {
+   "name": "PhoneNumber.default_region_code",
+   "kind": "P",
+   "status": "s"
+  },
+  {
+   "name": "PhoneNumber.phone_format",
+   "kind": "P",
+   "status": "s"
+  },
+  {
+   "name": "PhoneNumber.supported_regions",
+   "kind": "P",
+   "status": "s"
+  },
+  {
+   "name": "PhoneNumberValidator.default_region",
+   "kind": "P",
+   "status": "s"
+  },
+  {
+   "name": "PhoneNumberValidator.number_format",
+   "kind": "P",
+   "status": "s"
+  },
+  {
+   "name": "PhoneNumberValidator.supported_regions",
+   "kind": "P",
+   "status": "s"
+  },
+  {
+   "name": "SettingsConfigDict.pyproject_toml_depth",
+   "kind": "OPT",
+   "status": "s"
+  },
+  {
+   "name": "SettingsConfigDict.pyproject_toml_table_header",
+   "kind": "OPT",
+   "status": "s"
+  },
+  {
+   "name": "SettingsConfigDict.yaml_config_section",
+   "kind": "OPT",
+   "status": "s"
+  },
+  {
+   "name": "FieldInfo.default_factory_takes_validated_data",
+   "kind": "P",
+   "status": "s"
+  },
+  {
+   "name": "FieldInfo.deprecation_message",
+   "kind": "P",
+   "status": "s"
+  },
+  {
+   "name": "GetCoreSchemaHandler.field_name",
+   "kind": "P",
+   "status": "s"
+  },
+  {
+   "name": "CockroachDsn.host",
+   "kind": "P",
+   "status": "s"
+  },
+  {
+   "name": "ComputedFieldInfo.deprecation_message",
+   "kind": "P",
+   "status": "s"
+  },
+  {
+   "name": "ConfigDict.allow_inf_nan",
+   "kind": "OPT",
+   "status": "s"
+  },
+  {
+   "name": "ConfigDict.cache_strings",
+   "kind": "OPT",
+   "status": "s"
+  },
+  {
+   "name": "ConfigDict.coerce_numbers_to_str",
+   "kind": "OPT",
+   "status": "s"
+  },
+  {
+   "name": "ConfigDict.defer_build",
+   "kind": "OPT",
+   "status": "s"
+  },
+  {
+   "name": "ConfigDict.field_title_generator",
+   "kind": "OPT",
+   "status": "s"
+  },
+  {
+   "name": "ConfigDict.from_attributes",
+   "kind": "OPT",
+   "status": "s"
+  },
+  {
+   "name": "ConfigDict.hide_input_in_errors",
+   "kind": "OPT",
+   "status": "s"
+  },
+  {
+   "name": "ConfigDict.ignored_types",
+   "kind": "OPT",
+   "status": "s"
+  },
+  {
+   "name": "ConfigDict.json_encoders",
+   "kind": "OPT",
+   "status": "s"
+  },
+  {
+   "name": "ConfigDict.json_schema_mode_override",
+   "kind": "OPT",
+   "status": "s"
+  },
+  {
+   "name": "ConfigDict.json_schema_serialization_defaults_required",
+   "kind": "OPT",
+   "status": "s"
+  },
+  {
+   "name": "ConfigDict.loc_by_alias",
+   "kind": "OPT",
+   "status": "s"
+  },
+  {
+   "name": "ConfigDict.model_title_generator",
+   "kind": "OPT",
+   "status": "s"
+  },
+  {
+   "name": "ConfigDict.plugin_settings",
+   "kind": "OPT",
+   "status": "s"
+  },
+  {
+   "name": "ConfigDict.polymorphic_serialization",
+   "kind": "OPT",
+   "status": "s"
+  },
+  {
+   "name": "ConfigDict.protected_namespaces",
+   "kind": "OPT",
+   "status": "s"
+  },
+  {
+   "name": "ConfigDict.regex_engine",
+   "kind": "OPT",
+   "status": "s"
+  },
+  {
+   "name": "ConfigDict.revalidate_instances",
+   "kind": "OPT",
+   "status": "s"
+  },
+  {
+   "name": "ConfigDict.schema_generator",
+   "kind": "OPT",
+   "status": "s"
+  },
+  {
+   "name": "ConfigDict.ser_json_bytes",
+   "kind": "OPT",
+   "status": "s"
+  },
+  {
+   "name": "ConfigDict.ser_json_inf_nan",
+   "kind": "OPT",
+   "status": "s"
+  },
+  {
+   "name": "ConfigDict.ser_json_temporal",
+   "kind": "OPT",
+   "status": "s"
+  },
+  {
+   "name": "ConfigDict.ser_json_timedelta",
+   "kind": "OPT",
+   "status": "s"
+  },
+  {
+   "name": "ConfigDict.serialize_by_alias",
+   "kind": "OPT",
+   "status": "s"
+  },
+  {
+   "name": "ConfigDict.str_max_length",
+   "kind": "OPT",
+   "status": "s"
+  },
+  {
+   "name": "ConfigDict.str_min_length",
+   "kind": "OPT",
+   "status": "s"
+  },
+  {
+   "name": "ConfigDict.str_to_lower",
+   "kind": "OPT",
+   "status": "s"
+  },
+  {
+   "name": "ConfigDict.str_to_upper",
+   "kind": "OPT",
+   "status": "s"
+  },
+  {
+   "name": "ConfigDict.title",
+   "kind": "OPT",
+   "status": "s"
+  },
+  {
+   "name": "ConfigDict.url_preserve_empty_path",
+   "kind": "OPT",
+   "status": "s"
+  },
+  {
+   "name": "ConfigDict.use_attribute_docstrings",
+   "kind": "OPT",
+   "status": "s"
+  },
+  {
+   "name": "ConfigDict.val_json_bytes",
+   "kind": "OPT",
+   "status": "s"
+  },
+  {
+   "name": "ConfigDict.val_temporal_unit",
+   "kind": "OPT",
+   "status": "s"
+  },
+  {
+   "name": "ConfigDict.validate_by_alias",
+   "kind": "OPT",
+   "status": "s"
+  },
+  {
+   "name": "ConfigDict.validate_by_name",
+   "kind": "OPT",
+   "status": "s"
+  },
+  {
+   "name": "ConfigDict.validate_default",
+   "kind": "OPT",
+   "status": "s"
+  },
+  {
+   "name": "ConfigDict.validate_return",
+   "kind": "OPT",
+   "status": "s"
+  },
+  {
+   "name": "ConfigDict.validation_error_cause",
+   "kind": "OPT",
+   "status": "s"
+  },
+  {
+   "name": "Discriminator.custom_error_context",
+   "kind": "P",
+   "status": "s"
+  },
+  {
+   "name": "Discriminator.custom_error_message",
+   "kind": "P",
+   "status": "s"
+  },
+  {
+   "name": "Discriminator.custom_error_type",
+   "kind": "P",
+   "status": "s"
+  },
+  {
+   "name": "Discriminator.discriminator",
+   "kind": "P",
+   "status": "s"
+  },
+  {
+   "name": "ModelPrivateAttr.default_factory_takes_validated_data",
+   "kind": "P",
+   "status": "s"
+  },
+  {
+   "name": "PostgresDsn.host",
+   "kind": "P",
+   "status": "s"
+  },
+  {
+   "name": "RedisDsn.host",
+   "kind": "P",
+   "status": "s"
+  },
+  {
+   "name": "SnowflakeDsn.host",
+   "kind": "P",
+   "status": "s"
+  },
+  {
+   "name": "ArgsKwargs",
+   "kind": "C",
+   "status": "s"
+  },
+  {
+   "name": "CoreConfig",
+   "kind": "C",
+   "status": "s"
+  },
+  {
+   "name": "FieldSerializationInfo",
+   "kind": "C",
+   "status": "s"
+  },
+  {
+   "name": "ErrorDetails",
+   "kind": "C",
+   "status": "s"
+  },
+  {
+   "name": "ErrorTypeInfo",
+   "kind": "C",
+   "status": "s"
+  },
+  {
+   "name": "InitErrorDetails",
+   "kind": "C",
+   "status": "s"
+  },
+  {
+   "name": "MultiHostHost",
+   "kind": "C",
+   "status": "s"
+  },
+  {
+   "name": "MultiHostUrl",
+   "kind": "C",
+   "status": "s"
+  },
+  {
+   "name": "PydanticKnownError",
+   "kind": "ERR",
+   "status": "s"
+  },
+  {
+   "name": "PydanticOmit",
+   "kind": "C",
+   "status": "s"
+  },
+  {
+   "name": "PydanticSerializationError",
+   "kind": "ERR",
+   "status": "s"
+  },
+  {
+   "name": "PydanticSerializationUnexpectedValue",
+   "kind": "C",
+   "status": "s"
+  },
+  {
+   "name": "SchemaError",
+   "kind": "ERR",
+   "status": "s"
+  },
+  {
+   "name": "SchemaSerializer",
+   "kind": "C",
+   "status": "s"
+  },
+  {
+   "name": "SchemaValidator",
+   "kind": "C",
+   "status": "s"
+  },
+  {
+   "name": "Some",
+   "kind": "C",
+   "status": "s"
+  },
+  {
+   "name": "TzInfo",
+   "kind": "C",
+   "status": "s"
+  },
+  {
+   "name": "Url",
+   "kind": "C",
+   "status": "s"
+  },
+  {
+   "name": "RGBA",
+   "kind": "C",
+   "status": "s"
+  },
+  {
+   "name": "Coordinate",
+   "kind": "C",
+   "status": "s"
+  },
+  {
+   "name": "Latitude",
+   "kind": "C",
+   "status": "s"
+  },
+  {
+   "name": "Longitude",
+   "kind": "C",
+   "status": "s"
+  },
+  {
+   "name": "CountryAlpha2",
+   "kind": "C",
+   "status": "s"
+  },
+  {
+   "name": "CountryAlpha3",
+   "kind": "C",
+   "status": "s"
+  },
+  {
+   "name": "CountryNumericCode",
+   "kind": "C",
+   "status": "s"
+  },
+  {
+   "name": "CountryShortName",
+   "kind": "C",
+   "status": "s"
+  },
+  {
+   "name": "Currency",
+   "kind": "C",
+   "status": "s"
+  },
+  {
+   "name": "ISO4217",
+   "kind": "C",
+   "status": "s"
+  },
+  {
+   "name": "UrlConstraints",
+   "kind": "C",
+   "status": "s"
+  },
+  {
+   "name": "ISBN",
+   "kind": "C",
+   "status": "s"
+  },
+  {
+   "name": "ISO639_3",
+   "kind": "C",
+   "status": "s"
+  },
+  {
+   "name": "ISO639_5",
+   "kind": "C",
+   "status": "s"
+  },
+  {
+   "name": "LanguageAlpha2",
+   "kind": "C",
+   "status": "s"
+  },
+  {
+   "name": "LanguageInfo",
+   "kind": "C",
+   "status": "s"
+  },
+  {
+   "name": "LanguageName",
+   "kind": "C",
+   "status": "s"
+  },
+  {
+   "name": "MacAddress",
+   "kind": "C",
+   "status": "s"
+  },
+  {
+   "name": "PaymentCardBrand",
+   "kind": "C",
+   "status": "s"
+  },
+  {
+   "name": "Date",
+   "kind": "C",
+   "status": "s"
+  },
+  {
+   "name": "DateTime",
+   "kind": "C",
+   "status": "s"
+  },
+  {
+   "name": "Duration",
+   "kind": "C",
+   "status": "s"
+  },
+  {
+   "name": "Time",
+   "kind": "C",
+   "status": "s"
+  },
+  {
+   "name": "PhoneNumber",
+   "kind": "C",
+   "status": "s"
+  },
+  {
+   "name": "PhoneNumberValidator",
+   "kind": "C",
+   "status": "s"
+  },
+  {
+   "name": "ABARoutingNumber",
+   "kind": "C",
+   "status": "s"
+  },
+  {
+   "name": "ISO_15924",
+   "kind": "C",
+   "status": "s"
+  },
+  {
+   "name": "SemanticVersion",
+   "kind": "C",
+   "status": "s"
+  },
+  {
+   "name": "TimeZoneName",
+   "kind": "C",
+   "status": "s"
+  },
+  {
+   "name": "ULID",
+   "kind": "C",
+   "status": "s"
+  },
+  {
+   "name": "CliApp",
+   "kind": "C",
+   "status": "s"
+  },
+  {
+   "name": "CliSettingsSource",
+   "kind": "C",
+   "status": "s"
+  },
+  {
+   "name": "DotEnvSettingsSource",
+   "kind": "C",
+   "status": "s"
+  },
+  {
+   "name": "EnvSettingsSource",
+   "kind": "C",
+   "status": "s"
+  },
+  {
+   "name": "SettingsError",
+   "kind": "ERR",
+   "status": "s"
+  },
+  {
+   "name": "ForceDecode",
+   "kind": "C",
+   "status": "s"
+  },
+  {
+   "name": "GoogleSecretManagerSettingsSource",
+   "kind": "C",
+   "status": "s"
+  },
+  {
+   "name": "InitSettingsSource",
+   "kind": "C",
+   "status": "s"
+  },
+  {
+   "name": "JsonConfigSettingsSource",
+   "kind": "C",
+   "status": "s"
+  },
+  {
+   "name": "NoDecode",
+   "kind": "C",
+   "status": "s"
+  },
+  {
+   "name": "PydanticBaseSettingsSource",
+   "kind": "C",
+   "status": "s"
+  },
+  {
+   "name": "PyprojectTomlConfigSettingsSource",
+   "kind": "C",
+   "status": "s"
+  },
+  {
+   "name": "SecretsSettingsSource",
+   "kind": "C",
+   "status": "s"
+  },
+  {
+   "name": "FieldInfo",
+   "kind": "C",
+   "status": "s"
+  },
+  {
+   "name": "TomlConfigSettingsSource",
+   "kind": "C",
+   "status": "s"
+  },
+  {
+   "name": "YamlConfigSettingsSource",
+   "kind": "C",
+   "status": "s"
+  },
+  {
+   "name": "Secret",
+   "kind": "C",
+   "status": "s"
+  },
+  {
+   "name": "AllowInfNan",
+   "kind": "C",
+   "status": "s"
+  },
+  {
+   "name": "GetCoreSchemaHandler",
+   "kind": "C",
+   "status": "s"
+  },
+  {
+   "name": "GetJsonSchemaHandler",
+   "kind": "C",
+   "status": "s"
+  },
+  {
+   "name": "AnyHttpUrl",
+   "kind": "C",
+   "status": "s"
+  },
+  {
+   "name": "AnyWebsocketUrl",
+   "kind": "C",
+   "status": "s"
+  },
+  {
+   "name": "Base64Encoder",
+   "kind": "C",
+   "status": "s"
+  },
+  {
+   "name": "ClickHouseDsn",
+   "kind": "C",
+   "status": "s"
+  },
+  {
+   "name": "CockroachDsn",
+   "kind": "C",
+   "status": "s"
+  },
+  {
+   "name": "ComputedFieldInfo",
+   "kind": "C",
+   "status": "s"
+  },
+  {
+   "name": "EncodedBytes",
+   "kind": "C",
+   "status": "s"
+  },
+  {
+   "name": "EncodedStr",
+   "kind": "C",
+   "status": "s"
+  },
+  {
+   "name": "EncoderProtocol",
+   "kind": "C",
+   "status": "s"
+  },
+  {
+   "name": "PydanticErrorMixin",
+   "kind": "C",
+   "status": "s"
+  },
+  {
+   "name": "PydanticForbiddenQualifier",
+   "kind": "C",
+   "status": "s"
+  },
+  {
+   "name": "PydanticImportError",
+   "kind": "ERR",
+   "status": "s"
+  },
+  {
+   "name": "PydanticInvalidForJsonSchema",
+   "kind": "C",
+   "status": "s"
+  },
+  {
+   "name": "PydanticSchemaGenerationError",
+   "kind": "ERR",
+   "status": "s"
+  },
+  {
+   "name": "PydanticUndefinedAnnotation",
+   "kind": "C",
+   "status": "s"
+  },
+  {
+   "name": "FailFast",
+   "kind": "C",
+   "status": "s"
+  },
+  {
+   "name": "ModelPrivateAttr",
+   "kind": "C",
+   "status": "s"
+  },
+  {
+   "name": "PydanticJsonSchemaWarning",
+   "kind": "ERR",
+   "status": "s"
+  },
+  {
+   "name": "FileUrl",
+   "kind": "C",
+   "status": "s"
+  },
+  {
+   "name": "FtpUrl",
+   "kind": "C",
+   "status": "s"
+  },
+  {
+   "name": "FreeModelBeforeValidator",
+   "kind": "C",
+   "status": "s"
+  },
+  {
+   "name": "FreeModelBeforeValidatorWithoutInfo",
+   "kind": "C",
+   "status": "s"
+  },
+  {
+   "name": "ModelBeforeValidator",
+   "kind": "C",
+   "status": "s"
+  },
+  {
+   "name": "ModelBeforeValidatorWithoutInfo",
+   "kind": "C",
+   "status": "s"
+  },
+  {
+   "name": "ModelWrapValidator",
+   "kind": "C",
+   "status": "s"
+  },
+  {
+   "name": "ModelWrapValidatorWithoutInfo",
+   "kind": "C",
+   "status": "s"
+  },
+  {
+   "name": "GetPydanticSchema",
+   "kind": "C",
+   "status": "s"
+  },
+  {
+   "name": "Examples",
+   "kind": "C",
+   "status": "s"
+  },
+  {
+   "name": "GenerateJsonSchema",
+   "kind": "C",
+   "status": "s"
+  },
+  {
+   "name": "SkipJsonSchema",
+   "kind": "C",
+   "status": "s"
+  },
+  {
+   "name": "MariaDBDsn",
+   "kind": "C",
+   "status": "s"
+  },
+  {
+   "name": "MySQLDsn",
+   "kind": "C",
+   "status": "s"
+  },
+  {
+   "name": "NatsDsn",
+   "kind": "C",
+   "status": "s"
+  },
+  {
+   "name": "IPvAnyInterface",
+   "kind": "C",
+   "status": "s"
+  },
+  {
+   "name": "IPvAnyNetwork",
+   "kind": "C",
+   "status": "s"
+  },
+  {
+   "name": "SnowflakeDsn",
+   "kind": "C",
+   "status": "s"
+  },
+  {
+   "name": "WebsocketUrl",
+   "kind": "C",
+   "status": "s"
+  },
+  {
+   "name": "StringConstraints",
+   "kind": "C",
+   "status": "s"
+  },
+  {
+   "name": "Base64UrlEncoder",
+   "kind": "C",
+   "status": "s"
+  },
+  {
+   "name": "UuidVersion",
+   "kind": "C",
+   "status": "s"
+  },
+  {
+   "name": "SerSchema",
+   "kind": "T",
+   "status": "s"
+  },
+  {
+   "name": "WhenUsed",
+   "kind": "T",
+   "status": "s"
+  },
+  {
+   "name": "MISSING",
+   "kind": "K",
+   "status": "s"
+  },
+  {
+   "name": "JsonSchemaMode",
+   "kind": "T",
+   "status": "s"
+  },
+  {
+   "name": "JsonSchemaValue",
+   "kind": "T",
+   "status": "s"
+  },
+  {
+   "name": "Base64Bytes",
+   "kind": "T",
+   "status": "s"
+  },
+  {
+   "name": "Base64UrlBytes",
+   "kind": "T",
+   "status": "s"
+  },
+  {
+   "name": "Base64UrlStr",
+   "kind": "T",
+   "status": "s"
+  },
+  {
+   "name": "ExtraValues",
+   "kind": "T",
+   "status": "s"
+  },
+  {
+   "name": "FieldPlainSerializer",
+   "kind": "T",
+   "status": "s"
+  },
+  {
+   "name": "FieldSerializer",
+   "kind": "T",
+   "status": "s"
+  },
+  {
+   "name": "FieldWrapSerializer",
+   "kind": "T",
+   "status": "s"
+  },
+  {
+   "name": "ModelPlainSerializer",
+   "kind": "T",
+   "status": "s"
+  },
+  {
+   "name": "ModelPlainSerializerWithInfo",
+   "kind": "T",
+   "status": "s"
+  },
+  {
+   "name": "ModelPlainSerializerWithoutInfo",
+   "kind": "T",
+   "status": "s"
+  },
+  {
+   "name": "ModelWrapSerializer",
+   "kind": "T",
+   "status": "s"
+  },
+  {
+   "name": "ModelWrapSerializerWithInfo",
+   "kind": "T",
+   "status": "s"
+  },
+  {
+   "name": "ModelWrapSerializerWithoutInfo",
+   "kind": "T",
+   "status": "s"
+  },
+  {
+   "name": "ModelAfterValidator",
+   "kind": "T",
+   "status": "s"
+  },
+  {
+   "name": "ModelAfterValidatorWithoutInfo",
+   "kind": "T",
+   "status": "s"
+  },
+  {
+   "name": "CoreSchemaOrFieldType",
+   "kind": "T",
+   "status": "s"
+  },
+  {
+   "name": "DEFAULT_REF_TEMPLATE",
+   "kind": "K",
+   "status": "s"
+  },
+  {
+   "name": "JsonSchemaWarningKind",
+   "kind": "T",
+   "status": "s"
+  },
+  {
+   "name": "NoDefault",
+   "kind": "T",
+   "status": "s"
+  },
+  {
+   "name": "MAX_EMAIL_LENGTH",
+   "kind": "K",
+   "status": "s"
+  },
+  {
+   "name": "NonPositiveFloat",
+   "kind": "T",
+   "status": "s"
+  },
+  {
+   "name": "OnErrorOmit",
+   "kind": "T",
+   "status": "s"
+  },
+  {
+   "name": "SocketPath",
+   "kind": "T",
+   "status": "s"
+  },
+  {
+   "name": "StrictBytes",
+   "kind": "T",
+   "status": "s"
+  },
+  {
+   "name": "StrictFloat",
+   "kind": "T",
+   "status": "s"
+  },
+  {
+   "name": "JsonValue",
+   "kind": "T",
+   "status": "s"
+  },
+  {
+   "name": "UUID3",
+   "kind": "K",
+   "status": "s"
+  },
+  {
+   "name": "UUID6",
+   "kind": "K",
+   "status": "s"
+  },
+  {
+   "name": "UUID7",
+   "kind": "K",
+   "status": "s"
+  },
+  {
+   "name": "UUID8",
+   "kind": "K",
+   "status": "s"
+  },
+  {
+   "name": "core_schema.any_schema",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "core_schema.arguments_parameter",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "core_schema.arguments_schema",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "core_schema.arguments_v3_parameter",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "core_schema.arguments_v3_schema",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "core_schema.bool_schema",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "core_schema.bytes_schema",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "core_schema.call_schema",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "core_schema.callable_schema",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "core_schema.chain_schema",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "core_schema.complex_schema",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "core_schema.computed_field",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "core_schema.counter_schema",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "core_schema.custom_error_schema",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "core_schema.dataclass_args_schema",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "core_schema.dataclass_field",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "core_schema.dataclass_schema",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "core_schema.date_schema",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "core_schema.datetime_schema",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "core_schema.decimal_schema",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "core_schema.definition_reference_schema",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "core_schema.definitions_schema",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "core_schema.deque_schema",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "core_schema.dict_schema",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "core_schema.ellipsis_schema",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "core_schema.enum_schema",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "core_schema.float_schema",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "core_schema.format_ser_schema",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "core_schema.fraction_schema",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "core_schema.frozendict_schema",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "core_schema.frozenset_schema",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "core_schema.generator_schema",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "core_schema.int_schema",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "core_schema.invalid_schema",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "core_schema.is_instance_schema",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "core_schema.is_subclass_schema",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "core_schema.iter_union_choices",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "core_schema.json_or_python_schema",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "core_schema.json_schema",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "core_schema.lax_or_strict_schema",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "core_schema.list_schema",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "core_schema.literal_schema",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "core_schema.missing_sentinel_schema",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "core_schema.model_field",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "core_schema.model_fields_schema",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "core_schema.model_schema",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "core_schema.model_ser_schema",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "core_schema.multi_host_url_schema",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "core_schema.named_tuple_field",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "core_schema.named_tuple_schema",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "core_schema.no_info_after_validator_function",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "core_schema.no_info_before_validator_function",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "core_schema.no_info_plain_validator_function",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "core_schema.no_info_wrap_validator_function",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "core_schema.none_schema",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "core_schema.nullable_schema",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "core_schema.ordered_dict_schema",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "core_schema.plain_serializer_function_ser_schema",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "core_schema.set_schema",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "core_schema.simple_ser_schema",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "core_schema.str_schema",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "core_schema.tagged_union_schema",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "core_schema.time_schema",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "core_schema.timedelta_schema",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "core_schema.to_string_ser_schema",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "core_schema.tuple_positional_schema",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "core_schema.tuple_schema",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "core_schema.tuple_variable_schema",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "core_schema.typed_dict_field",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "core_schema.typed_dict_schema",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "core_schema.union_schema",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "core_schema.url_schema",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "core_schema.with_default_schema",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "core_schema.with_info_after_validator_function",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "core_schema.with_info_before_validator_function",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "core_schema.with_info_plain_validator_function",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "core_schema.with_info_wrap_validator_function",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "core_schema.wrap_serializer_function_ser_schema",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "from_json",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "to_json",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "to_jsonable_python",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "float_to_255",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "ints_to_rgba",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "parse_color_value",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "parse_float_alpha",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "parse_hsl",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "parse_str",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "parse_tuple",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "isbn10_digit_calc",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "isbn13_digit_calc",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "get_timezones",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "get_subcommand",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "to_snake",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "is_pydantic_dataclass",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "to_camel",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "to_pascal",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "conbytes",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "condate",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "condecimal",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "confrozenset",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "dataclass",
+   "kind": "@",
+   "status": "s"
+  },
+  {
+   "name": "rebuild_dataclass",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "generate_arguments_schema",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "models_json_schema",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "validate_email",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "PydanticModelField",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "PydanticModelPrivateAttr",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "version_info",
+   "kind": "F",
+   "status": "s"
+  },
+  {
+   "name": "PydanticCustomError.message",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "PydanticKnownError.message",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "SchemaError.error_count",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "SchemaError.errors",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "SchemaSerializer.to_json",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "SchemaSerializer.to_python",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "SchemaValidator.get_default_value",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "SchemaValidator.isinstance_python",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "SchemaValidator.validate_assignment",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "SchemaValidator.validate_json",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "SchemaValidator.validate_python",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "SchemaValidator.validate_strings",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "TzInfo.dst",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "TzInfo.fromutc",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "TzInfo.tzname",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "TzInfo.utcoffset",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "ValidationError.error_count",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "ValidationError.errors",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "ValidationError.from_exception_data",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "ValidationError.json",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "Color.as_hex",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "Color.as_hsl",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "Color.as_hsl_tuple",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "Color.as_named",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "Color.as_rgb",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "Color.as_rgb_tuple",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "Color.original",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "ISBN.convert_isbn10_to_isbn13",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "ISBN.validate_isbn_format",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "MacAddress.validate_mac_address",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "PaymentCardNumber.validate",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "PaymentCardNumber.validate_brand",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "PaymentCardNumber.validate_digits",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "PaymentCardNumber.validate_luhn_check_digit",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "Duration.to_iso8601_string",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "BaseSettings.settings_customise_sources",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "CliApp.format_help",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "CliApp.print_help",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "CliApp.run",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "CliApp.run_subcommand",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "CliApp.serialize",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "AliasChoices.convert_to_aliases",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "AliasPath.convert_to_aliases",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "AliasPath.search_dict_for_path",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "FieldInfo.asdict",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "FieldInfo.get_default",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "FieldInfo.is_required",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "TypeAdapter.dump_json",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "TypeAdapter.get_default_value",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "TypeAdapter.json_schemas",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "TypeAdapter.rebuild",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "TypeAdapter.validate_json",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "TypeAdapter.validate_strings",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "AliasGenerator.generate_aliases",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "GetCoreSchemaHandler.generate_schema",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "GetCoreSchemaHandler.resolve_ref_schema",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "GetJsonSchemaHandler.resolve_ref_schema",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "Base64Encoder.decode",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "Base64Encoder.encode",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "Base64Encoder.get_json_format",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "ByteSize.human_readable",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "ByteSize.to",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "EncodedBytes.decode",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "EncodedBytes.encode",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "EncodedStr.decode_str",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "EncodedStr.encode_str",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "EncoderProtocol.decode",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "EncoderProtocol.encode",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "EncoderProtocol.get_json_format",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "PydanticUndefinedAnnotation.from_name_error",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "ModelPrivateAttr.get_default",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "GenerateJsonSchema.build_decimal_pattern",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "GenerateJsonSchema.build_schema_type_to_method",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "GenerateJsonSchema.emit_warning",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "GenerateJsonSchema.encode_default",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "GenerateJsonSchema.field_is_present",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "GenerateJsonSchema.field_is_required",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "GenerateJsonSchema.field_title_should_be_set",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "GenerateJsonSchema.generate",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "GenerateJsonSchema.generate_definitions",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "GenerateJsonSchema.generate_inner",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "GenerateJsonSchema.get_argument_name",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "GenerateJsonSchema.get_decimal_pattern",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "GenerateJsonSchema.get_default_value",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "GenerateJsonSchema.get_defs_ref",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "GenerateJsonSchema.get_json_ref_counts",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "GenerateJsonSchema.get_title_from_name",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "GenerateJsonSchema.get_union_of_schemas",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "GenerateJsonSchema.handle_ref_overrides",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "GenerateJsonSchema.normalize_name",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "GenerateJsonSchema.render_warning_message",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "GenerateJsonSchema.sort",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "GenerateJsonSchema.update_with_validations",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "Base64UrlEncoder.decode",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "Base64UrlEncoder.encode",
+   "kind": "MTH",
+   "status": "s"
+  },
+  {
+   "name": "Base64UrlEncoder.get_json_format",
+   "kind": "MTH",
+   "status": "s"
+  }
+ ]
+}

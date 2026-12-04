@@ -80,8 +80,9 @@ function searchWork(): Work[] {
 
 /** Agentic APIs listed from the official references know their exact page and module (scripts/import-agentic-reference.mjs). */
 const AGENTIC_SOURCES: Record<string, Record<string, { module: string; url: string }>> = (() => {
-  const path = join(process.cwd(), "content", "official", "agentic-reference.json");
-  return existsSync(path) ? JSON.parse(readFileSync(path, "utf8")) : {};
+  const read = (file: string) => { const path = join(process.cwd(), "content", "official", file); return existsSync(path) ? JSON.parse(readFileSync(path, "utf8")) : {}; };
+  // NumPy and Pydantic too (scripts/import-python-reference.mjs).
+  return { ...read("python-reference.json"), ...read("agentic-reference.json") };
 })();
 
 function apiWork(): Work[] {

@@ -1,4 +1,80 @@
 {
+ "add_active_agent_router": {
+  "sourceUrl": "https://reference.langchain.com/python/langgraph-swarm/swarm/add_active_agent_router",
+  "sourceTitle": "add_active_agent_router | langgraph_swarm | LangChain Reference",
+  "summary": "Adds an active-agent router to a StateGraph. It defines possible destinations and a default agent.",
+  "explanation": "The function adds routing logic to a StateGraph for the agent currently marked as active. It receives the builder, the agent names that can receive routing, and the default agent used when no active agent is set.",
+  "syntax": "add_active_agent_router(builder: StateGraph, *, route_to: list[str], default_active_agent: str) -> StateGraph",
+  "parameters": [
+   {
+    "name": "builder",
+    "type": "StateGraph",
+    "description": "The StateGraph to which the router is added."
+   },
+   {
+    "name": "route_to",
+    "type": "list[str]",
+    "description": "Agent names that the router can route to."
+   },
+   {
+    "name": "default_active_agent",
+    "type": "str",
+    "description": "The agent used by default when needed."
+   }
+  ],
+  "returns": "StateGraph",
+  "example": {
+   "title": "Add an active-agent router",
+   "code": "from langgraph.graph import StateGraph\nfrom langgraph_swarm import add_active_agent_router\n\nbuilder = StateGraph(dict)\nadd_active_agent_router(\n    builder,\n    route_to=[\"Alice\", \"Bob\"],\n    default_active_agent=\"Alice\",\n)",
+   "language": "python",
+   "explanation": "This adds routing for the active agent to the graph builder."
+  },
+  "useCases": [
+   {
+    "title": "Route between active agents",
+    "scenario": "A graph contains multiple agents and needs to route work according to the agent marked active."
+   },
+   {
+    "title": "Set a default agent",
+    "scenario": "A workflow needs a known starting or fallback agent when active-agent state is missing."
+   },
+   {
+    "title": "Configure a StateGraph",
+    "scenario": "A graph builder needs routing added during construction before the graph is compiled."
+   }
+  ],
+  "related": [
+   "StateGraph",
+   "SwarmState",
+   "create_handoff_tool"
+  ],
+  "since": "v0.0",
+  "interview": [
+   {
+    "question": "What does add_active_agent_router do?",
+    "answer": "It adds a router to a StateGraph. The router uses the active-agent state and can route to the names listed in route_to.",
+    "followUp": "What happens when no active agent is available? The default_active_agent value provides the fallback agent."
+   },
+   {
+    "question": "What are the function parameters?",
+    "answer": "builder is the StateGraph being changed. route_to lists destination agent names, and default_active_agent names the fallback agent.",
+    "followUp": "Why should route_to contain valid graph destinations? Routing needs a destination that the graph can resolve."
+   },
+   {
+    "question": "What does the function return?",
+    "answer": "Call the function with keyword arguments for route_to and default_active_agent. It returns the StateGraph, so the builder can continue through the graph-building process.",
+    "followUp": "How can the returned value be used? Assign it to another variable or continue configuring the returned builder."
+   }
+  ],
+  "keyPoints": [
+   "The function adds routing based on the agent that is currently active.",
+   "route_to is a list of strings naming possible routing destinations.",
+   "default_active_agent is a string naming the fallback active agent.",
+   "The reference lists the function as available since version 0.0."
+  ],
+  "gotchas": [],
+  "checkedAt": "2026-12-04"
+ },
  "add_edge": {
   "sourceUrl": "https://reference.langchain.com/python/langgraph/graph/state/StateGraph/add_edge",
   "sourceTitle": "add_edge | langgraph | LangChain Reference",
@@ -73,6 +149,71 @@
    "With several start nodes, the target does not run after just one finishes. It waits for all of them."
   ],
   "checkedAt": "2026-11-03"
+ },
+ "add_inline_agent_name": {
+  "sourceUrl": "https://reference.langchain.com/python/langgraph-supervisor/agent_name/add_inline_agent_name",
+  "sourceTitle": "add_inline_agent_name | langgraph_supervisor | LangChain Reference",
+  "summary": "Adds the message name and content as XML tags inside a BaseMessage. It supports both plain text content and text inside structured content blocks.",
+  "explanation": "The function takes a message and returns a message with the agent name and content wrapped in XML tags. For structured content, it adds the tags to the text part while keeping the message structure and name.",
+  "syntax": "add_inline_agent_name(message: BaseMessage) -> BaseMessage",
+  "parameters": [
+   {
+    "name": "message",
+    "type": "BaseMessage",
+    "description": "The message to transform. It must be a BaseMessage."
+   }
+  ],
+  "returns": "A BaseMessage containing inline XML tags for the message name and content.",
+  "example": {
+   "title": "Add an agent name to a message",
+   "code": "from langchain_core.messages import AIMessage\nfrom langgraph_supervisor.agent_name import add_inline_agent_name\n\nmessage = AIMessage(content=\"Hello\", name=\"assistant\")\nresult = add_inline_agent_name(message)\nprint(result.content)",
+   "language": "python",
+   "explanation": "This adds XML tags containing the message name and content."
+  },
+  "useCases": [
+   {
+    "title": "Inline agent identity",
+    "scenario": "A supervisor needs each agent's identity inside the message text."
+   },
+   {
+    "title": "Structured message content",
+    "scenario": "A message uses typed content blocks instead of one text string."
+   }
+  ],
+  "related": [
+   "BaseMessage",
+   "AIMessage",
+   "langgraph_supervisor.agent_name"
+  ],
+  "since": "v0.0",
+  "interview": [
+   {
+    "question": "What does add_inline_agent_name do?",
+    "answer": "It accepts a BaseMessage and returns a BaseMessage. The returned content includes the message name in a name tag and the original content in a content tag.",
+    "followUp": "What happens with structured content? The function adds the tags to the text item while preserving the structured content representation."
+   },
+   {
+    "question": "What output does the function produce for a simple AIMessage?",
+    "answer": "For a message named assistant with content Hello, the result contains <name>assistant</name><content>Hello</content>. The message name field remains assistant.",
+    "followUp": "Why keep the message name field? The inline tags make the identity available directly inside the content, while the message metadata is still retained."
+   },
+   {
+    "question": "Does the function support structured message content?",
+    "answer": "The function works with BaseMessage values, including messages whose content is a list of content blocks. For a text block, it places the XML tags inside the text value.",
+    "followUp": "How should callers process the result? They should treat the content as transformed text or content blocks rather than assuming the original text is unchanged."
+   }
+  ],
+  "keyPoints": [
+   "It puts both the agent name and the message content inside XML tags.",
+   "The function can be called with an AIMessage that has text content and a name.",
+   "A simple text message receives inline name and content markers.",
+   "The function also accepts content represented as a list of typed blocks.",
+   "For a text block, the XML markers are inserted into the block's text value."
+  ],
+  "gotchas": [
+   "The function changes the message content by adding XML tags. Code that reads the content should handle the new format."
+  ],
+  "checkedAt": "2026-12-04"
  },
  "add_node": {
   "sourceUrl": "https://reference.langchain.com/python/langgraph/graph/state/StateGraph/add_node",
@@ -4447,6 +4588,223 @@
   ],
   "checkedAt": "2026-12-04"
  },
+ "create_forward_message_tool": {
+  "sourceUrl": "https://reference.langchain.com/python/langgraph-supervisor/handoff/create_forward_message_tool",
+  "sourceTitle": "create_forward_message_tool | langgraph_supervisor | LangChain Reference",
+  "summary": "Creates a tool that lets a supervisor forward a worker message by name. It can preserve worker information and may reduce token use when the supervisor would otherwise rewrite the message.",
+  "explanation": "This function creates a tool for a supervisor to pass a worker's message forward by name. The optional supervisor name is used to namespace the tool, which helps preserve the worker's original message when the supervisor would otherwise rewrite it.",
+  "syntax": "create_forward_message_tool(supervisor_name: str = 'supervisor') -> BaseTool",
+  "parameters": [
+   {
+    "name": "supervisor_name",
+    "type": "str",
+    "description": "Name of the supervisor node used to namespace the tool. Defaults to \"supervisor\"."
+   }
+  ],
+  "returns": "BaseTool",
+  "example": {
+   "title": "Create a forwarding tool",
+   "code": "from langgraph_supervisor.handoff import create_forward_message_tool\n\ntool = create_forward_message_tool()\nprint(tool.name)",
+   "language": "python",
+   "explanation": "Creates the forwarding tool with the default supervisor namespace and prints its generated tool name."
+  },
+  "useCases": [
+   {
+    "title": "Preserve worker messages",
+    "scenario": "A supervisor needs to pass a worker's response to the user without rewriting it."
+   },
+   {
+    "title": "Namespace supervisor tools",
+    "scenario": "A supervisor handles many worker nodes and needs namespaced forwarding tools."
+   }
+  ],
+  "related": [
+   "BaseTool",
+   "langgraph_supervisor.handoff",
+   "supervisor node",
+   "worker message"
+  ],
+  "since": "v0.0",
+  "interview": [
+   {
+    "question": "What does create_forward_message_tool do?",
+    "answer": "It creates a tool that a supervisor can use to forward a worker message by name. This can prevent information loss when the supervisor rewrites the worker's message for the user.",
+    "followUp": "Why might forwarding also reduce token use? It can avoid generating a rewritten version of the worker's message."
+   },
+   {
+    "question": "What is supervisor_name used for?",
+    "answer": "supervisor_name is a string parameter. It identifies the supervisor node for tool namespacing, and its default value is \"supervisor\".",
+    "followUp": "What should be changed when multiple supervisors need separate namespaces? Pass a distinct supervisor_name to each created tool."
+   },
+   {
+    "question": "What does the function return?",
+    "answer": "The function returns a BaseTool. The returned tool is intended for use by the supervisor to forward a worker message by name.",
+    "followUp": "What role does the tool's namespace serve? It distinguishes the tool according to the supervisor node that owns it."
+   }
+  ],
+  "keyPoints": [
+   "The function creates a supervisor tool that forwards a worker message identified by name.",
+   "Forwarding keeps worker information available when the supervisor changes the wording shown to the user.",
+   "Direct forwarding may use fewer tokens than producing a new rewritten message.",
+   "The supervisor node name controls the namespace associated with the tool."
+  ],
+  "gotchas": [
+   "The supervisor_name value is not just descriptive: it is used to namespace the created tool."
+  ],
+  "checkedAt": "2026-12-04"
+ },
+ "create_handoff_back_messages": {
+  "sourceUrl": "https://reference.langchain.com/python/langgraph-supervisor/handoff/create_handoff_back_messages",
+  "sourceTitle": "create_handoff_back_messages | langgraph_supervisor | LangChain Reference",
+  "summary": "Creates the two-message record used when an agent returns control to its supervisor. Add the returned AIMessage and ToolMessage to the message history.",
+  "explanation": "Call this function when a worker agent finishes and control must return to the supervisor. It returns an AI message and a tool message that can be added to the conversation history so the handoff is represented correctly.",
+  "syntax": "create_handoff_back_messages(agent_name: str, supervisor_name: str) -> tuple[AIMessage, ToolMessage]",
+  "parameters": [
+   {
+    "name": "agent_name",
+    "type": "str",
+    "description": "Name of the agent that returns control."
+   },
+   {
+    "name": "supervisor_name",
+    "type": "str",
+    "description": "Name of the supervisor that receives control."
+   }
+  ],
+  "returns": "A tuple containing an AIMessage and a ToolMessage.",
+  "example": {
+   "title": "Create handoff-back messages",
+   "code": "from langgraph_supervisor.handoff import create_handoff_back_messages\n\nmessages = create_handoff_back_messages(\n    agent_name=\"researcher\",\n    supervisor_name=\"supervisor\",\n)\n\nfor message in messages:\n    print(message)\n",
+   "language": "python",
+   "explanation": "This creates the two messages that represent a researcher returning control to a supervisor."
+  },
+  "useCases": [
+   {
+    "title": "Finish a worker task",
+    "scenario": "A worker agent completes its assigned task and must transfer control back to the supervising agent."
+   },
+   {
+    "title": "Record control transfer",
+    "scenario": "A multi-agent workflow needs the handoff recorded in its conversation state."
+   }
+  ],
+  "related": [
+   "AIMessage",
+   "ToolMessage",
+   "langgraph_supervisor.handoff"
+  ],
+  "since": "v0.0",
+  "interview": [
+   {
+    "question": "What does create_handoff_back_messages return?",
+    "answer": "The function accepts the worker agent name and the supervisor name. It returns a tuple containing an AIMessage and a ToolMessage.",
+    "followUp": "Why return two messages instead of one? The pair records the handoff in the message history using the message types expected by the supervisor flow."
+   },
+   {
+    "question": "When should this function be called?",
+    "answer": "Use it when returning control from an agent to its supervisor. The returned messages should be added to the message history.",
+    "followUp": "What should happen if the messages are not added? The conversation history would not contain the handoff-back record needed to represent the control transfer."
+   },
+   {
+    "question": "What do the function parameters identify?",
+    "answer": "The first argument is agent_name, which identifies the agent returning control. The second is supervisor_name, which identifies the supervisor receiving control.",
+    "followUp": "How would you adapt this for several worker agents? Call the function with the name of the specific worker that completed its task and the shared supervisor name."
+   }
+  ],
+  "keyPoints": [
+   "The function creates exactly two messages.",
+   "Use the pair when an agent gives control back to its supervisor.",
+   "The function takes the returning agent name and the supervisor name.",
+   "The result is a tuple containing an AIMessage followed by a ToolMessage."
+  ],
+  "gotchas": [],
+  "checkedAt": "2026-12-04"
+ },
+ "create_handoff_tool": {
+  "sourceUrl": "https://reference.langchain.com/python/langgraph-supervisor/handoff/create_handoff_tool",
+  "sourceTitle": "create_handoff_tool | langgraph_supervisor | LangChain Reference",
+  "summary": "Creates a tool that transfers control to a named agent in a multi-agent LangGraph graph. You can customize the tool name and description, and choose whether handoff messages are added to history.",
+  "explanation": "The function creates a tool that lets one agent transfer control to another agent in a multi-agent graph. It builds the tool name and description from the target agent name when those values are not provided. It can also control whether handoff messages are added to the message history.",
+  "syntax": "create_handoff_tool(*, agent_name: str, name: str | None = None, description: str | None = None, add_handoff_messages: bool = True) -> BaseTool",
+  "parameters": [
+   {
+    "name": "agent_name",
+    "type": "str",
+    "description": "The destination agent node name. It must also be valid for LangGraph nodes and provider tool names."
+   },
+   {
+    "name": "name",
+    "type": "str | None",
+    "description": "Optional custom name for the handoff tool."
+   },
+   {
+    "name": "description",
+    "type": "str | None",
+    "description": "Optional custom description for the handoff tool."
+   },
+   {
+    "name": "add_handoff_messages",
+    "type": "bool",
+    "description": "Whether to add handoff messages to the message history. Default: True."
+   }
+  ],
+  "returns": "BaseTool",
+  "example": {
+   "title": "Create a handoff tool",
+   "code": "from langgraph_supervisor.handoff import create_handoff_tool\n\ntransfer_to_researcher = create_handoff_tool(\n    agent_name=\"researcher\",\n    description=\"Ask the researcher agent for help\",\n)\n\nprint(transfer_to_researcher.name)\nprint(transfer_to_researcher.description)",
+   "language": "python",
+   "explanation": "This creates a handoff tool for the agent node named researcher and uses a custom description."
+  },
+  "useCases": [
+   {
+    "title": "Let one agent ask another agent for help",
+    "scenario": "Agent delegation"
+   },
+   {
+    "title": "Give the handoff tool a custom name or description",
+    "scenario": "Custom tool metadata"
+   },
+   {
+    "title": "Enable or disable handoff messages",
+    "scenario": "Message-history control"
+   }
+  ],
+  "related": [
+   "BaseTool",
+   "langgraph_supervisor.handoff",
+   "LangGraph nodes",
+   "multi-agent graph"
+  ],
+  "since": "v0.0",
+  "interview": [
+   {
+    "question": "What does create_handoff_tool do?",
+    "answer": "It creates a tool that hands control to a selected agent in a multi-agent graph. The target is identified by agent_name, which is the agent node name.",
+    "followUp": "What happens when name is omitted? The function generates a name using transfer_to_<agent_name>."
+   },
+   {
+    "question": "Which parameters are required and optional?",
+    "answer": "agent_name is required because it identifies the destination agent. name and description are optional customizations for the generated tool.",
+    "followUp": "What default description is used? It is generated as Ask agent <agent_name> for help."
+   },
+   {
+    "question": "What does add_handoff_messages control?",
+    "answer": "add_handoff_messages controls whether handoff messages are added to the message history. It defaults to True.",
+    "followUp": "How can message-history behavior be changed? Pass add_handoff_messages=False when creating the tool."
+   }
+  ],
+  "keyPoints": [
+   "agent_name identifies the agent that should receive control.",
+   "name lets you replace the generated tool name.",
+   "description lets you provide custom tool guidance.",
+   "add_handoff_messages decides whether handoff messages enter the message history."
+  ],
+  "gotchas": [
+   "The target name must match the agent node and should be simple, clear, unique, and preferably use snake_case.",
+   "If you omit name, the generated tool name follows the transfer_to_<agent_name> pattern."
+  ],
+  "checkedAt": "2026-12-04"
+ },
  "create_react_agent": {
   "sourceUrl": "https://reference.langchain.com/python/langgraph.prebuilt/langgraph/prebuilt/chat_agent_executor/create_react_agent",
   "sourceTitle": "create_react_agent | langgraph.prebuilt | LangChain Reference",
@@ -4549,6 +4907,229 @@
    "If the model already has tools bound, every bound tool must also appear in the tools argument."
   ],
   "checkedAt": "2026-11-03"
+ },
+ "create_supervisor": {
+  "sourceUrl": "https://reference.langchain.com/python/langgraph-supervisor/supervisor/create_supervisor",
+  "sourceTitle": "create_supervisor | langgraph_supervisor | LangChain Reference",
+  "summary": "Creates a supervisor workflow that coordinates one or more LangGraph agents. Compile the returned StateGraph before invoking it.",
+  "explanation": "The function builds a supervisor workflow around one or more LangGraph agents. The supervisor uses the supplied model to choose and coordinate agents, then returns a StateGraph that must be compiled before execution.",
+  "syntax": "create_supervisor(agents: list[Pregel], *, model: LanguageModelLike, tools: list[BaseTool | Callable] | ToolNode | None = None, prompt: Prompt | None = None, response_format: Optional[Union[StructuredResponseSchema, tuple[str, StructuredResponseSchema]]] = None, pre_model_hook: Optional[RunnableLike] = None, post_model_hook: Optional[RunnableLike] = None, parallel_tool_calls: bool = False, state_schema: StateSchemaType | None = None, context_schema: Type[Any] | None = None, output_mode: OutputMode = 'last_message', add_handoff_messages: bool = True, handoff_tool_prefix: Optional[str] = None, add_handoff_back_messages: Optional[bool] = None, supervisor_name: str = 'supervisor', include_agent_name: AgentNameMode | None = None, **deprecated_kwargs) -> StateGraph",
+  "parameters": [
+   {
+    "name": "agents",
+    "type": "list[Pregel]",
+    "description": "Agents managed by the supervisor."
+   },
+   {
+    "name": "model",
+    "type": "LanguageModelLike",
+    "description": "Language model used by the supervisor."
+   },
+   {
+    "name": "tools",
+    "type": "list[BaseTool | Callable] | ToolNode | None",
+    "description": "Tools available to the supervisor."
+   },
+   {
+    "name": "prompt",
+    "type": "Prompt | None",
+    "description": "Instructions supplied to the supervisor."
+   },
+   {
+    "name": "response_format",
+    "type": "Optional[Union[StructuredResponseSchema, tuple[str, StructuredResponseSchema]]]",
+    "description": "Schema for the supervisor's final structured output."
+   },
+   {
+    "name": "pre_model_hook",
+    "type": "Optional[RunnableLike]",
+    "description": "Runnable executed before the model."
+   },
+   {
+    "name": "post_model_hook",
+    "type": "Optional[RunnableLike]",
+    "description": "Runnable executed after the model."
+   },
+   {
+    "name": "parallel_tool_calls",
+    "type": "bool",
+    "description": "Whether to allow parallel tool calls."
+   },
+   {
+    "name": "state_schema",
+    "type": "StateSchemaType | None",
+    "description": "Custom state schema."
+   },
+   {
+    "name": "context_schema",
+    "type": "Type[Any] | None",
+    "description": "Custom context schema."
+   },
+   {
+    "name": "output_mode",
+    "type": "OutputMode",
+    "description": "How workflow output is selected."
+   },
+   {
+    "name": "add_handoff_messages",
+    "type": "bool",
+    "description": "Whether to add handoff messages."
+   }
+  ],
+  "returns": "StateGraph",
+  "example": {
+   "title": "Create and run a supervisor",
+   "code": "from langchain_openai import ChatOpenAI\nfrom langgraph.prebuilt import create_react_agent\nfrom langgraph_supervisor import create_supervisor\n\ndef add(a: float, b: float) -> float:\n    \"\"\"Add two numbers.\"\"\"\n    return a + b\n\nmath_agent = create_react_agent(\n    model=\"openai:gpt-4o\",\n    tools=[add],\n    name=\"math_expert\",\n)\nworkflow = create_supervisor(\n    [math_agent],\n    model=ChatOpenAI(model=\"gpt-4o\"),\n)\napp = workflow.compile()\nresult = app.invoke({\n    \"messages\": [{\"role\": \"user\", \"content\": \"What is 2 + 3?\"}]\n})\nprint(result)",
+   "language": "python",
+   "explanation": "This creates one tool-using agent, places it under a supervisor, compiles the workflow, and invokes it with a user message."
+  },
+  "useCases": [
+   {
+    "title": "Specialist selection",
+    "scenario": "Route a request to a specialist agent."
+   },
+   {
+    "title": "Multi-agent coordination",
+    "scenario": "Combine separate agents under one workflow."
+   },
+   {
+    "title": "Structured output",
+    "scenario": "Return data that matches a declared schema."
+   }
+  ],
+  "related": [
+   "StateGraph",
+   "Pregel",
+   "Prompt",
+   "StructuredResponseSchema",
+   "OutputMode",
+   "create_react_agent",
+   "CompiledStateGraph",
+   "ToolNode"
+  ],
+  "since": "v0.0",
+  "interview": [
+   {
+    "question": "What does create_supervisor return, and how is it run?",
+    "answer": "create_supervisor accepts a list of agents and a language model, then returns a StateGraph. Compile that graph before invoking it.",
+    "followUp": "How can the final result use a fixed shape? Set response_format to a supported schema, then read the result from structured_response."
+   },
+   {
+    "question": "What forms can the supervisor prompt take?",
+    "answer": "The prompt can be a string, a SystemMessage, or a callable or runnable that receives the full graph state. A string becomes a SystemMessage at the start of the message list.",
+    "followUp": "Why might a callable prompt be useful? It can build supervisor instructions from the current state instead of using one fixed string."
+   },
+   {
+    "question": "How do you request structured supervisor output?",
+    "answer": "response_format can use an OpenAI tool schema, JSON Schema, TypedDict, or Pydantic class. A tuple can also provide a prompt together with the schema.",
+    "followUp": "Where is the formatted response stored? The documentation specifies the structured_response state key."
+   }
+  ],
+  "keyPoints": [
+   "Pass the agents that the supervisor may coordinate in the agents list.",
+   "Use tools to give the supervisor its own callable tools, separate from tools owned by managed agents.",
+   "Use prompt to control the supervisor's instructions.",
+   "The default output mode returns the last message from the workflow.",
+   "The function creates a workflow that lets one supervisor coordinate multiple agents."
+  ],
+  "gotchas": [
+   "When you use response_format, read the final structured value from the structured_response state key.",
+   "Pass compiled LangGraph agents as the managed agents."
+  ],
+  "checkedAt": "2026-12-04"
+ },
+ "create_swarm": {
+  "sourceUrl": "https://reference.langchain.com/python/langgraph-swarm/swarm/create_swarm",
+  "sourceTitle": "create_swarm | langgraph_swarm | LangChain Reference",
+  "summary": "Creates a multi-agent swarm from Pregel-compatible agents. It selects a named default agent when no agent is active and returns a StateGraph.",
+  "explanation": "create_swarm builds a multi-agent graph from Pregel-compatible agents. It chooses the named default agent when no agent is active and lets you provide custom state or context schemas.",
+  "syntax": "create_swarm(agents: list[Pregel], *, default_active_agent: str, state_schema: StateSchemaType = SwarmState, context_schema: type[Any] | None = None, deprecated_kwargs: Unpack[DeprecatedKwargs] = {}) -> StateGraph",
+  "parameters": [
+   {
+    "name": "agents",
+    "type": "list[Pregel]",
+    "description": "Agents to add to the swarm. Each agent can be a compiled state graph, functional workflow, or other Pregel object."
+   },
+   {
+    "name": "default_active_agent",
+    "type": "str",
+    "description": "Name of the agent used when no agents are currently active."
+   },
+   {
+    "name": "state_schema",
+    "type": "StateSchemaType",
+    "description": "State schema for the multi-agent graph. Defaults to SwarmState."
+   },
+   {
+    "name": "context_schema",
+    "type": "type[Any] | None",
+    "description": "Optional context schema."
+   },
+   {
+    "name": "deprecated_kwargs",
+    "type": "Unpack[DeprecatedKwargs]",
+    "description": "Deprecated keyword arguments."
+   }
+  ],
+  "returns": "StateGraph",
+  "example": {
+   "title": "Create a two-agent swarm",
+   "code": "from langchain.agents import create_agent\nfrom langgraph_swarm import create_handoff_tool, create_swarm\n\nalice = create_agent(\n    \"openai:gpt-4o\",\n    tools=[create_handoff_tool(agent_name=\"Bob\", description=\"Transfer work to Bob\")],\n    name=\"Alice\",\n)\nbob = create_agent(\"openai:gpt-4o\", name=\"Bob\")\n\nswarm = create_swarm(\n    [alice, bob],\n    default_active_agent=\"Alice\",\n).compile()\nresult = swarm.invoke({\"messages\": [{\"role\": \"user\", \"content\": \"Hello\"}]})\nprint(result)",
+   "language": "python",
+   "explanation": "This creates two agents, adds them to a swarm, selects Alice as the default active agent, compiles the graph, and invokes it."
+  },
+  "useCases": [
+   {
+    "title": "Multi-agent coordination",
+    "scenario": "Build a graph that coordinates several agents."
+   },
+   {
+    "title": "Default routing",
+    "scenario": "Provide a fallback when a swarm has no active agent."
+   },
+   {
+    "title": "Custom graph schemas",
+    "scenario": "Use a custom state shape or runtime context."
+   }
+  ],
+  "related": [
+   "create_handoff_tool",
+   "SwarmState",
+   "StateGraph",
+   "Pregel",
+   "CompiledStateGraph",
+   "functional API workflow"
+  ],
+  "since": "v0.0",
+  "interview": [
+   {
+    "question": "What does create_swarm do?",
+    "answer": "create_swarm accepts a list of Pregel objects and a required default_active_agent name. It returns a StateGraph that can be compiled and run.",
+    "followUp": "What kinds of objects can be passed? A compiled LangGraph state graph, a functional API workflow, or another Pregel object."
+   },
+   {
+    "question": "What is the agents parameter for?",
+    "answer": "The agents parameter contains the agents that the swarm can use. Each item must be a Pregel-compatible object.",
+    "followUp": "How can the swarm share custom data? Supply a custom state_schema or context_schema."
+   },
+   {
+    "question": "How do the schema parameters affect the swarm?",
+    "answer": "default_active_agent names the agent used when no agent is currently active. state_schema controls the multi-agent graph state, and context_schema can define runtime context.",
+    "followUp": "What happens if state_schema is omitted? The function uses SwarmState by default."
+   }
+  ],
+  "keyPoints": [
+   "The function creates a graph for coordinating multiple agents.",
+   "Pass the participating agents as a list in the agents argument.",
+   "Agents may be compiled state graphs, functional workflows, or other Pregel objects.",
+   "default_active_agent selects the fallback agent by name.",
+   "state_schema defines the state shape used by the swarm.",
+   "context_schema is optional and defaults to None."
+  ],
+  "gotchas": [
+   "The default agent must be identified by its name and is used only when no agent is active."
+  ],
+  "checkedAt": "2026-12-04"
  },
  "Cron": {
   "sourceUrl": "https://reference.langchain.com/python/langgraph-sdk/schema/Cron",
@@ -5557,6 +6138,79 @@
   ],
   "checkedAt": "2026-12-04"
  },
+ "DecryptResult": {
+  "sourceUrl": "https://reference.langchain.com/python/langgraph-sdk/encryption/types/DecryptResult",
+  "sourceTitle": "DecryptResult | langgraph_sdk | LangChain Reference",
+  "summary": "DecryptResult holds decrypted data and can optionally provide replacement ciphertext. Use the replacement value when encrypted data should be rewritten, such as after key rotation.",
+  "explanation": "DecryptResult stores the value produced by decryption and can also carry replacement ciphertext. Use the replacement field when encrypted data should be rewritten, such as after changing the encryption key; otherwise, return the plaintext without a replacement.",
+  "syntax": "DecryptResult(self, plaintext: T, replacement: T | None = None)",
+  "parameters": [
+   {
+    "name": "plaintext",
+    "type": "T",
+    "description": "The decrypted data."
+   },
+   {
+    "name": "replacement",
+    "type": "T | None",
+    "description": "Optional replacement ciphertext."
+   }
+  ],
+  "returns": "A DecryptResult object containing decrypted data and optional replacement ciphertext.",
+  "example": {
+   "title": "Return decrypted data with replacement",
+   "code": "from langgraph_sdk.encryption.types import DecryptResult\n\nresult = DecryptResult(\n    plaintext=\"decrypted data\",\n    replacement=\"new ciphertext\",\n)\n\nprint(result.plaintext)\nprint(result.replacement)",
+   "language": "python",
+   "explanation": "Create a result with the decrypted value and optional replacement ciphertext."
+  },
+  "useCases": [
+   {
+    "title": "Return decrypted data",
+    "scenario": "A decrypt handler reads encrypted data and returns the usable value."
+   },
+   {
+    "title": "Rotate encryption keys",
+    "scenario": "A system changes its encryption key and rewrites data during decryption."
+   },
+   {
+    "title": "Provide replacement ciphertext",
+    "scenario": "A handler needs to return both the decoded value and updated encrypted data."
+   }
+  ],
+  "related": [
+   "Configure custom encryption at rest",
+   "plaintext",
+   "replacement"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "What does DecryptResult contain?",
+    "answer": "DecryptResult is a generic class with a required plaintext value and an optional replacement value. The plaintext is the decrypted data, while replacement can provide new ciphertext.",
+    "followUp": "When should replacement be set? Set it when the encrypted data should be replaced, for example after an encryption-key rotation."
+   },
+   {
+    "question": "What are the two constructor arguments?",
+    "answer": "The plaintext field contains the decrypted value. The replacement field is optional and contains replacement ciphertext when the stored encrypted data should be updated.",
+    "followUp": "What can a handler return if no replacement is needed? It can return the plaintext directly instead of constructing a DecryptResult."
+   },
+   {
+    "question": "When should a decrypt handler use DecryptResult?",
+    "answer": "Use DecryptResult when decryption should also provide replacement ciphertext. If no replacement is needed, returning plaintext directly remains supported.",
+    "followUp": "How can replacement support key rotation? A handler can decrypt with the old key and return newly encrypted ciphertext in replacement."
+   }
+  ],
+  "keyPoints": [
+   "DecryptResult is part of the API for configuring custom encryption at rest.",
+   "The constructor requires plaintext and accepts an optional replacement value.",
+   "The class is generic, so plaintext and replacement use the type parameter T.",
+   "The object represents decrypted data and may include ciphertext that should replace the existing encrypted data."
+  ],
+  "gotchas": [
+   "A decrypt handler may return the plaintext directly when the encrypted value does not need replacement."
+  ],
+  "checkedAt": "2026-12-04"
+ },
  "delete_ui_message": {
   "sourceUrl": "https://reference.langchain.com/python/langgraph/graph/ui/delete_ui_message",
   "sourceTitle": "delete_ui_message | langgraph | LangChain Reference",
@@ -5712,6 +6366,154 @@
    "The API and saved representation may change in future releases, so do not depend on its storage details.",
    "The reducer must give the same result whether writes arrive in separate batches or one combined batch.",
    "snapshot_frequency must be greater than zero."
+  ],
+  "checkedAt": "2026-12-04"
+ },
+ "Encryption": {
+  "sourceUrl": "https://reference.langchain.com/python/langgraph-sdk/encryption/Encryption",
+  "sourceTitle": "Encryption | langgraph_sdk",
+  "summary": "Encryption adds custom protection for LangGraph data at rest. It supports blob and JSON handlers that you register on an Encryption instance.",
+  "explanation": "Encryption lets a LangGraph application protect checkpoint blobs and structured JSON data at rest. Create an Encryption instance, register handlers for blobs and JSON, then configure the LangGraph server to load that instance.",
+  "syntax": "Encryption()",
+  "parameters": [],
+  "returns": "",
+  "example": {
+   "title": "Register encryption handlers",
+   "code": "from langgraph_sdk import Encryption, EncryptionContext\n\nmy_encryption = Encryption()\n\n@my_encryption.encrypt.blob\nasync def encrypt_blob(ctx: EncryptionContext, blob: bytes) -> bytes:\n    return encrypt_bytes(blob)\n\n@my_encryption.decrypt.blob\nasync def decrypt_blob(ctx: EncryptionContext, blob: bytes) -> bytes:\n    return decrypt_bytes(blob)\n\n@my_encryption.encrypt.json\nasync def encrypt_json(ctx: EncryptionContext, data: dict) -> dict:\n    return {k: encrypt_value(v) if v is not None else v for k, v in data.items()}\n\n@my_encryption.decrypt.json\nasync def decrypt_json(ctx: EncryptionContext, data: dict) -> dict:\n    return {k: decrypt_value(v) if is_encrypted(v) else v for k, v in data.items()}",
+   "language": "python",
+   "explanation": "Register asynchronous handlers for blob and JSON encryption and decryption. Replace the placeholder functions with an encryption library."
+  },
+  "useCases": [
+   {
+    "title": "Encrypt blobs",
+    "scenario": "Protect checkpoint bytes and other opaque data stored by LangGraph."
+   },
+   {
+    "title": "Encrypt JSON values",
+    "scenario": "Protect metadata, context, values, and other structured fields."
+   },
+   {
+    "title": "Derive encryption context",
+    "scenario": "Use authenticated-user data to build encryption metadata."
+   }
+  ],
+  "related": [
+   "EncryptionContext",
+   "DecryptResult",
+   "BlobEncryptor",
+   "BlobDecryptor",
+   "JsonEncryptor",
+   "JsonDecryptor",
+   "Encryption.encrypt",
+   "Encryption.decrypt"
+  ],
+  "since": "v0.2",
+  "interview": [
+   {
+    "question": "What does the Encryption class provide?",
+    "answer": "The class provides custom encryption for opaque blobs and structured JSON data stored at rest. Handlers are registered with decorators on the encrypt and decrypt namespaces.",
+    "followUp": "How should JSON encryption affect object shape? It must preserve all input keys and transform only their values."
+   },
+   {
+    "question": "What rule applies to JSON encryptors?",
+    "answer": "The JSON encryptor returns a dictionary with the same keys as the input. It can encrypt selected values and leave fields such as identifiers or null values unchanged.",
+    "followUp": "Why can encrypted metadata move between models? SQL JSONB merge operations can move values, so decryption must accept values without relying on the original location."
+   },
+   {
+    "question": "What is the context handler used for?",
+    "answer": "The context handler derives encryption context from the authenticated user and returns metadata for the encryption handlers. It runs once per request, before model and field information is available.",
+    "followUp": "Where can the handler get context? It can derive it from authentication data, such as JWT claims, rather than a separate encryption-context header."
+   }
+  ],
+  "keyPoints": [
+   "Use this class to add custom encryption for data stored by a LangGraph application.",
+   "Register separate blob handlers and JSON handlers to cover checkpoint bytes and structured fields.",
+   "Put the Encryption instance in a separate Python file and reference it from the LangGraph API configuration.",
+   "Handlers can inspect the model and field to apply field-specific encryption or collect metrics.",
+   "A context handler can create metadata from the authenticated user for use by encryption and decryption handlers."
+  ],
+  "gotchas": [
+   "A JSON encryptor must keep every input key. Change values only. This supports partial SQL JSONB updates.",
+   "Do not make decryption depend on the model or field. Encrypted data can move between models.",
+   "The API is beta, so its interface may change in a future release."
+  ],
+  "checkedAt": "2026-12-04"
+ },
+ "EncryptionContext": {
+  "sourceUrl": "https://reference.langchain.com/python/langgraph-sdk/encryption/types/EncryptionContext",
+  "sourceTitle": "EncryptionContext | langgraph_sdk | LangChain Reference",
+  "summary": "EncryptionContext passes model, field, and metadata values to encryption and decryption handlers. Metadata is for non-secret key-value data that may be sent to an external service managing keys and encryption.",
+  "explanation": "EncryptionContext carries information for encryption and decryption handlers. It can identify the encryption model, the data field, and non-secret metadata that an external key service can use while handling encryption.",
+  "syntax": "EncryptionContext(self, model: str | None = None, metadata: dict[str, Any] | None = None, field: str | None = None)",
+  "parameters": [
+   {
+    "name": "model",
+    "type": "str | None",
+    "description": "Optional name or identifier for the encryption model."
+   },
+   {
+    "name": "metadata",
+    "type": "dict[str, Any] | None",
+    "description": "Optional dictionary of non-secret context values."
+   },
+   {
+    "name": "field",
+    "type": "str | None",
+    "description": "Optional name of the data field being processed."
+   }
+  ],
+  "returns": "An EncryptionContext instance containing the supplied model, metadata, and field values.",
+  "example": {
+   "title": "Create an encryption context",
+   "code": "from langgraph_sdk.encryption.types import EncryptionContext\n\ncontext = EncryptionContext(\n    model=\"customer-key-model\",\n    metadata={\"tenant_id\":\"acme\"},\n    field=\"checkpoint.state\",\n)\n\nprint(context.model)\nprint(context.metadata)\nprint(context.field)",
+   "language": "python",
+   "explanation": "This creates a context with an encryption model, external-service metadata, and the data field being processed."
+  },
+  "useCases": [
+   {
+    "title": "Select an encryption model",
+    "scenario": "A custom encryption handler needs to know which encryption model to use."
+   },
+   {
+    "title": "Send external-service context",
+    "scenario": "A key-management service needs tenant or field context."
+   },
+   {
+    "title": "Identify the processed field",
+    "scenario": "A handler processes different checkpoint or store fields."
+   }
+  ],
+  "related": [
+   "Configure custom encryption at rest",
+   "langgraph_sdk.encryption.types"
+  ],
+  "since": "v0.2",
+  "interview": [
+   {
+    "question": "What is EncryptionContext used for?",
+    "answer": "EncryptionContext is a Python class that passes context to encryption and decryption handlers. Its fields are model, metadata, and field.",
+    "followUp": "Why should metadata avoid secrets? The documentation describes it as non-secret data that is stored when encryption runs."
+   },
+   {
+    "question": "What information can the context contain?",
+    "answer": "The model field identifies the encryption model when one is provided. The field attribute identifies the data field being handled.",
+    "followUp": "How can a handler use metadata? It can read the arbitrary key-value data when sending context to an external key-management service."
+   },
+   {
+    "question": "What is the role of metadata?",
+    "answer": "metadata is a dictionary of string keys and arbitrary values, or None. It is intended to provide key-value information to an external service that manages keys and performs encryption or decryption.",
+    "followUp": "What should be checked before passing metadata externally? Ensure it contains only values that are safe to store and share with that service."
+   }
+  ],
+  "keyPoints": [
+   "The class packages context for handlers that encrypt or decrypt data.",
+   "metadata can carry arbitrary key-value information, but those values are not secret.",
+   "The metadata can help an external key-management service process the data.",
+   "The external service is expected to manage keys and perform the encryption and decryption work.",
+   "The model argument is optional and accepts a string or None."
+  ],
+  "gotchas": [
+   "Metadata is intended for non-secret values. Do not put secrets in it because the values are stored during encryption."
   ],
   "checkedAt": "2026-12-04"
  },
@@ -6669,6 +7471,74 @@
    "Using url=None is intended for code running inside the Agent server. The client first tries an in-process connection and may defer registration until app initialization.",
    "Pass api_key=None when the client must not read an API key from environment variables.",
    "An in-process connection does not work from ordinary external application code."
+  ],
+  "checkedAt": "2026-12-04"
+ },
+ "get_handoff_destinations": {
+  "sourceUrl": "https://reference.langchain.com/python/langgraph-swarm/handoff/get_handoff_destinations",
+  "sourceTitle": "get_handoff_destinations | langgraph_swarm | LangChain Reference",
+  "summary": "Returns the destination names declared by an agent's handoff tools. It uses the tools node by default.",
+  "explanation": "The function examines a compiled state graph and its handoff tools. It returns the destination names that those tools specify. You can change the tool-node name when the graph uses a node other than the default.",
+  "syntax": "get_handoff_destinations(agent: CompiledStateGraph, tool_node_name: str = 'tools') -> list[str]",
+  "parameters": [
+   {
+    "name": "agent",
+    "type": "CompiledStateGraph",
+    "description": "A compiled LangGraph state graph whose handoff tools are inspected."
+   },
+   {
+    "name": "tool_node_name",
+    "type": "str",
+    "description": "The name of the node that contains the tools. It defaults to tools."
+   }
+  ],
+  "returns": "A list of destination names from the agent's handoff tools.",
+  "example": {
+   "title": "Read handoff destinations",
+   "code": "from langgraph_swarm.handoff import get_handoff_destinations\n\n# `agent` must be a compiled LangGraph state graph.\ndestinations = get_handoff_destinations(agent)\nprint(destinations)",
+   "language": "python",
+   "explanation": "Pass a compiled state graph to get the destination names found in its handoff tools."
+  },
+  "useCases": [
+   {
+    "title": "Discover handoff targets",
+    "scenario": "Inspecting a compiled agent graph"
+   },
+   {
+    "title": "Read destinations from another node",
+    "scenario": "Using a custom tools node"
+   }
+  ],
+  "related": [
+   "CompiledStateGraph",
+   "handoff tools",
+   "tool node"
+  ],
+  "since": "v0.0",
+  "interview": [
+   {
+    "question": "What does get_handoff_destinations return?",
+    "answer": "It accepts a compiled state graph and returns a list of strings. The strings identify destinations declared by the graph's handoff tools.",
+    "followUp": "What does the function inspect? It inspects the handoff tools associated with the selected tool node."
+   },
+   {
+    "question": "What is the purpose of tool_node_name?",
+    "answer": "The default tool-node name is tools. The function can use another node name when the graph places its tools elsewhere.",
+    "followUp": "Why might the node name matter? The function needs the correct node to find that graph's handoff tools."
+   },
+   {
+    "question": "What type of object does agent require?",
+    "answer": "The agent parameter must be a CompiledStateGraph. The function uses that compiled graph to discover handoff destinations.",
+    "followUp": "What would you check first if the result is empty? Check that the graph is compiled and that its selected tool node contains handoff tools."
+   }
+  ],
+  "keyPoints": [
+   "The function reads destination names from an agent's handoff tools.",
+   "The agent argument is a compiled state graph.",
+   "The tool-node name is a string and defaults to tools."
+  ],
+  "gotchas": [
+   "The result comes from handoff tools, so an agent without such tools may produce no destinations."
   ],
   "checkedAt": "2026-12-04"
  },
@@ -7765,6 +8635,87 @@
   ],
   "gotchas": [
    "The schema fields may be missing when the SDK cannot generate JSON Schema for the related graph part."
+  ],
+  "checkedAt": "2026-12-04"
+ },
+ "handoff.create_handoff_tool": {
+  "sourceUrl": "https://reference.langchain.com/python/langgraph-swarm/handoff/create_handoff_tool",
+  "sourceTitle": "create_handoff_tool | langgraph_swarm | LangChain Reference",
+  "summary": "Creates a tool that transfers control to a named agent in a multi-agent graph. You can optionally set the tool name and description.",
+  "explanation": "The function returns a tool for transferring control to another agent in a multi-agent graph. The target is identified by `agent_name`; you can also set the tool's name and description. Without those optional values, defaults are generated from the target agent name.",
+  "syntax": "create_handoff_tool(*, agent_name: str, name: str | None = None, description: str | None = None) -> BaseTool",
+  "parameters": [
+   {
+    "name": "agent_name",
+    "type": "str",
+    "description": "Name of the agent node that should receive control."
+   },
+   {
+    "name": "name",
+    "type": "str | None",
+    "description": "Optional custom name for the handoff tool. Default: None."
+   },
+   {
+    "name": "description",
+    "type": "str | None",
+    "description": "Optional custom description for the handoff tool. Default: None."
+   }
+  ],
+  "returns": "BaseTool",
+  "example": {
+   "title": "Create a handoff tool",
+   "code": "from langgraph_swarm.handoff import create_handoff_tool\n\ntransfer_to_researcher = create_handoff_tool(\n    agent_name=\"researcher\",\n    name=\"send_to_researcher\",\n    description=\"Ask the researcher to investigate the topic\",\n)",
+   "language": "python",
+   "explanation": "This creates a tool that can transfer control to the graph node named `researcher`."
+  },
+  "useCases": [
+   {
+    "title": "Route work to a specialist",
+    "scenario": "A supervisor needs to send work to a specialist agent."
+   },
+   {
+    "title": "Pass control between agents",
+    "scenario": "One agent must ask another agent to continue a task."
+   },
+   {
+    "title": "Customize routing metadata",
+    "scenario": "A model needs clear tool metadata for agent routing."
+   }
+  ],
+  "related": [
+   "BaseTool",
+   "langgraph_swarm.handoff",
+   "LangGraph nodes",
+   "multi-agent graph"
+  ],
+  "since": "v0.0",
+  "interview": [
+   {
+    "question": "What does `create_handoff_tool` do?",
+    "answer": "It creates a tool that hands control to a named agent in a multi-agent graph. The returned tool can then be exposed to the model.",
+    "followUp": "What happens if no tool name is supplied? The function generates one using the target name, in the form `transfer_to_<agent_name>`."
+   },
+   {
+    "question": "What is the purpose of `agent_name`?",
+    "answer": "`agent_name` identifies the destination agent node. It is the only required argument.",
+    "followUp": "How should the destination name be chosen? Use a short, clear, unique name that is accepted by LangGraph nodes and model-provider tool names."
+   },
+   {
+    "question": "Which arguments control the tool's metadata?",
+    "answer": "`name` overrides the generated tool name, and `description` overrides the generated help text. If omitted, the defaults are based on `agent_name`.",
+    "followUp": "What are the defaults? The tool name is `transfer_to_<agent_name>`, and the description is `Ask agent <agent_name> for help .`"
+   }
+  ],
+  "keyPoints": [
+   "The function builds a tool for passing control to another agent.",
+   "`agent_name` selects the destination agent.",
+   "The destination must correspond to an agent node in the graph.",
+   "`name` lets you choose a custom tool name.",
+   "`description` lets you provide custom text for the tool.",
+   "When no custom name is given, the generated name follows this pattern."
+  ],
+  "gotchas": [
+   "The target agent name must be valid for both LangGraph nodes and the tool names accepted by the model provider."
   ],
   "checkedAt": "2026-12-04"
  },
@@ -13174,6 +14125,71 @@
   ],
   "checkedAt": "2026-11-03"
  },
+ "remove_inline_agent_name": {
+  "sourceUrl": "https://reference.langchain.com/python/langgraph-supervisor/agent_name/remove_inline_agent_name",
+  "sourceTitle": "remove_inline_agent_name | langgraph_supervisor | LangChain Reference",
+  "summary": "Removes inline name and content XML tags from AI message content. It works with plain text and text-block content while keeping the message name.",
+  "explanation": "The function takes a BaseMessage and returns a message with explicit name and content XML tags removed from the AI message content. It also handles content represented as text blocks, while preserving the message name.",
+  "syntax": "remove_inline_agent_name(message: BaseMessage) -> BaseMessage",
+  "parameters": [
+   {
+    "name": "message",
+    "type": "BaseMessage",
+    "description": "The message whose AI content may contain inline name and content XML tags."
+   }
+  ],
+  "returns": "BaseMessage with explicit name and content XML tags removed from AI message content.",
+  "example": {
+   "title": "Remove inline agent tags",
+   "code": "from langchain_core.messages import AIMessage\nfrom langgraph_supervisor.agent_name import remove_inline_agent_name\n\nmessage = AIMessage(\n    content=\"<name>assistant</name><content>Hello</content>\",\n    name=\"assistant\",\n)\ncleaned = remove_inline_agent_name(message)\nprint(cleaned.content)  # Hello",
+   "language": "python",
+   "explanation": "Pass an AI message to the function. The returned message keeps the name but removes the inline XML tags from its content."
+  },
+  "useCases": [
+   {
+    "title": "Clean generated message text",
+    "scenario": "An AI message contains `<name>` and `<content>` wrappers that should not appear in displayed text."
+   },
+   {
+    "title": "Clean text blocks",
+    "scenario": "A message uses a list of typed content blocks instead of one string."
+   }
+  ],
+  "related": [
+   "BaseMessage",
+   "AIMessage",
+   "langgraph_supervisor.agent_name"
+  ],
+  "since": "v0.0",
+  "interview": [
+   {
+    "question": "What does remove_inline_agent_name do?",
+    "answer": "It accepts a BaseMessage and returns a BaseMessage. For AI message content such as `<name>assistant</name><content>Hello</content>`, the returned content is `Hello`.",
+    "followUp": "How does it handle block content? It removes the tags from the text field inside the content block and keeps the block structure."
+   },
+   {
+    "question": "Does the function remove the message name field?",
+    "answer": "The message name remains available on the returned message. The documented example returns content `Hello` while retaining `name=\"assistant\"`.",
+    "followUp": "Why keep the name? It lets later graph logic use the message's separate name field after cleaning its visible content."
+   },
+   {
+    "question": "Can it process structured message content?",
+    "answer": "It supports content provided as a text block. In that case, the text changes from the tagged form to plain text, while the message remains an AI message.",
+    "followUp": "What input type is shown for the block example? A list containing a dictionary with `type` set to `text` and a `text` value."
+   }
+  ],
+  "keyPoints": [
+   "It removes the explicit name and content XML tags from an AI message's content.",
+   "The function accepts one BaseMessage argument and returns a BaseMessage.",
+   "A tagged plain-string message is returned with only the inner content text.",
+   "A text-block message keeps its block shape while its text is cleaned.",
+   "The documented input uses separate name and content XML tags around the assistant text."
+  ],
+  "gotchas": [
+   "The function targets explicit name and content XML tags in the message content. It is not described as changing other message fields."
+  ],
+  "checkedAt": "2026-12-04"
+ },
  "RemoveUIMessage": {
   "sourceUrl": "https://reference.langchain.com/python/langgraph/graph/ui/RemoveUIMessage",
   "sourceTitle": "RemoveUIMessage | langgraph | LangChain Reference",
@@ -16497,6 +17513,66 @@
   ],
   "checkedAt": "2026-12-04"
  },
+ "SwarmState": {
+  "sourceUrl": "https://reference.langchain.com/python/langgraph-swarm/swarm/SwarmState",
+  "sourceTitle": "SwarmState | langgraph_swarm | LangChain Reference",
+  "summary": "SwarmState is the state schema for a LangGraph multi-agent swarm. It inherits MessagesState and adds active_agent, which stores the current agent name or None.",
+  "explanation": "SwarmState is the state schema used by a multi-agent swarm. It extends MessagesState, so it includes message state and adds active_agent, which stores the name of the currently active agent or None when no agent is active.",
+  "syntax": "SwarmState()",
+  "parameters": [],
+  "returns": "",
+  "example": {
+   "title": "Create swarm state",
+   "code": "from langgraph_swarm.swarm import SwarmState\n\nstate: SwarmState = {\n    \"messages\": [],\n    \"active_agent\": None,\n}",
+   "language": "python",
+   "explanation": "Creates a valid state value with the inherited message list and no active agent selected."
+  },
+  "useCases": [
+   {
+    "title": "Define state passed between agents",
+    "scenario": "Representing swarm state"
+   },
+   {
+    "title": "Record the active agent",
+    "scenario": "Tracking routing"
+   },
+   {
+    "title": "Start with no active agent",
+    "scenario": "Handling initialization"
+   }
+  ],
+  "related": [
+   "MessagesState",
+   "langgraph_swarm.swarm"
+  ],
+  "since": "v0.0",
+  "interview": [
+   {
+    "question": "What is SwarmState?",
+    "answer": "SwarmState is the state schema for a multi-agent swarm. It is built on MessagesState and adds the active_agent attribute.",
+    "followUp": "What does active_agent represent? It identifies the agent that is currently active, and its value can also be None."
+   },
+   {
+    "question": "What type does active_agent have?",
+    "answer": "The active_agent field has the type str | None. A string identifies the active agent, while None means that no active-agent name is set.",
+    "followUp": "How should a consumer use this field safely? Check for None before treating the value as an agent name."
+   },
+   {
+    "question": "What does SwarmState inherit from?",
+    "answer": "SwarmState inherits from MessagesState. Therefore, it combines the message state supplied by the base schema with the swarm-specific active_agent field.",
+    "followUp": "Why use inheritance here? It reuses the established message-state structure while adding the field needed for swarm routing."
+   }
+  ],
+  "keyPoints": [
+   "SwarmState defines the state shape used by a multi-agent swarm.",
+   "The schema includes active_agent, whose value is either a string or None.",
+   "The reference lists the API as available since version 0.0."
+  ],
+  "gotchas": [
+   "active_agent may be None, so code must handle the case where no agent is currently active."
+  ],
+  "checkedAt": "2026-12-04"
+ },
  "swr": {
   "sourceUrl": "https://reference.langchain.com/python/langgraph-sdk/cache/swr",
   "sourceTitle": "swr | langgraph_sdk | LangChain Reference",
@@ -19612,6 +20688,81 @@
   ],
   "gotchas": [
    "data is the complete state after the step, not only the fields changed by that step."
+  ],
+  "checkedAt": "2026-12-04"
+ },
+ "with_agent_name": {
+  "sourceUrl": "https://reference.langchain.com/python/langgraph-supervisor/agent_name/with_agent_name",
+  "sourceTitle": "with_agent_name | langgraph_supervisor | LangChain Reference",
+  "summary": "Wrap a language model to format agent names in messages. The inline mode puts each name into AI message content with XML-style tags.",
+  "explanation": "The function wraps a language model and adds agent-name formatting to its messages. With the \"inline\" mode, the name is placed in the message content with XML-style tags. The message.name field supplies the agent name, and custom agents must set that field on returned AI messages.",
+  "syntax": "with_agent_name(model: LanguageModelLike, agent_name_mode: AgentNameMode) -> LanguageModelLike",
+  "parameters": [
+   {
+    "name": "model",
+    "type": "LanguageModelLike",
+    "description": "Language model to add agent name formatting to."
+   },
+   {
+    "name": "agent_name_mode",
+    "type": "AgentNameMode",
+    "description": "Specifies how the agent name is exposed to the language model."
+   }
+  ],
+  "returns": "LanguageModelLike",
+  "example": {
+   "title": "Add inline agent names",
+   "code": "from langgraph_supervisor.agent_name import with_agent_name\n\nmodel_with_names = with_agent_name(model, \"inline\")\nresponse = model_with_names.invoke(messages)",
+   "language": "python",
+   "explanation": "This wraps a language model so agent names are formatted in messages before and after model calls."
+  },
+  "useCases": [
+   {
+    "title": "Make multi-agent history clear",
+    "scenario": "Several agents contribute to one shared conversation."
+   },
+   {
+    "title": "Expose agent identity",
+    "scenario": "A model needs to see which agent produced each response."
+   },
+   {
+    "title": "Add names to custom agents",
+    "scenario": "A custom agent returns AI messages without automatic naming."
+   }
+  ],
+  "related": [
+   "LanguageModelLike",
+   "AgentNameMode",
+   "create_react_agent",
+   "message.name"
+  ],
+  "since": "v0.0",
+  "interview": [
+   {
+    "question": "What problem does with_agent_name solve?",
+    "answer": "with_agent_name takes a language model and an agent-name mode, then returns a language model with agent-name formatting. It helps keep message histories clear when several agents are involved.",
+    "followUp": "How does the inline mode represent the name? It puts the name inside the message content using XML-style tags."
+   },
+   {
+    "question": "What does the inline agent-name mode do?",
+    "answer": "The \"inline\" mode adds the agent name directly to the AI message content. This lets the model see which agent produced the content in a multi-agent history.",
+    "followUp": "What other message field is used? The agent name is consumed from the message.name field."
+   },
+   {
+    "question": "How are agent names supplied?",
+    "answer": "A model created with create_react_agent sets the name automatically. A custom agent does not necessarily do this, so its returned AI message must include the name.",
+    "followUp": "Why does this matter? Without the name field, the wrapper cannot consume the intended agent identity from the message."
+   }
+  ],
+  "keyPoints": [
+   "The wrapper formats agent names on messages going into and coming out of the model.",
+   "Use it when several agents share one conversation history.",
+   "The inline mode writes the name into AI message content with XML-style tags.",
+   "The wrapper reads the agent identity from the message.name field.",
+   "Agents made with create_react_agent set the name automatically."
+  ],
+  "gotchas": [
+   "Custom agents must set the agent name on the AI message returned by the language model."
   ],
   "checkedAt": "2026-12-04"
  }

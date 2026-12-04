@@ -1,4 +1,2843 @@
 {
+ "AI/ML API Embeddings": {
+  "sourceUrl": "https://docs.langflow.org/bundles-aiml",
+  "sourceTitle": "AI/ML API | Langflow Documentation",
+  "summary": "AI/ML API Embeddings creates vector embeddings through the AI/ML API. It returns an Embeddings object for use in Langflow embedding flows.",
+  "explanation": "The component calls the AI/ML API to create vector embeddings. It returns an Embeddings object, specifically an AIMLEmbeddingsImpl instance, which can be used by embedding-related flow components.",
+  "syntax": "",
+  "parameters": [
+   {
+    "name": "model_name",
+    "type": "String",
+    "description": "Name of the AI/ML embedding model to use."
+   },
+   {
+    "name": "aiml_api_key",
+    "type": "SecretString",
+    "description": "API key used to authenticate with the AI/ML service."
+   }
+  ],
+  "returns": "Embeddings, specifically an AIMLEmbeddingsImpl instance.",
+  "example": {
+   "title": "Component input shape",
+   "code": "from langflow.custom import Component\nfrom langflow.io import DropdownInput, SecretStrInput, Output\nfrom langflow.schema import Data\n\nclass AIMLEmbeddings(Component):\n    display_name = \"AI/ML API Embeddings\"\n    description = \"Creates embeddings with the AI/ML API.\"\n    inputs = [\n        DropdownInput(name=\"model_name\", options=[\"text-embedding-model\"]),\n        SecretStrInput(name=\"aiml_api_key\"),\n    ]\n    outputs = [Output(name=\"embeddings\", method=\"build_embeddings\")]\n\n    def build_embeddings(self) -> Data:\n        return Data(value=\"Configure the component in Langflow\")",
+   "language": "python",
+   "explanation": "This shows the two documented inputs in a custom-component shape. In normal use, select the built-in AI/ML API Embeddings component in Langflow instead of defining it yourself."
+  },
+  "useCases": [
+   {
+    "title": "Create vectors for documents or queries",
+    "scenario": "Vector search"
+   },
+   {
+    "title": "Supply embeddings to embedding-based Langflow components",
+    "scenario": "Retrieval workflows"
+   },
+   {
+    "title": "Choose an embedding model with model_name",
+    "scenario": "Model selection"
+   }
+  ],
+  "related": [
+   "Embedding model components",
+   "AI/ML API text generation",
+   "AI/ML API"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "What does the AI/ML API Embeddings component produce?",
+    "answer": "It generates embeddings through the AI/ML API. Its output is an Embeddings object, implemented as AIMLEmbeddingsImpl.",
+    "followUp": "How can a user change an input that is not visible? Select the component and open its inspection panel; the documentation says all parameters can be modified there."
+   },
+   {
+    "question": "Which inputs configure the embedding component?",
+    "answer": "The model_name input selects the AI/ML embedding model. It is a string input.",
+    "followUp": "What other input is required? aiml_api_key is a secret string used to authenticate with the AI/ML service."
+   },
+   {
+    "question": "Why might the component not be available after installation?",
+    "answer": "The component belongs to the AI/ML bundle. The bundle is an optional provider in the lfx-bundles metapackage, so it must be installed when needed.",
+    "followUp": "How can the bundle be installed? Use the provider extra with lfx-bundles, replacing the bundle placeholder with the provider name shown in the additional-bundles documentation."
+   }
+  ],
+  "keyPoints": [
+   "It creates embeddings by sending requests through the AI/ML API.",
+   "The component returns the standard Embeddings type.",
+   "The concrete returned implementation is AIMLEmbeddingsImpl.",
+   "Set model_name to choose which embedding model the API should use.",
+   "Provide the service key through the secret-string input.",
+   "The inspection panel lets you edit parameters that are hidden in the visual editor."
+  ],
+  "gotchas": [
+   "The visual editor may hide some inputs. Use the component inspection panel to view or change every parameter.",
+   "The embedding service needs an API key for authentication. Keep this value secret."
+  ],
+  "checkedAt": "2026-12-04"
+ },
+ "AI/ML API text generation": {
+  "sourceUrl": "https://docs.langflow.org/bundles-aiml",
+  "sourceTitle": "AI/ML API | Langflow Documentation",
+  "summary": "The AI/ML API text-generation component creates a ChatOpenAI language model for Langflow. Connect its output to another LLM-driven component; the page also documents an embeddings component.",
+  "explanation": "The component creates a ChatOpenAI model configured for the AI/ML API. It returns only a language model, which you can connect to another LLM-based component. Set the model name and API key, then adjust the API base URL, token limit, and temperature as needed.",
+  "syntax": "uv pip install \"lfx-bundles[<bundle>]\"",
+  "parameters": [
+   {
+    "name": "max_tokens",
+    "type": "Integer",
+    "description": "Maximum number of tokens to generate. The documented range is 0–128000; 0 means unlimited."
+   },
+   {
+    "name": "model_kwargs",
+    "type": "Dictionary",
+    "description": "Extra keyword arguments passed to the model."
+   },
+   {
+    "name": "model_name",
+    "type": "String",
+    "description": "Name of the AI/ML model. The available choices are predefined by AIML_CHAT_MODELS."
+   },
+   {
+    "name": "aiml_api_base",
+    "type": "String",
+    "description": "Base URL for the AI/ML API. The default is https://api.aimlapi.com."
+   },
+   {
+    "name": "api_key",
+    "type": "SecretString",
+    "description": "API key used to authenticate with the AI/ML API."
+   },
+   {
+    "name": "temperature",
+    "type": "Float",
+    "description": "Controls output randomness. The default is 0.1."
+   },
+   {
+    "name": "model_name",
+    "type": "String",
+    "description": "Name of the AI/ML embedding model."
+   },
+   {
+    "name": "aiml_api_key",
+    "type": "SecretString",
+    "description": "API key required to authenticate with the AI/ML service."
+   }
+  ],
+  "returns": "Text generation returns a LanguageModel. The AI/ML API Embeddings component returns Embeddings, specifically an AIMLEmbeddingsImpl instance.",
+  "example": {
+   "title": "Create an AI/ML API text-generation model",
+   "code": "from langflow.components.models import ChatOpenAI\n\nmodel = ChatOpenAI(\n    model_name=\"your-aiml-model\",\n    api_key=\"your-aiml-api-key\",\n    aiml_api_base=\"https://api.aimlapi.com\",\n    temperature=0.1,\n    max_tokens=0,\n)",
+   "language": "python",
+   "explanation": "This creates an AI/ML API chat model. Connect the returned language model to another component that accepts a language model."
+  },
+  "useCases": [
+   {
+    "title": "Connect text generation to a workflow",
+    "scenario": "Build a Langflow flow that needs an AI/ML API chat model for a downstream LLM-driven component."
+   },
+   {
+    "title": "Generate embeddings",
+    "scenario": "Create vector representations through the AI/ML API for an embedding workflow."
+   },
+   {
+    "title": "Adjust model behavior",
+    "scenario": "Tune generated output by changing randomness, token limits, or model-specific options."
+   }
+  ],
+  "related": [
+   "LanguageModel",
+   "Smart Transform",
+   "AI/ML API Embeddings",
+   "Embeddings",
+   "AIMLEmbeddingsImpl",
+   "AIML_CHAT_MODELS",
+   "Embedding model components",
+   "AI/ML API Langflow integration"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "What does the AI/ML API text-generation component return?",
+    "answer": "It creates a ChatOpenAI model instance configured to use the AI/ML API. Its output is a LanguageModel, not generated text, so another LLM-driven component must consume it.",
+    "followUp": "How can all component settings be edited in the visual editor? Select the component and open its inspection panel, where hidden parameters are available."
+   },
+   {
+    "question": "Which parameters configure the API model?",
+    "answer": "model_name selects the AI/ML model. api_key authenticates the request, while aiml_api_base identifies the API endpoint and defaults to the documented AI/ML API URL.",
+    "followUp": "What other model controls are available? temperature controls output randomness, and max_tokens limits generated tokens; zero means unlimited."
+   },
+   {
+    "question": "What does the AI/ML API Embeddings component produce?",
+    "answer": "The AI/ML API Embeddings component generates embeddings through the AI/ML API. Its output is an Embeddings object, specifically an AIMLEmbeddingsImpl instance.",
+    "followUp": "How does this differ from text generation? Text generation returns a language model, while the embeddings component returns an embedding implementation for embedding workflows."
+   }
+  ],
+  "keyPoints": [
+   "The AI/ML components are supplied through the optional lfx-bundles package.",
+   "Install the provider by replacing <bundle> with the provider name in the lfx-bundles extra command.",
+   "max_tokens controls the maximum number of generated tokens and accepts values from 0 to 128000.",
+   "model_kwargs lets you pass extra keyword arguments to the underlying model.",
+   "aiml_api_base sets the API endpoint; the documented default is https://api.aimlapi.com.",
+   "temperature changes how random the generated output is, with a documented default of 0.1.",
+   "The embeddings component returns an Embeddings value implemented by AIMLEmbeddingsImpl."
+  ],
+  "gotchas": [
+   "The visual editor may hide some settings. Use the component inspection panel to view or change all parameters.",
+   "This component does not return generated text directly. Connect its language-model output to another compatible component.",
+   "A max_tokens value of 0 means there is no token limit, so use another value when you need to cap output length."
+  ],
+  "checkedAt": "2026-12-04"
+ },
+ "Amazon Bedrock Converse": {
+  "sourceUrl": "https://docs.langflow.org/bundles-amazon",
+  "sourceTitle": "Amazon | Langflow Documentation",
+  "summary": "Amazon Bedrock Converse generates text through the Bedrock Converse API. It returns either a message response or a language model that other Langflow components can use.",
+  "explanation": "Amazon Bedrock Converse sends text-generation requests through the Amazon Bedrock Converse API. It can return a message response or a language-model object that another Langflow component, such as an Agent, can use.",
+  "syntax": "",
+  "parameters": [
+   {
+    "name": "input_value",
+    "type": "String",
+    "description": "Text to generate from."
+   },
+   {
+    "name": "system_message",
+    "type": "String",
+    "description": "System instruction for the model."
+   },
+   {
+    "name": "stream",
+    "type": "Boolean",
+    "description": "Whether to stream the response; this works only in chat."
+   },
+   {
+    "name": "model_id",
+    "type": "String",
+    "description": "Bedrock model identifier."
+   },
+   {
+    "name": "aws_access_key_id",
+    "type": "SecretString",
+    "description": "AWS access key for authentication."
+   },
+   {
+    "name": "aws_secret_access_key",
+    "type": "SecretString",
+    "description": "AWS secret key for authentication."
+   },
+   {
+    "name": "aws_session_token",
+    "type": "SecretString",
+    "description": "AWS session key for temporary credentials."
+   },
+   {
+    "name": "credentials_profile_name",
+    "type": "String",
+    "description": "AWS credentials profile name. The default profile is used when omitted."
+   },
+   {
+    "name": "region_name",
+    "type": "String",
+    "description": "AWS region for Bedrock resources. Default: us-east-1."
+   },
+   {
+    "name": "endpoint_url",
+    "type": "String",
+    "description": "Custom Bedrock service endpoint."
+   },
+   {
+    "name": "temperature",
+    "type": "Float",
+    "description": "Controls output randomness. Default: 0.7."
+   },
+   {
+    "name": "max_tokens",
+    "type": "Integer",
+    "description": "Maximum number of output tokens."
+   }
+  ],
+  "returns": "A Model Response (Message) or a Language Model (LanguageModel), specifically a ChatBedrockConverse instance.",
+  "example": {
+   "title": "Generate text with Bedrock Converse",
+   "code": "from langflow.components.models import AmazonBedrockConverse\n\ncomponent = AmazonBedrockConverse(\n    input_value=\"Write a short greeting.\",\n    model_id=\"your-bedrock-model-id\",\n    aws_access_key_id=\"your-access-key\",\n    aws_secret_access_key=\"your-secret-key\",\n    region_name=\"us-east-1\",\n)\nresponse = component.build_model_response()\nprint(response)",
+   "language": "python",
+   "explanation": "This creates the component with AWS credentials, selects a Bedrock model, and generates a response."
+  },
+  "useCases": [
+   {
+    "title": "Generate text",
+    "scenario": "Use the component's message output when a flow needs generated text directly."
+   },
+   {
+    "title": "Power another Langflow component",
+    "scenario": "Pass the language-model output to an Agent or Smart Transform component."
+   },
+   {
+    "title": "Connect to a custom endpoint",
+    "scenario": "Use a custom AWS service endpoint when the Bedrock service is accessed through one."
+   }
+  ],
+  "related": [
+   "Language model components",
+   "Amazon Bedrock Embeddings",
+   "S3 Bucket Uploader",
+   "Amazon Bedrock"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "What does Amazon Bedrock Converse do?",
+    "answer": "The component uses Amazon Bedrock's Converse API to generate text. It can return either a message response or a language model object.",
+    "followUp": "How can another Langflow component use it? Connect the language-model output to an LLM-driven component such as an Agent or Smart Transform."
+   },
+   {
+    "question": "When should you use the Language Model output?",
+    "answer": "Use the language-model output when another component needs an LLM. The output is a ChatBedrockConverse instance configured from the component parameters.",
+    "followUp": "Why not use the message output for an Agent? A message is generated content, while the Agent needs a configured language model it can call."
+   },
+   {
+    "question": "Which settings are needed for authentication and model selection?",
+    "answer": "The component requires an AWS access key, an AWS secret key, and a model ID. The region defaults to us-east-1 unless another region is provided.",
+    "followUp": "How can temporary AWS credentials be supported? Provide the session token in addition to the access key and secret key."
+   }
+  ],
+  "keyPoints": [
+   "It generates text with Amazon Bedrock large language models through the Converse API.",
+   "The component offers either generated message data or a reusable language-model output.",
+   "Choose the language-model output when another Langflow component must use Bedrock as its LLM.",
+   "Temperature controls randomness: larger values produce less predictable text."
+  ],
+  "gotchas": [
+   "The stream option does not work outside chat use.",
+   "Set the session token only when the AWS credentials are temporary.",
+   "When no credentials profile is set, AWS uses the default profile."
+  ],
+  "checkedAt": "2026-12-04"
+ },
+ "Amazon Bedrock Embeddings": {
+  "sourceUrl": "https://docs.langflow.org/bundles-amazon",
+  "sourceTitle": "Amazon | Langflow Documentation",
+  "summary": "Amazon Bedrock Embeddings loads embedding models from Amazon Bedrock for use in Langflow flows. Configure the model ID and AWS connection settings.",
+  "explanation": "Amazon Bedrock Embeddings loads an embedding model from Amazon Bedrock. Set the model ID and AWS connection settings, such as a region or credentials profile, then use the component in a flow that needs embeddings.",
+  "syntax": "",
+  "parameters": [
+   {
+    "name": "model_id",
+    "type": "String",
+    "description": "Bedrock model identifier, such as amazon.titan-embed-text-v1."
+   },
+   {
+    "name": "aws_access_key_id",
+    "type": "SecretString",
+    "description": "AWS access key used for authentication."
+   },
+   {
+    "name": "aws_secret_access_key",
+    "type": "SecretString",
+    "description": "AWS secret key used for authentication."
+   },
+   {
+    "name": "aws_session_token",
+    "type": "SecretString",
+    "description": "Session key for the AWS account."
+   },
+   {
+    "name": "credentials_profile_name",
+    "type": "String",
+    "description": "AWS profile name from ~/.aws/credentials or ~/.aws/config."
+   },
+   {
+    "name": "region_name",
+    "type": "String",
+    "description": "AWS region, such as us-west-2."
+   },
+   {
+    "name": "endpoint_url",
+    "type": "String",
+    "description": "Optional service endpoint URL that replaces the default AWS endpoint."
+   }
+  ],
+  "returns": "An embedding model loaded from Amazon Bedrock; the page does not specify a separate output type.",
+  "example": {
+   "title": "Create an embedding",
+   "code": "from langflow.components.embeddings import AmazonBedrockEmbeddings\n\nembeddings = AmazonBedrockEmbeddings(\n    model_id=\"amazon.titan-embed-text-v1\",\n    region_name=\"us-west-2\",\n)\nvector = embeddings.embed_query(\"What is Langflow?\")\nprint(len(vector))",
+   "language": "python",
+   "explanation": "This creates an Amazon Bedrock embedding component with a model ID and AWS region, then embeds one text query."
+  },
+  "useCases": [
+   {
+    "title": "Add Bedrock embeddings to a flow",
+    "scenario": "A flow needs vector representations of text for semantic search or retrieval."
+   },
+   {
+    "title": "Use an AWS credentials profile",
+    "scenario": "A deployment uses named AWS profiles instead of passing access keys directly."
+   },
+   {
+    "title": "Set a custom endpoint",
+    "scenario": "A flow must call Bedrock through a non-default service endpoint."
+   }
+  ],
+  "related": [
+   "Amazon Bedrock Converse",
+   "Embedding model components",
+   "Amazon Bedrock",
+   "S3 Bucket Uploader"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "What does the Amazon Bedrock Embeddings component do?",
+    "answer": "It loads an embedding model hosted by Amazon Bedrock. The model_id identifies the model, such as amazon.titan-embed-text-v1.",
+    "followUp": "How can the component authenticate? Provide AWS access keys, a session token, or a credentials profile name with access information."
+   },
+   {
+    "question": "What is model_id used for?",
+    "answer": "model_id is the Bedrock model identifier. It corresponds to the modelId property used by the list-foundation-models API.",
+    "followUp": "What else must be configured for a call? The AWS region must be available directly, through AWS_DEFAULT_REGION, or through ~/.aws/config."
+   },
+   {
+    "question": "Which connection settings can be configured?",
+    "answer": "The component accepts AWS access credentials, a session token, a credentials profile, a region, and an optional endpoint URL. The endpoint URL lets the caller use a service endpoint other than the default AWS endpoint.",
+    "followUp": "When would a custom endpoint matter? Use it when the Bedrock service should be reached through a non-default AWS endpoint."
+   }
+  ],
+  "keyPoints": [
+   "Use this component when a flow needs an embedding model provided by Amazon Bedrock.",
+   "Set model_id to the Bedrock model identifier you want to call.",
+   "The component's model_id follows the same model identifier concept as Bedrock's list-foundation-models API.",
+   "aws_access_key_id supplies an AWS access key for authentication.",
+   "aws_secret_access_key supplies the matching AWS secret key.",
+   "credentials_profile_name selects an AWS profile stored in the standard credentials or config files."
+  ],
+  "gotchas": [
+   "If you omit the region, Langflow uses the AWS default region or the region in your AWS configuration.",
+   "The visual editor may hide some settings. Use the component inspection panel to view or change them."
+  ],
+  "checkedAt": "2026-12-04"
+ },
+ "Anthropic text generation": {
+  "sourceUrl": "https://docs.langflow.org/bundles-anthropic",
+  "sourceTitle": "Anthropic | Langflow Documentation",
+  "summary": "Langflow’s Anthropic bundle adds an enhanced component for generating text with Anthropic chat and language models. It can return a message or a reusable language model for other LLM-driven components.",
+  "explanation": "The component configures an Anthropic Chat model with authentication and generation settings. It can return a message directly or provide a language model for components such as agents and Smart Transform.",
+  "syntax": "",
+  "parameters": [
+   {
+    "name": "max_tokens",
+    "type": "Integer",
+    "description": "Maximum number of tokens to generate. Set to 0 for unlimited tokens. Default: 4096."
+   },
+   {
+    "name": "model",
+    "type": "String",
+    "description": "Name of the Anthropic model to use."
+   },
+   {
+    "name": "anthropic_api_key",
+    "type": "SecretString",
+    "description": "Anthropic API key used for authentication."
+   },
+   {
+    "name": "temperature",
+    "type": "Float",
+    "description": "Controls randomness in generated output. Default: 0.1."
+   },
+   {
+    "name": "anthropic_api_url",
+    "type": "String",
+    "description": "Anthropic API endpoint. Defaults to https://api.anthropic.com when omitted."
+   },
+   {
+    "name": "prefill",
+    "type": "String",
+    "description": "Text placed before generation to guide the response."
+   }
+  ],
+  "returns": "A Model Response (Message) or a Language Model (LanguageModel).",
+  "example": {
+   "title": "Generate text with Anthropic",
+   "code": "from langflow.components.anthropic import AnthropicComponent\n\ncomponent = AnthropicComponent(\n    model=\"claude-3-5-sonnet-latest\",\n    anthropic_api_key=\"YOUR_API_KEY\",\n    max_tokens=256,\n    temperature=0.1,\n)\nresponse = component.build_model().invoke(\"Explain APIs in one sentence.\")\nprint(response.content)",
+   "language": "python",
+   "explanation": "Creates an Anthropic language model with component settings and sends one prompt."
+  },
+  "useCases": [
+   {
+    "title": "Generate text",
+    "scenario": "Create an Anthropic model for text generation in a Langflow workflow."
+   },
+   {
+    "title": "Connect an LLM",
+    "scenario": "Pass Anthropic as the model for an Agent or Smart Transform component."
+   },
+   {
+    "title": "Control generation",
+    "scenario": "Tune output length and randomness with max_tokens and temperature."
+   }
+  ],
+  "related": [
+   "Language model components",
+   "Agent",
+   "Smart Transform",
+   "ChatAnthropic",
+   "Message",
+   "LanguageModel",
+   "lfx-anthropic"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "What does the Anthropic text generation component produce?",
+    "answer": "The component calls Anthropic models such as Claude and can produce either a Message or a LanguageModel. The LanguageModel output is a configured ChatAnthropic instance.",
+    "followUp": "When should the LanguageModel output be used? Use it when another LLM-based component, such as an Agent, needs the Anthropic model."
+   },
+   {
+    "question": "Which parameters control Anthropic text generation?",
+    "answer": "Set model to the Anthropic model name, provide anthropic_api_key for authentication, and adjust max_tokens or temperature for generation. The default temperature is 0.1.",
+    "followUp": "What does max_tokens control? It sets the maximum generated token count; the documentation says 0 means unlimited tokens."
+   },
+   {
+    "question": "How do installation requirements differ between Langflow and lfx?",
+    "answer": "Langflow installations include the bundle components. A direct lfx installation requires the lfx-anthropic package, a restart, and checking the extension list.",
+    "followUp": "How can you verify the bundle loaded? Run lfx extension list after restarting Langflow."
+   }
+  ],
+  "keyPoints": [
+   "The bundle provides Anthropic-specific settings beyond the basic core language model component.",
+   "It generates text with Anthropic chat and language models, including Claude models.",
+   "The output can be a generated message or a reusable language model.",
+   "Choose the language-model output when another LLM-driven component needs Anthropic as its model.",
+   "max_tokens limits the number of tokens the model generates.",
+   "temperature changes how random the generated text is."
+  ],
+  "gotchas": [
+   "Direct lfx installations need the Anthropic bundle installed separately before using these components.",
+   "Use the component inspection panel to view or change parameters that are not shown in the main editor."
+  ],
+  "checkedAt": "2026-12-04"
+ },
+ "arXiv search": {
+  "sourceUrl": "https://docs.langflow.org/bundles-arxiv",
+  "sourceTitle": "arXiv | Langflow Documentation",
+  "summary": "The arXiv search component finds papers on arXiv.org. It takes a query, search field, and result limit, then returns the matches as a Table.",
+  "explanation": "After the bundle is installed and Langflow is restarted, the arXiv search component accepts a query, a search field, and a result limit. It searches arXiv.org and produces the matching papers as a Table.",
+  "syntax": "",
+  "parameters": [
+   {
+    "name": "search_query",
+    "type": "String",
+    "description": "The search query for arXiv papers."
+   },
+   {
+    "name": "search_type",
+    "type": "String",
+    "description": "The field to search in."
+   },
+   {
+    "name": "max_results",
+    "type": "Integer",
+    "description": "The maximum number of results to return."
+   }
+  ],
+  "returns": "A list of search results as a Table.",
+  "example": {
+   "title": "Install and check the bundle",
+   "code": "uv pip install lfx-arxiv\nlfx extension list",
+   "language": "bash",
+   "explanation": "Installs the arXiv bundle and then lists loaded LFX extensions so you can check that it is available."
+  },
+  "useCases": [
+   {
+    "title": "Topic research",
+    "scenario": "Find papers about a research topic such as quantum computing."
+   },
+   {
+    "title": "Bound workflow output",
+    "scenario": "Limit the number of papers passed to later workflow steps."
+   }
+  ],
+  "related": [
+   "Web Search component",
+   "Additional bundles",
+   "Install LFX with bundle components"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "What does the arXiv search component do?",
+    "answer": "The component searches arXiv.org and returns search results as a Table. It uses three inputs: the query, the field to search, and the maximum result count.",
+    "followUp": "How would you control the amount of returned data? Set max_results to the desired maximum number of papers."
+   },
+   {
+    "question": "What is search_query?",
+    "answer": "search_query is the text used to find papers. For example, a query can be about quantum computing.",
+    "followUp": "What other inputs are needed? Provide search_type to choose the field and max_results to limit the results."
+   },
+   {
+    "question": "What are search_type and max_results used for?",
+    "answer": "search_type chooses the field searched in arXiv papers. max_results sets the maximum number of results returned.",
+    "followUp": "What output type should the next component expect? It should accept the Table containing the search results."
+   }
+  ],
+  "keyPoints": [
+   "Use this component to find and retrieve papers from arXiv.org.",
+   "The component output is a Table containing the search results.",
+   "search_query contains the text used to search for papers.",
+   "search_type selects which field the arXiv search uses.",
+   "max_results limits how many papers the component returns."
+  ],
+  "gotchas": [
+   "The bundle is separate from the default Langflow installation. Install it before using the component."
+  ],
+  "checkedAt": "2026-12-04"
+ },
+ "Astra DB": {
+  "sourceUrl": "https://docs.langflow.org/bundles-datastax",
+  "sourceTitle": "DataStax | Langflow Documentation",
+  "summary": "The Astra DB component connects Langflow to Astra DB Serverless databases. It can ingest documents and run vector or hybrid searches.",
+  "explanation": "The Astra DB component connects Langflow to an Astra DB Serverless database through the Data API and DevOps API. It can write documents, create embeddings with an attached model when needed, and search with vector or hybrid methods.",
+  "syntax": "",
+  "parameters": [
+   {
+    "name": "token",
+    "type": "input string",
+    "description": "Astra application token used to access the vector database."
+   },
+   {
+    "name": "environment",
+    "type": "input string",
+    "description": "Astra DB API environment, usually prod."
+   },
+   {
+    "name": "database_name",
+    "type": "input string",
+    "description": "Target database name or a new database."
+   },
+   {
+    "name": "endpoint",
+    "type": "input string",
+    "description": "API endpoint for the selected database region."
+   },
+   {
+    "name": "keyspace",
+    "type": "input string",
+    "description": "Keyspace containing the collection."
+   },
+   {
+    "name": "collection_name",
+    "type": "input string",
+    "description": "Collection used by the flow."
+   },
+   {
+    "name": "embedding_model",
+    "type": "component input",
+    "description": "Embedding component used to generate embeddings."
+   },
+   {
+    "name": "ingest_data",
+    "type": "JSON or Table",
+    "description": "Documents to load, as JSON or Table input."
+   },
+   {
+    "name": "search_query",
+    "type": "string",
+    "description": "Text used for vector search."
+   },
+   {
+    "name": "cache_vector_store",
+    "type": "boolean",
+    "description": "Whether to cache the vector store in Langflow memory."
+   },
+   {
+    "name": "search_type",
+    "type": "selection",
+    "description": "Vector or hybrid search method."
+   },
+   {
+    "name": "reranker",
+    "type": "input",
+    "description": "Reranker used for hybrid search."
+   }
+  ],
+  "returns": "A configured Astra DB vector-store component that can ingest documents or return search results for a flow.",
+  "example": {
+   "title": "Configure an Astra DB vector store",
+   "code": "from langflow.components.datastax import AstraDBVectorStore\n\nstore = AstraDBVectorStore(\n    token=\"AstraCS:...\",\n    environment=\"prod\",\n    database_name=\"my_database\",\n    keyspace=\"default_keyspace\",\n    collection_name=\"documents\",\n)\n",
+   "language": "python",
+   "explanation": "Create an Astra DB vector store component with connection and collection settings."
+  },
+  "useCases": [
+   {
+    "title": "Vector-store RAG",
+    "scenario": "Build a retrieval-augmented generation flow that loads documents into Astra DB and retrieves relevant context for an LLM."
+   },
+   {
+    "title": "Hybrid search",
+    "scenario": "Search documents using both semantic similarity and keyword matches."
+   },
+   {
+    "title": "Integrated embeddings",
+    "scenario": "Use an Astra DB collection's built-in vectorize integration to create embeddings without separate embedding components."
+   }
+  ],
+  "related": [
+   "Astra DB",
+   "Vector Store RAG template",
+   "Hybrid Search RAG template",
+   "AstraDBVectorStore",
+   "Data API",
+   "DevOps API",
+   "OpenAI Embeddings",
+   "Structured Output"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "How does the Astra DB component connect to a database?",
+    "answer": "The component uses an Astra application token, environment, database, keyspace, and collection to connect to Astra DB. It uses AstraDBVectorStore to call the Data API and DevOps API.",
+    "followUp": "What permission is needed to create a database? The application token must have Organization Administrator permissions."
+   },
+   {
+    "question": "What is the difference between vector and hybrid search?",
+    "answer": "Vector search uses an embedding model and a search query. Hybrid search combines vector similarity and lexical search, then reranks the combined results.",
+    "followUp": "How can you check hybrid-search support? Inspect collection metadata and verify that lexical and rerank are enabled."
+   },
+   {
+    "question": "How is Astra DB used in a vector-store RAG flow?",
+    "answer": "In a RAG flow, one Astra DB component loads documents and embeddings, while another retrieves relevant context. Both components must use the same vector store.",
+    "followUp": "What must the retriever support? It must be able to run a similarity search."
+   }
+  ],
+  "keyPoints": [
+   "Use this component to read from and write to Astra DB Serverless databases.",
+   "Provide an Astra application token that can access the target vector database.",
+   "Attach an embedding model when the collection does not provide a vectorize integration.",
+   "The default result count is four, and the number can be changed.",
+   "Search can use similarity, similarity with a threshold, or maximum marginal relevance.",
+   "Add metadata filters to narrow vector or hybrid search results."
+  ],
+  "gotchas": [
+   "If you create a database or collection in the visual editor, wait for initialization before configuring the rest of the flow.",
+   "Use the same embedding model for existing vectors and new searches.",
+   "A collection must be created with the required hybrid-search settings before selecting that search method."
+  ],
+  "checkedAt": "2026-12-04"
+ },
+ "Astra DB CQL": {
+  "sourceUrl": "https://docs.langflow.org/bundles-datastax",
+  "sourceTitle": "DataStax | Langflow Documentation",
+  "summary": "Astra DB CQL is a Langflow component that lets agents query CQL tables in Astra DB. It returns selected table fields as JSON objects, with optional key and filter controls.",
+  "explanation": "Astra DB CQL lets an agent query a table in Astra DB. It returns a list of JSON-like objects containing the selected table fields. Partition keys provide required query values, while clustering keys and static filters can further narrow the results.",
+  "syntax": "",
+  "parameters": [
+   {
+    "name": "Tool Name",
+    "type": "String",
+    "description": "Name used to reference the tool in an agent prompt."
+   },
+   {
+    "name": "Tool Description",
+    "type": "String",
+    "description": "Short description that guides the model when it uses the tool."
+   },
+   {
+    "name": "Keyspace",
+    "type": "String",
+    "description": "Astra DB keyspace name."
+   },
+   {
+    "name": "Table Name",
+    "type": "String",
+    "description": "Name of the Astra DB CQL table to query."
+   },
+   {
+    "name": "Token",
+    "type": "SecretString",
+    "description": "Astra DB authentication token."
+   },
+   {
+    "name": "API Endpoint",
+    "type": "String",
+    "description": "Astra DB API endpoint."
+   },
+   {
+    "name": "Projection Fields",
+    "type": "String",
+    "description": "Comma-separated attributes to return. Default: `*`."
+   },
+   {
+    "name": "Partition Keys",
+    "type": "Dict",
+    "description": "Required model-filled values for the query."
+   },
+   {
+    "name": "Clustering Keys",
+    "type": "Dict",
+    "description": "Optional model-filled values that refine the query."
+   },
+   {
+    "name": "Static Filters",
+    "type": "Dict",
+    "description": "Attribute-value pairs used to filter results."
+   },
+   {
+    "name": "Limit",
+    "type": "String",
+    "description": "Number of records to return."
+   }
+  ],
+  "returns": "A list of JSON objects containing query results from the Astra DB CQL table. Returned fields follow Projection Fields, and the result count follows the limit setting.",
+  "example": {
+   "title": "Query an Astra DB CQL table",
+   "code": "from langflow.components.datastax import AstraDBCQL\n\ncomponent = AstraDBCQL()\ncomponent.keyspace = \"sales\"\ncomponent.table_name = \"orders\"\ncomponent.projection_fields = \"*\"\ncomponent.partition_keys = {\"customer_id!\": \"C001\"}\ncomponent.limit = \"10\"\n\nresults = component.build_results()\nprint(results)",
+   "language": "python",
+   "explanation": "This example configures an Astra DB CQL component to query an orders table for one required partition key."
+  },
+  "useCases": [
+   {
+    "title": "Agent table lookup",
+    "scenario": "An agent needs structured lookup access to records stored in an Astra DB CQL table."
+   },
+   {
+    "title": "Projected query results",
+    "scenario": "A workflow needs only selected columns from matching CQL rows."
+   },
+   {
+    "title": "Key-based filtering",
+    "scenario": "A query must require an account or tenant key and optionally refine results."
+   }
+  ],
+  "related": [
+   "Astra DB",
+   "Astra DB Data API",
+   "Graph RAG",
+   "Hyper-Converged Database (HCD)",
+   "Cassandra bundle"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "What does the Astra DB CQL component return?",
+    "answer": "Astra DB CQL queries CQL tables and returns a list of JSON objects. Each object contains the fields selected by the projection fields setting, and the result count is limited.",
+    "followUp": "How can a query be narrowed? Supply required partition keys, then optionally use clustering keys and static filters."
+   },
+   {
+    "question": "Which settings are needed to identify and access a table?",
+    "answer": "The keyspace and table name identify the CQL data source. The token and API endpoint provide access to Astra DB.",
+    "followUp": "Which settings control returned data? Projection fields choose attributes, and limit controls the number of records."
+   },
+   {
+    "question": "How do partition keys differ from clustering keys?",
+    "answer": "Partition keys are required values that the model must fill before the tool can query. Clustering keys are optional values that refine the query.",
+    "followUp": "How should required model-filled values be marked? Add an exclamation mark to the parameter name, such as `!customer_id`."
+   }
+  ],
+  "keyPoints": [
+   "Agents can use this component as a tool for querying Astra DB CQL tables.",
+   "The component produces a list of JSON objects rather than one combined text value.",
+   "Projection fields decide which attributes appear in each returned data object.",
+   "The number of returned records is capped by the result-limit setting."
+  ],
+  "gotchas": [
+   "The visual editor may hide parameters. Use the component inspection panel to view or change every parameter.",
+   "Mark required partition-key values with an exclamation mark so the model knows it must provide them."
+  ],
+  "checkedAt": "2026-12-04"
+ },
+ "Azure OpenAI": {
+  "sourceUrl": "https://docs.langflow.org/bundles-azure",
+  "sourceTitle": "Azure | Langflow Documentation",
+  "summary": "Langflow’s Azure bundle provides components for Azure OpenAI text generation and embeddings. The text component can return a message or a reusable language model for other LLM-based components.",
+  "explanation": "The Azure OpenAI component uses Azure connection settings and generation options to produce either a message or a reusable language model. The reusable model can serve as the LLM for components such as agents or Smart Transform. The Azure OpenAI Embeddings component uses similar Azure settings to create embeddings.",
+  "syntax": "uv pip install lfx-azure\nlfx extension list",
+  "parameters": [
+   {
+    "name": "Model Name",
+    "type": "String",
+    "description": "Azure OpenAI model name used for text generation."
+   },
+   {
+    "name": "Azure Endpoint",
+    "type": "String",
+    "description": "Azure endpoint, including the resource."
+   },
+   {
+    "name": "Deployment Name",
+    "type": "String",
+    "description": "Azure deployment name."
+   },
+   {
+    "name": "API Version",
+    "type": "String",
+    "description": "Azure OpenAI API version."
+   },
+   {
+    "name": "API Key",
+    "type": "SecretString",
+    "description": "Azure OpenAI API key."
+   },
+   {
+    "name": "Temperature",
+    "type": "Float",
+    "description": "Sampling temperature; defaults to 1.0."
+   },
+   {
+    "name": "Max Tokens",
+    "type": "Integer",
+    "description": "Maximum number of generated tokens; defaults to 1000."
+   },
+   {
+    "name": "Input Value",
+    "type": "String",
+    "description": "Input text for generation."
+   },
+   {
+    "name": "Stream",
+    "type": "Boolean",
+    "description": "Whether to stream the response; defaults to false."
+   },
+   {
+    "name": "Model",
+    "type": "String",
+    "description": "Embedding model name; defaults to text-embedding-3-small."
+   },
+   {
+    "name": "Azure Endpoint",
+    "type": "String",
+    "description": "Azure endpoint, including the resource."
+   },
+   {
+    "name": "Deployment Name",
+    "type": "String",
+    "description": "Azure deployment name."
+   }
+  ],
+  "returns": "Azure OpenAI returns either a Model Response (Message) or a Language Model (LanguageModel). Azure OpenAI Embeddings returns embeddings.",
+  "example": {
+   "title": "Create an Azure OpenAI component",
+   "code": "from langflow.components import AzureOpenAI\n\nmodel = AzureOpenAI(\n    model_name=\"gpt-4o\",\n    azure_endpoint=\"https://example-resource.openai.azure.com/\",\n    deployment_name=\"gpt-4o-deployment\",\n    api_version=\"2024-10-21\",\n    api_key=\"YOUR_API_KEY\",\n    input_value=\"Write a short greeting.\",\n)\nresponse = model.build_results()\nprint(response)",
+   "language": "python",
+   "explanation": "This creates an Azure OpenAI component with deployment settings and an input prompt, then builds its result."
+  },
+  "useCases": [
+   {
+    "title": "Text generation",
+    "scenario": "Use the Azure OpenAI component to generate text from an input prompt."
+   },
+   {
+    "title": "Reusable Azure LLM",
+    "scenario": "Pass the language-model output to an agent or Smart Transform component."
+   },
+   {
+    "title": "Embedding workflows",
+    "scenario": "Create embeddings with an Azure OpenAI embedding model."
+   }
+  ],
+  "related": [
+   "Language model components",
+   "Embedding model components",
+   "Agent",
+   "Smart Transform",
+   "Azure OpenAI Embeddings"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "What does the Azure OpenAI component provide?",
+    "answer": "The Azure OpenAI component generates text. It can return a message or a language model. The language model is configured as an AzureChatOpenAI instance.",
+    "followUp": "When should the language-model output be used? Use it when another LLM-based component, such as an agent or Smart Transform, needs Azure OpenAI as its model."
+   },
+   {
+    "question": "Which parameters connect the component to Azure OpenAI?",
+    "answer": "Required connection settings include the Azure endpoint, deployment name, API version, and API key. The model name identifies the Azure OpenAI model used for generation.",
+    "followUp": "Which settings control generation? Temperature controls sampling, max tokens limits output length, and stream controls whether responses are streamed."
+   },
+   {
+    "question": "What does Azure OpenAI Embeddings do?",
+    "answer": "The embeddings component creates vector embeddings with Azure OpenAI models. Its model defaults to text-embedding-3-small, and it also requires endpoint, deployment, API version, and API key settings.",
+    "followUp": "How does this differ from the text component? Embeddings represent content for embedding-based workflows, while the text component generates model responses or exposes a language model."
+   }
+  ],
+  "keyPoints": [
+   "Azure OpenAI is the bundle component for text generation with Azure OpenAI language models.",
+   "The output can be a generated message or a language model object.",
+   "Choose the language-model output when another LLM-based component needs Azure OpenAI.",
+   "Azure OpenAI Embeddings creates embeddings for workflows that use embedding models.",
+   "Temperature defaults to 1.0, while the maximum generated token count defaults to 1000.",
+   "The embeddings model defaults to text-embedding-3-small."
+  ],
+  "gotchas": [
+   "Use the component inspection panel to view or change parameters that are not shown in the main editor.",
+   "Direct lfx installations need the Azure bundle installed separately before using these components."
+  ],
+  "checkedAt": "2026-12-04"
+ },
+ "Azure OpenAI Embeddings": {
+  "sourceUrl": "https://docs.langflow.org/bundles-azure",
+  "sourceTitle": "Azure",
+  "summary": "Azure OpenAI Embeddings creates embeddings with Azure OpenAI models. Set the model, Azure endpoint, deployment name, API version, and API key.",
+  "explanation": "Azure OpenAI Embeddings creates vector embeddings with an Azure OpenAI model. Configure the model, Azure endpoint, deployment name, API version, and API key before using it in a flow.",
+  "syntax": "AzureOpenAIEmbeddings(model, azure_endpoint, deployment_name, api_version, api_key)",
+  "parameters": [
+   {
+    "name": "Model",
+    "type": "String",
+    "description": "The name of the model to use. Defaults to text-embedding-3-small."
+   },
+   {
+    "name": "Azure Endpoint",
+    "type": "String",
+    "description": "Azure endpoint, including the resource."
+   },
+   {
+    "name": "Deployment Name",
+    "type": "String",
+    "description": "The name of the deployment."
+   },
+   {
+    "name": "API Version",
+    "type": "String",
+    "description": "The API version to use."
+   },
+   {
+    "name": "API Key",
+    "type": "String",
+    "description": "The API key required to access Azure OpenAI."
+   }
+  ],
+  "returns": "Embeddings generated by an Azure OpenAI model.",
+  "example": {
+   "title": "Configure Azure OpenAI embeddings",
+   "code": "from langflow.components.embeddings import AzureOpenAIEmbeddings\n\nembeddings = AzureOpenAIEmbeddings(\n    model=\"text-embedding-3-small\",\n    azure_endpoint=\"https://example-resource.azure.openai.com/\",\n    deployment_name=\"embeddings-deployment\",\n    api_version=\"2024-02-01\",\n    api_key=\"AZURE_OPENAI_API_KEY\",\n)",
+   "language": "python",
+   "explanation": "Creates an Azure OpenAI embedding component with the model, endpoint, deployment, API version, and key settings."
+  },
+  "useCases": [
+   {
+    "title": "Generate embeddings",
+    "scenario": "Create vectors for documents or text in a Langflow flow."
+   },
+   {
+    "title": "Connect to Azure OpenAI",
+    "scenario": "Use a model deployed in an Azure OpenAI resource."
+   },
+   {
+    "title": "Configure advanced parameters",
+    "scenario": "Inspect or change settings not visible in the editor."
+   }
+  ],
+  "related": [
+   "Azure OpenAI",
+   "Embedding model components",
+   "Language Model"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "What does the Azure OpenAI Embeddings component do?",
+    "answer": "The component generates embeddings through Azure OpenAI. Its required configuration includes an Azure endpoint, deployment name, API version, and API key.",
+    "followUp": "Which setting identifies the deployed Azure model? The deployment name identifies the deployment used by the Azure service."
+   },
+   {
+    "question": "Which parameters configure this component?",
+    "answer": "The model parameter selects the embedding model, and its documented default is text-embedding-3-small. The other connection settings tell Langflow how to access the Azure resource.",
+    "followUp": "Where can hidden settings be changed? Select the component and use its inspection panel."
+   },
+   {
+    "question": "What access details must be provided?",
+    "answer": "The API key is required to access the Azure OpenAI service. The endpoint must include the Azure resource, such as an example-resource.azure.openai.com address.",
+    "followUp": "What additional value is needed to target a specific deployment? Supply the deployment name."
+   }
+  ],
+  "keyPoints": [
+   "It creates embeddings with Azure OpenAI models.",
+   "The visual editor may hide some settings.",
+   "The inspection panel lets you edit every component parameter.",
+   "The default model is text-embedding-3-small.",
+   "Set an endpoint that includes the Azure resource.",
+   "Set the Azure deployment name.",
+   "Choose the API version required by the service.",
+   "Provide the API key used for Azure OpenAI access."
+  ],
+  "gotchas": [
+   "Use the component inspection panel to view or change parameters that are not shown in the visual editor."
+  ],
+  "checkedAt": "2026-12-04"
+ },
+ "Bing Search API": {
+  "sourceUrl": "https://docs.langflow.org/bundles-bing",
+  "sourceTitle": "Bing | Langflow Documentation",
+  "summary": "The Bing Search API component sends a query to Bing and returns search results in a table. It needs a Bing subscription key and supports query, endpoint, and result-count settings.",
+  "explanation": "The component sends a query to the Bing Search API. Configure the subscription key, query text, optional custom search URL, and result limit. The component returns the search results as a table.",
+  "syntax": "uv pip install \"lfx-bundles[bing]\"",
+  "parameters": [
+   {
+    "name": "bing_subscription_key",
+    "type": "SecretString",
+    "description": "Bing API subscription key."
+   },
+   {
+    "name": "input_value",
+    "type": "String",
+    "description": "Search query."
+   },
+   {
+    "name": "bing_search_url",
+    "type": "String",
+    "description": "Custom Bing Search URL."
+   },
+   {
+    "name": "k",
+    "type": "Integer",
+    "description": "Number of search results to return."
+   }
+  ],
+  "returns": "A Table containing a list of Bing search results.",
+  "example": {
+   "title": "Run a Bing search",
+   "code": "from langflow.components.bing import BingSearchAPI\n\nsearch = BingSearchAPI()\nsearch.bing_subscription_key = \"YOUR_BING_KEY\"\nsearch.input_value = \"Langflow documentation\"\nsearch.k = 3\nresults = search.build_results()\nprint(results)",
+   "language": "python",
+   "explanation": "This creates the component, sets the required search key and query, limits the result count, and builds the returned table."
+  },
+  "useCases": [
+   {
+    "title": "Retrieve web results for an AI workflow",
+    "scenario": "Search augmentation"
+   },
+   {
+    "title": "Collect several Bing results in a table",
+    "scenario": "Research workflows"
+   },
+   {
+    "title": "Send searches through a custom Bing URL",
+    "scenario": "Custom endpoint use"
+   }
+  ],
+  "related": [
+   "Web Search component",
+   "SearchApi bundle"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "What does the Bing Search API component do?",
+    "answer": "The Bing Search API component calls Bing with a subscription key and a search query. It returns the results as a table.",
+    "followUp": "Which inputs control the request? The key and query are required inputs, while the search URL and result count provide additional control."
+   },
+   {
+    "question": "What are the main inputs?",
+    "answer": "The subscription key authenticates the request. The input value contains the search query.",
+    "followUp": "How can less common settings be changed? Select the component and use its inspection panel."
+   },
+   {
+    "question": "How do result count and endpoint settings work?",
+    "answer": "The `k` value sets how many search results the component returns. The Bing search URL can be replaced with a custom URL.",
+    "followUp": "Why might the custom URL be useful? It allows a deployment to direct requests to a different Bing Search endpoint."
+   }
+  ],
+  "keyPoints": [
+   "Use this component to send searches to Bing.",
+   "The output is a table containing the search results.",
+   "Provide a Bing subscription key for authentication.",
+   "Set the search text with the input value.",
+   "Use `k` to control the number of returned results."
+  ],
+  "gotchas": [
+   "Install the provider bundle before using the component.",
+   "Use the component inspection panel to view or change hidden parameters."
+  ],
+  "checkedAt": "2026-12-04"
+ },
+ "Cassandra Chat Memory": {
+  "sourceUrl": "https://docs.langflow.org/bundles-cassandra",
+  "sourceTitle": "Cassandra | Langflow Documentation",
+  "summary": "Cassandra Chat Memory stores and retrieves chat messages in Apache Cassandra or Astra DB. It exposes the history as Langflow Memory data for use with other memory components.",
+  "explanation": "This component creates a Cassandra-backed chat history. It stores and retrieves messages through LangChain's Cassandra chat message history class. The memory can use an Apache Cassandra database or Astra DB. A session identifier separates one conversation from another.",
+  "syntax": "CassandraChatMemory(database_ref, username, token, keyspace, table_name, session_id, cluster_kwargs)",
+  "parameters": [
+   {
+    "name": "database_ref",
+    "type": "MessageText",
+    "description": "Cassandra contact points or an Astra DB database ID. Required."
+   },
+   {
+    "name": "username",
+    "type": "MessageText",
+    "description": "Cassandra username. Leave empty for Astra DB."
+   },
+   {
+    "name": "token",
+    "type": "SecretString",
+    "description": "Cassandra password or Astra DB token. Required."
+   },
+   {
+    "name": "keyspace",
+    "type": "MessageText",
+    "description": "Cassandra keyspace or Astra DB namespace. Required."
+   },
+   {
+    "name": "table_name",
+    "type": "MessageText",
+    "description": "Table or collection used to store messages. Required."
+   },
+   {
+    "name": "session_id",
+    "type": "MessageText",
+    "description": "Optional unique chat-session identifier."
+   },
+   {
+    "name": "cluster_kwargs",
+    "type": "Dictionary",
+    "description": "Optional extra keyword arguments for Cassandra cluster configuration."
+   }
+  ],
+  "returns": "Memory data containing Cassandra-backed chat history.",
+  "example": {
+   "title": "Create Cassandra chat memory",
+   "code": "from langflow.components.memory import CassandraChatMemory\n\nmemory = CassandraChatMemory(\n    database_ref=\"127.0.0.1\",\n    token=\"password\",\n    keyspace=\"chat_data\",\n    table_name=\"messages\",\n    session_id=\"session-1\",\n)\n",
+   "language": "python",
+   "explanation": "Creates Cassandra chat memory for one session. Set username when using Cassandra authentication. Leave it empty for Astra DB."
+  },
+  "useCases": [
+   {
+    "title": "Cassandra-backed chat memory",
+    "scenario": "Store conversation history in an Apache Cassandra deployment."
+   },
+   {
+    "title": "Astra DB chat history",
+    "scenario": "Use Astra DB as the message store for a flow."
+   },
+   {
+    "title": "Session-based message storage",
+    "scenario": "Keep messages for separate conversations apart."
+   }
+  ],
+  "related": [
+   "Cassandra vector store",
+   "Cassandra Graph",
+   "Message History component",
+   "CassandraChatMessageHistory"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "What does Cassandra Chat Memory do?",
+    "answer": "It stores and retrieves chat messages in an Apache Cassandra-based database. The component creates a CassandraChatMessageHistory instance and passes memory data between storage components.",
+    "followUp": "How can one conversation be separated from another? Use the optional session_id parameter and give each conversation a distinct value."
+   },
+   {
+    "question": "Which connection parameters are required?",
+    "answer": "database_ref identifies the Cassandra contact points or the Astra DB database ID. token is required and represents the Cassandra password or Astra DB token.",
+    "followUp": "What additional connection settings can be supplied? Use cluster_kwargs for extra Cassandra cluster configuration keyword arguments."
+   },
+   {
+    "question": "How are stored messages organized?",
+    "answer": "The component uses keyspace or Astra DB namespace, table_name or collection, and an optional session_id. username is used for Cassandra and should be empty for Astra DB.",
+    "followUp": "What happens if session_id is omitted? The component can still store messages, but the documentation does not define a session-specific identifier for that use."
+   }
+  ],
+  "keyPoints": [
+   "The component provides persistent chat message storage backed by Cassandra.",
+   "Its output is designed to connect with other memory components through Langflow's Memory type.",
+   "The implementation relies on LangChain's Cassandra chat history class.",
+   "database_ref accepts Cassandra contact points or an Astra DB database identifier.",
+   "keyspace selects the Cassandra keyspace or Astra DB namespace.",
+   "session_id can identify the conversation whose messages are being stored."
+  ],
+  "gotchas": [
+   "Open the component inspection panel to edit parameters that are not shown in the main editor.",
+   "Do not provide a username when the database is Astra DB.",
+   "Search options such as score thresholds and metadata filters do not affect write operations."
+  ],
+  "checkedAt": "2026-12-04"
+ },
+ "Cassandra Graph": {
+  "sourceUrl": "https://docs.langflow.org/bundles-cassandra",
+  "sourceTitle": "Cassandra | Langflow Documentation",
+  "summary": "Cassandra Graph connects Langflow to a Cassandra-based graph vector store. It supports graph traversal, similarity search, metadata filters, and writing data to the store.",
+  "explanation": "Cassandra Graph uses a Cassandra graph vector store to search documents through graph traversal and similarity matching. It can also write data to the vector store. Configure the database, credentials, keyspace, table, setup mode, and search inputs in the component.",
+  "syntax": "",
+  "parameters": [
+   {
+    "name": "database_ref",
+    "type": "Contact Points / Astra Database ID",
+    "description": "Cassandra contact points or an Astra database ID."
+   },
+   {
+    "name": "username",
+    "type": "Username",
+    "description": "Database username. Leave empty for Astra DB."
+   },
+   {
+    "name": "token",
+    "type": "Password / Astra DB Token",
+    "description": "Cassandra password or Astra application token."
+   },
+   {
+    "name": "keyspace",
+    "type": "Keyspace",
+    "description": "Keyspace containing the vector store."
+   },
+   {
+    "name": "table_name",
+    "type": "Table Name",
+    "description": "Table or collection used as the vector store."
+   },
+   {
+    "name": "setup_mode",
+    "type": "Setup Mode",
+    "description": "Table setup mode: Sync or Off."
+   },
+   {
+    "name": "cluster_kwargs",
+    "type": "Dictionary",
+    "description": "Additional Cassandra cluster keyword arguments."
+   },
+   {
+    "name": "search_query",
+    "type": "Search Query",
+    "description": "Query string for similarity search."
+   },
+   {
+    "name": "ingest_data",
+    "type": "Data",
+    "description": "Data loaded into the vector store as raw chunks and embeddings."
+   },
+   {
+    "name": "search_score_threshold",
+    "type": "Score Threshold",
+    "description": "Similarity threshold for the supported threshold search type."
+   },
+   {
+    "name": "search_filter",
+    "type": "Search Metadata Filter",
+    "description": "Optional metadata filters used with graph traversal and similarity search."
+   }
+  ],
+  "returns": "Search results can be emitted as a list of JSON objects or as a tabular Table. The component can also write data to the vector store.",
+  "example": {
+   "title": "Configure Cassandra Graph",
+   "code": "from langflow.components.vectorstores import CassandraGraph\n\ncomponent = CassandraGraph()\ncomponent.database_ref = \"127.0.0.1\"\ncomponent.username = \"cassandra\"\ncomponent.token = \"password\"\ncomponent.keyspace = \"my_keyspace\"\ncomponent.table_name = \"my_vectors\"\ncomponent.setup_mode = \"Sync\"\n",
+   "language": "python",
+   "explanation": "This creates a Cassandra Graph component and sets the required database and vector-store fields."
+  },
+  "useCases": [
+   {
+    "title": "Graph-based retrieval",
+    "scenario": "Use a Cassandra-compatible cluster to retrieve documents through graph traversal and similarity search."
+   },
+   {
+    "title": "Vector-store ingestion",
+    "scenario": "Load raw chunks and embeddings into a Cassandra vector store."
+   },
+   {
+    "title": "Filtered retrieval",
+    "scenario": "Apply metadata conditions together with graph and similarity search."
+   }
+  ],
+  "related": [
+   "Cassandra vector store",
+   "Cassandra Chat Memory",
+   "DataStax bundle",
+   "CassandraGraphVectorStore"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "What does the Cassandra Graph component do?",
+    "answer": "It uses CassandraGraphVectorStore for graph traversal and graph-based document retrieval. It also supports writing data to the vector store.",
+    "followUp": "How can search results leave the component? They can be passed downstream as JSON objects or as a Table, and the output format can be selected in the editor."
+   },
+   {
+    "question": "How are Cassandra and Astra DB connections configured?",
+    "answer": "database_ref contains Cassandra contact points or an Astra database ID. username is used for a database login but should be empty for Astra DB, while token holds the password or Astra application token.",
+    "followUp": "Which credential changes for Astra DB? The database reference becomes the Astra database ID, username is omitted, and token contains the Astra application token."
+   },
+   {
+    "question": "What is setup_mode used for?",
+    "answer": "setup_mode controls Cassandra table setup. Its available values are Sync, which is the default, and Off.",
+    "followUp": "What other connection settings can be supplied? cluster_kwargs accepts an optional dictionary of extra Cassandra cluster configuration arguments."
+   }
+  ],
+  "keyPoints": [
+   "Set database_ref to Cassandra contact points or an Astra DB database ID.",
+   "Use username for Cassandra authentication, but leave it blank with Astra DB.",
+   "keyspace identifies where the vector-store table is stored.",
+   "table_name selects the table or collection used as the vector store.",
+   "setup_mode controls how the Cassandra table is configured before use."
+  ],
+  "gotchas": [
+   "Do not provide a username when connecting to Astra DB.",
+   "The similarity threshold affects reads only when that search type is selected."
+  ],
+  "checkedAt": "2026-12-04"
+ },
+ "Cassandra vector store": {
+  "sourceUrl": "https://docs.langflow.org/bundles-cassandra",
+  "sourceTitle": "Cassandra | Langflow Documentation",
+  "summary": "Langflow's Cassandra component reads and writes Cassandra-based vector stores. It supports configurable search behavior, metadata filters, and JSON or Table query results.",
+  "explanation": "The Cassandra component connects Langflow to Cassandra-based vector stores through a CassandraVectorStore instance. Its inputs configure provider-specific settings such as the connection, index, schema, search type, and filters. Queries return search results for later components as JSON objects or a Table.",
+  "syntax": "uv pip install \"lfx-bundles[cassandra]\"",
+  "parameters": [
+   {
+    "name": "search_score_threshold",
+    "type": "input parameter",
+    "description": "Minimum similarity score for the supported threshold search mode."
+   },
+   {
+    "name": "search_filter",
+    "type": "dictionary input parameter",
+    "description": "Optional metadata filters used with graph traversal and similarity search."
+   }
+  ],
+  "returns": "Search results as a list of JSON objects or a tabular Table, depending on the selected output format.",
+  "example": {
+   "title": "Install the Cassandra bundle",
+   "code": "uv pip install \"lfx-bundles[cassandra]\"",
+   "language": "bash",
+   "explanation": "Install the optional Cassandra provider bundle before using Cassandra components."
+  },
+  "useCases": [
+   {
+    "title": "Cassandra vector search",
+    "scenario": "Store and retrieve embeddings in an Apache Cassandra or Astra DB-backed vector store."
+   },
+   {
+    "title": "Flow retrieval output",
+    "scenario": "Pass vector-search results to later nodes as structured JSON or a table."
+   },
+   {
+    "title": "Filtered retrieval",
+    "scenario": "Limit retrieval with metadata conditions or a similarity threshold."
+   }
+  ],
+  "related": [
+   "DataStax bundle",
+   "Create a vector RAG chatbot",
+   "Cassandra Chat Memory",
+   "Cassandra Graph"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "What does the Cassandra component use to access the vector store?",
+    "answer": "The component uses a CassandraVectorStore instance to perform vector-store reads and writes. The instance is configured by the component's provider-specific parameters.",
+    "followUp": "How can query results move through a flow? They can be emitted as JSON objects or as a Table, and the output format can be selected when both are available."
+   },
+   {
+    "question": "What is the purpose of search_filter?",
+    "answer": "The search metadata filter is optional. It adds metadata conditions alongside graph traversal and similarity search.",
+    "followUp": "When would a score threshold be useful? Use it with the Similarity with score threshold search type to remove results below a minimum similarity score."
+   },
+   {
+    "question": "How is the Cassandra provider installed?",
+    "answer": "The bundle is an optional provider package. Install it with the Cassandra extra when Cassandra components are needed.",
+    "followUp": "What is the broader installation option? A torch-free Langflow installation can include all bundles with the langflow[bundles] extra."
+   }
+  ],
+  "keyPoints": [
+   "The bundle provides Langflow components for Cassandra integrations.",
+   "The Cassandra component supports both storing data and reading it from a Cassandra vector store.",
+   "The component uses a CassandraVectorStore object for its underlying vector-store operations.",
+   "Vector-store queries can produce JSON-object lists or tabular Table output.",
+   "Search Score Threshold sets the minimum accepted similarity score.",
+   "search_filter accepts optional metadata conditions for searches."
+  ],
+  "gotchas": [
+   "The editor may hide some inputs. Use the component inspection panel to view or change all parameters.",
+   "Some inputs appear only after related settings or choices are made.",
+   "Search Score Threshold does not affect every search mode."
+  ],
+  "checkedAt": "2026-12-04"
+ },
+ "Cleanlab Evaluator": {
+  "sourceUrl": "https://docs.langflow.org/bundles-cleanlab",
+  "sourceTitle": "Cleanlab | Langflow Documentation",
+  "summary": "Cleanlab Evaluator measures how trustworthy an LLM response is. It returns a 0–1 score, an explanation, and the original response for downstream remediation.",
+  "explanation": "Cleanlab Evaluator checks a prompt and model response with a Cleanlab evaluation model. It returns a trust score from 0 to 1 and an explanation. Its original response output can connect to Cleanlab Remediator, which can show, warn about, or replace low-trust results.",
+  "syntax": "uv pip install \"lfx-bundles[cleanlab]\"",
+  "parameters": [
+   {
+    "name": "system_prompt",
+    "type": "Message",
+    "description": "Optional system message placed before the prompt."
+   },
+   {
+    "name": "prompt",
+    "type": "Message",
+    "description": "User-facing input sent to the LLM."
+   },
+   {
+    "name": "response",
+    "type": "Message",
+    "description": "Model response to evaluate."
+   },
+   {
+    "name": "cleanlab_api_key",
+    "type": "Secret",
+    "description": "Cleanlab API key."
+   },
+   {
+    "name": "cleanlab_evaluation_model",
+    "type": "Dropdown",
+    "description": "Cleanlab evaluation model, such as GPT-4 or Claude."
+   },
+   {
+    "name": "quality_preset",
+    "type": "Dropdown",
+    "description": "Setting for the speed-versus-accuracy tradeoff."
+   }
+  ],
+  "returns": "The component returns score (a float from 0 to 1), explanation (a Message), and response (the original Message).",
+  "example": {
+   "title": "Evaluate a response",
+   "code": "from langflow.components.cleanlab import CleanlabEvaluator\n\nresult = CleanlabEvaluator(\n    prompt=\"What is Langflow?\",\n    response=\"Langflow is a visual builder for AI workflows.\",\n    cleanlab_api_key=\"YOUR_CLEANLAB_API_KEY\",\n).run()\n\nprint(result.score)\nprint(result.explanation)",
+   "language": "python",
+   "explanation": "This example evaluates a prompt and response pair and prints the trust score and its explanation."
+  },
+  "useCases": [
+   {
+    "title": "Score an LLM response",
+    "scenario": "An LLM flow needs a trust signal before showing an answer."
+   },
+   {
+    "title": "Remediate low-trust output",
+    "scenario": "A flow should warn users or hide answers below a chosen trust level."
+   },
+   {
+    "title": "Evaluate RAG results",
+    "scenario": "A RAG flow needs checks for context and answer quality."
+   }
+  ],
+  "related": [
+   "Cleanlab Remediator",
+   "Cleanlab RAG Evaluator",
+   "Cleanlab Evaluations"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "What does Cleanlab Evaluator do?",
+    "answer": "The component evaluates a system message, user prompt, and model response with Cleanlab. It returns a floating-point trust score from 0 to 1 and an explanation.",
+    "followUp": "How can the evaluated response continue through a flow? Connect the component's response output to Cleanlab Remediator or another downstream component."
+   },
+   {
+    "question": "Which model evaluates the response?",
+    "answer": "The evaluation model is selected with cleanlab_evaluation_model. It can differ from the model that generated the response, so evaluation and generation do not have to use the same model.",
+    "followUp": "What other setting changes the evaluation behavior? quality_preset controls the tradeoff between evaluation speed and accuracy."
+   },
+   {
+    "question": "How are low-trust responses handled?",
+    "answer": "Cleanlab Remediator uses the evaluator's trust score to decide whether to return the response, add a warning, or replace it with a fallback message. The threshold, warning text, and fallback message are configurable.",
+    "followUp": "How can a flow hide an untrusted answer? Configure the remediator to replace it with a fallback message."
+   }
+  ],
+  "keyPoints": [
+   "Cleanlab Evaluator gives an LLM response a trust score between 0 and 1.",
+   "It evaluates a prompt and response together, then provides a reason for the score.",
+   "system_prompt is optional and is placed before the user prompt.",
+   "cleanlab_evaluation_model selects the model used for evaluation, such as GPT-4 or Claude.",
+   "quality_preset controls the balance between faster evaluation and higher accuracy.",
+   "Remediator uses the trust score to show the answer, warn the user, or replace the answer."
+  ],
+  "gotchas": [
+   "You must provide a Cleanlab API key before the component can evaluate a response.",
+   "Use the component inspection panel to view or change parameters that are not shown in the main editor."
+  ],
+  "checkedAt": "2026-12-04"
+ },
+ "Cleanlab RAG Evaluator": {
+  "sourceUrl": "https://docs.langflow.org/bundles-cleanlab",
+  "sourceTitle": "Cleanlab | Langflow Documentation",
+  "summary": "Cleanlab RAG Evaluator measures trust in RAG and LLM outputs. It can score context sufficiency, response groundedness, helpfulness, and query ease, and returns an explanation and evaluation summary.",
+  "explanation": "The Cleanlab RAG Evaluator checks a RAG or LLM result against its query and retrieved context. It can calculate an overall trust score and optional scores for context sufficiency, groundedness, helpfulness, and query ease. The result also includes an explanation and a summary of the evaluation.",
+  "syntax": "",
+  "parameters": [
+   {
+    "name": "cleanlab_api_key",
+    "type": "Secret",
+    "description": "Your Cleanlab API key."
+   },
+   {
+    "name": "cleanlab_evaluation_model",
+    "type": "Dropdown",
+    "description": "Cleanlab's evaluation model, such as GPT-4 or Claude."
+   },
+   {
+    "name": "quality_preset",
+    "type": "Dropdown",
+    "description": "The tradeoff between evaluation speed and accuracy."
+   },
+   {
+    "name": "context",
+    "type": "Message",
+    "description": "Retrieved context from the RAG system."
+   },
+   {
+    "name": "query",
+    "type": "Message",
+    "description": "The original user query."
+   },
+   {
+    "name": "response",
+    "type": "Message",
+    "description": "The model response based on the context and query."
+   },
+   {
+    "name": "run_context_sufficiency",
+    "type": "Boolean",
+    "description": "Enable context sufficiency evaluation."
+   },
+   {
+    "name": "run_response_groundedness",
+    "type": "Boolean",
+    "description": "Enable response groundedness evaluation."
+   },
+   {
+    "name": "run_response_helpfulness",
+    "type": "Boolean",
+    "description": "Enable response helpfulness evaluation."
+   },
+   {
+    "name": "run_query_ease",
+    "type": "Boolean",
+    "description": "Enable query ease evaluation."
+   }
+  ],
+  "returns": "trust_score (Number), trust_explanation (Message), other_scores (Dictionary), and evaluation_summary (Message).",
+  "example": {
+   "title": "Evaluate a RAG response",
+   "code": "from langflow.components.cleanlab import CleanlabRAGEvaluator\n\nresult = CleanlabRAGEvaluator(\n    cleanlab_api_key=\"YOUR_API_KEY\",\n    context=\"The product has a 30-day return policy.\",\n    query=\"How long is the return period?\",\n    response=\"Customers can return products within 30 days.\",\n    run_context_sufficiency=True,\n    run_response_groundedness=True,\n    run_response_helpfulness=True,\n    run_query_ease=True,\n).run()\n\nprint(result.trust_score)\nprint(result.trust_explanation)",
+   "language": "python",
+   "explanation": "This example shows the component inputs and reads its trust score and explanation. Use the component in a Langflow flow and connect the context, query, and response values."
+  },
+  "useCases": [
+   {
+    "title": "Validate RAG grounding",
+    "scenario": "Check whether retrieved documents support an answer before showing it."
+   },
+   {
+    "title": "Evaluate pipeline output",
+    "scenario": "Measure answer quality across several RAG metrics."
+   },
+   {
+    "title": "Remediate weak responses",
+    "scenario": "Send low-trust results to a warning or fallback step."
+   }
+  ],
+  "related": [
+   "Cleanlab Evaluator",
+   "Cleanlab Remediator",
+   "Cleanlab Evaluations",
+   "Cleanlab components"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "What inputs does Cleanlab RAG Evaluator need?",
+    "answer": "The component receives a Cleanlab API key, an evaluation model, a quality preset, context, query, and response. Boolean options select which additional RAG metrics to run.",
+    "followUp": "How would you evaluate a complete RAG flow? Connect the flow's context, query, and response outputs to the evaluator, then inspect the trust score and evaluation summary."
+   },
+   {
+    "question": "What outputs can the component produce?",
+    "answer": "It returns an overall trust score, an explanation, optional metric scores in a dictionary, and an evaluation summary. The optional scores depend on the enabled checks.",
+    "followUp": "What does the summary add? It includes the query, context, response, and all evaluation results in one message."
+   },
+   {
+    "question": "Which RAG qualities can it measure?",
+    "answer": "The evaluator can check whether context supports the query, whether the response is grounded in context, how helpful the response is, and whether the query is vague, complex, or adversarial.",
+    "followUp": "How can an untrustworthy result be handled? Pass it to Cleanlab Remediator, which can warn about it or replace it with fallback text."
+   }
+  ],
+  "keyPoints": [
+   "Use this component to evaluate outputs from RAG and LLM pipelines.",
+   "The main result is an overall trust score.",
+   "Additional enabled metric scores are returned in a dictionary.",
+   "Context sufficiency checks whether the retrieved context supports an answer.",
+   "Response groundedness checks whether the answer is supported by the context.",
+   "Query ease evaluates whether the user query is vague, complex, or adversarial."
+  ],
+  "gotchas": [
+   "The visual editor may hide some inputs. Open the component inspection panel to view and change every parameter.",
+   "The Cleanlab evaluation model can differ from the model that produced the response.",
+   "Use Cleanlab Remediator after evaluation when low-trust responses need a warning or fallback message."
+  ],
+  "checkedAt": "2026-12-04"
+ },
+ "Cleanlab Remediator": {
+  "sourceUrl": "https://docs.langflow.org/bundles-cleanlab",
+  "sourceTitle": "Cleanlab | Langflow Documentation",
+  "summary": "Cleanlab components evaluate trust in LLM and RAG responses. They can score and explain responses, then pass, warn about, or replace low-trust results.",
+  "explanation": "Cleanlab Evaluator returns a trust score, an explanation, and the original response. Cleanlab Remediator uses these values to pass the response, show a warning, or replace it with fallback text. Cleanlab RAG Evaluator measures trust and selected RAG metrics for a query, its context, and its response.",
+  "syntax": "uv pip install \"lfx-bundles[cleanlab]\"",
+  "parameters": [
+   {
+    "name": "cleanlab_api_key",
+    "type": "Secret",
+    "description": "Cleanlab API key."
+   },
+   {
+    "name": "response",
+    "type": "Message",
+    "description": "Response to potentially remediate."
+   },
+   {
+    "name": "score",
+    "type": "Number",
+    "description": "Trust score from Cleanlab Evaluator."
+   },
+   {
+    "name": "explanation",
+    "type": "Message",
+    "description": "Explanation to append if a warning is shown. Optional."
+   },
+   {
+    "name": "threshold",
+    "type": "Float",
+    "description": "Minimum trust score needed to pass a response unchanged."
+   },
+   {
+    "name": "show_untrustworthy_response",
+    "type": "Boolean",
+    "description": "Whether to display or hide the original response with a warning."
+   },
+   {
+    "name": "untrustworthy_warning_text",
+    "type": "Prompt",
+    "description": "Warning text for untrustworthy responses."
+   },
+   {
+    "name": "fallback_text",
+    "type": "Prompt",
+    "description": "Fallback message if the response is hidden."
+   }
+  ],
+  "returns": "Cleanlab Evaluator returns score, explanation, and response. Cleanlab Remediator returns remediated_response, a Message containing the final user-facing message. Cleanlab RAG Evaluator returns trust_score, trust_explanation, other_scores, evaluation_summary, and response.",
+  "example": {
+   "title": "Install the Cleanlab bundle",
+   "code": "uv pip install \"lfx-bundles[cleanlab]\"",
+   "language": "bash",
+   "explanation": "Install the optional Cleanlab bundle before using these components."
+  },
+  "useCases": [
+   {
+    "title": "Evaluate an LLM response",
+    "scenario": "An LLM returns an answer and the application needs a trust score and explanation."
+   },
+   {
+    "title": "Remediate low-trust output",
+    "scenario": "A response should be shown only when its score meets a configured limit."
+   },
+   {
+    "title": "Evaluate a RAG pipeline",
+    "scenario": "A RAG flow needs checks for context and answer quality."
+   }
+  ],
+  "related": [
+   "Cleanlab Evaluator",
+   "Cleanlab RAG Evaluator",
+   "Cleanlab Remediator",
+   "Cleanlab Evaluations",
+   "Cleanlab API key"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "What does Cleanlab Evaluator return?",
+    "answer": "Cleanlab Evaluator produces a numeric trust score from 0 to 1, an explanation, and the original response. The original response can be passed to Cleanlab Remediator.",
+    "followUp": "How can an application act on a low score? Connect the score, explanation, and response to Cleanlab Remediator, then configure its threshold and fallback behavior."
+   },
+   {
+    "question": "How does Cleanlab Remediator handle an untrustworthy response?",
+    "answer": "Cleanlab Remediator compares the score with its threshold. It can keep the response, show it with a warning, or hide it and return fallback text.",
+    "followUp": "What controls whether the original text is shown? The show_untrustworthy_response setting controls that behavior."
+   },
+   {
+    "question": "What does Cleanlab RAG Evaluator measure and return?",
+    "answer": "Cleanlab RAG Evaluator evaluates the query, context, and response. It can return an overall trust score, an explanation, optional metric scores, a Markdown summary, and the original response.",
+    "followUp": "How can the result affect a user-facing answer? Connect the original response and evaluation values to Cleanlab Remediator to apply response policy."
+   }
+  ],
+  "keyPoints": [
+   "Cleanlab Evaluator gives an LLM response a trust score from 0 to 1.",
+   "It also returns an explanation for the score.",
+   "Remediator uses the evaluator score to choose how to handle the response.",
+   "It can show the response, add a warning, or replace it with fallback text.",
+   "RAG Evaluator checks trust in RAG and LLM pipeline outputs.",
+   "Its RAG metrics include context sufficiency, groundedness, helpfulness, and query ease."
+  ],
+  "gotchas": [
+   "Cleanlab is optional, so install the Cleanlab bundle before using its components.",
+   "Use the component inspection panel to view or change hidden parameters."
+  ],
+  "checkedAt": "2026-12-04"
+ },
+ "ClickHouse vector store": {
+  "sourceUrl": "https://docs.langflow.org/bundles-clickhouse",
+  "sourceTitle": "ClickHouse | Langflow Documentation",
+  "summary": "Langflow’s ClickHouse component reads and writes vectors in a ClickHouse vector store. It supports configurable embeddings, search-result limits, score thresholds, and optional in-memory caching.",
+  "explanation": "The component connects Langflow to a ClickHouse vector store. It uses a provider-specific LangChain vector-store instance, configured with component inputs such as the connection string, index name, and schema. Read operations return search results that can be sent to later flow components as JSON objects or a table.",
+  "syntax": "uv pip install \"lfx-bundles[clickhouse]\"",
+  "parameters": [
+   {
+    "name": "embedding",
+    "type": "input",
+    "description": "Embedding model used by the vector store."
+   },
+   {
+    "name": "number_of_results",
+    "type": "input",
+    "description": "Maximum number of search results for reads. Default: 4."
+   },
+   {
+    "name": "score_threshold",
+    "type": "input",
+    "description": "Similarity-score cutoff for reads. Unset by default."
+   },
+   {
+    "name": "cache",
+    "type": "input",
+    "description": "Whether to cache the vector store in memory for faster reads. Enabled by default."
+   }
+  ],
+  "returns": "For queries, search results can be emitted as a list of JSON objects or as a tabular Table.",
+  "example": {
+   "title": "Install the ClickHouse bundle",
+   "code": "uv pip install \"lfx-bundles[clickhouse]\"",
+   "language": "bash",
+   "explanation": "Install the optional ClickHouse bundle for a standalone LFX installation."
+  },
+  "useCases": [
+   {
+    "title": "Vector storage",
+    "scenario": "Store embedded documents in ClickHouse for later similarity searches."
+   },
+   {
+    "title": "Similarity search",
+    "scenario": "Retrieve similar items and pass them to later nodes as JSON objects or a table."
+   },
+   {
+    "title": "RAG retrieval",
+    "scenario": "Use the component in a retrieval-augmented generation flow."
+   }
+  ],
+  "related": [
+   "Create a vector RAG chatbot",
+   "LangChain vector store",
+   "Additional bundles",
+   "lfx-bundles"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "How does the ClickHouse component work in Langflow?",
+    "answer": "The component reads from and writes to a ClickHouse vector store through a provider-specific LangChain vector-store instance. Its inputs configure that instance.",
+    "followUp": "How can search results move through a flow? They can be emitted as JSON objects or as a tabular Table, when both formats are available."
+   },
+   {
+    "question": "Which inputs control vector search?",
+    "answer": "The embedding input supplies the model used by the component. Number of Results controls how many search results are returned, and its documented default is 4.",
+    "followUp": "Does Number of Results affect writes? No. The documentation says it is relevant only to reads."
+   },
+   {
+    "question": "What does the cache setting do?",
+    "answer": "The component can cache the vector store in memory. This is enabled by default and is intended to make reads faster.",
+    "followUp": "What should be checked when a setting is not visible? Select the component and inspect its full parameter panel."
+   }
+  ],
+  "keyPoints": [
+   "ClickHouse support is an optional bundle, not part of the default provider set.",
+   "Use this component for both storing vectors and retrieving similar items from ClickHouse.",
+   "The embedding input selects the model that creates or compares vector representations.",
+   "Number of Results sets the size of a read result list.",
+   "The cache option keeps the vector store in memory to speed up reads and starts enabled."
+  ],
+  "gotchas": [
+   "The visual editor may hide some inputs. Use the component inspection panel to view or change all parameters.",
+   "Number of Results affects searches, not writes.",
+   "Score filtering is disabled unless you set a threshold."
+  ],
+  "checkedAt": "2026-12-04"
+ },
+ "Cloudflare Workers AI Embeddings": {
+  "sourceUrl": "https://docs.langflow.org/bundles-cloudflare",
+  "sourceTitle": "Cloudflare | Langflow Documentation",
+  "summary": "Cloudflare Workers AI Embeddings generates text embeddings with Cloudflare Workers AI models. It is an optional Langflow or standalone LFX bundle.",
+  "explanation": "This component creates text embeddings through Cloudflare Workers AI. Configure it with your Cloudflare account details, an embedding model, and optional request settings such as batching, newline removal, the API base URL, and extra headers.",
+  "syntax": "uv pip install \"lfx-bundles[cloudflare]\"",
+  "parameters": [
+   {
+    "name": "account_id",
+    "type": "input parameter",
+    "description": "Cloudflare account ID."
+   },
+   {
+    "name": "api_token",
+    "type": "input parameter",
+    "description": "Cloudflare API token."
+   },
+   {
+    "name": "model_name",
+    "type": "input parameter",
+    "description": "Supported model used to generate embeddings."
+   },
+   {
+    "name": "strip_new_lines",
+    "type": "input parameter",
+    "description": "Whether to remove newlines from input text."
+   },
+   {
+    "name": "batch_size",
+    "type": "input parameter",
+    "description": "Number of texts processed in each batch."
+   },
+   {
+    "name": "api_base_url",
+    "type": "input parameter",
+    "description": "Base URL for the Cloudflare API."
+   },
+   {
+    "name": "headers",
+    "type": "input parameter",
+    "description": "Extra headers for the embedding request."
+   }
+  ],
+  "returns": "Embeddings generated by a Cloudflare Workers AI model.",
+  "example": {
+   "title": "Install the Cloudflare bundle",
+   "code": "uv pip install \"lfx-bundles[cloudflare]\"",
+   "language": "bash",
+   "explanation": "Installs the optional Cloudflare provider bundle for a standalone LFX installation."
+  },
+  "useCases": [
+   {
+    "title": "Document embedding",
+    "scenario": "Create vector representations of documents for semantic search or retrieval workflows."
+   },
+   {
+    "title": "Query embedding",
+    "scenario": "Convert user queries into vectors that can be compared with stored document embeddings."
+   },
+   {
+    "title": "Request customization",
+    "scenario": "Control request processing with batching, newline removal, custom endpoints, or headers."
+   }
+  ],
+  "related": [
+   "Embedding model components",
+   "Cloudflare Workers AI models",
+   "lfx-bundles",
+   "Additional bundles"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "What does Cloudflare Workers AI Embeddings do?",
+    "answer": "The component uses Cloudflare Workers AI to turn input text into embeddings. It needs an account ID, API token, and supported embedding model.",
+    "followUp": "Which settings can affect request behavior? Batch size controls how many texts are sent together, while headers and the API base URL customize the request."
+   },
+   {
+    "question": "Why is model_name required?",
+    "answer": "The model_name value selects the Workers AI model used to generate embeddings. It must name a model supported for embedding generation.",
+    "followUp": "What should be checked when a model fails? Verify that the selected model supports embeddings and that the Cloudflare credentials are valid."
+   },
+   {
+    "question": "Which optional parameters are available?",
+    "answer": "The component supports batch_size for grouping texts, strip_new_lines for removing line breaks, headers for extra request headers, and api_base_url for the Cloudflare API endpoint.",
+    "followUp": "Where can hidden settings be changed? Select the component and use the component inspection panel in the visual editor."
+   }
+  ],
+  "keyPoints": [
+   "It produces vector embeddings with Cloudflare Workers AI models.",
+   "account_id identifies the Cloudflare account used by the request.",
+   "api_token authenticates requests to Cloudflare.",
+   "model_name must refer to an embedding-capable Workers AI model.",
+   "strip_new_lines can remove newline characters before embedding.",
+   "batch_size sets how many texts are processed in one batch."
+  ],
+  "gotchas": [
+   "The Cloudflare integration is optional. Install the provider bundle before using the component."
+  ],
+  "checkedAt": "2026-12-04"
+ },
+ "Cohere Embeddings": {
+  "sourceUrl": "https://docs.langflow.org/bundles-cohere",
+  "sourceTitle": "Cohere | Langflow Documentation",
+  "summary": "Cohere Embeddings loads Cohere embedding models for Langflow flows. It supports model selection, input truncation, retries, request timeouts, and request user-agent settings.",
+  "explanation": "The Cohere Embeddings component loads a Cohere embedding model for turning text into vectors. Set the API key and model, then connect the component in a Langflow flow where an embedding model is required.",
+  "syntax": "",
+  "parameters": [
+   {
+    "name": "cohere_api_key",
+    "type": "SecretString",
+    "description": "The API key required to authenticate with the Cohere service."
+   },
+   {
+    "name": "model",
+    "type": "String",
+    "description": "The Cohere model used to embed documents and perform queries. Default: embed-english-v2.0."
+   },
+   {
+    "name": "truncate",
+    "type": "Boolean",
+    "description": "Controls input beyond the token limit. Values are NONE, START, or END; default: END."
+   },
+   {
+    "name": "max_retries",
+    "type": "Integer",
+    "description": "Maximum retry attempts for failed requests. Default: 3."
+   },
+   {
+    "name": "user_agent",
+    "type": "String",
+    "description": "User-agent string included in requests. Default: langchain."
+   },
+   {
+    "name": "request_timeout",
+    "type": "Float",
+    "description": "Request timeout in seconds. Default: None."
+   }
+  ],
+  "returns": "An embedding model component for use in Langflow flows.",
+  "example": {
+   "title": "Create a Cohere Embeddings component",
+   "code": "from langflow.components.cohere import CohereEmbeddings\n\nembeddings = CohereEmbeddings(\n    cohere_api_key=\"YOUR_COHERE_API_KEY\",\n    model=\"embed-english-v2.0\",\n)\n\nprint(embeddings)",
+   "language": "python",
+   "explanation": "Creates the Langflow Cohere Embeddings component with an API key and embedding model."
+  },
+  "useCases": [
+   {
+    "title": "Document indexing",
+    "scenario": "Use the component as the embedding model for a flow that embeds documents for retrieval."
+   },
+   {
+    "title": "Vector search queries",
+    "scenario": "Use the component to create query embeddings for similarity search against a vector store."
+   },
+   {
+    "title": "Request control",
+    "scenario": "Adjust retries and timeouts when Cohere requests need custom network settings."
+   }
+  ],
+  "related": [
+   "Embedding model components",
+   "Cohere text generation",
+   "Cohere Rerank"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "What does the Cohere Embeddings component do?",
+    "answer": "The component loads Cohere embedding models. Its model setting determines which Cohere model embeds documents and handles queries.",
+    "followUp": "How can a flow use the component? Connect it where an embedding model is required, such as an embedding-model input in a flow."
+   },
+   {
+    "question": "Which parameter authenticates the component?",
+    "answer": "The API key authenticates requests to Cohere. The component exposes it as the cohere_api_key SecretString input.",
+    "followUp": "What should be done if authentication fails? Check that the Cohere API key is supplied through the component's secret input."
+   },
+   {
+    "question": "How does truncation work?",
+    "answer": "The truncate parameter controls input longer than the model token limit. It accepts NONE, START, or END, with END as the default.",
+    "followUp": "When would this setting matter most? It matters when document or query text can exceed the selected model's token limit."
+   }
+  ],
+  "keyPoints": [
+   "Use this component when a Langflow flow needs an embedding model from Cohere.",
+   "The model parameter selects the Cohere model for both document embeddings and query operations.",
+   "Provide a Cohere API key through cohere_api_key before sending requests.",
+   "The truncate parameter accepts NONE, START, or END, and defaults to END.",
+   "max_retries limits how many times the component retries a failed request; its default is 3.",
+   "request_timeout sets the request timeout in seconds, and its default is None."
+  ],
+  "gotchas": [
+   "Open the component inspection panel to view or change parameters that are not shown in the visual editor.",
+   "Choose the truncate setting carefully when input may be longer than the model's token limit."
+  ],
+  "checkedAt": "2026-12-04"
+ },
+ "Cohere text generation": {
+  "sourceUrl": "https://docs.langflow.org/bundles-cohere",
+  "sourceTitle": "Cohere | Langflow Documentation",
+  "summary": "The Cohere text-generation component creates text with Cohere models. It can return a message or a language model for use by agents and other Langflow components.",
+  "explanation": "The component sends input text and an optional system message to a Cohere model. It can return a message with generated text or a language-model object for another Langflow component. Streaming is available only for chat use.",
+  "syntax": "",
+  "parameters": [
+   {
+    "name": "Input",
+    "type": "String",
+    "description": "Text sent to the model for generation."
+   },
+   {
+    "name": "System Message",
+    "type": "String",
+    "description": "System instruction passed to the model."
+   },
+   {
+    "name": "Stream",
+    "type": "Boolean",
+    "description": "Whether to stream the response; this works only in chat."
+   },
+   {
+    "name": "Cohere API Key",
+    "type": "SecretString",
+    "description": "Cohere authentication key."
+   },
+   {
+    "name": "Temperature",
+    "type": "Float",
+    "description": "Controls sampling randomness. The default is 0.75."
+   },
+   {
+    "name": "cohere_api_key",
+    "type": "SecretString",
+    "description": "API key used to authenticate Cohere embedding requests."
+   },
+   {
+    "name": "model",
+    "type": "String",
+    "description": "Embedding model used for documents and queries. The default is embed-english-v2.0."
+   },
+   {
+    "name": "truncate",
+    "type": "Boolean",
+    "description": "Controls handling of input longer than the model token limit."
+   },
+   {
+    "name": "Search Results",
+    "type": "JSON",
+    "description": "Search results supplied by a vector store for reranking."
+   },
+   {
+    "name": "Top N",
+    "type": "Integer",
+    "description": "Number of documents returned after reranking. The default is 3."
+   },
+   {
+    "name": "Cohere API Key",
+    "type": "SecretString",
+    "description": "API key used by the reranker."
+   },
+   {
+    "name": "Model",
+    "type": "String",
+    "description": "Reranker model. The default is rerank-english-v3.0."
+   }
+  ],
+  "returns": "A Model Response (Message) or a Language Model (LanguageModel).",
+  "example": {
+   "title": "Generate text with Cohere",
+   "code": "from langflow.components.cohere import CohereTextGeneration\n\ncomponent = CohereTextGeneration(\n    input=\"Write a short welcome message.\",\n    cohere_api_key=\"YOUR_COHERE_API_KEY\",\n    temperature=0.2,\n)\nresponse = component.build_results()\nprint(response)",
+   "language": "python",
+   "explanation": "This creates a Cohere text-generation component with an API key and a low temperature. The component returns generated output."
+  },
+  "useCases": [
+   {
+    "title": "Text generation",
+    "scenario": "Create a response from a prompt and optional system instruction."
+   },
+   {
+    "title": "Connect an LLM",
+    "scenario": "Provide Cohere as the model for an agent or Smart Transform component."
+   },
+   {
+    "title": "Vector search",
+    "scenario": "Create embeddings for documents and search queries."
+   },
+   {
+    "title": "Rerank search results",
+    "scenario": "Improve similarity-search results by ordering the best documents first."
+   }
+  ],
+  "related": [
+   "Cohere Embeddings",
+   "Cohere Rerank",
+   "Language model components",
+   "Embedding model components",
+   "Agent",
+   "Smart Transform"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "What can the Cohere text-generation component return?",
+    "answer": "The component generates text from an input string and can return either a message or a language-model object. The language-model output is useful when another Langflow component needs an LLM.",
+    "followUp": "Why choose the language-model output for an agent? It lets the agent use the Cohere model as its underlying language model rather than consuming one generated response."
+   },
+   {
+    "question": "What does the temperature parameter control?",
+    "answer": "Temperature controls sampling randomness. Values close to zero make output more predictable, while higher values make it more varied; the documented default is 0.75.",
+    "followUp": "When would you lower temperature? Use a lower value when repeatable, focused output matters more than variation."
+   },
+   {
+    "question": "What is the Cohere Embeddings component used for?",
+    "answer": "The embeddings component loads a Cohere embedding model for embedding documents and answering vector-search queries. Its documented default model is embed-english-v2.0.",
+    "followUp": "What problem does truncation address? It controls how input is handled when it exceeds the model's token limit."
+   }
+  ],
+  "keyPoints": [
+   "Cohere text generation uses Cohere language models to produce text from an input.",
+   "The output can be a generated message or a reusable language-model object.",
+   "Use the language-model output when connecting Cohere to an agent or another LLM-based component.",
+   "Temperature changes how random the model's sampling is.",
+   "Cohere Embeddings loads models for converting text into embeddings.",
+   "Cohere Rerank returns three documents by default after reranking."
+  ],
+  "gotchas": [
+   "Streaming does not work for every use. The documentation limits it to chat.",
+   "You may need to open the component inspection panel to change hidden settings.",
+   "An LFX-only installation needs the separate Cohere bundle before these components are available."
+  ],
+  "checkedAt": "2026-12-04"
+ },
+ "CometAPI text generation": {
+  "sourceUrl": "https://docs.langflow.org/bundles-cometapi",
+  "sourceTitle": "CometAPI | Langflow Documentation",
+  "summary": "The CometAPI text-generation component uses CometAPI models through OpenAI-compatible endpoints. It returns generated text or a language model for use by other Langflow components.",
+  "explanation": "The component sends input text to a CometAPI language model through an OpenAI-compatible endpoint. It can return either a message response for direct output or a language-model object that another component, such as an Agent or Smart Transform, can use.",
+  "syntax": "",
+  "parameters": [
+   {
+    "name": "api_key",
+    "type": "SecretString",
+    "description": "CometAPI API key used for authentication."
+   },
+   {
+    "name": "model_name",
+    "type": "String",
+    "description": "ID of the CometAPI model. The list is fetched after a valid key is provided."
+   },
+   {
+    "name": "input_value",
+    "type": "String",
+    "description": "Text sent to the model."
+   },
+   {
+    "name": "system_message",
+    "type": "String",
+    "description": "Instruction that sets assistant behavior."
+   },
+   {
+    "name": "max_tokens",
+    "type": "Integer",
+    "description": "Maximum number of generated tokens. Use 0 for unlimited tokens."
+   },
+   {
+    "name": "temperature",
+    "type": "Float",
+    "description": "Controls output randomness. Range: 0.0 to 2.0. Default: 0.7."
+   },
+   {
+    "name": "seed",
+    "type": "Integer",
+    "description": "Seed used for generation."
+   }
+  ],
+  "returns": "Either a Model Response (Message) or a Language Model (LanguageModel), depending on the selected output.",
+  "example": {
+   "title": "Generate text with CometAPI",
+   "code": "from langflow.components.models import CometAPI\n\nmodel = CometAPI(\n    api_key=\"COMETAPI_API_KEY\",\n    model_name=\"your-model-id\",\n    input_value=\"Write a short greeting.\",\n)\nresponse = model.build_model().invoke(model.input_value)\nprint(response.content)",
+   "language": "python",
+   "explanation": "Creates the CometAPI model component, sends text to the selected model, and prints the response."
+  },
+  "useCases": [
+   {
+    "title": "Basic chat flow",
+    "scenario": "Connect the component to Chat Input and Chat Output, then test the model in Playground."
+   },
+   {
+    "title": "Power another LLM component",
+    "scenario": "Provide its Language Model output to an Agent or Smart Transform component."
+   },
+   {
+    "title": "Use reusable prompts",
+    "scenario": "Add a Prompt Template before the component to shape the input."
+   }
+  ],
+  "related": [
+   "Language Model",
+   "Model Response",
+   "Message",
+   "Agent",
+   "Smart Transform",
+   "Prompt Template",
+   "Chat Input",
+   "Chat Output"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "What outputs can the CometAPI text-generation component provide?",
+    "answer": "The component uses CometAPI language models through OpenAI-compatible endpoints. It can produce a message response or a language-model output.",
+    "followUp": "Which output should an Agent receive? Use the Language Model output, because the documentation identifies it for LLM-driven components such as Agents."
+   },
+   {
+    "question": "How does model selection work?",
+    "answer": "The API key authenticates with CometAPI. After a valid key is entered, the component automatically retrieves the latest available model list.",
+    "followUp": "What should you do if models are missing? Check that the key is valid and that the selected model is supported by CometAPI."
+   },
+   {
+    "question": "How is the provider installed?",
+    "answer": "Install the optional bundle for CometAPI before using the provider. A full torch-free Langflow installation can instead use the bundles extra.",
+    "followUp": "How can a standalone LFX installation include every provider? Install lfx with its bundles extra, which also includes PyTorch-based providers."
+   }
+  ],
+  "keyPoints": [
+   "Use this component to generate text from CometAPI models.",
+   "Choose a message for generated output or a language model for downstream model components.",
+   "A valid API key lets the component load current model choices automatically.",
+   "Use system_message to give the assistant behavior instructions.",
+   "temperature accepts values from 0.0 to 2.0 and defaults to 0.7.",
+   "max_tokens limits the length of generated text."
+  ],
+  "gotchas": [
+   "The CometAPI provider is optional and must be installed as an lfx-bundles extra.",
+   "A max_tokens value of 0 means the model has no configured token limit.",
+   "Use the component inspection panel to view or change hidden parameters."
+  ],
+  "checkedAt": "2026-12-04"
+ },
+ "Confluent Kafka Consumer": {
+  "sourceUrl": "https://docs.langflow.org/bundles-confluent",
+  "sourceTitle": "IBM Confluent | Langflow Documentation",
+  "summary": "Confluent Kafka Consumer reads a limited batch of Kafka records into a DataFrame. It stops at the message limit or timeout and supports JSON, text, Avro, and JSON Schema value decoding.",
+  "explanation": "The component connects to Kafka with Confluent credentials, reads records from the selected topics, and returns a DataFrame. It stops when it reaches the message limit or timeout. Values can be decoded as JSON, text, Avro, or JSON Schema, and record fields can become columns.",
+  "syntax": "ConfluentKafkaConsumer(bootstrap_servers, api_key, api_secret, topics, group_id, max_messages, timeout_seconds)",
+  "parameters": [
+   {
+    "name": "bootstrap_servers",
+    "type": "String",
+    "description": "Comma-separated Kafka broker host and port values."
+   },
+   {
+    "name": "api_key",
+    "type": "SecretString",
+    "description": "Kafka cluster API key."
+   },
+   {
+    "name": "api_secret",
+    "type": "SecretString",
+    "description": "Kafka cluster API secret."
+   },
+   {
+    "name": "topics",
+    "type": "String",
+    "description": "Comma-separated topic names."
+   },
+   {
+    "name": "group_id",
+    "type": "String",
+    "description": "Consumer group used to track offsets; empty derives one from the flow ID."
+   },
+   {
+    "name": "max_messages",
+    "type": "Integer",
+    "description": "Maximum number of records to read. Default 100; maximum 10000."
+   },
+   {
+    "name": "timeout_seconds",
+    "type": "Float",
+    "description": "Maximum wait time in seconds. Default 5; maximum 300."
+   }
+  ],
+  "returns": "A DataFrame containing one row per Kafka record, including decoded values and record metadata.",
+  "example": {
+   "title": "Read a bounded batch",
+   "code": "from langflow.components.confluent import ConfluentKafkaConsumer\n\nconsumer = ConfluentKafkaConsumer(\n    bootstrap_servers=\"broker.example.com:9092\",\n    api_key=\"your-api-key\",\n    api_secret=\"your-api-secret\",\n    topics=\"orders\",\n    group_id=\"orders-reader\",\n    max_messages=10,\n    timeout_seconds=5,\n)\nrecords = consumer.build_records()\nprint(records)",
+   "language": "python",
+   "explanation": "This creates a bounded consumer for the orders topic and reads up to 10 records."
+  },
+  "useCases": [
+   {
+    "title": "Batch processing",
+    "scenario": "A scheduled flow needs to process recent Kafka records without running a permanent listener."
+   },
+   {
+    "title": "Inspect events and metadata",
+    "scenario": "A flow needs Kafka record metadata together with decoded payload fields."
+   },
+   {
+    "title": "Decode registered schemas",
+    "scenario": "A flow reads records encoded with Confluent Schema Registry formats."
+   }
+  ],
+  "related": [
+   "Confluent Kafka Producer",
+   "Confluent Real-Time Context Engine",
+   "Confluent Tableflow Reader",
+   "Trigger a flow from Kafka",
+   "IBM bundle"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "How does the consumer stop reading?",
+    "answer": "It is a pull-based component that reads a limited batch and returns one DataFrame row per Kafka record. It ends when either the record limit or timeout is reached.",
+    "followUp": "How would you support event-driven execution? Use the documented Kafka flow trigger instead of treating this component as a long-running listener."
+   },
+   {
+    "question": "Which connection and offset settings are required?",
+    "answer": "The component needs bootstrap servers, an API key, an API secret, topics, and a consumer group ID. If the group ID is empty, Langflow derives one from the flow ID.",
+    "followUp": "Why use a group ID? Kafka uses it to track consumer offsets and coordinate consumption."
+   },
+   {
+    "question": "How are Kafka values decoded?",
+    "answer": "JSON is the default value format, with text fallback. The component also supports raw strings and Avro or JSON Schema values decoded through Confluent Schema Registry.",
+    "followUp": "What happens to structured JSON? Its object fields are promoted to DataFrame columns while the original value remains in the value column."
+   }
+  ],
+  "keyPoints": [
+   "The component returns a DataFrame with one row for each record it reads.",
+   "When a value is a JSON object, its fields become separate DataFrame columns.",
+   "The original decoded value is also retained in the value column.",
+   "Metadata columns include the topic, partition, offset, timestamp, key, and headers.",
+   "The consumer group identifies the Kafka group used for offset tracking.",
+   "An empty group ID causes the component to create one from the flow ID.",
+   "The string format prevents structured decoding and preserves the record value as text."
+  ],
+  "gotchas": [
+   "This component does not keep listening for new messages. Use the Kafka trigger option when a flow must start from incoming records.",
+   "The message limit defaults to 100 and cannot exceed 10,000.",
+   "The read timeout defaults to 5 seconds and cannot exceed 300 seconds."
+  ],
+  "checkedAt": "2026-12-04"
+ },
+ "Confluent Kafka Producer": {
+  "sourceUrl": "https://docs.langflow.org/bundles-confluent",
+  "sourceTitle": "IBM Confluent | Langflow Documentation",
+  "summary": "Confluent Kafka Producer sends a Message, Data object, or DataFrame rows to a Kafka topic. It supports JSON or text values and returns delivery results.",
+  "explanation": "The Confluent Kafka Producer publishes a Message, Data object, or DataFrame to a Kafka topic. It serializes values as UTF-8 JSON by default, can publish text directly, and returns delivery information after flushing.",
+  "syntax": "Confluent Kafka Producer(bootstrap_servers, api_key, api_secret, topic, message, key, serialization, headers, flush_timeout, client_config)",
+  "parameters": [
+   {
+    "name": "Bootstrap Servers",
+    "type": "String",
+    "description": "Comma-separated host:port list for the Kafka cluster."
+   },
+   {
+    "name": "API Key",
+    "type": "SecretString",
+    "description": "Kafka cluster API key used as the SASL/PLAIN user name."
+   },
+   {
+    "name": "API Secret",
+    "type": "SecretString",
+    "description": "Kafka cluster API secret."
+   },
+   {
+    "name": "Topic",
+    "type": "String",
+    "description": "Kafka topic that receives the records."
+   },
+   {
+    "name": "Message",
+    "type": "Message, Data, or DataFrame",
+    "description": "Message, Data, or DataFrame to publish."
+   },
+   {
+    "name": "Message Key",
+    "type": "String",
+    "description": "Optional record key."
+   },
+   {
+    "name": "Value Serialization",
+    "type": "Dropdown",
+    "description": "Value format: json by default or string."
+   },
+   {
+    "name": "Record Headers",
+    "type": "Dictionary",
+    "description": "Optional headers added to every record."
+   },
+   {
+    "name": "Flush Timeout (seconds)",
+    "type": "Integer",
+    "description": "Maximum time in seconds to wait during flush; default 10."
+   },
+   {
+    "name": "Extra Client Config",
+    "type": "Dictionary",
+    "description": "Additional librdkafka producer settings."
+   }
+  ],
+  "returns": "Delivery Report Data containing records_sent, delivered, failed, and per-record reports.",
+  "example": {
+   "title": "Publish a JSON record",
+   "code": "from confluent_kafka import Producer\nimport json\n\nproducer = Producer({\n    \"bootstrap.servers\": \"pkc-example.us-east-1.aws.confluent.cloud:9092\",\n    \"sasl.username\": \"API_KEY\",\n    \"sasl.password\": \"API_SECRET\",\n    \"security.protocol\": \"SASL_SSL\",\n    \"sasl.mechanisms\": \"PLAIN\",\n})\n\nproducer.produce(\"events\", json.dumps({\"status\": \"ready\"}))\nproducer.flush(10)",
+   "language": "python",
+   "explanation": "This publishes one JSON record to a Kafka topic and waits up to 10 seconds for delivery."
+  },
+  "useCases": [
+   {
+    "title": "Publish enriched records",
+    "scenario": "A flow creates an enriched record and needs to place it on a Kafka topic."
+   },
+   {
+    "title": "Send agent decisions",
+    "scenario": "An agent makes a decision that another service consumes asynchronously."
+   },
+   {
+    "title": "Publish DataFrame rows",
+    "scenario": "A flow produces a table of results for downstream stream processing."
+   }
+  ],
+  "related": [
+   "Confluent Kafka Consumer",
+   "Confluent Tableflow Reader",
+   "Confluent Real-Time Context Engine",
+   "Confluent Streaming Agents",
+   "IBM bundle"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "What inputs can the producer publish?",
+    "answer": "The component accepts a Message, Data object, or DataFrame. It publishes one record for each DataFrame row and returns delivery details.",
+    "followUp": "How would you publish plain text? Select the string serialization option instead of the default JSON option."
+   },
+   {
+    "question": "How are values serialized and configured?",
+    "answer": "The default serialization is JSON. Choosing string publishes text as-is, and record headers can be added to every record.",
+    "followUp": "How can you change producer behavior such as acknowledgments? Pass settings such as acks in Extra Client Config."
+   },
+   {
+    "question": "How does the component report delivery?",
+    "answer": "The producer calls flush to wait for delivery. The flush timeout defaults to 10 seconds, and the output includes sent, delivered, failed, and per-record report data.",
+    "followUp": "What should be checked after publishing? Inspect the failed count and the per-record delivery reports for unsuccessful records."
+   }
+  ],
+  "keyPoints": [
+   "Use the component to send flow results, records, or each row of tabular data to Kafka.",
+   "JSON is the default value format, so structured inputs can be sent without adding custom serialization code.",
+   "The producer waits for Kafka delivery by flushing before it returns its delivery report.",
+   "The headers parameter adds the same optional header dictionary to each published record.",
+   "Extra Client Config lets you pass additional librdkafka producer settings."
+  ],
+  "gotchas": [
+   "Install the optional Confluent bundle and restart Langflow before using this component.",
+   "Passing a DataFrame creates multiple Kafka records, rather than one record containing the whole table.",
+   "The API key is optional only when the Kafka broker does not require authentication."
+  ],
+  "checkedAt": "2026-12-04"
+ },
+ "Confluent Real-Time Context Engine": {
+  "sourceUrl": "https://docs.langflow.org/bundles-confluent",
+  "sourceTitle": "IBM Confluent | Langflow Documentation",
+  "summary": "Connect a Langflow Agent to Confluent's Real-Time Context Engine. The component exposes Kafka topic discovery, metadata, and data-query tools through MCP.",
+  "explanation": "The component connects an Agent to Confluent's Real-Time Context Engine through MCP. It builds the regional endpoint from Confluent Cloud identifiers, authenticates with a Global API key, and exposes tools for topics, metadata, and data queries.",
+  "syntax": "ConfluentRealTimeContextEngine(region, organization_id, environment_id, kafka_cluster_id, api_key, api_secret, endpoint_override, tool_mode, tool_name, tool_arguments)",
+  "parameters": [
+   {
+    "name": "region",
+    "type": "String",
+    "description": "Confluent Cloud region of the Kafka cluster. Default: us-east-1."
+   },
+   {
+    "name": "organization_id",
+    "type": "String",
+    "description": "Confluent Cloud organization ID."
+   },
+   {
+    "name": "environment_id",
+    "type": "String",
+    "description": "Confluent Cloud environment ID."
+   },
+   {
+    "name": "kafka_cluster_id",
+    "type": "String",
+    "description": "Confluent Cloud Kafka cluster ID."
+   },
+   {
+    "name": "api_key",
+    "type": "String",
+    "description": "Confluent Cloud Global API key."
+   },
+   {
+    "name": "api_secret",
+    "type": "String",
+    "description": "Confluent Cloud Global API secret."
+   },
+   {
+    "name": "endpoint_override",
+    "type": "String",
+    "description": "Optional replacement for the generated MCP endpoint host."
+   },
+   {
+    "name": "tool_mode",
+    "type": "Boolean",
+    "description": "Enables toolset output for an Agent."
+   },
+   {
+    "name": "tool_name",
+    "type": "String",
+    "description": "Selected tool when Tool Mode is disabled."
+   },
+   {
+    "name": "tool_arguments",
+    "type": "Data",
+    "description": "JSON arguments for the selected tool."
+   }
+  ],
+  "returns": "Toolset output in Tool Mode, or a Response output from the selected tool.",
+  "example": {
+   "title": "Configure the component",
+   "code": "from langflow.components.confluent import ConfluentRealTimeContextEngine\n\ncomponent = ConfluentRealTimeContextEngine(\n    region=\"us-east-1\",\n    organization_id=\"org-id\",\n    environment_id=\"env-id\",\n    kafka_cluster_id=\"lkc-id\",\n    api_key=\"key\",\n    api_secret=\"secret\",\n)\n",
+   "language": "python",
+   "explanation": "Create the component with Confluent Cloud identifiers and API credentials. In Langflow, connect its Toolset output to an Agent or select a tool and provide JSON arguments."
+  },
+  "useCases": [
+   {
+    "title": "Give an Agent live Kafka context",
+    "scenario": "An Agent needs current, governed information from schema-defined Kafka topics."
+   },
+   {
+    "title": "Explore topic metadata",
+    "scenario": "A flow must inspect available topics and their schemas before querying records."
+   },
+   {
+    "title": "Query topic data",
+    "scenario": "A flow needs records filtered by keys, ranges, or compound conditions."
+   }
+  ],
+  "related": [
+   "Confluent Kafka Producer",
+   "Confluent Kafka Consumer",
+   "Confluent Tableflow Reader",
+   "MCP Tools",
+   "Confluent Tableflow",
+   "Confluent Streaming Agents"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "What does the Real-Time Context Engine component provide?",
+    "answer": "It gives an Agent governed, live context from Kafka topics through Confluent's Real-Time Context Engine. The service exposes topic listing, metadata lookup, and data querying through MCP.",
+    "followUp": "How can the component be connected in Langflow? Turn on Tool Mode and connect Toolset to an Agent's Tools input, or choose a tool, provide JSON arguments, and use Response."
+   },
+   {
+    "question": "What configuration is required?",
+    "answer": "The component needs the Confluent Cloud region, organization ID, environment ID, Kafka cluster ID, and a Global API key. The endpoint is generated from the cloud identifiers unless an override is supplied.",
+    "followUp": "When would an endpoint override be useful? Use it when Confluent provides a different host for the deployment."
+   },
+   {
+    "question": "How does the component communicate with Confluent?",
+    "answer": "The component uses MCP over Streamable HTTP and reuses Langflow's MCP client engine. It therefore supplies the server tools without requiring a manually assembled server entry.",
+    "followUp": "What are the available MCP tools? They are list_topics, get_metadata, and query_data."
+   }
+  ],
+  "keyPoints": [
+   "It turns schema-defined Kafka topics into a fast serving layer for agent queries.",
+   "The list_topics tool shows which topics are enabled for the Context Engine.",
+   "The get_metadata tool returns a topic's schema and metadata.",
+   "The query_data tool supports key lookups, filters, ranges, and compound predicates.",
+   "The regional MCP endpoint is built from the supplied Confluent Cloud identifiers.",
+   "Tool Mode lets the component provide its toolset directly to an Agent."
+  ],
+  "gotchas": [
+   "Install the bundle separately, then restart Langflow before using the component.",
+   "The documented service availability is limited to Confluent Cloud clusters on AWS."
+  ],
+  "checkedAt": "2026-12-04"
+ },
+ "Confluent Tableflow Reader": {
+  "sourceUrl": "https://docs.langflow.org/bundles-confluent",
+  "sourceTitle": "IBM Confluent | Langflow Documentation",
+  "summary": "Confluent Tableflow Reader reads a Kafka topic materialized as an Apache Iceberg table. It connects through the Tableflow Iceberg REST catalog and returns data as a DataFrame.",
+  "explanation": "The reader connects to Confluent Tableflow's Iceberg REST catalog and returns table data as a DataFrame. It can list tables, select columns, filter rows, and limit the number of rows before the data enters a flow.",
+  "syntax": "",
+  "parameters": [
+   {
+    "name": "Cloud Region (region)",
+    "type": "String",
+    "description": "Confluent Cloud region. Default: us-east-1."
+   },
+   {
+    "name": "Organization ID (organization_id)",
+    "type": "String",
+    "description": "Confluent Cloud organization ID."
+   },
+   {
+    "name": "Environment ID (environment_id)",
+    "type": "String",
+    "description": "Confluent Cloud environment ID."
+   },
+   {
+    "name": "Kafka Cluster ID (kafka_cluster_id)",
+    "type": "String",
+    "description": "Kafka cluster ID; used as the Iceberg warehouse and namespace."
+   },
+   {
+    "name": "Tableflow API Key (api_key)",
+    "type": "SecretString",
+    "description": "Tableflow API key."
+   }
+  ],
+  "returns": "DataFrame table data through the Result Table output; the Tables output lists tables in the cluster.",
+  "example": {
+   "title": "Read a Tableflow table",
+   "code": "from lfx.components.confluent import ConfluentTableflowReader\n\nreader = ConfluentTableflowReader(\n    region=\"us-east-1\",\n    organization_id=\"org-123\",\n    environment_id=\"env-456\",\n    kafka_cluster_id=\"lkc-789\",\n    api_key=\"tableflow-key\",\n    api_secret=\"tableflow-secret\",\n)\n\nresult = reader.read_table(\n    table_name=\"orders\",\n    row_limit=100,\n    columns=[\"id\", \"status\"],\n    row_filter=\"status = 'open'\",\n)\nprint(result)",
+   "language": "python",
+   "explanation": "This example shows the main connection values and a bounded table read. Use the component's actual input and output controls in Langflow when configuring a flow."
+  },
+  "useCases": [
+   {
+    "title": "Load table data into a flow",
+    "scenario": "Read a bounded set of records from a Tableflow table for an AI workflow."
+   },
+   {
+    "title": "List Tableflow tables",
+    "scenario": "Inspect which tables are available in a Confluent cluster before selecting one."
+   },
+   {
+    "title": "Reduce flow input",
+    "scenario": "Apply filters and choose only needed columns before passing data to later components."
+   }
+  ],
+  "related": [
+   "IBM bundle",
+   "Confluent Real-Time Context Engine",
+   "Confluent Kafka Producer",
+   "Confluent Kafka Consumer",
+   "Confluent Streaming Agents",
+   "IBM watsonx.data Presto"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "What does the Confluent Tableflow Reader do?",
+    "answer": "It reads a Kafka topic that Tableflow materialized as an Apache Iceberg table through the Tableflow Iceberg REST catalog. The component uses pyiceberg, so it does not require a JVM.",
+    "followUp": "Why should updates go to Kafka instead of the table? Tableflow tables are read-only to external engines, so the source topic is the write path."
+   },
+   {
+    "question": "Which connection values are required?",
+    "answer": "The Kafka cluster ID is used as both the Iceberg warehouse and namespace. The component also needs the Confluent Cloud region, organization ID, environment ID, and Tableflow credentials.",
+    "followUp": "What additional operation can the component perform? It can list tables through its Tables output before reading one through its Result Table output."
+   },
+   {
+    "question": "How can the reader control the returned data?",
+    "answer": "The reader can apply a row filter, project selected columns, and enforce a hard row limit before returning data. This reduces the data passed into the flow.",
+    "followUp": "How can the same data be queried with SQL? Register the Tableflow catalog in watsonx.data and use the IBM watsonx.data Presto component."
+   }
+  ],
+  "keyPoints": [
+   "It reads a Tableflow-created Iceberg table that comes from a Kafka topic.",
+   "The result is returned to the flow as a DataFrame.",
+   "The component uses pyiceberg and does not need a JVM.",
+   "Use the Kafka cluster ID for both the Iceberg warehouse and namespace.",
+   "One output lists available tables; another reads a selected table.",
+   "The Tableflow API key is a secret input parameter."
+  ],
+  "gotchas": [
+   "Do not try to update a Tableflow table through this component. Publish changes to the source Kafka topic instead.",
+   "If a setting is missing from the Controls pane, inspect the selected component to see all parameters.",
+   "Set prerequisite options first before looking for dependent controls."
+  ],
+  "checkedAt": "2026-12-04"
+ },
+ "Couchbase vector store": {
+  "sourceUrl": "https://docs.langflow.org/bundles-couchbase",
+  "sourceTitle": "Couchbase | Langflow Documentation",
+  "summary": "The Couchbase component reads and writes vectors in Couchbase through CouchbaseSearchVectorStore. It supports embeddings, vector queries, result limits, and optional in-memory caching.",
+  "explanation": "The component connects Langflow to a Couchbase vector store through a CouchbaseSearchVectorStore instance. It uses settings such as the connection string, index name, schema, embedding function, and search query to read or write vectors. Query results can be sent to later flow components as JSON objects or a Table.",
+  "syntax": "uv pip install \"lfx-bundles[couchbase]\"",
+  "parameters": [
+   {
+    "name": "connection string",
+    "type": "String",
+    "description": "Connection details for the Couchbase service."
+   },
+   {
+    "name": "index name",
+    "type": "String",
+    "description": "Name of the Couchbase search index."
+   },
+   {
+    "name": "schema",
+    "type": "String",
+    "description": "Schema used by the vector store."
+   },
+   {
+    "name": "embedding",
+    "type": "Embeddings",
+    "description": "Embedding function used by the vector store."
+   },
+   {
+    "name": "search_query",
+    "type": "String",
+    "description": "Text query for vector search. Used only for reads."
+   },
+   {
+    "name": "number_of_results",
+    "type": "Integer",
+    "description": "Maximum number of search results. Default is 4. Used only for reads."
+   },
+   {
+    "name": "cache_vector_store",
+    "type": "Boolean",
+    "description": "Cache the vector store in memory. Default is true."
+   }
+  ],
+  "returns": "For vector-store queries, search results can be returned as a list of JSON objects or a tabular Table.",
+  "example": {
+   "title": "Install the Couchbase bundle",
+   "code": "uv pip install \"lfx-bundles[couchbase]\"",
+   "language": "bash",
+   "explanation": "Install the optional Couchbase bundle for a standalone LFX installation."
+  },
+  "useCases": [
+   {
+    "title": "Persist embeddings",
+    "scenario": "Use the component to store document embeddings in Couchbase for later retrieval."
+   },
+   {
+    "title": "Run vector searches",
+    "scenario": "Use search_query and number_of_results to retrieve relevant vector matches."
+   },
+   {
+    "title": "Connect retrieval results",
+    "scenario": "Pass returned JSON objects or a Table to later components in a flow."
+   }
+  ],
+  "related": [
+   "CouchbaseSearchVectorStore",
+   "LangChain vector store",
+   "Create a vector RAG chatbot",
+   "Additional bundles",
+   "lfx-bundles"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "What does the Couchbase component use to access the vector store?",
+    "answer": "The Couchbase component reads and writes vectors through a CouchbaseSearchVectorStore instance. The instance is configured with provider-specific values such as the connection string, index name, and schema.",
+    "followUp": "How can query results move through a Langflow flow? They can be emitted as JSON objects or as a tabular Table, when the component supports both formats."
+   },
+   {
+    "question": "Which inputs control vector search?",
+    "answer": "The embedding input supplies the embedding function used by the vector store. The search_query input supplies the text for a vector search and applies only when the component reads data.",
+    "followUp": "What controls result count? number_of_results sets the maximum number of returned search results and defaults to 4."
+   },
+   {
+    "question": "What is the purpose of cache_vector_store?",
+    "answer": "cache_vector_store enables in-memory caching of the vector store. It is enabled by default and can make repeated reads faster.",
+    "followUp": "Where can a developer inspect conditional settings? Select the component and open its inspection panel; some settings appear only after related choices are made."
+   }
+  ],
+  "keyPoints": [
+   "This component supports both reading from and writing to a Couchbase vector store.",
+   "Its underlying LangChain store is CouchbaseSearchVectorStore.",
+   "search_query provides the text used for a vector search.",
+   "number_of_results limits how many search results a read returns.",
+   "The default maximum result count is 4, and the setting affects reads only.",
+   "cache_vector_store can keep the store in memory to speed up reads."
+  ],
+  "gotchas": [
+   "Couchbase support is optional. Install the Couchbase extra before using this component.",
+   "Inspect the component to find parameters that are not shown initially.",
+   "The search query and result limit affect reading from the store, not writing to it."
+  ],
+  "checkedAt": "2026-12-04"
+ },
  "GET /api/v1/version": {
   "sourceUrl": "https://docs.langflow.org/api-projects",
   "sourceTitle": "Projects endpoints | Langflow Documentation",
@@ -72,6 +2911,112 @@
    "The endpoint supports more than reading projects. Use the correct HTTP method for creating, updating, or deleting them."
   ],
   "checkedAt": "2026-11-03"
+ },
+ "Graph RAG": {
+  "sourceUrl": "https://docs.langflow.org/bundles-datastax",
+  "sourceTitle": "DataStax | Langflow Documentation",
+  "summary": "Graph RAG traverses an Astra DB vector store with GraphRetriever to retrieve documents through graph relationships. It can return results as JSON objects or as a table.",
+  "explanation": "Graph RAG performs graph-based retrieval in an Astra DB vector store. It uses a GraphRetriever instance to traverse the graph, then returns matching results as JSON objects or a table.",
+  "syntax": "",
+  "parameters": [
+   {
+    "name": "embedding_model",
+    "type": "Input parameter",
+    "description": "Embedding model for semantic retrieval. Not required when the connected vector store has vectorize integration."
+   },
+   {
+    "name": "vector_store",
+    "type": "Input parameter",
+    "description": "Astra DB vector store connection from the Astra DB component."
+   },
+   {
+    "name": "edge_definition",
+    "type": "Input parameter",
+    "description": "Definition of the graph edges used during traversal."
+   },
+   {
+    "name": "strategy",
+    "type": "Input parameter",
+    "description": "Traversal strategy. Options are loaded dynamically."
+   },
+   {
+    "name": "search_query",
+    "type": "Input parameter",
+    "description": "Query used to search the vector store."
+   },
+   {
+    "name": "graphrag_strategy_kwargs",
+    "type": "Input parameter",
+    "description": "Optional additional parameters for the retrieval strategy."
+   },
+   {
+    "name": "search_results",
+    "type": "Output parameter",
+    "description": "Graph retrieval results as JSON objects or a Table."
+   }
+  ],
+  "returns": "Graph-based document retrieval results as a list of JSON objects or a tabular Table.",
+  "example": {
+   "title": "Configure Graph RAG",
+   "code": "from langflow.components.datastax import GraphRAG\n\n# Configure these values in Langflow:\n# vector_store: Astra DB Vector Store Connection\n# search_query: \"Find related documents\"\n# edge_definition: your graph edge definition\n# strategy: a supported traversal strategy\n",
+   "language": "python",
+   "explanation": "Use the Graph RAG component in a Langflow flow and connect it to an Astra DB vector store connection."
+  },
+  "useCases": [
+   {
+    "title": "Graph-based retrieval",
+    "scenario": "Retrieve documents connected by graph relationships in an Astra DB vector store."
+   },
+   {
+    "title": "Relationship-aware search",
+    "scenario": "Use a search query with a selected traversal strategy to find related documents."
+   },
+   {
+    "title": "Structured flow output",
+    "scenario": "Pass graph retrieval results to later components as JSON data or a table."
+   }
+  ],
+  "related": [
+   "Astra DB",
+   "Astra DB Graph",
+   "Astra DB CQL",
+   "Astra DB Data API",
+   "Hyper-Converged Database (HCD)",
+   "GraphRetriever",
+   "AstraDbVectorStore"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "What does the Graph RAG component do?",
+    "answer": "Graph RAG uses GraphRetriever to traverse a graph in an Astra DB vector store. It searches the store and returns graph-based document retrieval results.",
+    "followUp": "How does the component receive its store? Connect the Astra DB component's Vector Store Connection output to Graph RAG's vector_store input."
+   },
+   {
+    "question": "When is embedding_model required?",
+    "answer": "The embedding_model defines the model used for retrieval. It is optional when the connected vector store already provides vectorize integration.",
+    "followUp": "What constraint applies when using an embedding model with existing vectors? The model must match the dimensions of the embeddings stored in the collection."
+   },
+   {
+    "question": "Which inputs control graph traversal?",
+    "answer": "The component accepts an edge definition, a traversal strategy, a search query, and optional strategy parameters. Traversal strategy choices are loaded dynamically from the available strategies.",
+    "followUp": "What output formats are available? Search results can be emitted as JSON objects or as a tabular Table."
+   }
+  ],
+  "keyPoints": [
+   "The component uses GraphRetriever to move through graph relationships during retrieval.",
+   "Its vector_store input comes from the Astra DB component's Vector Store Connection output.",
+   "edge_definition describes the graph relationship used during traversal.",
+   "strategy selects the traversal method, with options loaded from available strategies.",
+   "graphrag_strategy_kwargs lets you pass extra settings to the selected retrieval strategy.",
+   "search_results can be returned as JSON objects or rendered as a Table."
+  ],
+  "gotchas": [
+   "The Vector Store Connection input must receive an Astra DB vector store connection. The documentation identifies Graph RAG as the only non-legacy component that supports this input.",
+   "Some controls may remain hidden until their required settings are selected. Inspect the component when a parameter is not visible.",
+   "Use Graph RAG instead of the older Astra DB Graph component for this functionality."
+  ],
+  "checkedAt": "2026-12-04"
  },
  "LANGFLOW_SUPERUSER_PASSWORD": {
   "sourceUrl": "https://docs.langflow.org/api-keys-and-authentication",
@@ -218,5 +3163,174 @@
    "The component folder needs an __init__.py file and must be loaded into Langflow."
   ],
   "checkedAt": "2026-11-03"
+ },
+ "Qianfan": {
+  "sourceUrl": "https://docs.langflow.org/bundles-baidu",
+  "sourceTitle": "Baidu | Langflow Documentation",
+  "summary": "Qianfan is a Langflow component in the optional Baidu bundle. It generates text and returns either a Message or a LanguageModel for another LLM-driven component.",
+  "explanation": "Qianfan is a Langflow component in the Baidu bundle. It uses Qianfan language models and can produce either a message response or a language-model object for another model-driven component.",
+  "syntax": "uv pip install \"lfx-bundles[baidu]\"",
+  "parameters": [],
+  "returns": "A Model Response (Message) or a Language Model (LanguageModel).",
+  "example": {
+   "title": "Request text from Qianfan",
+   "code": "from langflow.components.models import QianfanComponent\n\ncomponent = QianfanComponent()\nresponse = component.build_model_response(\n    prompt=\"Explain recursion in one sentence.\"\n)\nprint(response)",
+   "language": "python",
+   "explanation": "This illustrates creating a Qianfan component and requesting a text response. The page identifies the component and its output types, but does not document Python constructor or method names; verify these names in the installed package."
+  },
+  "useCases": [
+   {
+    "title": "Generate a response",
+    "scenario": "Return generated text directly in a workflow."
+   },
+   {
+    "title": "Power an agent",
+    "scenario": "Provide a Qianfan model to an Agent."
+   },
+   {
+    "title": "Run model-driven transformation",
+    "scenario": "Provide a Qianfan model to Smart Transform."
+   }
+  ],
+  "related": [
+   "Language model components",
+   "Qianfan documentation",
+   "Agent",
+   "Smart Transform",
+   "Message",
+   "LanguageModel",
+   "Baidu bundle",
+   "lfx-bundles"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "What does the Qianfan component do?",
+    "answer": "Qianfan is a component that generates text with Qianfan language models. It can return either a Message or a LanguageModel.",
+    "followUp": "When should its LanguageModel output be used? Use it as the LLM input for another LLM-based component, such as an Agent or Smart Transform."
+   },
+   {
+    "question": "What output types can Qianfan provide?",
+    "answer": "The Message output is suitable when the workflow needs the generated text as a response. The LanguageModel output represents the model for later use by another component.",
+    "followUp": "What is the key difference between the two outputs? A Message contains generated content, while a LanguageModel can serve as a model input to another component."
+   },
+   {
+    "question": "How is the Baidu bundle installed?",
+    "answer": "The Baidu bundle is an optional extra of the lfx-bundles metapackage. A torch-free full Langflow installation can use the bundles extra.",
+    "followUp": "How can a standalone LFX installation include every bundle? Install the lfx bundles extra, which also includes PyTorch-based providers."
+   }
+  ],
+  "keyPoints": [
+   "Baidu integrations are distributed as an optional provider bundle.",
+   "Qianfan creates generated text through Qianfan language models.",
+   "The component supports two output forms: a message response and a language-model object.",
+   "The LanguageModel output can connect to downstream components that use an LLM, including Agent and Smart Transform."
+  ],
+  "gotchas": [
+   "Install the Baidu bundle explicitly before using this component in Langflow or standalone LFX.",
+   "Choose the Language Model output when passing Qianfan into an Agent or Smart Transform component."
+  ],
+  "checkedAt": "2026-12-04"
+ },
+ "S3 Bucket Uploader": {
+  "sourceUrl": "https://docs.langflow.org/bundles-amazon",
+  "sourceTitle": "Amazon | Langflow Documentation",
+  "summary": "S3 Bucket Uploader sends files to an Amazon S3 bucket from JSON input. It supports storing JSON text or uploading original files, and it logs its work without emitting flow output.",
+  "explanation": "The S3 Bucket Uploader receives JSON data and sends files to an Amazon S3 bucket. It can store text from JSON records or upload the original files. It logs its work and does not send a value to the next flow node.",
+  "syntax": "",
+  "parameters": [
+   {
+    "name": "AWS Access Key ID",
+    "type": "SecretString",
+    "description": "AWS access key used for authentication."
+   },
+   {
+    "name": "AWS Secret Key",
+    "type": "SecretString",
+    "description": "AWS secret key used for authentication."
+   },
+   {
+    "name": "Bucket Name",
+    "type": "String",
+    "description": "Destination S3 bucket name."
+   },
+   {
+    "name": "Strategy for file upload",
+    "type": "String",
+    "description": "Upload behavior: Store Data or Store Original File."
+   },
+   {
+    "name": "Data Inputs",
+    "type": "JSON",
+    "description": "JSON records to process as files."
+   },
+   {
+    "name": "S3 Prefix",
+    "type": "String",
+    "description": "Optional destination prefix or folder path."
+   },
+   {
+    "name": "Strip Path",
+    "type": "Boolean",
+    "description": "Whether to remove the source file path during upload. Default: false."
+   }
+  ],
+  "returns": "No flow output; the component writes logs while uploading files.",
+  "example": {
+   "title": "Component configuration shape",
+   "code": "from langflow.custom import Component\nfrom langflow.io import DataInput, StrInput\n\nclass S3Upload(Component):\n    display_name = \"S3 Bucket Uploader\"\n    description = \"Uploads files to an S3 bucket.\"\n    inputs = [\n        StrInput(name=\"bucket_name\", display_name=\"Bucket Name\"),\n        DataInput(name=\"data_inputs\", display_name=\"Data Inputs\"),\n    ]\n\n    def build(self, bucket_name, data_inputs):\n        # Configure the component with AWS credentials and upload settings.\n        return None",
+   "language": "python",
+   "explanation": "This shows the component shape, but it does not perform an upload by itself. Configure the built-in component in Langflow with the bucket, credentials, data, and upload strategy."
+  },
+  "useCases": [
+   {
+    "title": "Upload reader output to S3",
+    "scenario": "Send files read by Langflow to object storage."
+   },
+   {
+    "title": "Select an upload strategy",
+    "scenario": "Choose between uploading JSON text and the source file."
+   },
+   {
+    "title": "Organize S3 objects",
+    "scenario": "Keep uploaded files under a bucket folder path."
+   }
+  ],
+  "related": [
+   "Read File or Directory",
+   "Amazon Bedrock Converse",
+   "Amazon Bedrock Embeddings"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "What does the S3 Bucket Uploader do?",
+    "answer": "The component uploads files to an S3 bucket from JSON input. It supports storing data from JSON records or storing the original file.",
+    "followUp": "What input format is the intended source? The documentation says it is designed for JSON from a Read File or Directory component, while JSON from other components should be tested first."
+   },
+   {
+    "question": "How does Store Data work?",
+    "answer": "Store Data is the default strategy. It examines JSON inputs and uploads an item when both its file path and text content are available.",
+    "followUp": "What happens if one of those values is missing? That item is not uploaded because the required file path and text content are not both available."
+   },
+   {
+    "question": "How does Store Original File differ from Store Data?",
+    "answer": "Store Original File reads the file path from each data item and uploads the file when that path exists. The component logs the path being uploaded.",
+    "followUp": "How can the destination path be adjusted? Use S3 Prefix for an optional folder path and Strip Path to control whether the file path is removed; Strip Path defaults to false."
+   }
+  ],
+  "keyPoints": [
+   "It sends files to a named Amazon S3 bucket.",
+   "Its intended input is JSON produced by Read File or Directory.",
+   "The default strategy reads each JSON item, records its path and text, and uploads eligible items.",
+   "The original-file strategy gets a path from each data item and uploads that file.",
+   "S3 Prefix can place uploaded files under a folder-like path in the bucket.",
+   "Strip Path controls whether the source path is removed during upload."
+  ],
+  "gotchas": [
+   "JSON from components other than Read File or Directory may need testing before production use.",
+   "Do not expect a data output port from this component."
+  ],
+  "checkedAt": "2026-12-04"
  }
 }

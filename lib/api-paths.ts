@@ -193,7 +193,8 @@ export function importStatement(name: string, kind: string, path: ApiPath | unde
   }
   // Python (and anything dotted): a class module (`pandas.DataFrame`) is imported from its parent.
   const tail = from.split(".").pop() ?? from;
-  if (/^[A-Z]/.test(tail) && from.includes(".")) return `from ${from.slice(0, from.lastIndexOf("."))} import ${tail}`;
+  // So is a module the name starts from (`ndarray.choose` in numpy.ndarray, `core_schema.int_schema`): `from numpy import ndarray`.
+  if ((/^[A-Z]/.test(tail) || local === tail && bare(name).includes(".")) && from.includes(".")) return `from ${from.slice(0, from.lastIndexOf("."))} import ${tail}`;
   if (!first) return `import ${from}`;
   // The name already spells its module out (`os.path.join`, `numpy.linalg.norm`): import the top package.
   if (bare(name) === full) return `import ${from.split(".")[0]}`;
