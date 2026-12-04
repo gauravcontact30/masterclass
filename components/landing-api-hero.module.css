@@ -1,0 +1,207 @@
+/* The landing API Docs header (landing-api-hero.tsx): the promise and page anatomy on the left, a specimen API page
+   on the right, and the numbers as a band underneath. Warm paper palette from landing-home.module.css; the specimen's
+   editor uses the API Studio's light Xcode colours, so it matches the page it previews. */
+.hero {
+  display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); grid-template-areas: "copy stage" "facts facts";
+  gap: clamp(28px, 4vw, 44px) clamp(28px, 5vw, 64px); align-items: center; margin-bottom: clamp(32px, 4vw, 48px);
+}
+.copy { grid-area: copy; display: grid; gap: 18px; justify-items: start; }
+.stage { grid-area: stage; position: relative; display: grid; gap: 14px; min-width: 0; }
+.facts { grid-area: facts; }
+
+.kicker { display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px; border: 1px solid var(--nb-cream-edge); border-radius: 999px; background: var(--nb-sheet); font-size: 12px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--nb-ink); }
+.kicker > span { margin-left: 4px; padding-left: 10px; border-left: 1px solid var(--nb-cream-edge); letter-spacing: .04em; text-transform: none; color: var(--nb-text); font-variant-numeric: tabular-nums; }
+.copy :where([data-h2]) { font-weight: 600; font-size: clamp(32px, 3.8vw, 52px); line-height: 1.06; letter-spacing: -0.02em; text-wrap: balance; }
+.hero .copy h3 em { font-style: italic; color: var(--nb-ink); background: linear-gradient(100deg, var(--nb-ink-deep) 0%, var(--nb-ink) 45%, var(--nb-highlight) 100%); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; padding-right: .06em; }
+.lede { max-width: 54ch; font-size: 17px; line-height: 1.6; color: var(--nb-text); text-wrap: pretty; }
+
+/* What every API page carries: numbered chips in reading order. */
+/* Light tones for the pills and buttons: a tint, its edge, and a deep shade that keeps text and icons readable. */
+.hero [data-tone="sky"] { --t: #0a66c2; --t-bg: #eef6ff; --t-edge: #cfe3fa; --t-chip: #dbeafe; }
+.hero [data-tone="violet"] { --t: #6d3fc0; --t-bg: #f5f1fe; --t-edge: #e2d8fb; --t-chip: #ebe3fd; }
+.hero [data-tone="mint"] { --t: #157a52; --t-bg: #edf9f3; --t-edge: #cdecdc; --t-chip: #d7f2e4; }
+.hero [data-tone="amber"] { --t: #9a5b00; --t-bg: #fff6e6; --t-edge: #f6e0b5; --t-chip: #fdebc8; }
+.hero [data-tone="rose"] { --t: #b8326a; --t-bg: #fdf0f5; --t-edge: #f7d4e2; --t-chip: #fbe0eb; }
+
+/* What every API page carries: numbered pills in reading order, one tone each. */
+.anatomy { display: flex; flex-wrap: wrap; gap: 8px 10px; padding: 0; list-style: none; counter-reset: none; }
+.anatomy li { display: inline-flex; align-items: center; gap: 8px; min-height: 38px; padding: 0 14px 0 5px; border: 1px solid var(--t-edge); border-radius: 999px; background: var(--t-bg); font-size: 14px; font-weight: 600; line-height: 1.2; color: #1f1f1d;
+  box-shadow: 0 1px 0 rgba(255, 255, 255, .8) inset, 0 1px 2px rgba(20, 20, 19, .04); transition: transform .25s cubic-bezier(.2, .8, .2, 1), box-shadow .25s ease; }
+.anatomy li:hover { transform: translateY(-2px); box-shadow: 0 10px 20px -14px var(--t); }
+.anatomyIcon { flex: none; color: var(--t); }
+.step { flex: none; display: inline-grid; place-items: center; min-width: 28px; height: 28px; padding: 0 6px; border-radius: 999px; background: #fff; box-shadow: inset 0 0 0 1px var(--t-edge); font-size: 11.5px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--t); }
+
+/* The actions: a solid primary and two light, tinted buttons. Colours are set on the links themselves (and their
+   visited state) so a site-wide link colour cannot paint the text the same as the button. */
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; margin-top: 6px; }
+.hero .actions :is(.primary, .tinted) { display: inline-flex; align-items: center; gap: 10px; min-height: 46px; padding: 0 18px 0 7px; border-radius: 999px; font-size: 15px; font-weight: 650; line-height: 1; text-decoration: none; white-space: nowrap;
+  transition: transform .25s cubic-bezier(.2, .8, .2, 1), box-shadow .25s ease, background-color .25s ease, border-color .25s ease; }
+.hero .actions .primary .btnText { color: #fff; }
+.hero .actions .tinted .btnText { color: var(--t); }
+.btnIcon { flex: none; display: inline-grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; transition: transform .25s ease; }
+.hero .actions .primary, .hero .actions .primary:visited, .hero .actions .primary:hover { color: #fff; }
+.hero .actions .primary { border: 1px solid #a64c2c; background: linear-gradient(135deg, #d0683f 0%, #b5522f 55%, #9c4527 100%); box-shadow: 0 1px 0 rgba(255, 255, 255, .25) inset, 0 10px 22px -12px rgba(156, 69, 39, .75); }
+.hero .actions .primary .btnIcon { background: rgba(255, 255, 255, .2); color: #fff; }
+.hero .actions .primary:hover { transform: translateY(-2px); box-shadow: 0 1px 0 rgba(255, 255, 255, .25) inset, 0 16px 28px -14px rgba(156, 69, 39, .8); }
+.hero .actions .tinted, .hero .actions .tinted:visited, .hero .actions .tinted:hover { color: var(--t); }
+.hero .actions .tinted { border: 1px solid var(--t-edge); background: var(--t-bg); }
+.hero .actions .tinted .btnIcon { background: var(--t-chip); color: var(--t); }
+.hero .actions .tinted:has(.btnIcon[data-arrow]) { padding: 0 7px 0 18px; }
+.hero .actions .tinted:hover { transform: translateY(-2px); border-color: var(--t); box-shadow: 0 12px 22px -16px var(--t); }
+.hero .actions .tinted:hover .btnIcon[data-arrow] { transform: translateX(3px); }
+.hero .actions :is(.primary, .tinted):active { transform: translateY(0) scale(.98); }
+.hero .actions :is(.primary, .tinted):focus-visible { outline: 3px solid var(--nb-graphite); outline-offset: 3px; }
+
+/* The specimen: a small API page, light like the studio, set on a warm glow. */
+.specimen {
+  --ink: #1d1d1f; --read: #424245; --line: #e5e5ea; --accent: #0071e3;
+  --mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+  position: relative; z-index: 2; display: grid; gap: 14px; margin: 0; padding: 0 0 16px; overflow: hidden;
+  border: 1px solid #e3e1d8; border-radius: 20px; background: #fff; color: var(--ink); color-scheme: light;
+  box-shadow: 0 1px 2px rgba(20, 20, 19, .04), 0 28px 56px -28px color-mix(in srgb, var(--tech, #b5522f) 55%, transparent);
+  transition: box-shadow .6s ease;
+}
+.chrome { display: flex; align-items: center; gap: 12px; padding: 9px 12px 9px 16px; border-bottom: 1px solid var(--line); background: #fbfbfd; }
+.lights { display: inline-flex; gap: 7px; }
+.chrome i { width: 11px; height: 11px; border-radius: 50%; background: #ff5f57; }
+.chrome i:nth-child(2) { background: #febc2e; }
+.chrome i:nth-child(3) { background: #28c840; }
+.path b { font-weight: 600; color: var(--tech); transition: color .4s ease; }
+/* The slideshow controls in the title bar: the count, then previous, play/pause with its countdown ring, next. */
+.nav { display: inline-flex; align-items: center; gap: 6px; }
+.counter { display: inline-flex; align-items: baseline; gap: 3px; margin-right: 6px; font-family: var(--mono); font-size: 12px; color: #8e8e93; font-variant-numeric: tabular-nums; }
+.counter b { display: inline-block; font-size: 14px; color: var(--ink); font-weight: 700; animation: tick .45s cubic-bezier(.2, .8, .2, 1); }
+.counter i { font-style: normal; color: #c7c7cc; }
+.navStep, .playButton { position: relative; display: inline-grid; place-items: center; padding: 0; border: 0; border-radius: 50%; font: inherit; cursor: pointer; transition: background-color .2s ease, color .2s ease, transform .2s ease; }
+.navStep { width: 30px; height: 30px; background: #f0f0f3; color: var(--read); }
+.navStep:hover { background: #e5e5ea; color: var(--ink); }
+.navStep:active, .playButton:active { transform: scale(.92); }
+.playButton { width: 36px; height: 36px; background: #fff; color: var(--ink); box-shadow: 0 1px 3px rgba(0, 0, 0, .12); }
+.playButton:hover { color: var(--tech); }
+.ringSvg { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); pointer-events: none; }
+.ringTrack { fill: none; stroke: #e5e5ea; stroke-width: 2.5; }
+.ring { fill: none; stroke: var(--tech); stroke-width: 2.5; stroke-linecap: round; stroke-dasharray: 100; stroke-dashoffset: 100; animation: ring linear forwards; animation-play-state: paused; transition: stroke .4s ease; }
+.ring[data-running] { animation-play-state: running; }
+@keyframes ring { to { stroke-dashoffset: 0; } }
+.navStep:focus-visible, .playButton:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@keyframes tick { from { opacity: 0; transform: translateY(-70%); } }
+.path { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--mono); font-size: 12px; color: #6e6e73; }
+.carousel { --tech: #b5522f; position: relative; display: grid; gap: 14px; min-width: 0; padding: 0 0 0 0; }
+/* A glow in the slide's colour, cross-fading as slides change. */
+.glow { position: absolute; inset: 4% -6% 16% 4%; z-index: 0; border-radius: 48px; pointer-events: none; filter: blur(28px); opacity: .55;
+  background: radial-gradient(55% 55% at 72% 28%, color-mix(in srgb, var(--tech) 34%, transparent) 0%, transparent 70%), radial-gradient(50% 50% at 20% 80%, #f3dccd 0%, transparent 70%);
+  transition: background .8s ease; }
+/* The next two technologies wait as cards behind the editor. */
+.stack { position: relative; display: grid; }
+.deck { position: absolute; inset: 0; z-index: 1; pointer-events: none; }
+.deck span { position: absolute; inset: 0; border: 1px solid color-mix(in srgb, var(--edge) 30%, #e3e1d8); border-top: 3px solid var(--edge); border-radius: 20px; background: #fff; box-shadow: 0 10px 30px -18px rgba(20, 20, 19, .35); transition: transform .7s cubic-bezier(.2, .8, .2, 1), border-color .5s ease; }
+.deck span[data-depth="1"] { transform: translate(14px, -12px) rotate(2deg) scale(.98); opacity: .9; }
+.deck span[data-depth="2"] { transform: translate(26px, -22px) rotate(4deg) scale(.96); opacity: .6; }
+/* A slide swings in from the side it came from, then a shine sweeps across it. */
+.slide { position: relative; display: grid; gap: 14px; transform-origin: 50% 0; animation: swingIn .75s cubic-bezier(.2, .8, .2, 1) both; }
+.slide[data-dir="prev"] { animation-name: swingInPrev; }
+.slide::after { content: ""; position: absolute; inset: -60px 0 0; z-index: 3; pointer-events: none; background: linear-gradient(105deg, transparent 35%, rgba(255, 255, 255, .75) 50%, transparent 65%); transform: translateX(-110%); animation: shine 1.1s .25s ease-out both; }
+@keyframes swingIn { from { opacity: 0; transform: perspective(1400px) translateX(56px) rotateY(-16deg) scale(.94); filter: blur(6px); } 60% { filter: blur(0); } }
+@keyframes swingInPrev { from { opacity: 0; transform: perspective(1400px) translateX(-56px) rotateY(16deg) scale(.94); filter: blur(6px); } 60% { filter: blur(0); } }
+@keyframes shine { to { transform: translateX(110%); } }
+.specimenHead { display: grid; gap: 8px; padding: 0 18px; }
+.apiLogo { display: inline-grid; place-items: center; width: 30px; height: 30px; border-radius: 9px; background: color-mix(in srgb, var(--tech) 10%, white); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tech) 22%, white); animation: pop .6s .15s cubic-bezier(.3, 1.6, .5, 1) both; }
+.apiLogo img { width: 18px; height: 18px; object-fit: contain; }
+@keyframes pop { from { opacity: 0; transform: scale(.4) rotate(-20deg); } }
+.apiName { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.apiName code { font-family: var(--mono); font-size: 19px; font-weight: 650; }
+.kind, .pkg { padding: 2px 8px; border-radius: 999px; font-size: 11.5px; font-weight: 600; }
+.kind { background: #e8f2fd; color: #0a66c2; }
+.pkg { background: #f5f4ed; color: var(--read); }
+.syntax { padding: 9px 12px; border: 1px solid var(--line); border-radius: 10px; background: #f8f8fa; overflow-x: auto; scrollbar-width: thin; }
+.syntax code { font-family: var(--mono); font-size: 12.5px; white-space: nowrap; color: #3900a0; }
+.returns { font-size: 13px; line-height: 1.45; color: var(--read); }
+.returns b { color: var(--ink); }
+
+.levels { display: inline-flex; justify-self: start; gap: 4px; margin: 0 18px; padding: 4px; border-radius: 12px; background: #eeeef2; }
+.levels button { display: inline-flex; align-items: center; gap: 6px; min-height: 30px; padding: 0 12px; border: 0; border-radius: 9px; background: transparent; font: inherit; font-size: 13px; font-weight: 600; color: var(--read); cursor: pointer; }
+.levels button[aria-pressed="true"] { background: #fff; color: var(--ink); box-shadow: 0 1px 3px rgba(0, 0, 0, .12); }
+.levels button[data-level="simple"][aria-pressed="true"] svg { color: #28a745; }
+.levels button[data-level="hard"][aria-pressed="true"] svg { color: #e67e00; }
+.levels button[data-level="complex"][aria-pressed="true"] svg { color: #d6336c; }
+.levels button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+.editor { margin: 0 18px; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+.tabs { display: flex; align-items: center; gap: 2px; padding: 0 6px; border-bottom: 1px solid var(--line); background: #f5f5f7; font-size: 12px; }
+.tabs span { padding: 8px 10px; font-family: var(--mono); color: #6e6e73; }
+.tabs span[data-active] { background: #fff; color: var(--ink); box-shadow: inset 0 2px 0 var(--accent); }
+.tabs em { margin-left: auto; padding-right: 6px; font-style: normal; font-size: 11.5px; color: #6e6e73; white-space: nowrap; }
+.code { margin: 0; padding: 12px 12px 12px 0; height: 288px; overflow: auto; font-family: var(--mono); font-size: 12.5px; line-height: 1.65; scrollbar-width: thin; scrollbar-color: #d6d6dc transparent; }
+.code code { display: grid; font-family: inherit; }
+.line { display: grid; grid-template-columns: 34px minmax(0, 1fr); white-space: pre-wrap; overflow-wrap: anywhere;
+  animation: typeIn .5s calc(var(--i) * 70ms + 320ms) steps(24, end) both; }
+.line > span:last-child { padding-left: 2px; }
+/* Each line is typed in, left to right, one after the other. */
+@keyframes typeIn { from { clip-path: inset(0 100% 0 0); opacity: .4; } to { clip-path: inset(0 0 0 0); opacity: 1; } }
+.caret { display: inline-block; width: 7px; height: 1.15em; margin-left: 3px; vertical-align: text-bottom; border-radius: 1px; background: var(--tech); animation: blink 1s steps(1) infinite; }
+@keyframes blink { 50% { opacity: 0; } }
+.gutter { padding-right: 12px; text-align: right; color: #b0b0b6; user-select: none; }
+.kw { color: #9b2393; font-weight: 600; }
+.str { color: #c41a16; }
+.com { color: #5d6c79; font-style: italic; }
+.num { color: #1c00cf; }
+.fn { color: #326d74; }
+.type { color: #3900a0; }
+.deco { color: #815f03; }
+.tag { color: #9b2393; }
+.attr { color: #836c28; }
+
+.verified { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; padding: 0 18px; font-size: 12.5px; font-weight: 550; color: #1f7a4a; }
+.verified svg:nth-of-type(2) { margin-left: 8px; }
+
+
+/* The step navigator under the editor: all eight technologies at once, four to a row, each with its own progress
+   track. Done steps stay full in their colour, the current one fills over the ten seconds, the rest wait empty. */
+.steps { position: relative; z-index: 2; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; }
+.steps button { display: grid; gap: 9px; width: 100%; padding: 10px 11px 11px; border: 1px solid var(--nb-rule-2); border-radius: 14px; background: color-mix(in srgb, var(--nb-sheet) 88%, transparent); font: inherit; text-align: left; color: var(--nb-text); cursor: pointer; backdrop-filter: blur(6px);
+  transition: border-color .3s ease, background-color .3s ease, transform .3s cubic-bezier(.2, .8, .2, 1), box-shadow .3s ease; }
+.steps button:hover { border-color: color-mix(in srgb, var(--edge) 45%, white); transform: translateY(-2px); }
+.steps button[data-state="current"] { border-color: color-mix(in srgb, var(--edge) 70%, white); background: #fff; color: var(--nb-graphite); box-shadow: 0 12px 24px -16px var(--edge); transform: translateY(-2px); }
+.steps button:focus-visible { outline: 2px solid var(--nb-graphite); outline-offset: 2px; }
+.stepTop { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.stepLogo { flex: none; display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 7px; background: color-mix(in srgb, var(--edge) 10%, white); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--edge) 20%, white); }
+.stepLogo img { width: 15px; height: 15px; object-fit: contain; }
+.stepLogo b { font-size: 12px; color: var(--edge); }
+.stepLabel { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; font-weight: 600; }
+.stepNum { flex: none; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 11px; font-weight: 600; color: var(--nb-muted); opacity: .7; }
+.steps button[data-state="current"] .stepNum { color: var(--edge); opacity: 1; }
+.track { position: relative; display: block; height: 4px; overflow: hidden; border-radius: 999px; background: color-mix(in srgb, var(--edge) 12%, #ece9e0); }
+.fill { position: absolute; inset: 0; border-radius: inherit; background: linear-gradient(90deg, color-mix(in srgb, var(--edge) 70%, white), var(--edge)); transform-origin: left; transform: scaleX(0); }
+.steps button[data-state="done"] .fill { transform: scaleX(1); opacity: .45; }
+.steps button[data-state="current"] .fill:not([data-static]) { animation: fill linear forwards; animation-play-state: paused; }
+.steps button[data-state="current"] .fill[data-running] { animation-play-state: running; }
+@keyframes fill { to { transform: scaleX(1); } }
+
+/* The numbers: one card each, with what the number means. */
+.facts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.facts > div { display: grid; gap: 4px; align-content: start; padding: 18px 20px; border: 1px solid var(--nb-rule); border-radius: 16px; background: var(--nb-sheet); }
+.facts dd { order: -1; font-size: clamp(26px, 2.6vw, 32px); font-weight: 650; line-height: 1; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; color: var(--nb-graphite); }
+.facts > div:first-child dd { color: var(--nb-ink); }
+.facts dt { font-size: 14px; font-weight: 600; color: var(--nb-graphite); }
+.facts p { font-size: 13px; line-height: 1.45; color: var(--nb-muted); }
+
+@media (max-width: 960px) {
+  .hero { grid-template-columns: minmax(0, 1fr); grid-template-areas: "copy" "stage" "facts"; }
+  .facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 520px) {
+  .specimenHead, .verified { padding: 0 14px; }
+  .levels, .editor { margin: 0 14px; }
+  .tabs em { display: none; }
+  .code { height: 260px; }
+  .counter, .deck { display: none; }
+  .steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .facts > div { padding: 14px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .slide, .slide::after, .line, .apiLogo, .counter b, .caret { animation: none; }
+  .slide::after { display: none; }
+  .fill, .ring { animation: none !important; }
+  .steps button[data-state="current"] .fill { transform: scaleX(1); }
+  .btnIcon, .anatomy li, .actions a, .deck span, .steps button, .navStep, .playButton { transition: none; }
+}

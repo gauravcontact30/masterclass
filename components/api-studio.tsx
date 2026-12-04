@@ -196,6 +196,15 @@ function ExampleSteps({ n, name, project, examples }: { n: number; name: string;
   </Step>;
 }
 
+/**
+ * The same Simple / Hard / Complex editor outside the studio, for the learning API Docs page of an API
+ * (user request 2026-12-04: "the same format as Next.js 16+" there too). Each level is one StudioExample.
+ */
+export function ApiCodeExamples({ name, project, examples }: { name: string; project: string; examples: Partial<Record<ExampleLevel, StudioExample>> }) {
+  if (!LEVELS.some(({ id }) => examples[id])) return null;
+  return <div className={styles.examplesFrame}><ExampleSteps n={1} name={name} project={project} examples={examples} /></div>;
+}
+
 /** Core features, pointwise, each with a tick. */
 function Features({ items }: { items: string[] }) {
   return <ul className={styles.features}>{items.map((item, i) => <li key={item} data-tone={TONES[i % TONES.length]}><span aria-hidden="true"><Check size={13} /></span><p>{item}</p></li>)}</ul>;

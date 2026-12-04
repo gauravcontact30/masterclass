@@ -7,6 +7,7 @@ import { authConfigured,billingConfigured,databaseConfigured } from '@/lib/serve
 import styles from '@/components/api-docs.module.css';
 import { isSuperAdminUser } from "@/lib/study/preparations";
 import { storedApiPage } from "@/lib/server/api-detail-store";
+import { apiExampleLevels } from "@/lib/server/api-examples";
 import { apiPreview } from "@/lib/server/api-previews";
 import { learningViewer } from "@/lib/server/subscription-access";
 // Signed-in page: renders once the user is read, like its layout (instant = false there does not cover pages).
@@ -22,7 +23,12 @@ export default async function Page({params}:Props) {
   const member=viewer?.member??true;
   // A non-member's page is built without reading the stored content, so none of it can reach their browser.
   const content=member
-    ?<ApiDetail key={`${packageId}:${name}`} pkg={pkg} entry={entry} pathname="/learning/api-docs" page={await storedApiPage(pkg,entry)}/>
+    ?await (async()=>{
+      const page=await storedApiPage(pkg,entry);
+      // Simple, Hard and Complex in the same editor as the landing API Studio (user request 2026-12-04).
+      const examples=page.status==="written"?apiExampleLevels(pkg.id,entry.name,{code:page.detail.code,language:page.language}):{};
+      return <ApiDetail key={`${packageId}:${name}`} pkg={pkg} entry={entry} pathname="/learning/api-docs" page={page} examples={examples}/>;
+    })()
     :<ApiEntryLocked pkg={pkg} entry={entry} preview={apiPreview(pkg).find(item=>item.name===entry.name)}/>;
   return <Workspace initialCategory="api-docs" authEnabled={authConfigured()} configured={databaseConfigured()} billingEnabled={billingConfigured()} userEmail={viewer?.user.email??null} initialSuperAdmin={isSuperAdminUser(viewer?.user??null)} notesContent={<div className={styles.root}>{content}</div>}/>;
 }

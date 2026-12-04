@@ -53,6 +53,8 @@ import { AgentBlueprint } from "./agent-blueprint";
 import { ApiDefinitionCards } from "./api-definition";
 import { KeyText } from "./key-text";
 import { LearningPicture } from "./learning-picture";
+import { ApiCodeExamples } from "./api-studio";
+import type { ExampleLevel, StudioExample } from "@/lib/api-studio/types";
 import { ListenButton } from "./listen-button";
 import { learningImageUrl } from "@/lib/learning-image";
 import { shortDefinition } from "@/lib/notes-study";
@@ -94,11 +96,14 @@ export function ApiDetail({
   entry,
   pathname,
   page,
+  examples = {},
 }: {
   pkg: ApiPackage;
   entry: ApiEntry;
   pathname: string;
   page: StoredApiPage;
+  /** Simple, Hard and Complex, shown in the API Studio's editor (lib/server/api-examples.ts). */
+  examples?: Partial<Record<ExampleLevel, StudioExample>>;
 }) {
   const { detail, status: pageStatus, seeAlso, learn } = page;
   const written = pageStatus === "written";
@@ -223,6 +228,11 @@ export function ApiDetail({
                   })}
                 </ol>
               </section>
+              {examples.simple && (
+                <section id="api-code-examples">
+                  <ApiCodeExamples name={entry.name} project={pkg.id} examples={examples} />
+                </section>
+              )}
               {detail.project && (
                 <section id="api-project">
                   <h2 className={styles.coloredTitle} data-tone="sky">

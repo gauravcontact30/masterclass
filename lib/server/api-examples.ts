@@ -10,7 +10,9 @@ import { readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { apiExamplesSchema, type ApiExamples } from "@/lib/api-studio/example-levels";
 import { officialSlug } from "@/lib/official-content/card";
-import { OFFICIAL_CONTENT_DIR } from "./official-content";
+import { OFFICIAL_CONTENT_DIR, officialApiCard } from "./official-content";
+import { studioLang } from "@/lib/api-studio/explorer";
+import type { ExampleLevel, StudioExample, StudioLang } from "@/lib/api-studio/types";
 
 const files = new Map<string, { mtime: number; examples: Map<string, ApiExamples> }>();
 
@@ -33,3 +35,21 @@ function load(path: string): Map<string, ApiExamples> | undefined {
 
 export const apiExamples = (packageId: string, name: string) =>
   load(join(OFFICIAL_CONTENT_DIR, "api-examples", `${officialSlug(packageId)}.json`))?.get(name);
+
+/** The file name of a one-file Simple example in the editor. */
+export const exampleFileName = (lang: StudioLang) => `example.${lang === "py" ? "py" : lang === "bash" ? "sh" : lang}`;
+
+/**
+ * Simple, Hard and Complex for one API, as the learning API Docs page shows them (user request 2026-12-04): Simple is
+ * the official card's example, else the page's own code; Hard and Complex come from content/official/api-examples.
+ */
+export function apiExampleLevels(packageId: string, name: string, fallback?: { code: string; language: string; title?: string }): Partial<Record<ExampleLevel, StudioExample>> {
+  const card = officialApiCard(packageId, name);
+  const simple = card?.example.code?.trim()
+    ? { title: card.example.title, summary: card.example.explanation, code: card.example.code, language: card.example.language }
+    : fallback?.code.trim() ? { title: fallback.title ?? `${name} in use`, summary: "", code: fallback.code, language: fallback.language } : undefined;
+  if (!simple) return {};
+  const levels = apiExamples(packageId, name);
+  const lang = studioLang(simple.language);
+  return { simple: { title: simple.title, summary: simple.summary, files: [{ path: exampleFileName(lang), lang, code: simple.code }] }, hard: levels?.hard, complex: levels?.complex };
+}

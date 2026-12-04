@@ -4,7 +4,7 @@
  * (user request 2026-12-03): Simple from the official card, Hard and Complex from scripts/generate-api-examples.ts.
  */
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
-import { ApiStudio } from "@/components/api-studio";
+import { ApiCodeExamples, ApiStudio } from "@/components/api-studio";
 import { apiWord, checkExamples, type ApiExamplesDraft } from "@/lib/api-studio/example-levels";
 import type { ExplorerEntry, ExplorerPayload } from "@/lib/api-studio/explorer";
 
@@ -56,4 +56,14 @@ test("a generated draft is published only when each level uses the API and Compl
   expect(checkExamples("safeParse", { hard, complex: { ...complex, files: [complex.files[1]] } })).toBe("complex: fewer than two files");
   expect(checkExamples("parseAsync", { hard, complex })).toBe("hard: does not use parseAsync");
   expect(checkExamples("safeParse", { hard: { ...hard, files: [{ ...hard.files[0], code: `${hard.files[0].code}\n// TODO` }] }, complex })).toBe("hard: unfinished code");
+});
+
+test("the learning API Docs page shows the same three levels outside the studio", () => {
+  render(<ApiCodeExamples name="safeParse" project="zod" examples={{ simple: { title: "Parse safely", summary: "", files: [{ path: "example.ts", lang: "ts", code: "z.string().safeParse('hi')" }] }, hard }} />);
+  const step = within(screen.getByRole("region", { name: "Code examples" }));
+  expect(step.getByRole("button", { name: "Simple" }).getAttribute("aria-pressed")).toBe("true");
+  fireEvent.click(step.getByRole("button", { name: "Hard" }));
+  expect(step.getByText("Validate with errors")).toBeTruthy();
+  expect((step.getByRole("button", { name: "Complex" }) as HTMLButtonElement).disabled).toBe(true);
+  expect(step.getByText(/The Complex example for/)).toBeTruthy();
 });

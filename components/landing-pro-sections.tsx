@@ -15,6 +15,7 @@ import { ApiStudio } from "./api-studio";
 import { STUDIO_API_COUNT, STUDIO_APIS } from "@/lib/api-studio";
 import { API_KIND_ICON, API_TAB_LOOK } from "./api-tab-look";
 import { LandingApiSearch } from "./landing-api-search";
+import { LandingApiHero } from "./landing-api-hero";
 import home from "./landing-home.module.css";
 import frame from "./landing-section.module.css";
 import styles from "./landing-pro-sections.module.css";
@@ -373,24 +374,18 @@ export function LandingApiDocs({ data, member: known }: Readonly<{ data: Landing
   const typeOf = (k: string) => data.types.find(type => type.k === k);
   const entryHref = (name: string) => `/learning/api-docs/${encodeURIComponent(guideId ?? "")}/${encodeURIComponent(name)}`;
   const count = (value: number) => value.toLocaleString("en-IN");
+  const heroLogos = useMemo(() => Object.fromEntries(data.technologies.map(item => [item.id, item.logo])), [data.technologies]);
   return <section ref={section} id="api-docs" className={frame.section} data-ground="paper" aria-labelledby="landing-api-title"><div className={home.inner}>
-    <header className={frame.head}>
-      <div>
-        <p className={frame.kicker}><FileCode2 size={14} aria-hidden="true" />API Docs<span>{count(data.identifierCount)} APIs · {count(data.technologyCount)} technologies</span></p>
-        <h3 data-h2="" id="landing-api-title">The APIs that matter, <em>explained like a senior engineer would.</em></h3>
-      </div>
-      <div>
-        <p className={frame.lede}>A field guide to the tools you build with, checked against each project&apos;s latest official documentation. Read the complete syntax, every parameter and return type, then run Simple, Hard and Complex examples in an editor, file by file.</p>
-        <dl className={frame.facts}>
-          <div><dt>Technologies</dt><dd>{count(data.technologyCount)}</dd></div>
-          <div><dt>Deep-dive APIs</dt><dd>{count(STUDIO_API_COUNT)}</dd></div>
-          <div><dt>Studio technologies</dt><dd>{count(Object.keys(STUDIO_APIS).length)}</dd></div>
-          <div><dt>APIs for members</dt><dd>{count(data.identifierCount)}</dd></div>
-        </dl>
-      </div>
-    </header>
+    <LandingApiHero identifierCount={data.identifierCount} technologyCount={data.technologyCount} logoOf={heroLogos} facts={[
+      { label: "APIs catalogued", value: data.identifierCount, hint: "Each with its syntax, parameters and return type" },
+      { label: "Technologies", value: data.technologyCount, hint: `Across ${data.categories.length} categories, from frontend to AI` },
+      { label: "Deep-dive APIs", value: STUDIO_API_COUNT, hint: `In the API Studio, across ${Object.keys(STUDIO_APIS).length} technologies` },
+      { label: "API kinds", value: data.types.length, hint: "Hooks, classes, CLI commands, endpoints and more, each labelled" },
+    ]} />
+    <div id="api-docs-search" className={styles.searchAnchor}>
     <LandingApiSearch technologies={data.technologies} categories={data.categories} types={data.types} total={data.identifierCount} suggestions={suggestions}
       onPickTech={id => { setFound(null); openTech(id); }} onPickApi={(tech, name, kind) => { setFound({ tech, name, kind }); openTech(tech); }} />
+    </div>
     <div className={styles.guideDock}>
       <div id="api-docs-tabs" key={tabPage} className={styles.guideCats} role="group" aria-label="Technology categories">
         {tabs.slice(tabPage * API_TABS_PER_PAGE, (tabPage + 1) * API_TABS_PER_PAGE).map(item => {

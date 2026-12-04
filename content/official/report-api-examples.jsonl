@@ -1,0 +1,157 @@
+{"at":"2026-12-04T02:34:25.166Z","file":"langchain","key":"AgentState","status":"error","reason":"400 {\"type\":\"error\",\"error\":{\"type\":\"invalid_request_error\",\"message\":\"Your credit balance is too low to access the Anthropic API. Please go to Plans & Billing to upgrade or purchase credits.\"},\"request_id\":\"req_011ChfuRm8HYCF12Wch3rsQh\"}"}
+{"at":"2026-12-04T02:34:25.140Z","file":"langchain","key":"AgentExecutor","status":"error","reason":"400 {\"type\":\"error\",\"error\":{\"type\":\"invalid_request_error\",\"message\":\"Your credit balance is too low to access the Anthropic API. Please go to Plans & Billing to upgrade or purchase credits.\"},\"request_id\":\"req_011ChfuRm6YyC86GuMAafhPp\"}"}
+{"at":"2026-12-04T02:34:25.166Z","file":"langchain","key":"AnthropicPromptCachingMiddleware","status":"error","reason":"400 {\"type\":\"error\",\"error\":{\"type\":\"invalid_request_error\",\"message\":\"Your credit balance is too low to access the Anthropic API. Please go to Plans & Billing to upgrade or purchase credits.\"},\"request_id\":\"req_011ChfuRmCVZi9eQWLhEiaW9\"}"}
+{"at":"2026-12-04T02:34:25.166Z","file":"langchain","key":"AIMessage","status":"error","reason":"400 {\"type\":\"error\",\"error\":{\"type\":\"invalid_request_error\",\"message\":\"Your credit balance is too low to access the Anthropic API. Please go to Plans & Billing to upgrade or purchase credits.\"},\"request_id\":\"req_011ChfuRm8nXQ94aQwC6qfVm\"}"}
+{"at":"2026-12-04T02:34:25.166Z","file":"langchain","key":"AIMessageChunk","status":"error","reason":"400 {\"type\":\"error\",\"error\":{\"type\":\"invalid_request_error\",\"message\":\"Your credit balance is too low to access the Anthropic API. Please go to Plans & Billing to upgrade or purchase credits.\"},\"request_id\":\"req_011ChfuRm9GWBUFWtSZx3tMs\"}"}
+{"at":"2026-12-04T02:34:25.166Z","file":"langchain","key":"BaseChatMessageHistory","status":"error","reason":"400 {\"type\":\"error\",\"error\":{\"type\":\"invalid_request_error\",\"message\":\"Your credit balance is too low to access the Anthropic API. Please go to Plans & Billing to upgrade or purchase credits.\"},\"request_id\":\"req_011ChfuRm8Xpfd1G525NzeCW\"}"}
+{"at":"2026-12-04T02:40:08.627Z","file":"langchain","key":"AgentState","status":"error","reason":"400 {\"type\":\"error\",\"error\":{\"type\":\"invalid_request_error\",\"message\":\"Your credit balance is too low to access the Anthropic API. Please go to Plans & Billing to upgrade or purchase credits.\"},\"request_id\":\"req_011Chfus5eTnXuSQxARhgvZS\"}"}
+{"at":"2026-12-04T02:40:08.600Z","file":"langchain","key":"AgentExecutor","status":"error","reason":"400 {\"type\":\"error\",\"error\":{\"type\":\"invalid_request_error\",\"message\":\"Your credit balance is too low to access the Anthropic API. Please go to Plans & Billing to upgrade or purchase credits.\"},\"request_id\":\"req_011Chfus5dxZFXAFwUk7YvA7\"}"}
+{"at":"2026-12-04T02:40:08.628Z","file":"langchain","key":"BaseChatMessageHistory","status":"error","reason":"400 {\"type\":\"error\",\"error\":{\"type\":\"invalid_request_error\",\"message\":\"Your credit balance is too low to access the Anthropic API. Please go to Plans & Billing to upgrade or purchase credits.\"},\"request_id\":\"req_011Chfus5hvjXvi8ATzPJ1Uh\"}"}
+{"at":"2026-12-04T02:40:08.627Z","file":"langchain","key":"AIMessage","status":"error","reason":"400 {\"type\":\"error\",\"error\":{\"type\":\"invalid_request_error\",\"message\":\"Your credit balance is too low to access the Anthropic API. Please go to Plans & Billing to upgrade or purchase credits.\"},\"request_id\":\"req_011Chfus5gCaN78aynU1ZSLH\"}"}
+{"at":"2026-12-04T02:40:08.628Z","file":"langchain","key":"AnthropicPromptCachingMiddleware","status":"error","reason":"400 {\"type\":\"error\",\"error\":{\"type\":\"invalid_request_error\",\"message\":\"Your credit balance is too low to access the Anthropic API. Please go to Plans & Billing to upgrade or purchase credits.\"},\"request_id\":\"req_011Chfus5gS9g12xFmEYbLF8\"}"}
+{"at":"2026-12-04T02:40:08.628Z","file":"langchain","key":"AIMessageChunk","status":"error","reason":"400 {\"type\":\"error\",\"error\":{\"type\":\"invalid_request_error\",\"message\":\"Your credit balance is too low to access the Anthropic API. Please go to Plans & Billing to upgrade or purchase credits.\"},\"request_id\":\"req_011Chfus5ig4rV3gxCHbZFkF\"}"}
+{"at":"2026-12-04T02:45:27.065Z","file":"langchain","key":"AnthropicPromptCachingMiddleware","status":"ok","usage":{"input":2415,"output":4594,"cost":0.10154}}
+{"at":"2026-12-04T02:45:27.065Z","file":"langchain","key":"AIMessage","status":"ok","usage":{"input":2225,"output":5415,"cost":0.1172}}
+{"at":"2026-12-04T02:45:27.065Z","file":"langchain","key":"AgentState","status":"ok","usage":{"input":2293,"output":5738,"cost":0.123932}}
+{"at":"2026-12-04T02:45:27.065Z","file":"langchain","key":"AIMessageChunk","status":"ok","usage":{"input":2247,"output":6472,"cost":0.138428}}
+{"at":"2026-12-04T02:45:27.040Z","file":"langchain","key":"AgentExecutor","status":"ok","usage":{"input":2195,"output":9144,"cost":0.19166}}
+{"at":"2026-12-04T02:46:11.620Z","file":"langchain","key":"BaseOutputParser","status":"ok","usage":{"input":2206,"output":6051,"cost":0.129844}}
+{"at":"2026-12-04T02:46:19.194Z","file":"langchain","key":"BaseTool","status":"ok","usage":{"input":1868,"output":5203,"cost":0.111532}}
+{"at":"2026-12-04T02:46:04.892Z","file":"langchain","key":"BaseChatModel","status":"ok","usage":{"input":2324,"output":7378,"cost":0.156856}}
+{"at":"2026-12-04T02:46:14.670Z","file":"langchain","key":"BaseRetriever","status":"ok","usage":{"input":2237,"output":7652,"cost":0.161988}}
+{"at":"2026-12-04T02:45:27.065Z","file":"langchain","key":"BaseChatMessageHistory","status":"ok","usage":{"input":1988,"output":6904,"cost":0.300604}}
+{"at":"2026-12-04T02:46:41.784Z","file":"langchain","key":"ClearToolUsesEdit","status":"ok","usage":{"input":2393,"output":5269,"cost":0.114952}}
+{"at":"2026-12-04T02:46:59.611Z","file":"langchain","key":"context_schema","status":"ok","usage":{"input":2178,"output":4534,"cost":0.099392}}
+{"at":"2026-12-04T02:46:59.916Z","file":"langchain","key":"convert_to_messages","status":"ok","usage":{"input":1918,"output":4500,"cost":0.097672}}
+{"at":"2026-12-04T02:47:05.130Z","file":"langchain","key":"count_tokens_approximately","status":"ok","usage":{"input":2399,"output":7118,"cost":0.151956}}
+{"at":"2026-12-04T02:47:14.643Z","file":"langchain","key":"create_retriever_tool","status":"ok","usage":{"input":2342,"output":6977,"cost":0.148908}}
+{"at":"2026-12-04T02:47:17.291Z","file":"langchain","key":"Document","status":"ok","usage":{"input":1893,"output":7213,"cost":0.151832}}
+{"at":"2026-12-04T02:47:35.382Z","file":"langchain","key":"filter_messages","status":"ok","usage":{"input":2683,"output":6087,"cost":0.132472}}
+{"at":"2026-12-04T02:47:36.321Z","file":"langchain","key":"HumanInTheLoopMiddleware","status":"ok","usage":{"input":2692,"output":6290,"cost":0.136568}}
+{"at":"2026-12-04T02:47:23.456Z","file":"langchain","key":"Embeddings","status":"ok","usage":{"input":2269,"output":8887,"cost":0.186816}}
+{"at":"2026-12-04T02:48:04.105Z","file":"langchain","key":"HumanMessage","status":"ok","usage":{"input":2038,"output":5605,"cost":0.120252}}
+{"at":"2026-12-04T02:48:10.018Z","file":"langchain","key":"init_embeddings","status":"ok","usage":{"input":2174,"output":5666,"cost":0.122016}}
+{"at":"2026-12-04T02:48:17.567Z","file":"langchain","key":"InMemoryVectorStore","status":"ok","usage":{"input":2503,"output":5717,"cost":0.124352}}
+{"at":"2026-12-04T02:48:25.607Z","file":"langchain","key":"JsonOutputParser","status":"ok","usage":{"input":2016,"output":5116,"cost":0.110384}}
+{"at":"2026-12-04T02:48:28.773Z","file":"langchain","key":"langchain-classic","status":"ok","usage":{"input":2446,"output":5023,"cost":0.110244}}
+{"at":"2026-12-04T02:48:32.590Z","file":"langchain","key":"LLMToolEmulator","status":"ok","usage":{"input":2164,"output":4807,"cost":0.104796}}
+{"at":"2026-12-04T02:49:12.536Z","file":"langchain","key":"ModelCallLimitMiddleware","status":"ok","usage":{"input":2174,"output":4730,"cost":0.103296}}
+{"at":"2026-12-04T02:49:08.801Z","file":"langchain","key":"MCPToolArtifact","status":"ok","usage":{"input":1920,"output":5779,"cost":0.12326}}
+{"at":"2026-12-04T02:49:03.659Z","file":"langchain","key":"MCPElicitationInterrupt","status":"ok","usage":{"input":2191,"output":7334,"cost":0.155444}}
+{"at":"2026-12-04T02:49:10.383Z","file":"langchain","key":"merge_message_runs","status":"ok","usage":{"input":2068,"output":6858,"cost":0.145432}}
+{"at":"2026-12-04T02:49:51.298Z","file":"langchain","key":"MultiServerMCPClient","status":"ok","usage":{"input":2413,"output":4596,"cost":0.101572}}
+{"at":"2026-12-04T02:48:54.519Z","file":"langchain","key":"load_mcp_tools","status":"ok","usage":{"input":2415,"output":5392,"cost":0.25070000000000003}}
+{"at":"2026-12-04T02:49:49.587Z","file":"langchain","key":"ModelResponse","status":"ok","usage":{"input":1978,"output":5761,"cost":0.123132}}
+{"at":"2026-12-04T02:48:55.010Z","file":"langchain","key":"MCPAdapter","status":"ok","usage":{"input":2306,"output":7580,"cost":0.289668}}
+{"at":"2026-12-04T02:50:00.811Z","file":"langchain","key":"PromptTemplate","status":"ok","usage":{"input":2067,"output":7273,"cost":0.153728}}
+{"at":"2026-12-04T02:50:04.215Z","file":"langchain","key":"PydanticOutputParser","status":"ok","usage":{"input":2171,"output":7373,"cost":0.156144}}
+{"at":"2026-12-04T02:50:34.521Z","file":"langchain","key":"response_format","status":"ok","usage":{"input":2148,"output":5070,"cost":0.109992}}
+{"at":"2026-12-04T02:50:27.873Z","file":"langchain","key":"RemoveMessage","status":"ok","usage":{"input":2123,"output":8404,"cost":0.176572}}
+{"at":"2026-12-04T02:50:59.413Z","file":"langchain","key":"RunnableLambda","status":"ok","usage":{"input":2203,"output":5308,"cost":0.114972}}
+{"at":"2026-12-04T02:50:42.122Z","file":"langchain","key":"RunnableConfig","status":"ok","usage":{"input":2395,"output":8139,"cost":0.17236}}
+{"at":"2026-12-04T02:51:06.650Z","file":"langchain","key":"RunnableParallel","status":"ok","usage":{"input":2234,"output":5318,"cost":0.115296}}
+{"at":"2026-12-04T02:51:13.870Z","file":"langchain","key":"RunnablePassthrough","status":"ok","usage":{"input":1923,"output":5071,"cost":0.109112}}
+{"at":"2026-12-04T02:50:27.668Z","file":"langchain","key":"RecursiveCharacterTextSplitter","status":"ok","usage":{"input":2409,"output":11420,"cost":0.238036}}
+{"at":"2026-12-04T02:51:42.869Z","file":"langchain","key":"StrOutputParser","status":"ok","usage":{"input":1997,"output":4004,"cost":0.088068}}
+{"at":"2026-12-04T02:51:50.624Z","file":"langchain","key":"SystemMessage","status":"ok","usage":{"input":1949,"output":4437,"cost":0.096536}}
+{"at":"2026-12-04T02:51:34.912Z","file":"langchain","key":"RunnableSequence","status":"ok","usage":{"input":2425,"output":7308,"cost":0.15586}}
+{"at":"2026-12-04T02:52:02.211Z","file":"langchain","key":"ToolCallLimitMiddleware","status":"ok","usage":{"input":2450,"output":4817,"cost":0.10614}}
+{"at":"2026-12-04T02:51:55.545Z","file":"langchain","key":"ToolCall","status":"ok","usage":{"input":2319,"output":6689,"cost":0.143056}}
+{"at":"2026-12-04T02:51:47.973Z","file":"langchain","key":"StructuredTool","status":"ok","usage":{"input":2164,"output":9706,"cost":0.202776}}
+{"at":"2026-12-04T02:52:16.742Z","file":"langchain","key":"ToolException","status":"ok","usage":{"input":1905,"output":5940,"cost":0.12642}}
+{"at":"2026-12-04T02:52:27.697Z","file":"langchain","key":"ToolMessage","status":"ok","usage":{"input":2282,"output":6271,"cost":0.134548}}
+{"at":"2026-12-04T02:52:35.030Z","file":"langchain","key":"UsageMetadata","status":"ok","usage":{"input":2323,"output":6165,"cost":0.132592}}
+{"at":"2026-12-04T02:52:46.244Z","file":"langgraph","key":"add_edge","status":"ok","usage":{"input":2085,"output":6023,"cost":0.1288}}
+{"at":"2026-12-04T02:53:03.601Z","file":"langgraph","key":"astream_events","status":"ok","usage":{"input":2606,"output":5095,"cost":0.112324}}
+{"at":"2026-12-04T02:53:03.068Z","file":"langgraph","key":"add_node","status":"ok","usage":{"input":2755,"output":6577,"cost":0.14256}}
+{"at":"2026-12-04T02:53:23.036Z","file":"langgraph","key":"AsyncSqliteSaver","status":"ok","usage":{"input":2519,"output":7512,"cost":0.160316}}
+{"at":"2026-12-04T02:52:43.181Z","file":"langchain","key":"VectorStore","status":"ok","usage":{"input":2406,"output":11698,"cost":0.243584}}
+{"at":"2026-12-04T02:53:15.305Z","file":"langgraph","key":"AsyncPostgresSaver","status":"ok","usage":{"input":2182,"output":6051,"cost":0.24909599999999998}}
+{"at":"2026-12-04T02:53:55.798Z","file":"langgraph","key":"BaseStore","status":"ok","usage":{"input":2044,"output":6658,"cost":0.141336}}
+{"at":"2026-12-04T02:54:23.309Z","file":"langgraph","key":"Channel","status":"ok","usage":{"input":1873,"output":4718,"cost":0.101852}}
+{"at":"2026-12-04T02:54:22.423Z","file":"langgraph","key":"BinaryOperatorAggregate","status":"ok","usage":{"input":2043,"output":5840,"cost":0.124972}}
+{"at":"2026-12-04T02:53:34.780Z","file":"langgraph","key":"BaseCheckpointSaver","status":"ok","usage":{"input":2469,"output":6137,"cost":0.257752}}
+{"at":"2026-12-04T02:53:45.965Z","file":"langgraph","key":"BaseCheckpointSerializer","status":"rejected","reason":"schema: complex.files Too big: expected array to have <=5 items","usage":{"input":2413,"output":5374,"cost":0.248064}}
+{"at":"2026-12-04T02:55:02.582Z","file":"langgraph","key":"CheckpointTuple","status":"ok","usage":{"input":1973,"output":4768,"cost":0.103252}}
+{"at":"2026-12-04T02:54:48.645Z","file":"langgraph","key":"CheckpointMetadata","status":"ok","usage":{"input":2384,"output":7136,"cost":0.152256}}
+{"at":"2026-12-04T02:54:47.988Z","file":"langgraph","key":"Checkpoint","status":"ok","usage":{"input":2431,"output":7182,"cost":0.153364}}
+{"at":"2026-12-04T02:55:12.287Z","file":"langgraph","key":"compile","status":"ok","usage":{"input":2266,"output":6018,"cost":0.129424}}
+{"at":"2026-12-04T02:55:43.676Z","file":"langgraph","key":"END","status":"ok","usage":{"input":1854,"output":5491,"cost":0.117236}}
+{"at":"2026-12-04T02:55:39.570Z","file":"langgraph","key":"create_react_agent","status":"ok","usage":{"input":2660,"output":6315,"cost":0.13694}}
+{"at":"2026-12-04T02:55:11.073Z","file":"langgraph","key":"Command","status":"ok","usage":{"input":2372,"output":10796,"cost":0.225408}}
+{"at":"2026-12-04T02:55:43.926Z","file":"langgraph","key":"entrypoint.final","status":"ok","usage":{"input":2174,"output":6776,"cost":0.144216}}
+{"at":"2026-12-04T02:55:59.716Z","file":"langgraph","key":"EphemeralValue","status":"ok","usage":{"input":1975,"output":5356,"cost":0.11502}}
+{"at":"2026-12-04T02:55:18.323Z","file":"langgraph","key":"CompiledStateGraph","status":"rejected","reason":"hard: does not use CompiledStateGraph","usage":{"input":2842,"output":5909,"cost":0.261676}}
+{"at":"2026-12-04T02:56:28.336Z","file":"langgraph","key":"get_state","status":"ok","usage":{"input":2214,"output":5194,"cost":0.112736}}
+{"at":"2026-12-04T02:56:32.723Z","file":"langgraph","key":"Graph","status":"ok","usage":{"input":2144,"output":5879,"cost":0.126156}}
+{"at":"2026-12-04T02:56:40.525Z","file":"langgraph","key":"GraphRecursionError","status":"ok","usage":{"input":2067,"output":5193,"cost":0.112128}}
+{"at":"2026-12-04T02:56:34.879Z","file":"langgraph","key":"GraphInterrupt","status":"ok","usage":{"input":2149,"output":7969,"cost":0.167976}}
+{"at":"2026-12-04T02:56:44.686Z","file":"langgraph","key":"InjectedState","status":"ok","usage":{"input":2121,"output":6408,"cost":0.136644}}
+{"at":"2026-12-04T02:56:55.113Z","file":"langgraph","key":"InjectedStore","status":"ok","usage":{"input":2260,"output":6440,"cost":0.13784}}
+{"at":"2026-12-04T02:57:09.931Z","file":"langgraph","key":"InMemoryStore","status":"ok","usage":{"input":2028,"output":5053,"cost":0.109172}}
+{"at":"2026-12-04T02:57:23.850Z","file":"langgraph","key":"InvalidUpdateError","status":"ok","usage":{"input":2038,"output":6235,"cost":0.132852}}
+{"at":"2026-12-04T02:57:21.381Z","file":"langgraph","key":"Interrupt","status":"ok","usage":{"input":2468,"output":6929,"cost":0.148452}}
+{"at":"2026-12-04T02:57:37.510Z","file":"langgraph","key":"LastValue","status":"ok","usage":{"input":1892,"output":5294,"cost":0.113448}}
+{"at":"2026-12-04T02:57:47.020Z","file":"langgraph","key":"MemorySaver","status":"ok","usage":{"input":2177,"output":5079,"cost":0.110288}}
+{"at":"2026-12-04T02:57:37.176Z","file":"langgraph","key":"Item","status":"ok","usage":{"input":2236,"output":7323,"cost":0.155404}}
+{"at":"2026-12-04T02:57:53.732Z","file":"langgraph","key":"MessageGraph","status":"ok","usage":{"input":1990,"output":5630,"cost":0.12056}}
+{"at":"2026-12-04T02:58:12.575Z","file":"langgraph","key":"Overwrite","status":"ok","usage":{"input":2357,"output":4966,"cost":0.108748}}
+{"at":"2026-12-04T02:58:16.236Z","file":"langgraph","key":"PostgresSaver","status":"ok","usage":{"input":2149,"output":6681,"cost":0.142216}}
+{"at":"2026-12-04T02:58:31.339Z","file":"langgraph","key":"PregelTask","status":"ok","usage":{"input":2696,"output":5581,"cost":0.122404}}
+{"at":"2026-12-04T02:58:30.676Z","file":"langgraph","key":"PregelExecutable","status":"ok","usage":{"input":1845,"output":7236,"cost":0.1521}}
+{"at":"2026-12-04T02:58:40.321Z","file":"langgraph","key":"previous","status":"ok","usage":{"input":1818,"output":5610,"cost":0.119472}}
+{"at":"2026-12-04T02:58:21.110Z","file":"langgraph","key":"Pregel","status":"ok","usage":{"input":3171,"output":8337,"cost":0.179424}}
+{"at":"2026-12-04T02:58:54.087Z","file":"langgraph","key":"RemainingSteps","status":"ok","usage":{"input":2294,"output":5589,"cost":0.120956}}
+{"at":"2026-12-04T02:59:26.658Z","file":"langgraph","key":"START","status":"ok","usage":{"input":2258,"output":5278,"cost":0.114592}}
+{"at":"2026-12-04T02:59:21.147Z","file":"langgraph","key":"Send","status":"ok","usage":{"input":2399,"output":6057,"cost":0.130736}}
+{"at":"2026-12-04T02:59:30.234Z","file":"langgraph","key":"stream","status":"ok","usage":{"input":2127,"output":5829,"cost":0.125088}}
+{"at":"2026-12-04T02:59:30.101Z","file":"langgraph","key":"StateSnapshot","status":"ok","usage":{"input":2130,"output":6333,"cost":0.13518}}
+{"at":"2026-12-04T03:00:14.956Z","file":"langgraph","key":"Topic","status":"ok","usage":{"input":1989,"output":4122,"cost":0.090396}}
+{"at":"2026-12-04T02:59:12.212Z","file":"langgraph","key":"SearchItem","status":"rejected","reason":"hard: does not use SearchItem","usage":{"input":2323,"output":5626,"cost":0.281964}}
+{"at":"2026-12-04T03:00:25.176Z","file":"langgraph","key":"update_state","status":"ok","usage":{"input":2231,"output":4742,"cost":0.103764}}
+{"at":"2026-12-04T02:59:41.662Z","file":"langgraph","key":"StreamWriter","status":"ok","usage":{"input":1979,"output":5116,"cost":0.215952}}
+{"at":"2026-12-04T03:00:08.753Z","file":"langgraph","key":"task","status":"ok","usage":{"input":2669,"output":7500,"cost":0.160676}}
+{"at":"2026-12-04T03:00:24.145Z","file":"langgraph","key":"UntrackedValue","status":"ok","usage":{"input":2185,"output":5839,"cost":0.12552}}
+{"at":"2026-12-04T03:00:51.024Z","file":"langsmith","key":"aevaluate","status":"ok","usage":{"input":2479,"output":5619,"cost":0.122296}}
+{"at":"2026-12-04T03:01:01.533Z","file":"langsmith","key":"Annotation queues","status":"ok","usage":{"input":2212,"output":4857,"cost":0.105988}}
+{"at":"2026-12-04T03:01:11.293Z","file":"langsmith","key":"AsyncClient","status":"ok","usage":{"input":2866,"output":5275,"cost":0.116964}}
+{"at":"2026-12-04T03:01:14.324Z","file":"langsmith","key":"Client.create_examples","status":"ok","usage":{"input":2552,"output":4926,"cost":0.108728}}
+{"at":"2026-12-04T03:01:40.291Z","file":"langsmith","key":"Client.list_runs","status":"ok","usage":{"input":2120,"output":6257,"cost":0.13362}}
+{"at":"2026-12-04T03:01:36.539Z","file":"langsmith","key":"Client.evaluate","status":"ok","usage":{"input":2648,"output":6650,"cost":0.143592}}
+{"at":"2026-12-04T03:01:04.914Z","file":"langsmith","key":"as_run_evaluator","status":"rejected","reason":"hard: does not use as_run_evaluator","usage":{"input":2233,"output":5708,"cost":0.266584}}
+{"at":"2026-12-04T03:01:03.987Z","file":"langsmith","key":"ApiKeyAuth","status":"rejected","reason":"complex: does not use ApiKeyAuth","usage":{"input":2091,"output":6620,"cost":0.31808800000000004}}
+{"at":"2026-12-04T03:01:54.921Z","file":"langsmith","key":"Client.read_run","status":"rejected","reason":"hard: does not use Client.read_run","usage":{"input":2346,"output":4931,"cost":0.216388}}
+{"at":"2026-12-04T03:02:30.431Z","file":"langsmith","key":"Dataset","status":"ok","usage":{"input":2023,"output":5653,"cost":0.121152}}
+{"at":"2026-12-04T03:02:43.484Z","file":"langsmith","key":"DynamicRunEvaluator","status":"ok","usage":{"input":2320,"output":5733,"cost":0.12394}}
+{"at":"2026-12-04T03:01:55.149Z","file":"langsmith","key":"create_anonymizer","status":"ok","usage":{"input":2173,"output":5820,"cost":0.277364}}
+{"at":"2026-12-04T03:02:30.368Z","file":"langsmith","key":"create_presigned_url","status":"rejected","reason":"hard: does not use create_presigned_url","usage":{"input":2119,"output":5873,"cost":0.225352}}
+{"at":"2026-12-04T03:03:30.600Z","file":"langsmith","key":"Experiments","status":"ok","usage":{"input":2433,"output":3883,"cost":0.087392}}
+{"at":"2026-12-04T03:03:13.724Z","file":"langsmith","key":"EvaluationResult","status":"ok","usage":{"input":2622,"output":6262,"cost":0.135728}}
+{"at":"2026-12-04T03:03:15.105Z","file":"langsmith","key":"expect","status":"ok","usage":{"input":2085,"output":6091,"cost":0.13016}}
+{"at":"2026-12-04T03:03:08.186Z","file":"langsmith","key":"Engine","status":"ok","usage":{"input":1929,"output":8546,"cost":0.178636}}
+{"at":"2026-12-04T03:04:02.730Z","file":"langsmith","key":"get_current_run_tree","status":"ok","usage":{"input":1970,"output":3975,"cost":0.08738}}
+{"at":"2026-12-04T03:03:43.996Z","file":"langsmith","key":"FeedbackCategory","status":"ok","usage":{"input":1959,"output":6853,"cost":0.144896}}
+{"at":"2026-12-04T03:04:04.702Z","file":"langsmith","key":"Online evaluators","status":"ok","usage":{"input":2061,"output":4649,"cost":0.101224}}
+{"at":"2026-12-04T03:04:02.939Z","file":"langsmith","key":"LANGSMITH_AGENT_ID","status":"ok","usage":{"input":2247,"output":7342,"cost":0.155828}}
+{"at":"2026-12-04T03:04:12.865Z","file":"langsmith","key":"pytest-plugin","status":"ok","usage":{"input":2061,"output":6005,"cost":0.128344}}
+{"at":"2026-12-04T03:04:37.086Z","file":"langsmith","key":"run_on_dataset","status":"ok","usage":{"input":2769,"output":6135,"cost":0.133776}}
+{"at":"2026-12-04T03:03:57.103Z","file":"langsmith","key":"FeedbackSource","status":"rejected","reason":"hard: does not use FeedbackSource","usage":{"input":2039,"output":6381,"cost":0.248292}}
+{"at":"2026-12-04T03:04:34.846Z","file":"langsmith","key":"Run","status":"ok","usage":{"input":1913,"output":8241,"cost":0.172472}}
+{"at":"2026-12-04T03:04:42.684Z","file":"langsmith","key":"RunEvaluator","status":"ok","usage":{"input":2179,"output":8156,"cost":0.171836}}
+{"at":"2026-12-04T03:05:03.695Z","file":"langsmith","key":"RunType","status":"ok","usage":{"input":1850,"output":6264,"cost":0.13268}}
+{"at":"2026-12-04T03:05:02.825Z","file":"langsmith","key":"RunTree","status":"ok","usage":{"input":2219,"output":7003,"cost":0.148936}}
+{"at":"2026-12-04T03:05:41.244Z","file":"langsmith","key":"trace","status":"ok","usage":{"input":2374,"output":5095,"cost":0.111396}}
+{"at":"2026-12-04T03:05:48.119Z","file":"langsmith","key":"Trace","status":"ok","usage":{"input":2815,"output":4997,"cost":0.1112}}
+{"at":"2026-12-04T03:05:53.740Z","file":"langsmith","key":"tracing_context","status":"ok","usage":{"input":2769,"output":4751,"cost":0.106096}}
+{"at":"2026-12-04T03:06:00.744Z","file":"langsmith","key":"wrap_gemini","status":"ok","usage":{"input":2189,"output":4453,"cost":0.097816}}
+{"at":"2026-12-04T03:05:28.324Z","file":"langsmith","key":"StringEvaluator","status":"ok","usage":{"input":2218,"output":8748,"cost":0.183832}}
+{"at":"2026-12-04T03:05:27.926Z","file":"langsmith","key":"ScoreType","status":"rejected","reason":"hard: does not use ScoreType","usage":{"input":2135,"output":4646,"cost":0.19212}}
+{"at":"2026-12-04T03:06:26.381Z","file":"langsmith","key":"wrap_openai","status":"ok","usage":{"input":2380,"output":3880,"cost":0.08712}}
+{"at":"2026-12-04T03:39:08.453Z","file":"fastapi","key":"@app.delete","status":"error","reason":"400 {\"type\":\"error\",\"error\":{\"type\":\"invalid_request_error\",\"message\":\"Your credit balance is too low to access the Anthropic API. Please go to Plans & Billing to upgrade or purchase credits.\"},\"request_id\":\"req_011ChfzN1j5juZDXYTXGcaww\"}"}
+{"at":"2026-12-04T03:39:08.479Z","file":"fastapi","key":"@app.websocket","status":"error","reason":"400 {\"type\":\"error\",\"error\":{\"type\":\"invalid_request_error\",\"message\":\"Your credit balance is too low to access the Anthropic API. Please go to Plans & Billing to upgrade or purchase credits.\"},\"request_id\":\"req_011ChfzN1kZxko8kuJiwzPXk\"}"}
+{"at":"2026-12-04T03:39:08.479Z","file":"fastapi","key":"@app.patch","status":"error","reason":"400 {\"type\":\"error\",\"error\":{\"type\":\"invalid_request_error\",\"message\":\"Your credit balance is too low to access the Anthropic API. Please go to Plans & Billing to upgrade or purchase credits.\"},\"request_id\":\"req_011ChfzN1nJnp5F8A9WGNdJL\"}"}
+{"at":"2026-12-04T03:39:08.478Z","file":"fastapi","key":"@app.exception_handler","status":"error","reason":"400 {\"type\":\"error\",\"error\":{\"type\":\"invalid_request_error\",\"message\":\"Your credit balance is too low to access the Anthropic API. Please go to Plans & Billing to upgrade or purchase credits.\"},\"request_id\":\"req_011ChfzN1nZqWzrvCLzLygMy\"}"}
+{"at":"2026-12-04T03:39:08.479Z","file":"fastapi","key":"@app.post","status":"error","reason":"400 {\"type\":\"error\",\"error\":{\"type\":\"invalid_request_error\",\"message\":\"Your credit balance is too low to access the Anthropic API. Please go to Plans & Billing to upgrade or purchase credits.\"},\"request_id\":\"req_011ChfzN1pHrXc4EGS3EXi2g\"}"}
+{"at":"2026-12-04T03:39:08.479Z","file":"fastapi","key":"@app.middleware","status":"error","reason":"400 {\"type\":\"error\",\"error\":{\"type\":\"invalid_request_error\",\"message\":\"Your credit balance is too low to access the Anthropic API. Please go to Plans & Billing to upgrade or purchase credits.\"},\"request_id\":\"req_011ChfzN1nJwmoF9QGEaLWJm\"}"}
+{"at":"2026-12-04T03:39:08.479Z","file":"fastapi","key":"@app.put","status":"error","reason":"400 {\"type\":\"error\",\"error\":{\"type\":\"invalid_request_error\",\"message\":\"Your credit balance is too low to access the Anthropic API. Please go to Plans & Billing to upgrade or purchase credits.\"},\"request_id\":\"req_011ChfzN1ooh1KjkMkJNorF4\"}"}
+{"at":"2026-12-04T03:39:08.478Z","file":"fastapi","key":"@app.get","status":"error","reason":"400 {\"type\":\"error\",\"error\":{\"type\":\"invalid_request_error\",\"message\":\"Your credit balance is too low to access the Anthropic API. Please go to Plans & Billing to upgrade or purchase credits.\"},\"request_id\":\"req_011ChfzN1kKmyFFEnPhtJjJM\"}"}
