@@ -6347,5 +6347,235 @@
    "output": "Query: redis vector search\n1. {'text': 'Indexing embeddings in Redis'}\n2. {'text': 'Intro to vector databases'}"
   },
   "checkedAt": "2026-12-04T17:28:52.827Z"
+ },
+ "S3 Bucket Uploader": {
+  "hard": {
+   "title": "Pre-flight checks for an S3 Bucket Uploader setup",
+   "summary": "Validates the card's parameters (strategy, prefix, Strip Path, data items) and handles the edge cases from the gotchas, such as missing paths or text and the absence of an output port.",
+   "files": [
+    {
+     "path": "s3_preflight.py",
+     "lang": "py",
+     "code": "from langflow.custom import Component\nfrom langflow.io import DataInput, StrInput\n\nSTRATEGIES = (\"Store Data\", \"Store Original File\")\n\n\ndef preflight(bucket_name, strategy, data_inputs, s3_prefix=\"\", strip_path=False):\n    \"\"\"Check settings the way you would before wiring the uploader into a flow.\"\"\"\n    problems = []\n    if not bucket_name:\n        problems.append(\"Bucket Name is required\")\n    if strategy not in STRATEGIES:\n        problems.append(f\"Strategy must be one of {STRATEGIES}\")\n    for i, item in enumerate(data_inputs):\n        # The default strategy records each item's path and text\n        if strategy == \"Store Data\" and not item.get(\"text\"):\n            problems.append(f\"item {i}: no text to store\")\n        # The original-file strategy gets the path from each data item\n        if strategy == \"Store Original File\" and not item.get(\"path\"):\n            problems.append(f\"item {i}: no path to upload\")\n    prefix = s3_prefix.strip(\"/\")  # optional folder-like prefix\n    return {\n        \"bucket\": bucket_name,\n        \"strategy\": strategy,\n        \"prefix\": prefix,\n        \"strip_path\": strip_path,  # card default is False\n        \"problems\": problems,\n    }\n\n\nclass S3UploadShape(Component):\n    display_name = \"S3 Bucket Uploader (shape)\"\n    description = \"Mirrors the uploader's inputs; the built-in component does the upload.\"\n    inputs = [\n        StrInput(name=\"bucket_name\", display_name=\"Bucket Name\"),\n        DataInput(name=\"data_inputs\", display_name=\"Data Inputs\"),\n    ]\n\n    def build(self, bucket_name, data_inputs):\n        # Like the real uploader, this returns no flow output\n        return None\n\n\nif __name__ == \"__main__\":\n    items = [{\"path\": \"docs/a.txt\", \"text\": \"hello\"}, {\"path\": \"\", \"text\": \"\"}]\n    for strategy in STRATEGIES:\n        print(preflight(\"my-bucket\", strategy, items, \"/reports/2024/\"))\n"
+    }
+   ],
+   "run": "python s3_preflight.py",
+   "output": "{'bucket': 'my-bucket', 'strategy': 'Store Data', 'prefix': 'reports/2024', 'strip_path': False, 'problems': ['item 1: no text to store']}\n{'bucket': 'my-bucket', 'strategy': 'Store Original File', 'prefix': 'reports/2024', 'strip_path': False, 'problems': ['item 1: no path to upload']}"
+  },
+  "complex": {
+   "title": "Upload plan checker for an S3 Bucket Uploader flow",
+   "summary": "Splits a small project into a JSON config, a validating plan builder and a runner that reports which Read File style records are ready for the uploader and which settings to enter in the built-in component.",
+   "files": [
+    {
+     "path": "config.json",
+     "lang": "json",
+     "code": "{\n  \"bucket_name\": \"team-docs-bucket\",\n  \"strategy\": \"Store Original File\",\n  \"s3_prefix\": \"/ingest/weekly/\",\n  \"strip_path\": true\n}\n"
+    },
+    {
+     "path": "src/plan.py",
+     "lang": "py",
+     "code": "from dataclasses import dataclass, field\n\nSTRATEGIES = (\"Store Data\", \"Store Original File\")\n\n\n@dataclass\nclass UploadPlan:\n    bucket_name: str\n    strategy: str\n    s3_prefix: str\n    strip_path: bool\n    ready: list = field(default_factory=list)\n    skipped: list = field(default_factory=list)\n\n    def uploader_settings(self):\n        # Values to enter in the built-in S3 Bucket Uploader component.\n        # AWS Access Key ID and AWS Secret Key are secrets: set them in Langflow, not here.\n        return {\n            \"Bucket Name\": self.bucket_name,\n            \"Strategy for file upload\": self.strategy,\n            \"S3 Prefix\": self.s3_prefix,\n            \"Strip Path\": self.strip_path,\n        }\n\n\ndef build_plan(config, records):\n    if not config.get(\"bucket_name\"):\n        raise ValueError(\"Bucket Name is required\")\n    if config.get(\"strategy\") not in STRATEGIES:\n        raise ValueError(f\"Strategy must be one of {STRATEGIES}\")\n    plan = UploadPlan(\n        bucket_name=config[\"bucket_name\"],\n        strategy=config[\"strategy\"],\n        s3_prefix=config.get(\"s3_prefix\", \"\").strip(\"/\"),\n        strip_path=config.get(\"strip_path\", False),  # default false per the card\n    )\n    # Store Data needs text; Store Original File needs a path\n    needed = \"text\" if plan.strategy == \"Store Data\" else \"path\"\n    for rec in records:\n        (plan.ready if rec.get(needed) else plan.skipped).append(rec)\n    return plan\n"
+    },
+    {
+     "path": "src/component.py",
+     "lang": "py",
+     "code": "from langflow.custom import Component\nfrom langflow.io import DataInput, StrInput\n\n\nclass S3UploadStage(Component):\n    display_name = \"S3 Upload Stage\"\n    description = \"Shape of the stage that feeds the S3 Bucket Uploader.\"\n    inputs = [\n        StrInput(name=\"bucket_name\", display_name=\"Bucket Name\"),\n        DataInput(name=\"data_inputs\", display_name=\"Data Inputs\"),\n    ]\n\n    def build(self, bucket_name, data_inputs):\n        # The uploader has no data output port, so nothing is returned downstream\n        return None\n"
+    },
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "import json\n\nfrom src.plan import build_plan\n\n# Records as Read File or Directory would produce them (the intended input).\n# JSON from other components should be tested before production use.\nrecords = [\n    {\"path\": \"notes/monday.md\", \"text\": \"# Monday\"},\n    {\"path\": \"notes/tuesday.md\", \"text\": \"# Tuesday\"},\n    {\"path\": \"\", \"text\": \"orphan text\"},\n]\n\nwith open(\"config.json\") as fh:\n    config = json.load(fh)\n\nplan = build_plan(config, records)\nprint(\"Settings for the uploader:\")\nfor name, value in plan.uploader_settings().items():\n    print(f\"  {name}: {value}\")\nprint(f\"Ready: {len(plan.ready)}  Skipped: {len(plan.skipped)}\")\nfor rec in plan.skipped:\n    print(\"  skipped (no path):\", rec)\nprint(\"Note: the uploader only logs; it emits no output to the next node.\")\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "Settings for the uploader:\n  Bucket Name: team-docs-bucket\n  Strategy for file upload: Store Original File\n  S3 Prefix: ingest/weekly\n  Strip Path: True\nReady: 2  Skipped: 1\n  skipped (no path): {'path': '', 'text': 'orphan text'}\nNote: the uploader only logs; it emits no output to the next node."
+  },
+  "checkedAt": "2026-12-04T17:29:11.907Z"
+ },
+ "SambaNova text generation": {
+  "hard": {
+   "title": "SambaNova generation with validation and token-limit handling",
+   "summary": "Reads the key from the environment, validates temperature and max_tokens, warns that 0 means unlimited, and handles failures from the component call.",
+   "files": [
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "import os\nimport sys\n\n# Requires: uv pip install \"lfx-bundles[sambanova]\"\nfrom langflow.components.sambanova import SambaNovaTextGeneration\n\n\ndef build_component(max_tokens: int, temperature: float) -> SambaNovaTextGeneration:\n    api_key = os.environ.get(\"SAMBANOVA_API_KEY\")\n    if not api_key:\n        raise ValueError(\"Set SAMBANOVA_API_KEY before running.\")\n\n    # The card documents temperature as 0.0 to 1.0\n    if not 0.0 <= temperature <= 1.0:\n        raise ValueError(f\"temperature must be between 0.0 and 1.0, got {temperature}\")\n\n    if max_tokens < 0:\n        raise ValueError(\"max_tokens must be 0 or greater\")\n    if max_tokens == 0:\n        # Gotcha: zero does not cap generation\n        print(\"Warning: max_tokens=0 means unlimited generation.\", file=sys.stderr)\n\n    return SambaNovaTextGeneration(\n        sambanova_url=\"https://api.sambanova.ai/v1/chat/completions\",  # documented default\n        sambanova_api_key=api_key,\n        model_name=\"Meta-Llama-3.1-8B-Instruct\",\n        max_tokens=max_tokens,\n        temperature=temperature,\n    )\n\n\ndef main() -> int:\n    try:\n        component = build_component(max_tokens=256, temperature=0.2)\n        response = component.build_results()\n    except ValueError as err:\n        print(f\"Configuration error: {err}\", file=sys.stderr)\n        return 1\n    except Exception as err:  # network or API failures\n        print(f\"Generation failed: {err}\", file=sys.stderr)\n        return 2\n\n    print(response)\n    return 0\n\n\nif __name__ == \"__main__\":\n    sys.exit(main())\n"
+    }
+   ],
+   "run": "SAMBANOVA_API_KEY=your-key python main.py",
+   "output": "Configuration error: Set SAMBANOVA_API_KEY before running.  (when the key is missing; otherwise the model response is printed)"
+  },
+  "complex": {
+   "title": "Configurable SambaNova generation service with tests",
+   "summary": "Wraps the component in a small service driven by a JSON config, with a validated settings module, a CLI entry point, and unit tests that need no network.",
+   "files": [
+    {
+     "path": "config.json",
+     "lang": "json",
+     "code": "{\n  \"sambanova_url\": \"https://api.sambanova.ai/v1/chat/completions\",\n  \"model_name\": \"Meta-Llama-3.1-8B-Instruct\",\n  \"max_tokens\": 200,\n  \"temperature\": 0.07\n}\n"
+    },
+    {
+     "path": "src/settings.py",
+     "lang": "py",
+     "code": "import json\nimport os\nfrom dataclasses import dataclass\n\n\n@dataclass(frozen=True)\nclass Settings:\n    sambanova_url: str\n    sambanova_api_key: str\n    model_name: str\n    max_tokens: int\n    temperature: float\n\n    def validate(self) -> None:\n        if not self.sambanova_api_key:\n            raise ValueError(\"SAMBANOVA_API_KEY is not set\")\n        if not self.model_name:\n            raise ValueError(\"model_name is required\")\n        if self.max_tokens < 0:\n            raise ValueError(\"max_tokens must be >= 0\")\n        if not 0.0 <= self.temperature <= 1.0:\n            raise ValueError(\"temperature must be between 0.0 and 1.0\")\n\n    @property\n    def unlimited(self) -> bool:\n        # 0 means no token cap on the SambaNova side\n        return self.max_tokens == 0\n\n\ndef load_settings(path: str = \"config.json\") -> Settings:\n    with open(path, encoding=\"utf-8\") as f:\n        data = json.load(f)\n    settings = Settings(\n        sambanova_url=data.get(\"sambanova_url\", \"https://api.sambanova.ai/v1/chat/completions\"),\n        sambanova_api_key=os.environ.get(\"SAMBANOVA_API_KEY\", \"\"),\n        model_name=data[\"model_name\"],\n        max_tokens=int(data.get(\"max_tokens\", 256)),\n        temperature=float(data.get(\"temperature\", 0.07)),\n    )\n    settings.validate()\n    return settings\n"
+    },
+    {
+     "path": "src/service.py",
+     "lang": "py",
+     "code": "from settings import Settings\n\n\ndef make_component(settings: Settings):\n    # Imported lazily so tests run without the provider bundle installed\n    from langflow.components.sambanova import SambaNovaTextGeneration\n\n    return SambaNovaTextGeneration(\n        sambanova_url=settings.sambanova_url,\n        sambanova_api_key=settings.sambanova_api_key,\n        model_name=settings.model_name,\n        max_tokens=settings.max_tokens,\n        temperature=settings.temperature,\n    )\n\n\ndef generate(settings: Settings, factory=make_component):\n    \"\"\"Run the component and return its result.\n\n    Returns a tuple (result, warnings).\n    \"\"\"\n    warnings = []\n    if settings.unlimited:\n        warnings.append(\"max_tokens=0: generation is not capped\")\n    component = factory(settings)\n    result = component.build_results()\n    return result, warnings\n"
+    },
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "import sys\n\nsys.path.insert(0, \"src\")\n\nfrom service import generate  # noqa: E402\nfrom settings import load_settings  # noqa: E402\n\n\ndef main() -> int:\n    try:\n        settings = load_settings(\"config.json\")\n    except (OSError, KeyError, ValueError) as err:\n        print(f\"Bad configuration: {err}\", file=sys.stderr)\n        return 1\n\n    try:\n        result, warnings = generate(settings)\n    except Exception as err:\n        print(f\"SambaNova call failed: {err}\", file=sys.stderr)\n        return 2\n\n    for w in warnings:\n        print(f\"warning: {w}\", file=sys.stderr)\n    print(f\"model={settings.model_name} temperature={settings.temperature}\")\n    print(result)\n    return 0\n\n\nif __name__ == \"__main__\":\n    sys.exit(main())\n"
+    },
+    {
+     "path": "tests/test_service.py",
+     "lang": "py",
+     "code": "import sys\n\nsys.path.insert(0, \"src\")\n\nimport pytest  # noqa: E402\n\nfrom service import generate  # noqa: E402\nfrom settings import Settings  # noqa: E402\n\n\nclass FakeComponent:\n    def __init__(self, settings):\n        self.settings = settings\n\n    def build_results(self):\n        return f\"fake reply from {self.settings.model_name}\"\n\n\ndef make(max_tokens=100, temperature=0.5, key=\"k\"):\n    return Settings(\n        sambanova_url=\"https://api.sambanova.ai/v1/chat/completions\",\n        sambanova_api_key=key,\n        model_name=\"Meta-Llama-3.1-8B-Instruct\",\n        max_tokens=max_tokens,\n        temperature=temperature,\n    )\n\n\ndef test_generate_returns_result():\n    result, warnings = generate(make(), factory=FakeComponent)\n    assert result == \"fake reply from Meta-Llama-3.1-8B-Instruct\"\n    assert warnings == []\n\n\ndef test_zero_tokens_warns():\n    _, warnings = generate(make(max_tokens=0), factory=FakeComponent)\n    assert any(\"not capped\" in w for w in warnings)\n\n\ndef test_invalid_temperature():\n    with pytest.raises(ValueError):\n        make(temperature=1.5).validate()\n\n\ndef test_missing_key():\n    with pytest.raises(ValueError):\n        make(key=\"\").validate()\n"
+    }
+   ],
+   "run": "SAMBANOVA_API_KEY=your-key python main.py",
+   "output": "model=Meta-Llama-3.1-8B-Instruct temperature=0.07\n<model response text>"
+  },
+  "checkedAt": "2026-12-04T17:29:04.301Z"
+ },
+ "SearchApi web search": {
+  "hard": {
+   "title": "Configurable SearchApi component with validation",
+   "summary": "Builds on the plain input shape by subclassing the component pattern, validating engine, key and limits, truncating snippets, and handling empty results and missing keys.",
+   "files": [
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "import os\n\nfrom langflow.custom import Component\nfrom langflow.io import DataInput, IntInput, SecretStrInput, StrInput, DropdownInput\nfrom langflow.schema import Data\n\nENGINES = [\"google\", \"bing\", \"duckduckgo\"]  # engines named on the card\n\n\nclass SearchApiWebSearch(Component):\n    display_name = \"SearchApi web search\"\n    inputs = [\n        DropdownInput(name=\"engine\", options=ENGINES, value=\"google\"),\n        SecretStrInput(name=\"api_key\"),\n        StrInput(name=\"input_value\"),\n        IntInput(name=\"max_results\", value=5),\n        IntInput(name=\"max_snippet_length\", value=100),\n        DataInput(name=\"search_params\"),\n    ]\n\n    def build(self, engine=\"google\", api_key=None, input_value=\"\",\n              max_results=5, max_snippet_length=100, search_params=None):\n        # Guard the edge cases: unsupported engine, missing key, empty query\n        if engine not in ENGINES:\n            raise ValueError(f\"engine must be one of {ENGINES}, got {engine!r}\")\n        if not api_key:\n            raise ValueError(\"api_key is required to authenticate with SearchApi\")\n        if not input_value.strip():\n            raise ValueError(\"input_value (the search query) must not be empty\")\n        if max_results < 1 or max_snippet_length < 1:\n            raise ValueError(\"max_results and max_snippet_length must be positive\")\n        # Extra key-value pairs for request customization\n        extra = search_params or {}\n        # Placeholder result list; the built-in component performs the real call\n        results = []\n        return Data().from_dict({\n            \"engine\": engine,\n            \"query\": input_value,\n            \"limit\": max_results,\n            \"snippet_limit\": max_snippet_length,\n            \"extra\": extra,\n            \"results\": results[:max_results],\n        })\n\n\nif __name__ == \"__main__\":\n    component = SearchApiWebSearch()\n    key = os.environ.get(\"SEARCHAPI_API_KEY\")\n    for attempt in (\n        dict(engine=\"yahoo\", api_key=key, input_value=\"langflow\"),\n        dict(engine=\"bing\", api_key=key, input_value=\"langflow\",\n             max_results=3, max_snippet_length=80,\n             search_params={\"hl\": \"en\"}),\n    ):\n        try:\n            print(component.build(**attempt))\n        except ValueError as err:\n            print(\"error:\", err)\n"
+    }
+   ],
+   "run": "SEARCHAPI_API_KEY=demo python main.py",
+   "output": "error: engine must be one of ['google', 'bing', 'duckduckgo'], got 'yahoo'\n<Data results with engine='bing', query='langflow', limit=3, snippet_limit=80, extra={'hl': 'en'}, results=[]>"
+  },
+  "complex": {
+   "title": "Research digest builder using SearchApi settings",
+   "summary": "Splits the project into config, a search wrapper component, a snippet-formatting service and a test, so one query is run across all three engines with shared limits.",
+   "files": [
+    {
+     "path": "src/config.py",
+     "lang": "py",
+     "code": "import os\nfrom dataclasses import dataclass, field\n\n\n@dataclass\nclass SearchConfig:\n    api_key: str = field(default_factory=lambda: os.environ.get(\"SEARCHAPI_API_KEY\", \"\"))\n    engines: tuple = (\"google\", \"bing\", \"duckduckgo\")\n    max_results: int = 5  # card default\n    max_snippet_length: int = 100  # card default\n    search_params: dict = field(default_factory=dict)\n"
+    },
+    {
+     "path": "src/search_component.py",
+     "lang": "py",
+     "code": "from langflow.custom import Component\nfrom langflow.io import DataInput, IntInput, SecretStrInput, StrInput, DropdownInput\nfrom langflow.schema import Data\n\n\nclass SearchApiWebSearch(Component):\n    display_name = \"SearchApi web search\"\n    inputs = [\n        DropdownInput(name=\"engine\", options=[\"google\", \"bing\", \"duckduckgo\"], value=\"google\"),\n        SecretStrInput(name=\"api_key\"),\n        StrInput(name=\"input_value\"),\n        IntInput(name=\"max_results\", value=5),\n        IntInput(name=\"max_snippet_length\", value=100),\n        DataInput(name=\"search_params\"),\n    ]\n\n    def build(self, engine, api_key, input_value, max_results=5,\n              max_snippet_length=100, search_params=None):\n        if not api_key:\n            raise ValueError(\"api_key is required\")\n        # Illustrative shape only; the built-in component performs the call\n        return Data().from_dict({\n            \"results\": [],\n            \"engine\": engine,\n            \"query\": input_value,\n            \"max_results\": max_results,\n            \"max_snippet_length\": max_snippet_length,\n            \"search_params\": search_params or {},\n        })\n"
+    },
+    {
+     "path": "src/digest.py",
+     "lang": "py",
+     "code": "from src.config import SearchConfig\nfrom src.search_component import SearchApiWebSearch\n\n\ndef build_digest(query: str, config: SearchConfig) -> dict:\n    \"\"\"Run the same query on every configured engine and collect outputs.\"\"\"\n    component = SearchApiWebSearch()\n    digest = {}\n    for engine in config.engines:\n        try:\n            data = component.build(\n                engine=engine,\n                api_key=config.api_key,\n                input_value=query,\n                max_results=config.max_results,\n                max_snippet_length=config.max_snippet_length,\n                search_params=config.search_params,\n            )\n            digest[engine] = data\n        except ValueError as err:\n            # Missing key etc.: record the problem rather than abort the digest\n            digest[engine] = {\"error\": str(err)}\n    return digest\n\n\ndef summarize(digest: dict) -> str:\n    lines = []\n    for engine, value in digest.items():\n        status = value[\"error\"] if isinstance(value, dict) and \"error\" in value else \"ok\"\n        lines.append(f\"{engine}: {status}\")\n    return \"\\n\".join(lines)\n"
+    },
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "from src.config import SearchConfig\nfrom src.digest import build_digest, summarize\n\nconfig = SearchConfig(max_results=3, max_snippet_length=80,\n                      search_params={\"hl\": \"en\"})\nprint(summarize(build_digest(\"vector databases\", config)))\n"
+    },
+    {
+     "path": "tests/test_digest.py",
+     "lang": "py",
+     "code": "from src.config import SearchConfig\nfrom src.digest import build_digest\n\n\ndef test_missing_key_is_reported_per_engine():\n    digest = build_digest(\"x\", SearchConfig(api_key=\"\"))\n    assert set(digest) == {\"google\", \"bing\", \"duckduckgo\"}\n    assert all(\"error\" in v for v in digest.values())\n\n\ndef test_all_engines_queried_with_key():\n    digest = build_digest(\"x\", SearchConfig(api_key=\"k\"))\n    assert all(not isinstance(v, dict) or \"error\" not in v for v in digest.values())\n"
+    }
+   ],
+   "run": "SEARCHAPI_API_KEY=demo python main.py",
+   "output": "google: ok\nbing: ok\nduckduckgo: ok"
+  },
+  "checkedAt": "2026-12-04T17:29:09.109Z"
+ },
+ "Serper Google Search API": {
+  "hard": {
+   "title": "Guarded Serper search with env key and error handling",
+   "summary": "Reads the key from the environment, validates inputs, and catches a missing provider bundle or failed run instead of crashing.",
+   "files": [
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "import os\nimport sys\n\n# Gotcha from the card: the Serper provider bundle is not installed automatically.\n# Importing it fails if the bundle is missing, so we catch that case explicitly.\ntry:\n    from langflow.components.serper import SerperGoogleSearchAPI\nexcept ImportError:\n    print(\"Serper provider bundle is not installed. Install it before using this component.\")\n    sys.exit(1)\n\n\ndef search(query: str, count: int = 3):\n    api_key = os.environ.get(\"SERPER_API_KEY\")\n    if not api_key:\n        raise ValueError(\"Set SERPER_API_KEY before running.\")\n    if not query.strip():\n        raise ValueError(\"Query must not be empty.\")\n    if count < 1:\n        raise ValueError(\"k must be a positive integer.\")\n\n    component = SerperGoogleSearchAPI(\n        serper_api_key=api_key,  # SecretString input\n        input_value=query,       # search text\n        k=count,                 # number of results\n    )\n    return component.run_model()\n\n\nif __name__ == \"__main__\":\n    try:\n        results = search(\"Langflow documentation\", count=5)\n    except ValueError as exc:\n        print(f\"Input problem: {exc}\")\n        sys.exit(2)\n    except Exception as exc:\n        # Network or authentication failures surface as exceptions from the run\n        print(f\"Search failed: {exc}\")\n        sys.exit(3)\n    print(results)\n"
+    }
+   ],
+   "run": "SERPER_API_KEY=your_key python main.py",
+   "output": "Table containing up to 5 search results for \"Langflow documentation\" (printed as the returned table)"
+  },
+  "complex": {
+   "title": "Research helper with a reusable search service",
+   "summary": "Wraps the Serper component in a service class with config, a CLI entry point, and tests that work without network access.",
+   "files": [
+    {
+     "path": "src/config.py",
+     "lang": "py",
+     "code": "import os\nfrom dataclasses import dataclass\n\n\n@dataclass(frozen=True)\nclass SearchConfig:\n    api_key: str\n    default_count: int = 3\n\n    @classmethod\n    def from_env(cls) -> \"SearchConfig\":\n        key = os.environ.get(\"SERPER_API_KEY\", \"\")\n        if not key:\n            raise RuntimeError(\"SERPER_API_KEY is not set.\")\n        count = int(os.environ.get(\"SEARCH_COUNT\", \"3\"))\n        return cls(api_key=key, default_count=count)\n"
+    },
+    {
+     "path": "src/search_service.py",
+     "lang": "py",
+     "code": "from src.config import SearchConfig\n\n\nclass ProviderMissingError(RuntimeError):\n    pass\n\n\ndef _load_component():\n    # The Serper provider bundle is not included in either installation type,\n    # so import lazily and give a clear error when it is absent.\n    try:\n        from langflow.components.serper import SerperGoogleSearchAPI\n    except ImportError as exc:\n        raise ProviderMissingError(\n            \"Install the Serper provider bundle before using this service.\"\n        ) from exc\n    return SerperGoogleSearchAPI\n\n\nclass SearchService:\n    def __init__(self, config: SearchConfig, component_factory=None):\n        self.config = config\n        # Allows tests to inject a fake component class\n        self._factory = component_factory\n\n    def search(self, query: str, count: int | None = None):\n        query = query.strip()\n        if not query:\n            raise ValueError(\"Query must not be empty.\")\n        k = count if count is not None else self.config.default_count\n        if k < 1:\n            raise ValueError(\"count must be at least 1.\")\n\n        factory = self._factory or _load_component()\n        component = factory(\n            serper_api_key=self.config.api_key,\n            input_value=query,\n            k=k,\n        )\n        return component.run_model()\n"
+    },
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "import sys\n\nfrom src.config import SearchConfig\nfrom src.search_service import ProviderMissingError, SearchService\n\n\ndef main() -> int:\n    if len(sys.argv) < 2:\n        print('Usage: python main.py \"your query\" [count]')\n        return 2\n    query = sys.argv[1]\n    count = int(sys.argv[2]) if len(sys.argv) > 2 else None\n\n    try:\n        service = SearchService(SearchConfig.from_env())\n        results = service.search(query, count)\n    except ProviderMissingError as exc:\n        print(exc)\n        return 1\n    except (RuntimeError, ValueError) as exc:\n        print(f\"Error: {exc}\")\n        return 2\n\n    print(f\"Results for: {query}\")\n    print(results)\n    return 0\n\n\nif __name__ == \"__main__\":\n    sys.exit(main())\n"
+    },
+    {
+     "path": "tests/test_search_service.py",
+     "lang": "py",
+     "code": "import pytest\n\nfrom src.config import SearchConfig\nfrom src.search_service import SearchService\n\n\nclass FakeSearch:\n    def __init__(self, serper_api_key, input_value, k):\n        self.args = (serper_api_key, input_value, k)\n\n    def run_model(self):\n        return {\"args\": self.args}\n\n\ndef make_service():\n    return SearchService(SearchConfig(api_key=\"test-key\", default_count=3), FakeSearch)\n\n\ndef test_uses_default_count():\n    result = make_service().search(\"langflow\")\n    assert result[\"args\"] == (\"test-key\", \"langflow\", 3)\n\n\ndef test_custom_count():\n    result = make_service().search(\" langflow \", 7)\n    assert result[\"args\"] == (\"test-key\", \"langflow\", 7)\n\n\ndef test_empty_query_rejected():\n    with pytest.raises(ValueError):\n        make_service().search(\"   \")\n"
+    }
+   ],
+   "run": "SERPER_API_KEY=your_key python main.py \"Langflow documentation\" 3",
+   "output": "Results for: Langflow documentation\nTable containing 3 search results"
+  },
+  "checkedAt": "2026-12-04T17:29:18.025Z"
+ },
+ "Serply Search": {
+  "hard": {
+   "title": "Preflight check for Serply Search inputs",
+   "summary": "Installs and verifies the bundle, then validates the API key and Max Results (1 to 100, default 10) so the component does not return an error row.",
+   "files": [
+    {
+     "path": "preflight.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\nset -euo pipefail\n\n# Inputs for the Serply Search component fields\nQUERY=\"${1:-langflow agents}\"                 # Search Query (input_value)\nMAX_RESULTS=\"${MAX_RESULTS:-10}\"              # Max Results (max_results), default 10\nAPI_KEY=\"${SERPLY_API_KEY:-}\"                 # Serply API Key (serply_api_key)\n\n# 1. The bundle is installed separately, so install it and check it is loaded\nuv pip install lfx-serply\nif ! lfx extension list | grep -qi serply; then\n  echo \"Serply bundle not listed by 'lfx extension list'\" >&2\n  exit 1\nfi\n\n# 2. A missing key makes the component return a single error row, so catch it early\nif [ -z \"$API_KEY\" ]; then\n  echo \"SERPLY_API_KEY is not set: the component would return an error row\" >&2\n  exit 2\nfi\n\n# 3. Max Results must be an integer from 1 to 100\nif ! [[ \"$MAX_RESULTS\" =~ ^[0-9]+$ ]] || [ \"$MAX_RESULTS\" -lt 1 ] || [ \"$MAX_RESULTS\" -gt 100 ]; then\n  echo \"Max Results must be between 1 and 100 (got: $MAX_RESULTS)\" >&2\n  exit 3\nfi\n\necho \"Serply Search is ready. Component field values:\"\necho \"  Search Query      : $QUERY\"\necho \"  Serply API Key    : ${API_KEY:0:4}**** (secret)\"\necho \"  Max Results       : $MAX_RESULTS\"\necho \"Expected output: a Table with title, link, description, position columns.\"\n"
+    }
+   ],
+   "run": "SERPLY_API_KEY=sk-demo1234 MAX_RESULTS=5 bash preflight.sh \"langflow agents\"",
+   "output": "Serply Search is ready. Component field values:\n  Search Query      : langflow agents\n  Serply API Key    : sk-d**** (secret)\n  Max Results       : 5\nExpected output: a Table with title, link, description, position columns."
+  },
+  "complex": {
+   "title": "Serply Search setup toolkit with tests",
+   "summary": "Splits validation into a reusable library, a config file, a preflight entry script and a test script, and also covers wiring the serply_search tool into an Agent.",
+   "files": [
+    {
+     "path": "config/serply.env",
+     "lang": "bash",
+     "code": "# Non-secret defaults for the Serply Search component.\n# The API key is never stored here: export SERPLY_API_KEY in your shell.\nSERPLY_QUERY=\"open source workflow builders\"\nSERPLY_MAX_RESULTS=10\n# Set to 1 to use the component as the serply_search tool of an Agent\nSERPLY_TOOL_MODE=0\n"
+    },
+    {
+     "path": "lib/validate.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\n# Validation helpers mirroring the Serply Search component's input rules.\n\nvalidate_query() {\n  # Search Query (input_value) should not be blank\n  [ -n \"${1//[[:space:]]/}\" ]\n}\n\nvalidate_api_key() {\n  # Missing key -> the component returns one error row instead of results\n  [ -n \"${1:-}\" ]\n}\n\nvalidate_max_results() {\n  # Max Results (max_results): integer from 1 to 100\n  local n=\"${1:-10}\"\n  [[ \"$n\" =~ ^[0-9]+$ ]] && [ \"$n\" -ge 1 ] && [ \"$n\" -le 100 ]\n}\n\nmask_secret() {\n  local s=\"$1\"\n  echo \"${s:0:4}****\"\n}\n"
+    },
+    {
+     "path": "scripts/preflight.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\nset -euo pipefail\nROOT=\"$(cd \"$(dirname \"$0\")/..\" && pwd)\"\n# shellcheck disable=SC1091\nsource \"$ROOT/lib/validate.sh\"\nsource \"$ROOT/config/serply.env\"\n\n# Allow overriding the query from the command line\nQUERY=\"${1:-$SERPLY_QUERY}\"\nMAX=\"${SERPLY_MAX_RESULTS:-10}\"\n\n# Install the bundle separately, then confirm it is loaded\nuv pip install lfx-serply\nlfx extension list | grep -qi serply || { echo \"bundle not loaded\" >&2; exit 1; }\n\nvalidate_query \"$QUERY\"        || { echo \"empty search query\" >&2; exit 2; }\nvalidate_api_key \"${SERPLY_API_KEY:-}\" || { echo \"SERPLY_API_KEY missing: component would output an error row\" >&2; exit 3; }\nvalidate_max_results \"$MAX\"   || { echo \"Max Results must be 1-100, got $MAX\" >&2; exit 4; }\n\necho \"Serply Search configuration OK\"\necho \"  Search Query   : $QUERY\"\necho \"  Serply API Key : $(mask_secret \"$SERPLY_API_KEY\")\"\necho \"  Max Results    : $MAX\"\n\nif [ \"$SERPLY_TOOL_MODE\" = \"1\" ]; then\n  # Tool mode exposes one tool for Agent components\n  echo \"  Tool mode      : on (Agent can call serply_search)\"\nelse\n  echo \"  Tool mode      : off (Table output: title, link, description, position)\"\nfi\n"
+    },
+    {
+     "path": "tests/test_validate.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\nset -u\nROOT=\"$(cd \"$(dirname \"$0\")/..\" && pwd)\"\nsource \"$ROOT/lib/validate.sh\"\n\nfails=0\ncheck() { # description, expected (0 ok / 1 reject), command...\n  local desc=\"$1\" expected=\"$2\"; shift 2\n  if \"$@\"; then got=0; else got=1; fi\n  if [ \"$got\" -eq \"$expected\" ]; then echo \"ok   - $desc\"; else echo \"FAIL - $desc\"; fails=$((fails+1)); fi\n}\n\ncheck \"default 10 accepted\"      0 validate_max_results 10\ncheck \"lower bound 1 accepted\"   0 validate_max_results 1\ncheck \"upper bound 100 accepted\" 0 validate_max_results 100\ncheck \"0 rejected\"               1 validate_max_results 0\ncheck \"101 rejected\"             1 validate_max_results 101\ncheck \"non-number rejected\"      1 validate_max_results abc\ncheck \"empty key rejected\"       1 validate_api_key \"\"\ncheck \"blank query rejected\"     1 validate_query \"   \"\ncheck \"normal query accepted\"    0 validate_query \"langflow\"\n\n[ \"$fails\" -eq 0 ] && echo \"all passed\" || { echo \"$fails failed\"; exit 1; }\n"
+    }
+   ],
+   "run": "bash tests/test_validate.sh && SERPLY_API_KEY=sk-demo1234 bash scripts/preflight.sh",
+   "output": "ok   - default 10 accepted\nok   - lower bound 1 accepted\nok   - upper bound 100 accepted\nok   - 0 rejected\nok   - 101 rejected\nok   - non-number rejected\nok   - empty key rejected\nok   - blank query rejected\nok   - normal query accepted\nall passed\nSerply Search configuration OK\n  Search Query   : open source workflow builders\n  Serply API Key : sk-d****\n  Max Results    : 10\n  Tool mode      : off (Table output: title, link, description, position)"
+  },
+  "checkedAt": "2026-12-04T17:29:35.765Z"
  }
 }

@@ -74409,6 +74409,1274 @@
   ],
   "checkedAt": "2026-12-04"
  },
+ "np.testing.assert_array_less": {
+  "sourceUrl": "https://numpy.org/doc/stable/reference/generated/numpy.testing.assert_array_less.html#numpy.testing.assert_array_less",
+  "sourceTitle": "numpy.testing.assert_array_less — NumPy v2.5 Manual",
+  "summary": "Asserts that every element of x is strictly less than the matching element of y. Matching NaNs are allowed; strict=True also requires matching shapes and data types.",
+  "explanation": "The function compares two array-like inputs element by element. It requires equal shapes and strictly checks x < y, while allowing NaNs when they occur at matching positions. By default, a scalar is compared as if it were broadcast to the other input's shape. Set strict=True to also require matching shapes and data types.",
+  "syntax": "numpy.testing.assert_array_less(x, y, err_msg='', verbose=True, *, strict=False)",
+  "parameters": [
+   {
+    "name": "x",
+    "type": "array_like",
+    "description": "The smaller array-like object to check."
+   },
+   {
+    "name": "y",
+    "type": "array_like",
+    "description": "The larger array-like object to compare."
+   },
+   {
+    "name": "err_msg",
+    "type": "string",
+    "description": "Message printed when the assertion fails."
+   },
+   {
+    "name": "verbose",
+    "type": "bool",
+    "description": "If true, include conflicting values in the failure message."
+   },
+   {
+    "name": "strict",
+    "type": "bool, optional",
+    "description": "If true, require matching shapes and data types, and disable scalar handling."
+   }
+  ],
+  "returns": "None on success. Raises AssertionError if x is not strictly smaller than y element by element.",
+  "example": {
+   "title": "Check element-wise ordering",
+   "code": "import numpy as np\n\nx = np.array([1.0, 4.0, np.nan])\ny = np.array([5.0, 6.0, np.nan])\n\nnp.testing.assert_array_less(x, y)\n",
+   "language": "python",
+   "explanation": "The assertion passes because each finite value in x is less than the matching value in y, and both arrays contain NaN at the same position."
+  },
+  "useCases": [
+   {
+    "title": "Verify upper and lower bounds",
+    "scenario": "Test numeric results"
+   },
+   {
+    "title": "Allow matching NaN positions",
+    "scenario": "Test arrays with missing numeric values"
+   }
+  ],
+  "related": [
+   "numpy.testing.assert_array_equal",
+   "numpy.testing.assert_array_almost_equal"
+  ],
+  "since": "2.0.0",
+  "interview": [
+   {
+    "question": "What does assert_array_less check?",
+    "answer": "It checks that the inputs have compatible shapes and that every element of x is strictly less than the corresponding element of y. It raises AssertionError when the ordering or shape check fails.",
+    "followUp": "What happens with a scalar input? By default, the scalar is treated as broadcast to the other input's shape."
+   },
+   {
+    "question": "How are NaNs handled?",
+    "answer": "The function permits matching NaN positions in the two inputs. Other corresponding values still need to satisfy x < y.",
+    "followUp": "Does this make all NaN comparisons valid? No. The exception applies when both inputs have NaNs at the same positions."
+   },
+   {
+    "question": "What does strict=True change?",
+    "answer": "strict=True requires matching shapes and data types. It also disables the special scalar handling, so a scalar and an array do not pass merely through broadcasting.",
+    "followUp": "What additional failure can strict=True expose? Two arrays with equal values but different dtypes can fail the assertion."
+   }
+  ],
+  "keyPoints": [
+   "Use it to assert strict element-wise ordering between two array-like values.",
+   "The normal check requires equal shapes and compares corresponding positions.",
+   "Use err_msg to add a custom message when the assertion fails.",
+   "verbose=True includes conflicting values in the failure output.",
+   "The strict parameter was added in NumPy 2.0.0."
+  ],
+  "gotchas": [
+   "Matching NaN positions are accepted, even though NaN is not less than itself.",
+   "A scalar is compared with every element of the other input unless strict=True disables this behavior.",
+   "With strict=True, both shape and data type must match before the ordering check can pass."
+  ],
+  "checkedAt": "2026-12-04"
+ },
+ "np.testing.assert_array_max_ulp": {
+  "sourceUrl": "https://numpy.org/doc/stable/reference/generated/numpy.testing.assert_array_max_ulp.html#numpy.testing.assert_array_max_ulp",
+  "sourceTitle": "numpy.testing.assert_array_max_ulp — NumPy v2.5 Manual",
+  "summary": "Checks that corresponding elements in two arrays differ by no more than a chosen number of floating-point ULPs. It returns the ULP distances or raises AssertionError when any difference is too large.",
+  "explanation": "The function compares matching elements in two array-like inputs using representable floating-point values. It returns an array of ULP distances when every difference is within the allowed limit; otherwise, it raises AssertionError. You can optionally convert both inputs to a chosen dtype before comparing.",
+  "syntax": "numpy.testing.assert_array_max_ulp(a, b, maxulp=1, dtype=None)",
+  "parameters": [
+   {
+    "name": "a",
+    "type": "array_like",
+    "description": "Array-like input values to compare."
+   },
+   {
+    "name": "b",
+    "type": "array_like",
+    "description": "Array-like input values to compare."
+   },
+   {
+    "name": "maxulp",
+    "type": "int, optional",
+    "description": "Maximum allowed ULP difference. The default is 1."
+   },
+   {
+    "name": "dtype",
+    "type": "dtype, optional",
+    "description": "Data type used to convert a and b when provided. The default is None."
+   }
+  ],
+  "returns": "ndarray containing the number of representable floating-point numbers between corresponding items in a and b.",
+  "example": {
+   "title": "Check floating-point distance",
+   "code": "import numpy as np\n\nx = np.array([1.0, 0.5, 0.0])\ny = np.nextafter(x, np.inf)\n\nulp_counts = np.testing.assert_array_max_ulp(x, y, maxulp=1)\nprint(ulp_counts)",
+   "language": "python",
+   "explanation": "This checks that each pair differs by no more than one representable floating-point value and returns the ULP distances."
+  },
+  "useCases": [
+   {
+    "title": "Verify close floating-point results",
+    "scenario": "Testing numerical functions"
+   },
+   {
+    "title": "Check two array calculations for ULP-level agreement",
+    "scenario": "Comparing implementations"
+   },
+   {
+    "title": "Compare values after conversion to a chosen dtype",
+    "scenario": "Testing selected precision"
+   }
+  ],
+  "related": [
+   "numpy.testing.assert_array_almost_equal_nulp"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "What does assert_array_max_ulp check?",
+    "answer": "It checks that corresponding elements in two arrays differ by at most maxulp units in the last place. The default limit is 1, and an AssertionError is raised when any element exceeds it.",
+    "followUp": "What happens if maxulp is omitted? The function uses a maximum difference of one ULP."
+   },
+   {
+    "question": "What are the main input parameters?",
+    "answer": "a and b are array-like values to compare. dtype optionally converts both inputs before the ULP comparison; when it is omitted, no requested conversion is made.",
+    "followUp": "Why might dtype matter? ULP spacing depends on the floating-point data type, so conversion changes the representation used for comparison."
+   },
+   {
+    "question": "What does the function return, and when does it fail?",
+    "answer": "The function returns an ndarray containing the number of representable floating-point numbers between corresponding items. It raises AssertionError if one or more differences are greater than maxulp.",
+    "followUp": "How are NaNs handled? The documented API gives all NaN representations a ULP difference of zero."
+   }
+  ],
+  "keyPoints": [
+   "It compares corresponding array elements using a maximum ULP distance.",
+   "maxulp sets the permitted floating-point distance.",
+   "dtype can force both inputs into a selected data type before comparison.",
+   "The returned array reports the ULP distance for each pair."
+  ],
+  "gotchas": [
+   "Different NaN bit representations are treated as having zero ULP distance."
+  ],
+  "checkedAt": "2026-12-04"
+ },
+ "np.testing.assert_equal": {
+  "sourceUrl": "https://numpy.org/doc/stable/reference/generated/numpy.testing.assert_equal.html#numpy.testing.assert_equal",
+  "sourceTitle": "numpy.testing.assert_equal — NumPy v2.5 Manual",
+  "summary": "Checks whether two supported objects are equal and raises AssertionError when they differ. Matching NaNs are accepted; strict=True also requires matching array shapes and data types.",
+  "explanation": "The function compares scalars, sequences, dictionaries, and arrays. It raises AssertionError at the first difference; matching NaNs at the same positions are accepted. With strict=True, arrays must also have matching shapes and data types.",
+  "syntax": "numpy.testing.assert_equal(actual, desired, err_msg='', verbose=True, *, strict=False)",
+  "parameters": [
+   {
+    "name": "actual",
+    "type": "array_like",
+    "description": "The object to test."
+   },
+   {
+    "name": "desired",
+    "type": "array_like",
+    "description": "The expected object."
+   },
+   {
+    "name": "err_msg",
+    "type": "str, optional",
+    "description": "Message printed when the assertion fails."
+   },
+   {
+    "name": "verbose",
+    "type": "bool, optional",
+    "description": "If true, append conflicting values to the failure message."
+   },
+   {
+    "name": "strict",
+    "type": "bool, optional",
+    "description": "If true, require matching shapes and data types when either input is an array."
+   }
+  ],
+  "returns": "None on success. Raises AssertionError when actual and desired are not equal.",
+  "example": {
+   "title": "Compare values and matching NaNs",
+   "code": "import numpy as np\n\nactual = np.array([1.0, 2.0, np.nan])\ndesired = [1, 2, np.nan]\nnp.testing.assert_equal(actual, desired)\n\nx = np.full((2, 5), 3)\nnp.testing.assert_equal(x, 3)\n",
+   "language": "python",
+   "explanation": "The first check accepts matching NaN positions. The second checks that every value in the array equals 3."
+  },
+  "useCases": [
+   {
+    "title": "Equality assertions",
+    "scenario": "Test expected values in arrays, lists, tuples, or dictionaries."
+   },
+   {
+    "title": "NaN-aware checks",
+    "scenario": "Verify that NaN positions match during numerical tests."
+   },
+   {
+    "title": "Strict array validation",
+    "scenario": "Require both values and array metadata to match."
+   }
+  ],
+  "related": [
+   "numpy.testing.assert_allclose",
+   "numpy.testing.assert_array_almost_equal_nulp",
+   "numpy.testing.assert_array_max_ulp"
+  ],
+  "since": "2.0.0",
+  "interview": [
+   {
+    "question": "What does numpy.testing.assert_equal do?",
+    "answer": "It compares the values in supported objects and raises AssertionError when they differ. Supported inputs include scalars, lists, tuples, dictionaries, and NumPy arrays.",
+    "followUp": "What happens with NaN values? Matching NaNs in the same positions do not cause an assertion failure."
+   },
+   {
+    "question": "How does scalar-to-array comparison work?",
+    "answer": "By default, an array can be compared with a scalar by checking each array element against that scalar. This also means an empty array is considered equal to a scalar.",
+    "followUp": "How can this behavior be disabled? Pass strict=True, which requires matching array shape in this case."
+   },
+   {
+    "question": "What does the strict parameter check?",
+    "answer": "strict=True requires matching shapes and data types when either input is an array. Without it, equal values can pass even when array metadata differs.",
+    "followUp": "Give an example of a failure: an int64 array and a float32 array with the same values fail because their data types differ."
+   }
+  ],
+  "keyPoints": [
+   "The function is an assertion helper for equality tests.",
+   "Failure is reported when the first mismatch is found.",
+   "It supports several common Python and NumPy object types.",
+   "Set verbose=True to include conflicting values in failure output.",
+   "strict mode applies when at least one input is an array.",
+   "Strict mode rejects shape or data-type mismatches."
+  ],
+  "gotchas": [
+   "NaN values are treated as equal when they occur in the same positions.",
+   "A scalar is compared with every element of an array-like value.",
+   "An empty array can compare equal to a scalar unless strict=True.",
+   "strict=True does not change comparisons when both inputs are non-arrays."
+  ],
+  "checkedAt": "2026-12-04"
+ },
+ "np.testing.assert_no_gc_cycles": {
+  "sourceUrl": "https://numpy.org/doc/stable/reference/generated/numpy.testing.assert_no_gc_cycles.html#numpy.testing.assert_no_gc_cycles",
+  "sourceTitle": "numpy.testing.assert_no_gc_cycles — NumPy v2.5 Manual",
+  "summary": "Tests whether a callable creates reference cycles. It can also check code inside a context manager when called without arguments.",
+  "explanation": "Pass a callable to check whether running it creates reference cycles. The helper also accepts the callable's positional and keyword arguments. Its result is discarded, so returned objects do not hide cycles. With no arguments, use it as a context manager around code to test.",
+  "syntax": "numpy.testing.assert_no_gc_cycles(*args, **kwargs)",
+  "parameters": [
+   {
+    "name": "func",
+    "type": "callable",
+    "description": "The callable to test."
+   },
+   {
+    "name": "*args",
+    "type": "Arguments",
+    "description": "Arguments passed to func."
+   },
+   {
+    "name": "**kwargs",
+    "type": "Kwargs",
+    "description": "Keyword arguments passed to func."
+   }
+  ],
+  "returns": "Nothing. The result is deliberately discarded to ensure that all cycles are found.",
+  "example": {
+   "title": "Check a callable for reference cycles",
+   "code": "import numpy as np\n\n\ndef make_cycle():\n    value = []\n    value.append(value)\n    return value\n\nnp.testing.assert_no_gc_cycles(make_cycle)",
+   "language": "python",
+   "explanation": "This test fails because the callable returns a list that refers to itself."
+  },
+  "useCases": [
+   {
+    "title": "Test a callable",
+    "scenario": "Use it in tests to detect reference cycles created by a function."
+   },
+   {
+    "title": "Test a code block",
+    "scenario": "Wrap a block when the code to check is not one callable."
+   }
+  ],
+  "related": [
+   "numpy.testing"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "What does assert_no_gc_cycles test?",
+    "answer": "It checks whether a callable produces reference cycles. It raises a test failure when cycles are found.",
+    "followUp": "How can you test code that is not a single callable? Use the helper with no arguments as a context manager around the code."
+   },
+   {
+    "question": "How are arguments supplied?",
+    "answer": "Pass the callable first, then give its positional arguments and keyword arguments. The helper runs the callable with those values.",
+    "followUp": "What happens to the callable's returned object? It is discarded so the result cannot conceal cycles."
+   },
+   {
+    "question": "How can it be used as a context manager?",
+    "answer": "Call it without arguments and use it in a with statement. Code inside that block is then checked for cycles.",
+    "followUp": "Why is discarding the result useful? It helps ensure that returned objects do not keep cycles from being detected."
+   }
+  ],
+  "keyPoints": [
+   "Use this assertion to fail a test when a callable creates reference cycles.",
+   "Calling it without arguments enables a with block for testing a section of code.",
+   "Extra positional arguments are forwarded to the callable.",
+   "Extra keyword arguments are also forwarded to the callable."
+  ],
+  "gotchas": [
+   "Do not depend on the callable's return value. The function throws it away while checking for cycles."
+  ],
+  "checkedAt": "2026-12-04"
+ },
+ "np.testing.assert_no_warnings": {
+  "sourceUrl": "https://numpy.org/doc/stable/reference/generated/numpy.testing.assert_no_warnings.html#numpy.testing.assert_no_warnings",
+  "sourceTitle": "numpy.testing.assert_no_warnings — NumPy v2.5 Manual",
+  "summary": "Tests that a callable produces no warnings. It can also check a block of code when used as a context manager.",
+  "explanation": "Use this helper to test code that should run without warnings. Pass a callable and its arguments, or omit them and use the helper as a context manager around the code being tested. The callable's return value is returned.",
+  "syntax": "numpy.testing.assert_no_warnings(*args, **kwargs)",
+  "parameters": [
+   {
+    "name": "func",
+    "type": "callable",
+    "description": "The callable to test."
+   },
+   {
+    "name": "*args",
+    "type": "Arguments",
+    "description": "Positional arguments passed to func."
+   },
+   {
+    "name": "**kwargs",
+    "type": "Kwargs",
+    "description": "Keyword arguments passed to func."
+   }
+  ],
+  "returns": "The value returned by the tested callable.",
+  "example": {
+   "title": "Check a code block",
+   "code": "import numpy as np\n\nwith np.testing.assert_no_warnings():\n    result = np.sqrt(9)\n\nprint(result)",
+   "language": "python",
+   "explanation": "This checks that the code inside the block produces no warnings."
+  },
+  "useCases": [
+   {
+    "title": "Warning-free function tests",
+    "scenario": "Testing a function that should complete without emitting warnings."
+   },
+   {
+    "title": "Warning-free code blocks",
+    "scenario": "Wrapping several statements whose combined execution should not warn."
+   }
+  ],
+  "related": [
+   "numpy.testing.assert_warns",
+   "numpy.testing.assert_warns_regex",
+   "numpy.testing.assert_raises"
+  ],
+  "since": "1.11.0",
+  "interview": [
+   {
+    "question": "What does assert_no_warnings test?",
+    "answer": "It fails the test when the supplied callable produces any warnings. The callable can receive positional and keyword arguments.",
+    "followUp": "How can you check a block of several statements? Omit all arguments and use it with a with statement."
+   },
+   {
+    "question": "How do you pass arguments and use the return value?",
+    "answer": "Call it with the function followed by its positional and keyword arguments. It returns the value produced by that function.",
+    "followUp": "What alternative form is available? Use it as a context manager when no arguments are supplied."
+   },
+   {
+    "question": "When was context-manager support added?",
+    "answer": "The context-manager capability was added in NumPy 1.11.0. In that form, place the code under test inside the with block.",
+    "followUp": "What must be omitted for this form? The callable and all arguments must be omitted."
+   }
+  ],
+  "keyPoints": [
+   "The test fails if the callable emits a warning.",
+   "Context-manager use was added in NumPy 1.11.0.",
+   "The first argument is the callable that the test should run.",
+   "Positional arguments after the callable are passed to it.",
+   "Keyword arguments are also passed to the callable.",
+   "The helper returns the callable's result."
+  ],
+  "gotchas": [
+   "The context-manager form requires omitting the callable and its arguments."
+  ],
+  "checkedAt": "2026-12-04"
+ },
+ "np.testing.assert_raises": {
+  "sourceUrl": "https://numpy.org/doc/stable/reference/generated/numpy.testing.assert_raises.html#numpy.testing.assert_raises",
+  "sourceTitle": "numpy.testing.assert_raises — NumPy v2.5 Manual",
+  "summary": "Checks that code raises a specified exception class. Use it with a callable and its arguments, or as a context manager around the code under test.",
+  "explanation": "Call it with an exception class and a function plus its arguments, or use it as a context manager around code that should raise that exception. The check passes only when the raised exception has the requested class; another exception is treated as an unexpected test error.",
+  "syntax": "assert_raises(exception_class, callable, *args, **kwargs)\nassert_raises(exception_class) → None",
+  "parameters": [
+   {
+    "name": "exception_class",
+    "type": "type[BaseException]",
+    "description": "The exception class that the tested code must raise."
+   },
+   {
+    "name": "callable",
+    "type": "callable",
+    "description": "The callable to invoke in the function form."
+   },
+   {
+    "name": "*args",
+    "type": "object",
+    "description": "Positional arguments passed to callable."
+   },
+   {
+    "name": "**kwargs",
+    "type": "object",
+    "description": "Keyword arguments passed to callable."
+   }
+  ],
+  "returns": "None for the context-manager form; the page does not specify a separate return value for the callable form.",
+  "example": {
+   "title": "Check for an expected exception",
+   "code": "from numpy.testing import assert_raises\n\nwith assert_raises(ZeroDivisionError):\n    1 / 0\n\n\ndef divide(a, b):\n    return a / b\n\nassert_raises(ZeroDivisionError, divide, 1, 0)",
+   "language": "python",
+   "explanation": "Use the context-manager form around code that must raise the expected exception."
+  },
+  "useCases": [
+   {
+    "title": "Validate expected failures",
+    "scenario": "Testing a function that should reject particular inputs."
+   },
+   {
+    "title": "Check inline code",
+    "scenario": "Checking a short operation directly in a test block."
+   }
+  ],
+  "related": [
+   "numpy.testing"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "What does numpy.testing.assert_raises check?",
+    "answer": "It verifies that code raises the specified exception class. It can receive a callable with positional and keyword arguments, or wrap the code in a context manager.",
+    "followUp": "What happens if the code raises another exception type? That exception is not caught by this check and the test is treated as having an unexpected error."
+   },
+   {
+    "question": "How do you use the callable form?",
+    "answer": "The callable form passes the expected exception class first, then the function, followed by its arguments and keyword arguments. For example, a division function can be called with values that cause ZeroDivisionError.",
+    "followUp": "How can the same check be written without a separate function? Use the context-manager form and place the operation inside its with block."
+   },
+   {
+    "question": "How do you use the context-manager form?",
+    "answer": "Use with assert_raises(ExpectedError): and put the operation inside the block. This is equivalent to passing a function and its arguments to assert_raises.",
+    "followUp": "Which form is useful when the operation is not already packaged as a callable? The context-manager form lets the test directly surround the operation."
+   }
+  ],
+  "keyPoints": [
+   "The test fails when the callable does not raise the requested exception class.",
+   "The callable can receive both positional arguments and keyword arguments.",
+   "You can place the code being tested inside a with block instead of passing a callable.",
+   "The context-manager form returns no value after the check completes."
+  ],
+  "gotchas": [
+   "A different exception type is not accepted and is reported as an unexpected test error."
+  ],
+  "checkedAt": "2026-12-04"
+ },
+ "np.testing.assert_raises_regex": {
+  "sourceUrl": "https://numpy.org/doc/stable/reference/generated/numpy.testing.assert_raises_regex.html#numpy.testing.assert_raises_regex",
+  "sourceTitle": "numpy.testing.assert_raises_regex — NumPy v2.5 Manual",
+  "summary": "Checks that code raises a chosen exception class and that its message matches a regular expression. Use it with a callable or as a context manager.",
+  "explanation": "Use this function to test that code raises a particular exception class and that the exception message matches a regular expression. It accepts a callable with arguments, or it can wrap a code block as a context manager.",
+  "syntax": "assert_raises_regex(exception_class, expected_regexp, callable, *args, **kwargs)\nassert_raises_regex(exception_class, expected_regexp)",
+  "parameters": [
+   {
+    "name": "exception_class",
+    "type": "type",
+    "description": "The exception class that the tested code must raise."
+   },
+   {
+    "name": "expected_regexp",
+    "type": "regular expression",
+    "description": "The regular expression that must match the exception message."
+   },
+   {
+    "name": "callable",
+    "type": "callable",
+    "description": "The callable to invoke in the function form."
+   },
+   {
+    "name": "*args",
+    "type": "tuple",
+    "description": "Positional arguments passed to callable."
+   },
+   {
+    "name": "**kwargs",
+    "type": "mapping",
+    "description": "Keyword arguments passed to callable."
+   }
+  ],
+  "returns": "The page documents the assertion behavior but does not specify a return value.",
+  "example": {
+   "title": "Check an exception message",
+   "code": "import numpy as np\n\nwith np.testing.assert_raises_regex(ValueError, r\"invalid value\"):\n    raise ValueError(\"invalid value\")",
+   "language": "python",
+   "explanation": "The context manager passes because the block raises ValueError and its message matches the regular expression."
+  },
+  "useCases": [
+   {
+    "title": "Validate error handling",
+    "scenario": "Testing a function that should reject invalid input with a known exception message pattern."
+   },
+   {
+    "title": "Check inline failures",
+    "scenario": "Testing an operation written directly in a test block."
+   },
+   {
+    "title": "Test callable arguments",
+    "scenario": "Passing inputs to a function while verifying its error."
+   }
+  ],
+  "related": [
+   "numpy.testing.assert_raises",
+   "numpy.testing.assert_equal"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "What does assert_raises_regex verify?",
+    "answer": "It checks both the exception class and the exception message. The callable form invokes the function with the supplied positional and keyword arguments.",
+    "followUp": "How can you test code that is written directly in a block? Use the context-manager form and place the code inside the with block."
+   },
+   {
+    "question": "What are the first two arguments?",
+    "answer": "The first argument is the expected exception class, and the second is a regular expression for the exception message. The test fails if the call does not raise that class or the message does not match.",
+    "followUp": "Why use a regular expression rather than an exact string? It lets the test match a stable part of a message while allowing variable details."
+   },
+   {
+    "question": "How do the two supported forms differ?",
+    "answer": "The callable form takes the function after the regular-expression argument, followed by positional arguments and keyword arguments for that function. The context-manager form omits the callable arguments.",
+    "followUp": "What should be placed inside the context-manager block? The operation that is expected to raise the matching exception."
+   }
+  ],
+  "keyPoints": [
+   "The test expects a specific exception class.",
+   "The exception message is checked with a regular expression.",
+   "In callable form, the target function receives the provided positional arguments.",
+   "Keyword arguments can also be passed to the target function.",
+   "A with statement can test an inline operation."
+  ],
+  "gotchas": [
+   "The message must match the supplied regular expression, not merely have the expected exception type.",
+   "For block-style tests, use it with a with statement instead of passing a callable."
+  ],
+  "checkedAt": "2026-12-04"
+ },
+ "np.testing.assert_string_equal": {
+  "sourceUrl": "https://numpy.org/doc/stable/reference/generated/numpy.testing.assert_string_equal.html#numpy.testing.assert_string_equal",
+  "sourceTitle": "numpy.testing.assert_string_equal — NumPy v2.5 Manual",
+  "summary": "Checks whether two strings are equal. It raises AssertionError with a difference report when they do not match.",
+  "explanation": "Call the function with the actual string first and the expected string second. It returns normally when both strings match. When they differ, it raises AssertionError and includes a string difference in the error.",
+  "syntax": "numpy.testing.assert_string_equal(actual, desired)",
+  "parameters": [
+   {
+    "name": "actual",
+    "type": "str",
+    "description": "The string to test against the expected string."
+   },
+   {
+    "name": "desired",
+    "type": "str",
+    "description": "The expected string."
+   }
+  ],
+  "returns": "",
+  "example": {
+   "title": "Compare two strings",
+   "code": "import numpy as np\n\nnp.testing.assert_string_equal(\"abc\", \"abc\")\n\ntry:\n    np.testing.assert_string_equal(\"abc\", \"abcd\")\nexcept AssertionError as error:\n    print(error)",
+   "language": "python",
+   "explanation": "The first call passes. The second call raises AssertionError because the strings differ."
+  },
+  "useCases": [
+   {
+    "title": "Check generated text",
+    "scenario": "Unit tests"
+   },
+   {
+    "title": "Compare expected and actual messages",
+    "scenario": "Output validation"
+   }
+  ],
+  "related": [],
+  "since": "",
+  "interview": [
+   {
+    "question": "What does numpy.testing.assert_string_equal do?",
+    "answer": "It checks whether two strings are equal. The first argument is the actual value, and the second is the expected value. A mismatch raises AssertionError and displays a diff.",
+    "followUp": "What happens when the strings match? The function does nothing and returns normally."
+   },
+   {
+    "question": "What are the two parameters?",
+    "answer": "actual is the string produced by the code under test. desired is the string that the test expects.",
+    "followUp": "Why keep the argument order clear? Reversing them can make the failure report describe the comparison less clearly."
+   },
+   {
+    "question": "Why use this function instead of a plain equality check?",
+    "answer": "It is useful in tests where a readable string diff helps explain a failure. A successful comparison produces no output or return value.",
+    "followUp": "How can a test inspect the failure? Catch AssertionError, though normal tests usually let the assertion fail."
+   }
+  ],
+  "keyPoints": [
+   "The function compares two strings for equality.",
+   "A matching pair completes without raising an exception.",
+   "A mismatch raises AssertionError.",
+   "The failure includes a difference between the two strings.",
+   "actual is the produced string being checked against the expected value.",
+   "desired is the expected string."
+  ],
+  "gotchas": [
+   "Do not treat a mismatch as a Boolean result. The function raises AssertionError and shows the difference."
+  ],
+  "checkedAt": "2026-12-04"
+ },
+ "np.testing.assert_warns": {
+  "sourceUrl": "https://numpy.org/doc/stable/reference/generated/numpy.testing.assert_warns.html#numpy.testing.assert_warns",
+  "sourceTitle": "numpy.testing.assert_warns — NumPy v2.5 Manual",
+  "summary": "`numpy.testing.assert_warns` checks that code emits a specified warning and can return a tested function's result. It is deprecated since NumPy 2.4; use `warnings.catch_warnings` or `pytest.warns` instead.",
+  "explanation": "`numpy.testing.assert_warns` runs a callable or checks a code block and fails unless the specified warning class is emitted. It can also return the callable's result, but NumPy deprecated this helper in version 2.4; use `warnings.catch_warnings` or `pytest.warns` instead.",
+  "syntax": "numpy.testing.assert_warns(warning_class, *args, **kwargs)",
+  "parameters": [
+   {
+    "name": "warning_class",
+    "type": "class",
+    "description": "Warning class that the tested code must emit."
+   },
+   {
+    "name": "func",
+    "type": "callable, optional",
+    "description": "Callable to test. Omit it for context-manager use."
+   },
+   {
+    "name": "*args",
+    "type": "Arguments",
+    "description": "Positional arguments passed to `func`."
+   },
+   {
+    "name": "**kwargs",
+    "type": "Kwargs",
+    "description": "Keyword arguments passed to `func`."
+   }
+  ],
+  "returns": "The value returned by `func`.",
+  "example": {
+   "title": "Check for a specific warning",
+   "code": "import warnings\nimport numpy as np\n\n\ndef deprecated_func(num):\n    warnings.warn(\"Please upgrade\", DeprecationWarning)\n    return num * num\n\nwith np.testing.assert_warns(DeprecationWarning):\n    assert deprecated_func(4) == 16\n\nresult = np.testing.assert_warns(DeprecationWarning, deprecated_func, 4)\nassert result == 16",
+   "language": "python",
+   "explanation": "The context-manager form checks the warning around a block. The function form calls the function with its arguments and returns its result."
+  },
+  "useCases": [
+   {
+    "title": "Test deprecation warnings",
+    "scenario": "Check that a deprecated API emits the expected warning during a test."
+   },
+   {
+    "title": "Check a warning in a code block",
+    "scenario": "Wrap a block of code when no callable arguments need to be passed."
+   }
+  ],
+  "related": [
+   "warnings.catch_warnings",
+   "pytest.warns"
+  ],
+  "since": "1.11.0",
+  "interview": [
+   {
+    "question": "What does `numpy.testing.assert_warns` verify?",
+    "answer": "It checks that a callable emits the warning class passed as `warning_class`. The callable receives the positional and keyword arguments supplied to the helper.",
+    "followUp": "What happens if the callable emits another warning class? That warning is not caught as the expected warning, so the assertion fails."
+   },
+   {
+    "question": "How do you use the callable form?",
+    "answer": "Pass the warning class and callable, followed by the callable's arguments. The helper returns the value produced by the callable.",
+    "followUp": "How can the check cover a block instead? Omit the callable and its arguments, then use the helper in a `with` statement."
+   },
+   {
+    "question": "How does the context-manager form work?",
+    "answer": "Use `with np.testing.assert_warns(SomeWarning):` and put the code under test inside the block. This context-manager form was added in NumPy 1.11.0.",
+    "followUp": "What should new code use instead? Prefer Python's `warnings.catch_warnings` or the `pytest.warns` testing helper because this NumPy function is deprecated."
+   }
+  ],
+  "keyPoints": [
+   "The test fails when the callable does not emit the required warning class.",
+   "Pass the warning class that the callable is expected to emit.",
+   "The helper forwards supplied positional and keyword arguments to the callable.",
+   "Omit the callable and its arguments to check warnings around a code block.",
+   "Context-manager support started in NumPy 1.11.0.",
+   "The callable form returns the value produced by the tested function."
+  ],
+  "gotchas": [
+   "Only the requested warning class is accepted. A different warning type is not caught.",
+   "Do not use this helper in new code. The documentation recommends `warnings.catch_warnings` or `pytest.warns`."
+  ],
+  "checkedAt": "2026-12-04"
+ },
+ "np.testing.clear_and_catch_warnings": {
+  "sourceUrl": "https://numpy.org/doc/stable/reference/generated/numpy.testing.clear_and_catch_warnings.html#numpy.testing.clear_and_catch_warnings",
+  "sourceTitle": "numpy.testing.clear_and_catch_warnings — NumPy v2.5 Manual",
+  "summary": "A context manager that clears warning registries for selected modules, so warnings can be triggered again. It can also capture the warnings in a list.",
+  "explanation": "On entry, the context manager saves and removes warning-registry entries for the supplied modules. On exit, it restores those entries, so warnings can be triggered again without changing warning state outside the context. With record=True, warnings are collected in a returned list.",
+  "syntax": "numpy.testing.clear_and_catch_warnings(record=False, modules=())",
+  "parameters": [
+   {
+    "name": "record",
+    "type": "bool, optional",
+    "description": "Whether to capture warnings in a returned list. If false, the context manager returns None."
+   },
+   {
+    "name": "modules",
+    "type": "sequence, optional",
+    "description": "Modules whose warning registries are cleared on entry and restored on exit."
+   }
+  ],
+  "returns": "With record=True, a list of captured warning records is returned. Otherwise, the context manager returns None.",
+  "example": {
+   "title": "Capture a warning after clearing the registry",
+   "code": "import warnings\nimport numpy as np\n\nwith np.testing.clear_and_catch_warnings(\n    record=True,\n    modules=[np._core.fromnumeric],\n) as caught:\n    warnings.simplefilter(\"always\")\n    warnings.warn(\"test warning\", UserWarning)\n\nprint(len(caught))\n",
+   "language": "python",
+   "explanation": "The context clears the selected module's warning registry and returns captured warnings."
+  },
+  "useCases": [
+   {
+    "title": "Repeat warning tests",
+    "scenario": "Test code that should emit the same warning more than once."
+   },
+   {
+    "title": "Capture warning records",
+    "scenario": "Check warning messages and metadata in a test."
+   },
+   {
+    "title": "Isolate warning behavior",
+    "scenario": "Temporarily reset warning state while preserving the state outside the block."
+   }
+  ],
+  "related": [
+   "numpy.testing.assert_warns",
+   "numpy.testing.suppress_warnings",
+   "warnings.catch_warnings"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "What problem does clear_and_catch_warnings solve?",
+    "answer": "It is a context manager that resets warning registries for selected modules. This lets code emit a warning again inside the block, even if that module already recorded it.",
+    "followUp": "Why restore the registry afterward? It preserves the warning state that existed before the block, so the context does not disturb code outside it."
+   },
+   {
+    "question": "What does the record argument do?",
+    "answer": "record controls whether warnings are captured. With record=True, the context returns a list containing warning objects whose attributes correspond to showwarning arguments; otherwise it returns None.",
+    "followUp": "How would you inspect captured warnings? Iterate over the returned list and read attributes such as message, category, filename, and lineno."
+   },
+   {
+    "question": "How does the modules argument affect behavior?",
+    "answer": "modules is a sequence of modules whose __warningregistry__ entries are removed on entry and restored on exit. This registry reset allows warnings from those modules to be triggered afresh.",
+    "followUp": "What filter detail matters when using modules? Ignore filters should target one of the supplied modules, or the behavior may not work correctly."
+   }
+  ],
+  "keyPoints": [
+   "The context saves and clears warning-registry entries in the modules you provide when entering the block.",
+   "When the block ends, the previous warning-registry state is restored.",
+   "A warning can be emitted again inside the block, even if it was already recorded by the module.",
+   "With record=True, captured warning records are added to a list returned by the context manager."
+  ],
+  "gotchas": [
+   "Pass arguments by name, such as record=True and modules=[...], even though the signature shows positional defaults.",
+   "If you use an ignore filter, make its module pattern match one of the modules passed to the context manager."
+  ],
+  "checkedAt": "2026-12-04"
+ },
+ "np.testing.decorate_methods": {
+  "sourceUrl": "https://numpy.org/doc/stable/reference/generated/numpy.testing.decorate_methods.html#numpy.testing.decorate_methods",
+  "sourceTitle": "numpy.testing.decorate_methods — NumPy v2.5 Manual",
+  "summary": "Applies a decorator to public methods in a class when their names match a regular expression. Private methods are skipped.",
+  "explanation": "This function applies one decorator to matching public methods on a class. It checks each method name with a regular expression and ignores private methods.",
+  "syntax": "numpy.testing.decorate_methods(cls, decorator, testmatch=None)",
+  "parameters": [
+   {
+    "name": "cls",
+    "type": "class",
+    "description": "The class whose methods are inspected and possibly decorated."
+   },
+   {
+    "name": "decorator",
+    "type": "function",
+    "description": "The decorator function applied to matching methods."
+   },
+   {
+    "name": "testmatch",
+    "type": "compiled regexp or str, optional",
+    "description": "Optional compiled regular expression or string used to select method names."
+   }
+  ],
+  "returns": "",
+  "example": {
+   "title": "Decorate matching test methods",
+   "code": "import re\nimport numpy as np\n\nclass Tests:\n    def test_add(self):\n        return 1 + 1\n\n    def helper(self):\n        return 0\n\ndef mark(method):\n    def wrapped(*args, **kwargs):\n        print(\"running\")\n        return method(*args, **kwargs)\n    return wrapped\n\nnp.testing.decorate_methods(Tests, mark, re.compile(r\"^test\"))\nprint(Tests().test_add())\nprint(Tests().helper())",
+   "language": "python",
+   "explanation": "The decorator is applied to the public method whose name matches the regular expression. The private or non-matching method is unchanged."
+  },
+  "useCases": [
+   {
+    "title": "Decorate test methods",
+    "scenario": "Apply shared setup, logging, or checks to methods whose names follow a test naming pattern."
+   },
+   {
+    "title": "Select methods by name",
+    "scenario": "Use a custom regular expression to select a subset of public class methods."
+   }
+  ],
+  "related": [
+   "numpy.testing"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "Which methods does decorate_methods affect?",
+    "answer": "It decorates all public class methods whose names match the supplied regular expression. Private methods are skipped.",
+    "followUp": "What happens when no pattern is supplied? The function uses the documented nose-style default pattern for test names."
+   },
+   {
+    "question": "What are the roles of cls and decorator?",
+    "answer": "The decorator argument is the function applied to each matching method. The class argument identifies the methods to inspect.",
+    "followUp": "Can the decorator change method behavior? Yes. The function applies the decorator, so its normal wrapper or replacement behavior applies."
+   },
+   {
+    "question": "How does testmatch work?",
+    "answer": "The testmatch argument may be a compiled regular expression or a string. A string is compiled before matching, and method names are tested with search.",
+    "followUp": "Does search require the whole method name to match? No. A match anywhere is sufficient unless the regular expression uses anchors."
+   }
+  ],
+  "keyPoints": [
+   "The function applies one decorator to every matching method in a class.",
+   "Only public methods are candidates for decoration.",
+   "A method must match testmatch before the decorator is applied.",
+   "Matching uses regular-expression search on the method name.",
+   "The pattern can be a compiled regular expression or a string.",
+   "Leaving testmatch as None selects the documented default pattern."
+  ],
+  "gotchas": [
+   "Methods whose names start with an underscore are not decorated.",
+   "A string pattern is treated as a regular expression, not as a literal method name.",
+   "The pattern can match anywhere in the method name because matching uses search."
+  ],
+  "checkedAt": "2026-12-04"
+ },
+ "np.testing.extbuild.build_and_import_extension": {
+  "sourceUrl": "https://numpy.org/doc/stable/reference/testing.html#numpy.testing.extbuild.build_and_import_extension",
+  "sourceTitle": "Testing guidelines — NumPy v2.5 Manual",
+  "summary": "Build and import a small C extension from test code. The helper returns the loaded module so Python tests can call its functions.",
+  "explanation": "Use this helper in tests when you need to compile and load small C extension code locally. It accepts function fragments, optional C preamble and include settings, then returns the loaded module.",
+  "syntax": "numpy.testing.extbuild.build_and_import_extension(modname, functions, *, prologue='', build_dir=None, include_dirs=None, more_init='')",
+  "parameters": [
+   {
+    "name": "modname",
+    "type": "str",
+    "description": "The extension module name."
+   },
+   {
+    "name": "functions",
+    "type": "list of fragments",
+    "description": "A list of function fragments. Each fragment contains a function name, calling convention, and C snippet."
+   },
+   {
+    "name": "prologue",
+    "type": "str = ''",
+    "description": "C code placed before the function fragments, usually includes or macros."
+   },
+   {
+    "name": "build_dir",
+    "type": "pathlib.Path = None",
+    "description": "Directory used to build the module, usually a temporary directory."
+   },
+   {
+    "name": "include_dirs",
+    "type": "list = None",
+    "description": "Additional directories searched for include files during compilation."
+   },
+   {
+    "name": "more_init",
+    "type": "str = ''",
+    "description": "C code placed in the module initialization function."
+   }
+  ],
+  "returns": "module — the compiled extension module, loaded and ready for use.",
+  "example": {
+   "title": "Build and import a test C extension",
+   "code": "from numpy.testing.extbuild import build_and_import_extension\n\nfunctions = [\n    (\n        \"test_bytes\",\n        \"METH_O\",\n        \"\"\"\n        if (!PyBytesCheck(args)) {\n            Py_RETURN_FALSE;\n        }\n        Py_RETURN_TRUE;\n        \"\"\",\n    )\n]\n\nmod = build_and_import_extension(\"testme\", functions)\nassert not mod.test_bytes(\"abc\")\nassert mod.test_bytes(b\"abc\")",
+   "language": "python",
+   "explanation": "This builds a small C extension and checks whether its argument is a Python bytes object."
+  },
+  "useCases": [
+   {
+    "title": "C API tests",
+    "scenario": "Test a C API behavior from Python without maintaining a separate extension project."
+   },
+   {
+    "title": "Regression tests",
+    "scenario": "Create a focused extension during a test for a specific input or bug."
+   },
+   {
+    "title": "Public API testing",
+    "scenario": "Check extension behavior using only documented interfaces."
+   }
+  ],
+  "related": [
+   "numpy.testing",
+   "pytest",
+   "pytest.mark.slow",
+   "numpy.test"
+  ],
+  "since": "1.21",
+  "interview": [
+   {
+    "question": "What does build_and_import_extension return?",
+    "answer": "It compiles C code fragments into an extension module and imports that module into Python. The returned module is ready for use.",
+    "followUp": "How can the test code receive extra C declarations? Put them in prologue, which is placed before the function fragments."
+   },
+   {
+    "question": "What is the structure of functions?",
+    "answer": "Each item in functions contains a function name, a Python calling convention, and a C code snippet. The helper uses these fragments to create the extension.",
+    "followUp": "Which argument controls header search paths? include_dirs supplies extra directories used when compiling."
+   },
+   {
+    "question": "How do prologue and more_init differ?",
+    "answer": "prologue adds code before the function fragments, often for includes or macros. more_init adds code to the module initialization function.",
+    "followUp": "Where can the module be built? Set build_dir, commonly to a temporary pathlib.Path location."
+   }
+  ],
+  "keyPoints": [
+   "The helper supports compiling C snippets locally in tests starting with NumPy 1.21.",
+   "After compilation, the extension is imported into Python automatically.",
+   "Each function fragment has a name, a calling convention, and its C implementation text.",
+   "Use prologue for headers, macros, or other C code that must appear first.",
+   "Use more_init for code placed inside the module initialization function.",
+   "The return value is the imported extension module."
+  ],
+  "gotchas": [
+   "Test extensions through the official C API rather than relying on NumPy internals.",
+   "Use a temporary build directory when possible so generated build files do not remain in the project."
+  ],
+  "checkedAt": "2026-12-04"
+ },
+ "np.testing.measure": {
+  "sourceUrl": "https://numpy.org/doc/stable/reference/generated/numpy.testing.measure.html#numpy.testing.measure",
+  "sourceTitle": "numpy.testing.measure — NumPy v2.5 Manual",
+  "summary": "Measures the total time needed to execute a code string in the caller's namespace. It can repeat the code to improve timing for fast operations.",
+  "explanation": "NumPy compiles the supplied code string once, then runs it in the caller's namespace the requested number of times. The function returns the combined elapsed time in seconds, so divide that value by the run count to estimate one execution.",
+  "syntax": "numpy.testing.measure(code_str, times=1, label=None)",
+  "parameters": [
+   {
+    "name": "code_str",
+    "type": "str",
+    "description": "The code string to measure."
+   },
+   {
+    "name": "times",
+    "type": "int, optional",
+    "description": "How many times to execute the code. Default: 1."
+   },
+   {
+    "name": "label",
+    "type": "str, optional",
+    "description": "A name for the code string, passed to compile for runtime error messages."
+   }
+  ],
+  "returns": "elapsed: float — total elapsed time in seconds for all executions.",
+  "example": {
+   "title": "Measure repeated code",
+   "code": "import numpy as np\n\ntimes = 10\nelapsed = np.testing.measure(\n    \"for i in range(1000): np.sqrt(i**2)\",\n    times=times,\n    label=\"sqrt loop\",\n)\nprint(f\"Average time: {elapsed / times} seconds\")",
+   "language": "python",
+   "explanation": "This measures a loop ten times and prints the average time per run."
+  },
+  "useCases": [
+   {
+    "title": "Basic timing comparison",
+    "scenario": "Compare two small code snippets by measuring each with the same repetition count."
+   },
+   {
+    "title": "Time fast code",
+    "scenario": "Run a fast operation many times so its duration is easier to observe."
+   },
+   {
+    "title": "Calculate per-run time",
+    "scenario": "Report average duration by dividing the returned total by times."
+   }
+  ],
+  "related": [
+   "numpy.testing"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "What does numpy.testing.measure return?",
+    "answer": "It measures code provided as a string and returns the total elapsed time in seconds. The code runs in the caller's namespace.",
+    "followUp": "How would you estimate one run? Divide the returned total by the number of executions."
+   },
+   {
+    "question": "What is the purpose of the times parameter?",
+    "answer": "The times argument controls how many times the code executes, and its default is 1. The returned value includes all requested executions.",
+    "followUp": "Why increase times? Repeating fast code can make the timing more useful when single-run duration is near the documented precision."
+   },
+   {
+    "question": "What is the label parameter used for?",
+    "answer": "label identifies the code string and is passed as the second argument to compile. It can therefore appear in runtime error messages.",
+    "followUp": "What does the label change about execution? It supplies a compile-time name for diagnostics; it does not change the measured code."
+   }
+  ],
+  "keyPoints": [
+   "The string is evaluated with access to names from the caller's namespace.",
+   "The function uses Python's built-in compilation step before execution.",
+   "code_str contains the source code whose execution is measured.",
+   "times sets the repetition count and defaults to one.",
+   "label gives the measured code a diagnostic name.",
+   "The result is total duration, not an already averaged per-run value."
+  ],
+  "gotchas": [
+   "Very short code may produce imprecise results because the documented timing precision is 10 milliseconds.",
+   "Compilation happens once, not once per requested execution, so the returned time measures repeated execution after a single compilation."
+  ],
+  "checkedAt": "2026-12-04"
+ },
+ "np.testing.print_assert_equal": {
+  "sourceUrl": "https://numpy.org/doc/stable/reference/generated/numpy.testing.print_assert_equal.html#numpy.testing.print_assert_equal",
+  "sourceTitle": "numpy.testing.print_assert_equal — NumPy v2.5 Manual",
+  "summary": "Checks whether two objects are equal. If they differ, it raises an AssertionError with the test message and both values.",
+  "explanation": "The function compares actual and desired with the equality operator. If they differ, it raises an AssertionError whose message includes the supplied test text and displays both values.",
+  "syntax": "numpy.testing.print_assert_equal(test_string, actual, desired)",
+  "parameters": [
+   {
+    "name": "test_string",
+    "type": "str",
+    "description": "Text supplied to the AssertionError message."
+   },
+   {
+    "name": "actual",
+    "type": "object",
+    "description": "Object compared with desired."
+   },
+   {
+    "name": "desired",
+    "type": "object",
+    "description": "Expected object."
+   }
+  ],
+  "returns": "Not specified on the documentation page.",
+  "example": {
+   "title": "Compare two objects",
+   "code": "import numpy as np\n\nnp.testing.print_assert_equal(\n    \"Matching values\",\n    [0, 1],\n    [0, 1],\n)\n\nnp.testing.print_assert_equal(\n    \"Different values\",\n    [0, 1],\n    [0, 2],\n)",
+   "language": "python",
+   "explanation": "The first call passes. The second call raises an AssertionError and reports the test message, actual value, and expected value."
+  },
+  "useCases": [
+   {
+    "title": "Check a function result against an expected object.",
+    "scenario": "Unit tests"
+   },
+   {
+    "title": "Show the received and expected values when a check fails.",
+    "scenario": "Debugging"
+   }
+  ],
+  "related": [],
+  "since": "",
+  "interview": [
+   {
+    "question": "How does print_assert_equal determine success?",
+    "answer": "It compares actual with desired using equality and raises an AssertionError when the values do not match. The test_string becomes part of the failure message.",
+    "followUp": "What does the failure report show? It reports the test message, followed by the actual and desired values."
+   },
+   {
+    "question": "What are the function's parameters?",
+    "answer": "test_string is a string describing the check. actual is the object being checked, and desired is the expected object.",
+    "followUp": "Which argument represents the expected result? desired holds the expected result."
+   },
+   {
+    "question": "What happens when the objects differ?",
+    "answer": "A successful comparison produces no shown output. A failed comparison raises AssertionError and displays ACTUAL and DESIRED values.",
+    "followUp": "How can a caller identify the failed check? Give test_string a clear description of the operation being tested."
+   }
+  ],
+  "keyPoints": [
+   "Use this function to check whether two objects are equal and report a readable failure.",
+   "The test_string argument supplies the text used in the AssertionError message.",
+   "actual is the value that the function compares with the expected value.",
+   "desired contains the result that actual should equal.",
+   "A failed check adds “failed” to the supplied test message in the raised error.",
+   "The failure output labels both the received value and the expected value."
+  ],
+  "gotchas": [
+   "This function uses equality comparison. It is not a tolerance-based comparison for approximate numeric values."
+  ],
+  "checkedAt": "2026-12-04"
+ },
+ "np.testing.rundocs": {
+  "sourceUrl": "https://numpy.org/doc/stable/reference/generated/numpy.testing.rundocs.html#numpy.testing.rundocs",
+  "sourceTitle": "numpy.testing.rundocs — NumPy v2.5 Manual",
+  "summary": "Runs doctests found in a file. By default, a failed doctest raises an AssertionError.",
+  "explanation": "Call this function with a file path to execute the doctests found in that file. By default, a failed doctest raises an AssertionError; pass raise_on_error=False to disable that behavior.",
+  "syntax": "numpy.testing.rundocs(filename=None, raise_on_error=True)",
+  "parameters": [
+   {
+    "name": "filename",
+    "type": "str",
+    "description": "The path to the file whose doctests should be run."
+   },
+   {
+    "name": "raise_on_error",
+    "type": "bool",
+    "description": "Whether to raise an AssertionError when a doctest fails. The default is True."
+   }
+  ],
+  "returns": "",
+  "example": {
+   "title": "Run doctests in a file",
+   "code": "import numpy as np\n\nnp.testing.rundocs(\"example_doctests.py\")",
+   "language": "python",
+   "explanation": "Runs the doctests in the specified Python file. It raises an AssertionError if a doctest fails because the default is enabled."
+  },
+  "useCases": [
+   {
+    "title": "Check a doctest file",
+    "scenario": "Run doctest examples stored in one Python file during development."
+   },
+   {
+    "title": "Extend module tests",
+    "scenario": "Include doctests when testing a NumPy module."
+   }
+  ],
+  "related": [
+   "numpy.lib.test",
+   "numpy.testing"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "What does numpy.testing.rundocs do?",
+    "answer": "rundocs runs doctests from a specified file. Its filename parameter gives the file path, and raise_on_error controls whether failures raise an AssertionError.",
+    "followUp": "What happens when raise_on_error is False? The function does not use its default failure-raising behavior, so the caller can handle the result without that AssertionError."
+   },
+   {
+    "question": "What is the filename parameter for?",
+    "answer": "filename is a string containing the path to the file whose doctests should run. The parameter is required unless the function's default of None is used.",
+    "followUp": "Why pass a specific filename? It limits doctest execution to the selected file instead of relying on a broader test target."
+   },
+   {
+    "question": "How are doctests included in a NumPy module test run?",
+    "answer": "NumPy can run doctests through a module's test method by passing doctests=True. For example, np.lib.test(doctests=True) runs all tests for numpy.lib, including doctests.",
+    "followUp": "How can a developer include doctests in a module test run? Add doctests=True to that module's test() call."
+   }
+  ],
+  "keyPoints": [
+   "The function executes doctest examples found in the file you provide.",
+   "filename is a string path that identifies the file to test.",
+   "raise_on_error decides whether a failed doctest raises an AssertionError.",
+   "The default value of raise_on_error is True.",
+   "A module test call can include doctests by adding the doctests argument."
+  ],
+  "gotchas": [
+   "A failed doctest raises an AssertionError unless raise_on_error is set to False."
+  ],
+  "checkedAt": "2026-12-04"
+ },
+ "np.testing.suppress_warnings": {
+  "sourceUrl": "https://numpy.org/doc/stable/reference/generated/numpy.testing.suppress_warnings.html#numpy.testing.suppress_warnings",
+  "sourceTitle": "numpy.testing.suppress_warnings — NumPy v2.5 Manual",
+  "summary": "A deprecated NumPy testing context manager and decorator for suppressing or recording selected warnings. It supports filters by category, message, and module.",
+  "explanation": "Use this context manager or decorator to suppress selected warnings and record others during tests. Filters can match a warning category, message, or module. Filters created inside the context end when the context ends, while filters created before entering are applied automatically.",
+  "syntax": "class numpy.testing.suppress_warnings(forwarding_rule='always', _warn=True)",
+  "parameters": [
+   {
+    "name": "forwarding_rule",
+    "type": "str, optional",
+    "description": "Controls how unmatched warnings are forwarded. Valid values are always, once, module, or location. Defaults to always."
+   },
+   {
+    "name": "_warn",
+    "type": "bool",
+    "description": "Internal option that controls warning handling; the page signature shows a default of True."
+   }
+  ],
+  "returns": "A context manager or decorator. The context manager can provide an object with a log attribute; record returns a list of matching warnings.",
+  "example": {
+   "title": "Filter and record warnings",
+   "code": "import numpy as np\n\nwith np.testing.suppress_warnings() as sup:\n    sup.filter(DeprecationWarning, \"old API\")\n    log = sup.record(FutureWarning, \"new behavior\")\n    call_code_that_may_warn()\n\nassert len(log) <= 1",
+   "language": "python",
+   "explanation": "The context ignores matching deprecation warnings and records matching future warnings."
+  },
+  "useCases": [
+   {
+    "title": "Suppress selected warnings",
+    "scenario": "A test should ignore a known warning without hiding unrelated warnings."
+   },
+   {
+    "title": "Record warnings",
+    "scenario": "A test must verify that a particular warning was emitted."
+   },
+   {
+    "title": "Nest warning contexts",
+    "scenario": "Several warning-handling scopes need to be combined."
+   }
+  ],
+  "related": [
+   "warnings.catch_warnings",
+   "warnings.filterwarnings",
+   "pytest.filterwarnings",
+   "numpy.testing"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "What does suppress_warnings do?",
+    "answer": "It is both a context manager and a decorator. It adds filters that suppress or record matching warnings, and it can be nested.",
+    "followUp": "What should new code use instead? Use warnings.filterwarnings or pytest.filterwarnings because this NumPy class is deprecated."
+   },
+   {
+    "question": "How do filter and record differ?",
+    "answer": "filter adds a suppressing rule. record adds a recording rule, and matching warnings are available in the returned list and the sup.log attribute.",
+    "followUp": "How can a test check that a warning occurred? Store the result of record and inspect its length or contents after the code runs."
+   },
+   {
+    "question": "What is forwarding_rule used for?",
+    "answer": "The forwarding_rule controls unfiltered and unrecorded warnings. It accepts always, once, module, or location; location matches the warning's exact source location.",
+    "followUp": "What is the default behavior? The default is always, so nested contexts forward unmatched warnings through the outer level."
+   }
+  ],
+  "keyPoints": [
+   "Use it around code or decorate a function to apply warning handling.",
+   "It adds warning filtering beyond the behavior described for warnings.catch_warnings.",
+   "forwarding_rule accepts four modes: always, once, module, and location.",
+   "record stores matching warnings and returns a list for the current recording rule.",
+   "filter creates a rule that suppresses matching warnings.",
+   "Recorded warnings are also available through the context object's log attribute."
+  ],
+  "gotchas": [
+   "This class is deprecated. Prefer Python's warning filters or pytest's warning filters in new code.",
+   "Do not use it as if it were safe for concurrent threads.",
+   "A module filter requires an exact module match.",
+   "Filters added during a context do not remain after the context exits."
+  ],
+  "checkedAt": "2026-12-04"
+ },
  "np.tile": {
   "sourceUrl": "https://numpy.org/doc/stable/reference/generated/numpy.tile.html?highlight=tile",
   "sourceTitle": "numpy.tile — NumPy v2.4 Manual",
@@ -74482,6 +75750,76 @@
    "Do not use tile as the default substitute for broadcasting; prefer NumPy broadcasting operations and functions."
   ],
   "checkedAt": "2026-10-15"
+ },
+ "np.timedelta64": {
+  "sourceUrl": "https://numpy.org/doc/stable/reference/arrays.scalars.html#numpy.timedelta64",
+  "sourceTitle": "Scalars — NumPy v2.5 Manual",
+  "summary": "`numpy.timedelta64` is a NumPy scalar for storing a time interval. It stores the interval as a 64-bit integer with a time unit.",
+  "explanation": "`numpy.timedelta64` stores a time interval as a 64-bit integer. The unit is supplied when the value is created, such as days or seconds. It is the NumPy scalar type for timedeltas.",
+  "syntax": "class numpy.timedelta64(value = 0, *args)",
+  "parameters": [
+   {
+    "name": "value",
+    "type": "integer or compatible value",
+    "description": "The duration value to store."
+   },
+   {
+    "name": "args",
+    "type": "optional positional arguments",
+    "description": "Optional unit or constructor arguments used to interpret the value."
+   }
+  ],
+  "returns": "A NumPy `timedelta64` scalar representing a duration.",
+  "example": {
+   "title": "Create a duration",
+   "code": "import numpy as np\n\nduration = np.timedelta64(3, 'D')\nprint(duration)\nprint(duration / np.timedelta64(1, 'D'))",
+   "language": "python",
+   "explanation": "This creates a duration of three days and divides it by one day to get the numeric value."
+  },
+  "useCases": [
+   {
+    "title": "Store durations",
+    "scenario": "Represent an elapsed period such as several days or seconds in NumPy code."
+   },
+   {
+    "title": "Calculate with durations",
+    "scenario": "Use time intervals in NumPy calculations with arrays and other time values."
+   }
+  ],
+  "related": [
+   "numpy.datetime64",
+   "numpy.generic",
+   "numpy.number",
+   "numpy.dtype"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "What does `numpy.timedelta64` represent?",
+    "answer": "`numpy.timedelta64` represents a time interval, not a calendar date. NumPy stores it as a 64-bit integer together with a time unit such as days or seconds.",
+    "followUp": "How can you obtain a numeric count in a chosen unit? Divide the value by a `timedelta64` containing one unit, such as `np.timedelta64(1, 'D')`."
+   },
+   {
+    "question": "How do you create a `timedelta64` value?",
+    "answer": "Its constructor accepts a value and optional additional arguments. The value is interpreted using the supplied unit, for example `np.timedelta64(3, 'D')` means three days.",
+    "followUp": "What should you check when combining durations with different units? Ensure the operation uses compatible units and convert explicitly when a specific unit is required."
+   },
+   {
+    "question": "How does this type fit into NumPy's scalar types?",
+    "answer": "It is an array scalar type in NumPy. Like other NumPy scalar types, it is intended to work with NumPy's scalar and array operations.",
+    "followUp": "Which related NumPy type represents a point in time? `numpy.datetime64` represents dates or times, while `numpy.timedelta64` represents elapsed time."
+   }
+  ],
+  "keyPoints": [
+   "The scalar represents an elapsed time interval and uses a 64-bit integer for storage.",
+   "Use NumPy's datetimes and timedeltas documentation for details about its time operations.",
+   "The documented NumPy character code for this scalar type is `m`.",
+   "The type is related to Python's `datetime.timedelta`, but it is a separate NumPy scalar type."
+  ],
+  "gotchas": [
+   "The value is stored using a fixed-width 64-bit integer, so it is not an arbitrary-size Python duration."
+  ],
+  "checkedAt": "2026-12-04"
  },
  "np.transpose": {
   "sourceUrl": "https://numpy.org/doc/stable/reference/generated/numpy.transpose.html",

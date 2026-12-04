@@ -3135,3 +3135,9 @@
 {"at":"2026-12-04T17:28:24.086Z","file":"langflow","key":"Qdrant vector store","status":"ok","usage":{"input":2221,"output":3634,"cost":0.061173}}
 {"at":"2026-12-04T17:28:34.384Z","file":"langflow","key":"Redis Chat Memory","status":"ok","usage":{"input":2547,"output":2471,"cost":0.044706}}
 {"at":"2026-12-04T17:28:39.162Z","file":"langflow","key":"Redis vector store","status":"ok","usage":{"input":2497,"output":2293,"cost":0.041886}}
+{"at":"2026-12-04T17:28:48.067Z","file":"langflow","key":"SambaNova text generation","status":"ok","usage":{"input":2332,"output":3086,"cost":0.053286}}
+{"at":"2026-12-04T17:28:52.832Z","file":"langflow","key":"SearchApi web search","status":"ok","usage":{"input":2494,"output":2832,"cost":0.049962}}
+{"at":"2026-12-04T17:28:47.070Z","file":"langflow","key":"S3 Bucket Uploader","status":"ok","usage":{"input":2475,"output":3708,"cost":0.063045}}
+{"at":"2026-12-04T17:28:34.079Z","file":"langflow","key":"Rate limits","status":"rejected","reason":"hard: does not use Rate limits","usage":{"input":1901,"output":3818,"cost":0.12065100000000001}}
+{"at":"2026-12-04T17:29:04.311Z","file":"langflow","key":"Serper Google Search API","status":"ok","usage":{"input":1997,"output":2287,"cost":0.040296}}
+{"at":"2026-12-04T17:29:11.919Z","file":"langflow","key":"Serply Search","status":"ok","usage":{"input":2019,"output":3741,"cost":0.062172}}
