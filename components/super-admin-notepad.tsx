@@ -23,6 +23,7 @@ import { NotepadLibrary } from "./notepad-library";
 import { PaperPicker } from "./notepad-paper-picker";
 import { TextColorPicker } from "./notepad-text-color-picker";
 import styles from "./super-admin-notepad.module.css";
+import { SmartSearch } from "./smart-search";
 
 const COMMAND_ICONS: Record<string, LucideIcon> = {
   bold: Bold,
@@ -851,7 +852,7 @@ export function SuperAdminNotepad({ userId }: { userId: string }) {
     </div>
     {findReplaceOpen && (
       <form className={styles.findBar} role="search" aria-label="Find and replace" onSubmit={e => { e.preventDefault(); findNext(); }}>
-        <label>Find:<input type="text" placeholder="Find in document…" value={findText} onChange={e => setFindText(e.target.value)} /></label>
+        <label>Find:<SmartSearch type="text" placeholder="Find in document…" value={findText} onChange={e => setFindText(e.target.value)} /></label>
         <label>Replace:<input type="text" placeholder="Replace with…" value={replaceText} onChange={e => setReplaceText(e.target.value)} /></label>
         <div className={styles.findBarActions}>
           <IconButton type="submit" label="Find next" icon={Search} />

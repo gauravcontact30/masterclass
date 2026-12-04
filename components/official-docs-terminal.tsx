@@ -14,10 +14,10 @@ export function OfficialDocsTerminal({ project, commandLabel = "command" }: { pr
       <p><strong>{item.description}</strong></p>
       <div className={styles.commandRow}>
         <pre tabIndex={0}><code>{item.command}</code></pre>
-        <button type="button" aria-label={`Copy ${commandLabel} ${index + 1}`} onClick={async () => {
+        <button type="button" aria-label={`Copy ${commandLabel} ${index + 1}`} title={`Copy ${commandLabel}`} onClick={async () => {
           try { await navigator.clipboard.writeText(item.command); setCopied(index); setFailed(false); }
           catch { setCopied(null); setFailed(true); }
-        }}>{copied === index ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}{copied === index ? "Copied" : "Copy"}</button>
+        }}>{copied === index ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}</button>
       </div>
     </li>)}</ol>
     {(failed || copied !== null) && <p className={styles.copyStatus} role="status">{failed ? "Copy unavailable. Select and copy the command manually." : `Command ${(copied ?? 0) + 1} copied.`}</p>}

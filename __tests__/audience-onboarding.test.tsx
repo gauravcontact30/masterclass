@@ -23,11 +23,25 @@ test("Exam Aspirants onboarding offers NDA, CBI and Income Tax targets", async (
   const choose = jest.fn();
   render(<AuthAudiencePicker mode="signin" portal="competitive" destination="/exams/competitive-exams" onDestination={choose} />);
   await userEvent.setup().click(screen.getByRole("combobox", { name: "Your target exam" }));
-  expect(await screen.findByRole("option", { name: /NDA/ })).toBeInTheDocument();
+  expect(await screen.findByRole("option", { name: /^NDA/ })).toBeInTheDocument();
   expect(screen.getByRole("option", { name: /^CBI/ })).toBeInTheDocument();
-  expect(screen.getByRole("option", { name: /Income Tax/ })).toBeInTheDocument();
-  await userEvent.setup().click(screen.getByRole("option", { name: /UPSC/ }));
+  expect(screen.getByRole("option", { name: /^Income Tax/ })).toBeInTheDocument();
+  await userEvent.setup().click(screen.getByRole("option", { name: /^UPSC Civil Services/ }));
   expect(choose).toHaveBeenCalledWith("/exams/competitive-exams?exam=upsc");
+});
+// User request 2026-12-04: every exam the dashboard holds, grouped, with TET and Super TET; Super TET opens TET's papers.
+test("Exam Aspirants lists every exam, grouped, and Super TET opens the TET papers", async () => {
+  const choose = jest.fn();
+  render(<AuthAudiencePicker mode="signup" portal="competitive" destination="/exams/competitive-exams?exam=tet" onDestination={choose} />);
+  expect(screen.getByText(/TET, Super TET, UGC NET, NDA/)).toBeInTheDocument();
+  const trigger = screen.getByRole("combobox", { name: "Your target exam" });
+  expect(trigger).toHaveTextContent("TET");
+  await userEvent.setup().click(trigger);
+  expect(await screen.findAllByRole("option")).toHaveLength(19);
+  for (const group of ["Teaching", "Defence, police & security", "Banking & insurance", "SSC, railways & tax", "Civil services", "Science & engineering"])
+    expect(screen.getByText(group)).toBeInTheDocument();
+  await userEvent.setup().click(screen.getByRole("option", { name: /^Super TET/ }));
+  expect(choose).toHaveBeenCalledWith("/exams/competitive-exams?exam=tet&target=super-tet&type=papers");
 });
 test("India Tech Pro onboarding links to both exam portals' own sign-up pages", () => {
   render(<AuthAudiencePicker mode="signup" portal="tech" destination="/learning" onDestination={jest.fn()} />);

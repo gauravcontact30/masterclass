@@ -6,6 +6,7 @@ import { Input } from "./ui/input";
 import { Pager } from "./super-admin-pager";
 import { STUDENT_SEGMENTS, type StudentRow, type StudentSegment, type StudentsReport, type StudentTrace } from "@/lib/admin-students";
 import styles from "./super-admin-students.module.css";
+import { SmartSearch } from "./smart-search";
 
 /*
  * Super Admin → Students: one section per audience (Tech Professional, Board Exams, Competitive Exams, TET Exams).
@@ -84,7 +85,7 @@ export function SuperAdminStudents({ segment, days }: { segment: StudentSegment;
       <div className={styles.tableHead}>
         <h3 id={`${segment}-students`}>Students</h3>
         <div className={styles.search}><Search size={15} aria-hidden="true" />
-          <Input value={query} onChange={event => { setQuery(event.target.value); setPage(1); }} placeholder="Search name, email or subject…" aria-label="Search students" className="h-9 border-0 bg-transparent px-0 shadow-none focus-visible:ring-0" />
+          <SmartSearch type="text" as={Input} clearable={false} value={query} onChange={event => { setQuery(event.target.value); setPage(1); }} placeholder="Search name, email or subject…" aria-label="Search students" className="h-9 border-0 bg-transparent px-0 shadow-none focus-visible:ring-0" />
           {query && <button type="button" onClick={() => setQuery("")} aria-label="Clear search"><X size={14} /></button>}
         </div>
       </div>

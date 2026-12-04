@@ -55,6 +55,7 @@ import {
 import { pageWindow } from "./pager";
 import { OfficialDocsReader } from "./official-docs-reader";
 import styles from "./official-docs.module.css";
+import { SmartSearch } from "./smart-search";
 
 export const CARDS_PER_PAGE = 6;
 export const CATEGORIES_PER_PAGE = 3;
@@ -451,8 +452,7 @@ export function OfficialDocs() {
         <div className={styles.searchRow}>
           <div className={styles.field}>
             <Search size={16} className={styles.searchIcon} aria-hidden="true" />
-            <input
-              type="text"
+            <SmartSearch type="text" clearable={false}
               placeholder={`Search ${OFFICIAL_DOCS.length} technologies...`}
               value={searchQuery}
               onChange={(e) => handleSearchChange(e.target.value)}

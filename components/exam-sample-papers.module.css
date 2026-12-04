@@ -102,6 +102,7 @@ div.options button svg { flex: none; }
 .print { display: flex; flex-wrap: wrap; gap: 6px; }
 .print button { display: inline-flex; align-items: center; gap: 5px; min-height: 36px; padding: 0 12px; border: 1px solid var(--sp-rule); border-radius: 999px; background: #fff; color: var(--sp-text); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
 .print button:hover { border-color: var(--sp-navy); color: var(--sp-navy); }
+.print button[aria-pressed="true"] { border-color: var(--sp-navy); background: var(--sp-navy); color: #fff; }
 div.options button[data-state="chosen"] { border-color: var(--sp-navy); background: var(--sp-navy-soft); color: var(--sp-navy); font-weight: 700; }
 
 /* Print / Save as PDF: only the paper. */

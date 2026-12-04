@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { NotesExplorer, TopicCard } from "@/components/notes-explorer";
 import { CodeLab } from "@/components/code-lab";
 import { NOTES_SUMMARIES, NOTES_TECHNOLOGIES, STUDY_NOTES } from "@/lib/server/notes-study-catalog";
@@ -17,7 +17,7 @@ test("the code lab copies exact code without line numbers", async () => {
   try {
     render(<CodeLab title="Example" code={'const value = 1;\nconsole.log(value);'} />);
     fireEvent.click(screen.getByRole("button", { name: "Copy Example code" }));
-    await screen.findByText("Copied");
+    await waitFor(() => expect(writeText).toHaveBeenCalled());
     expect(writeText).toHaveBeenCalledWith('const value = 1;\nconsole.log(value);');
   } finally {
     if (original) Object.defineProperty(navigator, "clipboard", original);

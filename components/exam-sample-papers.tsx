@@ -1,7 +1,7 @@
 "use client";
 import { ResultReport } from "./result-report";
 import { useEffect, useId, useMemo, useState, type ReactNode } from "react";
-import { BadgeCheck, CalendarDays, CheckCircle2, Printer, Send, Timer, ClipboardList, Clock, ExternalLink, History, RotateCcw, ScrollText, SlidersHorizontal, Star, X, XCircle } from "lucide-react";
+import { BadgeCheck, BookOpenCheck, CalendarDays, CheckCircle2, PencilLine, Printer, Send, Timer, ClipboardList, Clock, ExternalLink, History, RotateCcw, ScrollText, SlidersHorizontal, Star, X, XCircle } from "lucide-react";
 import { ExamContent } from "./exam-locale";
 import { ExamSearch } from "./exam-search";
 import { ExamSelect } from "./exam-select";
@@ -40,8 +40,9 @@ const Worked = ({ q }: { q: PaperQuestion }) => <div className={styles.worked}>
  * One question. In a mock test (`exam`) options are picked while the clock runs and marked only on submit, and
  * answers stay hidden until then, as in the examination hall.
  */
-function QuestionCard({ n, q, exam, chosen, onChoose, freshContext = true, freshFigure = true }: { n: number; q: PaperQuestion; freshContext?: boolean; freshFigure?: boolean; exam?: { running: boolean; submitted: boolean }; chosen?: number; onChoose: (option: number) => void }) {
-  const [open, setOpen] = useState(false);
+/** `solved`: the paper is shown solved, so the answer starts open. */
+function QuestionCard({ n, q, exam, chosen, onChoose, solved = false, freshContext = true, freshFigure = true }: { n: number; q: PaperQuestion; solved?: boolean; freshContext?: boolean; freshFigure?: boolean; exam?: { running: boolean; submitted: boolean }; chosen?: number; onChoose: (option: number) => void }) {
+  const [open, setOpen] = useState(solved);
   const graded = Boolean(exam?.submitted);
   const shown = exam ? graded && (open || Boolean(q.options)) : open;
   return <li className={styles.q}>
@@ -110,6 +111,8 @@ export function ExamSamplePapers({ set, title, boardName, officialHref = "", arc
   const [test, setTest] = useState<{ startedAt: number | null; submittedAt: number | null }>({ startedAt: null, submittedAt: null });
   const [now, setNow] = useState(0);
   const [printing, setPrinting] = useState<null | "paper" | "answers">(null);
+  // Unsolved to practise, solved to check: every paper in both forms (user request 2026-12-04). Mock tests stay unsolved until submitted.
+  const [solved, setSolved] = useState(false);
   // Official papers by year once loaded (null: the load found none); `practice` shows our paper for that year instead.
   const [official, setOfficial] = useState<Record<number, Paper | null>>({});
   const [practice, setPractice] = useState(false);
@@ -202,7 +205,7 @@ export function ExamSamplePapers({ set, title, boardName, officialHref = "", arc
       {tab === "years" && yearPages > 1 && <button type="button" className={styles.step} aria-label="Newer years" disabled={yearPage === 0} onClick={() => setYearPage(p => p - 1)}>‹</button>}
       <div className={styles.chips} role="group" aria-label={tab === "years" ? "Year" : tab === "mock" ? "Mock test" : "Sample paper"}>
         {papers.map((p, i) => ({ p, i })).filter(({ i }) => tab !== "years" || Math.floor(i / YEARS_PER_PAGE) === yearPage).map(({ p, i }) =>
-          <button key={p.id} type="button" aria-pressed={pick[tab] === i} onClick={() => goPaper(i)}>{tab === "years" ? p.year : tab === "mock" ? `Mock ${i + 1}` : `Paper ${i + 1}`}
+          <button key={p.id} type="button" aria-pressed={pick[tab] === i} onClick={() => goPaper(i)}>{tab === "years" ? (p.series ? `${p.year} ${p.series}` : p.year) : tab === "mock" ? `Mock ${i + 1}` : `Paper ${i + 1}`}
             {tab === "years" && officialYears.includes(p.year!) && <BadgeCheck size={14} className={styles.officialMark} aria-label="official paper" />}</button>)}
       </div>
       {tab === "years" && yearPages > 1 && <button type="button" className={styles.step} aria-label="Older years" disabled={yearPage >= yearPages - 1} onClick={() => setYearPage(p => p + 1)}>›</button>}
@@ -222,9 +225,13 @@ export function ExamSamplePapers({ set, title, boardName, officialHref = "", arc
           {test.submittedAt !== null && <><strong>{right.length}/{mcqs.length}</strong><small>objective correct · {objectiveMarks} of {paper.marks} marks{wrongMarks ? ` after −${Math.round(wrongMarks * 100) / 100} negative` : ""} · time used {clock((test.submittedAt - test.startedAt!) / 1000)}</small>
             <button type="button" onClick={resetTest}><RotateCcw size={13} aria-hidden="true" />Retake</button></>}
         </div>}
+        {tab !== "mock" && <div className={styles.print} role="group" aria-label="Paper form">
+          <button type="button" aria-pressed={!solved} onClick={() => setSolved(false)}><PencilLine size={14} aria-hidden="true" />Unsolved</button>
+          <button type="button" aria-pressed={solved} onClick={() => setSolved(true)}><BookOpenCheck size={14} aria-hidden="true" />Solved</button>
+        </div>}
         <div className={styles.print}>
-          <button type="button" onClick={() => setPrinting("paper")}><Printer size={14} aria-hidden="true" />Print paper</button>
-          {!running && <button type="button" onClick={() => setPrinting("answers")}><Printer size={14} aria-hidden="true" />With answers</button>}
+          <button type="button" onClick={() => setPrinting("paper")}><Printer size={14} aria-hidden="true" />Print unsolved</button>
+          {!running && <button type="button" onClick={() => setPrinting("answers")}><Printer size={14} aria-hidden="true" />Print solved</button>}
         </div>
       </div>
     </div>}
@@ -257,7 +264,7 @@ export function ExamSamplePapers({ set, title, boardName, officialHref = "", arc
     <p className={styles.count} aria-live="polite">{rows.length ? `Showing ${safePage * PAPER_PAGE_SIZE + 1}–${safePage * PAPER_PAGE_SIZE + visible.length} of ${rows.length} ${rows.length === 1 ? "question" : "questions"}` : "No question matches."}
       {!rows.length && <button type="button" onClick={clearAll}>Clear search and filters</button>}</p>
     <ol className={styles.list} key={`${tab}-${paper?.id ?? "asked"}-${safePage}`}>
-      {visible.map(({ q, n }, i) => <QuestionCard key={q.id} n={n} q={q} freshContext={i === 0 || visible[i - 1].q.context !== q.context} freshFigure={i === 0 || visible[i - 1].q.figure?.src !== q.figure?.src} exam={tab === "mock" ? { running, submitted: test.submittedAt !== null } : undefined} chosen={chosen[q.id]} onChoose={option => setChosen(c => ({ ...c, [q.id]: option }))} />)}
+      {visible.map(({ q, n }, i) => <QuestionCard key={`${q.id}-${solved}`} n={n} q={q} solved={tab !== "mock" && solved} freshContext={i === 0 || visible[i - 1].q.context !== q.context} freshFigure={i === 0 || visible[i - 1].q.figure?.src !== q.figure?.src} exam={tab === "mock" ? { running, submitted: test.submittedAt !== null } : undefined} chosen={chosen[q.id]} onChoose={option => setChosen(c => ({ ...c, [q.id]: option }))} />)}
     </ol>
     {pages > 1 && <Pager page={safePage} pages={pages} label="Question pages" onPage={next => { setPage(next); toPanel(); }} />}
     {printing && paper && <PrintPaper paper={paper} answers={printing === "answers"} boardName={boardName} />}

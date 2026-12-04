@@ -6,6 +6,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { loadGoogleFont } from "@/lib/google-fonts";
 import { READING_FONTS, type FontOption } from "@/lib/tech-buzz-public";
 import styles from "./font-family-dropdown.module.css";
+import { SmartSearch } from "./smart-search";
 
 export interface FontFamilyDropdownProps {
   value: string;
@@ -212,8 +213,7 @@ export function FontFamilyDropdown({
           {/* Search Box */}
           <div className={styles.searchBox}>
             <Search size={14} className={styles.searchIcon} aria-hidden="true" />
-            <input
-              type="text"
+            <SmartSearch type="text" clearable={false}
               className={styles.searchInput}
               placeholder={`Search ${fonts.length} fonts (e.g. Inter, Roboto)…`}
               value={search}

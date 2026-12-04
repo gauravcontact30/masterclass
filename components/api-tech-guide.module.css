@@ -94,3 +94,9 @@
   .noticeCta { grid-column: 1 / -1; }
 }
 @media (prefers-reduced-motion: reduce) { .essentials a, .shelfGrid a { transition: none; } .essentials a:hover, .shelfGrid a:hover { transform: none; } }
+
+/* The info icon sits in the card's top-right corner, over the name's row (user request 2026-12-04). */
+.mapRow { position: relative; }
+.mapRow > a, .mapRow > [data-locked] { padding-right: 62px; }
+.mapInfo { position: absolute; top: 12px; right: 36px; }
+.mapList .mapInfo svg { grid-column: auto; grid-row: auto; color: inherit; }

@@ -12,6 +12,7 @@ import { notesPage, type StudyNote } from "@/lib/notes-study";
 import { LearningRegion } from "./learning-marks";
 import { learningContentKey } from "@/lib/learning-marks";
 import styles from "./notes-course-reader.module.css";
+import { SmartSearch } from "./smart-search";
 
 export function NotesCourseReader({ contents, renderLesson }: { contents: NonNullable<StudyNote["contents"]>; renderLesson: (note: StudyNote) => ReactNode }) {
   const [query, setQuery] = useState("");
@@ -49,7 +50,7 @@ export function NotesCourseReader({ contents, renderLesson }: { contents: NonNul
   return <div className={styles.reader}>
     <aside className={styles.contents} aria-label="Course contents">
       <div className={styles.contentsHeader}><BookOpen size={17} /><h3>Course contents</h3><span>{contents.length} lessons</span></div>
-      <Label className={styles.search}><Search size={15} /><Input type="search" aria-label="Search course lessons" placeholder="Find a concept…" value={query} onChange={event => { setQuery(event.target.value); setRequestedPage(1); }} /></Label>
+      <Label className={styles.search}><Search size={15} /><SmartSearch as={Input} aria-label="Search course lessons" placeholder="Find a concept…" value={query} onChange={event => { setQuery(event.target.value); setRequestedPage(1); }} /></Label>
       <NativeSelect aria-label="Filter course category" value={category} onChange={event => { setCategory(event.target.value); setRequestedPage(1); }}><NativeSelectOption value="">All subjects</NativeSelectOption>{[...new Set(contents.map(item => item.category))].map(item => <NativeSelectOption key={item}>{item}</NativeSelectOption>)}</NativeSelect>
       {(query || category) && <button className={styles.clear} onClick={clear}><X size={13} />Clear search &amp; filters</button>}
       <nav aria-label="Choose a course lesson"><ol>{page.items.map(item => <li key={item.id}><button aria-current={selected === item.id ? "step" : undefined} onClick={() => choose(item.id)} aria-label={`Read ${item.title}`}><span>{compactAbbreviations(item.title)}</span><small>{compactAbbreviations(item.category)}</small></button></li>)}</ol></nav>

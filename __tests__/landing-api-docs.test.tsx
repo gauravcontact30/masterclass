@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { LandingApiDocs } from "@/components/landing-pro-sections";
-import { apiKindMix, landingProPreview } from "@/lib/landing-pro-preview";
+import { apiKindMix, fieldGuideCard, landingProPreview } from "@/lib/landing-pro-preview";
 import { ApiStudio } from "@/components/api-studio";
 import { STUDIO_APIS } from "@/lib/api-studio";
 import { studioContent } from "@/lib/api-studio/content";
@@ -40,8 +40,21 @@ test("a field-guide technology shows its anatomy and opens How it works, Watch o
   expect(within(screen.getByRole("article", { name: "API Docs preview" })).getByRole("tabpanel")).toHaveTextContent(guide.topics![0]);
 });
 
-test("choosing another technology replaces the sheet instead of stacking headers", () => {
+test("the page sends this week's guide in full and the rest by id, with the search suggestions", () => {
   const { api } = landingProPreview(0);
+  expect(api.guides.map(g => g.id)).toEqual([api.featured[0]]);
+  expect(new Set(api.featured).size).toBe(api.featured.length);
+  expect(api.featured.length).toBeGreaterThan(10);
+  expect(api.starters.length).toBeGreaterThan(0);
+  for (const s of api.starters) expect(fieldGuideCard(s.tech)?.free.some(f => f.name === s.name)).toBe(true);
+});
+
+test("choosing another technology replaces the sheet instead of stacking headers", async () => {
+  const { api } = landingProPreview(0);
+  // /api/landing/api-guides: the other field guides in full (app/api/landing/api-guides/route.ts).
+  const body = Object.fromEntries(api.featured.map(id => [id, fieldGuideCard(id)]));
+  const fetchMock = jest.fn(async (url: string) => url === "/api/landing/api-guides" ? { ok: true, json: async () => body } : { ok: false, status: 404, json: async () => ({}) });
+  (globalThis as { fetch?: unknown }).fetch = fetchMock;
   render(<LandingApiDocs data={api} />);
   const sheet = () => screen.getByRole("article", { name: "API Docs preview" });
   const rail = screen.getByRole("group", { name: "Technologies" });
@@ -49,9 +62,13 @@ test("choosing another technology replaces the sheet instead of stacking headers
   for (const button of buttons.slice(1, 4)) {
     fireEvent.click(button);
     expect(button).toHaveAttribute("aria-pressed", "true");
+    await within(sheet()).findByRole("tablist");
     expect(sheet().querySelectorAll("[role=tablist]")).toHaveLength(1);
     expect(screen.getAllByRole("img", { name: /: \d+/ })).toHaveLength(1);
   }
+  // One request covers every technology.
+  expect(fetchMock.mock.calls.filter(([url]) => url === "/api/landing/api-guides")).toHaveLength(1);
+  delete (globalThis as { fetch?: unknown }).fetch;
 });
 
 /* ---------- API Studio (user request 2026-12-02): syntax, parameters, return type, and Simple/Hard/Complex code */
@@ -123,7 +140,7 @@ test("locked APIs show a subscribe panel instead of their content", async () => 
   // One sidebar lists the deep dives and every API, locked and unlocked.
   expect(await screen.findByText("free to read")).toBeInTheDocument();
   expect(screen.getByRole("complementary", { name: "FastAPI API list" })).toBeInTheDocument();
-  fireEvent.click(screen.getByRole("button", { name: /Security/ }));
+  fireEvent.click(screen.getByRole("button", { name: /^Security/ }));
   expect(screen.getByLabelText("Security (locked)")).toBeInTheDocument();
   expect(screen.queryByText("Secret detail.")).toBeNull();
 });

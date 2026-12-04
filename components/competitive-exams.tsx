@@ -26,7 +26,7 @@ import { ExamSelect } from "./exam-select";
 import shared from "./board-exams.module.css";
 import styles from "./competitive-exams.module.css";
 import dynamic from "next/dynamic";
-import { buildExamPapers, COMPETITIVE_YEARS } from "@/lib/competitive-exams/papers";
+import { buildExamPapers, COMPETITIVE_YEARS, SUPER_TET_YEARS, TET_YEARS } from "@/lib/competitive-exams/papers";
 // Sample Papers loads with its tab, so the other question types do not ship it.
 const ExamSamplePapers = dynamic(() => import("./exam-sample-papers").then(m => m.ExamSamplePapers), { loading: () => <div className={shared.skeleton} aria-busy="true" aria-label="Loading papers"><span /><span /><span /></div> });
 
@@ -264,7 +264,8 @@ export function CompetitiveExams({ initial, context = "exams" }: { initial?: { e
   const openSubject = (name: string, next: "objective" | "subjective") => { pickKind(next); setSubject(name); requestAnimationFrame(toPanel); };
   const KINDS: { id: Kind; label: string; hint: string; icon: typeof ListChecks; count: number | null }[] = [
     { id: "topics", label: "Subjects & Topics", hint: "Every subject as a picture card", icon: LayoutGrid, count: source ? subjectCards.length : null },
-    { id: "papers", label: "Sample Papers", hint: tr(`Sample, mock & ${COMPETITIVE_YEARS.length} years`, `सैंपल, मॉक व ${COMPETITIVE_YEARS.length} वर्षों के पेपर`), icon: FileText, count: source ? 12 + COMPETITIVE_YEARS.length : null },
+    { id: "papers", label: "Sample Papers", hint: examId === "tet" ? tr(`Sample, mock & ${TET_YEARS.length} years of TET/Super TET`, `सैंपल, मॉक व ${TET_YEARS.length} वर्षों के TET/सुपर TET पेपर`) : tr(`Sample, mock & ${COMPETITIVE_YEARS.length} years`, `सैंपल, मॉक व ${COMPETITIVE_YEARS.length} वर्षों के पेपर`), icon: FileText,
+      count: source ? 12 + (examId === "tet" ? TET_YEARS.length + SUPER_TET_YEARS.length : COMPETITIVE_YEARS.length) : null },
     { id: "objective", label: "Objective", hint: "Multiple choice with explanations", icon: ListChecks, count: source?.objective.length ?? null },
     { id: "subjective", label: "Subjective", hint: tr(`${SUBJECTIVE_MINIMUM}+ descriptive, short and one-line answers`, `${SUBJECTIVE_MINIMUM}+ वर्णनात्मक, संक्षिप्त व एक पंक्ति के उत्तर`), icon: PencilLine, count: source?.subjective.length ?? null },
     { id: "quick", label: "Quick Q&A", hint: "200+ short, to-the-point answers", icon: Zap, count: quickItems?.length ?? null },
@@ -352,7 +353,7 @@ export function CompetitiveExams({ initial, context = "exams" }: { initial?: { e
       </>) : kind === "papers" ? (!paperSet ? <div className={shared.skeleton} aria-busy="true" aria-label="Loading papers"><span /><span /><span /></div> : <>
         <div className={shared.panelHead}><h2>{exam.name}{tr(" · Sample Papers", " · सैंपल पेपर")}</h2><p>{tr(`${paperSet.unique}+ questions with answers`, `उत्तर सहित ${paperSet.unique}+ प्रश्न`)}</p></div>
         <ExamSamplePapers key={examId} set={paperSet} boardName={exam.name} title={exam.name} copy={{
-          yearsTab: tr(`Previous ${COMPETITIVE_YEARS.length} years`, `पिछले ${COMPETITIVE_YEARS.length} वर्ष`),
+          yearsTab: tr(`Previous ${new Set(paperSet.years.map(p => p.year)).size} years`, `पिछले ${new Set(paperSet.years.map(p => p.year)).size} वर्ष`),
           lede: hindi ? <>{exam.name}: {paperSet.sample[0]?.questions.length} प्रश्नों वाले {paperSet.sample.length + paperSet.mock.length + paperSet.years.length} पेपरों में उत्तर सहित {paperSet.unique}+ अलग-अलग वस्तुनिष्ठ प्रश्न, और स्टार रेटिंग सहित {paperSet.asked.length} सबसे ज़्यादा पूछे गए प्रश्न (वस्तुनिष्ठ व लिखित)। अंकन: {MARKING[examId].basis}।</>
             : <>{exam.name}: {paperSet.unique}+ different objective questions with answers across {paperSet.sample.length + paperSet.mock.length + paperSet.years.length} papers of {paperSet.sample[0]?.questions.length} questions, plus {paperSet.asked.length} most asked questions (objective and written) rated by stars. Marking: {MARKING[examId].basis}.</>,
           yearNote: paper => paper.note,

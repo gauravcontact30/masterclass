@@ -10,6 +10,7 @@ import styles from "./english-word-search.module.css";
 import { VocabularyHistory, readWordHistory, saveWordHistory, type WordHistoryCard } from "./vocabulary-history";
 import { VOCABULARY_UPDATED_EVENT } from "@/lib/vocabulary-storage";
 import { triggerWordLookup } from "./vocabulary-lookup-provider";
+import { SmartSearch } from "./smart-search";
 
 // Headwords, phrases and related words arrive lowercase from every source; the
 // card presents them sentence-cased, as the saved word cards already do. Only
@@ -159,7 +160,7 @@ export function EnglishWordSearch({ historyKey }: { historyKey?: string } = {}) 
     <form className={styles.form} onSubmit={lookup} role="search" aria-label="English word or phrase lookup">
       <InputGroup className={styles.field}>
         <InputGroupAddon><Search size={18} aria-hidden="true" /></InputGroupAddon>
-        <InputGroupInput type="search" aria-label="Search an English word or phrase" value={query} maxLength={80} onChange={event => setQuery(event.target.value)} placeholder="Try articulate, resilient, or break the ice" autoCapitalize="none" spellCheck={false} aria-invalid={!!error} aria-describedby={error ? `${id}-error` : undefined} />
+        <SmartSearch as={InputGroupInput} clearable={false} aria-label="Search an English word or phrase" value={query} maxLength={80} onChange={event => setQuery(event.target.value)} placeholder="Try articulate, resilient, or break the ice" autoCapitalize="none" spellCheck={false} aria-invalid={!!error} aria-describedby={error ? `${id}-error` : undefined} />
         {query && <InputGroupAddon align="inline-end"><InputGroupButton size="icon-xs" aria-label="Clear word search" onClick={() => setQuery("")}><X size={14} /></InputGroupButton></InputGroupAddon>}
       </InputGroup>
       <Button className={styles.search} type="submit" disabled={!query.trim()}>{busy ? <LoaderCircle size={15} className={styles.spinner} aria-hidden="true" /> : null}Look up<CornerDownLeft size={15} aria-hidden="true" /></Button>

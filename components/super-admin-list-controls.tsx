@@ -9,6 +9,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "./ui/popover";
 import { Separator } from "./ui/separator";
 import { Pager } from "./super-admin-pager";
 import styles from "./super-admin-list-controls.module.css";
+import { SmartSearch } from "./smart-search";
 
 /*
  * Search, filters and 10-row pages for the Overview's lists (user requests 2026-12-02), built from shadcn/ui: an
@@ -122,7 +123,7 @@ export function useListControls<T>(rows: readonly T[], { search, filters = [], n
   const controls: ReactNode = rows.length > 0 && <div className={styles.toolbar} role="search" aria-label={`Search and filter ${noun}`}>
     <InputGroup className={styles.search}>
       <InputGroupAddon><Search aria-hidden="true" /></InputGroupAddon>
-      <InputGroupInput type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder={placeholder ?? `Search ${noun}…`} aria-label={`Search ${noun}`} />
+      <SmartSearch as={InputGroupInput} clearable={false} value={query} onChange={event => setQuery(event.target.value)} placeholder={placeholder ?? `Search ${noun}…`} aria-label={`Search ${noun}`} />
       {query && <InputGroupAddon align="inline-end"><InputGroupButton size="icon-xs" onClick={() => setQuery("")} aria-label="Clear search"><X /></InputGroupButton></InputGroupAddon>}
     </InputGroup>
     <div className={styles.facets}>

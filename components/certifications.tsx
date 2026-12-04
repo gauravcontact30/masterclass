@@ -8,6 +8,7 @@ import { CERT_CATEGORIES, CERTIFICATION_TRACKS, certificationTrack, type CertCat
 import { MockExam, StepStudy, useTrackContent } from "./certification-study";
 import { ListenButton } from "./listen-button";
 import styles from "./certifications.module.css";
+import { SmartSearch } from "./smart-search";
 
 /*
  * The Learning Dashboard's Certifications page: browse nine tracks grouped as cloud and infrastructure, AI and
@@ -97,7 +98,7 @@ export function Certifications({ initialTrack }: { initialTrack?: string }) {
         <div className={styles.search}>
           <label htmlFor={searchId} className={styles.srOnly}>Search paths, certificates and exam codes</label>
           <Search size={15} aria-hidden="true" />
-          <input id={searchId} type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder="Search: Kubernetes, AZ-305, LangGraph…" autoComplete="off" />
+          <SmartSearch clearable={false} id={searchId} value={query} onChange={event => setQuery(event.target.value)} placeholder="Search: Kubernetes, AZ-305, LangGraph…" autoComplete="off" />
           {query && <button type="button" onClick={() => setQuery("")} aria-label="Clear search"><X size={14} /></button>}
         </div>
       </div>

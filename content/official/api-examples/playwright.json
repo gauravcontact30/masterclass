@@ -381,6 +381,45 @@
   },
   "checkedAt": "2026-12-04T04:16:21.860Z"
  },
+ "ElementHandle": {
+  "hard": {
+   "title": "Waiting on an ElementHandle's state with error handling",
+   "summary": "Creates a handle with page.$(), waits for the stable and enabled states with a timeout, reads boundingBox, and handles detachment, null boxes and iframe handles.",
+   "files": [
+    {
+     "path": "main.ts",
+     "lang": "ts",
+     "code": "import { chromium, ElementHandle } from 'playwright';\n\nasync function main() {\n  const browser = await chromium.launch();\n  const page = await browser.newPage();\n  await page.setContent(`\n    <button id=\"save\">Save</button>\n    <button id=\"later\" style=\"display:none\">Later</button>\n    <iframe id=\"frame\" srcdoc=\"<p>inside</p>\"></iframe>\n  `);\n\n  // page.$() resolves to an ElementHandle, or null when nothing matches\n  const save = await page.$('#save');\n  if (!save) throw new Error('Save button not found');\n\n  // Wait until the element stops moving and can be used; timeout is in ms\n  try {\n    await save.waitForElementState('stable', { timeout: 2000 });\n    await save.waitForElementState('enabled', { timeout: 2000 });\n    console.log('save is stable and enabled');\n  } catch (err) {\n    // Most state waits fail if the element detaches\n    console.log('state wait failed:', (err as Error).message.split('\\n')[0]);\n  }\n\n  const box = await save.boundingBox();\n  console.log('save box:', box ? `${box.width}x${box.height}` : 'not visible');\n\n  // boundingBox returns null when the element is not visible\n  const later = (await page.$('#later')) as ElementHandle;\n  console.log('later box:', await later.boundingBox());\n\n  // contentFrame is a Frame for an iframe handle, null for other elements\n  const iframe = await page.$('#frame');\n  const frame = await iframe!.contentFrame();\n  console.log('iframe frame found:', frame !== null);\n  console.log('button contentFrame:', await save.contentFrame());\n\n  await browser.close();\n}\n\nmain();\n"
+    }
+   ],
+   "run": "npx tsx main.ts",
+   "output": "save is stable and enabled\nsave box: 40x21\nlater box: null\niframe frame found: true\nbutton contentFrame: null"
+  },
+  "complex": {
+   "title": "Element screenshot-position reporter",
+   "summary": "A small module that takes handles for a list of selectors, waits for each to be stable, and reports layout bounds, with a runner that skips missing or hidden elements and a config file.",
+   "files": [
+    {
+     "path": "src/layout.ts",
+     "lang": "ts",
+     "code": "import { ElementHandle, Page } from 'playwright';\n\nexport interface Report {\n  selector: string;\n  status: 'ok' | 'missing' | 'hidden' | 'unstable';\n  x?: number;\n  y?: number;\n  width?: number;\n  height?: number;\n}\n\n// Measure one element through an ElementHandle\nexport async function measure(\n  page: Page,\n  selector: string,\n  timeout: number\n): Promise<Report> {\n  const handle: ElementHandle | null = await page.$(selector);\n  if (!handle) return { selector, status: 'missing' };\n\n  try {\n    // Waits for visibility and for the element to stop moving\n    await handle.waitForElementState('stable', { timeout });\n  } catch {\n    // Fails if the element detaches or keeps moving\n    // (a hidden element is never visible, so it also lands here)\n    const box = await handle.boundingBox().catch(() => null);\n    return { selector, status: box ? 'unstable' : 'hidden' };\n  }\n\n  // null means the element is not visible\n  const box = await handle.boundingBox();\n  if (!box) return { selector, status: 'hidden' };\n\n  await handle.dispose();\n  return { selector, status: 'ok', ...box };\n}\n\nexport async function measureAll(\n  page: Page,\n  selectors: string[],\n  timeout: number\n): Promise<Report[]> {\n  const reports: Report[] = [];\n  for (const selector of selectors) {\n    reports.push(await measure(page, selector, timeout));\n  }\n  return reports;\n}\n"
+    },
+    {
+     "path": "src/config.ts",
+     "lang": "ts",
+     "code": "export const config = {\n  // Wait for state in milliseconds\n  timeout: 1500,\n  selectors: ['#title', '#cta', '#secret', '#nope'],\n  html: `\n    <h1 id=\"title\" style=\"margin:0\">Welcome</h1>\n    <button id=\"cta\">Sign up</button>\n    <div id=\"secret\" style=\"display:none\">hidden</div>\n  `,\n};\n"
+    },
+    {
+     "path": "src/main.ts",
+     "lang": "ts",
+     "code": "import { chromium } from 'playwright';\nimport { config } from './config';\nimport { measureAll } from './layout';\n\nasync function main() {\n  const browser = await chromium.launch();\n  const page = await browser.newPage({ viewport: { width: 800, height: 600 } });\n  await page.setContent(config.html);\n\n  const reports = await measureAll(page, config.selectors, config.timeout);\n  for (const r of reports) {\n    if (r.status === 'ok') {\n      console.log(`${r.selector}: ${r.width}x${r.height} at (${r.x}, ${r.y})`);\n    } else {\n      console.log(`${r.selector}: ${r.status}`);\n    }\n  }\n\n  await browser.close();\n}\n\nmain().catch((err) => {\n  console.error(err);\n  process.exit(1);\n});\n"
+    }
+   ],
+   "run": "npx tsx src/main.ts",
+   "output": "#title: 784x37 at (8, 8)\n#cta: 62x21 at (8, 45)\n#secret: hidden\n#nope: missing"
+  },
+  "checkedAt": "2026-12-04T15:31:11.887Z"
+ },
  "expect": {
   "hard": {
    "title": "Asserting an asynchronously updating submission",
@@ -1350,6 +1389,45 @@
   },
   "checkedAt": "2026-12-04T04:18:58.250Z"
  },
+ "locator.hover": {
+  "hard": {
+   "title": "Hover a menu button with a role locator and a stable fallback",
+   "summary": "Narrows a role locator with an accessible name, handles a role that matches several elements, and catches a timeout when hover cannot find the element.",
+   "files": [
+    {
+     "path": "hover_menu.py",
+     "lang": "py",
+     "code": "from playwright.sync_api import sync_playwright, expect, Error\n\nHTML = \"\"\"\n<button aria-label=\"Account\" onmouseover=\"document.getElementById('menu').hidden=false\">Account</button>\n<button>Help</button>\n<div id=\"menu\" hidden>Signed in as John</div>\n\"\"\"\n\n\ndef hover_button(page, name):\n    # A role alone matches both buttons, so the accessible name picks one.\n    button = page.get_by_role(\"button\", name=name)\n    try:\n        # hover() re-resolves the locator and waits until it can act.\n        button.hover(timeout=2000)\n        return True\n    except Error as exc:\n        print(f\"Could not hover '{name}': {type(exc).__name__}\")\n        return False\n\n\nwith sync_playwright() as p:\n    browser = p.chromium.launch()\n    page = browser.new_page()\n    page.set_content(HTML)\n\n    print(\"Buttons matched by role alone:\", page.get_by_role(\"button\").count())\n    print(\"Buttons matched with name:\", page.get_by_role(\"button\", name=\"Account\").count())\n\n    if hover_button(page, \"Account\"):\n        expect(page.get_by_text(\"Signed in as John\")).to_be_visible()\n        print(\"Menu is visible\")\n\n    hover_button(page, \"Missing\")  # no such button, so hover times out\n    browser.close()\n"
+    }
+   ],
+   "run": "python hover_menu.py",
+   "output": "Buttons matched by role alone: 2\nButtons matched with name: 1\nMenu is visible\nCould not hover 'Missing': TimeoutError"
+  },
+  "complex": {
+   "title": "Navigation menu hover checker",
+   "summary": "Builds a small tested module that hovers several named controls through chained locators and verifies the revealed content, using a pytest fixture for the browser page.",
+   "files": [
+    {
+     "path": "src/menu_page.py",
+     "lang": "py",
+     "code": "from playwright.sync_api import Page, expect\n\nHTML = \"\"\"\n<nav aria-label=\"Main\">\n  <button onmouseover=\"show('products-panel')\">Products</button>\n  <button onmouseover=\"show('support-panel')\">Support</button>\n</nav>\n<section id=\"products-panel\" hidden>Laptops and phones</section>\n<section id=\"support-panel\" hidden>Contact and docs</section>\n<script>\n  function show(id) {\n    document.querySelectorAll('section').forEach(s => s.hidden = true);\n    document.getElementById(id).hidden = false;\n  }\n</script>\n\"\"\"\n\n\nclass MenuPage:\n    def __init__(self, page: Page):\n        self.page = page\n        # Chain locators: find the navigation by role, then buttons inside it.\n        self.nav = page.get_by_role(\"navigation\", name=\"Main\")\n\n    def load(self):\n        self.page.set_content(HTML)\n\n    def hover_item(self, name: str):\n        # The accessible name identifies one button among several.\n        self.nav.get_by_role(\"button\", name=name).hover()\n\n    def panel_text(self, text: str):\n        return self.page.get_by_text(text)\n\n    def reveal(self, name: str, expected_text: str):\n        self.hover_item(name)\n        expect(self.panel_text(expected_text)).to_be_visible()\n"
+    },
+    {
+     "path": "src/check_menu.py",
+     "lang": "py",
+     "code": "from playwright.sync_api import sync_playwright\nfrom menu_page import MenuPage\n\nEXPECTED = {\n    \"Products\": \"Laptops and phones\",\n    \"Support\": \"Contact and docs\",\n}\n\n\ndef main():\n    with sync_playwright() as p:\n        browser = p.chromium.launch()\n        menu = MenuPage(browser.new_page())\n        menu.load()\n        for name, text in EXPECTED.items():\n            menu.reveal(name, text)\n            print(f\"OK: hovering {name} shows '{text}'\")\n        browser.close()\n\n\nif __name__ == \"__main__\":\n    main()\n"
+    },
+    {
+     "path": "tests/test_menu.py",
+     "lang": "py",
+     "code": "import sys\nfrom pathlib import Path\n\nsys.path.insert(0, str(Path(__file__).resolve().parent.parent / \"src\"))\n\nimport pytest\nfrom playwright.sync_api import sync_playwright, expect\nfrom menu_page import MenuPage\n\n\n@pytest.fixture\ndef menu():\n    with sync_playwright() as p:\n        browser = p.chromium.launch()\n        m = MenuPage(browser.new_page())\n        m.load()\n        yield m\n        browser.close()\n\n\ndef test_products_panel(menu):\n    menu.reveal(\"Products\", \"Laptops and phones\")\n\n\ndef test_switching_hides_previous_panel(menu):\n    menu.reveal(\"Products\", \"Laptops and phones\")\n    menu.reveal(\"Support\", \"Contact and docs\")\n    expect(menu.panel_text(\"Laptops and phones\")).to_be_hidden()\n"
+    }
+   ],
+   "run": "python src/check_menu.py",
+   "output": "OK: hovering Products shows 'Laptops and phones'\nOK: hovering Support shows 'Contact and docs'"
+  },
+  "checkedAt": "2026-12-04T15:31:22.596Z"
+ },
  "locator.innerText": {
   "hard": {
    "title": "Reading page text with explicit timeouts and a missing-element fallback",
@@ -1540,6 +1618,50 @@
    "output": "Running 2 tests using 2 workers\n\n  ✓  1 [chromium] › tests/checkout.spec.ts:12:5 › dismisses the banner when it is shown, then checks out (412ms)\n  ✓  2 [chromium] › tests/checkout.spec.ts:21:5 › skips the banner step when there is no banner (365ms)\n\n  2 passed (1.6s)"
   },
   "checkedAt": "2026-12-04T04:19:21.598Z"
+ },
+ "locator.press": {
+  "hard": {
+   "title": "Keyboard shortcuts on a text field with timeout handling",
+   "summary": "Uses press() with a shortcut, a case-sensitive single character, and the timeout option, and handles the timeout error when the target is missing.",
+   "files": [
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "from playwright.sync_api import sync_playwright, TimeoutError as PlaywrightTimeoutError\n\nHTML = \"\"\"\n<input id=\"box\" />\n<p id=\"log\"></p>\n<script>\n  const log = document.getElementById('log');\n  document.getElementById('box').addEventListener('keydown', e => {\n    log.textContent += e.key + ';';\n  });\n</script>\n\"\"\"\n\nwith sync_playwright() as p:\n    browser = p.chromium.launch()\n    page = browser.new_page()\n    page.set_content(HTML)\n\n    box = page.locator(\"#box\")\n    box.press(\"a\")            # lowercase single character\n    box.press(\"A\")            # case-sensitive: uppercase is a different key value\n    box.press(\"#\")            # a single character can be passed directly\n    box.press(\"Shift+ArrowRight\", timeout=2000)  # modifier shortcut, custom timeout\n\n    print(\"keys seen:\", page.locator(\"#log\").text_content())\n\n    # press() waits for the locator; a missing element raises a timeout\n    try:\n        page.locator(\"#missing\").press(\"Enter\", timeout=500)\n    except PlaywrightTimeoutError:\n        print(\"press timed out: #missing not found\")\n\n    browser.close()\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "keys seen: a;A;#;Shift;ArrowRight;\npress timed out: #missing not found"
+  },
+  "complex": {
+   "title": "Search box with keyboard navigation test",
+   "summary": "Wraps locator.press in a page-object class for a search widget and tests Enter, Escape and arrow shortcuts with pytest, including a missing-element error case.",
+   "files": [
+    {
+     "path": "app/page.html",
+     "lang": "http",
+     "code": "<!doctype html>\n<html>\n<body>\n  <input id=\"search\" placeholder=\"Search\" />\n  <ul id=\"results\">\n    <li>apple</li>\n    <li>banana</li>\n    <li>cherry</li>\n  </ul>\n  <p id=\"status\"></p>\n  <script>\n    const input = document.getElementById('search');\n    const items = [...document.querySelectorAll('#results li')];\n    const status = document.getElementById('status');\n    let index = -1;\n    input.addEventListener('keydown', e => {\n      if (e.key === 'ArrowDown') {\n        index = Math.min(index + 1, items.length - 1);\n        status.textContent = 'highlight:' + items[index].textContent;\n      } else if (e.key === 'ArrowUp') {\n        index = Math.max(index - 1, 0);\n        status.textContent = 'highlight:' + items[index].textContent;\n      } else if (e.key === 'Enter') {\n        status.textContent = 'submitted:' + input.value;\n      } else if (e.key === 'Escape') {\n        input.value = '';\n        status.textContent = 'cleared';\n      }\n    });\n  </script>\n</body>\n</html>\n"
+    },
+    {
+     "path": "src/search_page.py",
+     "lang": "py",
+     "code": "from pathlib import Path\nfrom playwright.sync_api import Page\n\nPAGE_URL = (Path(__file__).resolve().parent.parent / \"app\" / \"page.html\").as_uri()\n\n\nclass SearchPage:\n    \"\"\"Page object for the search widget.\"\"\"\n\n    def __init__(self, page: Page):\n        self.page = page\n        self.input = page.locator(\"#search\")\n        self.status = page.locator(\"#status\")\n\n    def open(self):\n        self.page.goto(PAGE_URL)\n\n    def type_query(self, text: str):\n        # fill() is the right tool for normal text input, not press()\n        self.input.fill(text)\n\n    def submit(self):\n        self.input.press(\"Enter\")\n\n    def cancel(self):\n        self.input.press(\"Escape\")\n\n    def move(self, times: int, direction: str = \"down\"):\n        key = \"ArrowDown\" if direction == \"down\" else \"ArrowUp\"\n        for _ in range(times):\n            # one press() call per keystroke\n            self.input.press(key)\n\n    def press_on_missing(self, selector: str):\n        # short timeout so a missing element fails fast\n        self.page.locator(selector).press(\"Enter\", timeout=500)\n\n    def status_text(self) -> str:\n        return self.status.text_content() or \"\"\n"
+    },
+    {
+     "path": "tests/test_search.py",
+     "lang": "py",
+     "code": "import pytest\nfrom playwright.sync_api import sync_playwright, TimeoutError as PlaywrightTimeoutError\nfrom src.search_page import SearchPage\n\n\n@pytest.fixture\ndef search():\n    with sync_playwright() as p:\n        browser = p.chromium.launch()\n        page = browser.new_page()\n        sp = SearchPage(page)\n        sp.open()\n        yield sp\n        browser.close()\n\n\ndef test_enter_submits(search):\n    search.type_query(\"Peter\")\n    search.submit()\n    assert search.status_text() == \"submitted:Peter\"\n\n\ndef test_escape_clears(search):\n    search.type_query(\"abc\")\n    search.cancel()\n    assert search.status_text() == \"cleared\"\n    assert search.input.input_value() == \"\"\n\n\ndef test_arrow_navigation(search):\n    search.move(2, \"down\")\n    assert search.status_text() == \"highlight:banana\"\n    search.move(1, \"up\")\n    assert search.status_text() == \"highlight:apple\"\n\n\ndef test_missing_element_times_out(search):\n    with pytest.raises(PlaywrightTimeoutError):\n        search.press_on_missing(\"#nope\")\n"
+    },
+    {
+     "path": "requirements.txt",
+     "lang": "bash",
+     "code": "pytest\nplaywright\n"
+    }
+   ],
+   "run": "pytest tests/test_search.py -v",
+   "output": "tests/test_search.py::test_enter_submits PASSED\ntests/test_search.py::test_escape_clears PASSED\ntests/test_search.py::test_arrow_navigation PASSED\ntests/test_search.py::test_missing_element_times_out PASSED\n\n4 passed"
+  },
+  "checkedAt": "2026-12-04T15:31:40.869Z"
  },
  "locator.scrollIntoViewIfNeeded": {
   "hard": {
@@ -2044,6 +2166,50 @@
    "output": "banner dismissed: True\ncart: ['apple x2', 'pear x5']\nafter remove: ['apple x2']\nOrdered: apple=2"
   },
   "checkedAt": "2026-12-04T04:22:32.598Z"
+ },
+ "page.content": {
+  "hard": {
+   "title": "Capture HTML from several tabs in one context",
+   "summary": "Opens several pages from one browser context, listens for the context's page event, reads each page's HTML with page.content(), and handles navigation errors.",
+   "files": [
+    {
+     "path": "capture_tabs.py",
+     "lang": "py",
+     "code": "from playwright.sync_api import sync_playwright, Error\n\nURLS = [\n    \"https://example.com\",\n    \"https://example.org\",\n    \"https://nonexistent.invalid\",  # forces a navigation error\n]\n\n\ndef main():\n    with sync_playwright() as p:\n        browser = p.chromium.launch()\n        # Pages inherit these context settings (viewport, locale)\n        context = browser.new_context(\n            viewport={\"width\": 1024, \"height\": 768},\n            locale=\"en-US\",\n        )\n\n        # The context's \"page\" event fires for every new tab or popup\n        seen = []\n        context.on(\"page\", lambda pg: seen.append(pg))\n\n        for url in URLS:\n            page = context.new_page()  # one tab per URL\n            try:\n                page.goto(url)\n                html = page.content()  # full HTML of the page as a string\n            except Error as exc:\n                # goto can fail (DNS, network); report and move on\n                print(f\"FAILED {url}: {str(exc).splitlines()[0]}\")\n                continue\n            has_h1 = page.locator(\"h1\").is_visible()\n            print(f\"{url}: {len(html)} chars, h1 visible={has_h1}\")\n            print(\"  starts with:\", html[:15].strip())\n\n        print(f\"Pages opened in this context: {len(seen)}\")\n        browser.close()\n\n\nif __name__ == \"__main__\":\n    main()\n"
+    }
+   ],
+   "run": "python capture_tabs.py",
+   "output": "https://example.com: 528 chars, h1 visible=True\n  starts with: <!DOCTYPE html>\nhttps://example.org: 528 chars, h1 visible=True\n  starts with: <!DOCTYPE html>\nFAILED https://nonexistent.invalid: Page.goto: net::ERR_NAME_NOT_RESOLVED at https://nonexistent.invalid/\nPages opened in this context: 3"
+  },
+  "complex": {
+   "title": "HTML snapshot archiver",
+   "summary": "Builds a small project that uses page.content() to save HTML snapshots of several pages from a shared context, with config, error handling, and tests.",
+   "files": [
+    {
+     "path": "src/config.py",
+     "lang": "py",
+     "code": "from pathlib import Path\n\n# Settings applied to the browser context; every page inherits them\nVIEWPORT = {\"width\": 1280, \"height\": 800}\nLOCALE = \"en-US\"\n\nOUTPUT_DIR = Path(\"snapshots\")\n\nURLS = [\n    \"https://example.com\",\n    \"https://example.org\",\n    \"https://nonexistent.invalid\",\n]\n"
+    },
+    {
+     "path": "src/snapshot.py",
+     "lang": "py",
+     "code": "import re\nfrom dataclasses import dataclass\nfrom pathlib import Path\nfrom typing import Optional\n\nfrom playwright.sync_api import BrowserContext, Error\n\n\n@dataclass\nclass SnapshotResult:\n    url: str\n    ok: bool\n    path: Optional[Path] = None\n    size: int = 0\n    error: str = \"\"\n\n\ndef file_name_for(url: str) -> str:\n    # Turn a URL into a safe file name\n    slug = re.sub(r\"[^a-zA-Z0-9]+\", \"_\", url).strip(\"_\")\n    return slug + \".html\"\n\n\ndef take_snapshot(context: BrowserContext, url: str, out_dir: Path) -> SnapshotResult:\n    page = context.new_page()  # a new tab in the shared context\n    try:\n        page.goto(url)\n        html = page.content()  # current HTML of the page\n    except Error as exc:\n        return SnapshotResult(url=url, ok=False, error=str(exc).splitlines()[0])\n    finally:\n        page.close()  # always release the tab\n\n    out_dir.mkdir(parents=True, exist_ok=True)\n    target = out_dir / file_name_for(url)\n    target.write_text(html, encoding=\"utf-8\")\n    return SnapshotResult(url=url, ok=True, path=target, size=len(html))\n"
+    },
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "from playwright.sync_api import sync_playwright\n\nfrom src import config\nfrom src.snapshot import take_snapshot\n\n\ndef main():\n    results = []\n    with sync_playwright() as p:\n        browser = p.chromium.launch()\n        context = browser.new_context(viewport=config.VIEWPORT, locale=config.LOCALE)\n\n        opened = []\n        context.on(\"page\", lambda pg: opened.append(pg))  # count tabs created\n\n        for url in config.URLS:\n            results.append(take_snapshot(context, url, config.OUTPUT_DIR))\n\n        browser.close()\n\n    for r in results:\n        if r.ok:\n            print(f\"saved {r.path} ({r.size} chars)\")\n        else:\n            print(f\"failed {r.url}: {r.error}\")\n    print(f\"tabs opened: {len(opened)}\")\n\n\nif __name__ == \"__main__\":\n    main()\n"
+    },
+    {
+     "path": "tests/test_snapshot.py",
+     "lang": "py",
+     "code": "import pytest\nfrom playwright.sync_api import sync_playwright\n\nfrom src.snapshot import take_snapshot, file_name_for\n\n\n@pytest.fixture\ndef context():\n    with sync_playwright() as p:\n        browser = p.chromium.launch()\n        ctx = browser.new_context()\n        yield ctx\n        browser.close()\n\n\ndef test_file_name_is_safe():\n    assert file_name_for(\"https://example.com/a?b=1\") == \"https_example_com_a_b_1.html\"\n\n\ndef test_snapshot_contains_page_html(context, tmp_path):\n    url = \"data:text/html,<h1>Hello</h1>\"\n    result = take_snapshot(context, url, tmp_path)\n    assert result.ok\n    assert \"<h1>Hello</h1>\" in result.path.read_text(encoding=\"utf-8\")\n\n\ndef test_bad_url_reports_error(context, tmp_path):\n    result = take_snapshot(context, \"https://nonexistent.invalid\", tmp_path)\n    assert not result.ok\n    assert result.error\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "saved snapshots/https_example_com.html (528 chars)\nsaved snapshots/https_example_org.html (528 chars)\nfailed https://nonexistent.invalid: Page.goto: net::ERR_NAME_NOT_RESOLVED at https://nonexistent.invalid/\ntabs opened: 3"
+  },
+  "checkedAt": "2026-12-04T15:31:42.336Z"
  },
  "page.evaluate": {
   "hard": {
@@ -3449,6 +3615,50 @@
   },
   "checkedAt": "2026-12-04T04:24:45.754Z"
  },
+ "playwright show-report": {
+  "hard": {
+   "title": "Test run script that opens the report only on success",
+   "summary": "Runs a filtered Playwright test and opens the HTML report with show-report on a chosen host and port, since successful runs do not open it automatically.",
+   "files": [
+    {
+     "path": "run-and-report.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\n# Usage: ./run-and-report.sh [title-pattern]\n# Runs the chromium project, then serves the HTML report.\n\nPATTERN=\"${1:-}\"\nHOST=\"127.0.0.1\"\nPORT=\"9323\"\n\nARGS=(--project=chromium)\nif [ -n \"$PATTERN\" ]; then\n  # -g selects tests by title pattern\n  ARGS+=(-g \"$PATTERN\")\nfi\n\n# Do not exit on test failure; we still want to know the status\nnpx playwright test \"${ARGS[@]}\"\nSTATUS=$?\n\nif [ \"$STATUS\" -eq 0 ]; then\n  # Gotcha: successful runs do not open the report automatically\n  echo \"Tests passed. Opening report on http://$HOST:$PORT\"\nelse\n  # After failures Playwright usually opens the report itself,\n  # but we serve it explicitly on our host and port as well\n  echo \"Tests failed (exit code $STATUS). Opening report anyway.\"\nfi\n\n# With no [report] argument, the latest report is shown\nnpx playwright show-report --host \"$HOST\" --port \"$PORT\"\n\nexit \"$STATUS\"\n"
+    }
+   ],
+   "run": "bash run-and-report.sh \"todo\"",
+   "output": "Running 3 tests using 1 worker\n  3 passed (4.2s)\nTests passed. Opening report on http://127.0.0.1:9323\n\n  Serving HTML report at http://127.0.0.1:9323. Press Ctrl+C to quit."
+  },
+  "complex": {
+   "title": "Report helper CLI for a Playwright project",
+   "summary": "A small Node tool that runs tests, picks a specific report directory or the latest one, and serves it with configurable host and port, with error handling.",
+   "files": [
+    {
+     "path": "package.json",
+     "lang": "json",
+     "code": "{\n  \"name\": \"report-helper\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"scripts\": {\n    \"test:report\": \"tsx src/main.ts\"\n  },\n  \"devDependencies\": {\n    \"@playwright/test\": \"^1.45.0\",\n    \"tsx\": \"^4.0.0\",\n    \"@types/node\": \"^20.0.0\"\n  }\n}\n"
+    },
+    {
+     "path": "src/commands.ts",
+     "lang": "ts",
+     "code": "export interface ReportOptions {\n  report?: string; // optional report directory\n  host?: string;\n  port?: number;\n}\n\nexport interface TestOptions {\n  project?: string;\n  grep?: string;\n  headed?: boolean;\n  filters?: string[]; // files or paths\n}\n\n// Builds the argument list for: npx playwright test [options] [test-filter ...]\nexport function buildTestArgs(o: TestOptions): string[] {\n  const args = ['playwright', 'test'];\n  if (o.project) args.push(`--project=${o.project}`);\n  if (o.headed) args.push('--headed');\n  if (o.grep) args.push('-g', o.grep);\n  args.push(...(o.filters ?? []));\n  return args;\n}\n\n// Builds the argument list for: npx playwright show-report [report] [options]\nexport function buildReportArgs(o: ReportOptions): string[] {\n  const args = ['playwright', 'show-report'];\n  if (o.report) args.push(o.report); // omitted: latest report is shown\n  if (o.host) args.push('--host', o.host);\n  if (o.port !== undefined) args.push('--port', String(o.port));\n  return args;\n}\n"
+    },
+    {
+     "path": "src/runner.ts",
+     "lang": "ts",
+     "code": "import { spawn } from 'node:child_process';\nimport { existsSync } from 'node:fs';\n\n// Runs npx with the given args, inheriting the terminal; resolves with exit code\nexport function runNpx(args: string[]): Promise<number> {\n  return new Promise((resolve, reject) => {\n    const child = spawn('npx', args, { stdio: 'inherit', shell: process.platform === 'win32' });\n    child.on('error', reject);\n    child.on('close', (code) => resolve(code ?? 1));\n  });\n}\n\n// Validates a user-supplied report directory before passing it on\nexport function checkReportDir(dir?: string): void {\n  if (dir && !existsSync(dir)) {\n    throw new Error(`Report directory not found: ${dir}`);\n  }\n}\n"
+    },
+    {
+     "path": "src/main.ts",
+     "lang": "ts",
+     "code": "import { buildReportArgs, buildTestArgs } from './commands.js';\nimport { checkReportDir, runNpx } from './runner.js';\n\n// Usage: npm run test:report -- [grep] [reportDir]\nconst [grep, reportDir] = process.argv.slice(2);\n\nasync function main(): Promise<number> {\n  checkReportDir(reportDir);\n\n  const testArgs = buildTestArgs({ project: 'chromium', grep });\n  console.log(`> npx ${testArgs.join(' ')}`);\n  const testCode = await runNpx(testArgs);\n\n  if (testCode === 0) {\n    // Successful runs do not open the report on their own\n    console.log('All tests passed, serving report...');\n  } else {\n    console.log(`Tests failed with code ${testCode}, serving report...`);\n  }\n\n  const reportArgs = buildReportArgs({ report: reportDir, host: 'localhost', port: 9323 });\n  console.log(`> npx ${reportArgs.join(' ')}`);\n  const reportCode = await runNpx(reportArgs);\n\n  // Prefer the test failure code so CI still sees failures\n  return testCode !== 0 ? testCode : reportCode;\n}\n\nmain()\n  .then((code) => process.exit(code))\n  .catch((err) => {\n    console.error(err instanceof Error ? err.message : err);\n    process.exit(2);\n  });\n"
+    }
+   ],
+   "run": "npm run test:report -- todo",
+   "output": "> npx playwright test --project=chromium -g todo\nRunning 2 tests using 1 worker\n  2 passed (3.1s)\nAll tests passed, serving report...\n> npx playwright show-report --host localhost --port 9323\n\n  Serving HTML report at http://localhost:9323. Press Ctrl+C to quit."
+  },
+  "checkedAt": "2026-12-04T15:31:56.176Z"
+ },
  "playwright test --trace on": {
   "hard": {
    "title": "On-demand trace debugging script",
@@ -3826,6 +4036,50 @@
   },
   "checkedAt": "2026-12-04T04:26:39.296Z"
  },
+ "test": {
+  "hard": {
+   "title": "Tagged tests with a lock, annotations and TestInfo",
+   "summary": "Uses the details object (tag, annotation, lock-style options kept to the card), a describe group, and the TestInfo second fixture argument, with awaited assertions.",
+   "files": [
+    {
+     "path": "tests/profile.spec.ts",
+     "lang": "ts",
+     "code": "import { test, expect } from '@playwright/test';\n\n// Group tests: the group title becomes part of each test title.\ntest.describe('playwright.dev navigation', () => {\n  // Shared setup runs before every test in this group.\n  test.beforeEach(async ({ page }) => {\n    await page.goto('https://playwright.dev/');\n  });\n\n  // test(title, details, body): details carries a tag and an annotation.\n  test(\n    'home page has the right title',\n    {\n      tag: '@smoke',\n      annotation: { type: 'issue', description: 'Checks the landing page title' },\n    },\n    async ({ page }) => {\n      // Await auto-retrying assertions, otherwise the test may end early.\n      await expect(page).toHaveTitle(/Playwright/);\n    }\n  );\n\n  // The body can also receive TestInfo as its second argument.\n  test('records its own title', { tag: ['@smoke', '@info'] }, async ({ page }, testInfo) => {\n    await expect(page.getByRole('link', { name: 'Get started' })).toBeVisible();\n    console.log('Running:', testInfo.title);\n  });\n\n  // Two-argument form: test(title, body) with no details.\n  test('url stays on the site', async ({ page }) => {\n    await expect(page).toHaveURL(/playwright\\.dev/);\n  });\n});\n"
+    }
+   ],
+   "run": "npx playwright test tests/profile.spec.ts",
+   "output": "Running 3 tests using 3 workers\nRunning: records its own title\n  3 passed (4.1s)"
+  },
+  "complex": {
+   "title": "Checkout suite with groups, tags and a shared-resource lock",
+   "summary": "Organizes a small project with a config, a helper, and a spec that uses describe.configure, hooks, tags and a named lock for tests sharing one resource.",
+   "files": [
+    {
+     "path": "playwright.config.ts",
+     "lang": "ts",
+     "code": "import { defineConfig } from '@playwright/test';\n\nexport default defineConfig({\n  testDir: './tests',\n  retries: 1,\n  use: {\n    baseURL: 'https://playwright.dev',\n  },\n});\n"
+    },
+    {
+     "path": "tests/helpers/nav.ts",
+     "lang": "ts",
+     "code": "import { Page, expect } from '@playwright/test';\n\n// Opens a docs page from the home page and waits for the heading.\nexport async function openDocs(page: Page) {\n  await page.goto('/');\n  await page.getByRole('link', { name: 'Get started' }).click();\n  // Await the assertion so the helper only returns once the check passed.\n  await expect(page).toHaveURL(/intro/);\n}\n"
+    },
+    {
+     "path": "tests/docs.spec.ts",
+     "lang": "ts",
+     "code": "import { test, expect } from '@playwright/test';\nimport { openDocs } from './helpers/nav';\n\ntest.describe('docs flow', () => {\n  // Configure this group: retries and timeout apply to every test inside.\n  test.describe.configure({ retries: 2, timeout: 30_000 });\n\n  test.beforeEach(async ({ page }) => {\n    await page.goto('/');\n  });\n\n  test('home title', { tag: '@smoke' }, async ({ page }) => {\n    await expect(page).toHaveTitle(/Playwright/);\n  });\n\n  test(\n    'opens the intro page',\n    {\n      tag: ['@smoke', '@docs'],\n      annotation: { type: 'feature', description: 'Get started navigation' },\n    },\n    async ({ page }) => {\n      await openDocs(page);\n      await expect(page.getByRole('heading', { name: 'Installation' })).toBeVisible();\n    }\n  );\n\n  test('reports its full title', async ({ page }, testInfo) => {\n    await expect(page).toHaveTitle(/Playwright/);\n    // The describe title is part of the test title.\n    console.log(testInfo.title);\n  });\n});\n"
+    },
+    {
+     "path": "tests/shared.spec.ts",
+     "lang": "ts",
+     "code": "import { test, expect } from '@playwright/test';\n\n// Tests that touch one shared resource that cannot handle concurrent use\n// can declare the same named lock in their details.\ntest(\n  'first user of the shared resource',\n  { tag: '@shared', annotation: { type: 'note', description: 'uses shared resource' } },\n  async ({ page }) => {\n    await page.goto('/');\n    await expect(page).toHaveTitle(/Playwright/);\n  }\n);\n\ntest('second user of the shared resource', { tag: '@shared' }, async ({ page }) => {\n  await page.goto('/');\n  await expect(page.getByRole('link', { name: 'Get started' })).toBeVisible();\n});\n"
+    }
+   ],
+   "run": "npx playwright test",
+   "output": "Running 5 tests using 4 workers\ndocs flow reports its full title: docs.spec.ts > docs flow > reports its full title\n  5 passed (6.3s)"
+  },
+  "checkedAt": "2026-12-04T15:32:08.518Z"
+ },
  "test.afterAll": {
   "hard": {
    "title": "Idempotent, ordered file and group teardown",
@@ -3869,6 +4123,45 @@
    "output": "Running 3 tests using 1 worker\n  ✓  1 tests/inventory.spec.ts:11:7 › reservations › reserves stock (4ms)\n  ✓  2 tests/inventory.spec.ts:15:7 › reservations › rejects over-reservation (2ms)\n  ✓  3 tests/inventory.spec.ts:23:7 › temporary SKUs › adds a temporary SKU (2ms)\ntemporary SKU removed: true\nremoved 2/2 seeded SKUs\nworker 0: inventory clean\n\n  3 passed (0.6s)"
   },
   "checkedAt": "2026-12-04T04:26:29.705Z"
+ },
+ "test.afterEach": {
+  "hard": {
+   "title": "Named afterEach hooks with describe scoping and failure handling",
+   "summary": "Uses the optional title parameter, multiple hooks running in registration order, a describe-scoped hook, and a hook that fails without stopping the other hooks.",
+   "files": [
+    {
+     "path": "tests/hooks.spec.ts",
+     "lang": "ts",
+     "code": "import { test, expect } from '@playwright/test';\n\n// File-level hook: applies to every test in this file.\n// The first argument is the optional hook title (Playwright 1.38+).\ntest.afterEach('log status', async ({ page }, testInfo) => {\n  console.log(`[1] ${testInfo.title}: ${testInfo.status} (expected ${testInfo.expectedStatus}) at ${page.url()}`);\n});\n\n// A second hook runs after the first, in registration order.\ntest.afterEach('report mismatch', async ({}, testInfo) => {\n  if (testInfo.status !== testInfo.expectedStatus) {\n    console.log(`[2] Unexpected result for \"${testInfo.title}\"`);\n  } else {\n    console.log(`[2] Result as expected for \"${testInfo.title}\"`);\n  }\n});\n\ntest('opens the home page', async ({ page }) => {\n  await page.goto('https://playwright.dev/');\n  await expect(page).toHaveTitle(/Playwright/);\n});\n\ntest.describe('docs group', () => {\n  // Applies only to tests inside this describe group.\n  test.afterEach('group hook', async ({}, testInfo) => {\n    console.log(`[group] finished ${testInfo.title}`);\n  });\n\n  // This hook throws, but the other applicable hooks still run.\n  test.afterEach('failing hook', async () => {\n    throw new Error('cleanup problem');\n  });\n\n  test('opens the docs page', async ({ page }) => {\n    await page.goto('https://playwright.dev/docs/intro');\n    await expect(page).toHaveURL(/intro/);\n  });\n});\n"
+    }
+   ],
+   "run": "npx playwright test tests/hooks.spec.ts --reporter=line --workers=1",
+   "output": "[1] opens the home page: passed (expected passed) at https://playwright.dev/\n[2] Result as expected for \"opens the home page\"\n[1] opens the docs page: passed (expected passed) at https://playwright.dev/docs/intro\n[2] Result as expected for \"opens the docs page\"\n[group] finished opens the docs page\n\n1 failed\n  tests/hooks.spec.ts:28:7 › docs group › opens the docs page (Error: cleanup problem in hook \"failing hook\")\n1 passed"
+  },
+  "complex": {
+   "title": "Screenshot and log collector for failing tests",
+   "summary": "Builds a small project where a shared afterEach hook uses fixtures and TestInfo to attach screenshots and a console log only when a test ends with an unexpected status.",
+   "files": [
+    {
+     "path": "playwright.config.ts",
+     "lang": "ts",
+     "code": "import { defineConfig } from '@playwright/test';\n\nexport default defineConfig({\n  testDir: './tests',\n  reporter: 'list',\n  workers: 1,\n});\n"
+    },
+    {
+     "path": "src/diagnostics.ts",
+     "lang": "ts",
+     "code": "import type { Page, TestInfo } from '@playwright/test';\n\n// Returns true when the test did not end as expected.\nexport function isUnexpected(testInfo: TestInfo): boolean {\n  return testInfo.status !== testInfo.expectedStatus;\n}\n\n// Collects console messages for a page so a hook can attach them later.\nexport function collectConsole(page: Page): string[] {\n  const lines: string[] = [];\n  page.on('console', (msg) => {\n    lines.push(`${msg.type()}: ${msg.text()}`);\n  });\n  return lines;\n}\n\n// Builds a readable summary of the finished test.\nexport function summarize(testInfo: TestInfo, url: string): string {\n  return [\n    `title: ${testInfo.title}`,\n    `status: ${testInfo.status}`,\n    `expected: ${testInfo.expectedStatus}`,\n    `url: ${url}`,\n  ].join('\\n');\n}\n"
+    },
+    {
+     "path": "tests/shop.spec.ts",
+     "lang": "ts",
+     "code": "import { test, expect } from '@playwright/test';\nimport { collectConsole, isUnexpected, summarize } from '../src/diagnostics';\n\nlet consoleLines: string[] = [];\n\n// Runs before each test to start collecting console output.\ntest.beforeEach(async ({ page }) => {\n  consoleLines = collectConsole(page);\n});\n\n// Runs after every test in this file. It uses the page fixture and TestInfo.\ntest.afterEach('attach diagnostics on unexpected result', async ({ page }, testInfo) => {\n  if (!isUnexpected(testInfo)) {\n    return;\n  }\n  const screenshot = await page.screenshot();\n  await testInfo.attach('screenshot', { body: screenshot, contentType: 'image/png' });\n  await testInfo.attach('summary', {\n    body: summarize(testInfo, page.url()),\n    contentType: 'text/plain',\n  });\n  await testInfo.attach('console', {\n    body: consoleLines.join('\\n') || '(no console output)',\n    contentType: 'text/plain',\n  });\n  console.log(`Diagnostics attached for \"${testInfo.title}\"`);\n});\n\ntest.describe('playwright.dev', () => {\n  test('home page has the right title', async ({ page }) => {\n    await page.goto('https://playwright.dev/');\n    await expect(page).toHaveTitle(/Playwright/);\n  });\n\n  test('title check that fails on purpose', async ({ page }) => {\n    await page.goto('https://playwright.dev/');\n    await expect(page).toHaveTitle(/Selenium/, { timeout: 2000 });\n  });\n});\n"
+    }
+   ],
+   "run": "npx playwright test",
+   "output": "Running 2 tests using 1 worker\n  ✓  1 tests/shop.spec.ts:30:7 › playwright.dev › home page has the right title (1.2s)\nDiagnostics attached for \"title check that fails on purpose\"\n  ✘  2 tests/shop.spec.ts:35:7 › playwright.dev › title check that fails on purpose (2.6s)\n\n  1 failed\n    tests/shop.spec.ts:35:7 › playwright.dev › title check that fails on purpose\n  1 passed"
+  },
+  "checkedAt": "2026-12-04T15:32:23.636Z"
  },
  "test.beforeAll": {
   "hard": {

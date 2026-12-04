@@ -1,6 +1,6 @@
 "use client";
 import { useState, type FormEvent, type RefObject } from "react";
-import { Accessibility, BookOpen, Bug, CheckCircle2, Copy, Ellipsis, Lightbulb, MessageSquarePlus, Search, Send, type LucideIcon } from "lucide-react";
+import { Accessibility, BookOpen, Bug, Check, CheckCircle2, Copy, Ellipsis, Lightbulb, MessageSquarePlus, Search, Send, type LucideIcon } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "./ui/dialog";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
@@ -51,7 +51,7 @@ export default function SuggestionBoxPanel({ open, onOpenChange, returnFocus }: 
         <button type="button" aria-pressed={mode === "track"} onClick={() => switchTo("track")}><Search size={14} aria-hidden="true" />Track a suggestion</button>
       </div>
       {error && <p role="alert" className={styles.error}>{error}</p>}
-      {mode === "write" && (receipt ? <div className={styles.receipt}><CheckCircle2 className={styles.receiptIcon} size={28} aria-hidden="true" /><h3>Your suggestion is in the inbox.</h3><p>Save this private tracking code. Use “Track a suggestion” to see progress and replies. Anyone with this code can read your suggestion.</p><Input aria-label="Private tracking code" readOnly value={receipt} onFocus={e => e.currentTarget.select()} /><div className={styles.actions}><Button variant="outline" onClick={async () => { try { await navigator.clipboard.writeText(receipt); setCopied(true); } catch { setError("Select and copy the tracking code manually."); } }}><Copy size={14} />{copied ? "Copied" : "Copy code"}</Button><Button onClick={() => switchTo("track")}>Check progress</Button><Button variant="ghost" onClick={() => { setReceipt(""); setCopied(false); }}>Another suggestion</Button></div></div> :
+      {mode === "write" && (receipt ? <div className={styles.receipt}><CheckCircle2 className={styles.receiptIcon} size={28} aria-hidden="true" /><h3>Your suggestion is in the inbox.</h3><p>Save this private tracking code. Use “Track a suggestion” to see progress and replies. Anyone with this code can read your suggestion.</p><Input aria-label="Private tracking code" readOnly value={receipt} onFocus={e => e.currentTarget.select()} /><div className={styles.actions}><Button variant="outline" onClick={async () => { try { await navigator.clipboard.writeText(receipt); setCopied(true); } catch { setError("Select and copy the tracking code manually."); } }} aria-label={copied ? "Tracking code copied" : "Copy tracking code"} title="Copy tracking code">{copied ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}</Button><Button onClick={() => switchTo("track")}>Check progress</Button><Button variant="ghost" onClick={() => { setReceipt(""); setCopied(false); }}>Another suggestion</Button></div></div> :
         <form onSubmit={submit} className={styles.form}>
           <div className={styles.twoColumns}><label>Your name<Input name="name" autoComplete="name" required maxLength={80} /></label><label>Email (optional)<Input name="email" type="email" autoComplete="email" maxLength={254} /></label></div>
           <fieldset className={styles.categories}><legend>Category</legend><div>

@@ -35,9 +35,8 @@ export function TerminalBlock({ lines, title = "Terminal" }: { lines: string[]; 
       <span className={styles.lights} aria-hidden="true"><i /><i /><i /></span>
       <span className={styles.title}>{title}</span>
       <button type="button" className={styles.copyAll} onClick={() => void copy(commands.join("\n"), "all")}
-        aria-label={commands.length > 1 ? "Copy all commands" : "Copy command"}>
+        aria-label={commands.length > 1 ? "Copy all commands" : "Copy command"} title={commands.length > 1 ? "Copy all commands" : "Copy command"}>
         {copied === "all" ? <Check size={13} aria-hidden="true" /> : <Copy size={13} aria-hidden="true" />}
-        <span>{copied === "all" ? "Copied" : "Copy"}</span>
       </button>
     </figcaption>
     <div className={styles.screen}>

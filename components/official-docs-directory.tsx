@@ -5,6 +5,7 @@ import learningCard from "./learning-card.module.css";
 import { useId, useState } from "react";
 import { DOCS_DIRECTORIES } from "@/lib/official-docs-directories";
 import styles from "./official-docs-directory.module.css";
+import { SmartSearch } from "./smart-search";
 
 const PAGE_SIZE = 9;
 
@@ -22,7 +23,7 @@ export function OfficialDocsDirectory({ docId }: { docId: string }) {
   return <section className={styles.directory} aria-labelledby={`${id}-title`}>
     <header><h3 id={`${id}-title`}>{directory.title}</h3><p>{directory.note}</p></header>
     <div className={styles.filters}>
-      <label htmlFor={`${id}-search`}>Search references<input id={`${id}-search`} type="search" value={query} placeholder="Search a name or concept" onChange={e => { setQuery(e.target.value); setPage(0); }} /></label>
+      <label htmlFor={`${id}-search`}>Search references<SmartSearch id={`${id}-search`} value={query} placeholder="Search a name or concept" onChange={e => { setQuery(e.target.value); setPage(0); }} /></label>
       <label htmlFor={`${id}-category`}>Category<select id={`${id}-category`} value={category} onChange={e => { setCategory(e.target.value); setPage(0); }}><option>All</option>{categories.map(name => <option key={name}>{name}</option>)}</select></label>
     </div>
     {docId === "aws" && <p className={styles.orderNote}>Popular services first <span>· Curated learning order, not measured usage. Service guides precede detailed API references.</span></p>}

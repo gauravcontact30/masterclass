@@ -1,4 +1,5 @@
 import type { ApiDetail } from "./api-docs-details";
+import REFERENCE_ROWS from "./api-docs-agentic-reference.json";
 
 /**
  * Extra reference for the "Agentic AI frameworks" category: Deep Agents,
@@ -2694,6 +2695,23 @@ export const LANGSERVE_PACKAGE = {
 };
 
 export const AGENTIC_DETAILS = DETAILS;
+
+/*
+ * Every other public API of LangChain, LangGraph, LangSmith and Langflow, listed from the official references by
+ * scripts/import-agentic-reference.mjs (user request 2026-12-04: "almost all API details of each and every module").
+ * They join the catalog after the authored rows, under the heading the script chose for their module; their pages come
+ * from verified official cards (npm run official:api), not from this file.
+ */
+type ReferenceRow = { name: string; kind: string; status: string; section: string };
+export const AGENTIC_REFERENCE: Partial<Record<string, ReferenceRow[]>> = REFERENCE_ROWS;
+// The authored `Client.*` rows sit with the rest of the Client's methods.
+for (const name of ["Client.create_examples", "Client.list_runs", "Client.read_run", "Client.evaluate"]) if (!SECTION_OF.has(`langsmith:${name}`)) SECTION_OF.set(`langsmith:${name}`, "Client methods");
+for (const [pkg, rows] of Object.entries(AGENTIC_REFERENCE) as [Pkg, ReferenceRow[]][]) {
+  for (const row of rows) {
+    if (!SECTION_OF.has(`${pkg}:${row.name}`)) SECTION_OF.set(`${pkg}:${row.name}`, row.section);
+    if (!SECTION_ORDER[pkg].includes(row.section)) SECTION_ORDER[pkg] = [...SECTION_ORDER[pkg], row.section];
+  }
+}
 
 /** Langflow's original entries are grouped by kind; new ones are placed explicitly. */
 const LANGFLOW_KIND_SECTIONS: Record<string, string> = { M: "Concepts", Co: "Components", CLI: "Command line", SVC: "REST API", C: "Python & TypeScript API", F: "Python & TypeScript API", K: "Settings & headers" };

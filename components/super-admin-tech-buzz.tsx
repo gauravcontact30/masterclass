@@ -26,6 +26,7 @@ import {
 import { Pager, paged } from "./pager";
 import type { TechBuzzArticle } from "@/lib/tech-buzz-data";
 import styles from "./super-admin-tech-buzz.module.css";
+import { SmartSearch } from "./smart-search";
 
 const CATEGORY_PRESETS = [
   "System Architecture",
@@ -1008,7 +1009,7 @@ export function SuperAdminTechBuzz({ onChanged }: SuperAdminTechBuzzProps) {
         <div className={styles.tableTools} role="search" aria-label="Filter published blogs">
           <label className={styles.tableSearch}>
             <Search size={14} aria-hidden="true" />
-            <input type="search" value={tableQuery} placeholder="Search title, slug, technology or author" aria-label="Search published blogs"
+            <SmartSearch clearable={false} value={tableQuery} placeholder="Search title, slug, technology or author" aria-label="Search published blogs"
               onChange={event => { setTableQuery(event.target.value); setTablePage(0); }} />
             {tableQuery && <button type="button" aria-label="Clear search" onClick={() => { setTableQuery(""); setTablePage(0); }}><X size={13} aria-hidden="true" /></button>}
           </label>

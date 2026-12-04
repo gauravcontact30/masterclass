@@ -32,7 +32,7 @@ test("keyboard file navigation, editing and restoring the original project", () 
 test("clipboard failure is visible and does not claim success", async () => {
   Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: jest.fn().mockRejectedValue(new Error("denied")) } });
   render(<TechProjectEditor project={TECH_PROJECTS.node} />);
-  fireEvent.click(screen.getByRole("button", { name: "Copy" }));
+  fireEvent.click(screen.getByRole("button", { name: "Copy code" }));
   expect(await screen.findByText(/Copy unavailable/)).toBeInTheDocument();
 });
 test("lesson search finds a technology and provides a clear empty state", () => {

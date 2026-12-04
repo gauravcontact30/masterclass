@@ -1,6 +1,6 @@
 "use client";
-import { useDeferredValue, useState, type CSSProperties } from "react";
-import { ChevronLeft, ChevronRight, CirclePlay, Gift, LayoutGrid, Layers, ListVideo, Search, X } from "lucide-react";
+import { useDeferredValue, useId, useRef, useState, type CSSProperties } from "react";
+import { BookOpen, ChevronLeft, ChevronRight, CirclePlay, CornerDownLeft, FilterX, Gift, LayoutGrid, Layers, ListVideo, PlayCircle, Search, X } from "lucide-react";
 import { pageWindow } from "./streams-explorer";
 import { McbCover } from "./streams-cover";
 import { GROUP_ICON, TECH_ICON } from "./streams-icons";
@@ -18,6 +18,25 @@ const matches = (tech: StreamTech, query: string) => {
   return terms.every(t => text.includes(t));
 };
 
+type Suggestion = { id: string; kind: "course" | "chapter" | "lesson"; label: string; hint: string; tech: StreamTech };
+const SUGGEST_ICON = { course: ListVideo, chapter: BookOpen, lesson: PlayCircle } as const;
+/**
+ * Up to seven suggestions for what is typed (user request 2026-12-04: every landing search with auto-suggestions):
+ * matching courses first, then chapters, then lessons, each opening its course.
+ */
+function suggestionsFor(techs: StreamTech[], query: string, tr: (en: string, hi: string) => string): Suggestion[] {
+  const terms = query.trim().toLowerCase().split(/\s+/).filter(Boolean); if (!terms.length) return [];
+  const hit = (text: string) => terms.every(t => text.toLowerCase().includes(t));
+  const courses: Suggestion[] = [], chapters: Suggestion[] = [], lessons: Suggestion[] = [];
+  for (const tech of techs) {
+    const p = playlist(tech);
+    if (hit(`${p.info.name} ${p.info.playlist}`)) courses.push({ id: `c-${tech}`, kind: "course", label: p.info.playlist, hint: tr(`Course · ${p.steps.length} steps`, `कोर्स · ${p.steps.length} चरण`), tech });
+    for (const c of p.chapters) if (hit(c.title)) chapters.push({ id: `h-${tech}-${c.id}`, kind: "chapter", label: c.title, hint: tr(`Chapter in ${p.info.playlist}`, `${p.info.playlist} का अध्याय`), tech });
+    for (const s of p.steps) if (hit(s.title)) lessons.push({ id: `l-${s.id}`, kind: "lesson", label: s.title, hint: tr(`Lesson in ${p.info.playlist}`, `${p.info.playlist} का पाठ`), tech });
+  }
+  return [...courses.slice(0, 4), ...chapters.slice(0, 2), ...lessons].slice(0, 7);
+}
+
 export function StreamsShelf({ techs, groups, group, onGroup, onOpen, tr, done, pageSize = 8 }: {
   techs: StreamTech[]; groups: StreamGroup[]; group: StreamGroup | "all"; onGroup: (group: StreamGroup | "all") => void; onOpen: (tech: StreamTech) => void;
   tr: (en: string, hi: string) => string; done: Record<string, true>; pageSize?: number;
@@ -28,15 +47,40 @@ export function StreamsShelf({ techs, groups, group, onGroup, onOpen, tr, done, 
   const pages = Math.max(1, Math.ceil(shown.length / pageSize)); const safePage = Math.min(page, pages - 1);
   const slice = shown.slice(safePage * pageSize, (safePage + 1) * pageSize);
   const pick = (next: StreamGroup | "all") => { onGroup(next); setPage(0); };
+  const listId = useId(); const input = useRef<HTMLInputElement>(null);
+  const [open, setOpen] = useState(false); const [active, setActive] = useState(-1);
+  const suggestions = suggestionsFor(inGroup, deferred, tr);
+  const showList = open && query.trim().length > 0 && suggestions.length > 0;
+  const choose = (s: Suggestion) => { setOpen(false); setActive(-1); onOpen(s.tech); };
+  const clearAll = () => { setQuery(""); pick("all"); };
 
   return <div className={styles.shelf}>
     <div className={styles.head}>
       <p className={styles.title}><b>{tr("Course library", "कोर्स लाइब्रेरी")}</b><span>{tr(`${techs.length} complete courses. The first step of each is free.`, `${techs.length} पूरे कोर्स। हर कोर्स का पहला चरण मुफ़्त।`)}</span></p>
-      <label className={styles.search}>
+      <div className={styles.tools}>
+      <div className={styles.search} onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOpen(false); }}>
         <Search size={16} aria-hidden="true" />
-        <input type="search" value={query} onChange={e => { setQuery(e.target.value); setPage(0); }} placeholder={tr("Find a course… e.g. “UPSC”, “Physics”, “React”", "कोर्स खोजें… जैसे “UPSC”, “Physics”")} aria-label={tr("Find a course", "कोर्स खोजें")} />
-        {query && <button type="button" onClick={() => setQuery("")} aria-label={tr("Clear", "साफ़ करें")}><X size={14} aria-hidden="true" /></button>}
-      </label>
+        <input ref={input} type="search" role="combobox" aria-expanded={showList} aria-controls={listId} aria-autocomplete="list" aria-activedescendant={showList && active >= 0 ? `${listId}-${active}` : undefined}
+          value={query} onChange={e => { setQuery(e.target.value); setPage(0); setOpen(true); setActive(-1); }} onFocus={() => setOpen(true)}
+          onKeyDown={e => {
+            if (e.key === "ArrowDown" && suggestions.length) { e.preventDefault(); setOpen(true); setActive(a => (a + 1) % suggestions.length); }
+            else if (e.key === "ArrowUp" && suggestions.length) { e.preventDefault(); setActive(a => (a <= 0 ? suggestions.length : a) - 1); }
+            else if (e.key === "Enter" && showList && active >= 0) { e.preventDefault(); choose(suggestions[active]); }
+            else if (e.key === "Escape") { if (showList) setOpen(false); else setQuery(""); }
+          }}
+          placeholder={tr("Find a course… e.g. “UPSC”, “Physics”, “React”", "कोर्स खोजें… जैसे “UPSC”, “Physics”")} aria-label={tr("Find a course", "कोर्स खोजें")} />
+        {query && <button type="button" onClick={() => { setQuery(""); input.current?.focus(); }} aria-label={tr("Clear search", "खोज साफ़ करें")} title={tr("Clear search", "खोज साफ़ करें")}><X size={14} aria-hidden="true" /></button>}
+        {showList && <ul id={listId} role="listbox" className={styles.suggest} aria-label={tr("Suggestions", "सुझाव")}>
+          {suggestions.map((s, i) => { const Icon = SUGGEST_ICON[s.kind];
+            return <li key={s.id} id={`${listId}-${i}`} role="option" aria-selected={i === active} data-kind={s.kind} onMouseDown={e => e.preventDefault()} onClick={() => choose(s)} onMouseEnter={() => setActive(i)}>
+              <span className={styles.suggestIcon}><Icon size={14} aria-hidden="true" /></span>
+              <span className={styles.suggestText}><b>{s.label}</b><small>{s.hint}</small></span>
+              <CornerDownLeft size={13} aria-hidden="true" className={styles.suggestEnter} />
+            </li>; })}
+        </ul>}
+      </div>
+      {(query || group !== "all") && <button type="button" className={styles.clearAll} onClick={clearAll} aria-label={tr("Clear all filters", "सभी फ़िल्टर हटाएँ")} title={tr("Clear all filters", "सभी फ़िल्टर हटाएँ")}><FilterX size={17} aria-hidden="true" /></button>}
+      </div>
     </div>
     {groups.length > 1 && <div className={styles.chips} role="group" aria-label={tr("Categories", "श्रेणियाँ")}>
       {(["all", ...groups] as const).map(g => { const Icon = g === "all" ? LayoutGrid : GROUP_ICON[g]; const info = STREAM_GROUPS.find(x => x.id === g);

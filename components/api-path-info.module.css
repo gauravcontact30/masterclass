@@ -1,0 +1,19 @@
+/* The info icon and its hover card (api-path-info.tsx). The icon takes the accordion tint (--mod-*) where it sits in one. */
+.trigger { display: inline-grid; flex: none; place-items: center; width: 22px; height: 22px; padding: 0; border: 1px solid color-mix(in srgb, var(--info-ink, var(--mod-ink, #4f46e5)) 22%, transparent); border-radius: 999px;
+  background: linear-gradient(145deg, #fff, color-mix(in srgb, var(--info-chip, var(--mod-chip, #e0e7ff)) 85%, #fff)); color: var(--info-ink, var(--mod-ink, #4f46e5)); cursor: help;
+  box-shadow: 0 1px 2px rgba(20, 20, 19, .06); transition: transform .15s ease, background .15s ease, color .15s ease, box-shadow .15s ease; }
+.trigger:hover, .trigger[data-open] { background: var(--info-ink, var(--mod-ink, #4f46e5)); color: #fff; transform: scale(1.08); box-shadow: 0 0 0 3px color-mix(in srgb, var(--info-ink, var(--mod-ink, #4f46e5)) 18%, transparent); }
+.trigger:focus-visible { outline: 2px solid var(--info-ink, var(--mod-ink, #4f46e5)); outline-offset: 2px; }
+
+.card { position: fixed; z-index: 1000; width: min(340px, calc(100vw - 16px)); padding: 11px 13px 12px; border: 1px solid var(--info-edge, var(--mod-edge, #d9dcef)); border-top: 3px solid var(--info-ink, var(--mod-ink, #4f46e5)); border-radius: 12px;
+  background: linear-gradient(180deg, var(--info-wash, var(--mod-wash, #f5f6ff)), #fff 46px); box-shadow: 0 14px 34px -12px rgba(30, 27, 75, .35), 0 2px 6px rgba(20, 20, 19, .08); color: #1f2433;
+  transform: translateY(-100%); pointer-events: none; animation: rise .14s ease-out; backdrop-filter: blur(6px); }
+.card[data-below] { transform: none; }
+.title { margin: 0 0 7px; padding-bottom: 7px; border-bottom: 1px solid var(--info-edge, var(--mod-edge, #eceef6)); font-size: 12.5px; font-weight: 750; letter-spacing: .01em; color: var(--info-ink, var(--mod-ink, #312e81)); overflow-wrap: anywhere; }
+.card dl { display: grid; gap: 6px; margin: 0; }
+.card dl > div { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 8px; align-items: baseline; }
+.card dt { font-size: 10.5px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: #6b7187; }
+.card dd { margin: 0; font-size: 12.5px; line-height: 1.4; overflow-wrap: anywhere; }
+.card code { padding: 1px 5px; border-radius: 5px; background: var(--info-chip, var(--mod-chip, #f1f2fb)); font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace); font-size: 12px; color: var(--info-ink, var(--mod-ink, #3730a3)); }
+@keyframes rise { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .trigger, .card { transition: none; animation: none; } }

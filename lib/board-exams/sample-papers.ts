@@ -42,7 +42,9 @@ export type Paper = { id: string; kind: PaperKind; title: string; year?: number;
   /** What each section letter holds, e.g. { A: "Objective · 1 mark each" }. */
   sectionNames?: Record<string, string>;
   /** A line about this paper shown above it (year papers: how they relate to that year). */
-  note?: string };
+  note?: string;
+  /** The exam a year paper belongs to when it is not the set's own, e.g. "Super TET" among the TET papers. */
+  series?: string };
 export type PaperSet = { sample: Paper[]; mock: Paper[]; years: Paper[]; asked: PaperQuestion[]; unique: number };
 
 export const SAMPLE_COUNT = 6;

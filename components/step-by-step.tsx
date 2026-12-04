@@ -30,6 +30,7 @@ import { stripCitationsDeep } from "@/lib/strip-citations";
 import styles from "./step-by-step.module.css";
 import { LearningPicture } from "./learning-picture";
 import { learningImageUrl } from "@/lib/learning-image";
+import { SmartSearch } from "./smart-search";
 
 export const CARDS_PER_PAGE = 2;
 /** Technology pills per page of the strip, as on the Search page's "Explore topics". */
@@ -148,8 +149,8 @@ function Commands({ commands, stepIndex }: { commands: StepCommand[]; stepIndex:
       return <li key={key} className={styles.command}>
         <div className={styles.commandRow}>
           <code><span className={styles.prompt} aria-hidden="true">$</span>{item.command}</code>
-          <Button type="button" variant="outline" size="xs" onClick={() => void copy(key, item.command)} aria-label={`Copy command ${item.command}`}>
-            {copied === key ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />}{copied === key ? "Copied" : "Copy"}
+          <Button type="button" variant="outline" size="xs" onClick={() => void copy(key, item.command)} aria-label={`Copy command ${item.command}`} title="Copy command">
+            {copied === key ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />}
           </Button>
         </div>
         <p className={styles.commandNote}><InlineText text={item.description} /></p>
@@ -743,7 +744,7 @@ export function StepByStep({ initialQuestion = "", technologies = [] }: { initia
       <div className={styles.toolbar}>
         <InputGroup className={styles.cardSearch}>
           <InputGroupAddon><Search aria-hidden="true" /></InputGroupAddon>
-          <InputGroupInput value={filters.text} onChange={event => setFilter("text", event.target.value)} placeholder="Search cards" aria-label="Search cards" />
+          <SmartSearch type="text" as={InputGroupInput} clearable={false} value={filters.text} onChange={event => setFilter("text", event.target.value)} placeholder="Search cards" aria-label="Search cards" />
           {filters.text && <InputGroupAddon align="inline-end"><InputGroupButton size="icon-xs" aria-label="Clear card search" onClick={() => setFilter("text", "")}><X aria-hidden="true" /></InputGroupButton></InputGroupAddon>}
         </InputGroup>
         <NativeSelect className={styles.select} aria-label="Filter by level" value={filters.level} onChange={event => setFilter("level", event.target.value)}>

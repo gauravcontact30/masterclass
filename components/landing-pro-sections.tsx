@@ -4,7 +4,7 @@ import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type K
 import Image from "@/components/responsive-image";
 import Link from "@/components/site-link";
 import { ArrowRight, ArrowUpRight, Braces, Check, ChevronLeft, ChevronRight, Code2, Copy, FileCode2, Layers, Lightbulb, Lock, Pause, Play, Puzzle, Search, ShieldCheck, Sparkles, Star, Tags, Terminal, TriangleAlert, Waypoints, X, type LucideIcon } from "lucide-react";
-import type { ApiKindCount, LandingApiGuide, LandingApiTech, LandingProPreview } from "@/lib/landing-pro-preview";
+import type { ApiKindCount, LandingApiGuide, LandingApiGuideEntry, LandingApiTech, LandingProPreview } from "@/lib/landing-pro-preview";
 import { ExpandedText } from "./expanded-text";
 import { useLanguage } from "./language-provider";
 import { useVisiblePlayback } from "./use-visible-playback";
@@ -12,13 +12,13 @@ import { PillPager } from "./pill-pager";
 import { useStudyBuddyAccess } from "@/lib/study-buddy-access";
 import { CodeFiles } from "./code-files";
 import { ApiStudio } from "./api-studio";
-import { STUDIO_API_COUNT, STUDIO_APIS } from "@/lib/api-studio";
 import { API_KIND_ICON, API_TAB_LOOK } from "./api-tab-look";
 import { LandingApiSearch } from "./landing-api-search";
 import { LandingApiHero } from "./landing-api-hero";
 import home from "./landing-home.module.css";
 import frame from "./landing-section.module.css";
 import styles from "./landing-pro-sections.module.css";
+import { SmartSearch } from "./smart-search";
 
 /** Short pill label and logo (public/images/tech) per Techy topic id. */
 const TECH_PILLS: Record<string, { label: string; icon: string }> = {
@@ -93,7 +93,7 @@ export function LandingTechy({ data }: Readonly<{ data: LandingProPreview["techy
     </header>
 
     <div className={styles.toolbar}>
-      <label className={styles.find}><Search size={16} aria-hidden="true" /><input type="search" value={query} onChange={event => filter(() => setQuery(event.target.value))} placeholder={text("Search topics, e.g. Docker or hooks", "विषय खोजें")} aria-label={text("Search Techy topics", "Techy विषय खोजें")} />{query && <button type="button" onClick={() => filter(() => setQuery(""))} aria-label={text("Clear search", "खोज साफ़ करें")}><X size={14} /></button>}</label>
+      <label className={styles.find}><Search size={16} aria-hidden="true" /><SmartSearch clearable={false} value={query} onChange={event => filter(() => setQuery(event.target.value))} placeholder={text("Search topics, e.g. Docker or hooks", "विषय खोजें")} aria-label={text("Search Techy topics", "Techy विषय खोजें")} />{query && <button type="button" onClick={() => filter(() => setQuery(""))} aria-label={text("Clear search", "खोज साफ़ करें")}><X size={14} /></button>}</label>
       <div className={styles.chips} role="group" aria-label={text("Topic category", "विषय श्रेणी")}>{categories.map(name => <button type="button" key={name} aria-pressed={category === name} onClick={() => filter(() => setCategory(name))}>{name}</button>)}</div>
     </div>
 
@@ -332,35 +332,40 @@ export function LandingApiDocs({ data, member: known }: Readonly<{ data: Landing
   // The API picked in search, spotlighted over its technology's sheet.
   const [found, setFound] = useState<{ tech: string; name: string; kind: string } | null>(null);
   const sheet = useRef<HTMLElement>(null);
-  // Technologies without a field guide arrive together, the first time a visitor opens one.
-  const [extra, setExtra] = useState<Record<string, Pick<LandingApiGuide, "tagline" | "count" | "free" | "locked" | "topics" | "kinds">> | null>(null);
+  // Every technology but this week's pick (the other field guides in full, the rest as short previews) arrives in one
+  // prerendered response: fetched as soon as a visitor reaches for the rail or the tabs, so a click rarely waits.
+  const [extra, setExtra] = useState<Record<string, LandingApiGuideEntry> | null>(null);
   const [failed, setFailed] = useState(false);
   const loading = useRef(false);
-  const featured = useMemo(() => new Set(data.guides.map(item => item.id)), [data.guides]);
+  const sent = useMemo(() => new Set(data.guides.map(item => item.id)), [data.guides]);
   // "Most popular" is the core field guides; the AWS services have a field guide too but are listed under their AWS tab.
-  const popular = useMemo(() => data.guides.filter(item => !item.id.startsWith("aws-")), [data.guides]);
+  const popular = useMemo(() => data.featured.filter(id => !id.startsWith("aws-")), [data.featured]);
   const rail = useMemo(() => category === "popular"
-    ? popular.map(item => data.technologies.find(tech => tech.id === item.id)).filter((tech): tech is LandingApiTech => Boolean(tech))
+    ? popular.map(id => data.technologies.find(tech => tech.id === id)).filter((tech): tech is LandingApiTech => Boolean(tech))
     : data.technologies.filter(tech => tech.category === category), [category, popular, data.technologies]);
   const tech = data.technologies.find(item => item.id === guideId);
-  const guide: LandingApiGuide | undefined = data.guides.find(item => item.id === guideId) ?? (tech && extra?.[tech.id] ? { id: tech.id, name: tech.name, logo: tech.logo ?? "", ...extra[tech.id] } : undefined);
-  const choose = (id: string) => {
-    setGuideId(id);
-    if (featured.has(id) || extra || loading.current) return;
+  const more = guideId ? extra?.[guideId] : undefined;
+  const guide: LandingApiGuide | undefined = data.guides.find(item => item.id === guideId) ?? (more && (tech || more.id) ? { id: guideId!, name: tech?.name ?? more.name ?? guideId!, logo: tech?.logo ?? "", ...more } : undefined);
+  const warm = () => {
+    if (extra || loading.current) return;
     loading.current = true;
     setFailed(false);
     fetch("/api/landing/api-guides").then(response => response.ok ? response.json() : Promise.reject(new Error("api guides"))).then(setExtra, () => setFailed(true)).finally(() => { loading.current = false; });
   };
+  const choose = (id: string) => {
+    setGuideId(id);
+    if (!sent.has(id)) warm();
+  };
   const chooseCategory = (id: string) => {
     setCategory(id);
-    const first = id === "popular" ? popular[0]?.id : data.technologies.find(item => item.category === id)?.id;
+    const first = id === "popular" ? popular[0] : data.technologies.find(item => item.category === id)?.id;
     if (first) choose(first);
   };
   /** Search picks: open the technology's category tab (and its page of tabs), choose it, and bring the sheet into view. */
   const openTech = (id: string) => {
     const tech = data.technologies.find(item => item.id === id);
     if (!tech) return;
-    const inPopular = category === "popular" && popular.some(item => item.id === id);
+    const inPopular = category === "popular" && popular.includes(id);
     if (!inPopular) {
       setCategory(tech.category);
       const at = tabs.findIndex(item => item.id === tech.category);
@@ -370,23 +375,18 @@ export function LandingApiDocs({ data, member: known }: Readonly<{ data: Landing
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     requestAnimationFrame(() => sheet.current?.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" }));
   };
-  const suggestions = useMemo(() => popular.slice(0, 6).flatMap(item => item.free[0] ? [{ name: item.free[0].name, tech: item.id }] : []), [popular]);
+  const suggestions = data.starters;
   const typeOf = (k: string) => data.types.find(type => type.k === k);
   const entryHref = (name: string) => `/learning/api-docs/${encodeURIComponent(guideId ?? "")}/${encodeURIComponent(name)}`;
   const count = (value: number) => value.toLocaleString("en-IN");
   const heroLogos = useMemo(() => Object.fromEntries(data.technologies.map(item => [item.id, item.logo])), [data.technologies]);
   return <section ref={section} id="api-docs" className={frame.section} data-ground="paper" aria-labelledby="landing-api-title"><div className={home.inner}>
-    <LandingApiHero showcase={data.showcase} member={member} reason={access === "subscription_required" ? "subscription_required" : "signin_required"} identifierCount={data.identifierCount} technologyCount={data.technologyCount} logoOf={heroLogos} facts={[
-      { label: "APIs catalogued", value: data.identifierCount, hint: "Each with its syntax, parameters and return type" },
-      { label: "Technologies", value: data.technologyCount, hint: `Across ${data.categories.length} categories, from frontend to AI` },
-      { label: "Deep-dive APIs", value: STUDIO_API_COUNT, hint: `In the API Studio, across ${Object.keys(STUDIO_APIS).length} technologies` },
-      { label: "API kinds", value: data.types.length, hint: "Hooks, classes, CLI commands, endpoints and more, each labelled" },
-    ]} />
+    <LandingApiHero showcase={data.showcase} member={member} reason={access === "subscription_required" ? "subscription_required" : "signin_required"} identifierCount={data.identifierCount} technologyCount={data.technologyCount} logoOf={heroLogos} />
     <div id="api-docs-search" className={styles.searchAnchor}>
     <LandingApiSearch technologies={data.technologies} categories={data.categories} types={data.types} total={data.identifierCount} suggestions={suggestions}
       onPickTech={id => { setFound(null); openTech(id); }} onPickApi={(tech, name, kind) => { setFound({ tech, name, kind }); openTech(tech); }} />
     </div>
-    <div className={styles.guideDock}>
+    <div className={styles.guideDock} onPointerEnter={warm} onFocus={warm}>
       <div id="api-docs-tabs" key={tabPage} className={styles.guideCats} role="group" aria-label="Technology categories">
         {tabs.slice(tabPage * API_TABS_PER_PAGE, (tabPage + 1) * API_TABS_PER_PAGE).map(item => {
           const look = API_TAB_LOOK[item.id];
@@ -402,7 +402,7 @@ export function LandingApiDocs({ data, member: known }: Readonly<{ data: Landing
       <PillPager className={styles.guideCatPager} page={tabPage} pages={tabPages} total={tabs.length} perPage={API_TABS_PER_PAGE} onPage={setTabPage} label="Technology categories" noun="categories" controls="api-docs-tabs" />
     </div>
     <article ref={sheet} className={styles.guide} aria-label="API Docs preview">
-      <div className={styles.guideRail} role="group" aria-label="Technologies">
+      <div className={styles.guideRail} role="group" aria-label="Technologies" onPointerEnter={warm} onFocus={warm}>
         {rail.map(item => <button type="button" key={item.id} aria-pressed={item.id === guideId} onClick={() => choose(item.id)}>
           {item.logo ? <Image src={item.logo} alt="" width={22} height={22} loading="lazy" unoptimized={item.logo.endsWith(".svg")} /> : <em aria-hidden="true">{item.icon}</em>}<span>{item.name}</span><small>{count(item.count)}</small>
         </button>)}

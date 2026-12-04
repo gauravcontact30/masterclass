@@ -25,6 +25,7 @@ function CodeBlock({ code, language, label }: { code: string; language: CodeLang
           type="button"
           className={styles.copy}
           aria-label={`Copy ${label}`}
+          title={`Copy ${label}`}
           onClick={async () => {
             try {
               await navigator.clipboard.writeText(code);
@@ -34,7 +35,6 @@ function CodeBlock({ code, language, label }: { code: string; language: CodeLang
           }}
         >
           {copied ? <Check size={13} aria-hidden="true" /> : <Copy size={13} aria-hidden="true" />}
-          {copied ? "Copied" : "Copy"}
         </button>
       </div>
       <pre tabIndex={0} aria-label={label}>

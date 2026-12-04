@@ -191,9 +191,8 @@ function CodeLabView({ code, language, title, expectedOutput, explanation, edita
                 <span>{result ? "Re-run" : "Run"}</span>
               </button>
             ))}
-          <button type="button" onClick={() => void copy()} aria-label={`Copy ${title} code`}>
+          <button type="button" onClick={() => void copy()} aria-label={`Copy ${title} code`} title="Copy code">
             {copied ? <Check size={13} /> : <Copy size={13} />}
-            <span>{copied ? "Copied" : "Copy"}</span>
           </button>
         </span>
       </div>

@@ -5,7 +5,10 @@ const origin = process.argv[2] ?? 'http://localhost:3107';
 const port = 9447;
 const delay = ms => new Promise(r => setTimeout(r, ms));
 await mkdir('artifacts', { recursive: true });
-const chrome = spawn('C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe', ['--headless=new', `--remote-debugging-port=${port}`, `--user-data-dir=${resolve('.next-perf-audit/chrome-profile')}`, '--no-first-run', '--no-default-browser-check', 'about:blank'], { windowsHide: true, stdio: 'ignore' });
+// AIPageContentAgent off: Chrome's own page-content extraction (for its AI features) forced a full style and layout
+// pass of the whole page a few seconds after load, ~1.2 s of the mobile long tasks it reported (trace, 2026-12-04).
+// It is the browser's work, not the page's, and visitors without those features never pay it.
+const chrome = spawn('C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe', ['--headless=new', `--remote-debugging-port=${port}`, `--user-data-dir=${resolve('.next-perf-audit/chrome-profile')}`, '--no-first-run', '--no-default-browser-check', '--disable-features=AIPageContentAgent,PageContentAnnotations,Glic,GlicActor,OptimizationGuideModelDownloading,OptimizationHints,AnnotatedPageContentExtraction', 'about:blank'], { windowsHide: true, stdio: 'ignore' });
 let ws;
 try {
  let targets;

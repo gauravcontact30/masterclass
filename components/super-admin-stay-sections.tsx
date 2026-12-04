@@ -9,6 +9,7 @@ import { countryName } from "./super-admin-audience";
 import { CountryFlag } from "./country-flag";
 import { PillPager } from "./pill-pager";
 import styles from "./super-admin-stay-sections.module.css";
+import { SmartSearch } from "./smart-search";
 
 /*
  * Overview → Live command centre: today's visitors by how long they stayed (user request 2026-12-03), one light-toned
@@ -75,7 +76,7 @@ function Section({ section, total }: Readonly<{ section: StaySection; total: num
     </header>
     <dl className={styles.stats}>{stats.map(([label, value, StatIcon]) => <div key={label}><dt><StatIcon size={12} aria-hidden="true" />{label}</dt><dd>{value}</dd></div>)}</dl>
     {section.rows.length ? <>
-      <label className={styles.search}><Search size={14} aria-hidden="true" /><input type="search" value={query} onChange={e => { setQuery(e.target.value); setPage(0); }} placeholder="Search visitor, page, place, device or source" aria-label={`Search ${section.label.toLowerCase()}`} /></label>
+      <label className={styles.search}><Search size={14} aria-hidden="true" /><SmartSearch value={query} onChange={e => { setQuery(e.target.value); setPage(0); }} placeholder="Search visitor, page, place, device or source" aria-label={`Search ${section.label.toLowerCase()}`} /></label>
       {rows.length ? <div className={styles.tableWrap}><table className={styles.table} id={listId}>
         <thead><tr><th scope="col">Visitor</th><th scope="col">Time on site</th><th scope="col">Visit length</th><th scope="col">Visits · pages</th><th scope="col">First came · last seen (IST)</th><th scope="col">Pages</th><th scope="col">Came from</th><th scope="col">Location</th><th scope="col">Device</th></tr></thead>
         <tbody>{rows.map(row => <tr key={row.key} data-live={row.live || undefined}>

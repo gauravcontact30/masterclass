@@ -15,7 +15,7 @@ const entryHref = (pkg: ApiPackage, name: string) => `/learning/api-docs/${encod
 const kindOf = (kind: string) => API_TYPES.find(type => type.k === kind);
 
 /** A technology's page: the idea, the mental model, the five APIs to learn first, then the rest of its APIs. Technologies with no field guide yet start from the catalogue's description. */
-export function ApiTechGuide({ pkg, guide, free, rows, member }: Readonly<{ pkg: ApiPackage; guide?: FieldGuide; free: ApiPreview[]; rows: ApiMapRow[]; member: boolean }>) {
+export function ApiTechGuide({ pkg, guide, free, rows, member, modules, headingPaths, lang, category }: Readonly<{ pkg: ApiPackage; guide?: FieldGuide; free: ApiPreview[]; rows: ApiMapRow[]; member: boolean; modules?: string[]; headingPaths?: Record<string, string>; lang?: string; category?: string }>) {
   const about = pkg.description.charAt(0).toUpperCase() + pkg.description.slice(1);
   return <div className={styles.page}>
     <DashboardPageHeader eyebrow={guide ? "API Docs / Field guide" : "API Docs / Technology"} title={pkg.name} description={guide?.tagline ?? about}
@@ -58,7 +58,7 @@ export function ApiTechGuide({ pkg, guide, free, rows, member }: Readonly<{ pkg:
 
     <section className={styles.block} aria-labelledby="guide-map">
       <h2 id="guide-map">{member ? <>All {pkg.name} APIs</> : <><Lock size={18} aria-hidden="true" />{rows.length} more {pkg.name} APIs for subscribers</>}</h2>
-      <ApiGuideMap packageId={pkg.id} rows={rows} member={member} />
+      <ApiGuideMap packageId={pkg.id} name={pkg.name} rows={rows} member={member} modules={modules} headingPaths={headingPaths} lang={lang} category={category} />
     </section>
 
     <p className={styles.source}>{guide ? `${guide.source}. Checked ${readableDate(CHECKED_AT)}.` : "Written from the official documentation."} Behaviour can change between versions, so confirm against the version you have installed.</p>

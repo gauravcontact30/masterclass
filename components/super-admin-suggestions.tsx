@@ -12,6 +12,7 @@ import { Button } from "./ui/button";
 import { Pager } from "./super-admin-table";
 import modal from "./suggestion-box.module.css";
 import styles from "./super-admin-suggestions.module.css";
+import { SmartSearch } from "./smart-search";
 
 type InboxData = { suggestions: Suggestion[]; total: number; counts: Record<string, number>; awaitingReply?: number; urgent?: number; legacy?: boolean };
 type Filters = { search: string; scope: string; status: string; category: string; priority: string; replied: string; from: string; to: string; sort: string };
@@ -144,7 +145,7 @@ export function SuperAdminSuggestions() {
     <div className={styles.searchRow}>
       <div className={styles.search}>
         <Search size={17} aria-hidden="true" className={styles.searchIcon} />
-        <input type="search" aria-label="Search suggestions" placeholder={filters.scope === "all" ? "Search title, message, contributor, email, ID or reply…" : `Search ${SCOPE_LABELS[filters.scope as keyof typeof SCOPE_LABELS].toLowerCase()}…`} maxLength={200} value={filters.search} onChange={e => updateFilter("search", e.target.value)} onKeyDown={e => { if (e.key === "Escape" && filters.search) { e.preventDefault(); updateFilter("search", ""); } }} />
+        <SmartSearch clearable={false} aria-label="Search suggestions" placeholder={filters.scope === "all" ? "Search title, message, contributor, email, ID or reply…" : `Search ${SCOPE_LABELS[filters.scope as keyof typeof SCOPE_LABELS].toLowerCase()}…`} maxLength={200} value={filters.search} onChange={e => updateFilter("search", e.target.value)} onKeyDown={e => { if (e.key === "Escape" && filters.search) { e.preventDefault(); updateFilter("search", ""); } }} />
         {filters.search && <button type="button" className={styles.clear} aria-label="Clear suggestion search" onClick={() => updateFilter("search", "")}><X size={15} /></button>}
         <label className={styles.scope}><span>Search in</span><select aria-label="Search in" value={filters.scope} disabled={legacy} onChange={e => updateFilter("scope", e.target.value)}>{SUGGESTION_SCOPES.map(scope => <option key={scope} value={scope}>{SCOPE_LABELS[scope]}</option>)}</select></label>
       </div>

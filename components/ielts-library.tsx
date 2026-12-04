@@ -5,6 +5,7 @@ import { useLanguage } from "./language-provider";
 import { chartAlt, chartImage, chartKind, TASK1_CHARTS } from "@/lib/ielts/charts";
 import { ACADEMIC_WORDS, COLLOCATIONS, CUE_CARDS, GT_LETTERS, IDIOMS, PHRASAL_VERBS, SPELLING, SYNONYMS, TASK2_ESSAYS, TREND_LANGUAGE, type Entry } from "@/lib/ielts/library";
 import styles from "./ielts-library.module.css";
+import { SmartSearch } from "./smart-search";
 
 /*
  * IELTS Achievers · IELTS Dashboard · Learning Library (2026-11-26): word lists (academic words, idioms, phrasal
@@ -88,7 +89,7 @@ function WordList({ id, entries, tr }: { id: Shelf; entries: Entry[]; tr: Tr }) 
   return <>
     <div className={styles.tools}>
       <label className={styles.search}><Search size={15} aria-hidden="true" /><span className={styles.sr}>{tr("Search this list", "इस सूची में खोजें")}</span>
-        <input type="search" value={query} onChange={e => { setQuery(e.target.value); setLimit(PAGE); }} placeholder={tr("Search words, meanings or examples…", "शब्द, अर्थ या उदाहरण खोजें…")} /></label>
+        <SmartSearch value={query} onChange={e => { setQuery(e.target.value); setLimit(PAGE); }} placeholder={tr("Search words, meanings or examples…", "शब्द, अर्थ या उदाहरण खोजें…")} /></label>
       <button type="button" aria-pressed={cards} onClick={() => { setCards(c => !c); setFlipped({}); }}>{cards ? <Eye size={14} aria-hidden="true" /> : <EyeOff size={14} aria-hidden="true" />}{tr("Flashcards", "फ़्लैशकार्ड")}</button>
       <button type="button" onClick={shuffleCards}><Shuffle size={14} aria-hidden="true" />{tr("Shuffle", "मिलाएँ")}</button>
       <button type="button" aria-pressed={hideLearnt} onClick={() => setHideLearnt(h => !h)}><CheckCircle2 size={14} aria-hidden="true" />{tr("Hide learnt", "सीखे हुए छिपाएँ")}</button>

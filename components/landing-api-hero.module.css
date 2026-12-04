@@ -1,13 +1,12 @@
 /* The landing API Docs header (landing-api-hero.tsx): the promise and page anatomy on the left, a specimen API page
-   on the right, and the numbers as a band underneath. Warm paper palette from landing-home.module.css; the specimen's
+   on the right. Warm paper palette from landing-home.module.css; the specimen's
    editor uses the API Studio's light Xcode colours, so it matches the page it previews. */
 .hero {
-  display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); grid-template-areas: "copy stage" "facts facts";
+  display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); grid-template-areas: "copy stage";
   gap: clamp(28px, 4vw, 44px) clamp(28px, 5vw, 64px); align-items: center; margin-bottom: clamp(32px, 4vw, 48px);
 }
 .copy { grid-area: copy; display: grid; gap: 18px; justify-items: start; }
 .stage { grid-area: stage; position: relative; display: grid; gap: 14px; min-width: 0; }
-.facts { grid-area: facts; }
 
 .kicker { display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px; border: 1px solid var(--nb-cream-edge); border-radius: 999px; background: var(--nb-sheet); font-size: 12px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--nb-ink); }
 .kicker > span { margin-left: 4px; padding-left: 10px; border-left: 1px solid var(--nb-cream-edge); letter-spacing: .04em; text-transform: none; color: var(--nb-text); font-variant-numeric: tabular-nums; }
@@ -206,17 +205,8 @@
 .levels button[data-locked] svg { color: #b0892a; }
 .levels button[data-locked][aria-pressed="true"] { color: var(--ink); }
 
-/* The numbers: one card each, with what the number means. */
-.facts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
-.facts > div { display: grid; gap: 4px; align-content: start; padding: 18px 20px; border: 1px solid var(--nb-rule); border-radius: 16px; background: var(--nb-sheet); }
-.facts dd { order: -1; font-size: clamp(26px, 2.6vw, 32px); font-weight: 650; line-height: 1; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; color: var(--nb-graphite); }
-.facts > div:first-child dd { color: var(--nb-ink); }
-.facts dt { font-size: 14px; font-weight: 600; color: var(--nb-graphite); }
-.facts p { font-size: 13px; line-height: 1.45; color: var(--nb-muted); }
-
 @media (max-width: 960px) {
-  .hero { grid-template-columns: minmax(0, 1fr); grid-template-areas: "copy" "stage" "facts"; }
-  .facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .hero { grid-template-columns: minmax(0, 1fr); grid-template-areas: "copy" "stage"; }
 }
 @media (max-width: 520px) {
   .specimenHead, .verified { padding: 0 14px; }
@@ -225,7 +215,6 @@
   .code, .lockedCode { height: 260px; }
   .counter, .deck { display: none; }
   .steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .facts > div { padding: 14px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .slide, .slide::after, .line, .apiLogo, .counter b, .caret, .lockCard { animation: none; }

@@ -17,6 +17,7 @@ import { Tabs, TabsList, TabsTab, TabsPanel } from "@/components/ui/tabs";
 import { SearchSectionIcon } from "./search-section-icon";
 import dynamic from "next/dynamic";
 import { DeferredHandbook } from "./deferred-handbook";
+import { SmartSearch } from "./smart-search";
 const CodeLab = dynamic(() => import("./code-lab").then(module => module.CodeLab), { loading: () => <LearningLoader size="inline" label="Loading the code editor…" /> });
 import { CodeFiles } from "./code-files";
 import { inferLanguage } from "@/lib/code-run";
@@ -442,7 +443,7 @@ export function AnswerSearch({ initialQuestion = "", heading = "Search", intro =
       <form className={styles.searchRow} onSubmit={event => { event.preventDefault(); void ask(question); }} role="search">
         <div className={styles.field}>
           <Search size={18} aria-hidden="true" />
-          <Input type="search" aria-label="Ask a question" placeholder="How do I upgrade React without breaking my app?" value={question} onChange={event => setQuestion(event.target.value)} />
+          <SmartSearch as={Input} clearable={false} aria-label="Ask a question" placeholder="How do I upgrade React without breaking my app?" value={question} onChange={event => setQuestion(event.target.value)} />
           {question && <button type="button" className={styles.clear} aria-label="Clear question" onClick={() => setQuestion("")}><X size={15} /></button>}
           {aiMode && <AiProviderSwitch providers={providers} provider={provider} onChoose={choose} label="Answer with" />}
         </div>

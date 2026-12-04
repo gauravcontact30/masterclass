@@ -10,6 +10,7 @@ import { useState } from "react";
 import dynamic from "next/dynamic";
 import { TECHY_PUZZLES } from "@/lib/techy-additional-examples";
 import type { ServiceScope } from "@/lib/techy-services";
+import { SmartSearch } from "./smart-search";
 const TechyServices = dynamic(() => import("./techy-services").then(module => module.TechyServices), { loading: () => <LearningLoader size="inline" label="Loading the service atlas…" /> });
 import { ArrowLeft, ArrowRight, Check, Code2, Copy, FileCode2, Folder, Layers, RotateCcw, Search } from "lucide-react";
 import { TECHY_TOPICS, TECHY_VOCABULARY, TECHY_EXAMPLES, type TechyTopic } from "@/lib/techy-content";
@@ -43,7 +44,7 @@ function CodeEditor({ example }: { example: TechyExample }) {
       <nav className={styles.files} aria-label="Codebase files"><small>EXPLORER</small>{directories.map(directory => <div key={directory}><strong><Folder size={13}/>{directory}</strong>{example.files.filter(item => (item.path.includes("/") ? item.path.slice(0, item.path.lastIndexOf("/")) : "Project root") === directory).map(item => <button key={item.path} aria-current={path === item.path ? "true" : undefined} onClick={() => select(item.path)} title={item.path}><FileCode2 size={13}/>{item.path.split("/").pop()}</button>)}</div>)}</nav>
       <div className={styles.codeArea}>
         <div className={styles.fileTabs} aria-label="Open files">{example.files.filter(item => isCodeExampleTab(item.path)).map(item => <button key={item.path} aria-pressed={path === item.path} onClick={() => select(item.path)} title={item.path}><FileCode2 size={13}/>{item.path.split("/").pop()}</button>)}</div>
-        <div className={styles.codeMeta}><span>{file.path}</span><button onClick={() => void copy()} aria-label="Copy current file">{copyStatus === "Copied" ? <Check size={14}/> : <Copy size={14}/>} {copyStatus === "Copied" ? "Copied" : "Copy"}</button></div>
+        <div className={styles.codeMeta}><span>{file.path}</span><button onClick={() => void copy()} aria-label="Copy current file" title="Copy current file">{copyStatus === "Copied" ? <Check size={14} aria-hidden="true"/> : <Copy size={14} aria-hidden="true"/>}</button></div>
         <pre className={styles.code} aria-label={`Source code for ${file.path}`} tabIndex={0}><code>{highlightLines(file.code, file.language).map((line, index) => <span className={styles.codeLine} key={index}><span className={styles.lineNumber} aria-hidden="true">{index + 1}</span><span>{line.map((token, part) => <span key={part} className={token.tone ? styles[token.tone] : undefined}>{token.text}</span>) || " "}{"\n"}<CodeLineComment note={notes[index]} /></span></span>)}</code></pre>
       </div>
     </div>
@@ -100,7 +101,7 @@ export function Techy() {
   return <div className={styles.root}>
     <DashboardPageHeader eyebrow="Professional learning / Techy" title="A little sharper. Every single day." icon={<Code2/>} description="Your Techy notebook for modern engineering. Small cards, practical answers, and skills that stick."/>
     <div className={styles.stats}><span><strong>{TECHY_TOPICS.length}</strong> topic decks</span><span><strong>{TECHY_TOPICS.reduce((sum, item) => sum + item.questions.length, 0)}</strong> interview questions</span><span><strong>{TECHY_TOPICS.reduce((sum, item) => sum + item.questions.length, 0)}</strong> quiz questions</span><span><strong>20</strong> workplace words</span></div>
-    <div className={styles.topicHeading}><div><h2>Choose your focus</h2><p>A curated modern stack · foundational to advanced</p></div><Label className={styles.search}><Search size={16}/><Input type="search" aria-label="Search Techy topics" placeholder="Find a topic…" value={query} onChange={event => setQuery(event.target.value)}/></Label></div>
+    <div className={styles.topicHeading}><div><h2>Choose your focus</h2><p>A curated modern stack · foundational to advanced</p></div><Label className={styles.search}><Search size={16}/><SmartSearch as={Input} aria-label="Search Techy topics" placeholder="Find a topic…" value={query} onChange={event => setQuery(event.target.value)}/></Label></div>
     <div className={styles.topics} aria-label="Techy topics">{visible.map((item, index) => <button key={item.id} aria-pressed={topicId === item.id} className={styles.topic} onClick={() => setTopicId(item.id)}><span className={styles.topicIcon}>{item.id === "aws" ? "aws" : item.id === "agentic-ai" ? "AI" : item.id === "nextjs" ? "N" : item.id === "react" ? "⚛" : item.title.slice(0, 2)}</span><span><small>{item.category}</small><strong>{item.title}</strong><span>20 interview · 20 quiz</span></span>{topicId === item.id ? <Check size={16}/> : <span className={styles.topicIndex}>{String(index + 1).padStart(2, "0")}</span>}</button>)}</div>
     {visible.length === 0 && <div className={styles.empty} role="status">No topics match “{query}”. <button onClick={() => setQuery("")}>Clear search</button></div>}
     <Deck key={topic.id} topic={topic}/>

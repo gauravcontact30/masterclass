@@ -10,6 +10,7 @@ import { BlogCover, CoffeeArticle } from "./coffee-article";
 import { Dialog, DialogContent, DialogTitle } from "./ui/dialog";
 import { AUTOPLAY_MS, Controls, Dots } from "./landing-ai-pulse";
 import styles from "./coffee-and-code.module.css";
+import { SmartSearch } from "./smart-search";
 
 export const blogKey = (post: BlogPost) => contentKey("blog", post.slug);
 /** Articles per page: two rows of the three-column grid. */
@@ -69,7 +70,7 @@ export function CoffeeAndCode({ posts, topics }: Readonly<{ posts: BlogPost[]; t
       <label className={styles.search}>
         <Search size={16} aria-hidden="true" />
         <span className={styles.srOnly}>Search articles</span>
-        <input type="search" value={query} onChange={event => { setQuery(event.target.value); setPage(0); }} placeholder="Search articles, topics or tags" />
+        <SmartSearch value={query} onChange={event => { setQuery(event.target.value); setPage(0); }} placeholder="Search articles, topics or tags" />
       </label>
       <div className={styles.topics} role="group" aria-label="Filter by topic">
         {["All", ...topics].map(name => <button key={name} type="button" aria-pressed={topic === name} onClick={() => { setTopic(name); setPage(0); }}>{name}</button>)}

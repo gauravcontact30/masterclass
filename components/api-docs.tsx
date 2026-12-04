@@ -35,11 +35,13 @@ import {
   API_TYPES,
   filterApiPackages,
   groupByCategory,
-  javascriptGroup,
   type ApiEntry,
   type ApiPackage,
 } from "@/lib/api-docs";
-import type { AgenticIndex, ApiGuideCard, ApiPreview } from "@/lib/server/api-previews";
+import type { ApiGuideCard, ApiPreview } from "@/lib/server/api-previews";
+import { compactPath, type CompactModules } from "@/lib/api-modules";
+import { ApiModuleGroups, ApiNameInfo, byModule } from "./api-module-groups";
+import { SmartSearch, type SearchSuggestion } from "./smart-search";
 import styles from "./api-docs.module.css";
 import ref from "./api-reference.module.css";
 import guideStyles from "./api-tech-guide.module.css";
@@ -333,10 +335,16 @@ export function apiTopicHref(pathname: string, packageId: string, name: string) 
  * The mark beside a package name: its real logo, else the catalog's emoji.
  */
 const SEARCH_SCOPES = [
-  { id: "all", label: "Name or package" },
-  { id: "name", label: "Name only" },
-  { id: "exact", label: "Exact name" },
+  { id: "all", label: "Name or package", icon: Boxes },
+  { id: "name", label: "Name only", icon: FileCode2 },
+  { id: "exact", label: "Exact name", icon: Quote },
 ] as const;
+
+/** Every API name and technology, for the search box's suggestions (smart-search.tsx); built once. */
+const apiSearchSuggestions: SearchSuggestion[] = [
+  ...API_PACKAGES.map((pkg) => ({ value: pkg.name, detail: `${pkg.entries.length} APIs`, group: "Technologies" })),
+  ...API_PACKAGES.flatMap((pkg) => pkg.entries.map((entry) => ({ value: entry.name, detail: pkg.name }))),
+];
 type SearchScope = (typeof SEARCH_SCOPES)[number]["id"];
 
 const STATUS_HINTS: Record<string, string> = {
@@ -427,9 +435,10 @@ function EntryArt({ entry, packageLabel, glyph }: { entry: ApiEntry; packageLabe
   );
 }
 
-const ApiEntryRow = memo(function ApiEntryRow({ packageId, entry, pathname, summary, locked, packageLabel = "", glyph = "" }: { packageId: string; entry: ApiEntry; pathname: string; summary?: string; locked?: boolean; packageLabel?: string; glyph?: string }) {
+const ApiEntryRow = memo(function ApiEntryRow({ packageId, entry, pathname, summary, locked, packageLabel = "", glyph = "", module, pathFrom, pathFull, lang }: { packageId: string; entry: ApiEntry; pathname: string; summary?: string; locked?: boolean; packageLabel?: string; glyph?: string; module?: string; pathFrom?: string; pathFull?: string; lang?: string }) {
   const meta = (
     <span className={ref.entryMeta}>
+      <ApiNameInfo name={entry.name} kind={entry.kind} lang={lang} technology={packageLabel || undefined} module={module} path={pathFrom && pathFull ? { from: pathFrom, full: pathFull } : undefined} />
       {summary && <span className={ref.guideTag}>{locked === false ? "Free" : "Guide"}</span>}
       {locked && <Lock size={13} aria-label="Subscribers only" />}
       {entry.status !== "s" && (
@@ -505,7 +514,7 @@ function GuideShelf({ guides, pathname }: { guides: ApiGuideCard[]; pathname: st
 /** `fieldGuide`: the landing page's API Docs section (components/learning-api-field-guide.tsx), shown first on
  *  /learning/api-docs (user request 2026-12-03). It carries its own field guides and figures, so the shelf and facts
  *  below give way to it, and the full filterable index follows under its own heading. */
-export function ApiDocs({ member = true, previews = {}, summaries = {}, agentic = {}, guides = [], fieldGuide }: { member?: boolean; previews?: Record<string, ApiPreview[]>; summaries?: Record<string, string>; agentic?: AgenticIndex; guides?: ApiGuideCard[]; fieldGuide?: ReactNode }) {
+export function ApiDocs({ member = true, previews = {}, summaries = {}, modules = {}, guides = [], fieldGuide }: { member?: boolean; previews?: Record<string, ApiPreview[]>; summaries?: Record<string, string>; modules?: Record<string, CompactModules>; guides?: ApiGuideCard[]; fieldGuide?: ReactNode }) {
   const pathname = usePathname();
   const params = useSearchParams();
   const [query, setQuery] = useState("");
@@ -704,19 +713,14 @@ export function ApiDocs({ member = true, previews = {}, summaries = {}, agentic 
               </div>
               <label className={ref.search} htmlFor="api-filter-search">
                 <Search size={16} aria-hidden="true" />
-                <input
+                <SmartSearch
                   id="api-filter-search"
-                  type="search"
                   aria-label="Filter APIs"
                   placeholder="Identifier or package, e.g. StateGraph"
                   value={query}
-                  onChange={(event) => setQuery(event.target.value)}
+                  onValueChange={setQuery}
+                  suggestions={apiSearchSuggestions}
                 />
-                {query && (
-                  <button type="button" aria-label="Clear API search" onClick={() => setQuery("")} className={ref.clearSearch}>
-                    <X size={14} aria-hidden="true" />
-                  </button>
-                )}
               </label>
               <div className={ref.segmented} role="group" aria-label="Match search against">
                 {SEARCH_SCOPES.map((scope) => (
@@ -726,6 +730,7 @@ export function ApiDocs({ member = true, previews = {}, summaries = {}, agentic 
                     aria-pressed={searchScope === scope.id}
                     onClick={() => setSearchScope(scope.id)}
                   >
+                    <scope.icon size={13} aria-hidden="true" />
                     {scope.label}
                   </button>
                 ))}
@@ -949,12 +954,10 @@ export function ApiDocs({ member = true, previews = {}, summaries = {}, agentic 
                   // A non-member's list: the free entries first, then a few disabled names.
                   const memberEntries = framework || expanded.includes(pkg.id) || searching ? pkg.entries : pkg.entries.slice(0, 60);
                   const entries = member ? memberEntries : [...pkg.entries.filter((entry) => free.has(entry.name)), ...pkg.entries.filter((entry) => !free.has(entry.name)).slice(0, searching ? 40 : LOCKED_ROWS_SHOWN)];
-                  const sectionNames = member ? agentic[pkg.id]?.sections : undefined;
                   const rowProps = (entry: ApiEntry) => member
                     ? { summary: summaries[`${pkg.id}:${entry.name}`], packageLabel: pkg.name, glyph: pkg.icon }
                     : { summary: free.get(entry.name), locked: !free.has(entry.name) };
                   const full = API_PACKAGES.find((item) => item.id === pkg.id);
-                  const jsGroups = [...new Set(entries.map((entry) => javascriptGroup(entry.name)))];
                   return (
                     <section
                       key={pkg.id}
@@ -1003,31 +1006,17 @@ export function ApiDocs({ member = true, previews = {}, summaries = {}, agentic 
                       <div id={`api-group-${pkg.id}`} hidden={!isOpen}>
                         {isOpen && <LearningPicture src={learningImageUrl("api", [pkg.id])} alt={`Illustration of how ${pkg.name} works`} />}
                         {isOpen && <Link prefetch={false} className={ref.showAll} href={`${pathname}/${pkg.id}`}>Open the {pkg.name} page</Link>}
-                        {isOpen &&
-                          (sectionNames ? (
-                            sectionNames.map((section) => {
-                              const inSection = entries.filter((entry) => (agentic[pkg.id]?.of[entry.name] ?? "More reference") === section);
-                              return inSection.length ? (
-                                <div className={ref.subgroup} key={section}>
-                                  <h4>
-                                    {section} <span className={ref.subgroupCount}>{inSection.length}</span>
-                                  </h4>
-                                  <ul className={framework && member ? `${ref.entries} ${ref.cardGrid}` : ref.entries}>{inSection.map((entry) => <ApiEntryRow key={entry.name} packageId={pkg.id} entry={entry} pathname={pathname} {...rowProps(entry)} />)}</ul>
-                                </div>
-                              ) : null;
-                            })
-                          ) : pkg.id === "javascript" ? (
-                            jsGroups.map((group) => (
-                              <div className={ref.subgroup} key={group}>
-                                <h4>{group}</h4>
-                                <ul className={ref.entries}>
-                                  {entries.filter((entry) => javascriptGroup(entry.name) === group).map((entry) => <ApiEntryRow key={entry.name} packageId={pkg.id} entry={entry} pathname={pathname} {...rowProps(entry)} />)}
-                                </ul>
-                              </div>
-                            ))
-                          ) : (
-                            <ul className={framework && member ? `${ref.entries} ${ref.cardGrid}` : ref.entries}>{entries.map((entry) => <ApiEntryRow key={entry.name} packageId={pkg.id} entry={entry} pathname={pathname} {...rowProps(entry)} />)}</ul>
-                          ))}
+                        {isOpen && (() => {
+                          // Every technology under its package/module accordions (user request 2026-12-04; lib/api-modules.ts).
+                          const index = modules[pkg.id];
+                          const position = new Map((full?.entries ?? []).map((entry, at) => [entry.name, at]));
+                          const groups = byModule(entries, (entry) => index?.sections[index.at[position.get(entry.name) ?? -1] ?? -1] ?? "More APIs", index?.sections);
+                          const headingPath = (name: string) => index?.headingPaths?.[index.sections.indexOf(name)] || undefined;
+                          const pathOf = (entry: ApiEntry) => { const at = position.get(entry.name) ?? -1; return at < 0 ? undefined : compactPath(index, at, entry.name); };
+                          return <ApiModuleGroups label={`${pkg.name} APIs by module`} technology={pkg.name} technologyId={pkg.id} lang={index?.lang} category={category.id} expandAll={searching} initial={groups[0] ? [groups[0].name] : []}
+                            listClassName={framework && member ? `${ref.entries} ${ref.cardGrid}` : ref.entries}
+                            groups={groups.map((group) => ({ name: group.name, path: headingPath(group.name), count: group.items.length, rows: group.items.map((entry) => { const path = pathOf(entry); return <ApiEntryRow key={entry.name} packageId={pkg.id} entry={entry} pathname={pathname} module={group.name} pathFrom={path?.from} pathFull={path?.full} lang={index?.lang} {...rowProps(entry)} />; }) }))} />;
+                        })()}
                         {isOpen && !member && pkg.entries.length > entries.length && (
                           <Link className={ref.showAll} href="/learning/plans">
                             <Lock size={13} aria-hidden="true" /> {pkg.entries.length - entries.length} more {pkg.name} APIs for subscribers

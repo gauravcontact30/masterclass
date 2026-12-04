@@ -128,3 +128,16 @@ test("a year with the board's own paper shows it, marked official, with each ans
   fireEvent.click(screen.getByRole("button", { name: "Back to the official 2024 paper" }));
   expect(screen.getByRole("heading", { name: /Official paper/ })).toBeInTheDocument();
 });
+
+// Every paper unsolved to practise and solved to check (user request 2026-12-04).
+test("a paper opens unsolved; Solved shows every answer on the page and Unsolved hides them again", () => {
+  ui();
+  const unsolved = screen.getByRole("button", { name: "Unsolved" }), solved = screen.getByRole("button", { name: "Solved" });
+  expect(unsolved).toHaveAttribute("aria-pressed", "true");
+  expect(screen.queryAllByRole("button", { name: "Hide answer" })).toHaveLength(0);
+  fireEvent.click(solved);
+  expect(solved).toHaveAttribute("aria-pressed", "true");
+  expect(screen.getAllByRole("button", { name: "Hide answer" })).toHaveLength(questions().length);
+  fireEvent.click(unsolved);
+  expect(screen.queryAllByRole("button", { name: "Hide answer" })).toHaveLength(0);
+});

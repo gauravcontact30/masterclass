@@ -6,6 +6,7 @@ import { WORKFLOW_CURRICULUM, interviewPriority, type WorkflowTopic } from "@/li
 import { WORKFLOW_DEFINITIONS, learningPoints } from "@/lib/workflow-presentation";
 import styles from "./landing-workflows.module.css";
 import { WorkflowStudyPanels } from "./workflow-study-panels";
+import { SmartSearch } from "./smart-search";
 
 const curricula = Object.values(WORKFLOW_CURRICULUM);
 const totalQuestions = curricula.reduce((total, curriculum) => total + curriculum.topics.length, 0);
@@ -36,7 +37,7 @@ export function WorkflowLearning({ lessons, text }: Readonly<{ lessons: Workflow
     <p>{text("Understand the essentials. Practice interview answers. Build a working example, all here.", "पूरी चौड़ाई की गाइड, वर्कफ़्लो चित्र, इंटरव्यू उत्तर और अभ्यास यहीं पढ़ें। तकनीक और उसका अध्ययन टैब चुनें; बाहरी वेबसाइट की आवश्यकता नहीं है।")}</p>
     <div className={styles.topicSearch}>
       <label htmlFor={searchId}>{text("Search core features and interview topics", "मुख्य फ़ीचर और इंटरव्यू विषय खोजें")}</label>
-      <div><input id={searchId} type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder={text("Try checkpoints, RAG, retries or React Actions", "checkpoints, RAG, retries या React Actions खोजें")} />
+      <div><SmartSearch id={searchId} value={query} onChange={event => setQuery(event.target.value)} placeholder={text("Try checkpoints, RAG, retries or React Actions", "checkpoints, RAG, retries या React Actions खोजें")} />
         {query && <button type="button" onClick={() => setQuery("")}>{text("Clear search", "खोज हटाएँ")}</button>}</div>
       <p role="status">{text(`${matching.length} learning paths · ${topicCount} interview topics`, `${matching.length} अध्ययन पथ · ${topicCount} इंटरव्यू विषय`)}</p>
     </div>

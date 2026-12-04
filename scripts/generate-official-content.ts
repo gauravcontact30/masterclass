@@ -60,7 +60,8 @@ const [priceIn, priceOut] = [Number(option("price-in") ?? PRICES[model]?.[0] ?? 
 const PRICE_PER_SEARCH = 0.01;
 
 /* ---------------- Work list ---------------- */
-type Work = { file: string; key: string; label: string; policy: DomainPolicy; brief: string; widened?: boolean };
+/** `url`: the API's known official page (agentic reference rows), fetched directly instead of searched for. */
+type Work = { file: string; key: string; label: string; policy: DomainPolicy; brief: string; widened?: boolean; url?: string };
 
 function searchWork(): Work[] {
   const tabsList: { technology: string; topics: AwsHighlight[]; sources?: { url: string }[] }[] = [
@@ -77,6 +78,12 @@ function searchWork(): Work[] {
     });
 }
 
+/** Agentic APIs listed from the official references know their exact page and module (scripts/import-agentic-reference.mjs). */
+const AGENTIC_SOURCES: Record<string, Record<string, { module: string; url: string }>> = (() => {
+  const path = join(process.cwd(), "content", "official", "agentic-reference.json");
+  return existsSync(path) ? JSON.parse(readFileSync(path, "utf8")) : {};
+})();
+
 function apiWork(): Work[] {
   return API_PACKAGES.filter(pkg => !packages || packages.includes(pkg.id)).flatMap(pkg => {
     const policy = apiDomainPolicy(pkg);
@@ -84,8 +91,10 @@ function apiWork(): Work[] {
       const kind = API_TYPES.find(type => type.k === entry.kind)?.label ?? "identifier";
       const status = API_STATUSES.find(item => item.id === entry.status)?.label ?? "Stable";
       return {
-        file: officialSlug(pkg.id), key: entry.name, label: `${pkg.name} › ${entry.name}`, policy,
-        brief: `Identifier: ${JSON.stringify(entry.name)}\nPackage: ${pkg.name} — ${pkg.description}\nKind: ${kind}\nStatus in our catalogue: ${status}\nOfficial documentation root: ${pkg.docs}`,
+        file: officialSlug(pkg.id), key: entry.name, label: `${pkg.name} › ${entry.name}`, policy, url: AGENTIC_SOURCES[pkg.id]?.[entry.name]?.url,
+        brief: `Identifier: ${JSON.stringify(entry.name)}\nPackage: ${pkg.name} — ${pkg.description}\nKind: ${kind}\nStatus in our catalogue: ${status}\nOfficial documentation root: ${pkg.docs}${(() => { const source = AGENTIC_SOURCES[pkg.id]?.[entry.name]; return source ? `
+Official reference page for this exact API (fetch it first): ${source.url}
+Defined in Python module: ${source.module}` : ""; })()}`,
       };
     });
   });
@@ -266,8 +275,10 @@ function excerpt(page: FetchedPage, name: string, limit = 14000) {
 async function researchGrounded(work: Work): Promise<Outcome> {
   const usage: Usage = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, searches: 1, cost: 0 };
   const filter = "allowed" in work.policy ? work.policy.allowed.slice(0, 20) : work.policy.blocked.slice(0, 20).map(host => `-${host}`);
-  let citations: string[] = [];
-  for (let attempt = 0; attempt < 5; attempt++) {
+  let citations: string[] = work.url ? [work.url] : [];
+  // A known page needs no search.
+  if (work.url) usage.searches = 0;
+  for (let attempt = 0; attempt < 5 && !work.url; attempt++) {
     const response = await fetch("https://api.perplexity.ai/chat/completions", {
       method: "POST", headers: { Authorization: `Bearer ${process.env.PERPLEXITY_API_KEY}`, "Content-Type": "application/json" },
       body: JSON.stringify({ model: "sonar", messages: [{ role: "user", content: `Which official documentation page documents exactly this? Answer with its URL only.

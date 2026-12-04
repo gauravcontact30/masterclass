@@ -13,6 +13,7 @@ import { PillPager } from "./pill-pager";
 import home from "./landing-home.module.css";
 import frame from "./landing-section.module.css";
 import styles from "./landing-search-docs.module.css";
+import { SmartSearch } from "./smart-search";
 
 /** Filter chips: one per logo, so the three Next.js handbooks (or the four LangChain-family ones) share a chip. */
 const LOGO_LABELS: Record<string, string> = {
@@ -129,7 +130,7 @@ export function LandingSearchDocs({ fresh, week = 0 }: Readonly<{ fresh?: FreshD
       <article className={styles.searchCard} aria-label="Technology docs search">
         <form className={styles.bar} role="search" onSubmit={event => { event.preventDefault(); window.location.assign(searchHref(query.trim())); }}>
           <Search size={20} aria-hidden="true" />
-          <input type="search" value={query} onChange={event => update({ query: event.target.value })} aria-label="Search technology docs" placeholder={popular.length ? `Try “${popular[placeholder % popular.length].name}”` : "Search React hooks, Docker, LangGraph…"} disabled={!index && !failed} />
+          <SmartSearch clearable={false} value={query} onChange={event => update({ query: event.target.value })} aria-label="Search technology docs" placeholder={popular.length ? `Try “${popular[placeholder % popular.length].name}”` : "Search React hooks, Docker, LangGraph…"} disabled={!index && !failed} />
           {query && <button type="button" className={styles.clear} onClick={() => update({ query: "" })} aria-label="Clear search"><X size={15} /></button>}
           <button type="submit" className={styles.go}>Search<ArrowRight size={15} aria-hidden="true" /></button>
         </form>

@@ -20,6 +20,7 @@ import {
 } from "@/lib/learning-uploads";
 import modal from "./suggestion-box.module.css";
 import styles from "./super-admin-upload-learning.module.css";
+import { SmartSearch } from "./smart-search";
 
 /*
  * Upload Learning (owner only). Compose: pick a Notepad document (or import a file), choose where it appears on a
@@ -249,7 +250,7 @@ function Composer({ userId, draft, setDraft, pages, onDone, onError }: { userId:
     <div className={styles.steps}>
       <Step n={1} tone="sky" title="Choose the content" hint="A document saved in Notepad on this browser, or a file from your computer." done={!!draft.html}>
         <div className={styles.sourceTools}>
-          <div className={styles.search}><Search size={14} aria-hidden="true" /><input type="search" aria-label="Search Notepad files" placeholder="Search your Notepad files…" value={query} onChange={e => setQuery(e.target.value)} /></div>
+          <div className={styles.search}><Search size={14} aria-hidden="true" /><SmartSearch aria-label="Search Notepad files" placeholder="Search your Notepad files…" value={query} onChange={e => setQuery(e.target.value)} /></div>
           <button type="button" className={styles.ghost} onClick={readFiles}><RefreshCw size={13} aria-hidden="true" />Reload</button>
           <button type="button" className={styles.ghost} onClick={() => fileInput.current?.click()}><FileUp size={13} aria-hidden="true" />Import file</button>
           <input ref={fileInput} type="file" accept=".html,.htm,.txt,.md,text/html,text/plain,text/markdown" hidden onChange={e => { const file = e.target.files?.[0]; if (file) void importFile(file); e.target.value = ""; }} />
@@ -362,7 +363,7 @@ function Library({ uploads, pages, now, loading, onEdit, onChanged, onError }: {
 
   return <section className={styles.panel} data-tone="peach">
     <div className={styles.toolbar}>
-      <div className={styles.search}><Search size={14} aria-hidden="true" /><input type="search" aria-label="Search uploads" placeholder="Search titles, tags or text…" value={query} onChange={e => setQuery(e.target.value)} /></div>
+      <div className={styles.search}><Search size={14} aria-hidden="true" /><SmartSearch aria-label="Search uploads" placeholder="Search titles, tags or text…" value={query} onChange={e => setQuery(e.target.value)} /></div>
       <AdminSelect id={`${id}-surface`} label="Surface" value={surface} onValueChange={setSurface} options={[{ value: "all", label: "Every surface" }, ...SURFACES.map(({ value, label }) => ({ value, label }))]} />
       <AdminSelect id={`${id}-state`} label="Status" value={state} onValueChange={setState} options={[{ value: "all", label: "Any status" }, { value: "live", label: "Live" }, { value: "scheduled", label: "Scheduled" }, { value: "ended", label: "Ended" }, { value: "draft", label: "Draft" }, { value: "hidden", label: "Hidden" }]} />
       <AdminSelect id={`${id}-sort`} label="Sort" value={sort} onValueChange={value => setSort(value as Sort)} options={[{ value: "updated", label: "Recently updated" }, { value: "views", label: "Most viewed" }, { value: "title", label: "Title A–Z" }, { value: "placement", label: "By placement" }]} />

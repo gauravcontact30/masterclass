@@ -146,6 +146,7 @@ export function TechnologyModal({
                   type="button"
                   className={styles.copyButton}
                   onClick={handleCopy}
+                  title={hi ? "कमांड कॉपी करें" : "Copy command"}
                   aria-label={
                     copied
                       ? hi
@@ -159,12 +160,10 @@ export function TechnologyModal({
                   {copied ? (
                     <>
                       <Check size={13} aria-hidden="true" />
-                      <span>{hi ? "कॉपी हुआ" : "Copied"}</span>
                     </>
                   ) : (
                     <>
                       <Copy size={13} aria-hidden="true" />
-                      <span>{hi ? "कॉपी" : "Copy"}</span>
                     </>
                   )}
                 </button>

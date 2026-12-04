@@ -159,7 +159,7 @@
 .viewSwitch button { display: inline-flex; align-items: center; gap: 6px; min-height: 34px; padding: 0 14px; border: 0; border-radius: 9px; background: transparent; font: inherit; font-size: 13px; font-weight: 600; color: var(--read); cursor: pointer; }
 .viewSwitch button small { padding: 1px 7px; border-radius: 999px; background: rgba(0, 0, 0, .06); font-size: 11px; font-variant-numeric: tabular-nums; }
 .viewSwitch button[aria-pressed="true"] { background: var(--canvas); color: var(--ink); box-shadow: 0 1px 3px rgba(0, 0, 0, .12); }
-.viewSwitch button:focus-visible, .exKinds button:focus-visible, .exList ol button:focus-visible, .exMore:focus-visible, .related button:focus-visible { outline: 3px solid rgba(0, 113, 227, .45); outline-offset: 2px; }
+.viewSwitch button:focus-visible, .exKinds button:focus-visible, .exList ol li > button:focus-visible, .exMore:focus-visible, .related button:focus-visible { outline: 3px solid rgba(0, 113, 227, .45); outline-offset: 2px; }
 .apiPicker button { display: inline-flex; align-items: center; gap: 6px; }
 .kind { --kc: var(--accent); }
 .exHead .kind { background: color-mix(in srgb, var(--kc) 14%, white); color: color-mix(in srgb, var(--kc) 75%, black); }
@@ -187,14 +187,14 @@
 .exToggle { display: flex; align-items: center; gap: 7px; font-size: 12.5px; color: var(--read); cursor: pointer; }
 .exToggle input { accent-color: var(--accent); }
 .exList ol { display: grid; align-content: start; gap: 2px; margin: 0; padding: 0; overflow-y: auto; list-style: none; scrollbar-width: thin; }
-.exList ol button { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 32px; padding: 0 9px; border: 0; border-radius: 8px; background: transparent; font: inherit; text-align: left; color: var(--read); cursor: pointer; }
-.exList ol button i { flex: none; width: 7px; height: 7px; border-radius: 50%; }
-.exList ol button code { flex: 1; min-width: 0; overflow: hidden; font-size: 12.5px; text-overflow: ellipsis; white-space: nowrap; }
-.exList ol button svg { flex: none; color: #1f7a4a; }
-.exList ol button[data-origin="name"] code { color: var(--muted); }
-.exList ol button:hover { background: var(--soft); }
-.exList ol button[aria-pressed="true"] { background: var(--accent-soft); color: var(--ink); font-weight: 600; }
-.exList ol button:has(svg.lucide-lock) svg { color: var(--muted); }
+.exList ol li > button { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 32px; padding: 0 9px; border: 0; border-radius: 8px; background: transparent; font: inherit; text-align: left; color: var(--read); cursor: pointer; }
+.exList ol li > button i { flex: none; width: 7px; height: 7px; border-radius: 50%; }
+.exList ol li > button code { flex: 1; min-width: 0; overflow: hidden; font-size: 12.5px; text-overflow: ellipsis; white-space: nowrap; }
+.exList ol li > button svg { flex: none; color: #1f7a4a; }
+.exList ol li > button[data-origin="name"] code { color: var(--muted); }
+.exList ol li > button:hover { background: var(--soft); }
+.exList ol li > button[aria-pressed="true"] { background: var(--accent-soft); color: var(--ink); font-weight: 600; }
+.exList ol li > button:has(svg.lucide-lock) svg { color: var(--muted); }
 .exMore { min-height: 32px; border: 1px dashed var(--line); border-radius: 9px; background: transparent; font: inherit; font-size: 12.5px; color: var(--accent); cursor: pointer; }
 .exDetail { display: grid; gap: 14px; min-width: 0; padding: 18px 20px; border: 1px solid var(--line); border-radius: 18px; background: var(--canvas); animation: rise .2s ease-out; }
 .exHead { display: grid; gap: 2px; }
@@ -423,3 +423,18 @@
 .levels button[data-locked] { color: var(--muted); }
 .levels button[data-locked] svg { color: #b0892a; }
 .levels button[data-locked][aria-pressed="true"] { color: var(--ink); }
+
+/* The API list under module accordions (api-module-groups.tsx). The panel itself scrolls (user request 2026-12-04:
+   a clearly visible scrollbar on the panel), so neither the accordions nor their lists scroll on their own. */
+.exGroups { min-height: auto; overflow: visible; }
+.exList .exGroups ol { overflow: visible; }
+.exList { overflow-y: auto; scrollbar-gutter: stable; scrollbar-width: auto; scrollbar-color: #8d9bb3 #eef1f6; }
+.exList::-webkit-scrollbar { width: 12px; }
+.exList::-webkit-scrollbar-track { margin: 10px 0; border-radius: 999px; background: #eef1f6; }
+.exList::-webkit-scrollbar-thumb { min-height: 48px; border: 3px solid #eef1f6; border-radius: 999px; background: #8d9bb3; }
+.exList::-webkit-scrollbar-thumb:hover { background: #5f6f8a; }
+
+/* An API row with its info icon beside the name button (user request 2026-12-04). */
+.exList .exRow { display: flex; align-items: center; gap: 2px; padding-right: 4px; }
+.exList .exRow > button { flex: 1; min-width: 0; }
+.exInfo { display: inline-grid; flex: none; place-items: center; }

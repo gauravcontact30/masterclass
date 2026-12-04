@@ -196,6 +196,6 @@ export function HighlightLayer({ slug, area, bodyKey, onResult, notify, signInLi
     {toolbar.mode === "top" && <span className={styles.note}>{toolbar.readers} readers highlighted this</span>}
     {toolbar.mode !== "mine" && <button type="button" onClick={() => save(toolbar.quote)}><Highlighter size={15} aria-hidden="true" />Highlight</button>}
     {toolbar.mode === "mine" && <button type="button" onClick={() => remove(toolbar.id)}><Trash2 size={15} aria-hidden="true" />Remove highlight</button>}
-    <button type="button" onClick={() => copy(toolbar.quote)}><Copy size={15} aria-hidden="true" />Copy</button>
+    <button type="button" onClick={() => copy(toolbar.quote)} aria-label="Copy passage" title="Copy passage"><Copy size={15} aria-hidden="true" /></button>
   </div>;
 }

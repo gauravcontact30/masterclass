@@ -250,7 +250,7 @@ function LinkBuilder() {
     </div>
     {LINK_HINT[platform] && <p className={styles.note}>{LINK_HINT[platform]}</p>}
     <div className={styles.result}><code>{link || "Enter a campaign to build the link."}</code>
-      <button type="button" disabled={!link} onClick={() => { void navigator.clipboard.writeText(link).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1500); }); }}>{copied ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}{copied ? "Copied" : "Copy"}</button>
+      <button type="button" disabled={!link} aria-label="Copy link" title="Copy link" onClick={() => { void navigator.clipboard.writeText(link).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1500); }); }}>{copied ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}</button>
     </div>
   </Card>;
 }

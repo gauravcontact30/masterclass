@@ -6,6 +6,7 @@ import { ArrowRight, ChevronDown, ChevronsDownUp, ChevronsUpDown, PanelLeftClose
 import { useDeepProgress } from "./deep-progress-store";
 import { deepCourseHref } from "@/lib/deep-courses";
 import styles from "./deep-course.module.css";
+import { SmartSearch } from "./smart-search";
 
 /*
  * The interactive parts of a course page's sidebar: module counts and the expand/collapse-all switch for the module
@@ -90,7 +91,7 @@ export function OtherCourses({ currentId, families }: { currentId: string; famil
     <div className={styles.sideHead}><p>Other courses</p><span className={styles.sideCount}>{total}</span></div>
     <label className={styles.otherSearch}>
       <Search size={14} aria-hidden="true"/>
-      <input type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder={`Search ${total} courses`} aria-label="Search other courses"/>
+      <SmartSearch clearable={false} value={query} onChange={event => setQuery(event.target.value)} placeholder={`Search ${total} courses`} aria-label="Search other courses"/>
       {query && <button type="button" onClick={() => setQuery("")} aria-label="Clear search"><X size={13} aria-hidden="true"/></button>}
     </label>
 

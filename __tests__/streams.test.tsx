@@ -106,7 +106,7 @@ test("landing: the course library pages through every course, by category and by
   expect(cards()[0]).toHaveAttribute("aria-label", `${playlist(all[8]).info.playlist}: ${playlist(all[8]).steps.length} steps`);
   fireEvent.click(screen.getByRole("button", { name: /^Board Exams/ }));
   expect(cards()).toHaveLength(Math.min(8, techsIn(["board"]).length));
-  fireEvent.change(screen.getByRole("searchbox", { name: "Find a course" }), { target: { value: "physics" } });
+  fireEvent.change(screen.getByRole("combobox", { name: "Find a course" }), { target: { value: "physics" } });
   expect(cards().map(b => b.getAttribute("aria-label"))).toEqual(techsIn(["board"]).filter(id => /physics/.test(id)).slice(0, 8).map(id => `${playlist(id).info.playlist}: ${playlist(id).steps.length} steps`));
 });
 
@@ -128,7 +128,7 @@ test("landing: complete courses in pages, each with three sample steps that play
 
 test("landing: choosing a course in the library puts its section first and its first step in the player", () => {
   render(<LandingStreams />);
-  fireEvent.change(screen.getByRole("searchbox", { name: "Find a course" }), { target: { value: "system design" } });
+  fireEvent.change(screen.getByRole("combobox", { name: "Find a course" }), { target: { value: "system design" } });
   fireEvent.click(screen.getByRole("button", { name: `${playlist("sysdesign").info.playlist}: ${playlist("sysdesign").steps.length} steps` }));
   expect(screen.getAllByRole("heading", { level: 3 }).filter(h => h.id.startsWith("course-title-"))[0]).toHaveAttribute("id", "course-title-sysdesign");
   expect(screen.getByRole("button", { name: new RegExp(`^Play: ${playlist("sysdesign").steps[0].title}`) })).toBeInTheDocument();
@@ -217,4 +217,22 @@ test("the pager shows the first, last and nearby pages, with gaps", async () => 
   expect(pageWindow(0, 10)).toEqual([0, 1, 2, 3, -1, 9]);
   expect(pageWindow(5, 10)).toEqual([0, -1, 4, 5, 6, -1, 9]);
   expect(pageWindow(9, 10)).toEqual([0, -1, 6, 7, 8, 9]);
+});
+
+// Every landing search panel suggests as you type and has Clear all (user request 2026-12-04).
+test("landing: the course search suggests courses, chapters and lessons, opens a course from one, and Clear all resets", () => {
+  render(<LandingStreams />);
+  const box = screen.getByRole("combobox", { name: "Find a course" });
+  fireEvent.change(box, { target: { value: "system design" } });
+  const list = screen.getByRole("listbox", { name: "Suggestions" });
+  const options = within(list).getAllByRole("option");
+  expect(options.length).toBeGreaterThan(0); expect(options.length).toBeLessThanOrEqual(7);
+  expect(options[0]).toHaveTextContent(playlist("sysdesign").info.playlist);
+  fireEvent.keyDown(box, { key: "ArrowDown" });
+  expect(box).toHaveAttribute("aria-activedescendant", options[0].id);
+  fireEvent.keyDown(box, { key: "Enter" });
+  expect(screen.getAllByRole("heading", { level: 3 }).filter(h => h.id.startsWith("course-title-"))[0]).toHaveAttribute("id", "course-title-sysdesign");
+  fireEvent.click(screen.getByRole("button", { name: "Clear all filters" }));
+  expect(box).toHaveValue("");
+  expect(screen.queryByRole("button", { name: "Clear all filters" })).toBeNull();
 });

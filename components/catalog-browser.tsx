@@ -16,6 +16,7 @@ import type { VocabularyWord } from "@/lib/pro-learn/aws-highlights";
 import type { PreparedExplanation } from "@/lib/pro-learn/prepared-explanation";
 import { essentialPoints } from "@/lib/pro-learn/essentials";
 import { GitWalkthrough } from "./git-walkthrough";
+import { SmartSearch } from "./smart-search";
 
 /** A row in a browsable catalogue: enough to draw a card and ask a question. */
 export type CatalogItem = {
@@ -608,7 +609,7 @@ export function CatalogBrowser({
     <div className={styles.tools}>
       <InputGroup className={styles.field}>
         <InputGroupAddon><Search size={15} aria-hidden="true" /></InputGroupAddon>
-        <InputGroupInput type="search" aria-label={`Search ${title}`} placeholder="Search by name, category or what it does…"
+        <SmartSearch as={InputGroupInput} clearable={false} aria-label={`Search ${title}`} placeholder="Search by name, category or what it does…"
           value={query} onChange={event => { setQuery(event.target.value); reset(); }} />
         {/* Clears the text but keeps the tab: two filters, cleared separately. */}
         {filtering && <InputGroupAddon align="inline-end">

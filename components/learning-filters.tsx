@@ -8,6 +8,7 @@ import { Input } from "./ui/input";
 import { useLanguage } from "./language-provider";
 import { SearchFilterPanel, type PanelText } from "./search-filter-panel";
 import styles from "./learning-filters.module.css";
+import { SmartSearch } from "./smart-search";
 
 export type LearningFilter = {
   id: string;
@@ -35,7 +36,7 @@ export function LearningSearch({ value, onChange, label }: { value: string; onCh
   }, []);
   return <div className={styles.search}>
     <Search size={21} aria-hidden="true" />
-    <Input ref={inputRef} type="search" aria-label={label ?? (hi ? "अपने सभी नोट्स खोजें" : "Search all your learning")} placeholder={hi ? "कक्षा, विषय, परीक्षा या कोर्स खोजें…" : "Search class, subject, examination or course…"} value={value} onChange={event => onChange(event.target.value)} className={styles.searchInput} />
+    <SmartSearch as={Input} clearable={false} ref={inputRef} aria-label={label ?? (hi ? "अपने सभी नोट्स खोजें" : "Search all your learning")} placeholder={hi ? "कक्षा, विषय, परीक्षा या कोर्स खोजें…" : "Search class, subject, examination or course…"} value={value} onChange={event => onChange(event.target.value)} className={styles.searchInput} />
     {value && <Button type="button" variant="ghost" size="icon-sm" className={styles.clearSearch} aria-label={hi ? "खोज साफ़ करें" : "Clear learning search"} onClick={() => { onChange(""); inputRef.current?.focus(); }}><X size={16} /></Button>}
     <kbd aria-hidden="true">Ctrl K</kbd>
   </div>;

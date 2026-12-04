@@ -32,7 +32,10 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
     window.addEventListener("storage", follow);
     return () => window.removeEventListener("storage", follow);
   }, []);
-  useEffect(() => { document.documentElement.lang = language === "hi" ? "hi" : "en"; }, [language]);
+  // English keeps the lang app/layout.tsx renders ("en-IN"). Writing a different value (it was "en") after hydration
+  // invalidated :lang() and the text locale of every element: on a 4x-throttled phone that cost the home page a
+  // ~480 ms style recalc and an ~870 ms full relayout on every load (trace, 2026-12-04). Unchanged values are skipped.
+  useEffect(() => { const lang = language === "hi" ? "hi" : "en-IN"; if (document.documentElement.lang !== lang) document.documentElement.lang = lang; }, [language]);
   useEffect(() => { if (language !== "hi" || hindi) return; let live = true; void loadHindi().then(data => { if (live) setHindi(data); }); return () => { live = false; }; }, [language, hindi]);
   const value = useMemo<LanguageContextValue>(() => ({
     language, languages: SUPPORTED_LANGUAGES,

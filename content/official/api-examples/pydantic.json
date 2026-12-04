@@ -449,6 +449,50 @@
   },
   "checkedAt": "2026-12-04T04:33:22.291Z"
  },
+ "Base64Str": {
+  "hard": {
+   "title": "Validating base64 payloads with error handling",
+   "summary": "Handles invalid and badly padded base64 input with ValidationError, and shows the decoded value next to its serialized form, including JSON mode.",
+   "files": [
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "from pydantic import Base64Str, BaseModel, ValidationError\n\n\nclass Secret(BaseModel):\n    name: str\n    token: Base64Str  # standard (non-URL-safe) base64 text\n\n\ninputs = [\n    \"SGVsbG8=\",        # valid: 'Hello'\n    \"SGVsbG8\",         # missing padding -> invalid\n    \"not base64!!\",    # invalid characters\n    \"c2VjcmV0IGRhdGE=\",  # valid: 'secret data'\n]\n\nfor raw in inputs:\n    try:\n        s = Secret(name=\"api\", token=raw)\n    except ValidationError as exc:\n        # Invalid or incorrectly padded input raises a validation error\n        err = exc.errors()[0]\n        print(f\"REJECTED {raw!r}: loc={err['loc']} type={err['type']}\")\n        continue\n\n    # Reading the field returns the decoded string\n    print(f\"decoded:    {s.token}\")\n    # Serializing converts it back to base64 text\n    print(f\"model_dump: {s.model_dump()}\")\n    print(f\"json:       {s.model_dump_json()}\")\n\n# Round trip: dumped data validates again into the same decoded value\nfirst = Secret(name=\"api\", token=\"SGVsbG8=\")\nagain = Secret(**first.model_dump())\nprint(\"round trip equal:\", first == again)\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "decoded:    Hello\nmodel_dump: {'name': 'api', 'token': 'SGVsbG8='}\njson:       {\"name\":\"api\",\"token\":\"SGVsbG8=\"}\nREJECTED 'SGVsbG8': loc=('token',) type=base64_decode\nREJECTED 'not base64!!': loc=('token',) type=base64_decode\ndecoded:    secret data\nmodel_dump: {'name': 'api', 'token': 'c2VjcmV0IGRhdGE='}\njson:       {\"name\":\"api\",\"token\":\"c2VjcmV0IGRhdGE=\"}\nround trip equal: True"
+  },
+  "complex": {
+   "title": "Webhook inbox with base64 message bodies",
+   "summary": "Builds a small webhook processing module where Base64Str decodes message bodies in incoming payloads, with a service layer, entry script and tests.",
+   "files": [
+    {
+     "path": "app/models.py",
+     "lang": "py",
+     "code": "from pydantic import Base64Str, BaseModel\n\n\nclass WebhookEvent(BaseModel):\n    id: str\n    source: str\n    # Senders deliver the body as standard base64 text;\n    # after validation this field holds the decoded string.\n    body: Base64Str\n\n\nclass StoredEvent(BaseModel):\n    id: str\n    source: str\n    body: Base64Str  # stored form is serialized back to base64\n"
+    },
+    {
+     "path": "app/service.py",
+     "lang": "py",
+     "code": "import json\n\nfrom pydantic import ValidationError\n\nfrom app.models import StoredEvent, WebhookEvent\n\n\nclass Inbox:\n    def __init__(self) -> None:\n        self.stored: list[str] = []   # JSON lines, as if written to a log\n        self.rejected: list[dict] = []\n\n    def receive(self, raw_json: str) -> str | None:\n        \"\"\"Validate a raw webhook payload; return the decoded body or None.\"\"\"\n        try:\n            event = WebhookEvent.model_validate_json(raw_json)\n        except ValidationError as exc:\n            err = exc.errors()[0]\n            self.rejected.append({\"field\": err[\"loc\"][0], \"type\": err[\"type\"]})\n            return None\n\n        # Business logic works on the decoded text\n        text = event.body\n        stored = StoredEvent(id=event.id, source=event.source, body=text)\n        # model_dump_json re-encodes the body as base64\n        self.stored.append(stored.model_dump_json())\n        return text\n\n    def stored_bodies(self) -> list[str]:\n        return [json.loads(line)[\"body\"] for line in self.stored]\n"
+    },
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "import json\n\nfrom app.service import Inbox\n\ninbox = Inbox()\n\npayloads = [\n    {\"id\": \"e1\", \"source\": \"billing\", \"body\": \"SGVsbG8=\"},\n    {\"id\": \"e2\", \"source\": \"billing\", \"body\": \"SGVsbG8\"},  # bad padding\n    {\"id\": \"e3\", \"source\": \"crm\", \"body\": \"bmV3IGN1c3RvbWVy\"},\n]\n\nfor p in payloads:\n    decoded = inbox.receive(json.dumps(p))\n    print(p[\"id\"], \"->\", decoded)\n\nprint(\"stored:\", inbox.stored)\nprint(\"stored bodies (base64):\", inbox.stored_bodies())\nprint(\"rejected:\", inbox.rejected)\n"
+    },
+    {
+     "path": "tests/test_service.py",
+     "lang": "py",
+     "code": "import json\n\nfrom app.service import Inbox\n\n\ndef make(body: str) -> str:\n    return json.dumps({\"id\": \"x\", \"source\": \"test\", \"body\": body})\n\n\ndef test_decodes_body():\n    inbox = Inbox()\n    assert inbox.receive(make(\"SGVsbG8=\")) == \"Hello\"\n\n\ndef test_stores_base64_again():\n    inbox = Inbox()\n    inbox.receive(make(\"SGVsbG8=\"))\n    assert inbox.stored_bodies() == [\"SGVsbG8=\"]\n\n\ndef test_rejects_bad_padding():\n    inbox = Inbox()\n    assert inbox.receive(make(\"SGVsbG8\")) is None\n    assert inbox.rejected[0][\"field\"] == \"body\"\n    assert inbox.stored == []\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "e1 -> Hello\ne2 -> None\ne3 -> new customer\nstored: ['{\"id\":\"e1\",\"source\":\"billing\",\"body\":\"SGVsbG8=\"}', '{\"id\":\"e3\",\"source\":\"crm\",\"body\":\"bmV3IGN1c3RvbWVy\"}']\nstored bodies (base64): ['SGVsbG8=', 'bmV3IGN1c3RvbWVy']\nrejected: [{'field': 'body', 'type': 'base64_decode'}]"
+  },
+  "checkedAt": "2026-12-04T15:39:56.683Z"
+ },
  "BaseModel": {
   "hard": {
    "title": "Validation modes, rebuilds and dynamic models",
@@ -972,6 +1016,45 @@
    "output": "accepted: 1, rejected: 1\nA-100 from web on 2024-05-01: total 44.98\nrecord 1 rejected:\n  items.0.sku: string_pattern_mismatch\n  items.0.quantity: greater_than\n[{'source': 'web', 'order_id': 'A-100', 'placed_on': '2024-05-01', 'items': [{'sku': 'ABC-001', 'quantity': 2, 'unit_price': '19.99'}, {'sku': 'XYZ-010', 'quantity': 1, 'unit_price': '5.00'}]}]"
   },
   "checkedAt": "2026-12-04T04:35:13.099Z"
+ },
+ "DirectoryPath": {
+  "hard": {
+   "title": "Validating directory paths with error handling",
+   "summary": "Shows DirectoryPath accepting strings, rejecting files and missing paths, and serializing with model_dump().",
+   "files": [
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "import tempfile\nfrom pathlib import Path\n\nfrom pydantic import BaseModel, DirectoryPath, ValidationError\n\n\nclass Workspace(BaseModel):\n    folder: DirectoryPath\n\n\ndef try_folder(value):\n    # Returns a short description of the validation result\n    try:\n        ws = Workspace(folder=value)\n    except ValidationError as exc:\n        err = exc.errors()[0]\n        return f\"error: {err['msg']}\"\n    return f\"ok: {ws.folder!r}\"\n\n\nwith tempfile.TemporaryDirectory() as tmp:\n    root = Path(tmp)\n    sub = root / 'data'\n    sub.mkdir()\n    a_file = root / 'notes.txt'\n    a_file.write_text('hello')\n    missing = root / 'nope'\n\n    # A plain string pointing to a real directory is accepted\n    print('string dir :', try_folder(str(sub)))\n    # A Path object works as well\n    print('path dir   :', try_folder(sub))\n    # A file path fails: it exists but is not a directory\n    print('file       :', try_folder(a_file))\n    # A missing path fails too\n    print('missing    :', try_folder(missing))\n\n    ws = Workspace(folder=str(sub))\n    # The validated value is a pathlib.Path\n    print('type       :', type(ws.folder).__name__.endswith('Path'))\n    # model_dump() returns the validated value\n    print('dump       :', ws.model_dump())\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "string dir : ok: PosixPath('/tmp/tmpab12cd/data')\npath dir   : ok: PosixPath('/tmp/tmpab12cd/data')\nfile       : error: Path does not point to a directory\nmissing    : error: Path does not point to a directory\ntype       : True\ndump       : {'folder': PosixPath('/tmp/tmpab12cd/data')}"
+  },
+  "complex": {
+   "title": "Report archiver with validated config directories",
+   "summary": "Uses DirectoryPath fields in a settings model loaded from JSON, with a service that copies reports and a clear error report for bad config.",
+   "files": [
+    {
+     "path": "src/settings.py",
+     "lang": "py",
+     "code": "import json\nfrom pathlib import Path\n\nfrom pydantic import BaseModel, DirectoryPath, ValidationError\n\n\nclass ArchiveSettings(BaseModel):\n    # Both directories must already exist when settings are loaded\n    source_dir: DirectoryPath\n    archive_dir: DirectoryPath\n    extension: str = '.txt'\n\n\nclass ConfigError(Exception):\n    pass\n\n\ndef load_settings(config_file: str) -> ArchiveSettings:\n    data = json.loads(Path(config_file).read_text())\n    try:\n        return ArchiveSettings(**data)\n    except ValidationError as exc:\n        # Turn pydantic errors into one readable message\n        lines = []\n        for err in exc.errors():\n            field = '.'.join(str(p) for p in err['loc'])\n            lines.append(f\"{field}: {err['msg']}\")\n        raise ConfigError('; '.join(lines)) from exc\n"
+    },
+    {
+     "path": "src/archiver.py",
+     "lang": "py",
+     "code": "import shutil\n\nfrom src.settings import ArchiveSettings\n\n\ndef archive_reports(settings: ArchiveSettings) -> list[str]:\n    copied = []\n    # source_dir is a pathlib.Path, so Path methods are available directly\n    for item in sorted(settings.source_dir.iterdir()):\n        if item.is_file() and item.suffix == settings.extension:\n            shutil.copy2(item, settings.archive_dir / item.name)\n            copied.append(item.name)\n    return copied\n"
+    },
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "import json\nimport tempfile\nfrom pathlib import Path\n\nfrom src.archiver import archive_reports\nfrom src.settings import ConfigError, load_settings\n\nwith tempfile.TemporaryDirectory() as tmp:\n    root = Path(tmp)\n    source = root / 'reports'\n    archive = root / 'archive'\n    source.mkdir()\n    archive.mkdir()\n    (source / 'a.txt').write_text('alpha')\n    (source / 'b.txt').write_text('beta')\n    (source / 'c.csv').write_text('1,2')\n\n    good = root / 'good.json'\n    good.write_text(json.dumps({\n        'source_dir': str(source),\n        'archive_dir': str(archive),\n    }))\n\n    settings = load_settings(str(good))\n    print('archived:', archive_reports(settings))\n\n    # archive_dir points at a file, source_dir is missing\n    bad = root / 'bad.json'\n    bad.write_text(json.dumps({\n        'source_dir': str(root / 'missing'),\n        'archive_dir': str(source / 'a.txt'),\n    }))\n\n    try:\n        load_settings(str(bad))\n    except ConfigError as exc:\n        print('config error:', exc)\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "archived: ['a.txt', 'b.txt']\nconfig error: source_dir: Path does not point to a directory; archive_dir: Path does not point to a directory"
+  },
+  "checkedAt": "2026-12-04T15:40:08.566Z"
  },
  "Discriminator": {
   "hard": {
@@ -1784,6 +1867,265 @@
    "output": "accepted: order_id='A1' quantity=2\naccepted: order_id='A3' quantity=5\nrejected: item 1: quantity: int_parsing\nrefund ok: order_id='A1' amount_cents=500\nrefund rejected: amount_cents: int_type\nrefund rejected: reason: extra_forbidden\nschemas: Partner Order / Refund Command"
   },
   "checkedAt": "2026-12-04T04:37:13.720Z"
+ },
+ "model_construct": {
+  "hard": {
+   "title": "model_construct with _fields_set, defaults and extra handling",
+   "summary": "Shows _fields_set, default values, extra='allow' versus the default ignore, and manually converting nested dicts before constructing.",
+   "files": [
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "from pydantic import BaseModel, ConfigDict\n\n\nclass Address(BaseModel):\n    city: str\n\n\nclass User(BaseModel):\n    id: int\n    name: str = \"anonymous\"\n    address: Address | None = None\n\n\nclass FlexUser(BaseModel):\n    model_config = ConfigDict(extra=\"allow\")\n    id: int\n\n\n# Missing fields use their declared defaults; unknown values are discarded\nu = User.model_construct(id=1, nickname=\"ignored\")\nprint(u)\nprint(\"fields_set (from values):\", u.model_fields_set)\n\n# _fields_set controls which names are reported as explicitly provided\nu2 = User.model_construct(_fields_set={\"id\"}, id=2, name=\"Bob\")\nprint(\"fields_set (explicit):\", u2.model_fields_set)\n\n# Gotcha: nested dicts are NOT converted, so convert them ourselves first\nraw = {\"city\": \"Paris\"}\nbad = User.model_construct(id=3, address=raw)\nprint(\"unconverted:\", type(bad.address).__name__)\ngood = User.model_construct(id=3, address=Address.model_construct(**raw))\nprint(\"converted:\", type(good.address).__name__)\n\n# Gotcha: no validation, so an invalid model can be created\ninvalid = User.model_construct(id=\"not-an-int\")\nprint(\"invalid id:\", repr(invalid.id))\n\n# With extra='allow', unknown values are stored on the instance\nf = FlexUser.model_construct(id=1, color=\"red\")\nprint(\"extra stored:\", f.color)\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "id=1 name='anonymous' address=None\nfields_set (from values): {'id'}\nfields_set (explicit): {'id'}\nunconverted: dict\nconverted: Address\ninvalid id: 'not-an-int'\nextra stored: red"
+  },
+  "complex": {
+   "title": "Trusted cache loader for pre-validated records",
+   "summary": "Uses model_construct in a loader that rebuilds models from a trusted cache without revalidation, converting nested data manually and keeping a validated path for untrusted input.",
+   "files": [
+    {
+     "path": "app/models.py",
+     "lang": "py",
+     "code": "from pydantic import BaseModel\n\n\nclass Author(BaseModel):\n    name: str\n    email: str\n\n\nclass Article(BaseModel):\n    id: int\n    title: str\n    tags: list[str] = []\n    author: Author\n    views: int = 0\n"
+    },
+    {
+     "path": "app/repository.py",
+     "lang": "py",
+     "code": "import json\n\nfrom app.models import Article, Author\n\n\ndef dump_articles(articles: list[Article]) -> str:\n    # Data was validated when the Article objects were created\n    return json.dumps([a.model_dump() for a in articles])\n\n\ndef load_trusted(blob: str) -> list[Article]:\n    \"\"\"Rebuild articles from our own cache. Skips validation for speed.\n\n    Only call this with data we wrote ourselves.\n    \"\"\"\n    items = []\n    for row in json.loads(blob):\n        # model_construct does not convert nested dicts, so do it by hand\n        author = Author.model_construct(**row.pop(\"author\"))\n        # Mark only the keys present in the cache as explicitly set\n        items.append(\n            Article.model_construct(_fields_set=set(row) | {\"author\"}, author=author, **row)\n        )\n    return items\n\n\ndef load_untrusted(blob: str) -> list[Article]:\n    # Untrusted input must go through full validation\n    return [Article.model_validate(row) for row in json.loads(blob)]\n"
+    },
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "from app.models import Article, Author\nfrom app.repository import dump_articles, load_trusted, load_untrusted\n\narticles = [\n    Article(\n        id=1,\n        title=\"Hello\",\n        tags=[\"intro\"],\n        author=Author(name=\"Ann\", email=\"ann@example.com\"),\n    ),\n    Article(\n        id=2,\n        title=\"Second\",\n        author=Author(name=\"Raj\", email=\"raj@example.com\"),\n        views=10,\n    ),\n]\n\nblob = dump_articles(articles)\n\nloaded = load_trusted(blob)\nfor a in loaded:\n    print(a.id, a.title, type(a.author).__name__, a.author.name)\nprint(\"equal to originals:\", loaded == articles)\nprint(\"fields_set:\", sorted(loaded[0].model_fields_set))\n\n# Corrupted data slips through model_construct but not model_validate\nbad = '[{\"id\": \"abc\", \"title\": \"x\", \"author\": {\"name\": \"A\", \"email\": \"a@b.c\"}}]'\nprint(\"trusted loader accepted:\", repr(load_trusted(bad)[0].id))\ntry:\n    load_untrusted(bad)\nexcept Exception as e:\n    print(\"validated loader rejected:\", type(e).__name__)\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "1 Hello Author Ann\n2 Second Author Raj\nequal to originals: True\nfields_set: ['author', 'id', 'tags', 'title', 'views']\ntrusted loader accepted: 'abc'\nvalidated loader rejected: ValidationError"
+  },
+  "checkedAt": "2026-12-04T15:40:34.715Z"
+ },
+ "model_copy": {
+  "hard": {
+   "title": "Safe model copy with validation and deep copy",
+   "summary": "Uses update and deep=True together, revalidates updated values because update bypasses validation, and shows shared versus copied nested objects.",
+   "files": [
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "from pydantic import BaseModel, ValidationError\n\n\nclass Address(BaseModel):\n    city: str\n\n\nclass User(BaseModel):\n    name: str\n    age: int\n    address: Address\n\n\nuser = User(name=\"Ada\", age=36, address=Address(city=\"London\"))\n\n# Shallow copy (default): the nested Address object is shared\nshallow = user.model_copy()\nprint(\"shallow shares address:\", shallow.address is user.address)\n\n# deep=True copies nested objects too\ndeep = user.model_copy(deep=True)\nprint(\"deep shares address:\", deep.address is user.address)\n\n# update is NOT validated: a bad value goes straight in\nbad = user.model_copy(update={\"age\": \"not a number\"})\nprint(\"unvalidated age:\", repr(bad.age))\n\n\ndef safe_copy(model: User, changes: dict) -> User:\n    \"\"\"Copy with update, then revalidate the result.\"\"\"\n    copied = model.model_copy(update=changes, deep=True)\n    # Re-validate from the dumped data, since update skips validation\n    return User.model_validate(copied.model_dump())\n\n\nok = safe_copy(user, {\"age\": 37})\nprint(\"valid copy age:\", ok.age, \"original age:\", user.age)\n\ntry:\n    safe_copy(user, {\"age\": \"not a number\"})\nexcept ValidationError as exc:\n    print(\"rejected:\", exc.errors()[0][\"loc\"], exc.errors()[0][\"type\"])\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "shallow shares address: True\ndeep shares address: False\nunvalidated age: 'not a number'\nvalid copy age: 37 original age: 36\nrejected: ('age',) int_parsing"
+  },
+  "complex": {
+   "title": "Settings profile manager with safe overrides",
+   "summary": "Builds a small project where model_copy derives per-environment settings from a base profile, deep-copies nested config, and revalidates overrides because update skips validation.",
+   "files": [
+    {
+     "path": "src/settings.py",
+     "lang": "py",
+     "code": "from pydantic import BaseModel\n\n\nclass Database(BaseModel):\n    host: str\n    port: int = 5432\n    options: dict[str, str] = {}\n\n\nclass Settings(BaseModel):\n    env: str\n    debug: bool = False\n    workers: int = 2\n    database: Database\n"
+    },
+    {
+     "path": "src/profiles.py",
+     "lang": "py",
+     "code": "from pydantic import ValidationError\n\nfrom src.settings import Settings\n\n\nclass OverrideError(Exception):\n    pass\n\n\ndef derive(base: Settings, **changes) -> Settings:\n    \"\"\"Create a new Settings from base with top-level changes.\n\n    model_copy(update=...) skips validation and is not recursive,\n    so the result is validated again before it is returned.\n    deep=True keeps nested objects (database) unshared with base.\n    \"\"\"\n    copied = base.model_copy(update=changes, deep=True)\n    try:\n        return Settings.model_validate(copied.model_dump())\n    except ValidationError as exc:\n        fields = \", \".join(str(e[\"loc\"][0]) for e in exc.errors())\n        raise OverrideError(f\"invalid override for: {fields}\") from exc\n\n\ndef with_database(base: Settings, **db_changes) -> Settings:\n    \"\"\"update is shallow, so replace the whole nested model explicitly.\"\"\"\n    new_db = base.database.model_copy(update=db_changes, deep=True)\n    return derive(base, database=new_db)\n"
+    },
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "from src.profiles import OverrideError, derive, with_database\nfrom src.settings import Database, Settings\n\nbase = Settings(\n    env=\"dev\",\n    debug=True,\n    database=Database(host=\"localhost\", options={\"sslmode\": \"disable\"}),\n)\n\nprod = with_database(\n    derive(base, env=\"prod\", debug=False, workers=8),\n    host=\"db.internal\",\n)\n\nprint(\"base:\", base.env, base.debug, base.workers, base.database.host)\nprint(\"prod:\", prod.env, prod.debug, prod.workers, prod.database.host)\n\n# Deep copy means changing prod's nested dict does not touch base\nprod.database.options[\"sslmode\"] = \"require\"\nprint(\"base sslmode:\", base.database.options[\"sslmode\"])\nprint(\"prod sslmode:\", prod.database.options[\"sslmode\"])\n\ntry:\n    derive(base, workers=\"many\")\nexcept OverrideError as exc:\n    print(\"error:\", exc)\n"
+    },
+    {
+     "path": "tests/test_profiles.py",
+     "lang": "py",
+     "code": "import pytest\n\nfrom src.profiles import OverrideError, derive, with_database\nfrom src.settings import Database, Settings\n\n\n@pytest.fixture\ndef base():\n    return Settings(env=\"dev\", database=Database(host=\"localhost\"))\n\n\ndef test_original_unchanged(base):\n    derive(base, workers=4)\n    assert base.workers == 2\n\n\ndef test_nested_not_shared(base):\n    other = derive(base, env=\"stage\")\n    assert other.database is not base.database\n\n\ndef test_nested_update(base):\n    other = with_database(base, port=6543)\n    assert other.database.port == 6543\n    assert base.database.port == 5432\n\n\ndef test_invalid_override(base):\n    with pytest.raises(OverrideError):\n        derive(base, workers=\"many\")\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "base: dev True 2 localhost\nprod: prod False 8 db.internal\nbase sslmode: disable\nprod sslmode: require\nerror: invalid override for: workers"
+  },
+  "checkedAt": "2026-12-04T15:40:45.924Z"
+ },
+ "model_dump": {
+  "hard": {
+   "title": "Filtering model_dump output with options",
+   "summary": "Uses mode, include, exclude, by_alias, exclude_unset, exclude_defaults and exclude_none, and handles validation errors and ignored unknown fields.",
+   "files": [
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "from typing import Optional\n\nfrom pydantic import BaseModel, Field, ValidationError\n\n\nclass User(BaseModel):\n    name: str\n    age: int = 18\n    email: Optional[str] = None\n    # alias is used as the dict key when by_alias=True\n    user_id: int = Field(default=0, alias=\"userId\")\n\n\n# Unknown field 'extra_field' is ignored by default; age \"36\" is coerced to int\nuser = User(name=\"Ada\", age=\"36\", userId=7, extra_field=\"ignored\")\n\nprint(user.model_dump())\nprint(user.model_dump(by_alias=True))\nprint(user.model_dump(include={\"name\", \"age\"}))\nprint(user.model_dump(exclude={\"user_id\"}))\nprint(user.model_dump(exclude_none=True))\n\n# Only name was supplied explicitly, others use defaults\nsparse = User(name=\"Bob\")\nprint(sparse.model_dump(exclude_unset=True))\nprint(sparse.model_dump(exclude_defaults=True))\nprint(sparse.model_dump(mode=\"json\"))\n\n# Edge case: invalid input raises ValidationError\ntry:\n    User(name=\"Eve\", age=\"not a number\")\nexcept ValidationError as exc:\n    print(\"Validation failed:\", exc.error_count(), \"error(s)\")\n    print(exc.errors()[0][\"loc\"])\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "{'name': 'Ada', 'age': 36, 'email': None, 'user_id': 7}\n{'name': 'Ada', 'age': 36, 'email': None, 'userId': 7}\n{'name': 'Ada', 'age': 36}\n{'name': 'Ada', 'age': 36, 'email': None}\n{'name': 'Ada', 'age': 36, 'user_id': 7}\n{'name': 'Bob'}\n{'age': 18, 'email': None, 'user_id': 0}\n{'name': 'Bob', 'age': 18, 'email': None, 'user_id': 0}\nValidation failed: 1 error(s)\n('age',)"
+  },
+  "complex": {
+   "title": "Public API serializer for customer records",
+   "summary": "Builds a small service with nested models where model_dump drives public vs. internal views and PATCH-style partial updates, plus a test file.",
+   "files": [
+    {
+     "path": "src/models.py",
+     "lang": "py",
+     "code": "from typing import Optional\n\nfrom pydantic import BaseModel, Field\n\n\nclass Address(BaseModel):\n    city: str\n    zip_code: Optional[str] = Field(default=None, alias=\"zipCode\")\n\n\nclass Customer(BaseModel):\n    id: int\n    name: str\n    email: Optional[str] = None\n    password_hash: str = \"\"\n    address: Optional[Address] = None\n    newsletter: bool = False\n"
+    },
+    {
+     "path": "src/service.py",
+     "lang": "py",
+     "code": "from typing import Any, Dict\n\nfrom pydantic import ValidationError\n\nfrom src.models import Customer\n\n# Fields that must never leave the service\nINTERNAL_FIELDS = {\"password_hash\"}\n\n\ndef public_view(customer: Customer) -> Dict[str, Any]:\n    \"\"\"Dict for API responses: no secrets, no None values, alias keys.\"\"\"\n    return customer.model_dump(\n        exclude=INTERNAL_FIELDS,\n        exclude_none=True,\n        by_alias=True,\n    )\n\n\ndef public_json(customer: Customer) -> str:\n    return customer.model_dump_json(\n        exclude=INTERNAL_FIELDS,\n        exclude_none=True,\n        by_alias=True,\n    )\n\n\ndef apply_patch(customer: Customer, payload: Dict[str, Any]) -> Customer:\n    \"\"\"Merge a partial update. Only fields the client actually sent are applied.\"\"\"\n    patch = Customer.model_validate({**customer.model_dump(by_alias=True), **payload})\n    return patch\n\n\ndef patch_fields(payload: Dict[str, Any]) -> Dict[str, Any]:\n    \"\"\"Report which fields a partial payload really sets.\"\"\"\n    try:\n        partial = Customer.model_validate({\"id\": 0, \"name\": \"\", **payload})\n    except ValidationError as exc:\n        raise ValueError(f\"bad payload: {exc.error_count()} error(s)\") from exc\n    return partial.model_dump(exclude_unset=True, exclude={\"id\", \"name\"} - set(payload))\n"
+    },
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "from src.models import Customer\nfrom src.service import apply_patch, patch_fields, public_json, public_view\n\ncustomer = Customer.model_validate(\n    {\n        \"id\": \"1\",  # coerced to int\n        \"name\": \"Ada\",\n        \"password_hash\": \"abc123\",\n        \"address\": {\"city\": \"London\", \"zipCode\": \"N1\"},\n    }\n)\n\nprint(public_view(customer))\nprint(public_json(customer))\n\nupdated = apply_patch(customer, {\"newsletter\": True, \"email\": \"ada@example.com\"})\nprint(updated.model_dump(include={\"name\", \"email\", \"newsletter\"}))\n\nprint(patch_fields({\"email\": \"x@example.com\"}))\n\ntry:\n    patch_fields({\"email\": [1, 2]})\nexcept ValueError as err:\n    print(err)\n"
+    },
+    {
+     "path": "tests/test_service.py",
+     "lang": "py",
+     "code": "from src.models import Customer\nfrom src.service import public_view\n\n\ndef test_public_view_hides_secrets_and_none():\n    c = Customer(id=1, name=\"Ada\", password_hash=\"secret\")\n    data = public_view(c)\n    assert \"password_hash\" not in data\n    assert \"email\" not in data\n    assert data[\"name\"] == \"Ada\"\n\n\ndef test_nested_alias_used():\n    c = Customer(id=1, name=\"Ada\", address={\"city\": \"Paris\", \"zipCode\": \"75\"})\n    assert public_view(c)[\"address\"] == {\"city\": \"Paris\", \"zipCode\": \"75\"}\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "{'id': 1, 'name': 'Ada', 'newsletter': False, 'address': {'city': 'London', 'zipCode': 'N1'}}\n{\"id\":1,\"name\":\"Ada\",\"newsletter\":false,\"address\":{\"city\":\"London\",\"zipCode\":\"N1\"}}\n{'name': 'Ada', 'email': 'ada@example.com', 'newsletter': True}\n{'email': 'x@example.com'}\nbad payload: 1 error(s)"
+  },
+  "checkedAt": "2026-12-04T15:40:48.860Z"
+ },
+ "model_dump(by_alias)": {
+  "hard": {
+   "title": "Alias-aware dump with input/output separation",
+   "summary": "Shows by_alias=True versus the default, combined with exclude_none and a validation error, to separate input alias handling from output key choice.",
+   "files": [
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "from typing import Optional\n\nfrom pydantic import BaseModel, Field, ValidationError\n\n\nclass User(BaseModel):\n    user_id: int = Field(alias='userId')\n    display_name: str = Field(alias='displayName')\n    nickname: Optional[str] = Field(default=None, alias='nickName')\n\n\n# Input uses the aliases\nuser = User(userId=7, displayName='Ada')\n\n# Default: Python attribute names are used as keys\nprint(user.model_dump())\n\n# by_alias=True: configured aliases are used as keys\nprint(user.model_dump(by_alias=True))\n\n# Combine with other documented options: drop None values\nprint(user.model_dump(by_alias=True, exclude_none=True))\n\n# Attribute access is unchanged by aliases\nprint(user.user_id)\n\n# Gotcha: by_alias only affects output. Input validation is separate,\n# so passing the Python field name is not accepted by default.\ntry:\n    User(user_id=8, display_name='Bob')\nexcept ValidationError as e:\n    print('validation errors:', len(e.errors()))\n    print(e.errors()[0]['loc'])\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "{'user_id': 7, 'display_name': 'Ada', 'nickname': None}\n{'userId': 7, 'displayName': 'Ada', 'nickName': None}\n{'userId': 7, 'displayName': 'Ada'}\n7\nvalidation errors: 2\n('userId',)"
+  },
+  "complex": {
+   "title": "Camel-case JSON API serializer with alias generator",
+   "summary": "Builds a small service where an alias generator defines camelCase keys, and a response layer uses model_dump(by_alias=True) for the API while internal code uses Python names.",
+   "files": [
+    {
+     "path": "app/models.py",
+     "lang": "py",
+     "code": "from typing import Optional\n\nfrom pydantic import BaseModel, ConfigDict\n\n\ndef to_camel(name: str) -> str:\n    # snake_case -> camelCase\n    first, *rest = name.split('_')\n    return first + ''.join(part.capitalize() for part in rest)\n\n\nclass ApiModel(BaseModel):\n    # alias_generator creates aliases systematically for every field\n    model_config = ConfigDict(alias_generator=to_camel)\n\n\nclass Address(ApiModel):\n    street_line: str\n    postal_code: str\n\n\nclass Customer(ApiModel):\n    customer_id: int\n    full_name: str\n    home_address: Address\n    phone_number: Optional[str] = None\n"
+    },
+    {
+     "path": "app/service.py",
+     "lang": "py",
+     "code": "from typing import Any\n\nfrom pydantic import ValidationError\n\nfrom app.models import Customer\n\n\ndef parse_request(payload: dict[str, Any]) -> Customer:\n    # Input validation expects the aliases (camelCase) by default\n    return Customer.model_validate(payload)\n\n\ndef to_response(customer: Customer) -> dict[str, Any]:\n    # Output keys are the aliases; None values are omitted from the response\n    return customer.model_dump(by_alias=True, exclude_none=True)\n\n\ndef to_internal_record(customer: Customer) -> dict[str, Any]:\n    # Default dump keeps Python attribute names for internal storage\n    return customer.model_dump()\n\n\ndef handle(payload: dict[str, Any]) -> dict[str, Any]:\n    try:\n        customer = parse_request(payload)\n    except ValidationError as e:\n        return {'error': [err['loc'] for err in e.errors()]}\n    return to_response(customer)\n"
+    },
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "from app.models import Customer\nfrom app.service import handle, parse_request, to_internal_record\n\ngood = {\n    'customerId': 42,\n    'fullName': 'Grace Hopper',\n    'homeAddress': {'streetLine': '1 Navy Way', 'postalCode': '10001'},\n}\n\nprint('response:', handle(good))\n\n# Python names in the input are rejected: by_alias is output-only\nbad = {\n    'customer_id': 42,\n    'full_name': 'Grace Hopper',\n    'home_address': {'street_line': 'x', 'postal_code': 'y'},\n}\nprint('bad input:', handle(bad))\n\ncustomer: Customer = parse_request(good)\nprint('internal:', to_internal_record(customer))\n\n# Attribute access still uses Python names\nprint('attr:', customer.home_address.postal_code)\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "response: {'customerId': 42, 'fullName': 'Grace Hopper', 'homeAddress': {'streetLine': '1 Navy Way', 'postalCode': '10001'}}\nbad input: {'error': [('customerId',), ('fullName',), ('homeAddress',)]}\ninternal: {'customer_id': 42, 'full_name': 'Grace Hopper', 'home_address': {'street_line': '1 Navy Way', 'postal_code': '10001'}, 'phone_number': None}\nattr: 10001"
+  },
+  "checkedAt": "2026-12-04T15:40:47.291Z"
+ },
+ "model_extra": {
+  "hard": {
+   "title": "Capture and inspect extra fields on a model",
+   "summary": "Configures a model to store unexpected input, then compares model_extra, model_fields_set and the default ignore behaviour, and handles strict-mode rejection.",
+   "files": [
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "from pydantic import BaseModel, ConfigDict, ValidationError\n\n\nclass Strict(BaseModel):\n    # Default config: extra input is silently ignored\n    name: str\n    age: int\n\n\nclass Flexible(BaseModel):\n    # extra='allow' stores unexpected fields so model_extra can expose them\n    model_config = ConfigDict(extra='allow')\n\n    name: str\n    age: int\n\n\npayload = {'name': 'Ada', 'age': '36', 'team': 'math', 'level': 3}\n\nignored = Strict(**payload)\nprint('default extra:', ignored.model_extra)  # None, extras were dropped\n\nuser = Flexible(**payload)\nprint('age converted:', user.age, type(user.age).__name__)\nprint('model_extra:', user.model_extra)\nprint('fields set:', sorted(user.model_fields_set))\nprint('dump:', user.model_dump())\n\n# Edge case: strict mode refuses the string -> int conversion\ntry:\n    Flexible.model_validate(payload, strict=True)\nexcept ValidationError as exc:\n    print('strict errors:', exc.error_count())\n    print(exc.errors()[0]['loc'], exc.errors()[0]['type'])\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "default extra: None\nage converted: 36 int\nmodel_extra: {'team': 'math', 'level': 3}\nfields set: ['age', 'level', 'name', 'team']\ndump: {'name': 'Ada', 'age': 36, 'team': 'math', 'level': 3}\nstrict errors: 1\n('age',) int_type"
+  },
+  "complex": {
+   "title": "Webhook event handler that keeps unknown payload fields",
+   "summary": "Builds a small event pipeline where model_extra preserves unknown vendor fields for audit logging, with a config module, a model, a service and a runner.",
+   "files": [
+    {
+     "path": "src/config.py",
+     "lang": "py",
+     "code": "from pydantic import ConfigDict\n\n# Shared config: keep unexpected fields instead of dropping them\nEVENT_CONFIG = ConfigDict(extra='allow')\n"
+    },
+    {
+     "path": "src/models.py",
+     "lang": "py",
+     "code": "from pydantic import BaseModel\n\nfrom src.config import EVENT_CONFIG\n\n\nclass WebhookEvent(BaseModel):\n    model_config = EVENT_CONFIG\n\n    id: str\n    type: str\n    amount: int  # '2500' from JSON-ish sources is converted to 2500\n"
+    },
+    {
+     "path": "src/service.py",
+     "lang": "py",
+     "code": "from pydantic import ValidationError\n\nfrom src.models import WebhookEvent\n\n\ndef handle(raw: dict) -> dict:\n    \"\"\"Validate one event and report what was known and what was extra.\"\"\"\n    try:\n        event = WebhookEvent.model_validate(raw)\n    except ValidationError as exc:\n        # Report only the field names that failed\n        bad = [str(e['loc'][0]) for e in exc.errors()]\n        return {'ok': False, 'invalid_fields': bad}\n\n    return {\n        'ok': True,\n        'id': event.id,\n        'amount': event.amount,\n        # model_extra holds only values outside the declared fields\n        'unknown': event.model_extra or {},\n        'supplied': sorted(event.model_fields_set),\n    }\n"
+    },
+    {
+     "path": "tests/test_service.py",
+     "lang": "py",
+     "code": "from src.service import handle\n\n\ndef test_extra_is_kept():\n    result = handle({'id': 'e1', 'type': 'pay', 'amount': '10', 'region': 'eu'})\n    assert result['ok'] is True\n    assert result['amount'] == 10\n    assert result['unknown'] == {'region': 'eu'}\n\n\ndef test_invalid_amount():\n    result = handle({'id': 'e2', 'type': 'pay', 'amount': 'lots'})\n    assert result == {'ok': False, 'invalid_fields': ['amount']}\n\n\nif __name__ == '__main__':\n    test_extra_is_kept()\n    test_invalid_amount()\n    print('tests passed')\n"
+    },
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "from src.service import handle\n\nevents = [\n    {'id': 'evt_1', 'type': 'payment', 'amount': '2500', 'vendor_ref': 'X-9', 'retry': 2},\n    {'id': 'evt_2', 'type': 'refund', 'amount': 'abc'},\n    {'id': 'evt_3', 'type': 'payment', 'amount': 40},\n]\n\nfor e in events:\n    print(handle(e))\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "{'ok': True, 'id': 'evt_1', 'amount': 2500, 'unknown': {'vendor_ref': 'X-9', 'retry': 2}, 'supplied': ['amount', 'id', 'retry', 'type', 'vendor_ref']}\n{'ok': False, 'invalid_fields': ['amount']}\n{'ok': True, 'id': 'evt_3', 'amount': 40, 'unknown': {}, 'supplied': ['amount', 'id', 'type']}"
+  },
+  "checkedAt": "2026-12-04T15:40:52.909Z"
+ },
+ "model_fields": {
+  "hard": {
+   "title": "Inspecting field defaults, factories and aliases",
+   "summary": "Reads FieldInfo objects from model_fields on the class, uses default_factory with validated data, and handles the Optional-without-default gotcha.",
+   "files": [
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "from typing import Optional\nfrom pydantic import BaseModel, Field, ValidationError\n\n\nclass Account(BaseModel):\n    first: str\n    last: str\n    # Factory with one required parameter receives earlier validated fields as a dict (v2.10+)\n    display: str = Field(default_factory=lambda data: f\"{data['first']} {data['last']}\")\n    age: int = Field(default=20)\n    nickname: Optional[str] = None  # explicit default: Optional alone would be required in V2\n    email: Optional[str]  # no default: still required\n    user_id: int = Field(alias='id', default=0)\n\n\n# Read model_fields on the class, not on an instance\nfor name, info in Account.model_fields.items():\n    print(name, '| annotation:', info.annotation, '| required:', info.is_required(), '| alias:', info.alias)\n\ntry:\n    Account(first='Ada', last='Lovelace')\nexcept ValidationError as e:\n    print('missing:', [err['loc'][0] for err in e.errors()])\n\nacc = Account(first='Ada', last='Lovelace', email=None, id=7)\nprint(acc.display, acc.age, acc.nickname, acc.user_id)\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "first | annotation: <class 'str'> | required: True | alias: None\nlast | annotation: <class 'str'> | required: True | alias: None\ndisplay | annotation: <class 'str'> | required: False | alias: None\nage | annotation: <class 'int'> | required: False | alias: None\nnickname | annotation: typing.Optional[str] | required: False | alias: None\nemail | annotation: typing.Optional[str] | required: True | alias: None\nuser_id | annotation: <class 'int'> | required: False | alias: id\nmissing: ['email']\nAda Lovelace 20 None 7"
+  },
+  "complex": {
+   "title": "Model-driven field documentation and config defaults",
+   "summary": "A small project that uses model_fields to generate a settings report from a model and to load a JSON config, with defaults and factories visible to a helper module.",
+   "files": [
+    {
+     "path": "src/models.py",
+     "lang": "py",
+     "code": "from typing import Optional\nfrom pydantic import BaseModel, Field\n\n\nclass ServerConfig(BaseModel):\n    host: str = 'localhost'\n    port: int = Field(default=8000)\n    name: str\n    # Factory using earlier validated fields (declared before this one), v2.10+\n    url: str = Field(default_factory=lambda data: f\"http://{data['host']}:{data['port']}\")\n    workers: int = Field(alias='worker_count', default=1)\n    proxy: Optional[str] = None  # explicit default needed in V2\n"
+    },
+    {
+     "path": "src/describe.py",
+     "lang": "py",
+     "code": "from pydantic import BaseModel\n\n\ndef describe(model_cls: type[BaseModel]) -> list[str]:\n    \"\"\"Describe each field using model_fields on the class.\"\"\"\n    lines = []\n    for name, info in model_cls.model_fields.items():\n        if info.is_required():\n            default = 'required'\n        elif info.default_factory is not None:\n            default = 'computed by default_factory'\n        else:\n            default = f'default={info.default!r}'\n        alias = f' (alias: {info.alias})' if info.alias else ''\n        lines.append(f'{name}{alias}: {info.annotation} -> {default}')\n    return lines\n"
+    },
+    {
+     "path": "config.json",
+     "lang": "json",
+     "code": "{\n  \"name\": \"api\",\n  \"port\": 9000,\n  \"worker_count\": 4\n}\n"
+    },
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "import json\nfrom pathlib import Path\n\nfrom pydantic import ValidationError\n\nfrom src.describe import describe\nfrom src.models import ServerConfig\n\nprint('Fields:')\nfor line in describe(ServerConfig):\n    print(' ', line)\n\nraw = json.loads(Path('config.json').read_text())\ncfg = ServerConfig(**raw)\nprint('Loaded:', cfg.name, cfg.url, cfg.workers, cfg.proxy)\n\n# Required field missing\ntry:\n    ServerConfig(port=1)\nexcept ValidationError as e:\n    print('Invalid:', [err['loc'][0] for err in e.errors()])\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "Fields:\n  host: <class 'str'> -> default='localhost'\n  port: <class 'int'> -> default=8000\n  name: <class 'str'> -> required\n  url: <class 'str'> -> computed by default_factory\n  workers (alias: worker_count): <class 'int'> -> default=1\n  proxy: typing.Optional[str] -> default=None\nLoaded: api http://localhost:9000 4 None\nInvalid: ['name']"
+  },
+  "checkedAt": "2026-12-04T15:41:00.267Z"
  },
  "model_fields_set": {
   "hard": {
@@ -4618,6 +4960,50 @@
    "output": "usb-c cable | cables | tags=['usb', 'charging'] | sku=UC-10m | unit=cm | supplier=Acme GmbH (DE)\nhdmi adapter | adapters | tags=['hdmi', 'usb'] | sku=HA-4K | unit=cm | supplier=Volta Ltd (UK)\nrejected row 2: dimensions.width: Input should be a valid number, unable to parse string as a number\nsearch 'USB': ['usb-c cable', 'hdmi adapter']\nsku 'UC-10m': usb-c cable"
   },
   "checkedAt": "2026-12-04T05:05:57.721Z"
+ },
+ "WithJsonSchema": {
+  "hard": {
+   "title": "Mode-specific schema overrides for a custom type",
+   "summary": "Uses WithJsonSchema with the mode parameter to give a type different validation and serialization schemas, and includes the full schema with type since the replacement is complete.",
+   "files": [
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "from datetime import timedelta\nfrom typing import Annotated\n\nfrom pydantic import BaseModel, WithJsonSchema\n\n# Stack two WithJsonSchema items, one per mode. Each replaces the whole\n# schema for its mode, so each must include 'type'.\nDuration = Annotated[\n    timedelta,\n    WithJsonSchema(\n        {'type': 'integer', 'description': 'Seconds', 'minimum': 0},\n        mode='validation',\n    ),\n    WithJsonSchema(\n        {'type': 'string', 'description': 'Human readable duration'},\n        mode='serialization',\n    ),\n]\n\n\nclass Job(BaseModel):\n    name: str\n    timeout: Duration\n\n\n# Edge case: a replacement without 'type' would contain no type at all,\n# because the override is complete and nothing is merged in.\nNoType = Annotated[int, WithJsonSchema({'description': 'anything'})]\n\n\nclass Loose(BaseModel):\n    value: NoType\n\n\nif __name__ == '__main__':\n    validation = Job.model_json_schema(mode='validation')\n    serialization = Job.model_json_schema(mode='serialization')\n    print('validation   :', validation['properties']['timeout'])\n    print('serialization:', serialization['properties']['timeout'])\n    print('no type      :', Loose.model_json_schema()['properties']['value'])\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "validation   : {'description': 'Seconds', 'minimum': 0, 'title': 'Timeout', 'type': 'integer'}\nserialization: {'description': 'Human readable duration', 'title': 'Timeout', 'type': 'string'}\nno type      : {'description': 'anything', 'title': 'Value'}"
+  },
+  "complex": {
+   "title": "Config API with a documented custom type",
+   "summary": "Builds a small project where WithJsonSchema describes a non-schemable custom class used in models, exports the schema to a file, and tests it.",
+   "files": [
+    {
+     "path": "app/types.py",
+     "lang": "py",
+     "code": "from typing import Annotated\n\nfrom pydantic import BeforeValidator, PlainSerializer, WithJsonSchema\n\n\nclass Color:\n    \"\"\"A simple RGB color; Pydantic cannot build a schema for it by itself.\"\"\"\n\n    def __init__(self, r: int, g: int, b: int):\n        self.r, self.g, self.b = r, g, b\n\n    @classmethod\n    def parse(cls, value):\n        if isinstance(value, Color):\n            return value\n        if isinstance(value, str) and value.startswith('#') and len(value) == 7:\n            return cls(int(value[1:3], 16), int(value[3:5], 16), int(value[5:7], 16))\n        raise ValueError('expected a color like #rrggbb')\n\n    def to_hex(self) -> str:\n        return f'#{self.r:02x}{self.g:02x}{self.b:02x}'\n\n\n# The validator and serializer handle the data; WithJsonSchema documents it.\n# The dict replaces the schema entirely, so 'type' is included.\nHexColor = Annotated[\n    Color,\n    BeforeValidator(Color.parse),\n    PlainSerializer(lambda c: c.to_hex(), return_type=str),\n    WithJsonSchema(\n        {\n            'type': 'string',\n            'pattern': '^#[0-9a-fA-F]{6}$',\n            'examples': ['#ff8800'],\n        }\n    ),\n]\n"
+    },
+    {
+     "path": "app/models.py",
+     "lang": "py",
+     "code": "from pydantic import BaseModel, Field\n\nfrom app.types import HexColor\n\n\nclass Theme(BaseModel):\n    name: str = Field(min_length=1)\n    primary: HexColor\n    secondary: HexColor\n"
+    },
+    {
+     "path": "export_schema.py",
+     "lang": "py",
+     "code": "import json\n\nfrom app.models import Theme\n\n\ndef main() -> None:\n    schema = Theme.model_json_schema()\n    with open('theme.schema.json', 'w') as f:\n        json.dump(schema, f, indent=2)\n    print(json.dumps(schema['properties']['primary']))\n\n    theme = Theme(name='sunset', primary='#ff8800', secondary='#112233')\n    print(theme.model_dump())\n\n    try:\n        Theme(name='bad', primary='orange', secondary='#000000')\n    except ValueError as exc:\n        print('rejected:', type(exc).__name__)\n\n\nif __name__ == '__main__':\n    main()\n"
+    },
+    {
+     "path": "tests/test_schema.py",
+     "lang": "py",
+     "code": "from app.models import Theme\n\n\ndef test_color_schema_is_overridden():\n    prop = Theme.model_json_schema()['properties']['primary']\n    assert prop['type'] == 'string'\n    assert prop['pattern'] == '^#[0-9a-fA-F]{6}$'\n\n\ndef test_serialization_roundtrip():\n    theme = Theme(name='t', primary='#0a0b0c', secondary='#ffffff')\n    assert theme.model_dump()['primary'] == '#0a0b0c'\n"
+    }
+   ],
+   "run": "python export_schema.py",
+   "output": "{\"type\": \"string\", \"pattern\": \"^#[0-9a-fA-F]{6}$\", \"examples\": [\"#ff8800\"], \"title\": \"Primary\"}\n{'name': 'sunset', 'primary': '#ff8800', 'secondary': '#112233'}\nrejected: ValidationError"
+  },
+  "checkedAt": "2026-12-04T15:41:12.125Z"
  },
  "WrapSerializer": {
   "hard": {

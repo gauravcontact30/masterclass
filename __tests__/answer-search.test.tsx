@@ -331,7 +331,8 @@ test("the model choice is one sliding switch between Claude and Perplexity", asy
   expect(claude.querySelector("svg")).toBeInTheDocument();
   expect(within(perplexity).getByRole("img", { name: "searches the web" })).toBeInTheDocument();
   // It lives inside the search field, alongside the query it governs.
-  const field = screen.getByRole("searchbox", { name: "Ask a question" }).parentElement!;
+  // The box sits in the shared search wrapper (smart-search.tsx), inside the field.
+  const field = screen.getByRole("searchbox", { name: "Ask a question" }).parentElement!.parentElement!;
   expect(field).toContainElement(group);
 
   // The server-advertised default starts selected, and the thumb sits on its stop.

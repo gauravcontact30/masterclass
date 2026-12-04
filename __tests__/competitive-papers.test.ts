@@ -1,4 +1,4 @@
-import { buildExamPapers, COMPETITIVE_YEARS, PAPER_QUESTIONS } from "@/lib/competitive-exams/papers";
+import { buildExamPapers, COMPETITIVE_YEARS, PAPER_QUESTIONS, SUPER_TET_YEARS, TET_YEARS } from "@/lib/competitive-exams/papers";
 import type { Pack } from "@/lib/competitive-exams/types";
 
 // Test-only questions: 420 objective over three subjects, a few noted as asked in 2019, and some written ones.
@@ -36,4 +36,24 @@ test("most asked holds objective and written questions, highest rated first, wri
   expect(set.asked).toHaveLength(450);
   expect(set.asked.map(q => q.stars ?? 0)).toEqual([...set.asked.map(q => q.stars ?? 0)].sort((a, b) => b - a));
   expect(set.asked.find(q => q.id === "s0")).toMatchObject({ marks: 0, answer: "Point 0" });
+});
+
+// TET (user request 2026-12-04): 15 years of TET papers, 2011 to 2025, and a Super TET paper for each year Super TET was held.
+test("TET has a practice paper for each of the last 15 years, with a Super TET paper beside 2018 and 2019", () => {
+  const tetPack: Pack = { ...pack, objective: pack.objective.map((o, i) => ({ ...o, subject: ["Child Development", "Pedagogy", "Mathematics", "Reasoning", "General Knowledge", "Education Policy"][i % 6] })) };
+  const tet = buildExamPapers(tetPack, "tet", "TET Exams");
+  expect(TET_YEARS).toHaveLength(15); expect(TET_YEARS[0]).toBe(2025); expect(TET_YEARS.at(-1)).toBe(2011);
+  expect(tet.years.filter(p => !p.series).map(p => p.year)).toEqual(TET_YEARS);
+  const supers = tet.years.filter(p => p.series === "Super TET");
+  expect(supers.map(p => p.year)).toEqual(SUPER_TET_YEARS);
+  for (const p of supers) {
+    expect(p.title).toBe(`Super TET ${p.year} practice paper`);
+    expect(new Set(p.questions.map(q => q.id)).size).toBe(PAPER_QUESTIONS);
+    expect(p.note).toMatch(/not the \d{4} question paper itself/);
+    // Listed straight after that year's TET paper.
+    const before = tet.years[tet.years.indexOf(p) - 1]; expect(before.year).toBe(p.year); expect(before.series).toBeUndefined();
+  }
+  expect(new Set(tet.years.map(p => p.id)).size).toBe(tet.years.length);
+  // Other exams keep their 12 years.
+  expect(set.years.some(p => p.series)).toBe(false);
 });

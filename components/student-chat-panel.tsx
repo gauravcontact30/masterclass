@@ -261,7 +261,7 @@ export default function StudentChatPanel({ open, onOpenChange, prompt }: { open:
               {message.streaming && message.content && <span className={styles.cursor} aria-hidden="true" />}
               {!message.streaming && message.sources?.length ? <div className={styles.sources}><span>Related app notes</span>{message.sources.map(source => <Link key={source.href} href={source.href} onClick={() => onOpenChange(false)}>{source.title}</Link>)}</div> : null}
               {!message.streaming && message.content && <div className={styles.answerActions}>
-                <button type="button" onClick={() => void copy(index)} aria-label="Copy answer">{copied === index ? <Check size={13} /> : <Copy size={13} />}{copied === index ? "Copied" : "Copy"}</button>
+                <button type="button" onClick={() => void copy(index)} aria-label="Copy answer" title="Copy answer">{copied === index ? <Check size={13} aria-hidden="true" /> : <Copy size={13} aria-hidden="true" />}</button>
                 {index === lastAnswer && <button type="button" onClick={regenerate} disabled={busy || locked} aria-label="Regenerate answer"><RefreshCw size={13} />Regenerate</button>}
               </div>}
               {index === lastAnswer && !message.streaming && message.content && !busy && !locked && <div className={styles.followUps} role="group" aria-label="Follow up on this answer">

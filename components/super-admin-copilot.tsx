@@ -163,7 +163,7 @@ export function SuperAdminCopilot({ page, title, days, query = "" }: { page: Cop
 
     {error && <p role="alert" className={styles.error}>{error}</p>}
     {analysis && <div className={styles.analysis}>
-      <div className={styles.analysisHead}><h3>{analysis.source === "ai" ? "AI analysis" : "Threshold check"}</h3><button type="button" className={styles.ghost} onClick={() => void copy(asText(analysis, title), "Analysis copied.")}><ClipboardCopy size={13} aria-hidden="true" />Copy</button></div>
+      <div className={styles.analysisHead}><h3>{analysis.source === "ai" ? "AI analysis" : "Threshold check"}</h3><button type="button" className={styles.ghost} onClick={() => void copy(asText(analysis, title), "Analysis copied.")} aria-label="Copy analysis" title="Copy analysis"><ClipboardCopy size={13} aria-hidden="true" /></button></div>
       <p className={styles.summary}>{analysis.summary}</p>
       {analysis.actions.length > 0 && <><h4>Recommended actions</h4><Findings items={analysis.actions} /></>}
     </div>}

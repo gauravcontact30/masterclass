@@ -103,8 +103,8 @@ export function CodeFiles({ files, label = "Code example", className, annotate =
       <div className={styles.pane} id={`${id}-panel`} role="tabpanel" aria-labelledby={isCodeExampleTab(file.path, includeConfigTabs) ? `${id}-tab-${active}` : undefined} aria-label={isCodeExampleTab(file.path, includeConfigTabs) ? undefined : file.path}>
         <div className={styles.paneHead}>
           <code className={styles.path}>{file.path}</code>
-          <button type="button" className={styles.copy} onClick={() => void copy()} aria-label={`Copy ${file.path}`}>
-            {copied ? <Check size={13} aria-hidden="true" /> : <Copy size={13} aria-hidden="true" />}{copied ? "Copied" : "Copy"}
+          <button type="button" className={styles.copy} onClick={() => void copy()} aria-label={`Copy ${file.path}`} title={`Copy ${file.path}`}>
+            {copied ? <Check size={13} aria-hidden="true" /> : <Copy size={13} aria-hidden="true" />}
           </button>
         </div>
         {copyFailed && <p className={styles.note} role="status">Copy unavailable. Select the code and copy it manually.</p>}

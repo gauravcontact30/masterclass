@@ -35,8 +35,7 @@ test("Copy takes every command, without prompts or comments, one per line", asyn
   render(<TerminalBlock lines={lines} />);
   fireEvent.click(screen.getByRole("button", { name: "Copy all commands" }));
   await waitFor(() => expect(writeText).toHaveBeenCalledWith("npm i -D sonarqube-scanner\npnpm add -D sonarqube-scanner"));
-  expect(await screen.findByText("Copied")).toBeVisible();
-  expect(screen.getByRole("status")).toHaveTextContent("Copied to clipboard");
+  await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Copied to clipboard"));
 });
 
 test("a single command can be copied on its own", async () => {

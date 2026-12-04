@@ -1046,5 +1046,49 @@
    "output": "Page shows 'Task Board' with an input, all/open/done filters and '0 open'. Adding 'Write docs' and 'Ship release', then checking the first, shows '1 open'. Redux DevTools instance 'TaskBoard' lists tasks/add, tasks/add, tasks/toggle; submitting a blank title records nothing."
   },
   "checkedAt": "2026-12-04T05:28:25.250Z"
+ },
+ "middleware order": {
+  "hard": {
+   "title": "Zoo store: devtools wrapping immer with guarded nested updates",
+   "summary": "Composes `devtools(immer(...))` directly inside `create` for a typed store with several actions that mutate nested arrays through Immer drafts and reject duplicate, unknown and non-positive inputs.",
+   "files": [
+    {
+     "path": "zoo.ts",
+     "lang": "ts",
+     "code": "import { create } from 'zustand'\nimport { devtools, immer } from 'zustand/middleware'\n\ntype Bear = { name: string; fish: number }\n\ntype ZooState = {\n  bears: Bear[]\n  log: string[]\n  addBear: (name: string) => void\n  feed: (name: string, fish: number) => void\n}\n\n// Gotcha from the card: do NOT write immer(devtools(...)).\n// devtools is the outer wrapper, so it is applied last and no other\n// middleware can change setState after DevTools has configured it.\n// The middleware sits directly inside create so TypeScript infers `set` and `state`.\nconst useZooStore = create<ZooState>()(\n  devtools(\n    immer((set) => ({\n      bears: [],\n      log: [],\n      addBear: (name) =>\n        set((state) => {\n          // Edge case: duplicates are recorded instead of added twice\n          if (state.bears.some((b) => b.name === name)) {\n            state.log.push(`skip duplicate ${name}`)\n            return\n          }\n          state.bears.push({ name, fish: 0 })\n          state.log.push(`added ${name}`)\n        }),\n      feed: (name, fish) =>\n        set((state) => {\n          const bear = state.bears.find((b) => b.name === name)\n          if (!bear) {\n            state.log.push(`no bear named ${name}`)\n            return\n          }\n          if (fish <= 0) {\n            state.log.push(`rejected ${fish} fish`)\n            return\n          }\n          // Mutating the draft: immer turns this into a new immutable state\n          bear.fish += fish\n          state.log.push(`fed ${name} ${fish}`)\n        }),\n    })),\n  ),\n)\n\nconst before = useZooStore.getState()\nconst { addBear, feed } = before\n\naddBear('Kuma')\naddBear('Kuma')\nfeed('Kuma', 3)\nfeed('Kuma', -1)\nfeed('Paddington', 2)\n\nconst after = useZooStore.getState()\nconsole.log(after.bears)\nconsole.log(after.log.join('\\n'))\n// The draft mutations never touched the earlier snapshot\nconsole.log('new state object:', before !== after, '| old bears:', before.bears.length)\n"
+    }
+   ],
+   "run": "npx tsx zoo.ts",
+   "output": "[ { name: 'Kuma', fish: 3 } ]\nadded Kuma\nskip duplicate Kuma\nfed Kuma 3\nrejected -1 fish\nno bear named Paddington\nnew state object: true | old bears: 0"
+  },
+  "complex": {
+   "title": "Shopping cart with a devtools(immer(...)) store and checkout module",
+   "summary": "Splits a realistic cart feature into a store module whose middleware order is fixed in one place, a checkout module that reads and updates the store, and an entry script that runs a full shopping session.",
+   "files": [
+    {
+     "path": "src/cartStore.ts",
+     "lang": "ts",
+     "code": "import { create } from 'zustand'\nimport { devtools, immer } from 'zustand/middleware'\n\nexport type CartItem = { sku: string; name: string; price: number; qty: number }\n\nexport type CartState = {\n  items: Record<string, CartItem>\n  orders: string[]\n  addItem: (item: Omit<CartItem, 'qty'>, qty?: number) => void\n  setQty: (sku: string, qty: number) => void\n  removeItem: (sku: string) => void\n  recordOrder: (orderId: string) => void\n}\n\n// Middleware order lives in this one module so every consumer gets the same\n// composition: devtools outermost (applied last), immer inside it.\n// Reversing it to immer(devtools(...)) is the nesting the card warns against.\nexport const useCartStore = create<CartState>()(\n  devtools(\n    immer((set) => ({\n      items: {},\n      orders: [],\n      addItem: (item, qty = 1) =>\n        set((state) => {\n          const existing = state.items[item.sku]\n          if (existing) {\n            existing.qty += qty\n          } else {\n            state.items[item.sku] = { ...item, qty }\n          }\n        }),\n      setQty: (sku, qty) =>\n        set((state) => {\n          if (!state.items[sku]) return\n          // A quantity of zero or less removes the line instead of keeping it\n          if (qty <= 0) {\n            delete state.items[sku]\n          } else {\n            state.items[sku].qty = qty\n          }\n        }),\n      removeItem: (sku) =>\n        set((state) => {\n          delete state.items[sku]\n        }),\n      recordOrder: (orderId) =>\n        set((state) => {\n          state.orders.push(orderId)\n          // Emptying the cart is a plain draft reassignment\n          state.items = {}\n        }),\n    })),\n  ),\n)\n"
+    },
+    {
+     "path": "src/checkout.ts",
+     "lang": "ts",
+     "code": "import { useCartStore, type CartState } from './cartStore'\n\nexport function cartTotal(state: CartState): number {\n  return Object.values(state.items).reduce(\n    (sum, item) => sum + item.price * item.qty,\n    0,\n  )\n}\n\nexport function describeCart(state: CartState): string {\n  const lines = Object.values(state.items).map(\n    (i) => `  ${i.qty} x ${i.name} @ ${i.price.toFixed(2)}`,\n  )\n  return lines.length ? lines.join('\\n') : '  (empty)'\n}\n\nlet nextOrder = 1000\n\n// Reads the store outside React through getState and updates it via an action.\nexport function placeOrder(): { ok: boolean; message: string } {\n  const state = useCartStore.getState()\n  const total = cartTotal(state)\n  if (total === 0) {\n    return { ok: false, message: 'cannot place an empty order' }\n  }\n  const orderId = `ORD-${nextOrder++}`\n  state.recordOrder(orderId)\n  return { ok: true, message: `${orderId} placed for ${total.toFixed(2)}` }\n}\n"
+    },
+    {
+     "path": "src/main.ts",
+     "lang": "ts",
+     "code": "import { useCartStore } from './cartStore'\nimport { cartTotal, describeCart, placeOrder } from './checkout'\n\nconst cart = useCartStore.getState()\n\ncart.addItem({ sku: 'tea', name: 'Green tea', price: 4.5 })\ncart.addItem({ sku: 'mug', name: 'Mug', price: 12 }, 2)\ncart.addItem({ sku: 'tea', name: 'Green tea', price: 4.5 }, 2)\ncart.setQty('mug', 1)\ncart.addItem({ sku: 'spoon', name: 'Spoon', price: 3 })\ncart.setQty('spoon', 0)\n\nconst snapshot = useCartStore.getState()\nconsole.log('Cart:')\nconsole.log(describeCart(snapshot))\nconsole.log('Total:', cartTotal(snapshot).toFixed(2))\n\nconsole.log(placeOrder().message)\nconsole.log(placeOrder().message)\n\nconst final = useCartStore.getState()\nconsole.log('Orders:', final.orders)\n// The earlier snapshot is unchanged because immer produced new state objects\nconsole.log('Snapshot still has', Object.keys(snapshot.items).length, 'lines')\n"
+    },
+    {
+     "path": "package.json",
+     "lang": "json",
+     "code": "{\n  \"name\": \"zustand-cart\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"scripts\": {\n    \"start\": \"tsx src/main.ts\"\n  },\n  \"dependencies\": {\n    \"immer\": \"^10.0.0\",\n    \"zustand\": \"^4.5.0\"\n  },\n  \"devDependencies\": {\n    \"tsx\": \"^4.7.0\",\n    \"typescript\": \"^5.4.0\"\n  }\n}\n"
+    }
+   ],
+   "run": "npx tsx src/main.ts",
+   "output": "Cart:\n  3 x Green tea @ 4.50\n  1 x Mug @ 12.00\nTotal: 25.50\nORD-1000 placed for 25.50\ncannot place an empty order\nOrders: [ 'ORD-1000' ]\nSnapshot still has 2 lines"
+  },
+  "checkedAt": "2026-12-04T05:29:19.039Z"
  }
 }

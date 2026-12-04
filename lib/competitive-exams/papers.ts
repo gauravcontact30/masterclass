@@ -16,6 +16,20 @@ export const PAPER_QUESTIONS = 50;
 export const SAMPLE_PAPERS = 6, MOCK_PAPERS = 6;
 /** The last 12 examination years, newest first. */
 export const COMPETITIVE_YEARS: number[] = Array.from({ length: 12 }, (_, i) => 2025 - i);
+/** TET has the last 15 years (2011, the first CTET, to 2025; user request 2026-12-04). */
+export const TET_YEARS: number[] = Array.from({ length: 15 }, (_, i) => 2025 - i);
+const yearsOf = (exam: ExamId) => exam === "tet" ? TET_YEARS : COMPETITIVE_YEARS;
+/**
+ * The years UP held its Assistant Teacher Recruitment Examination, known as Super TET: 2018 (68,500 posts) and 2019
+ * (69,000 posts). Practice papers are dated only for years the exam was held.
+ */
+export const SUPER_TET_YEARS: number[] = [2019, 2018];
+/** The subjects a Super TET paper draws on, and how many of a 50-question paper each gets (the exam's mix of general
+ * studies, aptitude and teaching, scaled from its 150 questions). */
+const SUPER_TET_MIX: [RegExp, number][] = [
+  [/^(General Knowledge|Polity|History|Geography|General Science|Environmental Studies)$/, 10], [/^Mathematics$/, 10], [/^Reasoning$/, 8],
+  [/^(Child Development|Child Development and Pedagogy|Inclusive Education)$/, 8], [/^(Pedagogy|Language Pedagogy|Mathematics Pedagogy)$/, 8], [/^Education Policy$/, 6],
+];
 
 /** Minutes per question in each exam's main objective paper, from its pattern (lib/competitive-exams/exams.ts). */
 const PACE: Record<ExamId, number> = {
@@ -58,7 +72,7 @@ export function buildExamPapers(pack: Pack, exam: ExamId, examName: string): Pap
 
   const sample = Array.from({ length: SAMPLE_PAPERS }, (_, i) => make(slice(i), "sample", `${examName} Sample Paper ${i + 1}`));
   const mock = Array.from({ length: MOCK_PAPERS }, (_, i) => make(slice(SAMPLE_PAPERS + i), "mock", `${examName} Mock Test ${i + 1}`));
-  const years = COMPETITIVE_YEARS.map((year, i) => {
+  const years = yearsOf(exam).map((year, i) => {
     // Questions noted as asked in this year first, then the paper's usual share of the rest.
     const tagged = pool.filter(o => o.asked.includes(String(year))).slice(0, PAPER_QUESTIONS);
     const ids = new Set(tagged.map(o => o.id));
@@ -68,6 +82,17 @@ export function buildExamPapers(pack: Pack, exam: ExamId, examName: string): Pap
       : `A practice paper for ${year}, written by us with full answers, in the exam's pattern and marking. None of our questions is noted as asked in ${year}, so it is not a copy of the ${year} question paper.`;
     return make([...tagged, ...rest], "year", `${examName} ${year} practice paper`, year, note);
   });
+  // TET: a Super TET practice paper beside the TET paper of each year Super TET was held.
+  if (exam === "tet") for (const year of SUPER_TET_YEARS) {
+    const rs = rng(hash(`super-tet-${year}`));
+    const rows = SUPER_TET_MIX.flatMap(([subjects, count]) => shuffle(rs, pool.filter(o => subjects.test(o.subject))).slice(0, count));
+    const ids = new Set(rows.map(o => o.id));
+    const fill = shuffle(rs, pool.filter(o => !ids.has(o.id))).slice(0, Math.max(0, PAPER_QUESTIONS - rows.length));
+    const paper = make([...rows, ...fill], "year", `Super TET ${year} practice paper`, year,
+      `A practice paper in the pattern of UP's Super TET (Assistant Teacher Recruitment Examination) of ${year}, written by us with full answers: general studies, mathematics, reasoning, child development, pedagogy and education policy. It is not the ${year} question paper itself.`);
+    paper.id = `tet-super-tet-${year}`; paper.series = "Super TET";
+    years.splice(years.findIndex(p => p.year === year) + 1, 0, paper);
+  }
   // Most asked: every question, objective and written, highest rated first.
   const asked = [...pack.objective.map(o => objectiveQuestion(o, exam)), ...pack.subjective.map(writtenQuestion)].sort((a, b) => (b.stars ?? 0) - (a.stars ?? 0));
   const unique = new Set([...sample, ...mock, ...years].flatMap(p => p.questions.map(q => q.id))).size;

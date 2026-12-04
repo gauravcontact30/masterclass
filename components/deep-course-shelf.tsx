@@ -12,6 +12,7 @@ import { pageWindow } from "./pager";
 import { DeepCourseProgress } from "./deep-topic-progress";
 import { ChipPager } from "./chip-pager";
 import styles from "./deep-course.module.css";
+import { SmartSearch } from "./smart-search";
 
 /*
  * Every in-depth course on the platform, on the Learning dashboard and above /learning/lessons: the six hand-written
@@ -65,7 +66,7 @@ export function DeepCourseShelf({ id = "deep-courses", inSheet = false }: { id?:
       <label className={styles.catalogSearch}>
         <Search size={16} aria-hidden="true" />
         <span className={styles.srOnly}>Search courses</span>
-        <input type="search" value={query} onChange={event => { setQuery(event.target.value); reset(); }} placeholder="Search a technology, topic or skill (e.g. hooks, JVM, joins)…" />
+        <SmartSearch clearable={false} value={query} onChange={event => { setQuery(event.target.value); reset(); }} placeholder="Search a technology, topic or skill (e.g. hooks, JVM, joins)…" />
         {query && <button type="button" onClick={() => { setQuery(""); reset(); }} aria-label="Clear search"><X size={14} aria-hidden="true" />Clear</button>}
       </label>
       <div className={styles.catalogStatus} role="radiogroup" aria-label="Status">

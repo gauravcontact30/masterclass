@@ -51,3 +51,21 @@
   .search input { font-size: 16px; }
 }
 @media (prefers-reduced-motion: reduce) { .card, .chips button { transition: none; } .card:hover { transform: none; } }
+
+/* Search with suggestions and a Clear-all button (user request 2026-12-04: every landing search panel has them). */
+.tools { display: flex; align-items: center; gap: 8px; width: min(100%, 440px); }
+.tools .search { position: relative; flex: 1; width: auto; }
+.clearAll { display: grid; flex: none; place-items: center; width: 44px; height: 44px; border: 1px solid #e8e4d8; border-radius: 12px; background: #fff; color: #8f3f23; cursor: pointer; transition: border-color .18s, background-color .18s; }
+.clearAll:hover { border-color: #c96442; background: #fff6ef; }
+.clearAll:focus-visible { outline: 2px solid #c96442; outline-offset: 2px; }
+.suggest { position: absolute; top: calc(100% + 6px); left: 0; right: 0; z-index: 20; display: grid; gap: 2px; max-height: 340px; margin: 0; padding: 6px; overflow-y: auto; list-style: none; border: 1px solid #e8e4d8; border-radius: 12px; background: #fff; box-shadow: 0 18px 40px -18px rgba(20, 20, 19, .35); }
+.suggest li { display: flex; align-items: center; gap: 10px; padding: 7px 8px; border-radius: 9px; cursor: pointer; }
+.suggest li[aria-selected="true"] { background: #fbf3ee; }
+.suggestIcon { display: grid; flex: none; place-items: center; width: 28px; height: 28px; border-radius: 8px; background: #eef4ff; color: #2f6fb0; }
+.suggest li[data-kind="chapter"] .suggestIcon { background: #edf8f0; color: #2f7d4a; }
+.suggest li[data-kind="lesson"] .suggestIcon { background: #fff4e3; color: #a8641a; }
+.suggestText { display: grid; flex: 1; min-width: 0; line-height: 1.3; }
+.suggestText b { overflow: hidden; font-size: 13.5px; font-weight: 600; color: #141413; text-overflow: ellipsis; white-space: nowrap; }
+.suggestText small { overflow: hidden; font-size: 12px; color: #5e5d59; text-overflow: ellipsis; white-space: nowrap; }
+.suggestEnter { flex: none; color: #b1ada1; }
+@media (max-width: 600px) { .tools { width: 100%; } }

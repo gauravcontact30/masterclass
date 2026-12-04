@@ -37,6 +37,7 @@ import mechStyles from "./agentic-workflow.module.css";
 import apiStyles from "./api-docs.module.css";
 import { LearningPicture } from "./learning-picture";
 import { learningImageUrl } from "@/lib/learning-image";
+import { SmartSearch } from "./smart-search";
 
 export const CARDS_PER_PAGE = 4;
 export const CATEGORIES_PER_PAGE = 3;
@@ -669,6 +670,7 @@ function WorkflowStudioReader({
                           <button
                             type="button"
                             aria-label={`Copy command ${index + 1}`}
+                            title="Copy command"
                             onClick={async () => {
                               try {
                                 await navigator.clipboard.writeText(item.command);
@@ -682,7 +684,6 @@ function WorkflowStudioReader({
                             ) : (
                               <Copy size={14} aria-hidden="true" />
                             )}
-                            {copiedTerminalIndex === index ? "Copied" : "Copy"}
                           </button>
                         </div>
                       </li>
@@ -1001,8 +1002,7 @@ export function AgenticWorkflowDashboard() {
         <div className={styles.searchRow}>
           <div className={styles.field}>
             <Search size={16} className={styles.searchIcon} aria-hidden="true" />
-            <input
-              type="text"
+            <SmartSearch type="text" clearable={false}
               placeholder={`Search ${WORKFLOW_USECASES.length} workflow topologies...`}
               value={searchQuery}
               onChange={(e) => handleSearchChange(e.target.value)}

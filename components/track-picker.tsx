@@ -8,6 +8,7 @@ import { BrandOrGlyph } from "./topic-media";
 import { TRACK_FAMILIES, familyOfTrack } from "@/lib/pro-learn/families";
 import type { ProTrack } from "@/lib/pro-learn/tracks";
 import styles from "./track-picker.module.css";
+import { SmartSearch } from "./smart-search";
 
 /*
  * The Technology picker for Lessons, Quiz and Mentors (shadcn Popover + Command). Search ranks every track by its
@@ -112,7 +113,7 @@ export function TrackPicker({ value, onChange, tracks, label = "Technology" }: {
         <Command shouldFilter={false} loop className={styles.command}>
           <div className={styles.search}>
             <Search size={15} aria-hidden="true" />
-            <input autoFocus value={query} onChange={event => setQuery(event.target.value)} placeholder={`Search ${tracks.length} technologies, topics or skills…`} aria-label="Search technologies"
+            <SmartSearch type="text" clearable={false} autoFocus value={query} onChange={event => setQuery(event.target.value)} placeholder={`Search ${tracks.length} technologies, topics or skills…`} aria-label="Search technologies"
               onKeyDown={event => { if (event.key === "Escape" && query) { event.preventDefault(); event.stopPropagation(); setQuery(""); } }} />
             {query && <button type="button" className={styles.clear} onClick={() => setQuery("")} aria-label="Clear search"><X size={13} aria-hidden="true" />Clear</button>}
           </div>

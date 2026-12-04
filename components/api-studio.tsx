@@ -1,13 +1,15 @@
 "use client";
-import { createElement, useEffect, useMemo, useState, type CSSProperties, type ReactNode } from "react";
+import { createElement, useCallback, useEffect, useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import { Anchor, AtSign, BadgeCheck, BookOpen, Box, Braces, Check, ChevronRight, CodeXml, Component, Copy, CornerDownLeft, FileCode2, FlaskConical, Folder, Gauge, Globe, Layers, Lightbulb, Lock, Package, Play, Quote, Rocket, Search, ShieldCheck, SlidersHorizontal, Sparkles, SquareFunction, SquareTerminal, Target, TriangleAlert, Unlock, Workflow, type LucideIcon } from "lucide-react";
 import Link from "@/components/site-link";
-import { Boxes, CheckCheck, Filter, Hash, Layers as LayersIcon, Lightbulb as LightbulbIcon, ListOrdered, Network, Pin, Plug, Puzzle, Server, Shapes, Sigma, SlidersHorizontal as Sliders, SquareTerminal as Terminal, TriangleAlert as Alert, Type, Variable, Wrench } from "lucide-react";
 import { STUDIO_APIS, loadStudio, type StudioResponse } from "@/lib/api-studio";
 import { highlight } from "@/lib/api-studio/highlight";
 import type { ExampleLevel, StudioApi, StudioExample, StudioFile, StudioLang, StudioTech } from "@/lib/api-studio/types";
 import { entryFile, fileOutput } from "@/lib/api-studio/file-output";
 import { studioLang, type ExplorerEntry, type ExplorerPayload } from "@/lib/api-studio/explorer";
+import { ApiModuleGroups, ApiNameInfo, byModule } from "./api-module-groups";
+import { SmartSearch } from "./smart-search";
+import { KindCodeIcon } from "./api-kind-icon";
 import styles from "./api-studio.module.css";
 
 /*
@@ -27,15 +29,6 @@ const KIND_ICON: [RegExp, LucideIcon][] = [
   [/class/i, Box], [/component/i, Component], [/file|convention/i, FileCode2], [/function/i, SquareFunction],
 ];
 export const kindIcon = (kind: string): LucideIcon => KIND_ICON.find(([re]) => re.test(kind))?.[1] ?? CodeXml;
-/** An icon for each identifier kind of the catalog (API_TYPES codes), for the kind filter pills. */
-const KIND_CODE_ICON: Record<string, LucideIcon> = {
-  C: Box, Co: Component, F: SquareFunction, H: Anchor, I: Shapes, T: Type, K: Pin, E: ListOrdered, "@": AtSign, M: Package, D: Quote, P: Filter,
-  CLI: Terminal, SVC: Server, MTH: Workflow, CON: LightbulbIcon, OPT: Sliders, ENV: Variable, MAT: CheckCheck, ERR: Alert, PRV: Plug, TL: Wrench,
-  RES: Boxes, MAC: Hash, TRT: Puzzle, ND: Network, EXP: Sigma,
-};
-function KindCodeIcon({ code, size }: { code: string; size: number }) {
-  return createElement(code === "all" ? LayersIcon : KIND_CODE_ICON[code] ?? CodeXml, { size, "aria-hidden": true });
-}
 function KindIcon({ kind, size }: { kind: string; size: number }) {
   return createElement(kindIcon(kind), { size, "aria-hidden": true });
 }
@@ -47,7 +40,7 @@ function CopyButton({ text, label }: { text: string; label: string }) {
   useEffect(() => { if (!done) return; const t = setTimeout(() => setDone(false), 1600); return () => clearTimeout(t); }, [done]);
   return <button type="button" className={styles.copy} aria-label={label} title={label}
     onClick={() => { void navigator.clipboard?.writeText(text).then(() => setDone(true), () => {}); }}>
-    {done ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}<span>{done ? "Copied" : "Copy"}</span>
+    {done ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}
   </button>;
 }
 
@@ -323,7 +316,6 @@ function LockedPanel({ name, summary, reason }: { name: string; summary?: string
 
 /* ---------------------------------------------------------------- Explorer: every API of the technology */
 type KindLook = { k: string; label: string; c: string };
-const PAGE = 40;
 
 const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 /**
@@ -398,7 +390,6 @@ export function ApiStudio({ id, name, kinds = [], count }: { id: string; name: s
   const [query, setQuery] = useState("");
   const [kind, setKind] = useState("all");
   const [onlyFree, setOnlyFree] = useState(false);
-  const [shown, setShown] = useState(PAGE);
   useEffect(() => {
     if (!names) return;
     let live = true;
@@ -417,7 +408,7 @@ export function ApiStudio({ id, name, kinds = [], count }: { id: string; name: s
   const tech: StudioTech | null | undefined = !names ? null : loaded === undefined ? undefined : loaded?.tech ?? null;
   const payload = data?.id === id ? data.payload : undefined;
   const entries = useMemo(() => payload?.entries ?? [], [payload]);
-  const kindOf = (k: string) => kinds.find(x => x.k === k);
+  const kindOf = useCallback((k: string) => kinds.find(x => x.k === k), [kinds]);
   const kindCounts = useMemo(() => { const m = new Map<string, number>(); for (const e of entries) m.set(e.kind, (m.get(e.kind) ?? 0) + 1); return [...m].sort((a, b) => b[1] - a[1]); }, [entries]);
   const terms = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
   const listed = entries.filter(e => (kind === "all" || e.kind === kind) && (!onlyFree || !e.locked) && terms.every(t => `${e.name} ${e.summary ?? ""}`.toLowerCase().includes(t)));
@@ -429,6 +420,11 @@ export function ApiStudio({ id, name, kinds = [], count }: { id: string; name: s
   const current: Choice | null = choice ?? (names?.length ? { deep: true, name: names[0] } : (() => { const first = listed.find(e => !e.locked) ?? listed[0]; return first ? { deep: false, name: first.name } : null; })());
   const deepApi = current?.deep ? tech?.apis.find(a => a.name === current.name) : undefined;
   const entry = current && !current.deep ? entries.find(e => e.name === current.name) : undefined;
+  // The list under its package/module accordions (user request 2026-12-04); a search or filter opens every heading.
+  const groups = byModule(listed, e => e.module ?? "More APIs", payload?.modules);
+  const filtering = terms.length > 0 || kind !== "all" || onlyFree;
+  // Suggestions for the search box: every API with the module it sits under (smart-search.tsx).
+  const suggestions = useMemo(() => entries.map(e => ({ value: e.name, detail: [e.module, kindOf(e.kind)?.label].filter(Boolean).join(" · ") })), [entries, kindOf]);
 
   return <section className={styles.studio} aria-label={`${name} API Studio`}>
     <header className={styles.studioHead}>
@@ -461,16 +457,17 @@ export function ApiStudio({ id, name, kinds = [], count }: { id: string; name: s
         {payload === undefined ? <div className={styles.loading} role="status"><span /><span /><span />Loading every {name} API…</div>
           : !payload ? <p className={styles.exEmpty} role="status">The {name} reference could not load. Choose the technology again to retry.</p>
           : <>
-            <label className={styles.exSearch}><Search size={14} aria-hidden="true" /><input value={query} onChange={e => { setQuery(e.target.value); setShown(PAGE); }} placeholder={`Search ${entries.length} ${name} APIs`} aria-label={`Search ${name} APIs`} /></label>
+            <label className={styles.exSearch}><Search size={14} aria-hidden="true" /><SmartSearch value={query} onValueChange={setQuery} placeholder={`Search ${entries.length} ${name} APIs`} aria-label={`Search ${name} APIs`} historyKey={`api-studio:${id}`}
+              suggestions={suggestions} onPick={pick => { const found = entries.find(e => e.name === pick.value); if (found) setChoice({ deep: false, name: found.name }); }} /></label>
             <div className={styles.exKinds} role="group" aria-label="Kinds">
-              <button type="button" aria-pressed={kind === "all"} data-all="" onClick={() => { setKind("all"); setShown(PAGE); }}><KindCodeIcon code="all" size={12} /><span>All APIs</span><small>{entries.length}</small></button>
-              {kindCounts.map(([k, n]) => <button key={k} type="button" aria-pressed={kind === k} onClick={() => { setKind(k); setShown(PAGE); }} style={{ "--kc": kindOf(k)?.c ?? "#8e8e93" } as CSSProperties} title={`${kindOf(k)?.label ?? k}: ${n}`}><KindCodeIcon code={k} size={12} /><span>{kindOf(k)?.label ?? k}</span><small>{n}</small></button>)}
+              <button type="button" aria-pressed={kind === "all"} data-all="" onClick={() => setKind("all")}><KindCodeIcon code="all" size={12} /><span>All APIs</span><small>{entries.length}</small></button>
+              {kindCounts.map(([k, n]) => <button key={k} type="button" aria-pressed={kind === k} onClick={() => setKind(k)} style={{ "--kc": kindOf(k)?.c ?? "#8e8e93" } as CSSProperties} title={`${kindOf(k)?.label ?? k}: ${n}`}><KindCodeIcon code={k} size={12} /><span>{kindOf(k)?.label ?? k}</span><small>{n}</small></button>)}
             </div>
             {!member && <label className={styles.exToggle}><input type="checkbox" checked={onlyFree} onChange={e => setOnlyFree(e.target.checked)} />Only the free APIs</label>}
-            <ol>{listed.slice(0, shown).map(e => <li key={e.name}><button type="button" aria-pressed={Boolean(current && !current.deep && current.name === e.name)} data-origin={e.origin} onClick={() => setChoice({ deep: false, name: e.name })}>
-              <i aria-hidden="true" style={{ background: kindOf(e.kind)?.c ?? "#8e8e93" }} /><code>{e.name}</code>{e.locked ? <Lock size={12} aria-label="Subscribers only" /> : e.origin === "official" ? <ShieldCheck size={12} aria-label="Official" /> : null}</button></li>)}</ol>
+            <div className={styles.exGroups}><ApiModuleGroups key={id} ordered label={`${name} APIs by module`} technology={name} technologyId={id} lang={payload.lang} category={payload.category} expandAll={filtering}
+              initial={[(entry?.module ?? groups[0]?.name) || ""]} groups={groups.map(group => ({ name: group.name, path: payload.headingPaths?.[group.name], count: group.items.length, rows: group.items.map(e => <li key={e.name} className={styles.exRow}><button type="button" aria-pressed={Boolean(current && !current.deep && current.name === e.name)} data-origin={e.origin} onClick={() => setChoice({ deep: false, name: e.name })}>
+              <i aria-hidden="true" style={{ background: kindOf(e.kind)?.c ?? "#8e8e93" }} /><code>{e.name}</code>{e.locked ? <Lock size={12} aria-label="Subscribers only" /> : e.origin === "official" ? <ShieldCheck size={12} aria-label="Official" /> : null}</button><span className={styles.exInfo}><ApiNameInfo name={e.name} kind={e.kind} lang={payload.lang} technology={name} module={group.name} path={e.path} /></span></li>) }))} /></div>
             {!listed.length && <p className={styles.exEmpty}>No API matches. Try another word.</p>}
-            {listed.length > shown && <button type="button" className={styles.exMore} onClick={() => setShown(n => n + PAGE)}>Show {Math.min(PAGE, listed.length - shown)} more of {listed.length - shown}</button>}
           </>}
       </aside>
 

@@ -75,6 +75,8 @@ const PAPER_TEXT: [RegExp, string][] = [
     "$1 के लिए हमारा बनाया अभ्यास पेपर, पूरे उत्तर सहित। इसके $3 में से $2 प्रश्न $1 में पूछे गए बताए गए हैं (जारी और स्मृति-आधारित पेपरों से, जितना याद है); बाकी उसी प्रकार के प्रश्न हैं। यह $1 का मूल प्रश्न पत्र नहीं है।"],
   [/^A practice paper for (\d{4}), written by us with full answers, in the exam's pattern and marking\. None of our questions is noted as asked in \d{4}, so it is not a copy of the \d{4} question paper\.$/,
     "$1 के लिए हमारा बनाया अभ्यास पेपर, पूरे उत्तर सहित, परीक्षा के पैटर्न और अंकन में। हमारा कोई प्रश्न $1 में पूछा गया नहीं बताया गया है, इसलिए यह $1 के प्रश्न पत्र की नकल नहीं है।"],
+  [/^A practice paper in the pattern of UP's Super TET \(Assistant Teacher Recruitment Examination\) of (\d{4}), written by us with full answers: general studies, mathematics, reasoning, child development, pedagogy and education policy\. It is not the \d{4} question paper itself\.$/,
+    "उत्तर प्रदेश की सुपर टेट (सहायक अध्यापक भर्ती परीक्षा) $1 के पैटर्न पर हमारा बनाया अभ्यास पेपर, पूरे उत्तर सहित: सामान्य अध्ययन, गणित, तर्कशक्ति, बाल विकास, शिक्षाशास्त्र और शिक्षा नीति। यह $1 का मूल प्रश्न पत्र नहीं है।"],
   [/^A subject-wise test in (.+): (\d+) questions in the exam's own marking, with answers\.$/, "$1 का विषयवार टेस्ट: परीक्षा के अपने अंकन में $2 प्रश्न, उत्तर सहित।"],
 ];
 

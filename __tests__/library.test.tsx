@@ -150,7 +150,7 @@ describe("Library", () => {
     setup({ documents: [done], copiedId: done.id, progress: [{ document_id: done.id, page: 1, completed: true } as never] });
     const card = screen.getByRole("heading", { name: "Done" }).closest("li")!;
     expect(within(card).getAllByText("Completed").length).toBeGreaterThan(0);
-    expect(within(card).getByText("Copied")).toBeInTheDocument();
+    expect(within(card).getByRole("button", { name: "Copied" })).toBeInTheDocument();
     expect(within(card).getByText("हिन्दी")).toBeInTheDocument();
     expect(within(card).getByRole("button", { name: /Learn in App/ })).toBeInTheDocument();
   });

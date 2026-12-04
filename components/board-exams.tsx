@@ -86,7 +86,7 @@ function CodeSheet({ title, lines, steps = false }: { title: string; lines: stri
     <figcaption className={styles.editorBar}>
       <span className={styles.lights} aria-hidden="true"><i /><i /><i /></span>
       <span className={styles.editorTab}>{title}</span>
-      <button type="button" onClick={copy} aria-label={copied ? "Copied" : `Copy ${title}`}>{copied ? <Check size={13} aria-hidden="true" /> : <Copy size={13} aria-hidden="true" />}{copied ? "Copied" : "Copy"}</button>
+      <button type="button" onClick={copy} aria-label={copied ? "Copied" : `Copy ${title}`} title={`Copy ${title}`}>{copied ? <Check size={13} aria-hidden="true" /> : <Copy size={13} aria-hidden="true" />}</button>
     </figcaption>
     <ol className={styles.code}>
       {lines.map((line, index) => {

@@ -40,6 +40,7 @@ function CopyButton({ text, label, className }: { text: string; label: string; c
       type="button"
       className={className ?? styles.copy}
       aria-label={label}
+      title={label}
       onClick={async () => {
         try {
           await navigator.clipboard.writeText(text);
@@ -49,7 +50,6 @@ function CopyButton({ text, label, className }: { text: string; label: string; c
       }}
     >
       {copied ? <Check size={13} aria-hidden="true" /> : <Copy size={13} aria-hidden="true" />}
-      <span>{copied ? "Copied" : "Copy"}</span>
     </button>
   );
 }

@@ -13,6 +13,7 @@ import { Button } from "./ui/button";
 import styles from "./library.module.css";
 import { groupLearningDocuments } from "@/lib/learning-categories";
 import { LearningCategorySection } from "./learning-category-section";
+import { SmartSearch } from "./smart-search";
 
 export type LibraryProps = {
   externalQuery?: string;
@@ -70,9 +71,8 @@ export function Library({ externalQuery, onQueryChange, documents: sourceDocumen
         <LearningLibraryHeading id={headingId} total={documents.length} />
         {externalQuery===undefined&&<div className={styles.search} role="search">
           <Search size={16} className={styles.searchIcon} aria-hidden="true" />
-          <Input
+          <SmartSearch as={Input} clearable={false}
             ref={inputRef}
-            type="search"
             className={styles.searchInput}
             aria-label={t("search")}
             placeholder={t("librarySearchPlaceholder")}
@@ -150,7 +150,7 @@ export function Library({ externalQuery, onQueryChange, documents: sourceDocumen
                         {item.status === "ready" ? (
                           <>
                             <Button size="sm" className={styles.learn} onClick={() => onLearn(item)}><BookOpen size={14} aria-hidden="true" />{saved && !saved.completed && saved.page > 1 ? t("resume") : t("learn")}</Button>
-                            <Button variant="ghost" size="sm" className={styles.secondary} title={copiedId === item.id ? undefined : t("copyNotes")} onClick={() => onCopyNotes(item)}>{copiedId === item.id ? <Check size={13} aria-hidden="true" /> : <Copy size={13} aria-hidden="true" />}<span className={styles.copyLabel}>{copiedId === item.id ? t("notesCopied") : t("copyNotes")}</span></Button>
+                            <Button variant="ghost" size="sm" className={styles.secondary} title={copiedId === item.id ? t("notesCopied") : t("copyNotes")} aria-label={copiedId === item.id ? t("notesCopied") : t("copyNotes")} onClick={() => onCopyNotes(item)}>{copiedId === item.id ? <Check size={13} aria-hidden="true" /> : <Copy size={13} aria-hidden="true" />}</Button>
                             <span className={styles.download}><DownloadLink href={`/api/documents/${item.id}/download`} filename={`masterclass-${item.id}-notes.txt`} /></span>
                           </>
                         ) : (

@@ -395,6 +395,8 @@ export function Videos({ steps, initial, topics, tr, onSyllabus, onPapers }: { s
 }
 
 /* ---------------------------------------------------------------- Papers */
+/** Papers per page in the list (user request 2026-12-04). */
+export const PAPERS_PAGE = 20;
 export function Papers({ base, summary, tr }: { base: string; summary: LabBasics; tr: Tr }) {
   const [index, setIndex] = useState(0);
   const search = useApplied(150);
@@ -411,6 +413,12 @@ export function Papers({ base, summary, tr }: { base: string; summary: LabBasics
     && (entry === "all" || (entry === "free") === p.free) && (!terms.length || matchesTerms(`${p.year || ""} ${p.title}`, terms)));
   const active = (period !== "all" ? 1 : 0) + (entry !== "all" ? 1 : 0);
   const reset = () => { search.set(""); setPeriod("all"); setEntry("all"); };
+  // The page belongs to the filters it was turned under: changing a filter or the search starts again at page 1.
+  const filterKey = `${period}|${entry}|${search.applied}`;
+  const [paging, setPaging] = useState({ key: filterKey, page: 0 });
+  const pages = Math.max(1, Math.ceil(matching.length / PAPERS_PAGE));
+  const page = paging.key === filterKey ? Math.min(paging.page, pages - 1) : 0;
+  const shownPapers = matching.slice(page * PAPERS_PAGE, (page + 1) * PAPERS_PAGE);
   const suggestions: Suggestion[] = terms.length ? summary.papers.filter(p => matchesTerms(`${p.year || ""} ${p.title}`, terms)).slice(0, 6).map(p => ({
     id: `y-${p.index}`, kind: "year" as const, label: p.year ? `${p.year} · ${p.title}` : p.title, hint: tr(`${p.marks} marks · ${p.questions} questions${p.free ? " · Free" : ""}`, `${p.marks} अंक · ${p.questions} प्रश्न${p.free ? " · मुफ़्त" : ""}`),
     pick: () => { setIndex(p.index); search.set(p.year ? String(p.year) : p.title); } })) : [];
@@ -432,16 +440,17 @@ export function Papers({ base, summary, tr }: { base: string; summary: LabBasics
         <FilterChips label={tr("Access", "पहुँच")} icon={Lock} value={entry} onChange={setEntry} options={[
           { id: "all", label: tr("All", "सभी") }, { id: "free", label: tr("Free", "मुफ़्त"), icon: Gift }, { id: "members", label: tr("Members", "सदस्य"), icon: Crown }]} />
       </>} />
-    {/* Every matching paper at once, no pages (user request 2026-11-28). */}
-    {!matching.length && <NoMatch onClear={reset} tr={tr} />}
+    {/* 20 papers a page (user request 2026-12-04; it was every paper at once). */}
+    {!matching.length ? <NoMatch onClear={reset} tr={tr} /> : <Showing from={page * PAPERS_PAGE + 1} to={page * PAPERS_PAGE + shownPapers.length} total={matching.length} query={search.applied} noun={["papers", "पेपर"]} tr={tr} />}
     <ol className={styles.paperList} aria-label={tr("Sample papers", "सैंपल पेपर")}>
-      {matching.map(p => { const lockedPaper = !p.free && !summary.member;
+      {shownPapers.map(p => { const lockedPaper = !p.free && !summary.member;
         return <li key={p.index}><button type="button" aria-current={p.index === index || undefined} data-locked={lockedPaper || undefined} onClick={() => setIndex(p.index)}>
           <b>{p.year || (p.kind === "mock" ? tr(`Test ${nth(p)}`, `टेस्ट ${nth(p)}`) : tr(`Paper ${nth(p)}`, `पेपर ${nth(p)}`))}</b>
-          <span className={styles.paperMeta}>{p.kind === "mock" ? <span className={styles.paperTitle}>{p.title}</span> : !p.year && `${tr("Sample", "सैंपल")} · `}{tr(`${p.marks} marks · ${p.questions} questions`, `${p.marks} अंक · ${p.questions} प्रश्न`)}</span>
+          <span className={styles.paperMeta}>{p.kind === "mock" ? <span className={styles.paperTitle}>{p.title}</span> : p.series ? <span className={styles.paperTitle}>{p.series}</span> : !p.year && `${tr("Sample", "सैंपल")} · `}{tr(`${p.marks} marks · ${p.questions} questions`, `${p.marks} अंक · ${p.questions} प्रश्न`)}</span>
           {p.free ? <small className={styles.free}><Gift size={12} aria-hidden="true" />{tr("Free", "मुफ़्त")}</small> : lockedPaper ? <small className={styles.members}><Lock size={12} aria-hidden="true" />{tr("Members", "सदस्य")}</small> : <small className={styles.open}><CheckCircle2 size={12} aria-hidden="true" />{tr("Open", "खुला")}</small>}
         </button></li>; })}
     </ol>
+    {pages > 1 && <Pager page={page} pages={pages} onPage={next => setPaging({ key: filterKey, page: next })} label={tr("Paper list pages", "पेपर सूची पृष्ठ")} />}
     </div>
     <div className={styles.paperView}>
       {!info ? null : !open ? <Locked summary={summary} kind="papers" tr={tr} paperYear={info.year || undefined} />
@@ -483,9 +492,11 @@ export function PaperSheet({ paper, tr }: { paper: Paper; tr: Tr }) {
           {tr("Section", "खंड")} {section}<small>{paper.questions.filter(q => q.section === section).length}</small>
         </button>)}
       </div>
-      <button type="button" className={styles.filterButton} aria-pressed={answers} onClick={() => setAnswers(a => !a)}>
-        <BookOpenCheck size={15} aria-hidden="true" />{answers ? tr("Hide all answers", "सभी उत्तर छिपाएँ") : tr("Show all answers", "सभी उत्तर दिखाएँ")}
-      </button>
+      {/* Unsolved to practise, solved to check: every paper in both forms (user request 2026-12-04). */}
+      <div className={styles.sectionJump} role="group" aria-label={tr("Paper form", "पेपर का रूप")}>
+        <button type="button" aria-pressed={!answers} onClick={() => setAnswers(false)}><PencilLine size={14} aria-hidden="true" />{tr("Unsolved", "बिना हल")}</button>
+        <button type="button" aria-pressed={answers} onClick={() => setAnswers(true)}><BookOpenCheck size={14} aria-hidden="true" />{tr("Solved", "हल सहित")}</button>
+      </div>
     </div>
     <div className={styles.sheetPaging}>
       <Showing from={safePage * PAPER_QUESTIONS + 1} to={safePage * PAPER_QUESTIONS + shown.length} total={ordered.length} query="" noun={["questions", "प्रश्न"]} tr={tr} />
@@ -640,6 +651,9 @@ function QuizSheet({ quiz, tr, onNext }: { quiz: Extract<LabContent, { kind: "qu
 }
 
 /* ---------------------------------------------------------------- Syllabus */
+/** Minutes to read a chapter's topics and study points at 200 words a minute, at least 1. */
+const readMinutes = (topics: readonly { title: string; points: readonly string[] }[]) =>
+  Math.max(1, Math.round(topics.reduce((n, t) => n + `${t.title} ${t.points.join(" ")}`.split(/\s+/).length, 0) / 200));
 /**
  * Every chapter and topic of the subject (lib/board-lab.ts labSyllabus) with our three study points, open to everyone.
  * Topics with a checked video have "Watch"; the rest say the video is on its way, so nothing in the syllabus is hidden
@@ -684,21 +698,44 @@ export function Syllabus({ chapters, tr, onWatch }: { chapters: SyllabusChapter[
     {!filtered.length ? <NoMatch onClear={reset} tr={tr} /> : <ol className={styles.chapters2}>
       {filtered.map(({ chapter, index, topics }) => { const expanded = searching || open.has(index);
         return <li key={chapter.title} className={styles.chapterCard} data-open={expanded || undefined}>
+          {/* The chapter at a glance (user request 2026-12-04: more core and detailed information, in accordion form):
+              what it covers, its topics, study points, video lessons and reading time, all counted from the syllabus. */}
           <button type="button" className={styles.chapterToggle} aria-expanded={expanded} onClick={() => setOpen(o => { const n = new Set(o); if (n.has(index)) n.delete(index); else n.add(index); return n; })}>
-            <span className={styles.chapterNo}>{String(index + 1).padStart(2, "0")}</span>
-            <span className={styles.chapterText}><b><Mark text={chapter.title} terms={terms} /></b><small>{chapter.summary}</small></span>
-            <span className={styles.chapterMeta}><span>{tr(`${topics.length} topics`, `${topics.length} टॉपिक`)}</span><span>{chapter.level}</span></span>
+            <span className={styles.chapterNo}><small>{tr("Ch", "अ")}</small>{String(index + 1).padStart(2, "0")}</span>
+            <span className={styles.chapterText}><b><Mark text={chapter.title} terms={terms} /></b><small>{chapter.summary}</small>
+              <span className={styles.chapterCovers}><em>{tr("Covers", "शामिल")}</em>{chapter.topics.slice(0, 3).map(t => t.title).join(" · ")}{chapter.topics.length > 3 ? tr(` · +${chapter.topics.length - 3} more`, ` · +${chapter.topics.length - 3} और`) : ""}</span></span>
+            <span className={styles.chapterMeta}>
+              <span><ListTree size={12} aria-hidden="true" />{tr(`${topics.length} topics`, `${topics.length} टॉपिक`)}</span>
+              <span><Clock size={12} aria-hidden="true" />{tr(`${readMinutes(chapter.topics)} min read`, `${readMinutes(chapter.topics)} मिनट`)}</span>
+              <span className={styles.levelPill}><GraduationCap size={12} aria-hidden="true" />{chapter.level}</span>
+            </span>
             <ChevronDown size={16} className={styles.chev} aria-hidden="true" />
           </button>
-          {expanded && <ol className={styles.topicList}>{topics.map(t => <li key={t.no} className={styles.topic}>
-            <span className={styles.topicNo}>{t.no}</span>
-            <div className={styles.topicBody}>
-              <b><Mark text={t.title} terms={terms} /></b>
-              <PointList points={t.points} variant="checks" label={t.title} render={point => <Mark text={point} terms={terms} />} />
-            </div>
-            {t.step ? <button type="button" className={styles.watch} onClick={() => onWatch(t.step!.id)}><PlayCircle size={15} aria-hidden="true" />{tr("Watch", "देखें")}{isFree(t.step) && <em>{tr("Free", "मुफ़्त")}</em>}</button>
-              : !noVideos && <span className={styles.coming}><Clock size={13} aria-hidden="true" />{tr("Video coming", "वीडियो जल्द")}</span>}
-          </li>)}</ol>}
+          {expanded && <div className={styles.chapterBody}>
+            {(() => { const points = chapter.topics.reduce((n, t) => n + t.points.length, 0), videos = chapter.topics.filter(t => t.step).length;
+              return <dl className={styles.glance} aria-label={tr("Chapter at a glance", "अध्याय एक नज़र में")}>
+                <div><dt><ListTree size={14} aria-hidden="true" />{tr("Topics", "टॉपिक")}</dt><dd>{chapter.topics.length}</dd></div>
+                <div><dt><CheckCircle2 size={14} aria-hidden="true" />{tr("Study points", "अध्ययन बिंदु")}</dt><dd>{points}</dd></div>
+                {!noVideos && <div><dt><PlayCircle size={14} aria-hidden="true" />{tr("Video lessons", "वीडियो पाठ")}</dt><dd>{videos}<small>/{chapter.topics.length}</small></dd>
+                  <span className={styles.glanceBar} aria-hidden="true"><span style={{ width: `${(videos / chapter.topics.length) * 100}%` }} /></span></div>}
+                <div><dt><Clock size={14} aria-hidden="true" />{tr("Reading time", "पढ़ने का समय")}</dt><dd>{readMinutes(chapter.topics)}<small> min</small></dd></div>
+              </dl>; })()}
+            {/* Each topic folds on its own: the first is open, every one while searching. */}
+            <ol className={styles.topicList} key={searching ? "search" : "browse"}>{topics.map((t, i) => <li key={t.no} className={styles.topic}>
+              <details open={searching || i === 0}>
+                <summary>
+                  <span className={styles.topicNo}>{t.no}</span>
+                  <span className={styles.topicHead}><b><Mark text={t.title} terms={terms} /></b><small>{tr(`${t.points.length} study points`, `${t.points.length} अध्ययन बिंदु`)}{t.step ? tr(" · video lesson", " · वीडियो पाठ") : ""}</small></span>
+                  <ChevronDown size={15} className={styles.topicChev} aria-hidden="true" />
+                </summary>
+                <div className={styles.topicBody}>
+                  <PointList points={t.points} variant="checks" label={t.title} render={point => <Mark text={point} terms={terms} />} />
+                  {t.step ? <button type="button" className={styles.watch} onClick={() => onWatch(t.step!.id)}><PlayCircle size={15} aria-hidden="true" />{tr("Watch the lesson", "पाठ देखें")}{isFree(t.step) && <em>{tr("Free", "मुफ़्त")}</em>}</button>
+                    : !noVideos && <span className={styles.coming}><Clock size={13} aria-hidden="true" />{tr("Video coming", "वीडियो जल्द")}</span>}
+                </div>
+              </details>
+            </li>)}</ol>
+          </div>}
         </li>; })}
     </ol>}
   </div>;

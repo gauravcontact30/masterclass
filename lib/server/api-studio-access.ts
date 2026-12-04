@@ -30,7 +30,7 @@ export function freeExplorerNames(packageId: string, entries: ExplorerEntry[]): 
 }
 
 /** A locked explorer entry: its name, kind and status, nothing else. */
-export const lockedEntry = ({ name, kind, status }: ExplorerEntry): ExplorerEntry => ({ name, kind, status, origin: "name", locked: true });
+export const lockedEntry = ({ name, kind, status, module, path }: ExplorerEntry): ExplorerEntry => ({ name, kind, status, ...(module ? { module } : {}), ...(path ? { path } : {}), origin: "name", locked: true });
 
 /** How many deep dives a non-member can open per technology. */
 export const FREE_DEEP_DIVES = 1;

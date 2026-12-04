@@ -21,6 +21,7 @@ import { getTechnologyBrandIcon } from "./tech-buzz-brand-icons";
 import { parseStoredRecord, useStoredValue, writeStoredValue } from "@/lib/local-store";
 import styles from "./courses-feed.module.css";
 import { Pager, paged } from "./pager";
+import { SmartSearch } from "./smart-search";
 
 export interface MasterCourseItem {
   id: string;
@@ -680,8 +681,7 @@ export function CoursesFeed() {
           {/* Search Input */}
           <div className={styles.searchWrapper}>
             <Search size={16} className={styles.searchIcon} />
-            <input
-              type="text"
+            <SmartSearch type="text" clearable={false}
               aria-label="Search courses"
               placeholder="Search by architecture, tech stack, instructor..."
               value={searchQuery}

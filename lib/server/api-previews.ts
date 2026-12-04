@@ -10,11 +10,12 @@ import { API_DETAILS } from "@/lib/api-docs-details";
 import { FIELD_GUIDES, FREE_APIS, fieldGuide } from "@/lib/api-field-guides";
 import { shortDefinition } from "@/lib/notes-study";
 import { officialApiCard } from "./official-content";
+import { moduleIndex } from "./api-modules";
 
 export type ApiPreview = ApiEntry & { summary: string; signature: string };
 export type ApiGuideCard = { id: string; name: string; logo: string; tagline: string; version?: string; count: number };
 export type AgenticIndex = Record<string, { sections: string[]; of: Record<string, string> }>;
-export type ApiMapRow = ApiEntry & { summary: string };
+export type ApiMapRow = ApiEntry & { summary: string; module: string; path?: { from: string; full: string } };
 
 const plain = (text: string) => text.replace(/`/g, "");
 
@@ -66,5 +67,6 @@ export function agenticIndex(): AgenticIndex {
 /** Every identifier for a technology page. Locked rows carry the name only: no summary reaches a non-member. */
 export function apiMapRows(pkg: ApiPackage, member: boolean): ApiMapRow[] {
   const free = new Map(apiPreview(pkg).map(item => [item.name, item.summary]));
-  return pkg.entries.filter(entry => !free.has(entry.name)).map(entry => ({ ...entry, summary: member ? storedSummary(pkg, entry.name) : "" }));
+  const modules = moduleIndex(pkg);
+  return pkg.entries.filter(entry => !free.has(entry.name)).map(entry => ({ ...entry, module: modules.of[entry.name] ?? "More APIs", ...(modules.paths[entry.name] ? { path: modules.paths[entry.name] } : {}), summary: member ? storedSummary(pkg, entry.name) : "" }));
 }

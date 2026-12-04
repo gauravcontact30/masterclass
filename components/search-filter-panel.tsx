@@ -9,6 +9,7 @@ import { InputGroup, InputGroupAddon, InputGroupInput } from "./ui/input-group";
 import { Popover, PopoverContent, PopoverTrigger } from "./ui/popover";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "./ui/command";
 import styles from "./notes-toolbar.module.css";
+import { SmartSearch } from "./smart-search";
 
 export type PanelOption = { value: string; label: string; detail?: string; count?: number; group?: string };
 export type PanelFilter = { id: string; label: string; icon: LucideIcon; value: string; defaultValue?: string; options: PanelOption[]; onChange: (value: string) => void };
@@ -40,7 +41,7 @@ export function SearchFilterPanel({ label, text, query, onQueryChange, filters, 
   const activeCount = Number(Boolean(query.trim())) + active.length;
   return <form className={styles.panel} role="search" aria-label={label} onSubmit={event => event.preventDefault()}>
     <header className={styles.header}><div><span className={styles.headerIcon}><SlidersHorizontal size={17} /></span><div><h2><ExpandedText text={text.title} /></h2><p><ExpandedText text={text.description} /></p></div></div>{text.size && <span className={styles.librarySize}><Layers size={13} /><ExpandedText text={text.size} /></span>}</header>
-    <InputGroup className={styles.searchGroup}><InputGroupAddon><Search size={20} aria-hidden="true" /></InputGroupAddon><InputGroupInput ref={input} id={searchId} type="search" aria-label={text.searchLabel} aria-keyshortcuts="Control+k Meta+k" placeholder={text.searchPlaceholder} value={query} onChange={event => onQueryChange(event.target.value)} /><InputGroupAddon align="inline-end">{query && <Button type="button" variant="ghost" size="icon-sm" aria-label={text.clearSearch} onClick={() => { onQueryChange(""); input.current?.focus(); }}><X size={15} /></Button>}<kbd title="Control K or Command K" aria-hidden="true">⌘ / Ctrl K</kbd></InputGroupAddon></InputGroup>
+    <InputGroup className={styles.searchGroup}><InputGroupAddon><Search size={20} aria-hidden="true" /></InputGroupAddon><SmartSearch as={InputGroupInput} clearable={false} ref={input} id={searchId} aria-label={text.searchLabel} aria-keyshortcuts="Control+k Meta+k" placeholder={text.searchPlaceholder} value={query} onChange={event => onQueryChange(event.target.value)} /><InputGroupAddon align="inline-end">{query && <Button type="button" variant="ghost" size="icon-sm" aria-label={text.clearSearch} onClick={() => { onQueryChange(""); input.current?.focus(); }}><X size={15} /></Button>}<kbd title="Control K or Command K" aria-hidden="true">⌘ / Ctrl K</kbd></InputGroupAddon></InputGroup>
     <div className={styles.fields} data-count={filters.length}>{filters.map(filter => <FilterPicker key={filter.id} filter={filter} text={text} />)}</div>
     {activeCount > 0 && <div className={styles.chips} aria-label={text.activeFilters}><span><ExpandedText text={text.active(activeCount)} /></span>
       {query.trim() && <Button type="button" size="sm" variant="secondary" aria-label={text.removeSearch} onClick={() => onQueryChange("")}><Search size={12} /><span>“<ExpandedText text={query} />”</span><X size={12} /></Button>}

@@ -7,6 +7,8 @@ import { useLanguage } from "./language-provider";
 import { PORTALS, type Portal } from "@/lib/portal";
 import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { TargetExamSelect } from "./target-exam-select";
+import { TARGET_NAMES, targetOf } from "@/lib/exam-targets";
 import styles from "./auth-audience-picker.module.css";
 
 /** One option's inside: tinted icon tile, title over its note, and a check that shows on the active option. */
@@ -15,13 +17,6 @@ const Option = ({ icon, title, note, tone }: { icon: ReactNode; title: ReactNode
   <span className={styles.text}>{title}<small>{note}</small></span>
   <span className={styles.check} aria-hidden="true"><Check size={12} strokeWidth={3} /></span>
 </>;
-/** Target exams offered at Exam Aspirants sign-up; the id is the Competitive Exams tab it opens. */
-const TARGETS: [string, string][] = [
-  ["nda", "NDA / NA"], ["defence", "Defence / CDS / AFCAT / Agniveer"], ["banks", "Banks / IBPS / SBI / RBI"], ["railways", "Railways / RRB"],
-  ["ssc", "SSC / CGL / CHSL / MTS"], ["upsc", "IAS / UPSC Civil Services"], ["state-psc", "PCS / State PSC"], ["cbi", "CBI / Intelligence Bureau"],
-  ["income-tax", "Income Tax / CBIC / GST"], ["police", "Police / CAPF"], ["insurance", "LIC / Insurance"], ["tet", "TET / Teaching"],
-];
-
 /** A labelled shadcn Select whose value lives in the destination's query string. */
 function Choice({ id, label, value, items, onChange }: { id: string; label: string; value: string; items: [string, string][]; onChange: (value: string) => void }) {
   return <Field className={styles.choice}>
@@ -52,7 +47,7 @@ export function AuthAudiencePicker({ mode, portal, destination, onDestination }:
       {door("tech", <Option tone="tech" icon={<Briefcase size={16} strokeWidth={2} />} title="Tech Pro" note={hi ? "टेक पेशेवर, कॉलेज विद्यार्थी और IT कर्मचारी · दुनिया भर" : "Tech professionals, college students & IT employees · Worldwide"} />)}
       {(india || portal !== "tech") && <>
         {door("boards", <Option tone="boards" icon={<GraduationCap size={16} strokeWidth={2} />} title="Board Scholars" note={hi ? "कक्षा 10 और 12 · UP Board / CBSE / ICSE" : "Class 10 & 12 · UP Board / CBSE / ICSE / ISC"} />)}
-        {door("competitive", <Option tone="government" icon={<Landmark size={16} strokeWidth={2} />} title="Exam Aspirants" note={hi ? "सरकारी और प्रतियोगी परीक्षाएँ · NDA, बैंक, रेलवे, SSC, UPSC" : "Govt. & competitive exams · NDA, Banks, Railways, SSC, UPSC"} />)}
+        {door("competitive", <Option tone="government" icon={<Landmark size={16} strokeWidth={2} />} title="Exam Aspirants" note={`${hi ? "सरकारी और प्रतियोगी परीक्षाएँ" : "Govt. & competitive exams"} · ${TARGET_NAMES.join(", ")}`} />)}
       </>}
       {/* IELTS Achievers is worldwide, so it is offered everywhere (2026-11-24). */}
       {door("ielts", <Option tone="ielts" icon={<Languages size={16} strokeWidth={2} />} title="IELTS Achievers" note={hi ? "IELTS Academic और General Training · दुनिया भर" : "IELTS Academic & General Training · Worldwide"} />)}
@@ -62,7 +57,11 @@ export function AuthAudiencePicker({ mode, portal, destination, onDestination }:
       <Choice id="auth-class" label={hi ? "आपकी कक्षा" : "Your class"} value={query.get("class") ?? "10"} items={[["10", hi ? "कक्षा 10" : "Class 10"], ["12", hi ? "कक्षा 12" : "Class 12"]]} onChange={value => change("class", value)} />
     </div>}
     {portal === "competitive" && <div className={styles.options}>
-      <Choice id="auth-exam" label={hi ? "आपका लक्ष्य" : "Your target exam"} value={query.get("exam") ?? "nda"} items={TARGETS} onChange={value => change("exam", value)} />
+      {/* Every exam the dashboard holds, grouped, Super TET included; Super TET opens the TET tab (user request 2026-12-04). */}
+      <Field className={styles.choice}>
+        <FieldLabel htmlFor="auth-exam" className={styles.choiceLabel}>{hi ? "आपका लक्ष्य" : "Your target exam"}</FieldLabel>
+        <TargetExamSelect id="auth-exam" hi={hi} value={targetOf(query).value} onChange={target => { query.set("exam", target.exam); if (target.value !== target.exam) { query.set("target", target.value); query.set("type", "papers"); } else query.delete("target"); onDestination(`${PORTALS[portal].home}?${query}`); }} />
+      </Field>
     </div>}
     {portal !== "tech" && <FieldDescription className={styles.hint}>{hi ? "हर पोर्टल का खाता अलग है, अपने ट्रायल और सदस्यता के साथ। एक ही ईमेल से सभी पोर्टल में जुड़ सकते हैं।" : "Each portal is a separate account with its own trial and membership. You can join every portal with the same email."}</FieldDescription>}
   </div>;

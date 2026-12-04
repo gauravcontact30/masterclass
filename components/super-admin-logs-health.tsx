@@ -6,6 +6,7 @@ import { requestJson } from "@/lib/client";
 import { VITAL_THRESHOLDS, vitalRating, type Issue, type LogEntry, type LogLevel, type LogSource, type Percentiles, type VitalName } from "@/lib/logs-health";
 import { Pager } from "./super-admin-pager";
 import styles from "./super-admin-logs-health.module.css";
+import { SmartSearch } from "./smart-search";
 
 type Check = { id: string; label: string; ok: boolean; ms: number | null; note?: string };
 type Route = Percentiles & { route: string; methods: string[]; calls: number; errors5xx: number; errors4xx: number; lastError: string | null };
@@ -223,7 +224,7 @@ function SearchBox({ value, onChange, placeholder, suggestions = [] }: { value: 
   const shown = value.trim() ? suggestions.filter(item => item.toLowerCase().includes(value.trim().toLowerCase()) && item.toLowerCase() !== value.trim().toLowerCase()).slice(0, 6) : [];
   return <div className={styles.search}>
     <Search size={15} aria-hidden="true" />
-    <input type="search" value={value} placeholder={placeholder} aria-label={placeholder} onChange={event => { onChange(event.target.value); setOpen(true); }} onFocus={() => setOpen(true)} onBlur={() => setTimeout(() => setOpen(false), 120)} />
+    <SmartSearch clearable={false} value={value} placeholder={placeholder} aria-label={placeholder} onChange={event => { onChange(event.target.value); setOpen(true); }} onFocus={() => setOpen(true)} onBlur={() => setTimeout(() => setOpen(false), 120)} />
     {value && <button type="button" className={styles.clear} onClick={() => onChange("")} aria-label="Clear search"><X size={14} /></button>}
     {open && shown.length > 0 && <ul className={styles.suggest} role="listbox">{shown.map(item => <li key={item}><button type="button" role="option" aria-selected="false" onMouseDown={event => event.preventDefault()} onClick={() => { onChange(item); setOpen(false); }}><Search size={12} aria-hidden="true" />{item}</button></li>)}</ul>}
   </div>;

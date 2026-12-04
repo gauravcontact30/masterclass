@@ -12,6 +12,7 @@ import { AdminSelect } from "./super-admin-select";
 import { AdminTable, Pager, PAGE_SIZE } from "./super-admin-table";
 import shell from "./super-admin-dashboard.module.css";
 import styles from "./super-admin-support.module.css";
+import { SmartSearch } from "./smart-search";
 
 type Row = Record<string, unknown>;
 const show = (value: unknown) => value === null || value === undefined || value === "" ? "—" : typeof value === "object" ? JSON.stringify(value) : String(value);
@@ -79,7 +80,7 @@ export function SuperAdminLearnerSupport({ users }: { users: Row[] }) {
   return <div className={styles.support}>
     <Card className={shell.panel}>
       <h2>Find a learner</h2>
-      <label className={styles.search}><Search size={16} aria-hidden="true" /><Input aria-label="Search learners by email or id" placeholder="Search by email or user id…" value={search} onChange={e => setSearch(e.target.value)} /></label>
+      <label className={styles.search}><Search size={16} aria-hidden="true" /><SmartSearch type="text" as={Input} aria-label="Search learners by email or id" placeholder="Search by email or user id…" value={search} onChange={e => setSearch(e.target.value)} /></label>
       <ul className={styles.results}>{matches.map(user => <li key={String(user.id)}><button type="button" aria-pressed={selected === user.id} onClick={() => setSelected(String(user.id))}>
         <b>{show(user.email)}</b><small>Joined {when(user.created_at)} · last sign-in {when(user.last_sign_in_at)} · {show(user.role)}</small></button></li>)}</ul>
       {!matches.length && <p className={shell.empty}>No learner matches “{search}”.</p>}

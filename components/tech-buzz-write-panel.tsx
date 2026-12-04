@@ -14,6 +14,7 @@ import { Tabs, TabsList, TabsPanel, TabsTab } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { INK_LIMITS, WRITE_TECHNOLOGIES, type InkListItem, type InkStatus, type InkStory } from "@/lib/tech-buzz-ink";
 import styles from "./tech-buzz-write-panel.module.css";
+import { SmartSearch } from "./smart-search";
 
 /*
  * The panel beside the Slate - Ink editor. Details edits the story's settings, which autosave with the draft through
@@ -130,7 +131,7 @@ export function WritePanel({ meta, story, words, status, stateLine, activeId, st
         <Button variant="outline" size="sm" className={styles.newStory} nativeButton={false} render={<Link href="/tech-buzz/write" onClick={event => { if (!activeId) event.preventDefault(); }} />}><Plus size={15} aria-hidden="true" />New story</Button>
         <div className={styles.search}>
           <Search size={15} aria-hidden="true" />
-          <Input type="search" aria-label="Search your stories" placeholder="Search your stories" value={query} onChange={event => setQuery(event.target.value)} />
+          <SmartSearch as={Input} aria-label="Search your stories" placeholder="Search your stories" value={query} onChange={event => setQuery(event.target.value)} />
         </div>
         <div className={styles.filters} role="group" aria-label="Filter stories">
           {FILTERS.map(item => <button key={item.id} type="button" aria-pressed={filter === item.id} onClick={() => setFilter(item.id)}>{item.label}<small>{counts[item.id]}</small></button>)}

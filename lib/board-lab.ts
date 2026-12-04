@@ -111,7 +111,7 @@ export type LabExam = { exam: string; paper: string; marks: number; minutes: num
   window: { title: string; window: string; status: "official" | "awaiting"; source: string };
   site: string; links: { label: string; href: string; note: string }[] };
 /** `year` is 0 for a paper that belongs to no year (Exam Labs); `kind` tells sample papers, the test series (mock, subject and chapter tests) and year-wise papers apart there. */
-export type LabPaperInfo = { index: number; title: string; year: number; marks: number; minutes: number; questions: number; free: boolean; kind?: "sample" | "mock" | "year" };
+export type LabPaperInfo = { index: number; title: string; year: number; marks: number; minutes: number; questions: number; free: boolean; kind?: "sample" | "mock" | "year"; series?: string };
 /** Always sent, to members and non-members alike: how much there is, never the questions themselves. */
 export type LabSummary = { member: boolean; signedIn: boolean; papers: LabPaperInfo[]; counts: Record<Exclude<LabKind, "papers">, number>; chapters: string[];
   /** Quick Q&A topics, for its filter. */

@@ -7,12 +7,12 @@ import { EmailLink } from "./email-link";
 import { SocialMark } from "./site-contact-links";
 import styles from "./landing-footer-contact.module.css";
 
-/** A small copy button: "Copied" for two seconds, silent where the clipboard is unavailable. */
+/** A small copy icon button: a check for two seconds, silent where the clipboard is unavailable. */
 function CopyValue({ value, label }: Readonly<{ value: string; label: string }>) {
   const [copied, setCopied] = useState(false);
   useEffect(() => { if (!copied) return; const timer = setTimeout(() => setCopied(false), 2000); return () => clearTimeout(timer); }, [copied]);
   return <button type="button" className={styles.copy} aria-label={copied ? `${label} copied` : `Copy ${label}`} title={`Copy ${label}`} onClick={() => { void navigator.clipboard?.writeText(value).then(() => setCopied(true), () => undefined); }}>
-    {copied ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}<span className={styles.copied} aria-live="polite">{copied ? "Copied" : ""}</span>
+    {copied ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}<span className="sr-only" aria-live="polite">{copied ? "Copied" : ""}</span>
   </button>;
 }
 

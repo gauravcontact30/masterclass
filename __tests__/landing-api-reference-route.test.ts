@@ -22,7 +22,14 @@ test("a visitor gets FREE_APIS official APIs in full and every other name locked
   const open = body.entries.filter(e => !e.locked);
   expect(open).toHaveLength(FREE_APIS);
   expect(open.every(e => e.summary && e.origin !== "name")).toBe(true);
-  for (const e of body.entries.filter(x => x.locked)) expect(Object.keys(e).sort()).toEqual(["kind", "locked", "name", "origin", "status"]);
+  for (const e of body.entries.filter(x => x.locked)) expect(Object.keys(e).filter(key => key !== "path").sort()).toEqual(["kind", "locked", "module", "name", "origin", "status"]);
+  // Module headings come with the list so the accordions work for visitors too (lib/api-modules.ts).
+  expect(body.modules).toContain("pandas.DataFrame");
+  expect(body.category).toBe("ai");
+  expect(body.entries.find(e => e.name === "df.nlargest")?.module).toBe("pandas.DataFrame");
+  // Where each API is imported from, for the info icons (lib/api-paths.ts): names only, so visitors get them too.
+  expect(body.entries.find(e => e.name === "df.nlargest")?.path?.full).toBe("pandas.DataFrame.nlargest");
+  expect(body.headingPaths?.["pandas.DataFrame"]).toBe("pandas.DataFrame");
 });
 
 test("a member gets every API, most of them written from the official docs", async () => {

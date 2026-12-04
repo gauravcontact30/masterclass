@@ -11,7 +11,7 @@ import styles from "./landing-api-hero.module.css";
 
 /*
  * The landing API Docs header (user request 2026-12-04: "more creative and professional", true to what API Docs now
- * holds). Left: the promise, what every API page carries, and the numbers. Right: an editor that cycles through eight
+ * holds). Left: the promise and what every API page carries. Right: an editor that cycles through eight
  * technologies, each with the same Simple / Hard / Complex switch as the real pages (lib/landing-api-showcase.ts).
  */
 
@@ -38,10 +38,8 @@ const SHOWCASE_NOTES: Record<ExampleLevel, string> = {
 };
 export type ApiHeroReason = "signin_required" | "subscription_required" | null;
 
-export type ApiHeroFact = { label: string; value: number; hint: string };
-
-export function LandingApiHero({ identifierCount, technologyCount, facts, logoOf, showcase, member = false, reason = "signin_required" }: {
-  identifierCount: number; technologyCount: number; facts: ApiHeroFact[]; logoOf: Record<string, string | null | undefined>;
+export function LandingApiHero({ identifierCount, technologyCount, logoOf, showcase, member = false, reason = "signin_required" }: {
+  identifierCount: number; technologyCount: number; logoOf: Record<string, string | null | undefined>;
   /** The carousel's slides as the page carries them (publicShowcase): locked ones without code. */
   showcase: ShowcaseSlide[];
   /** Members fetch the locked code; `reason` says what a non-member's lock offers (sign in, or a plan). */
@@ -67,10 +65,6 @@ export function LandingApiHero({ identifierCount, technologyCount, facts, logoOf
     </div>
 
     <div className={styles.stage}><CodeCarousel logoOf={logoOf} showcase={showcase} member={member} reason={reason} /></div>
-
-    <dl className={styles.facts}>
-      {facts.map(fact => <div key={fact.label}><dt>{fact.label}</dt><dd>{count(fact.value)}</dd><p>{fact.hint}</p></div>)}
-    </dl>
   </header>;
 }
 

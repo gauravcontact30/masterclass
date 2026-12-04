@@ -6,6 +6,10 @@ import type { StudioExample } from "./types";
  */
 export type ExplorerEntry = {
   name: string; kind: string; status: string; origin: "official" | "reference" | "name";
+  /** The package/module heading it is listed under (lib/api-modules.ts); kept for locked entries too. */
+  module?: string;
+  /** Where it is imported from and its fully qualified name (lib/api-paths.ts), for the info icon; kept for locked entries too. */
+  path?: { from: string; full: string };
   summary?: string; explanation?: string; syntax?: string;
   parameters?: { name: string; type: string; description: string }[];
   returns?: string;
@@ -21,7 +25,13 @@ export type ExplorerEntry = {
   lockedLevels?: ("hard" | "complex")[];
 };
 /** `member` false: only the free APIs are complete; `reason` says what unlocks the rest. */
-export type ExplorerPayload = { id: string; name: string; entries: ExplorerEntry[]; member: boolean; reason: "signin_required" | "subscription_required" | null; free: number };
+export type ExplorerPayload = { id: string; name: string; entries: ExplorerEntry[]; member: boolean; reason: "signin_required" | "subscription_required" | null; free: number;
+  /** Module headings in display order, and the technology's API_CATEGORIES id for the accordions' tint. */
+  modules?: string[]; category?: string;
+  /** Each heading's own module path, for its info icon. */
+  headingPaths?: Record<string, string>;
+  /** The language its import lines are written in (lib/api-paths.ts importLang). */
+  lang?: string };
 
 /** The editor language for an example's language label. */
 export function studioLang(language: string | undefined): "ts" | "tsx" | "py" | "bash" | "json" | "http" {

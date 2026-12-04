@@ -76,7 +76,7 @@ describe("CodeLab", () => {
       fireEvent.click(screen.getByRole("button", { name: "Edit Example code" }));
       fireEvent.change(screen.getByLabelText("Edit Example"), { target: { value: "console.log(7);" } });
       fireEvent.click(screen.getByRole("button", { name: "Copy Example code" }));
-      await screen.findByText("Copied");
+      await waitFor(() => expect(writeText).toHaveBeenCalled());
       expect(writeText).toHaveBeenCalledWith("console.log(7);");
     } finally {
       if (original) Object.defineProperty(navigator, "clipboard", original);

@@ -1,4 +1,5 @@
-import { API_PACKAGES } from "@/lib/api-docs";
+import { API_PACKAGES, apiCategoryOf } from "@/lib/api-docs";
+import { moduleIndex } from "@/lib/server/api-modules";
 import { API_DETAILS } from "@/lib/api-docs-details";
 import { officialApiCard } from "@/lib/server/official-content";
 import { apiExamples } from "@/lib/server/api-examples";
@@ -36,15 +37,16 @@ export async function GET(_request: Request, { params }: { params: Promise<{ pkg
   const { pkg: id } = await params;
   const pkg = API_PACKAGES.find(item => item.id === id);
   if (!pkg) return Response.json({ error: "not_found" }, { status: 404 });
+  const modules = moduleIndex(pkg);
   const entries: ExplorerEntry[] = pkg.entries.map(({ name, kind, status }) => {
-    const entry = entryOf(pkg.id, pkg.name, name, kind, status);
+    const entry = { ...entryOf(pkg.id, pkg.name, name, kind, status), module: modules.of[name], ...(modules.paths[name] ? { path: modules.paths[name] } : {}) };
     // Hard and Complex beside the Simple example, once scripts/generate-api-examples.ts has written them.
     const levels = entry.example ? apiExamples(pkg.id, name) : undefined;
     return levels ? { ...entry, examples: { hard: levels.hard, complex: levels.complex } } : entry;
   });
   const viewer = await studioViewer();
   const free = freeExplorerNames(pkg.id, entries);
-  const body: ExplorerPayload = { id: pkg.id, name: pkg.name, member: viewer.member, reason: viewer.reason, free: free.size,
+  const body: ExplorerPayload = { id: pkg.id, name: pkg.name, member: viewer.member, reason: viewer.reason, free: free.size, modules: modules.sections, headingPaths: modules.headingPaths, lang: modules.lang, category: apiCategoryOf(pkg.id),
     entries: viewer.member ? entries : entries.map(entry => free.has(entry.name) ? explorerSimpleOnly(entry) : lockedEntry(entry)) };
   return Response.json(body, { headers: { "Cache-Control": "private, no-store", Vary: "Cookie" } });
 }

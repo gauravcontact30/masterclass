@@ -12,6 +12,7 @@ import { Input } from "./ui/input";
 import { Textarea } from "./ui/textarea";
 import { Pager } from "./super-admin-table";
 import styles from "./super-admin-users.module.css";
+import { SmartSearch } from "./smart-search";
 
 type Detail = AdminUser & { recentPaths: { path: string; at: string }[] };
 type Pending = { user: AdminUser; action: AdminUserAction | "revoke_sessions"; role?: string };
@@ -113,7 +114,7 @@ export function SuperAdminUsers({ onOpenSupport }: Readonly<{ onOpenSupport?: ()
     <div className={styles.toolbar}>
       <div className={styles.search}>
         <Search size={16} aria-hidden="true" />
-        <input type="search" value={query} onChange={e => setQuery(e.target.value)} placeholder="Search by email, name, user ID or role…" aria-label="Search users" />
+        <SmartSearch clearable={false} value={query} onChange={e => setQuery(e.target.value)} placeholder="Search by email, name, user ID or role…" aria-label="Search users" />
         {query && <button type="button" onClick={() => setQuery("")} aria-label="Clear search"><X size={14} /></button>}
       </div>
       <div className={styles.chips} role="group" aria-label="Filter users">{ADMIN_USER_FILTERS.map(f => { const Icon = FILTER_ICON[f.id]; return <button key={f.id} type="button" className={styles.chip} aria-pressed={filter === f.id} onClick={() => { setFilter(f.id); setPage(1); }}>

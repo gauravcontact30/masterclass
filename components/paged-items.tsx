@@ -3,6 +3,7 @@ import { useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode 
 import { FilterX, Search, X } from "lucide-react";
 import { Pager } from "./pager";
 import styles from "./paged-items.module.css";
+import { SmartSearch } from "./smart-search";
 
 /*
  * Pagination, search and group filters for the long public lists (workflow blueprints, a vocabulary group's words,
@@ -70,7 +71,7 @@ export function PagedItems({ items, label, noun = "items", pageSize = 12, sizes 
     {(search || groupNames.length > 1) && <div className={styles.toolbar}>
       {search && <label className={styles.search}>
         <Search size={16} aria-hidden="true" />
-        <input type="search" value={query} placeholder={placeholder ?? `Search ${items.length} ${noun}`} aria-label={placeholder ?? `Search ${noun}`}
+        <SmartSearch clearable={false} value={query} placeholder={placeholder ?? `Search ${items.length} ${noun}`} aria-label={placeholder ?? `Search ${noun}`}
           onChange={event => { setQuery(event.target.value); setPage(0); }} onKeyDown={event => { if (event.key === "Escape" && query) { event.preventDefault(); setQuery(""); } }} />
         {query && <button type="button" onClick={() => { setQuery(""); setPage(0); }} aria-label="Clear search"><X size={15} aria-hidden="true" /></button>}
       </label>}

@@ -36,7 +36,6 @@
 .out { color: var(--ink); }
 .copy { display: inline-flex; flex: none; align-items: center; gap: 4px; min-width: 24px; min-height: 24px; padding: 0 4px; border: 1px solid #e8e6dc; border-radius: 7px; background: #fff; color: var(--ink); font: inherit; font-size: 11px; cursor: pointer; }
 .copy:hover { border-color: var(--ink); }
-.copied:empty { display: none; }
 .panel :is(a, button):focus-visible { outline: 2px solid #bb5834; outline-offset: 2px; }
 
 @media (max-width: 420px) {

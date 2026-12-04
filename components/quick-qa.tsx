@@ -7,6 +7,7 @@ import { Pager } from "@/components/pager";
 import type { QuickItem } from "@/lib/quick-qa";
 import shared from "./board-exams.module.css";
 import styles from "./quick-qa.module.css";
+import { SmartSearch } from "./smart-search";
 
 /* The Quick Q&A list shared by the Board Exams and Competitive Exams pages: one-line questions with the short answer
    in view, searchable, filtered by topic and paged. Rendered inside those pages, so it uses their colour tokens. */
@@ -35,7 +36,7 @@ export function QuickQa({ items, panelId }: { items: QuickItem[]; /** The panel 
       <div className={shared.search} role="search">
         <label htmlFor={inputId} className={shared.srOnly}>Search quick questions</label>
         <Search size={17} aria-hidden="true" />
-        <input id={inputId} type="search" autoComplete="off" spellCheck={false} placeholder="Search quick questions and answers…" value={query} onChange={event => { setQuery(event.target.value); setPage(0); }} />
+        <SmartSearch clearable={false} id={inputId} autoComplete="off" spellCheck={false} placeholder="Search quick questions and answers…" value={query} onChange={event => { setQuery(event.target.value); setPage(0); }} />
         {query && <button type="button" className={shared.clear} onClick={() => { setQuery(""); setPage(0); }} aria-label="Clear search"><X size={15} aria-hidden="true" /></button>}
       </div>
       <ExamSelect id={topicId} label="Topic" value={topic} onChange={next => { setTopic(next); setPage(0); }} options={topics} allLabel={`All topics (${items.length})`} />

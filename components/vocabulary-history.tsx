@@ -13,6 +13,7 @@ import { InputGroup, InputGroupAddon, InputGroupInput, InputGroupButton } from "
 import searchStyles from "./answer-search.module.css";
 import { Pager } from "./pager";
 import styles from "./vocabulary-history.module.css";
+import { SmartSearch } from "./smart-search";
 
 const cardSchema = z.object({ entry: englishWordSchema, source: z.enum(["library", "dictionary", "ai"]), notice: z.string().optional(), at: z.number().finite(), checked: z.boolean().optional(), language: z.enum(["en", "hi"]).optional() });
 export type WordHistoryCard = WordLookup & { at: number; checked?: boolean; language?: "en" | "hi" };
@@ -122,7 +123,7 @@ export function VocabularyHistory({ cards, selectedWord, onOpen, onUpdate, onDel
         <Label className={searchStyles.srOnly} htmlFor={`${id}-search`}>Search cards</Label>
         <InputGroup className={styles.searchField}>
           <InputGroupAddon><Search size={15} aria-hidden="true" /></InputGroupAddon>
-          <InputGroupInput id={`${id}-search`} type="search" placeholder="Word or meaning…" value={query} onChange={event => { setQuery(event.target.value); setPage(0); }} />
+          <SmartSearch as={InputGroupInput} clearable={false} id={`${id}-search`} placeholder="Word or meaning…" value={query} onChange={event => { setQuery(event.target.value); setPage(0); }} />
           {query && <InputGroupAddon align="inline-end"><InputGroupButton aria-label="Clear search" size="icon-xs" onClick={() => { setQuery(""); setPage(0); }}><X size={14} /></InputGroupButton></InputGroupAddon>}
         </InputGroup>
       </div>

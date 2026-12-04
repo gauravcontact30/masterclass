@@ -20,6 +20,8 @@ export type LandingApiGuide = {
   topics?: string[]; kinds?: ApiKindCount[];
 };
 export type ApiKindCount = { k: string; n: number };
+/** /api/landing/api-guides, per technology: a full field guide (id, name and logo included), or the short preview of one without. */
+export type LandingApiGuideEntry = Pick<LandingApiGuide, "tagline" | "count" | "free" | "locked" | "topics" | "kinds"> & Partial<LandingApiGuide>;
 
 /** A technology's APIs counted by kind, largest first; past `top` kinds the rest are folded into one "+" entry. */
 export function apiKindMix(entries: readonly { kind: string }[], top = 5): ApiKindCount[] {
@@ -33,8 +35,32 @@ export function apiKindMix(entries: readonly { kind: string }[], top = 5): ApiKi
 export type LandingApiTech = { id: string; name: string; logo: string | null; icon: string; count: number; category: string };
 export type LandingProPreview = {
   techy: { topics: LandingTechyTopic[]; questionCount: number; vocabularyCount: number; puzzleCount: number; puzzles: LandingPuzzle[]; polyglot: PolyglotConcept };
-  api: { guides: LandingApiGuide[]; technologies: LandingApiTech[]; categories: { id: string; label: string }[]; identifierCount: number; technologyCount: number; types: { k: string; label: string; c: string }[]; showcase: ShowcaseSlide[] };
+  /** `guides` holds the guides sent in full (this week's pick); `featured` lists every field-guide technology, in order. */
+  api: { guides: LandingApiGuide[]; featured: string[]; starters: { name: string; tech: string }[]; technologies: LandingApiTech[]; categories: { id: string; label: string }[]; identifierCount: number; technologyCount: number; types: { k: string; label: string; c: string }[]; showcase: ShowcaseSlide[] };
 };
+
+/** The technologies with a field guide, in the order the section lists them: the core guides rotate weekly and come
+ * first (this week's pick leads), the AWS services follow. Only those with an API library. */
+export function featuredGuideIds(day = 0): string[] {
+  const core = FIELD_GUIDES.filter(g => !g.id.startsWith("aws-")), aws = FIELD_GUIDES.filter(g => g.id.startsWith("aws-"));
+  return [...rotateDaily(core, day), ...aws].filter(guide => API_PACKAGES.some(pkg => pkg.id === guide.id)).map(guide => guide.id);
+}
+
+/** One field guide as the landing API Docs section shows it; `day` turns over the sample of locked names. */
+export function fieldGuideCard(id: string, day = 0): LandingApiGuide | undefined {
+  const guide = fieldGuide(id), pkg = API_PACKAGES.find(item => item.id === id);
+  if (!guide || !pkg) return undefined;
+  const kinds = new Map(pkg.entries.map(entry => [entry.name, entry.kind]));
+  const free = guide.essentials.filter(item => kinds.has(item.name));
+  const open = new Set(free.map(item => item.name));
+  return {
+    id: guide.id, name: guide.name, logo: guide.logo, tagline: guide.tagline, version: guide.version, install: guide.install, count: pkg.entries.length,
+    idea: guide.idea, mentalModel: guide.mentalModel, pitfalls: guide.pitfalls, source: guide.source, checked: CHECKED_AT,
+    topics: pkg.topics, kinds: apiKindMix(pkg.entries),
+    free: free.map(item => ({ ...item, kind: kinds.get(item.name) ?? "" })),
+    locked: takeDaily(pkg.entries.filter(entry => !open.has(entry.name)), day, 8).map(({ name, kind }) => ({ name, kind })),
+  };
+}
 
 /**
  * Server-only summary of the dashboard Techy and API Docs libraries. The full
@@ -58,21 +84,12 @@ export function landingProPreview(day = 0): LandingProPreview {
       puzzles: takeDaily(TECHY_PUZZLES, day, TECHY_PUZZLES.length).map(({ title, code, output, explanation }) => ({ title, code, output, explanation })),
     },
     api: {
-      // The core guides rotate weekly and come first (this week's pick is one of them); the AWS services follow.
-      guides: [...rotateDaily(FIELD_GUIDES.filter(g => !g.id.startsWith("aws-")), day), ...FIELD_GUIDES.filter(g => g.id.startsWith("aws-"))].flatMap(guide => {
-        const pkg = API_PACKAGES.find(item => item.id === guide.id);
-        if (!pkg) return [];
-        const kinds = new Map(pkg.entries.map(entry => [entry.name, entry.kind]));
-        const free = guide.essentials.filter(item => kinds.has(item.name));
-        const open = new Set(free.map(item => item.name));
-        return [{
-          id: guide.id, name: guide.name, logo: guide.logo, tagline: guide.tagline, version: guide.version, install: guide.install, count: pkg.entries.length,
-          idea: guide.idea, mentalModel: guide.mentalModel, pitfalls: guide.pitfalls, source: guide.source, checked: CHECKED_AT,
-          topics: pkg.topics, kinds: apiKindMix(pkg.entries),
-          free: free.map(item => ({ ...item, kind: kinds.get(item.name) ?? "" })),
-          locked: takeDaily(pkg.entries.filter(entry => !open.has(entry.name)), day, 8).map(({ name, kind }) => ({ name, kind })),
-        }];
-      }),
+      // Only this week's pick is sent in full (all 33 field guides were ~94 KB of the home page's RSC payload, ~30 KB
+      // gzipped, 2026-12-04); the others arrive from /api/landing/api-guides when a visitor reaches for the rail.
+      guides: featuredGuideIds(day).slice(0, 1).flatMap(id => fieldGuideCard(id, day) ?? []),
+      featured: featuredGuideIds(day),
+      // The search box's suggestions: the first free API of the first six core guides.
+      starters: featuredGuideIds(day).filter(id => !id.startsWith("aws-")).slice(0, 6).flatMap(id => { const name = fieldGuideCard(id, day)?.free[0]?.name; return name ? [{ name, tech: id }] : []; }),
       technologies: API_CATEGORIES.flatMap(category => category.packages.flatMap(id => {
         const pkg = API_PACKAGES.find(item => item.id === id);
         return pkg ? [{ id, name: pkg.name, logo: fieldGuide(id)?.logo ?? brandAssetFor(pkg.name)?.src ?? null, icon: pkg.icon, count: pkg.entries.length, category: category.id }] : [];

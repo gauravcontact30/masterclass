@@ -11,7 +11,7 @@ beforeAll(() => {
   window.matchMedia = jest.fn().mockReturnValue({ matches: false, addEventListener: jest.fn(), removeEventListener: jest.fn() }) as unknown as typeof window.matchMedia;
 });
 
-const hero = (showcase: ShowcaseSlide[] = SHOWCASE, member = true) => render(<LandingApiHero showcase={showcase} member={member} identifierCount={7620} technologyCount={91} logoOf={{}} facts={[{ label: "Technologies", value: 91, hint: "" }]} />);
+const hero = (showcase: ShowcaseSlide[] = SHOWCASE, member = true) => render(<LandingApiHero showcase={showcase} member={member} identifierCount={7620} technologyCount={91} logoOf={{}} />);
 const slide = () => screen.getByRole("group", { name: /of 8:/ }).getAttribute("aria-label");
 
 test("covers the eight requested technologies, each at three levels", () => {

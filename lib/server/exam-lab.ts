@@ -242,7 +242,7 @@ export async function examLabSummary(key: string, hindi = false): Promise<ExamLa
   const m = await material(key, hindi);
   return {
     member: access.member, signedIn: access.signedIn,
-    papers: m.papers.map((p, index) => ({ index, title: p.title, year: p.year ?? 0, kind: p.kind, marks: p.marks, minutes: p.minutes, questions: p.questions.length, free: index === 0 })),
+    papers: m.papers.map((p, index) => ({ index, title: p.title, year: p.year ?? 0, kind: p.kind, marks: p.marks, minutes: p.minutes, questions: p.questions.length, free: index === 0, ...(p.series ? { series: p.series } : {}) })),
     counts: { subjective: m.subjective.length, objective: m.objective.length, quiz: QUIZ_SETS, asked: m.asked.length, quick: m.quick.length, notes: 0 },
     chapters: [...new Set([...m.objective, ...m.subjective].map(q => q.ch))],
     quickTopics: [...new Set(m.quick.map(item => item.topic))], info: m.info, ...(m.syllabus ? { syllabus: m.syllabus } : {}),
