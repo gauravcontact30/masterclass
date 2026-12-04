@@ -2941,3 +2941,197 @@
 {"at":"2026-12-04T16:55:00.082Z","file":"langgraph","key":"UpdatesStreamPart","status":"ok","usage":{"input":2128,"output":2491,"cost":0.043749}}
 {"at":"2026-12-04T16:55:00.555Z","file":"langgraph","key":"UpdatesTransformer","status":"ok","usage":{"input":2024,"output":2406,"cost":0.042162}}
 {"at":"2026-12-04T16:55:02.895Z","file":"langgraph","key":"ValuesStreamPart","status":"ok","usage":{"input":2176,"output":2275,"cost":0.040653}}
+{"at":"2026-12-04T17:12:25.030Z","file":"langchain","key":"accepts_context","status":"ok","usage":{"input":1788,"output":1948,"cost":0.034584}}
+{"at":"2026-12-04T17:12:25.053Z","file":"langchain","key":"aget_prompts","status":"ok","usage":{"input":2084,"output":2323,"cost":0.041097}}
+{"at":"2026-12-04T17:12:25.053Z","file":"langchain","key":"asyncio_accepts_context","status":"ok","usage":{"input":1820,"output":2235,"cost":0.038985}}
+{"at":"2026-12-04T17:12:25.053Z","file":"langchain","key":"AsyncCallbackManagerForRetrieverRun","status":"ok","usage":{"input":2520,"output":2446,"cost":0.04425}}
+{"at":"2026-12-04T17:12:38.369Z","file":"langchain","key":"CallbackManagerForRetrieverRun","status":"ok","usage":{"input":2060,"output":2037,"cost":0.036735}}
+{"at":"2026-12-04T17:12:38.910Z","file":"langchain","key":"ContextEdit","status":"ok","usage":{"input":1832,"output":2120,"cost":0.037296}}
+{"at":"2026-12-04T17:12:39.609Z","file":"langchain","key":"FewShotChatMessagePromptTemplate","status":"ok","usage":{"input":2151,"output":2370,"cost":0.042003}}
+{"at":"2026-12-04T17:12:50.753Z","file":"langchain","key":"get_async_callback_manager_for_config","status":"ok","usage":{"input":1918,"output":1879,"cost":0.033939}}
+{"at":"2026-12-04T17:12:50.526Z","file":"langchain","key":"FilterDirective","status":"ok","usage":{"input":1730,"output":3068,"cost":0.05121}}
+{"at":"2026-12-04T17:12:36.348Z","file":"langchain","key":"BaseChatPromptTemplate","status":"ok","usage":{"input":2074,"output":2311,"cost":0.10608899999999999}}
+{"at":"2026-12-04T17:13:01.489Z","file":"langchain","key":"get_llm_cache","status":"ok","usage":{"input":1722,"output":2173,"cost":0.037761}}
+{"at":"2026-12-04T17:13:11.160Z","file":"langchain","key":"get_runtime_environment","status":"ok","usage":{"input":1776,"output":2189,"cost":0.038163}}
+{"at":"2026-12-04T17:13:11.596Z","file":"langchain","key":"HumanMessagePromptTemplate","status":"ok","usage":{"input":1826,"output":2011,"cost":0.035643}}
+{"at":"2026-12-04T17:13:14.168Z","file":"langchain","key":"is_subsequence","status":"ok","usage":{"input":1963,"output":2448,"cost":0.042609}}
+{"at":"2026-12-04T17:12:53.128Z","file":"langchain","key":"get_bolded_text","status":"ok","usage":{"input":1757,"output":3240,"cost":0.100407}}
+{"at":"2026-12-04T17:13:24.393Z","file":"langchain","key":"MCPElicitationAccept","status":"ok","usage":{"input":1997,"output":1863,"cost":0.033936}}
+{"at":"2026-12-04T17:13:26.896Z","file":"langchain","key":"MCPElicitationCancel","status":"ok","usage":{"input":1837,"output":1888,"cost":0.033831}}
+{"at":"2026-12-04T17:13:28.338Z","file":"langchain","key":"MCPElicitationUrlRequest","status":"ok","usage":{"input":1966,"output":2838,"cost":0.048468}}
+{"at":"2026-12-04T17:13:31.416Z","file":"langchain","key":"messages_to_dict","status":"ok","usage":{"input":1875,"output":2450,"cost":0.042375}}
+{"at":"2026-12-04T17:13:38.548Z","file":"langchain","key":"ModelRateLimitError","status":"ok","usage":{"input":1839,"output":2194,"cost":0.038427}}
+{"at":"2026-12-04T17:13:36.000Z","file":"langchain","key":"ModelAuthenticationError","status":"ok","usage":{"input":1850,"output":1879,"cost":0.06744}}
+{"at":"2026-12-04T17:13:44.498Z","file":"langchain","key":"ModelRefusalMiddleware","status":"ok","usage":{"input":1928,"output":2258,"cost":0.039654}}
+{"at":"2026-12-04T17:13:52.390Z","file":"langchain","key":"ProviderToolSearchMiddleware","status":"ok","usage":{"input":2110,"output":2467,"cost":0.043335}}
+{"at":"2026-12-04T17:13:47.190Z","file":"langchain","key":"parse_and_check_json_markdown","status":"ok","usage":{"input":2017,"output":3326,"cost":0.055941}}
+{"at":"2026-12-04T17:13:57.681Z","file":"langchain","key":"r_sa_check","status":"ok","usage":{"input":1890,"output":2528,"cost":0.04359}}
+{"at":"2026-12-04T17:13:57.729Z","file":"langchain","key":"ServerToolResult","status":"ok","usage":{"input":2579,"output":3417,"cost":0.058992}}
+{"at":"2026-12-04T17:14:09.522Z","file":"langchain","key":"SystemMessagePromptTemplate","status":"ok","usage":{"input":1963,"output":2034,"cost":0.036399}}
+{"at":"2026-12-04T17:14:12.055Z","file":"langchain","key":"ToolErrorMiddleware","status":"ok","usage":{"input":2370,"output":2573,"cost":0.045705}}
+{"at":"2026-12-04T17:14:27.395Z","file":"langflow","key":"AI/ML API Embeddings","status":"ok","usage":{"input":2282,"output":2264,"cost":0.040806}}
+{"at":"2026-12-04T17:14:19.028Z","file":"langflow","key":"Additional embedding models","status":"rejected","reason":"hard: does not use Additional embedding models","usage":{"input":2026,"output":2155,"cost":0.082311}}
+{"at":"2026-12-04T17:14:07.179Z","file":"langchain","key":"stringify_value","status":"ok","usage":{"input":1730,"output":2490,"cost":0.093165}}
+{"at":"2026-12-04T17:14:22.443Z","file":"langflow","key":"Additional language models","status":"rejected","reason":"hard: does not use Additional language models","usage":{"input":2302,"output":2372,"cost":0.081702}}
+{"at":"2026-12-04T17:14:47.464Z","file":"langflow","key":"Amazon Bedrock Embeddings","status":"ok","usage":{"input":2458,"output":2600,"cost":0.046374}}
+{"at":"2026-12-04T17:14:46.386Z","file":"langflow","key":"Amazon Bedrock Converse","status":"ok","usage":{"input":2598,"output":2907,"cost":0.051399}}
+{"at":"2026-12-04T17:14:40.661Z","file":"langflow","key":"AI/ML API text generation","status":"rejected","reason":"hard: does not use AI/ML API text generation","usage":{"input":2654,"output":2576,"cost":0.093429}}
+{"at":"2026-12-04T17:15:02.850Z","file":"langflow","key":"Astra DB","status":"ok","usage":{"input":2545,"output":2290,"cost":0.041985}}
+{"at":"2026-12-04T17:14:48.313Z","file":"langflow","key":"Anthropic text generation","status":"rejected","reason":"complex: does not use Anthropic text generation","usage":{"input":2342,"output":2738,"cost":0.094857}}
+{"at":"2026-12-04T17:15:08.493Z","file":"langflow","key":"Astra DB CQL","status":"ok","usage":{"input":2541,"output":2589,"cost":0.046458}}
+{"at":"2026-12-04T17:15:02.217Z","file":"langflow","key":"arXiv search","status":"ok","usage":{"input":1906,"output":3651,"cost":0.060483}}
+{"at":"2026-12-04T17:15:16.208Z","file":"langflow","key":"Astra DB Data API","status":"ok","usage":{"input":2745,"output":2879,"cost":0.05142}}
+{"at":"2026-12-04T17:15:20.194Z","file":"langflow","key":"Azure OpenAI","status":"ok","usage":{"input":2726,"output":2989,"cost":0.053013}}
+{"at":"2026-12-04T17:15:23.012Z","file":"langflow","key":"Azure OpenAI Embeddings","status":"ok","usage":{"input":2313,"output":2801,"cost":0.048954}}
+{"at":"2026-12-04T17:15:25.987Z","file":"langflow","key":"BigQuery","status":"ok","usage":{"input":2018,"output":2339,"cost":0.041139}}
+{"at":"2026-12-04T17:15:32.263Z","file":"langflow","key":"Bing Search API","status":"ok","usage":{"input":2060,"output":2295,"cost":0.040605}}
+{"at":"2026-12-04T17:15:36.087Z","file":"langflow","key":"Cassandra Chat Memory","status":"ok","usage":{"input":2481,"output":2418,"cost":0.043713}}
+{"at":"2026-12-04T17:15:38.215Z","file":"langflow","key":"Cassandra Graph","status":"ok","usage":{"input":2602,"output":3028,"cost":0.053226}}
+{"at":"2026-12-04T17:15:46.168Z","file":"langflow","key":"Cleanlab Evaluator","status":"ok","usage":{"input":2430,"output":2468,"cost":0.04431}}
+{"at":"2026-12-04T17:15:39.585Z","file":"langflow","key":"Cassandra vector store","status":"ok","usage":{"input":2104,"output":3543,"cost":0.059457}}
+{"at":"2026-12-04T17:15:49.606Z","file":"langflow","key":"Cleanlab RAG Evaluator","status":"ok","usage":{"input":2743,"output":3169,"cost":0.055764}}
+{"at":"2026-12-04T17:16:06.633Z","file":"langflow","key":"Cohere Embeddings","status":"ok","usage":{"input":2330,"output":2576,"cost":0.04563}}
+{"at":"2026-12-04T17:16:03.460Z","file":"langflow","key":"Cloudflare Workers AI Embeddings","status":"ok","usage":{"input":2252,"output":4018,"cost":0.067026}}
+{"at":"2026-12-04T17:15:57.593Z","file":"langflow","key":"Cleanlab Remediator","status":"ok","usage":{"input":2440,"output":5027,"cost":0.082725}}
+{"at":"2026-12-04T17:16:01.912Z","file":"langflow","key":"ClickHouse vector store","status":"ok","usage":{"input":2170,"output":4443,"cost":0.073155}}
+{"at":"2026-12-04T17:16:20.557Z","file":"langflow","key":"Cohere text generation","status":"ok","usage":{"input":2577,"output":2454,"cost":0.044541}}
+{"at":"2026-12-04T17:16:28.513Z","file":"langflow","key":"Combinatorial Reasoner","status":"ok","usage":{"input":2239,"output":3140,"cost":0.053817}}
+{"at":"2026-12-04T17:16:31.313Z","file":"langflow","key":"Confluent Kafka Consumer","status":"ok","usage":{"input":2587,"output":3021,"cost":0.053076}}
+{"at":"2026-12-04T17:16:28.842Z","file":"langflow","key":"CometAPI text generation","status":"rejected","reason":"hard: does not use CometAPI text generation","usage":{"input":2370,"output":2640,"cost":0.093015}}
+{"at":"2026-12-04T17:16:46.828Z","file":"langflow","key":"Confluent Real-Time Context Engine","status":"ok","usage":{"input":2678,"output":2636,"cost":0.047574}}
+{"at":"2026-12-04T17:16:35.331Z","file":"langflow","key":"Confluent Kafka Producer","status":"ok","usage":{"input":2708,"output":4548,"cost":0.076344}}
+{"at":"2026-12-04T17:17:01.523Z","file":"langflow","key":"Core components and bundles","status":"ok","usage":{"input":1885,"output":2213,"cost":0.03885}}
+{"at":"2026-12-04T17:16:47.821Z","file":"langflow","key":"Confluent Tableflow Reader","status":"ok","usage":{"input":2485,"output":2845,"cost":0.097185}}
+{"at":"2026-12-04T17:16:58.925Z","file":"langflow","key":"Contribute custom components to Langflow","status":"rejected","reason":"hard: does not use Contribute custom components to Langflow","usage":{"input":2180,"output":1836,"cost":0.06948}}
+{"at":"2026-12-04T17:17:14.771Z","file":"langflow","key":"CSV Agent","status":"ok","usage":{"input":2118,"output":2153,"cost":0.038649}}
+{"at":"2026-12-04T17:17:01.586Z","file":"langflow","key":"Couchbase vector store","status":"ok","usage":{"input":2306,"output":4537,"cost":0.074973}}
+{"at":"2026-12-04T17:17:18.296Z","file":"langflow","key":"Custom component quickstart","status":"rejected","reason":"hard: does not use Custom component quickstart","usage":{"input":2158,"output":2071,"cost":0.07269300000000001}}
+{"at":"2026-12-04T17:17:26.603Z","file":"langflow","key":"Define variables in prompts","status":"ok","usage":{"input":2117,"output":2811,"cost":0.048516}}
+{"at":"2026-12-04T17:17:29.713Z","file":"langflow","key":"DuckDuckGo Search","status":"ok","usage":{"input":2033,"output":2191,"cost":0.038964}}
+{"at":"2026-12-04T17:17:21.361Z","file":"langflow","key":"DeepSeek text generation","status":"rejected","reason":"complex: does not use DeepSeek text generation","usage":{"input":2525,"output":2961,"cost":0.10341}}
+{"at":"2026-12-04T17:17:42.933Z","file":"langflow","key":"EmpirioLabs AI image generation","status":"ok","usage":{"input":2504,"output":3395,"cost":0.058437}}
+{"at":"2026-12-04T17:17:43.352Z","file":"langflow","key":"EmpirioLabs AI text generation","status":"ok","usage":{"input":2435,"output":3519,"cost":0.06009}}
+{"at":"2026-12-04T17:17:41.890Z","file":"langflow","key":"Elasticsearch","status":"ok","usage":{"input":2533,"output":4729,"cost":0.078534}}
+{"at":"2026-12-04T17:17:55.166Z","file":"langflow","key":"Enable dynamic fields","status":"ok","usage":{"input":2422,"output":2788,"cost":0.049086}}
+{"at":"2026-12-04T17:18:06.513Z","file":"langflow","key":"Error handling and logging","status":"rejected","reason":"schema: complex.files.2.code Too small: expected string to have >=1 characters","usage":{"input":2218,"output":2423,"cost":0.087138}}
+{"at":"2026-12-04T17:18:10.843Z","file":"langflow","key":"Exa Search","status":"ok","usage":{"input":2373,"output":4326,"cost":0.072009}}
+{"at":"2026-12-04T17:18:01.756Z","file":"langflow","key":"Error behavior","status":"rejected","reason":"hard: does not use Error behavior","usage":{"input":2130,"output":3115,"cost":0.10903499999999999}}
+{"at":"2026-12-04T17:18:09.131Z","file":"langflow","key":"Errors","status":"rejected","reason":"hard: does not use Errors","usage":{"input":2074,"output":3321,"cost":0.092004}}
+{"at":"2026-12-04T17:18:43.775Z","file":"langflow","key":"Firecrawl Crawl API","status":"ok","usage":{"input":2346,"output":2660,"cost":0.046938}}
+{"at":"2026-12-04T17:18:45.512Z","file":"langflow","key":"Firecrawl Map API","status":"ok","usage":{"input":2316,"output":2761,"cost":0.048363}}
+{"at":"2026-12-04T17:18:35.965Z","file":"langflow","key":"Execute Figranium Task","status":"ok","usage":{"input":2469,"output":4429,"cost":0.073842}}
+{"at":"2026-12-04T17:18:57.988Z","file":"langflow","key":"Firecrawl Scrape API","status":"ok","usage":{"input":2216,"output":2321,"cost":0.041463}}
+{"at":"2026-12-04T17:19:01.479Z","file":"langflow","key":"Firecrawl Search API","status":"ok","usage":{"input":2080,"output":2348,"cost":0.04146}}
+{"at":"2026-12-04T17:18:40.348Z","file":"langflow","key":"FAISS vector store","status":"rejected","reason":"hard: does not use FAISS vector store","usage":{"input":2237,"output":3338,"cost":0.124902}}
+{"at":"2026-12-04T17:19:04.804Z","file":"langflow","key":"GET /api/v1/catalog-policy/components","status":"ok","usage":{"input":1961,"output":3551,"cost":0.059148}}
+{"at":"2026-12-04T17:19:14.609Z","file":"langflow","key":"GET /api/v1/catalog-policy/usage","status":"ok","usage":{"input":3044,"output":2447,"cost":0.045837}}
+{"at":"2026-12-04T17:19:11.370Z","file":"langflow","key":"GET /api/v1/catalog-policy/templates","status":"ok","usage":{"input":2547,"output":3580,"cost":0.061341}}
+{"at":"2026-12-04T17:19:26.415Z","file":"langflow","key":"GET /api/v1/catalog-policy/usage/flows","status":"ok","usage":{"input":3064,"output":3039,"cost":0.054777}}
+{"at":"2026-12-04T17:19:28.762Z","file":"langflow","key":"GET /api/v1/integrations","status":"ok","usage":{"input":2568,"output":3630,"cost":0.062154}}
+{"at":"2026-12-04T17:19:44.700Z","file":"langflow","key":"GET /api/v1/policy-bundle/history","status":"ok","usage":{"input":2023,"output":2426,"cost":0.042459}}
+{"at":"2026-12-04T17:19:29.050Z","file":"langflow","key":"GET /api/v1/integrations/policy/effective","status":"ok","usage":{"input":2087,"output":4554,"cost":0.074571}}
+{"at":"2026-12-04T17:19:34.576Z","file":"langflow","key":"GET /api/v1/model-provider-policy","status":"ok","usage":{"input":2497,"output":3877,"cost":0.065646}}
+{"at":"2026-12-04T17:19:52.201Z","file":"langflow","key":"GET /health","status":"ok","usage":{"input":1910,"output":2810,"cost":0.04788}}
+{"at":"2026-12-04T17:20:00.757Z","file":"langflow","key":"Google Generative AI Embeddings","status":"ok","usage":{"input":2079,"output":1993,"cost":0.036132}}
+{"at":"2026-12-04T17:19:59.616Z","file":"langflow","key":"Google Generative AI","status":"ok","usage":{"input":2437,"output":2499,"cost":0.044796}}
+{"at":"2026-12-04T17:19:59.237Z","file":"langflow","key":"Glean Search API","status":"ok","usage":{"input":2146,"output":2482,"cost":0.043668}}
+{"at":"2026-12-04T17:20:08.871Z","file":"langflow","key":"Google Search API","status":"ok","usage":{"input":2222,"output":2563,"cost":0.045111}}
+{"at":"2026-12-04T17:20:23.811Z","file":"langflow","key":"Groq text generation","status":"ok","usage":{"input":2376,"output":2464,"cost":0.044088}}
+{"at":"2026-12-04T17:20:12.873Z","file":"langflow","key":"Google Workspace actions","status":"ok","usage":{"input":2123,"output":4674,"cost":0.076479}}
+{"at":"2026-12-04T17:20:16.731Z","file":"langflow","key":"Graph RAG","status":"ok","usage":{"input":2466,"output":4242,"cost":0.071028}}
+{"at":"2026-12-04T17:20:41.872Z","file":"langflow","key":"Hugging Face Embeddings Inference","status":"ok","usage":{"input":2478,"output":2351,"cost":0.042699}}
+{"at":"2026-12-04T17:20:43.363Z","file":"langflow","key":"Hugging Face text generation","status":"ok","usage":{"input":2474,"output":2480,"cost":0.044622}}
+{"at":"2026-12-04T17:20:38.449Z","file":"langflow","key":"How components execute","status":"ok","usage":{"input":2252,"output":1923,"cost":0.076827}}
+{"at":"2026-12-04T17:20:13.734Z","file":"langflow","key":"Google Workspace source triggers","status":"rejected","reason":"hard: does not use Google Workspace source triggers","usage":{"input":2500,"output":4680,"cost":0.15549000000000002}}
+{"at":"2026-12-04T17:20:57.209Z","file":"langflow","key":"IBM Db2 Vector Store","status":"ok","usage":{"input":2111,"output":3521,"cost":0.059148}}
+{"at":"2026-12-04T17:20:53.964Z","file":"langflow","key":"Hyper-Converged Database (HCD)","status":"rejected","reason":"hard: does not use Hyper-Converged Database (HCD)","usage":{"input":2018,"output":2250,"cost":0.082008}}
+{"at":"2026-12-04T17:21:06.965Z","file":"langflow","key":"IBM watsonx.ai","status":"ok","usage":{"input":2946,"output":2305,"cost":0.043413}}
+{"at":"2026-12-04T17:21:08.235Z","file":"langflow","key":"IBM watsonx.ai Embeddings","status":"ok","usage":{"input":2449,"output":4228,"cost":0.070767}}
+{"at":"2026-12-04T17:21:20.014Z","file":"langflow","key":"IBM watsonx.data Presto","status":"ok","usage":{"input":2616,"output":2451,"cost":0.044613}}
+{"at":"2026-12-04T17:21:19.052Z","file":"langflow","key":"IBM watsonx.data MCP","status":"ok","usage":{"input":2599,"output":3020,"cost":0.053097}}
+{"at":"2026-12-04T17:21:22.248Z","file":"langflow","key":"Inputs and outputs","status":"rejected","reason":"hard: does not use Inputs and outputs","usage":{"input":2464,"output":1764,"cost":0.07430400000000001}}
+{"at":"2026-12-04T17:21:46.064Z","file":"langflow","key":"LANGFLOW_AUTO_SAVING_INTERVAL","status":"ok","usage":{"input":1992,"output":2102,"cost":0.037506}}
+{"at":"2026-12-04T17:21:33.254Z","file":"langflow","key":"langflow admin","status":"ok","usage":{"input":1723,"output":2167,"cost":0.07564799999999999}}
+{"at":"2026-12-04T17:21:31.173Z","file":"langflow","key":"Knowledge base ingestion","status":"rejected","reason":"hard: does not use Knowledge base ingestion","usage":{"input":2532,"output":2686,"cost":0.09571199999999999}}
+{"at":"2026-12-04T17:21:34.616Z","file":"langflow","key":"LANGFLOW_AUTO_SAVING","status":"ok","usage":{"input":2186,"output":4642,"cost":0.076188}}
+{"at":"2026-12-04T17:21:59.275Z","file":"langflow","key":"LANGFLOW_BACKEND_ONLY","status":"ok","usage":{"input":1986,"output":2251,"cost":0.039723}}
+{"at":"2026-12-04T17:22:00.395Z","file":"langflow","key":"LANGFLOW_COMPONENTS_INDEX_PATH","status":"ok","usage":{"input":1983,"output":2598,"cost":0.044919}}
+{"at":"2026-12-04T17:22:00.235Z","file":"langflow","key":"LANGFLOW_BUNDLE_URLS","status":"ok","usage":{"input":1998,"output":2703,"cost":0.046539}}
+{"at":"2026-12-04T17:22:05.328Z","file":"langflow","key":"LANGFLOW_DEV","status":"ok","usage":{"input":1900,"output":2160,"cost":0.0381}}
+{"at":"2026-12-04T17:22:15.295Z","file":"langflow","key":"LANGFLOW_EMBEDDED_MODE","status":"ok","usage":{"input":2094,"output":2088,"cost":0.037602}}
+{"at":"2026-12-04T17:22:15.548Z","file":"langflow","key":"LANGFLOW_FALLBACK_TO_ENV_VAR","status":"ok","usage":{"input":1933,"output":2133,"cost":0.037794}}
+{"at":"2026-12-04T17:22:19.088Z","file":"langflow","key":"LANGFLOW_HEALTH_CHECK_MAX_RETRIES","status":"ok","usage":{"input":2090,"output":2037,"cost":0.036825}}
+{"at":"2026-12-04T17:22:12.675Z","file":"langflow","key":"LANGFLOW_DOCLING","status":"ok","usage":{"input":1914,"output":3465,"cost":0.057717}}
+{"at":"2026-12-04T17:22:28.236Z","file":"langflow","key":"LANGFLOW_LANGCHAIN_CACHE","status":"ok","usage":{"input":1923,"output":2008,"cost":0.035889}}
+{"at":"2026-12-04T17:22:27.726Z","file":"langflow","key":"LANGFLOW_HOST","status":"ok","usage":{"input":1814,"output":2128,"cost":0.037362}}
+{"at":"2026-12-04T17:22:31.027Z","file":"langflow","key":"LANGFLOW_LOG_ENV","status":"ok","usage":{"input":1950,"output":2406,"cost":0.04194}}
+{"at":"2026-12-04T17:22:35.224Z","file":"langflow","key":"LANGFLOW_LOG_FILE","status":"ok","usage":{"input":2022,"output":2413,"cost":0.042261}}
+{"at":"2026-12-04T17:22:40.353Z","file":"langflow","key":"LANGFLOW_LOG_LEVEL","status":"ok","usage":{"input":1959,"output":2260,"cost":0.039777}}
+{"at":"2026-12-04T17:22:40.610Z","file":"langflow","key":"LANGFLOW_MAX_FILE_SIZE_UPLOAD","status":"ok","usage":{"input":2006,"output":2690,"cost":0.046368}}
+{"at":"2026-12-04T17:22:44.809Z","file":"langflow","key":"LANGFLOW_MAX_ITEMS_LENGTH","status":"ok","usage":{"input":1969,"output":2653,"cost":0.045702}}
+{"at":"2026-12-04T17:22:49.156Z","file":"langflow","key":"LANGFLOW_MAX_TEXT_LENGTH","status":"ok","usage":{"input":1929,"output":2321,"cost":0.040602}}
+{"at":"2026-12-04T17:22:53.219Z","file":"langflow","key":"LANGFLOW_OPEN_BROWSER","status":"ok","usage":{"input":1978,"output":2315,"cost":0.040659}}
+{"at":"2026-12-04T17:22:55.742Z","file":"langflow","key":"LANGFLOW_PORT","status":"ok","usage":{"input":2021,"output":2353,"cost":0.041358}}
+{"at":"2026-12-04T17:22:59.170Z","file":"langflow","key":"LANGFLOW_REMOVE_API_KEYS","status":"ok","usage":{"input":1924,"output":2553,"cost":0.044067}}
+{"at":"2026-12-04T17:23:02.585Z","file":"langflow","key":"LANGFLOW_SAVE_DB_IN_CONFIG_DIR","status":"ok","usage":{"input":2066,"output":2457,"cost":0.043053}}
+{"at":"2026-12-04T17:23:09.442Z","file":"langflow","key":"LANGFLOW_URL_COMPONENT_MAX_TOTAL_BYTES","status":"ok","usage":{"input":2042,"output":2212,"cost":0.039306}}
+{"at":"2026-12-04T17:23:14.026Z","file":"langflow","key":"LANGFLOW_WORKER_TIMEOUT","status":"ok","usage":{"input":1905,"output":2497,"cost":0.04317}}
+{"at":"2026-12-04T17:23:06.696Z","file":"langflow","key":"LANGFLOW_STORE_ENVIRONMENT_VARIABLES","status":"rejected","reason":"hard: does not use LANGFLOW_STORE_ENVIRONMENT_VARIABLES","usage":{"input":1931,"output":1863,"cost":0.06812099999999999}}
+{"at":"2026-12-04T17:23:22.444Z","file":"langflow","key":"Limitations","status":"ok","usage":{"input":2046,"output":2352,"cost":0.041418}}
+{"at":"2026-12-04T17:23:27.801Z","file":"langflow","key":"List Figranium Executions","status":"ok","usage":{"input":2047,"output":2490,"cost":0.043491}}
+{"at":"2026-12-04T17:23:29.279Z","file":"langflow","key":"List Figranium Tasks","status":"ok","usage":{"input":2338,"output":2539,"cost":0.045099}}
+{"at":"2026-12-04T17:23:18.828Z","file":"langflow","key":"Language model output types","status":"ok","usage":{"input":2099,"output":3998,"cost":0.066267}}
+{"at":"2026-12-04T17:23:41.816Z","file":"langflow","key":"LM Studio Embeddings","status":"ok","usage":{"input":2206,"output":2562,"cost":0.045048}}
+{"at":"2026-12-04T17:23:36.148Z","file":"langflow","key":"LiteLLM Proxy text generation","status":"rejected","reason":"complex: does not use LiteLLM Proxy text generation","usage":{"input":2596,"output":3079,"cost":0.099966}}
+{"at":"2026-12-04T17:23:42.870Z","file":"langflow","key":"LM Studio text generation","status":"rejected","reason":"complex: does not use LM Studio text generation","usage":{"input":2760,"output":3005,"cost":0.103335}}
+{"at":"2026-12-04T17:23:57.132Z","file":"langflow","key":"MariTalk text generation","status":"ok","usage":{"input":2349,"output":3827,"cost":0.064452}}
+{"at":"2026-12-04T17:24:06.984Z","file":"langflow","key":"Mem0 Chat Memory","status":"ok","usage":{"input":2412,"output":2625,"cost":0.046611}}
+{"at":"2026-12-04T17:24:21.033Z","file":"langflow","key":"MistralAI Embeddings","status":"ok","usage":{"input":2310,"output":2616,"cost":0.04617}}
+{"at":"2026-12-04T17:23:44.924Z","file":"langflow","key":"Manage connected MCP servers","status":"rejected","reason":"hard: does not use Manage connected MCP servers","usage":{"input":2166,"output":4155,"cost":0.141561}}
+{"at":"2026-12-04T17:24:14.638Z","file":"langflow","key":"Microsoft 365 source triggers","status":"ok","usage":{"input":2352,"output":4684,"cost":0.077316}}
+{"at":"2026-12-04T17:24:19.103Z","file":"langflow","key":"Milvus vector store","status":"ok","usage":{"input":2217,"output":4517,"cost":0.074406}}
+{"at":"2026-12-04T17:24:35.536Z","file":"langflow","key":"MistralAI text generation","status":"ok","usage":{"input":2567,"output":2054,"cost":0.038511}}
+{"at":"2026-12-04T17:24:46.406Z","file":"langflow","key":"MrScraper Scraper API","status":"ok","usage":{"input":2987,"output":2947,"cost":0.053166}}
+{"at":"2026-12-04T17:24:38.680Z","file":"langflow","key":"MongoDB Atlas","status":"ok","usage":{"input":2165,"output":3649,"cost":0.06123}}
+{"at":"2026-12-04T17:24:48.109Z","file":"langflow","key":"MrScraper Web Search","status":"ok","usage":{"input":2808,"output":3090,"cost":0.054774}}
+{"at":"2026-12-04T17:24:41.984Z","file":"langflow","key":"MrScraper Account","status":"ok","usage":{"input":2360,"output":4346,"cost":0.07227}}
+{"at":"2026-12-04T17:25:09.924Z","file":"langflow","key":"Novita AI","status":"ok","usage":{"input":2353,"output":2598,"cost":0.046029}}
+{"at":"2026-12-04T17:25:02.043Z","file":"langflow","key":"NextPlaid","status":"ok","usage":{"input":2827,"output":4729,"cost":0.079416}}
+{"at":"2026-12-04T17:25:05.523Z","file":"langflow","key":"Notion Meeting Notes Agent","status":"rejected","reason":"hard: does not use Notion Meeting Notes Agent","usage":{"input":2448,"output":2378,"cost":0.089613}}
+{"at":"2026-12-04T17:25:25.259Z","file":"langflow","key":"NVIDIA","status":"ok","usage":{"input":2449,"output":2503,"cost":0.044892}}
+{"at":"2026-12-04T17:25:02.416Z","file":"langflow","key":"Notion Conversational Agent","status":"rejected","reason":"hard: does not use Notion Conversational Agent","usage":{"input":2251,"output":2902,"cost":0.115671}}
+{"at":"2026-12-04T17:25:39.604Z","file":"langflow","key":"Ollama Embeddings","status":"ok","usage":{"input":2274,"output":2659,"cost":0.046707}}
+{"at":"2026-12-04T17:25:32.065Z","file":"langflow","key":"NVIDIA Embeddings","status":"ok","usage":{"input":2276,"output":3743,"cost":0.062973}}
+{"at":"2026-12-04T17:25:35.172Z","file":"langflow","key":"NVIDIA System-Assist","status":"ok","usage":{"input":2204,"output":3392,"cost":0.057492}}
+{"at":"2026-12-04T17:25:55.108Z","file":"langflow","key":"OpenAI Embeddings","status":"ok","usage":{"input":2554,"output":2365,"cost":0.043137}}
+{"at":"2026-12-04T17:25:58.685Z","file":"langflow","key":"OpenAI Tools Agent","status":"ok","usage":{"input":2331,"output":2337,"cost":0.042048}}
+{"at":"2026-12-04T17:25:55.306Z","file":"langflow","key":"OpenAI text generation","status":"rejected","reason":"hard: does not use OpenAI text generation","usage":{"input":2466,"output":2820,"cost":0.09711600000000001}}
+{"at":"2026-12-04T17:25:44.465Z","file":"langflow","key":"Ollama text generation","status":"rejected","reason":"hard: does not use Ollama text generation","usage":{"input":2006,"output":3911,"cost":0.123936}}
+{"at":"2026-12-04T17:26:09.161Z","file":"langflow","key":"OpenAPI Agent","status":"ok","usage":{"input":2201,"output":4412,"cost":0.072783}}
+{"at":"2026-12-04T17:26:12.764Z","file":"langflow","key":"OpenRouter text generation","status":"ok","usage":{"input":2239,"output":4787,"cost":0.078522}}
+{"at":"2026-12-04T17:26:28.835Z","file":"langflow","key":"OpenSearch","status":"ok","usage":{"input":2637,"output":2855,"cost":0.050736}}
+{"at":"2026-12-04T17:26:34.501Z","file":"langflow","key":"Oracle Autonomous Database Loader","status":"ok","usage":{"input":2497,"output":2709,"cost":0.048126}}
+{"at":"2026-12-04T17:26:30.639Z","file":"langflow","key":"OpenSearch (Multi-Model Multi-Embedding)","status":"ok","usage":{"input":2022,"output":3515,"cost":0.058791}}
+{"at":"2026-12-04T17:26:40.674Z","file":"langflow","key":"Oracle Doc Loader","status":"ok","usage":{"input":2479,"output":2917,"cost":0.051192}}
+{"at":"2026-12-04T17:26:49.435Z","file":"langflow","key":"Oracle Vector Store","status":"ok","usage":{"input":2355,"output":2399,"cost":0.04305}}
+{"at":"2026-12-04T17:26:44.821Z","file":"langflow","key":"Oracle Embeddings","status":"ok","usage":{"input":2472,"output":3194,"cost":0.055326}}
+{"at":"2026-12-04T17:26:53.086Z","file":"langflow","key":"OrcaRouter text generation","status":"ok","usage":{"input":2279,"output":2885,"cost":0.050112}}
+{"at":"2026-12-04T17:27:03.406Z","file":"langflow","key":"PATCH /api/v1/users/{id}","status":"ok","usage":{"input":2234,"output":2932,"cost":0.050682}}
+{"at":"2026-12-04T17:27:09.957Z","file":"langflow","key":"PATCH /api/v1/users/{id}/reset-password","status":"ok","usage":{"input":2133,"output":3510,"cost":0.059049}}
+{"at":"2026-12-04T17:26:56.450Z","file":"langflow","key":"PaddleOCR","status":"ok","usage":{"input":2769,"output":3073,"cost":0.101424}}
+{"at":"2026-12-04T17:27:20.919Z","file":"langflow","key":"PATCH /api/v1/users/{user_id}","status":"ok","usage":{"input":2114,"output":3159,"cost":0.053727}}
+{"at":"2026-12-04T17:27:03.057Z","file":"langflow","key":"Pair models with vector stores","status":"rejected","reason":"hard: does not use Pair models with vector stores","usage":{"input":2012,"output":4190,"cost":0.140532}}
+{"at":"2026-12-04T17:27:33.176Z","file":"langflow","key":"pgvector vector store","status":"ok","usage":{"input":2210,"output":3898,"cost":0.0651}}
+{"at":"2026-12-04T17:27:33.011Z","file":"langflow","key":"Perplexity text generation","status":"ok","usage":{"input":2227,"output":4222,"cost":0.070011}}
+{"at":"2026-12-04T17:27:37.991Z","file":"langflow","key":"Pinecone vector store","status":"ok","usage":{"input":2244,"output":3500,"cost":0.059232}}
+{"at":"2026-12-04T17:27:57.497Z","file":"langflow","key":"Plivo Make Call","status":"ok","usage":{"input":2378,"output":2472,"cost":0.044214}}
+{"at":"2026-12-04T17:27:56.469Z","file":"langflow","key":"Plivo Lookup Number","status":"ok","usage":{"input":2250,"output":2544,"cost":0.04491}}
+{"at":"2026-12-04T17:28:03.164Z","file":"langflow","key":"POST /api/v1/login","status":"ok","usage":{"input":2036,"output":2456,"cost":0.042948}}
+{"at":"2026-12-04T17:28:02.675Z","file":"langflow","key":"Plivo Send SMS","status":"ok","usage":{"input":2231,"output":3047,"cost":0.052398}}
+{"at":"2026-12-04T17:28:10.596Z","file":"langflow","key":"Prompt Hub","status":"ok","usage":{"input":2117,"output":2391,"cost":0.042216}}
+{"at":"2026-12-04T17:28:18.186Z","file":"langflow","key":"PUT /api/v1/policy-bundle","status":"ok","usage":{"input":2330,"output":2722,"cost":0.04782}}
+{"at":"2026-12-04T17:28:10.603Z","file":"langflow","key":"Propagate x-api-key to nested MCP servers","status":"rejected","reason":"hard: does not use Propagate x-api-key to nested MCP servers","usage":{"input":2293,"output":1470,"cost":0.071388}}
+{"at":"2026-12-04T17:28:27.326Z","file":"langflow","key":"Qianfan","status":"ok","usage":{"input":1954,"output":1914,"cost":0.034572}}
+{"at":"2026-12-04T17:28:24.086Z","file":"langflow","key":"Qdrant vector store","status":"ok","usage":{"input":2221,"output":3634,"cost":0.061173}}
+{"at":"2026-12-04T17:28:34.384Z","file":"langflow","key":"Redis Chat Memory","status":"ok","usage":{"input":2547,"output":2471,"cost":0.044706}}
+{"at":"2026-12-04T17:28:39.162Z","file":"langflow","key":"Redis vector store","status":"ok","usage":{"input":2497,"output":2293,"cost":0.041886}}

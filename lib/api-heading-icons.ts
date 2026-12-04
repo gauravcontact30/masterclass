@@ -40,7 +40,7 @@ const KEYWORD_ICONS: [RegExp, LucideIcon][] = [
   [/process|\bos\b|child|worker|thread|cluster|cpu|gpu|cuda|device|backend|distributed/, Cpu],
   [/async|promise|timer|schedul|cron|queue|job|task|concurren|await/, Timer],
   [/date|time|calendar|duration/, CalendarClock],
-  [/random|sampl|distribution|stat/, Dices],
+  [/random|sampl|distribution|stats?/, Dices],
   [/\bnn\b|neural|layer|optim|loss|train|activation|keras|torch|tensorflow|learn|regulari|initiali|callback/, Brain],
   [/plot|chart|figure|graph_objects|plotly|subplot|color|visual|seaborn|matplotlib/, ChartColumn],
   [/dataframe|series|table|frame|column|\brows?\b|groupby|pandas|polars/, Table],
