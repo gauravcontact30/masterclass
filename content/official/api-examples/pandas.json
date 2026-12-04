@@ -6227,6 +6227,50 @@
   },
   "checkedAt": "2026-12-04T04:13:26.657Z"
  },
+ "pd.read_xml": {
+  "hard": {
+   "title": "Namespaced inventory feed with typed columns and failure checks",
+   "summary": "Goes beyond the simple example by using namespaces, names, dtype, converters, parse_dates, attrs_only and parser. It also handles an XPath that matches nothing, malformed XML and the single-node gotcha.",
+   "files": [
+    {
+     "path": "inventory_xml.py",
+     "lang": "py",
+     "code": "import io\nimport pandas as pd\n\n# Elements live in a namespace, so XPath must use a prefix mapped via `namespaces`.\nNS = {\"inv\": \"urn:example:inventory\"}\nXML = \"\"\"<inv:inventory xmlns:inv=\"urn:example:inventory\">\n<inv:item sku=\"A1\" added=\"2024-01-05\"><inv:name>Bolt</inv:name><inv:qty>120</inv:qty><inv:price>0.25</inv:price></inv:item>\n<inv:item sku=\"B7\" added=\"2024-02-11\"><inv:name>Nut</inv:name><inv:qty>80</inv:qty><inv:price>0.10</inv:price></inv:item>\n<inv:item sku=\"C3\" added=\"2024-03-02\"><inv:name>Washer</inv:name><inv:qty></inv:qty><inv:price>0.05</inv:price></inv:item>\n</inv:inventory>\"\"\"\n\n\ndef to_cents(value):\n    # Converters receive the raw string pulled from the XML.\n    return round(float(value) * 100)\n\n\n# Wrap the text in StringIO so it is a file-like object with read().\ndf = pd.read_xml(\n    io.StringIO(XML),\n    xpath=\".//inv:item\",  # repeated elements -> one row each\n    namespaces=NS,\n    # Attributes come first, then the child elements, in document order.\n    names=[\"sku\", \"added\", \"name\", \"qty\", \"price_cents\"],\n    dtype={\"qty\": \"Int64\"},  # nullable int keeps the empty <inv:qty/> as <NA>\n    converters={\"price_cents\": to_cents},\n    parse_dates=[\"added\"],\n    parser=\"etree\",  # stdlib parser, so lxml is not required\n)\nprint(df)\nprint(df.dtypes.to_string())\n\n# attrs_only builds columns from attributes only.\nattrs = pd.read_xml(io.StringIO(XML), xpath=\".//inv:item\", namespaces=NS,\n                    attrs_only=True, parser=\"etree\")\nprint(\"attrs_only columns:\", list(attrs.columns))\n\n# Edge case 1: the namespace prefix is missing, so the XPath selects nothing.\ntry:\n    pd.read_xml(io.StringIO(XML), xpath=\"./item\", parser=\"etree\")\nexcept ValueError as exc:\n    print(\"No nodes:\", str(exc).split(\".\")[0])\n\n# Edge case 2: malformed XML raises a SyntaxError subclass (ParseError for etree).\nBAD = \"<inv:inventory xmlns:inv='urn:example:inventory'><inv:item sku='X'></inv:inventory>\"\ntry:\n    pd.read_xml(io.StringIO(BAD), xpath=\".//inv:item\", namespaces=NS, parser=\"etree\")\nexcept SyntaxError as exc:\n    print(\"Malformed XML:\", type(exc).__name__)\n\n# Gotcha: an XPath that selects one node (the root) gives a single, meaningless row.\nsingle = pd.read_xml(io.StringIO(XML), xpath=\".\", parser=\"etree\")\nif len(single) == 1:\n    print(\"xpath='.' matched one node -> 1 row; select the repeated elements instead\")\n"
+    }
+   ],
+   "run": "python inventory_xml.py",
+   "output": "  sku      added    name   qty  price_cents\n0  A1 2024-01-05    Bolt   120           25\n1  B7 2024-02-11     Nut    80           10\n2  C3 2024-03-02  Washer  <NA>            5\nsku                    object\nadded          datetime64[ns]\nname                   object\nqty                     Int64\nprice_cents             int64\nattrs_only columns: ['sku', 'added']\nNo nodes: xpath does not return any nodes or attributes\nMalformed XML: ParseError\nxpath='.' matched one node -> 1 row; select the repeated elements instead"
+  },
+  "complex": {
+   "title": "Multi-region XML order export consolidator",
+   "summary": "A small config-driven project in which pd.read_xml loads regional order exports with different XML shapes into one schema. One feed uses namespaced elements, one uses attributes only, and an empty feed is skipped; the combined data feeds a revenue report.",
+   "files": [
+    {
+     "path": "config.json",
+     "lang": "json",
+     "code": "{\n  \"sources\": [\n    {\n      \"region\": \"EU\",\n      \"file\": \"data/eu_orders.xml\",\n      \"xpath\": \".//s:order\",\n      \"namespaces\": {\"s\": \"urn:shop:sales\"},\n      \"names\": [\"order_id\", \"placed\", \"sku\", \"qty\", \"unit_price\"],\n      \"parse_dates\": [\"placed\"]\n    },\n    {\n      \"region\": \"US\",\n      \"file\": \"data/us_orders.xml\",\n      \"xpath\": \".//order\",\n      \"attrs_only\": true,\n      \"parse_dates\": [\"placed\"]\n    },\n    {\n      \"region\": \"APAC\",\n      \"file\": \"data/apac_orders.xml\",\n      \"xpath\": \".//order\"\n    }\n  ]\n}\n"
+    },
+    {
+     "path": "src/xml_loader.py",
+     "lang": "py",
+     "code": "import pandas as pd\n\nREQUIRED = [\"order_id\", \"placed\", \"sku\", \"qty\", \"unit_price\"]\n# Every feed must end up with the same numeric types.\nDTYPES = {\"qty\": \"int64\", \"unit_price\": \"float64\"}\n\n\ndef load_source(spec):\n    \"\"\"Read one regional XML export into the shared order schema, or return None.\"\"\"\n    try:\n        df = pd.read_xml(\n            spec[\"file\"],\n            xpath=spec[\"xpath\"],\n            namespaces=spec.get(\"namespaces\"),\n            attrs_only=spec.get(\"attrs_only\", False),\n            names=spec.get(\"names\"),  # renames positional columns into the shared schema\n            dtype=DTYPES,\n            parse_dates=spec.get(\"parse_dates\"),\n            parser=\"etree\",  # stdlib parser; these XPaths are simple enough for it\n        )\n    except ValueError as exc:\n        # Raised when the XPath matches no nodes, for example an empty export.\n        print(f\"[skip] {spec['region']}: {str(exc).split('.')[0]}\")\n        return None\n\n    missing = set(REQUIRED) - set(df.columns)\n    if missing:\n        raise KeyError(f\"{spec['region']} feed lacks columns: {sorted(missing)}\")\n    if len(df) == 1:\n        # Gotcha: a single row often means the XPath selected a container, not the repeated rows.\n        print(f\"[warn] {spec['region']}: only one row parsed, check xpath {spec['xpath']!r}\")\n\n    df = df[REQUIRED].assign(region=spec[\"region\"])\n    print(f\"Loaded {spec['region']}: {len(df)} orders\")\n    return df\n\n\ndef load_all(specs):\n    frames = [f for f in (load_source(s) for s in specs) if f is not None]\n    if not frames:\n        raise RuntimeError(\"no order feeds could be loaded\")\n    return pd.concat(frames, ignore_index=True)\n"
+    },
+    {
+     "path": "src/sales_report.py",
+     "lang": "py",
+     "code": "import pandas as pd\n\n\ndef monthly_revenue(orders: pd.DataFrame) -> pd.DataFrame:\n    # `placed` is already datetime64 because of parse_dates, so .dt works directly.\n    enriched = orders.assign(\n        revenue=orders[\"qty\"] * orders[\"unit_price\"],\n        month=orders[\"placed\"].dt.to_period(\"M\"),\n    )\n    return enriched.pivot_table(\n        index=\"month\", columns=\"region\", values=\"revenue\", aggfunc=\"sum\", fill_value=0\n    ).round(2)\n\n\ndef units_by_sku(orders: pd.DataFrame) -> pd.Series:\n    return orders.groupby(\"sku\")[\"qty\"].sum().sort_values(ascending=False)\n"
+    },
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "import json\nfrom pathlib import Path\n\nfrom src.sales_report import monthly_revenue, units_by_sku\nfrom src.xml_loader import load_all\n\n# Demo fixtures that mimic what each regional system exports.\nFIXTURES = {\n    \"data/eu_orders.xml\": \"\"\"<s:orders xmlns:s=\"urn:shop:sales\">\n<s:order id=\"E-100\"><s:placed>2024-01-15</s:placed><s:sku>LAMP</s:sku><s:qty>2</s:qty><s:price>40.00</s:price></s:order>\n<s:order id=\"E-101\"><s:placed>2024-01-28</s:placed><s:sku>DESK</s:sku><s:qty>1</s:qty><s:price>250.00</s:price></s:order>\n<s:order id=\"E-102\"><s:placed>2024-02-03</s:placed><s:sku>LAMP</s:sku><s:qty>3</s:qty><s:price>40.00</s:price></s:order>\n</s:orders>\"\"\",\n    \"data/us_orders.xml\": \"\"\"<orders>\n<order order_id=\"U-1\" placed=\"2024-01-20\" sku=\"LAMP\" qty=\"1\" unit_price=\"42.00\"/>\n<order order_id=\"U-2\" placed=\"2024-02-14\" sku=\"CHAIR\" qty=\"4\" unit_price=\"75.50\"/>\n<order order_id=\"U-3\" placed=\"2024-02-27\" sku=\"DESK\" qty=\"1\" unit_price=\"260.00\"/>\n</orders>\"\"\",\n    # An empty export: the XPath finds no <order> elements.\n    \"data/apac_orders.xml\": '<orders exported=\"2024-03-01\"/>',\n}\n\n\ndef main():\n    for path, text in FIXTURES.items():\n        Path(path).parent.mkdir(parents=True, exist_ok=True)\n        Path(path).write_text(text, encoding=\"utf-8\")\n\n    specs = json.loads(Path(\"config.json\").read_text())[\"sources\"]\n    orders = load_all(specs)\n\n    print(\"Monthly revenue by region:\")\n    print(monthly_revenue(orders))\n    print(\"Units by SKU:\")\n    print(units_by_sku(orders))\n\n\nif __name__ == \"__main__\":\n    main()\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "Loaded EU: 3 orders\nLoaded US: 3 orders\n[skip] APAC: xpath does not return any nodes or attributes\nMonthly revenue by region:\nregion      EU     US\nmonth                \n2024-01  330.0   42.0\n2024-02  120.0  562.0\nUnits by SKU:\nsku\nLAMP     6\nCHAIR    4\nDESK     2\nName: qty, dtype: int64"
+  },
+  "checkedAt": "2026-12-04T04:14:02.801Z"
+ },
  "pd.Timedelta": {
   "hard": {
    "title": "Duration constructor tour with edge cases",
@@ -6319,5 +6363,372 @@
    "output": "a1  2024-05-01 09:15:00+00:00 -> 2024-05-01 10:00:00+00:00  0 days 00:45:00\nb2  2024-05-01 11:00:00+00:00 -> 2024-05-01 12:00:00+00:00  0 days 01:00:00\nc3  2024-05-01 22:00:00+00:00 -> 2024-05-01 22:30:00+00:00  0 days 00:30:00\ntotal: 0 days 02:15:00\nskipped d4: starts outside window\nskipped e5: unparseable text 'garbage'\nskipped f6: cannot convert 1714564800 with unit 'lightyears'\nskipped g7: ends before it starts"
   },
   "checkedAt": "2026-12-04T04:13:53.147Z"
+ },
+ "pd.to_datetime": {
+  "hard": {
+   "title": "Defensive date parsing: strict vs coerce, ambiguity, epochs and UTC",
+   "summary": "Goes beyond a single happy-path call by contrasting errors='raise' with errors='coerce', resolving ambiguous day/month input with dayfirst versus an explicit format, relaxing matching with exact=False, converting numeric timestamps with unit and origin, and normalizing mixed offsets with utc=True.",
+   "files": [
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "import pandas as pd\n\nraw = pd.Series([\"2024-03-05\", \"2024-13-01\", \"not a date\", None])\n\n# 1. Default errors='raise': the first unparseable value aborts the whole call.\ntry:\n    pd.to_datetime(raw, format=\"%Y-%m-%d\")\nexcept ValueError:\n    print(\"raise: rejected invalid input\")\n\n# 2. errors='coerce': invalid values become NaT, so the rest of the data survives.\nparsed = pd.to_datetime(raw, format=\"%Y-%m-%d\", errors=\"coerce\")\nprint(\"coerce:\", parsed.tolist())\nprint(\"missing or invalid:\", int(parsed.isna().sum()))\n\n# 3. Ambiguous '04/05/2024': month-first by default, day-first on request.\nprint(\"default :\", pd.to_datetime(\"04/05/2024\"))\nprint(\"dayfirst:\", pd.to_datetime(\"04/05/2024\", dayfirst=True))\n# dayfirst is only a hint; an explicit format enforces the layout.\nprint(\"format  :\", pd.to_datetime(\"04/05/2024\", format=\"%d/%m/%Y\"))\n\n# 4. exact=False lets the format match inside a longer string.\nprint(\"exact=False:\", pd.to_datetime(\"ts=2024-03-05 sensor=7\", format=\"%Y-%m-%d\", exact=False))\n\n# 5. Numeric timestamps: seconds since the unix epoch, returned as UTC.\nepoch = pd.to_datetime([1700000000, 1700086400], unit=\"s\", utc=True)\nprint(epoch)\n\n# Day offsets counted from a custom origin instead of 1970-01-01.\ndays = pd.to_datetime([0, 1, 31], unit=\"D\", origin=pd.Timestamp(\"2024-01-01\"))\nprint(\"origin:\", list(days.strftime(\"%Y-%m-%d\")))\n\n# 6. utc=True converts offset-aware values to UTC and localizes naive ones.\nmixed = pd.to_datetime(\n    [\"2024-06-01 12:00:00+02:00\", \"2024-06-01 12:00:00-05:00\"],\n    utc=True,\n)\nprint(mixed)\nprint(\"naive -> UTC:\", pd.to_datetime(\"2024-06-01 08:00\", utc=True))\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "raise: rejected invalid input\ncoerce: [Timestamp('2024-03-05 00:00:00'), NaT, NaT, NaT]\nmissing or invalid: 3\ndefault : 2024-04-05 00:00:00\ndayfirst: 2024-05-04 00:00:00\nformat  : 2024-05-04 00:00:00\nexact=False: 2024-03-05 00:00:00\nDatetimeIndex(['2023-11-14 22:13:20+00:00', '2023-11-15 22:13:20+00:00'], dtype='datetime64[ns, UTC]', freq=None)\norigin: ['2024-01-01', '2024-01-02', '2024-02-01']\nDatetimeIndex(['2024-06-01 10:00:00+00:00', '2024-06-01 17:00:00+00:00'], dtype='datetime64[ns, UTC]', freq=None)\nnaive -> UTC: 2024-06-01 08:00:00+00:00"
+  },
+  "complex": {
+   "title": "Unified UTC event timeline from three data sources",
+   "summary": "Applies pd.to_datetime in a small ingestion project where web log strings, mobile epoch-millisecond values and billing year/month/day columns are each parsed with config-driven options into one UTC timeline, with bad rows reported instead of crashing the pipeline and the behaviour covered by tests.",
+   "files": [
+    {
+     "path": "config.json",
+     "lang": "json",
+     "code": "{\n  \"web_format\": \"%Y-%m-%d %H:%M:%S\",\n  \"mobile_unit\": \"ms\"\n}\n"
+    },
+    {
+     "path": "src/timeparse.py",
+     "lang": "py",
+     "code": "import json\nfrom pathlib import Path\n\nimport pandas as pd\n\nCOLUMNS = [\"source\", \"event\", \"raw\", \"ts\"]\n\n\ndef load_config(path=\"config.json\"):\n    return json.loads(Path(path).read_text())\n\n\ndef parse_web(df, cfg):\n    # Web logs are naive strings: utc=True localizes them to UTC, and\n    # errors='coerce' turns malformed rows into NaT instead of raising.\n    ts = pd.to_datetime(df[\"created\"], format=cfg[\"web_format\"], errors=\"coerce\", utc=True)\n    return pd.DataFrame({\"source\": \"web\", \"event\": df[\"event\"], \"raw\": df[\"created\"], \"ts\": ts})\n\n\ndef parse_mobile(df, cfg):\n    # Mobile clients send integers counted from the unix origin in the configured unit.\n    ts = pd.to_datetime(df[\"epoch\"], unit=cfg[\"mobile_unit\"], utc=True)\n    return pd.DataFrame(\n        {\"source\": \"mobile\", \"event\": df[\"event\"], \"raw\": df[\"epoch\"].astype(str), \"ts\": ts}\n    )\n\n\ndef parse_billing(df):\n    # DataFrame input: separate year/month/day columns are assembled into one Series.\n    # Impossible dates such as Feb 30 become NaT because of errors='coerce'.\n    ts = pd.to_datetime(df[[\"year\", \"month\", \"day\"]], errors=\"coerce\", utc=True)\n    raw = df[\"year\"].astype(str) + \"-\" + df[\"month\"].astype(str) + \"-\" + df[\"day\"].astype(str)\n    return pd.DataFrame({\"source\": \"billing\", \"event\": df[\"event\"], \"raw\": raw, \"ts\": ts})\n\n\ndef build_timeline(frames):\n    combined = pd.concat(frames, ignore_index=True)[COLUMNS]\n    invalid = combined[combined[\"ts\"].isna()]\n    # mergesort is stable, so events with equal timestamps keep source order.\n    valid = combined.dropna(subset=[\"ts\"]).sort_values(\"ts\", kind=\"mergesort\")\n    return valid.reset_index(drop=True), invalid.reset_index(drop=True)\n\n\ndef daily_counts(valid):\n    return valid.groupby(valid[\"ts\"].dt.strftime(\"%Y-%m-%d\")).size()\n"
+    },
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "import pandas as pd\n\nfrom src.timeparse import (\n    build_timeline,\n    daily_counts,\n    load_config,\n    parse_billing,\n    parse_mobile,\n    parse_web,\n)\n\ncfg = load_config()\n\nweb = pd.DataFrame(\n    {\n        \"event\": [\"login\", \"purchase\", \"logout\", \"login\"],\n        \"created\": [\"2024-03-01 09:15:00\", \"2024-03-01 23:30:00\", \"bad\", \"2024-03-02 07:00:00\"],\n    }\n)\nmobile = pd.DataFrame(\n    {\"event\": [\"app_open\", \"app_open\"], \"epoch\": [1709290800000, 1709337600000]}\n)\nbilling = pd.DataFrame(\n    {\"event\": [\"invoice\", \"invoice\"], \"year\": [2024, 2024], \"month\": [3, 2], \"day\": [2, 30]}\n)\n\nvalid, invalid = build_timeline(\n    [parse_web(web, cfg), parse_mobile(mobile, cfg), parse_billing(billing)]\n)\n\nprint(f\"Parsed {len(valid)} events, rejected {len(invalid)}\")\nfor row in invalid.itertuples():\n    print(f\"  rejected {row.source}/{row.event}: {row.raw!r}\")\n\nprint(\"Timeline (UTC):\")\nfor row in valid.itertuples():\n    print(f\"  {row.ts:%Y-%m-%d %H:%M}  {row.source:<8} {row.event}\")\n\nprint(\"Events per day:\")\nfor day, count in daily_counts(valid).items():\n    print(f\"  {day}: {count}\")\n"
+    },
+    {
+     "path": "tests/test_timeparse.py",
+     "lang": "py",
+     "code": "# Run from the project root with: python -m pytest\nimport pandas as pd\n\nfrom src.timeparse import build_timeline, parse_billing, parse_mobile, parse_web\n\nCFG = {\"web_format\": \"%Y-%m-%d %H:%M:%S\", \"mobile_unit\": \"ms\"}\n\n\ndef test_naive_web_strings_are_localized_to_utc():\n    out = parse_web(pd.DataFrame({\"event\": [\"x\"], \"created\": [\"2024-03-01 09:15:00\"]}), CFG)\n    assert out[\"ts\"].iloc[0] == pd.Timestamp(\"2024-03-01 09:15:00\", tz=\"UTC\")\n\n\ndef test_wrong_layout_is_coerced_to_nat():\n    # Missing time part does not match the configured format.\n    out = parse_web(pd.DataFrame({\"event\": [\"x\"], \"created\": [\"2024-03-01\"]}), CFG)\n    assert out[\"ts\"].isna().all()\n\n\ndef test_epoch_milliseconds():\n    out = parse_mobile(pd.DataFrame({\"event\": [\"x\"], \"epoch\": [1709290800000]}), CFG)\n    assert out[\"ts\"].iloc[0] == pd.Timestamp(\"2024-03-01 11:00\", tz=\"UTC\")\n\n\ndef test_impossible_billing_date_is_rejected():\n    df = pd.DataFrame({\"event\": [\"a\", \"b\"], \"year\": [2024, 2024], \"month\": [3, 2], \"day\": [2, 30]})\n    valid, invalid = build_timeline([parse_billing(df)])\n    assert list(valid[\"event\"]) == [\"a\"]\n    assert list(invalid[\"raw\"]) == [\"2024-2-30\"]\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "Parsed 6 events, rejected 2\n  rejected web/logout: 'bad'\n  rejected billing/invoice: '2024-2-30'\nTimeline (UTC):\n  2024-03-01 09:15  web      login\n  2024-03-01 11:00  mobile   app_open\n  2024-03-01 23:30  web      purchase\n  2024-03-02 00:00  mobile   app_open\n  2024-03-02 00:00  billing  invoice\n  2024-03-02 07:00  web      login\nEvents per day:\n  2024-03-01: 3\n  2024-03-02: 3"
+  },
+  "checkedAt": "2026-12-04T04:14:07.595Z"
+ },
+ "pd.to_numeric": {
+  "hard": {
+   "title": "Parsing a messy quantity column with every to_numeric option",
+   "summary": "Goes beyond simple coercion by catching the default 'raise' error and comparing downcast targets and dtype_backend. It also covers the return type for scalar, list and Series input, and the precision-loss gotcha.",
+   "files": [
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "import numpy as np\nimport pandas as pd\n\nraw = pd.Series([\"12\", \"7\", \"oops\", \"300\"], name=\"qty\")\n\n# 1. Default errors='raise': one bad entry stops the whole conversion.\ntry:\n    pd.to_numeric(raw)\nexcept ValueError as exc:\n    print(\"raise ->\", exc)\n\n# 2. errors='coerce': the bad entry becomes NaN, so the result is float64.\ncoerced = pd.to_numeric(raw, errors=\"coerce\")\nprint(\"coerce ->\", coerced.tolist(), coerced.dtype)\n\n# 3. downcast='float' keeps the NaN but uses a smaller float dtype.\nsmall_float = pd.to_numeric(raw, errors=\"coerce\", downcast=\"float\")\nprint(\"downcast float ->\", small_float.dtype)\n\n# 4. After dropping NaN, the whole-number floats can become unsigned ints.\n#    300 does not fit in uint8, so pandas picks the next size up.\nclean = coerced.dropna()\nunsigned = pd.to_numeric(clean, downcast=\"unsigned\")\nprint(\"downcast unsigned ->\", unsigned.tolist(), unsigned.dtype)\n\n# 5. A list (not a Series) comes back as a NumPy ndarray.\nas_array = pd.to_numeric([1, 2, 3], downcast=\"integer\")\nprint(\"list input ->\", type(as_array).__name__, as_array.dtype)\n\n# 6. dtype_backend='numpy_nullable' represents the missing value as <NA>\n#    instead of forcing the column to float.\nnullable = pd.to_numeric(raw, errors=\"coerce\", dtype_backend=\"numpy_nullable\")\nprint(\"nullable ->\", nullable.tolist(), nullable.dtype)\n\n# 7. A scalar input returns a scalar.\nprint(\"scalar ->\", pd.to_numeric(\"3.5\"))\n\n# 8. Gotcha: very large numbers can lose precision when parsed as float64.\nbig = pd.to_numeric(\"9007199254740993.0\")  # 2**53 + 1\nprint(\"precision ->\", f\"{big:.1f}\", \"exact?\", big == np.float64(2**53) + 1 and int(big) == 2**53 + 1)\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "raise -> Unable to parse string \"oops\" at position 2\ncoerce -> [12.0, 7.0, nan, 300.0] float64\ndowncast float -> float32\ndowncast unsigned -> [12, 7, 300] uint16\nlist input -> ndarray int8\nnullable -> [12, 7, <NA>, 300] Int64\nscalar -> 3.5\nprecision -> 9007199254740992.0 exact? False"
+  },
+  "complex": {
+   "title": "Sales CSV importer with numeric validation and compact dtypes",
+   "summary": "Uses pd.to_numeric in a small importer pipeline. A JSON config sets each column's downcast target, coercion picks out the rows to reject, the strict mode is covered by tests, and the cleaned compact columns feed a revenue report.",
+   "files": [
+    {
+     "path": "config/columns.json",
+     "lang": "json",
+     "code": "{\n  \"numeric_columns\": {\n    \"store_id\": \"integer\",\n    \"quantity\": \"unsigned\",\n    \"unit_price\": \"float\"\n  }\n}\n"
+    },
+    {
+     "path": "sales/cleaning.py",
+     "lang": "py",
+     "code": "import pandas as pd\n\nPROBLEM_COLUMNS = [\"order_id\", \"column\", \"raw\"]\n\n\ndef _normalise(text: pd.Series) -> pd.Series:\n    # to_numeric does not understand thousands separators like \"1,200\", so remove them first.\n    return text.astype(str).str.replace(\",\", \"\", regex=False).str.strip()\n\n\ndef clean_numeric_columns(df: pd.DataFrame, column_rules: dict, strict: bool = False):\n    \"\"\"Parse the configured columns. Return (clean_rows, problems).\n\n    strict=True uses errors='raise', so the first bad value raises ValueError.\n    Otherwise bad values are coerced to NaN and reported instead.\n    \"\"\"\n    errors = \"raise\" if strict else \"coerce\"\n    parsed = {}\n    problems = []\n\n    for column in column_rules:\n        values = pd.to_numeric(_normalise(df[column]), errors=errors)\n        # Every NaN here comes from a value that could not be parsed.\n        for idx in values.index[values.isna()]:\n            problems.append({\"order_id\": df.at[idx, \"order_id\"], \"column\": column, \"raw\": df.at[idx, column]})\n        parsed[column] = values\n\n    bad_ids = {p[\"order_id\"] for p in problems}\n    keep = ~df[\"order_id\"].isin(bad_ids)\n    clean = df.loc[keep].copy()\n\n    for column, downcast in column_rules.items():\n        # Downcast only after the NaN rows are gone.\n        # Otherwise integer targets cannot apply and the column stays float64.\n        clean[column] = pd.to_numeric(parsed[column][keep], downcast=downcast)\n\n    return clean.reset_index(drop=True), pd.DataFrame(problems, columns=PROBLEM_COLUMNS)\n"
+    },
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "import io\nimport json\nfrom pathlib import Path\n\nimport pandas as pd\n\nfrom sales.cleaning import clean_numeric_columns\n\nRAW_CSV = \"\"\"order_id,store_id,quantity,unit_price\nA1,3,\"1,200\",2.50\nA2,3,15,4.25\nA3,7,n/a,10.00\nA4,7,8,abc\nA5,12,40,10.00\n\"\"\"\n\n\ndef main() -> None:\n    config_path = Path(__file__).parent / \"config\" / \"columns.json\"\n    rules = json.loads(config_path.read_text())[\"numeric_columns\"]\n\n    # Read everything as text so that pd.to_numeric decides what is valid.\n    # keep_default_na=False keeps \"n/a\" as a string we can report.\n    orders = pd.read_csv(io.StringIO(RAW_CSV), dtype=str, keep_default_na=False)\n    clean, rejected = clean_numeric_columns(orders, rules)\n\n    print(f\"Loaded {len(orders)} rows, kept {len(clean)}, rejected {rejected['order_id'].nunique()}\")\n    print(\"dtypes: \" + \", \".join(f\"{c}={clean[c].dtype}\" for c in rules))\n\n    print(\"Rejected:\")\n    for row in rejected.itertuples(index=False):\n        print(f\"  {row.order_id}: {row.column}={row.raw!r}\")\n\n    # Widen the types before multiplying so the small dtypes cannot overflow or round.\n    revenue = clean[\"quantity\"].astype(\"float64\") * clean[\"unit_price\"].astype(\"float64\")\n    by_store = revenue.groupby(clean[\"store_id\"]).sum()\n\n    print(\"Revenue by store:\")\n    for store, total in by_store.items():\n        print(f\"  store {store}: {total:.2f}\")\n\n\nif __name__ == \"__main__\":\n    main()\n"
+    },
+    {
+     "path": "tests/test_cleaning.py",
+     "lang": "py",
+     "code": "import pandas as pd\nimport pytest\n\nfrom sales.cleaning import clean_numeric_columns\n\nRULES = {\"quantity\": \"unsigned\", \"unit_price\": \"float\"}\n\n\ndef make_orders():\n    return pd.DataFrame(\n        {\n            \"order_id\": [\"X1\", \"X2\", \"X3\"],\n            \"quantity\": [\"5\", \"1,000\", \"many\"],\n            \"unit_price\": [\"1.5\", \"2\", \"3\"],\n        }\n    )\n\n\ndef test_coerce_reports_bad_rows_and_downcasts():\n    clean, problems = clean_numeric_columns(make_orders(), RULES)\n    assert clean[\"order_id\"].tolist() == [\"X1\", \"X2\"]\n    assert clean[\"quantity\"].tolist() == [5, 1000]\n    assert str(clean[\"quantity\"].dtype) == \"uint16\"\n    assert str(clean[\"unit_price\"].dtype) == \"float32\"\n    assert problems.to_dict(\"records\") == [{\"order_id\": \"X3\", \"column\": \"quantity\", \"raw\": \"many\"}]\n\n\ndef test_strict_mode_raises():\n    with pytest.raises(ValueError):\n        clean_numeric_columns(make_orders(), RULES, strict=True)\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "Loaded 5 rows, kept 3, rejected 2\ndtypes: store_id=int8, quantity=uint16, unit_price=float32\nRejected:\n  A3: quantity='n/a'\n  A4: unit_price='abc'\nRevenue by store:\n  store 3: 3063.75\n  store 12: 400.00"
+  },
+  "checkedAt": "2026-12-04T04:14:04.199Z"
+ },
+ "pd.wide_to_long": {
+  "hard": {
+   "title": "Multi-stub reshape with numeric and text suffixes",
+   "summary": "Goes beyond a single stub by reshaping two stubs with composite identifiers and a retained column. It also handles both card gotchas: the numeric j level type, and text suffixes that need a \\D+ pattern.",
+   "files": [
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "import re\n\nimport pandas as pd\n\n\ndef stub_columns(df, stub, sep, suffix):\n    # Same discovery rule the card describes: stub + sep + suffix regex\n    pattern = re.compile(re.escape(stub) + re.escape(sep) + suffix + \"$\")\n    return [c for c in df.columns if pattern.match(c)]\n\n\nscores = pd.DataFrame({\n    \"school\": [\"North\", \"North\", \"South\"],\n    \"student\": [1, 2, 1],\n    \"grade_level\": [9, 10, 9],  # not a stub column, so it is kept as-is\n    \"math_2023\": [71, 85, 64],\n    \"math_2024\": [75, 88, 70],\n    \"read_2023\": [80, 79, 68],\n    \"read_2024\": [83, 81, 72],\n})\n\n# Two stubs and a composite identifier (school, student)\nlong_scores = pd.wide_to_long(\n    scores,\n    stubnames=[\"math\", \"read\"],\n    i=[\"school\", \"student\"],\n    j=\"year\",\n    sep=\"_\",\n)\nprint(long_scores.sort_index())\n\n# Gotcha: numeric suffixes become numbers, so the year level is not text\nprint(\"year dtype:\", long_scores.index.get_level_values(\"year\").dtype)\n\ntemps = pd.DataFrame({\n    \"city\": [\"Oslo\", \"Rome\"],\n    \"temp_low\": [-3, 6],\n    \"temp_high\": [4, 14],\n})\n\n# Gotcha: the default suffix '\\d+' cannot match 'low' or 'high'\nprint(\"default suffix matches:\", stub_columns(temps, \"temp\", \"_\", r\"\\d+\"))\nprint(\"\\\\D+ suffix matches:\", stub_columns(temps, \"temp\", \"_\", r\"\\D+\"))\n\nlong_temps = pd.wide_to_long(\n    temps, stubnames=\"temp\", i=\"city\", j=\"bound\", sep=\"_\", suffix=r\"\\D+\"\n)\nprint(long_temps.sort_index())\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "                     grade_level  math  read\nschool student year                         \nNorth  1       2023            9    71    80\n               2024            9    75    83\n       2       2023           10    85    79\n               2024           10    88    81\nSouth  1       2023            9    64    68\n               2024            9    70    72\nyear dtype: int64\ndefault suffix matches: []\n\\D+ suffix matches: ['temp_low', 'temp_high']\n            temp\ncity bound      \nOslo high      4\n     low      -3\nRome high     14\n     low       6"
+  },
+  "complex": {
+   "title": "Store revenue trend report from a wide CSV export",
+   "summary": "Places pd.wide_to_long inside a small project with a config-driven reshape module, input validation and a year-over-year report. It also includes pytest tests covering the reshape and the error path.",
+   "files": [
+    {
+     "path": "src/config.py",
+     "lang": "py",
+     "code": "from dataclasses import dataclass\n\n\n@dataclass(frozen=True)\nclass ReshapeConfig:\n    stubnames: tuple = (\"revenue\", \"units\")\n    id_columns: tuple = (\"store\",)\n    j: str = \"year\"\n    sep: str = \"_\"\n    # Years are numeric, so the card's default pattern fits\n    suffix: str = r\"\\d+\"\n\n\nDEFAULT_CONFIG = ReshapeConfig()\n"
+    },
+    {
+     "path": "src/reshape.py",
+     "lang": "py",
+     "code": "import re\n\nimport pandas as pd\n\nfrom src.config import ReshapeConfig\n\n\ndef wide_columns_for(df: pd.DataFrame, stub: str, cfg: ReshapeConfig) -> list:\n    # Mirrors how stubs discover columns: stub + sep + suffix regex\n    pattern = re.compile(re.escape(stub) + re.escape(cfg.sep) + cfg.suffix + \"$\")\n    return [c for c in df.columns if pattern.match(c)]\n\n\ndef to_long(df: pd.DataFrame, cfg: ReshapeConfig) -> pd.DataFrame:\n    missing = [s for s in cfg.stubnames if not wide_columns_for(df, s, cfg)]\n    if missing:\n        raise ValueError(f\"no wide columns found for stubs: {missing}\")\n    # Identifiers must distinguish the original observations\n    if df.duplicated(subset=list(cfg.id_columns)).any():\n        raise ValueError(f\"id columns {list(cfg.id_columns)} are not unique\")\n\n    long = pd.wide_to_long(\n        df,\n        stubnames=list(cfg.stubnames),\n        i=list(cfg.id_columns),\n        j=cfg.j,\n        sep=cfg.sep,\n        suffix=cfg.suffix,\n    )\n    # Flatten the (i, j) index into columns for downstream groupby work\n    return (\n        long.reset_index()\n        .sort_values([*cfg.id_columns, cfg.j])\n        .reset_index(drop=True)\n    )\n"
+    },
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "import io\n\nimport pandas as pd\n\nfrom src.config import DEFAULT_CONFIG, ReshapeConfig\nfrom src.reshape import to_long\n\nEXPORT = \"\"\"store,region,revenue_2022,revenue_2023,revenue_2024,units_2022,units_2023,units_2024\nS1,East,100,120,150,10,12,15\nS2,West,200,180,216,25,20,24\n\"\"\"\n\n\ndef build_report(wide: pd.DataFrame) -> pd.DataFrame:\n    long = to_long(wide, DEFAULT_CONFIG)\n    long[\"avg_price\"] = long[\"revenue\"] / long[\"units\"]\n    # Year-over-year growth within each store; first year has no baseline\n    long[\"yoy_pct\"] = long.groupby(\"store\")[\"revenue\"].pct_change() * 100\n    return long\n\n\ndef main() -> None:\n    wide = pd.read_csv(io.StringIO(EXPORT))\n    report = build_report(wide)\n\n    print(\"Store-year report\")\n    for row in report.itertuples(index=False):\n        yoy = \"n/a\" if pd.isna(row.yoy_pct) else f\"{row.yoy_pct:+.1f}%\"\n        # region is not a stub column, so wide_to_long kept it on every row\n        print(\n            f\"{row.store} {row.region} {row.year} revenue={row.revenue} \"\n            f\"units={row.units} avg_price={row.avg_price:.2f} yoy={yoy}\"\n        )\n\n    totals = report.groupby(\"year\")[\"revenue\"].sum()\n    print(\"Revenue by year: \" + \", \".join(f\"{y}={v}\" for y, v in totals.items()))\n    print(\"year column dtype:\", report[\"year\"].dtype)\n\n    try:\n        to_long(wide, ReshapeConfig(stubnames=(\"profit\",)))\n    except ValueError as exc:\n        print(\"Rejected config:\", exc)\n\n\nif __name__ == \"__main__\":\n    main()\n"
+    },
+    {
+     "path": "tests/test_reshape.py",
+     "lang": "py",
+     "code": "# Run from the project root with: python -m pytest tests\nimport pandas as pd\nimport pytest\n\nfrom src.config import DEFAULT_CONFIG, ReshapeConfig\nfrom src.reshape import to_long\n\n\ndef sample() -> pd.DataFrame:\n    return pd.DataFrame({\n        \"store\": [\"S1\"],\n        \"region\": [\"East\"],\n        \"revenue_2023\": [50],\n        \"revenue_2024\": [60],\n        \"units_2023\": [5],\n        \"units_2024\": [6],\n    })\n\n\ndef test_one_row_per_store_year():\n    long = to_long(sample(), DEFAULT_CONFIG)\n    assert list(long[\"year\"]) == [2023, 2024]\n    assert list(long[\"revenue\"]) == [50, 60]\n    assert list(long[\"region\"]) == [\"East\", \"East\"]\n\n\ndef test_missing_stub_is_rejected():\n    with pytest.raises(ValueError, match=\"profit\"):\n        to_long(sample(), ReshapeConfig(stubnames=(\"profit\",)))\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "Store-year report\nS1 East 2022 revenue=100 units=10 avg_price=10.00 yoy=n/a\nS1 East 2023 revenue=120 units=12 avg_price=10.00 yoy=+20.0%\nS1 East 2024 revenue=150 units=15 avg_price=10.00 yoy=+25.0%\nS2 West 2022 revenue=200 units=25 avg_price=8.00 yoy=n/a\nS2 West 2023 revenue=180 units=20 avg_price=9.00 yoy=-10.0%\nS2 West 2024 revenue=216 units=24 avg_price=9.00 yoy=+20.0%\nRevenue by year: 2022=300, 2023=300, 2024=366\nyear column dtype: int64\nRejected config: no wide columns found for stubs: ['profit']"
+  },
+  "checkedAt": "2026-12-04T04:14:21.761Z"
+ },
+ "pivot_table": {
+  "hard": {
+   "title": "Categorical regions, multi-aggregation columns and totals",
+   "summary": "Goes beyond a single sum by showing how observed, dropna and fill_value treat an empty categorical group, how a list of aggfuncs produces hierarchical columns that need tuple lookups, and how margins and margins_name add totals.",
+   "files": [
+    {
+     "path": "pivot_edge_cases.py",
+     "lang": "py",
+     "code": "import numpy as np\nimport pandas as pd\n\ndf = pd.DataFrame({\n    # \"North\" is a declared category that has no rows at all\n    \"region\": pd.Categorical(\n        [\"East\", \"East\", \"West\", \"West\"], categories=[\"East\", \"West\", \"North\"]\n    ),\n    \"product\": [\"A\", \"B\", \"A\", \"A\"],\n    \"sales\": [10.0, 20.0, 15.0, np.nan],\n    \"units\": [1, 2, 3, 4],\n})\n\n# With the default observed=True, only categories that appear in the data are kept\ndefault = pd.pivot_table(df, values=\"sales\", index=\"region\", aggfunc=\"mean\")\nprint(\"observed=True rows:\", list(default.index))\n\n# observed=False with dropna=False keeps the empty North group.\n# fill_value runs AFTER aggregation: North's NaN mean becomes 0.0,\n# but West's NaN input was still skipped, so its mean is 15.0 and not 7.5\nfull = pd.pivot_table(\n    df, values=\"sales\", index=\"region\", aggfunc=\"mean\",\n    observed=False, dropna=False, fill_value=0,\n)\nprint(full)\n\n# A list of aggfuncs gives hierarchical columns shaped like (func, value)\nstats = pd.pivot_table(df, values=\"units\", index=\"product\", aggfunc=[\"min\", \"max\"])\nprint(stats)\ntry:\n    stats[\"units\"]  # 'units' is the inner level, so a flat lookup fails\nexcept KeyError as exc:\n    print(\"flat lookup fails, KeyError:\", exc)\nprint(\"max units for A:\", stats[(\"max\", \"units\")][\"A\"])\n\n# The totals row and column, renamed from the default 'All'\ntotals = pd.pivot_table(\n    df.assign(region=df[\"region\"].astype(str)),\n    values=\"sales\", index=\"region\", columns=\"product\",\n    aggfunc=\"sum\", fill_value=0, margins=True, margins_name=\"Total\",\n)\nprint(totals)\n"
+    }
+   ],
+   "run": "python pivot_edge_cases.py",
+   "output": "observed=True rows: ['East', 'West']\n        sales\nregion       \nEast     15.0\nWest     15.0\nNorth     0.0\n         min   max\n       units units\nproduct           \nA          1     4\nB          2     2\nflat lookup fails, KeyError: 'units'\nmax units for A: 4\nproduct     A     B  Total\nregion                    \nEast     10.0  20.0   30.0\nWest     15.0   0.0   15.0\nTotal    25.0  20.0   45.0"
+  },
+  "complex": {
+   "title": "Sales report CLI with revenue matrix and monthly KPIs",
+   "summary": "Places pivot_table inside a small reporting project that loads data, reads its pivot settings from a config file, builds a region-by-channel matrix with totals and a dict-aggregated monthly KPI table, and checks the results with tests.",
+   "files": [
+    {
+     "path": "src/data.py",
+     "lang": "py",
+     "code": "import io\n\nimport pandas as pd\n\n# Inline CSV so the project runs without external files.\n# One row has a missing revenue value, which is common in real exports.\nSALES_CSV = \"\"\"month,region,channel,revenue,orders\n2024-01,East,Online,120.0,3\n2024-01,East,Store,80.0,2\n2024-01,West,Online,200.0,5\n2024-02,East,Online,150.0,4\n2024-02,West,Store,90.0,2\n2024-02,West,Online,,1\n\"\"\"\n\n\ndef load_sales() -> pd.DataFrame:\n    # Keep month as a string label, not a date, so it reads well as a pivot index\n    return pd.read_csv(io.StringIO(SALES_CSV), dtype={\"month\": str})\n"
+    },
+    {
+     "path": "src/report.py",
+     "lang": "py",
+     "code": "import pandas as pd\n\n\ndef revenue_matrix(df: pd.DataFrame, margins_name: str = \"Total\", fill_value=0) -> pd.DataFrame:\n    \"\"\"Region x channel revenue with a totals row and column.\"\"\"\n    return pd.pivot_table(\n        df,\n        values=\"revenue\",\n        index=\"region\",\n        columns=\"channel\",\n        aggfunc=\"sum\",\n        fill_value=fill_value,  # applied to the aggregated cells only\n        margins=True,\n        margins_name=margins_name,\n    )\n\n\ndef monthly_kpis(df: pd.DataFrame) -> pd.DataFrame:\n    \"\"\"Orders and revenue per month, each with its own aggregation.\"\"\"\n    table = pd.pivot_table(\n        df,\n        values=[\"orders\", \"revenue\"],\n        index=\"month\",\n        # A dict aggfunc picks a function for each value column\n        aggfunc={\"orders\": \"sum\", \"revenue\": \"sum\"},\n    )\n    table[\"avg_order\"] = (table[\"revenue\"] / table[\"orders\"]).round(2)\n    return table\n\n\ndef top_region(matrix: pd.DataFrame, margins_name: str = \"Total\"):\n    # Drop the margins row so the grand total cannot win\n    totals = matrix.drop(index=margins_name)[margins_name]\n    return totals.idxmax(), float(totals.max())\n"
+    },
+    {
+     "path": "config.json",
+     "lang": "json",
+     "code": "{\n  \"margins_name\": \"Total\",\n  \"fill_value\": 0\n}\n"
+    },
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "import json\nfrom pathlib import Path\n\nfrom src.data import load_sales\nfrom src.report import monthly_kpis, revenue_matrix, top_region\n\n\ndef main() -> None:\n    cfg = json.loads((Path(__file__).parent / \"config.json\").read_text())\n    sales = load_sales()\n\n    matrix = revenue_matrix(sales, cfg[\"margins_name\"], cfg[\"fill_value\"])\n    print(\"Revenue by region and channel\")\n    print(matrix)\n\n    name, amount = top_region(matrix, cfg[\"margins_name\"])\n    print(f\"Top region: {name} ({amount})\")\n\n    print(\"\\nMonthly KPIs\")\n    print(monthly_kpis(sales))\n\n\nif __name__ == \"__main__\":\n    main()\n"
+    },
+    {
+     "path": "tests/test_report.py",
+     "lang": "py",
+     "code": "from src.data import load_sales\nfrom src.report import monthly_kpis, revenue_matrix, top_region\n\n\ndef test_matrix_totals_match_raw_sum():\n    sales = load_sales()\n    matrix = revenue_matrix(sales)\n    # The missing revenue is skipped, so the grand total equals the column sum\n    assert matrix.loc[\"Total\", \"Total\"] == sales[\"revenue\"].sum() == 640.0\n    assert matrix.loc[\"West\", \"Online\"] == 200.0\n\n\ndef test_top_region_ignores_margins_row():\n    assert top_region(revenue_matrix(load_sales())) == (\"East\", 350.0)\n\n\ndef test_monthly_kpis_columns_and_values():\n    kpis = monthly_kpis(load_sales())\n    assert list(kpis.columns) == [\"orders\", \"revenue\", \"avg_order\"]\n    assert kpis.loc[\"2024-02\", \"orders\"] == 7\n    assert kpis.loc[\"2024-01\", \"avg_order\"] == 40.0\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "Revenue by region and channel\nchannel  Online  Store  Total\nregion                       \nEast      270.0   80.0  350.0\nWest      200.0   90.0  290.0\nTotal     470.0  170.0  640.0\nTop region: East (350.0)\n\nMonthly KPIs\n         orders  revenue  avg_order\nmonth                              \n2024-01      10    400.0      40.00\n2024-02       7    240.0      34.29"
+  },
+  "checkedAt": "2026-12-04T04:14:44.057Z"
+ },
+ "read_csv": {
+  "hard": {
+   "title": "Cleaning a messy inventory CSV with names, usecols, converters and bad-line handling",
+   "summary": "Uses several read_csv options together and covers the card's gotchas: names with an explicit header, usecols not setting column order, skipfooter needing a non-C engine, and malformed rows under on_bad_lines.",
+   "files": [
+    {
+     "path": "inventory.py",
+     "lang": "py",
+     "code": "import pandas as pd\nfrom io import StringIO\nfrom pandas.errors import ParserError\n\n# The last line is a generated footer that is not real data.\nINVENTORY = \"\"\"id,product,price,qty,notes\n1,Widget,9.50,3,ok\n2,Gadget,n/a,5,missing price\n3,Gizmo,12.00,-,qty unknown\nTOTAL,,,,generated footer\n\"\"\"\n\n# Line 3 has an extra field.\nRAGGED = \"city,temp\\nOslo,4\\nLima,19,extra\\nCairo,31\\n\"\n\n\ndef load_inventory(text, engine=\"python\"):\n    return pd.read_csv(\n        StringIO(text),\n        # With names, set header=0 so the file's header row is replaced, not read as data.\n        header=0,\n        names=[\"sku\", \"item\", \"unit_price\", \"quantity\", \"comment\"],\n        # usecols picks columns but does NOT decide the output order.\n        usecols=[\"quantity\", \"sku\", \"unit_price\"],\n        na_values=[\"n/a\", \"-\"],\n        dtype={\"unit_price\": \"float64\"},\n        # A converter wins over dtype for the same column, so sku gets no dtype entry.\n        converters={\"sku\": lambda raw: f\"SKU-{int(raw):03d}\"},\n        # skipfooter must not be used with the C parser.\n        skipfooter=1,\n        engine=engine,\n    )\n\n\ndf = load_inventory(INVENTORY)\nprint(\"Columns (file order, not usecols order):\", df.columns.tolist())\n# Reorder explicitly when the order matters.\nprint(df[[\"quantity\", \"sku\", \"unit_price\"]])\n\ntry:\n    load_inventory(INVENTORY, engine=\"c\")\nexcept ValueError as exc:\n    print(\"C engine + skipfooter ->\", type(exc).__name__)\n\ntry:\n    pd.read_csv(StringIO(RAGGED))  # on_bad_lines='error' is the default\nexcept ParserError as exc:\n    print(\"Default on_bad_lines='error' ->\", type(exc).__name__)\n\nskipped = pd.read_csv(StringIO(RAGGED), on_bad_lines=\"skip\")\nprint(\"on_bad_lines='skip' ->\", skipped[\"city\"].tolist())\n"
+    }
+   ],
+   "run": "python inventory.py",
+   "output": "Columns (file order, not usecols order): ['sku', 'unit_price', 'quantity']\n   quantity      sku  unit_price\n0       3.0  SKU-001         9.5\n1       5.0  SKU-002         NaN\n2       NaN  SKU-003        12.0\nC engine + skipfooter -> ValueError\nDefault on_bad_lines='error' -> ParserError\non_bad_lines='skip' -> ['Oslo', 'Cairo']"
+  },
+  "complex": {
+   "title": "Monthly revenue report from a chunked sales CSV",
+   "summary": "Places read_csv in a config-driven loader that streams a file in chunks with usecols, dtype, na_values, parse_dates and date_format, and feeds the chunks to a reporting module that aggregates across them.",
+   "files": [
+    {
+     "path": "config.json",
+     "lang": "json",
+     "code": "{\n  \"columns\": [\"date\", \"region\", \"units\", \"price\"],\n  \"dtypes\": {\"region\": \"string\", \"units\": \"Int64\", \"price\": \"float64\"},\n  \"na_values\": [\"unknown\", \"N/A\"],\n  \"date_column\": \"date\",\n  \"date_format\": \"%Y-%m-%d\",\n  \"chunksize\": 2\n}\n"
+    },
+    {
+     "path": "src/loader.py",
+     "lang": "py",
+     "code": "import json\nfrom pathlib import Path\n\nimport pandas as pd\n\n\ndef load_config(path):\n    return json.loads(Path(path).read_text())\n\n\ndef iter_sales(csv_path, cfg):\n    \"\"\"Yield cleaned DataFrame chunks so large files never load all at once.\"\"\"\n    reader = pd.read_csv(\n        csv_path,\n        usecols=cfg[\"columns\"],  # skip unused columns such as 'rep'\n        dtype=cfg[\"dtypes\"],  # nullable Int64 keeps missing units as <NA>\n        na_values=cfg[\"na_values\"],  # extra markers on top of pandas defaults\n        parse_dates=[cfg[\"date_column\"]],\n        date_format=cfg[\"date_format\"],\n        chunksize=cfg[\"chunksize\"],  # returns a TextFileReader, not a DataFrame\n    )\n    for chunk in reader:\n        # usecols does not control order, so reorder to the configured layout.\n        yield chunk[cfg[\"columns\"]]\n"
+    },
+    {
+     "path": "src/report.py",
+     "lang": "py",
+     "code": "import pandas as pd\n\n\ndef monthly_revenue(chunks):\n    \"\"\"Aggregate revenue per (month, region) across all chunks.\"\"\"\n    partials = []\n    rows_read = 0\n    skipped = 0\n    for chunk in chunks:\n        rows_read += len(chunk)\n        valid = chunk.dropna(subset=[\"units\", \"price\"])\n        skipped += len(chunk) - len(valid)\n        if valid.empty:\n            continue\n        revenue = valid[\"units\"].astype(\"float64\") * valid[\"price\"]\n        month = valid[\"date\"].dt.strftime(\"%Y-%m\")\n        partials.append(revenue.groupby([month, valid[\"region\"]]).sum())\n    # Each chunk may hold part of a group, so combine the partial sums.\n    totals = pd.concat(partials).groupby(level=[0, 1]).sum()\n    return totals, rows_read, skipped\n"
+    },
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "from pathlib import Path\n\nfrom src.loader import iter_sales, load_config\nfrom src.report import monthly_revenue\n\nROOT = Path(__file__).parent\nDATA = ROOT / \"data\" / \"sales.csv\"\n\nSEED = \"\"\"date,region,units,price,rep\n2024-01-05,North,10,2.50,amy\n2024-01-17,South,4,3.00,bob\n2024-01-20,North,,2.50,amy\n2024-02-02,South,6,unknown,bob\n2024-02-11,North,8,2.50,cy\n2024-02-25,South,5,3.00,bob\n\"\"\"\n\n\ndef main():\n    # Create sample data on first run so the project works out of the box.\n    if not DATA.exists():\n        DATA.parent.mkdir(parents=True, exist_ok=True)\n        DATA.write_text(SEED)\n\n    cfg = load_config(ROOT / \"config.json\")\n    totals, rows_read, skipped = monthly_revenue(iter_sales(DATA, cfg))\n\n    print(f\"Rows read: {rows_read}, skipped (missing units/price): {skipped}\")\n    for (month, region), revenue in totals.items():\n        print(f\"{month} {region:<6} {revenue:>8.2f}\")\n    print(f\"Total revenue: {totals.sum():.2f}\")\n\n\nif __name__ == \"__main__\":\n    main()\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "Rows read: 6, skipped (missing units/price): 2\n2024-01 North     25.00\n2024-01 South     12.00\n2024-02 North     20.00\n2024-02 South     15.00\nTotal revenue: 72.00"
+  },
+  "checkedAt": "2026-12-04T04:14:29.144Z"
+ },
+ "read_json": {
+  "hard": {
+   "title": "Streaming a gzipped NDJSON log with read_json",
+   "summary": "Goes beyond a single in-memory parse by reading a compressed line-delimited file with nrows and dtype, streaming it through a JsonReader with chunksize, wrapping raw text in StringIO so it is not read as a URL, and rejecting malformed input.",
+   "files": [
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "import gzip\nimport io\nimport json\nimport tempfile\nfrom pathlib import Path\n\nimport pandas as pd\n\nrecords = [\n    {\"id\": 1, \"user\": \"alice\", \"amount\": 12.5, \"created_at\": \"2024-05-01\"},\n    {\"id\": 2, \"user\": \"bob\", \"amount\": 7.0, \"created_at\": \"2024-05-01\"},\n    {\"id\": 3, \"user\": \"carol\", \"amount\": 30.25, \"created_at\": \"2024-05-02\"},\n    {\"id\": 4, \"user\": \"dave\", \"amount\": 4.75, \"created_at\": \"2024-05-02\"},\n    {\"id\": 5, \"user\": \"erin\", \"amount\": 18.0, \"created_at\": \"2024-05-03\"},\n]\n\nwith tempfile.TemporaryDirectory() as tmp:\n    # The .gz extension lets compression='infer' pick gzip automatically.\n    path = Path(tmp) / \"orders.jsonl.gz\"\n    with gzip.open(path, \"wt\", encoding=\"utf-8\") as fh:\n        fh.write(\"\\n\".join(json.dumps(r) for r in records))\n\n    # Eager read: one JSON object per line, only the first 3 rows.\n    head = pd.read_json(path, lines=True, nrows=3, compression=\"infer\", dtype={\"id\": \"int32\"})\n    print(head)\n    print(\"id dtype:\", head[\"id\"].dtype)\n\n    # Gotcha: chunksize returns a JsonReader, not a DataFrame, so iterate it.\n    reader = pd.read_json(path, lines=True, chunksize=2)\n    print(\"result type:\", type(reader).__name__)\n    total = 0.0\n    for i, chunk in enumerate(reader):\n        subtotal = chunk[\"amount\"].sum()\n        total += subtotal\n        print(f\"chunk {i}: {len(chunk)} rows, subtotal {subtotal:.2f}\")\n    print(f\"total amount: {total:.2f}\")\n\n# Gotcha: a raw string can be mistaken for a URL or path; StringIO is unambiguous.\nraw = '{\"id\": 9, \"user\": \"zoe\", \"amount\": 1.5}\\n'\nsingle = pd.read_json(io.StringIO(raw), lines=True)\nprint(\"from StringIO:\", single.loc[0, \"user\"], single.loc[0, \"amount\"])\n\n# A truncated second line is not valid JSON and raises ValueError.\nbroken = io.StringIO('{\"id\": 1}\\n{\"id\": 2,\\n')\ntry:\n    pd.read_json(broken, lines=True)\nexcept ValueError as exc:\n    print(\"rejected malformed input:\", type(exc).__name__)\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "   id   user  amount created_at\n0   1  alice   12.50 2024-05-01\n1   2    bob    7.00 2024-05-01\n2   3  carol   30.25 2024-05-02\nid dtype: int32\nresult type: JsonReader\nchunk 0: 2 rows, subtotal 19.50\nchunk 1: 2 rows, subtotal 35.00\nchunk 2: 1 rows, subtotal 18.00\ntotal amount: 72.50\nfrom StringIO: zoe 1.5\nrejected malformed input: ValueError"
+  },
+  "complex": {
+   "title": "Revenue report from a split-orient catalog and streamed order events",
+   "summary": "Puts read_json into a small reporting pipeline. A config-driven loader reads a split-orient product catalog, streams gzipped NDJSON events in chunks, and keeps URL sources apart from local paths. A report module then aggregates revenue by category.",
+   "files": [
+    {
+     "path": "config/settings.json",
+     "lang": "json",
+     "code": "{\n  \"catalog_path\": \"data/catalog.json\",\n  \"events_path\": \"data/events.jsonl.gz\",\n  \"chunksize\": 4\n}\n"
+    },
+    {
+     "path": "src/loader.py",
+     "lang": "py",
+     "code": "from pathlib import Path\nfrom typing import Iterator, Union\n\nimport pandas as pd\n\n# Schemes read_json accepts as URLs; anything else must be a local file.\nURL_SCHEMES = (\"http://\", \"https://\", \"ftp://\", \"s3://\", \"file://\")\n\n\ndef resolve_source(src: str) -> Union[str, Path]:\n    \"\"\"Keep URLs as strings and turn local paths into checked Path objects.\"\"\"\n    if src.startswith(URL_SCHEMES):\n        return src\n    path = Path(src)\n    if not path.is_file():\n        raise FileNotFoundError(f\"catalog not found: {src}\")\n    return path\n\n\ndef load_catalog(src: str) -> pd.DataFrame:\n    # orient='split' expects {\"columns\": [...], \"index\": [...], \"data\": [...]}.\n    return pd.read_json(\n        resolve_source(src),\n        orient=\"split\",\n        dtype={\"price\": \"float64\"},\n        convert_dates=False,\n    )\n\n\ndef iter_events(src: str, chunksize: int) -> Iterator[pd.DataFrame]:\n    # A chunksize makes this a JsonReader; batches keep memory flat for big logs.\n    reader = pd.read_json(\n        resolve_source(src),\n        lines=True,\n        chunksize=chunksize,\n        compression=\"infer\",\n        dtype={\"qty\": \"int64\"},\n    )\n    for chunk in reader:\n        yield chunk\n"
+    },
+    {
+     "path": "src/report.py",
+     "lang": "py",
+     "code": "from typing import Iterable, Tuple\n\nimport pandas as pd\n\n\ndef revenue_by_category(\n    catalog: pd.DataFrame, chunks: Iterable[pd.DataFrame]\n) -> Tuple[pd.Series, dict]:\n    partials = []\n    stats = {\"events\": 0, \"chunks\": 0, \"paid\": 0}\n    for chunk in chunks:\n        stats[\"events\"] += len(chunk)\n        stats[\"chunks\"] += 1\n        paid = chunk[chunk[\"status\"] == \"paid\"]\n        stats[\"paid\"] += len(paid)\n        # Join each batch to the catalog, then reduce it to per-category totals.\n        merged = paid.merge(catalog, on=\"sku\", how=\"inner\")\n        merged[\"revenue\"] = merged[\"qty\"] * merged[\"price\"]\n        partials.append(merged.groupby(\"category\")[\"revenue\"].sum())\n    totals = pd.concat(partials).groupby(level=0).sum().sort_values(ascending=False)\n    return totals, stats\n\n\ndef format_report(totals: pd.Series, stats: dict) -> str:\n    lines = [\n        f\"Processed {stats['events']} events in {stats['chunks']} chunks ({stats['paid']} paid)\",\n        f\"{'category':<10}{'revenue':>8}\",\n    ]\n    for category, revenue in totals.items():\n        lines.append(f\"{category:<10}{revenue:>8.2f}\")\n    return \"\\n\".join(lines)\n"
+    },
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "import gzip\nimport json\nfrom pathlib import Path\n\nfrom src.loader import iter_events, load_catalog\nfrom src.report import format_report, revenue_by_category\n\n\ndef write_sample_data(settings: dict) -> None:\n    catalog = {\n        \"columns\": [\"sku\", \"name\", \"category\", \"price\"],\n        \"index\": [0, 1, 2],\n        \"data\": [[\"A1\", \"Mug\", \"kitchen\", 8.0], [\"B2\", \"Lamp\", \"home\", 25.0], [\"C3\", \"Pan\", \"kitchen\", 30.0]],\n    }\n    events = [\n        {\"sku\": \"A1\", \"qty\": 2, \"status\": \"paid\"},\n        {\"sku\": \"B2\", \"qty\": 1, \"status\": \"paid\"},\n        {\"sku\": \"C3\", \"qty\": 1, \"status\": \"refunded\"},\n        {\"sku\": \"A1\", \"qty\": 3, \"status\": \"paid\"},\n        {\"sku\": \"C3\", \"qty\": 2, \"status\": \"paid\"},\n        {\"sku\": \"B2\", \"qty\": 1, \"status\": \"pending\"},\n    ]\n    Path(settings[\"catalog_path\"]).parent.mkdir(parents=True, exist_ok=True)\n    Path(settings[\"catalog_path\"]).write_text(json.dumps(catalog), encoding=\"utf-8\")\n    with gzip.open(settings[\"events_path\"], \"wt\", encoding=\"utf-8\") as fh:\n        fh.write(\"\\n\".join(json.dumps(e) for e in events))\n\n\ndef main() -> None:\n    settings = json.loads(Path(\"config/settings.json\").read_text(encoding=\"utf-8\"))\n    write_sample_data(settings)\n\n    catalog = load_catalog(settings[\"catalog_path\"])\n    chunks = iter_events(settings[\"events_path\"], settings[\"chunksize\"])\n    totals, stats = revenue_by_category(catalog, chunks)\n    print(format_report(totals, stats))\n\n    # A missing local path fails fast instead of being handed to read_json.\n    try:\n        load_catalog(\"data/missing.json\")\n    except FileNotFoundError as exc:\n        print(\"skipped:\", exc)\n\n\nif __name__ == \"__main__\":\n    main()\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "Processed 6 events in 2 chunks (4 paid)\ncategory   revenue\nkitchen     100.00\nhome         25.00\nskipped: catalog not found: data/missing.json"
+  },
+  "checkedAt": "2026-12-04T04:14:36.342Z"
+ },
+ "Series": {
+  "hard": {
+   "title": "Validated Series construction, duplicates, copies and alignment edge cases",
+   "summary": "Goes beyond the basic example by using dtype, name, copy and scalar data, rejecting bad indexes (length mismatch, unhashable labels), reading duplicate labels and showing how alignment adds labels missing from one side.",
+   "files": [
+    {
+     "path": "series_edge_cases.py",
+     "lang": "py",
+     "code": "from collections.abc import Hashable\n\nimport numpy as np\nimport pandas as pd\n\n\ndef labeled(data, labels, **kwargs):\n    # The card says every index label must be hashable, so check that before building\n    bad = [label for label in labels if not isinstance(label, Hashable)]\n    if bad:\n        raise TypeError(f\"unhashable labels: {bad}\")\n    return pd.Series(data, index=labels, **kwargs)\n\n\n# dtype overrides inference (ints become float64); name labels the Series\nprices = labeled([1, 2, 3], [\"x\", \"y\", \"z\"], dtype=\"float64\", name=\"price\")\nprint(\"dtype/name:\", prices.dtype, prices.name)\n\n# A scalar value is repeated for every label in the index\nfilled = pd.Series(0, index=[\"p\", \"q\"], dtype=\"int64\")\nprint(\"scalar broadcast:\", filled.tolist())\n\n# Index length must match the data length, and labels must be hashable\nfor data, labels in [([1, 2, 3], [\"a\", \"b\"]), ([1, 2], [[\"a\"], \"b\"])]:\n    try:\n        labeled(data, labels)\n    except (ValueError, TypeError) as exc:\n        print(f\"rejected {labels!r}: {type(exc).__name__}\")\n\n# Duplicate labels are allowed; selecting one returns every matching value\ndupes = pd.Series([5, 7, 9], index=[\"a\", \"a\", \"b\"], name=\"dupes\")\nprint(\"unique index:\", dupes.index.is_unique)\nprint(\"all 'a' values:\", dupes.loc[\"a\"].tolist())\n\n# copy=True detaches the Series from the source array\narr = np.array([1, 2, 3])\nsnapshot = pd.Series(arr, copy=True)\narr[0] = 100\nprint(\"copy kept original:\", snapshot.iloc[0])\n\n# Arithmetic unions and sorts the indexes; labels found on only one side become NaN\nleft = pd.Series([1, 2], index=[\"b\", \"a\"])\nright = pd.Series([10, 20], index=[\"c\", \"a\"])\ntotal = left + right\nprint(\"result index:\", total.index.tolist())\nprint(\"labels added by alignment:\", sorted(set(total.index) - set(left.index)))\nprint(\"missing values:\", total.isna().sum())\nprint(\"values:\", total.to_dict())\n"
+    }
+   ],
+   "run": "python series_edge_cases.py",
+   "output": "dtype/name: float64 price\nscalar broadcast: [0, 0]\nrejected ['a', 'b']: ValueError\nrejected [['a'], 'b']: TypeError\nunique index: False\nall 'a' values: [5, 7]\ncopy kept original: 1\nresult index: ['a', 'b', 'c']\nlabels added by alignment: ['c']\nmissing values: 2\nvalues: {'a': 22.0, 'b': nan, 'c': nan}"
+  },
+  "complex": {
+   "title": "SKU revenue reconciliation tool",
+   "summary": "Uses Series in a small project where expected and actual SKU totals are built from config data, duplicate labels are collapsed, and label alignment finds missing, unexpected and out-of-tolerance SKUs.",
+   "files": [
+    {
+     "path": "config.json",
+     "lang": "json",
+     "code": "{\n  \"tolerance\": 0.5,\n  \"expected\": {\"A100\": 120.0, \"B200\": 75.5, \"C300\": 40.0, \"D400\": 10.0},\n  \"actual_rows\": [\n    [\"A100\", 60.0],\n    [\"A100\", 60.0],\n    [\"B200\", 70.0],\n    [\"C300\", 40.2],\n    [\"E500\", 15.0]\n  ]\n}\n"
+    },
+    {
+     "path": "src/ledger.py",
+     "lang": "py",
+     "code": "from collections.abc import Hashable\n\nimport pandas as pd\n\n\ndef expected_series(totals: dict) -> pd.Series:\n    # Dict keys become index labels; dtype keeps ints and floats consistent\n    return pd.Series(totals, dtype=\"float64\", name=\"expected\")\n\n\ndef actual_series(rows: list) -> pd.Series:\n    skus = [sku for sku, _ in rows]\n    amounts = [amount for _, amount in rows]\n    # JSON can deliver lists as labels; Series labels must be hashable\n    for sku in skus:\n        if not isinstance(sku, Hashable):\n            raise TypeError(f\"SKU label {sku!r} is not hashable\")\n    raw = pd.Series(amounts, index=skus, dtype=\"float64\", name=\"actual\")\n    if raw.index.is_unique:\n        return raw\n    # Duplicate labels are legal, but reconciliation needs one total per SKU\n    totals = {}\n    for sku, amount in raw.items():\n        totals[sku] = totals.get(sku, 0.0) + amount\n    return pd.Series(totals, dtype=\"float64\", name=\"actual\")\n"
+    },
+    {
+     "path": "src/reconcile.py",
+     "lang": "py",
+     "code": "import pandas as pd\n\n\ndef reconcile(expected: pd.Series, actual: pd.Series, tolerance: float) -> dict:\n    # Subtraction aligns by SKU label, not position; result index is the sorted union\n    diff = (actual - expected).rename(\"diff\")\n    missing = expected.index.difference(actual.index).tolist()\n    unexpected = actual.index.difference(expected.index).tolist()\n    # NaN rows come from SKUs present on one side only; they are reported above\n    known = diff.dropna()\n    off = known[known.abs() > tolerance]\n    return {\n        \"diff\": diff,\n        \"missing\": missing,\n        \"unexpected\": unexpected,\n        \"off\": off.round(2).to_dict(),\n    }\n"
+    },
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "import json\nfrom pathlib import Path\n\nfrom src.ledger import actual_series, expected_series\nfrom src.reconcile import reconcile\n\n\ndef main() -> None:\n    config = json.loads(Path(\"config.json\").read_text())\n    expected = expected_series(config[\"expected\"])\n    actual = actual_series(config[\"actual_rows\"])\n    report = reconcile(expected, actual, config[\"tolerance\"])\n\n    print(f\"SKUs compared: {len(report['diff'])}\")\n    print(f\"Missing from actual: {report['missing']}\")\n    print(f\"Unexpected in actual: {report['unexpected']}\")\n    print(f\"Outside tolerance: {report['off']}\")\n    # Label-based and positional access on the collapsed Series\n    print(f\"A100 by label: {actual.loc['A100']}\")\n    print(f\"First actual by position: {actual.iloc[0]}\")\n\n\nif __name__ == \"__main__\":\n    main()\n"
+    },
+    {
+     "path": "tests/test_reconcile.py",
+     "lang": "py",
+     "code": "import pandas as pd\nimport pytest\n\nfrom src.ledger import actual_series, expected_series\nfrom src.reconcile import reconcile\n\n\ndef test_duplicates_are_summed():\n    actual = actual_series([[\"A\", 1.0], [\"A\", 2.0], [\"B\", 4.0]])\n    assert actual.to_dict() == {\"A\": 3.0, \"B\": 4.0}\n\n\ndef test_unhashable_label_rejected():\n    with pytest.raises(TypeError):\n        actual_series([[[\"A\"], 1.0]])\n\n\ndef test_alignment_reports_one_sided_skus():\n    expected = expected_series({\"A\": 1.0, \"B\": 2.0})\n    actual = pd.Series({\"B\": 5.0, \"C\": 1.0}, name=\"actual\")\n    report = reconcile(expected, actual, tolerance=0.1)\n    assert report[\"diff\"].index.tolist() == [\"A\", \"B\", \"C\"]\n    assert report[\"missing\"] == [\"A\"]\n    assert report[\"unexpected\"] == [\"C\"]\n    assert report[\"off\"] == {\"B\": 3.0}\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "SKUs compared: 5\nMissing from actual: ['D400']\nUnexpected in actual: ['E500']\nOutside tolerance: {'B200': -5.5}\nA100 by label: 120.0\nFirst actual by position: 120.0"
+  },
+  "checkedAt": "2026-12-04T04:14:51.696Z"
+ },
+ "str accessor": {
+  "hard": {
+   "title": "Normalize an orders export: labels, emails, SKU codes and missing values",
+   "summary": "Goes beyond chained cleaning. It cleans the column labels through the Index accessor and uses the string dtype. It also uses contains with na/regex options, rsplit with expand, out-of-range positional indexing, cat with na_rep, and the error raised for non-string data.",
+   "files": [
+    {
+     "path": "orders_clean.py",
+     "lang": "py",
+     "code": "import pandas as pd\n\nraw = pd.DataFrame({\n    \" Order_ID \": [\"A-100\", \"B-205\", None, \"C-7\"],\n    \"Email \": [\"  Ann@Example.com\", \"bob@test.org \", \"carl@example.com\", None],\n    \" SKU_Path\": [\"shoes/running/RN-1\", \"bags/tote/TT-9\", \"shoes/trail/TR-3\", \"hats/cap\"],\n})\n\n# df.columns is an Index, so .str cleans the header labels too\nraw.columns = raw.columns.str.strip().str.lower()\nprint(list(raw.columns))\n\n# Prefer the dedicated string dtype: missing values become <NA>\ndf = raw.astype(\"string\")\n\ndf[\"email\"] = df[\"email\"].str.strip().str.lower()\n\n# na=False turns a missing email into False instead of <NA>\ndf[\"is_example\"] = df[\"email\"].str.contains(r\"@example\\.com$\", regex=True, na=False)\n\n# The code sits after the LAST slash, so split from the right once.\n# expand=True gives string columns, not a Series of lists\n# (string methods are not meant for list elements).\nparts = df[\"sku_path\"].str.rsplit(\"/\", n=1, expand=True)\ndf[\"code\"] = parts[1]\n\n# Index 4 is past the end of \"C-7\": the result is <NA>, not an IndexError\ndf[\"digit4\"] = df[\"order_id\"].str[4]\n\n# A missing order id would drop the whole label; na_rep keeps it\ndf[\"label\"] = df[\"order_id\"].str.cat(df[\"code\"], sep=\":\", na_rep=\"?\")\n\ncols = [\"order_id\", \"email\", \"is_example\", \"code\", \"digit4\", \"label\"]\nprint(df[cols].to_string(index=False))\n\n# The accessor is only for string-like data; a numeric Series rejects it\ntry:\n    pd.Series([1, 2, 3]).str.strip()\nexcept AttributeError as exc:\n    print(f\"numeric column rejected: {exc}\")\n"
+    }
+   ],
+   "run": "python orders_clean.py",
+   "output": "['order_id', 'email', 'sku_path']\norder_id            email  is_example code digit4      label\n   A-100  ann@example.com        True RN-1      0 A-100:RN-1\n   B-205     bob@test.org       False TT-9      5 B-205:TT-9\n    <NA> carl@example.com        True TR-3   <NA>     ?:TR-3\n     C-7             <NA>       False  cap   <NA>    C-7:cap\nnumeric column rejected: Can only use .str accessor with string values!"
+  },
+  "complex": {
+   "title": "Support-ticket triage pipeline",
+   "summary": "Splits the accessor's work across a small project. Cleaning and triage modules take their regex rules from a config file: they normalize headers and text, flag urgent tickets, extract invoice references, derive attachment types with rsplit and build routing labels with cat. Tests cover the edge cases.",
+   "files": [
+    {
+     "path": "config/rules.json",
+     "lang": "json",
+     "code": "{\n  \"urgent_pattern\": \"outage|down|refund\",\n  \"ref_pattern\": \"(INV-\\\\d+)\"\n}\n"
+    },
+    {
+     "path": "src/cleaning.py",
+     "lang": "py",
+     "code": "import pandas as pd\n\n\ndef clean_labels(df: pd.DataFrame) -> pd.DataFrame:\n    out = df.copy()\n    # Column labels are an Index, so the same accessor normalizes headers\n    out.columns = out.columns.str.strip().str.lower()\n    return out\n\n\ndef to_text(df: pd.DataFrame, columns: list[str]) -> pd.DataFrame:\n    out = df.copy()\n    for col in columns:\n        # Cast first: .str is only meant for string-like data, and the\n        # dedicated string dtype keeps missing values as <NA>\n        out[col] = out[col].astype(\"string\").str.strip()\n    return out\n"
+    },
+    {
+     "path": "src/triage.py",
+     "lang": "py",
+     "code": "import json\nfrom pathlib import Path\n\nimport pandas as pd\n\n\ndef load_rules(path: Path) -> dict:\n    return json.loads(Path(path).read_text())\n\n\ndef file_extension(paths: pd.Series) -> pd.Series:\n    # The extension follows the LAST dot (\"web.error.log\" -> \"log\")\n    parts = paths.str.rsplit(\".\", n=1, expand=True)\n    # If no value contains a dot, fewer columns come back; force both\n    parts = parts.reindex(columns=[0, 1])\n    return parts[1].astype(\"string\")\n\n\ndef triage(df: pd.DataFrame, rules: dict) -> pd.DataFrame:\n    out = df.copy()\n    out[\"from\"] = out[\"from\"].str.lower()\n    # na=False: a ticket without a subject is simply not urgent\n    out[\"urgent\"] = out[\"subject\"].str.contains(\n        rules[\"urgent_pattern\"], case=False, regex=True, na=False\n    )\n    # A single capture group with expand=False returns a Series\n    out[\"ref\"] = out[\"subject\"].str.extract(rules[\"ref_pattern\"], expand=False)\n    out[\"ext\"] = file_extension(out[\"attachment\"])\n    queue = pd.Series(\n        [\"priority\" if u else \"standard\" for u in out[\"urgent\"]],\n        index=out.index,\n        dtype=\"string\",\n    )\n    # na_rep keeps the route readable when there is no attachment\n    out[\"route\"] = out[\"ticket\"].str.cat([queue, out[\"ext\"]], sep=\" | \", na_rep=\"-\")\n    return out\n"
+    },
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "from pathlib import Path\n\nimport pandas as pd\n\nfrom src.cleaning import clean_labels, to_text\nfrom src.triage import load_rules, triage\n\nRAW = pd.DataFrame({\n    \" Ticket \": [\"T1\", \"T2\", \"T3\", \"T4\"],\n    \"From \": [\"Dana@Shop.IO \", \"eli@corp.com\", \"fay@corp.com\", None],\n    \" Subject \": [\n        \"  Site DOWN since 9am\",\n        \"Refund for INV-2231 please\",\n        \"How do I reset my password?\",\n        \"billing question re INV-7\",\n    ],\n    \"Attachment\": [\"logs/2024/web.error.log\", \"invoices/INV-2231.pdf\", None, \"scan.final.png\"],\n})\n\n\ndef main() -> None:\n    rules = load_rules(Path(__file__).parent / \"config\" / \"rules.json\")\n    tickets = to_text(clean_labels(RAW), [\"ticket\", \"from\", \"subject\", \"attachment\"])\n    result = triage(tickets, rules)\n    cols = [\"ticket\", \"from\", \"urgent\", \"ref\", \"ext\", \"route\"]\n    print(result[cols].to_string(index=False))\n    print(f\"priority tickets: {int(result['urgent'].sum())}\")\n\n\nif __name__ == \"__main__\":\n    main()\n"
+    },
+    {
+     "path": "tests/test_triage.py",
+     "lang": "py",
+     "code": "import pandas as pd\n\nfrom src.triage import file_extension, triage\n\n\ndef test_extension_missing_when_no_dot():\n    s = pd.Series([\"readme\", None], dtype=\"string\")\n    assert file_extension(s).isna().all()\n\n\ndef test_urgent_ref_and_route():\n    df = pd.DataFrame(\n        {\"ticket\": [\"T9\"], \"from\": [\"X@Y.com\"], \"subject\": [\"Refund INV-1\"], \"attachment\": [None]},\n        dtype=\"string\",\n    )\n    out = triage(df, {\"urgent_pattern\": \"refund\", \"ref_pattern\": r\"(INV-\\d+)\"})\n    assert bool(out.loc[0, \"urgent\"]) is True\n    assert out.loc[0, \"ref\"] == \"INV-1\"\n    assert out.loc[0, \"from\"] == \"x@y.com\"\n    assert out.loc[0, \"route\"] == \"T9 | priority | -\"\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "ticket         from  urgent      ref  ext              route\n    T1 dana@shop.io    True     <NA>  log T1 | priority | log\n    T2 eli@corp.com    True INV-2231  pdf T2 | priority | pdf\n    T3 fay@corp.com   False     <NA> <NA>   T3 | standard | -\n    T4         <NA>   False    INV-7  png T4 | standard | png\npriority tickets: 2"
+  },
+  "checkedAt": "2026-12-04T04:16:52.580Z"
  }
 }

@@ -1,0 +1,771 @@
+{
+ "actions in store": {
+  "hard": {
+   "title": "Validated cart actions with partial and updater set calls",
+   "summary": "The store holds several actions that take arguments. They validate their input, record errors as state, and call set in both forms: a partial object, or an updater function that reads the current state.",
+   "files": [
+    {
+     "path": "main.ts",
+     "lang": "ts",
+     "code": "import { create } from 'zustand'\n\ntype CartItem = { id: string; qty: number }\n\ntype CartStore = {\n  items: CartItem[]\n  lastError: string | null\n  addItem: (id: string, qty: number) => void\n  removeItem: (id: string) => void\n  clear: () => void\n}\n\nconst useCart = create<CartStore>()((set) => ({\n  items: [],\n  lastError: null,\n  addItem: (id, qty) => {\n    if (!Number.isInteger(qty) || qty <= 0) {\n      // Partial object: only lastError changes, items are left as they were\n      set({ lastError: `invalid qty ${qty} for ${id}` })\n      return\n    }\n    // Updater form: needed because the new items depend on the current items\n    set((state) => {\n      const exists = state.items.some((i) => i.id === id)\n      const items = exists\n        ? state.items.map((i) => (i.id === id ? { ...i, qty: i.qty + qty } : i))\n        : [...state.items, { id, qty }]\n      return { items, lastError: null }\n    })\n  },\n  removeItem: (id) =>\n    set((state) => {\n      // Edge case: removing an unknown id records an error instead of failing silently\n      if (!state.items.some((i) => i.id === id)) return { lastError: `no item ${id}` }\n      return { items: state.items.filter((i) => i.id !== id), lastError: null }\n    }),\n  clear: () => set({ items: [], lastError: null }),\n}))\n\n// Actions live in the store, so they can be pulled out once and called directly\nconst { addItem, removeItem, clear } = useCart.getState()\n\nfunction report(label: string) {\n  const { items, lastError } = useCart.getState()\n  console.log(label, JSON.stringify(items), lastError ?? 'ok')\n}\n\naddItem('apple', 2); report('add apple x2:')\naddItem('apple', 3); report('add apple x3:')\naddItem('pear', 0); report('add pear x0:')\nremoveItem('banana'); report('remove banana:')\naddItem('pear', 1); report('add pear x1:')\nremoveItem('apple'); report('remove apple:')\nclear(); report('clear:')\n"
+    }
+   ],
+   "run": "npx tsx main.ts",
+   "output": "add apple x2: [{\"id\":\"apple\",\"qty\":2}] ok\nadd apple x3: [{\"id\":\"apple\",\"qty\":5}] ok\nadd pear x0: [{\"id\":\"apple\",\"qty\":5}] invalid qty 0 for pear\nremove banana: [{\"id\":\"apple\",\"qty\":5}] no item banana\nadd pear x1: [{\"id\":\"apple\",\"qty\":5},{\"id\":\"pear\",\"qty\":1}] ok\nremove apple: [{\"id\":\"pear\",\"qty\":1}] ok\nclear: [] ok"
+  },
+  "complex": {
+   "title": "Task board with a self-contained store and module-level services",
+   "summary": "A small project keeps task state and its actions together in one store module. Selectors and module-level service functions use that store API from outside, and a script drives a realistic workflow.",
+   "files": [
+    {
+     "path": "src/taskStore.ts",
+     "lang": "ts",
+     "code": "import { create } from 'zustand'\n\nexport type Task = { id: number; title: string; done: boolean }\nexport type Filter = 'all' | 'open' | 'done'\n\nexport type TaskStore = {\n  tasks: Task[]\n  nextId: number\n  filter: Filter\n  addTask: (title: string) => void\n  toggleTask: (id: number) => void\n  setFilter: (filter: Filter) => void\n  clearDone: () => void\n}\n\n// State and the actions that update it are colocated, which keeps the store API self-contained\nexport const useTaskStore = create<TaskStore>()((set) => ({\n  tasks: [],\n  nextId: 1,\n  filter: 'all',\n  addTask: (title) => {\n    const trimmed = title.trim()\n    // Blank titles are ignored, so the action never calls set for them\n    if (!trimmed) return\n    set((state) => ({\n      tasks: [...state.tasks, { id: state.nextId, title: trimmed, done: false }],\n      nextId: state.nextId + 1,\n    }))\n  },\n  toggleTask: (id) =>\n    set((state) => ({\n      tasks: state.tasks.map((t) => (t.id === id ? { ...t, done: !t.done } : t)),\n    })),\n  // A partial object is enough here because the new value doesn't depend on the old state\n  setFilter: (filter) => set({ filter }),\n  clearDone: () => set((state) => ({ tasks: state.tasks.filter((t) => !t.done) })),\n}))\n"
+    },
+    {
+     "path": "src/selectors.ts",
+     "lang": "ts",
+     "code": "import type { Task, TaskStore } from './taskStore'\n\n// Pure readers: they derive views from state and never change it\nexport function visibleTasks(state: TaskStore): Task[] {\n  if (state.filter === 'open') return state.tasks.filter((t) => !t.done)\n  if (state.filter === 'done') return state.tasks.filter((t) => t.done)\n  return state.tasks\n}\n\nexport function summarize(state: TaskStore): string {\n  const done = state.tasks.filter((t) => t.done).length\n  return `${done}/${state.tasks.length} done`\n}\n"
+    },
+    {
+     "path": "src/taskService.ts",
+     "lang": "ts",
+     "code": "import { useTaskStore } from './taskStore'\n\n// Module-level functions wrap the store API for workflows that live outside the store\nexport function importTasks(titles: string[]): void {\n  const { addTask } = useTaskStore.getState()\n  for (const title of titles) addTask(title)\n}\n\nexport function completeMatching(keyword: string): number {\n  const { tasks, toggleTask } = useTaskStore.getState()\n  const needle = keyword.toLowerCase()\n  const matches = tasks.filter((t) => !t.done && t.title.toLowerCase().includes(needle))\n  // Each change goes through the store's own action rather than duplicating its logic\n  for (const t of matches) toggleTask(t.id)\n  return matches.length\n}\n"
+    },
+    {
+     "path": "src/main.ts",
+     "lang": "ts",
+     "code": "import { useTaskStore } from './taskStore'\nimport { visibleTasks, summarize } from './selectors'\nimport { importTasks, completeMatching } from './taskService'\n\nfunction print(label: string) {\n  const state = useTaskStore.getState()\n  console.log(`${label} [${state.filter}] ${summarize(state)}`)\n  for (const t of visibleTasks(state)) {\n    console.log(`  ${t.done ? '[x]' : '[ ]'} #${t.id} ${t.title}`)\n  }\n}\n\n// The blank title is dropped by the addTask action\nimportTasks(['Write docs', '   ', 'Fix login bug', 'Review docs PR'])\nprint('imported')\n\nconst completed = completeMatching('docs')\nconsole.log(`completed ${completed} task(s) matching \"docs\"`)\n\nuseTaskStore.getState().setFilter('open')\nprint('open only')\n\nconst { clearDone, setFilter } = useTaskStore.getState()\nclearDone()\nsetFilter('all')\nprint('after clearDone')\n"
+    },
+    {
+     "path": "package.json",
+     "lang": "json",
+     "code": "{\n  \"name\": \"zustand-task-board\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"scripts\": {\n    \"start\": \"tsx src/main.ts\"\n  },\n  \"dependencies\": {\n    \"react\": \"^18.3.1\",\n    \"zustand\": \"^4.5.0\"\n  },\n  \"devDependencies\": {\n    \"tsx\": \"^4.7.0\",\n    \"typescript\": \"^5.4.0\"\n  }\n}\n"
+    }
+   ],
+   "run": "npm start",
+   "output": "imported [all] 0/3 done\n  [ ] #1 Write docs\n  [ ] #2 Fix login bug\n  [ ] #3 Review docs PR\ncompleted 2 task(s) matching \"docs\"\nopen only [open] 2/3 done\n  [ ] #2 Fix login bug\nafter clearDone [all] 0/1 done\n  [ ] #2 Fix login bug"
+  },
+  "checkedAt": "2026-12-04T05:24:35.967Z"
+ },
+ "actionsDenylist": {
+  "hard": {
+   "title": "Hiding noisy timer actions from Redux DevTools",
+   "summary": "Configures every devtools option on the card. It uses actionsDenylist both as a regex array and as a single regex string, and shows that denylisted actions still update state. It also gives unnamed updates a label and cleans up the connections.",
+   "files": [
+    {
+     "path": "main.ts",
+     "lang": "ts",
+     "code": "// Requires: npm i zustand @redux-devtools/extension\nimport { create } from 'zustand'\nimport { devtools } from 'zustand/middleware'\n\n// Regex strings: any action whose name matches is hidden in the DevTools log\nconst DENY = ['timer/.*', 'debug/.*']\n\ntype Store = {\n  count: number\n  ticks: number\n  increment: () => void\n  tick: () => void\n  reset: () => void\n}\n\nconst useCounter = create<Store>()(\n  devtools(\n    (set) => ({\n      count: 0,\n      ticks: 0,\n      increment: () => set((s) => ({ count: s.count + 1 }), undefined, 'counter/increment'),\n      // High-frequency action that would flood the DevTools timeline\n      tick: () => set((s) => ({ ticks: s.ticks + 1 }), undefined, 'timer/tick'),\n      // No action name passed, so DevTools labels it with anonymousActionType\n      reset: () => set({ count: 0, ticks: 0 }),\n    }),\n    {\n      name: 'CounterStore',\n      store: 'counter',\n      anonymousActionType: 'counter/anonymous',\n      // Explicit for clarity: the default is on in development and off in production\n      enabled: process.env.NODE_ENV !== 'production',\n      actionsDenylist: DENY, // array form\n    },\n  ),\n)\n\n// actionsDenylist also accepts a single regex string\nconst usePing = create<{ pongs: number; ping: () => void }>()(\n  devtools(\n    (set) => ({\n      pongs: 0,\n      ping: () => set((s) => ({ pongs: s.pongs + 1 }), undefined, 'ping/sent'),\n    }),\n    { name: 'PingStore', actionsDenylist: 'ping/.*' },\n  ),\n)\n\n// Local preview of which names the patterns match (our own check, not a zustand API)\nconst hidden = (name: string) => DENY.some((p) => new RegExp(p).test(name))\nconsole.log(`hidden in DevTools? counter/increment=${hidden('counter/increment')} timer/tick=${hidden('timer/tick')}`)\n\nconst c = useCounter.getState()\nc.increment()\nc.increment()\nfor (let i = 0; i < 100; i++) c.tick()\n\n// Gotcha: the denylist only filters the display; the updates themselves still run\nconsole.log(`after actions: count=${useCounter.getState().count} ticks=${useCounter.getState().ticks} (denylisted ticks still applied)`)\n\nc.reset()\nconsole.log(`after reset: count=${useCounter.getState().count} ticks=${useCounter.getState().ticks}`)\n\nfor (let i = 0; i < 3; i++) usePing.getState().ping()\nconsole.log(`ping store pongs=${usePing.getState().pongs}`)\n\n// Release the DevTools connections once the stores are no longer needed\nuseCounter.devtools.cleanup()\nusePing.devtools.cleanup()\nconsole.log('devtools connections cleaned up')\n"
+    }
+   ],
+   "run": "npx tsx main.ts",
+   "output": "hidden in DevTools? counter/increment=false timer/tick=true\nafter actions: count=2 ticks=100 (denylisted ticks still applied)\nafter reset: count=0 ticks=0\nping store pongs=3\ndevtools connections cleaned up"
+  },
+  "complex": {
+   "title": "Collaborative editor stores with filtered DevTools timelines",
+   "summary": "Builds one devtools-connected store per open document in a small editor project. A shared actionsDenylist hides cursor and presence traffic so only document edits show up. Each store gets its own identifier and is cleaned up when its document closes.",
+   "files": [
+    {
+     "path": "package.json",
+     "lang": "json",
+     "code": "{\n  \"name\": \"editor-devtools-demo\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"scripts\": {\n    \"start\": \"tsx src/main.ts\"\n  },\n  \"dependencies\": {\n    \"@redux-devtools/extension\": \"^3.3.0\",\n    \"zustand\": \"^5.0.0\"\n  },\n  \"devDependencies\": {\n    \"tsx\": \"^4.19.0\",\n    \"typescript\": \"^5.6.0\"\n  }\n}\n"
+    },
+    {
+     "path": "src/devtoolsConfig.ts",
+     "lang": "ts",
+     "code": "// Actions that fire many times per second during collaboration.\n// They still update state, but are hidden from the Redux DevTools log.\nexport const NOISY_ACTIONS: string[] = ['cursor/.*', 'presence/heartbeat']\n\n// The middleware is on by default in development and off in production; made explicit here\nexport const devtoolsEnabled = process.env.NODE_ENV !== 'production'\n"
+    },
+    {
+     "path": "src/stores/editorStore.ts",
+     "lang": "ts",
+     "code": "import { createStore } from 'zustand/vanilla'\nimport { devtools } from 'zustand/middleware'\nimport { devtoolsEnabled, NOISY_ACTIONS } from '../devtoolsConfig'\n\nexport type Cursor = { userId: string; pos: number }\n\nexport type EditorState = {\n  text: string\n  history: string[]\n  cursors: Record<string, number>\n  lastSeen: Record<string, number>\n  insert: (pos: number, chunk: string) => void\n  undo: () => void\n  moveCursor: (c: Cursor) => void\n  heartbeat: (userId: string, at: number) => void\n  replaceAll: (text: string) => void\n}\n\nexport const createEditorStore = (docId: string) =>\n  createStore<EditorState>()(\n    devtools(\n      (set, get) => ({\n        text: '',\n        history: [],\n        cursors: {},\n        lastSeen: {},\n        insert: (pos, chunk) => {\n          const { text, history } = get()\n          set(\n            { text: text.slice(0, pos) + chunk + text.slice(pos), history: [...history, text] },\n            undefined,\n            'doc/insert',\n          )\n        },\n        undo: () => {\n          const { history } = get()\n          // Nothing to undo: skip set() so no empty action reaches DevTools\n          if (history.length === 0) return\n          set(\n            { text: history[history.length - 1], history: history.slice(0, -1) },\n            undefined,\n            'doc/undo',\n          )\n        },\n        // Matches 'cursor/.*' in NOISY_ACTIONS, so it is hidden in DevTools\n        moveCursor: ({ userId, pos }) =>\n          set((s) => ({ cursors: { ...s.cursors, [userId]: pos } }), undefined, 'cursor/move'),\n        heartbeat: (userId, at) =>\n          set((s) => ({ lastSeen: { ...s.lastSeen, [userId]: at } }), undefined, 'presence/heartbeat'),\n        // No action name: DevTools shows it as anonymousActionType\n        replaceAll: (text) => set((s) => ({ text, history: [...s.history, s.text] })),\n      }),\n      {\n        name: 'Editor',\n        store: `editor-${docId}`, // separate identifier per open document\n        enabled: devtoolsEnabled,\n        anonymousActionType: 'doc/unnamed',\n        actionsDenylist: NOISY_ACTIONS,\n      },\n    ),\n  )\n"
+    },
+    {
+     "path": "src/sessions.ts",
+     "lang": "ts",
+     "code": "import { createEditorStore } from './stores/editorStore'\n\ntype EditorStore = ReturnType<typeof createEditorStore>\n\nconst sessions = new Map<string, EditorStore>()\n\n// Reuse the existing store so the same document never opens a second DevTools connection\nexport function openDoc(docId: string): EditorStore {\n  const existing = sessions.get(docId)\n  if (existing) return existing\n  const store = createEditorStore(docId)\n  sessions.set(docId, store)\n  return store\n}\n\nexport function closeDoc(docId: string): boolean {\n  const store = sessions.get(docId)\n  if (!store) return false\n  // Disconnect this store from Redux DevTools when the document closes\n  store.devtools.cleanup()\n  sessions.delete(docId)\n  return true\n}\n\nexport const openCount = () => sessions.size\n"
+    },
+    {
+     "path": "src/main.ts",
+     "lang": "ts",
+     "code": "import { openDoc, closeDoc, openCount } from './sessions'\n\nconst notes = openDoc('notes')\nconst spec = openDoc('spec')\n\nnotes.getState().insert(0, 'Hello')\n// 50 cursor moves: applied to state, but hidden from the DevTools timeline\nfor (let i = 0; i < 50; i++) notes.getState().moveCursor({ userId: 'ana', pos: i % 6 })\nnotes.getState().heartbeat('ana', 1000)\nnotes.getState().insert(5, ' world')\nnotes.getState().undo()\n\nspec.getState().undo() // empty history: a no-op\nspec.getState().replaceAll('# Spec')\n\nconst n = notes.getState()\nconsole.log(`notes text: \"${n.text}\"`)\nconsole.log(`notes cursor ana: ${n.cursors.ana}, lastSeen ana: ${n.lastSeen.ana}`)\nconsole.log(`spec text: \"${spec.getState().text}\"`)\n\nconsole.log(`open docs: ${openCount()}`)\nconsole.log(`closed spec: ${closeDoc('spec')}, closed again: ${closeDoc('spec')}`)\nconsole.log(`open docs: ${openCount()}`)\n"
+    }
+   ],
+   "run": "npm start (runs tsx src/main.ts)",
+   "output": "notes text: \"Hello\"\nnotes cursor ana: 1, lastSeen ana: 1000\nspec text: \"# Spec\"\nopen docs: 2\nclosed spec: true, closed again: false\nopen docs: 1"
+  },
+  "checkedAt": "2026-12-04T05:25:08.272Z"
+ },
+ "anonymousActionType": {
+  "hard": {
+   "title": "Comparing DevTools action labels with and without anonymousActionType",
+   "summary": "Runs two stores side by side to show that anonymous mutations get the configured label, explicit third-argument names still win, and an unconfigured store falls back to `anonymous`.",
+   "files": [
+    {
+     "path": "main.ts",
+     "lang": "ts",
+     "code": "import { create } from 'zustand'\nimport { devtools } from 'zustand/middleware'\n\ntype Counter = { count: number; increment: () => void; reset: () => void }\n\n// Node has no Redux DevTools extension, so install a minimal stand-in.\n// Each connect() call (one per store) gets its own log of action types.\nconst logs: string[][] = []\n;(globalThis as any).window = {\n  __REDUX_DEVTOOLS_EXTENSION__: {\n    connect: () => {\n      const log: string[] = []\n      logs.push(log)\n      return {\n        init: () => {},\n        send: (action: { type: string }) => log.push(action.type),\n        subscribe: () => () => {},\n        unsubscribe: () => {},\n        error: () => {},\n      }\n    },\n  },\n}\n\n// Store 1: unnamed mutations are labelled with the configured fallback.\nconst labelled = create<Counter>()(\n  devtools(\n    (set) => ({\n      count: 0,\n      increment: () => set((s) => ({ count: s.count + 1 })),\n      // Replacement form: the third argument names this mutation explicitly.\n      reset: () => set((s) => ({ ...s, count: 0 }), true, 'counter/reset'),\n    }),\n    { anonymousActionType: 'counter/increment' },\n  ),\n)\n\n// Store 2: no fallback configured, so unnamed mutations use the default label.\nconst plain = create<Counter>()(\n  devtools((set) => ({\n    count: 0,\n    increment: () => set((s) => ({ count: s.count + 1 })),\n    reset: () => set((s) => ({ ...s, count: 0 }), true, 'counter/reset'),\n  })),\n)\n\nlabelled.getState().increment()\nlabelled.getState().increment()\nlabelled.getState().reset()\nplain.getState().increment()\n\nconst [labelledLog, plainLog] = logs\nconsole.log('labelled store actions:', labelledLog.join(', '))\n// Gotcha: without a fallback the label is `anonymous` unless the middleware can infer one.\nconsole.log('plain store actions:', plainLog.join(', '))\nconsole.log('final counts:', labelled.getState().count, plain.getState().count)\n"
+    }
+   ],
+   "run": "npx tsx main.ts",
+   "output": "labelled store actions: counter/increment, counter/increment, counter/reset\nplain store actions: anonymous\nfinal counts: 0 1"
+  },
+  "complex": {
+   "title": "Shopping cart store with a project-wide DevTools fallback label",
+   "summary": "Builds a multi-file cart feature where every routine cart mutation is grouped under `cart/update` in DevTools while the destructive clear is named explicitly, and the recorded action timeline is printed with state snapshots.",
+   "files": [
+    {
+     "path": "src/devtools-mock.ts",
+     "lang": "ts",
+     "code": "// Stand-in for the Redux DevTools browser extension so the timeline\n// can be inspected in Node. Must be imported before any store is created.\nexport const devtoolsLog: string[] = []\n\ntype SentState = { items?: Record<string, number> }\n\n;(globalThis as any).window = {\n  __REDUX_DEVTOOLS_EXTENSION__: {\n    connect: () => ({\n      init: () => {},\n      // The middleware sends the action and the resulting state on every set.\n      send: (action: { type: string }, state: SentState) => {\n        devtoolsLog.push(`${action.type} ${JSON.stringify(state.items)}`)\n      },\n      subscribe: () => () => {},\n      unsubscribe: () => {},\n      error: () => {},\n    }),\n  },\n}\n"
+    },
+    {
+     "path": "src/cartStore.ts",
+     "lang": "ts",
+     "code": "import { create } from 'zustand'\nimport { devtools } from 'zustand/middleware'\n\nexport type CartState = {\n  items: Record<string, number>\n  addItem: (sku: string) => void\n  setQuantity: (sku: string, qty: number) => void\n  clear: () => void\n}\n\nexport const useCart = create<CartState>()(\n  devtools(\n    (set) => ({\n      items: {},\n      // No action type passed: labelled with anonymousActionType below.\n      addItem: (sku) =>\n        set((s) => ({ items: { ...s.items, [sku]: (s.items[sku] ?? 0) + 1 } })),\n      setQuantity: (sku, qty) =>\n        set((s) => {\n          const items = { ...s.items }\n          // A quantity of zero or less removes the line entirely.\n          if (qty <= 0) delete items[sku]\n          else items[sku] = qty\n          return { items }\n        }),\n      // Replacement form with an explicit third-argument label, so the\n      // destructive reset stands out from routine cart updates.\n      clear: () => set((s) => ({ ...s, items: {} }), true, 'cart/clear'),\n    }),\n    { anonymousActionType: 'cart/update' },\n  ),\n)\n\nexport const totalUnits = (items: Record<string, number>) =>\n  Object.values(items).reduce((sum, qty) => sum + qty, 0)\n"
+    },
+    {
+     "path": "src/main.ts",
+     "lang": "ts",
+     "code": "// Import order matters: the mock extension must exist before the store module runs.\nimport { devtoolsLog } from './devtools-mock'\nimport { useCart, totalUnits } from './cartStore'\n\nconst cart = useCart.getState()\n\ncart.addItem('apple')\ncart.addItem('apple')\ncart.addItem('pear')\ncart.setQuantity('pear', 0)\n\nconsole.log('units before checkout:', totalUnits(useCart.getState().items))\n\n// Simulate checkout emptying the cart.\ncart.clear()\n\nconsole.log('DevTools timeline:')\nfor (const entry of devtoolsLog) console.log('  ' + entry)\n"
+    }
+   ],
+   "run": "npx tsx src/main.ts",
+   "output": "units before checkout: 2\nDevTools timeline:\n  cart/update {\"apple\":1}\n  cart/update {\"apple\":2}\n  cart/update {\"apple\":2,\"pear\":1}\n  cart/update {\"apple\":2}\n  cart/clear {}"
+  },
+  "checkedAt": "2026-12-04T05:24:08.420Z"
+ },
+ "combine": {
+  "hard": {
+   "title": "Validated position store with undo history",
+   "summary": "Uses all three parts of the card's syntax (initial state, a creator using set and get, and a non-curried store call). It also covers typing empty arrays in the initial state, rejecting invalid updates, and undoing when no history is left.",
+   "files": [
+    {
+     "path": "position.ts",
+     "lang": "ts",
+     "code": "import { createStore } from 'zustand/vanilla'\nimport { combine } from 'zustand/middleware'\n\ntype Position = { x: number; y: number }\n\n// Gotcha: no curried form. Write createStore(combine(...)), not createStore<State>()(...).\n// combine already infers the state type.\nconst positionStore = createStore(\n  combine(\n    // initialState (T). An empty array literal is inferred as never[], so it needs an assertion.\n    // This is part of the type-safety trade-off that comes with inferred state.\n    { position: { x: 0, y: 0 } as Position, history: [] as Position[] },\n    // additionalStateCreatorFn: set and get are typed against T only.\n    (set, get) => ({\n      setPosition: (position: Position) => {\n        if (!Number.isFinite(position.x) || !Number.isFinite(position.y)) {\n          // Throw before calling set so the store keeps its last valid state.\n          throw new RangeError(`Invalid position (${position.x}, ${position.y})`)\n        }\n        const { position: previous, history } = get()\n        set({ position, history: [...history, previous] })\n      },\n      undo: () => {\n        const { history } = get()\n        if (history.length === 0) return false // nothing to undo\n        set({ position: history[history.length - 1], history: history.slice(0, -1) })\n        return true\n      },\n    }),\n  ),\n)\n\n// Inferred shape: Omit<T, keyof U> & U, i.e. position, history, setPosition and undo.\ntype PositionState = ReturnType<typeof positionStore.getState>\nconst read = (): PositionState => positionStore.getState()\n\nconst { setPosition, undo } = read()\nsetPosition({ x: 10, y: 20 })\nsetPosition({ x: -5, y: 3 })\nconsole.log('current:', read().position)\n\ntry {\n  setPosition({ x: NaN, y: 5 })\n} catch (error) {\n  console.log('rejected:', (error as Error).message)\n}\nconsole.log('after rejected update:', read().position)\n\n// The third undo finds an empty history and returns false.\nfor (let i = 0; i < 3; i++) {\n  console.log('undo:', undo(), read().position)\n}\n"
+    }
+   ],
+   "run": "npx tsx position.ts",
+   "output": "current: { x: -5, y: 3 }\nrejected: Invalid position (NaN, 5)\nafter rejected update: { x: -5, y: 3 }\nundo: true { x: 10, y: 20 }\nundo: true { x: 0, y: 0 }\nundo: false { x: 0, y: 0 }"
+  },
+  "complex": {
+   "title": "Shopping cart store with coupons and checkout",
+   "summary": "A small project in which combine builds a reusable cart store factory. Separate checkout code and node:test tests consume the store, and the store's actions handle quantity merging, coupon validation and an empty-cart edge case.",
+   "files": [
+    {
+     "path": "package.json",
+     "lang": "json",
+     "code": "{\n  \"name\": \"combine-cart\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"scripts\": {\n    \"start\": \"tsx src/main.ts\",\n    \"test\": \"tsx --test test/cartStore.test.ts\"\n  },\n  \"dependencies\": {\n    \"zustand\": \"^5.0.0\"\n  },\n  \"devDependencies\": {\n    \"tsx\": \"^4.19.0\",\n    \"typescript\": \"^5.6.0\"\n  }\n}\n"
+    },
+    {
+     "path": "src/cartStore.ts",
+     "lang": "ts",
+     "code": "import { createStore } from 'zustand/vanilla'\nimport { combine } from 'zustand/middleware'\n\nexport type CartItem = { sku: string; name: string; unitPriceCents: number; quantity: number }\n\nconst COUPONS: Record<string, number> = { SAVE10: 10, HALF: 50 }\n\n// initialState (T). The assertions widen [] and null so later updates type-check.\nconst initialCart = {\n  items: [] as CartItem[],\n  couponCode: null as string | null,\n}\n\n// A factory gives each caller (the app, every test) an independent store.\nexport const createCartStore = () =>\n  createStore(\n    combine(initialCart, (set, get) => ({\n      addItem: (item: Omit<CartItem, 'quantity'>, quantity = 1) => {\n        if (!Number.isInteger(quantity) || quantity <= 0) {\n          throw new RangeError(`Quantity must be a positive integer, got ${quantity}`)\n        }\n        const items = get().items\n        const exists = items.some((i) => i.sku === item.sku)\n        set({\n          // Adding the same SKU again increases its quantity instead of adding a second line.\n          items: exists\n            ? items.map((i) => (i.sku === item.sku ? { ...i, quantity: i.quantity + quantity } : i))\n            : [...items, { ...item, quantity }],\n        })\n      },\n      removeItem: (sku: string) => set({ items: get().items.filter((i) => i.sku !== sku) }),\n      applyCoupon: (code: string) => {\n        const normalized = code.trim().toUpperCase()\n        if (!(normalized in COUPONS)) return false\n        set({ couponCode: normalized })\n        return true\n      },\n      // get() is typed as T only, so totals reads data directly rather than calling other actions.\n      totals: () => {\n        const { items, couponCode } = get()\n        const subtotal = items.reduce((sum, i) => sum + i.unitPriceCents * i.quantity, 0)\n        const percent = couponCode ? COUPONS[couponCode] : 0\n        const discount = Math.round((subtotal * percent) / 100)\n        return { subtotal, discount, total: subtotal - discount }\n      },\n      clear: () => set({ items: [], couponCode: null }),\n    })),\n  )\n\nexport type CartStore = ReturnType<typeof createCartStore>\n"
+    },
+    {
+     "path": "src/checkout.ts",
+     "lang": "ts",
+     "code": "import type { CartStore } from './cartStore'\n\nconst fmt = (cents: number) => `$${(cents / 100).toFixed(2)}`\n\n// Builds a receipt from the store state, then empties the cart.\nexport function checkout(cart: CartStore): string {\n  const state = cart.getState()\n  if (state.items.length === 0) throw new Error('Cannot check out an empty cart')\n\n  const { subtotal, discount, total } = state.totals()\n  const lines = state.items.map((i) => `  ${i.quantity} x ${i.name} @ ${fmt(i.unitPriceCents)}`)\n  const coupon = state.couponCode ? ` (${state.couponCode})` : ''\n  lines.push(`  subtotal ${fmt(subtotal)}`, `  discount ${fmt(discount)}${coupon}`, `  total    ${fmt(total)}`)\n\n  state.clear()\n  return lines.join('\\n')\n}\n"
+    },
+    {
+     "path": "src/main.ts",
+     "lang": "ts",
+     "code": "import { createCartStore } from './cartStore'\nimport { checkout } from './checkout'\n\nconst cart = createCartStore()\nconst { addItem, removeItem, applyCoupon } = cart.getState()\n\nconst mug = { sku: 'MUG', name: 'Coffee mug', unitPriceCents: 1250 }\naddItem(mug)\naddItem({ sku: 'BEANS', name: 'Espresso beans', unitPriceCents: 1899 }, 2)\naddItem(mug) // merged into the existing MUG line\naddItem({ sku: 'FILTER', name: 'Paper filters', unitPriceCents: 499 })\nremoveItem('FILTER')\n\nconsole.log('coupon bogus accepted?', applyCoupon('bogus'))\nconsole.log('coupon save10 accepted?', applyCoupon(' save10 '))\n\nfor (const attempt of [() => addItem(mug, 0), () => console.log('Receipt:\\n' + checkout(cart)), () => checkout(cart)]) {\n  try {\n    attempt()\n  } catch (error) {\n    console.log('rejected:', (error as Error).message)\n  }\n}\nconsole.log('items after checkout:', cart.getState().items.length)\n"
+    },
+    {
+     "path": "test/cartStore.test.ts",
+     "lang": "ts",
+     "code": "import { test } from 'node:test'\nimport assert from 'node:assert/strict'\nimport { createCartStore } from '../src/cartStore'\nimport { checkout } from '../src/checkout'\n\ntest('merges quantities and applies a coupon discount', () => {\n  const cart = createCartStore()\n  const { addItem, applyCoupon, totals } = cart.getState()\n  addItem({ sku: 'A', name: 'A', unitPriceCents: 1000 }, 2)\n  addItem({ sku: 'A', name: 'A', unitPriceCents: 1000 })\n  assert.equal(cart.getState().items[0].quantity, 3)\n  assert.equal(applyCoupon('half'), true)\n  assert.deepEqual(totals(), { subtotal: 3000, discount: 1500, total: 1500 })\n})\n\ntest('rejects bad input and empty checkout without changing state', () => {\n  const cart = createCartStore()\n  assert.throws(() => cart.getState().addItem({ sku: 'B', name: 'B', unitPriceCents: 1 }, -1), RangeError)\n  assert.equal(cart.getState().applyCoupon('NOPE'), false)\n  assert.equal(cart.getState().couponCode, null)\n  assert.throws(() => checkout(cart), /empty cart/)\n})\n"
+    }
+   ],
+   "run": "npx tsx src/main.ts",
+   "output": "coupon bogus accepted? false\ncoupon save10 accepted? true\nrejected: Quantity must be a positive integer, got 0\nReceipt:\n  2 x Coffee mug @ $12.50\n  2 x Espresso beans @ $18.99\n  subtotal $62.98\n  discount $6.30 (SAVE10)\n  total    $56.68\nrejected: Cannot check out an empty cart\nitems after checkout: 0"
+  },
+  "checkedAt": "2026-12-04T05:24:49.380Z"
+ },
+ "computed selectors": {
+  "hard": {
+   "title": "Shopping cart with primitive and shallow computed selectors",
+   "summary": "Compares a number-returning selector, where Object.is is enough, with an array-returning selector that needs useShallow, logs renders to prove which components update, and handles an empty cart.",
+   "files": [
+    {
+     "path": "src/App.tsx",
+     "lang": "tsx",
+     "code": "import { useRef } from 'react'\nimport { create } from 'zustand'\nimport { useShallow } from 'zustand/react/shallow'\n\ntype Item = { price: number; qty: number }\n\ntype CartState = {\n  items: Record<string, Item>\n  setQty: (name: string, qty: number) => void\n  clear: () => void\n}\n\n// Only source data is stored. The total and the name list are derived by selectors.\nconst useCart = create<CartState>((set) => ({\n  items: { apple: { price: 0.5, qty: 4 }, bread: { price: 2.25, qty: 1 } },\n  setQty: (name, qty) =>\n    set((state) => ({ items: { ...state.items, [name]: { ...state.items[name], qty } } })),\n  clear: () => set({ items: {} }),\n}))\n\nfunction useRenderCount(label: string) {\n  const renders = useRef(0)\n  renders.current += 1\n  console.log(`${label} render #${renders.current}`)\n}\n\n// A number result is compared by value with Object.is, so useShallow is not needed.\n// If an update leaves the same total, this component does not rerender.\nfunction CartTotal() {\n  const total = useCart((state) =>\n    Object.values(state.items).reduce((sum, item) => sum + item.price * item.qty, 0),\n  )\n  useRenderCount('CartTotal')\n  return <p>Total: ${total.toFixed(2)}</p>\n}\n\n// Object.keys allocates a new array on every update. Under Object.is, a new array\n// would always cause a rerender. useShallow keeps the previous array when the\n// names are shallowly equal, so changing a quantity skips this component.\nfunction ItemNames() {\n  const names = useCart(useShallow((state) => Object.keys(state.items)))\n  useRenderCount('ItemNames')\n  // Edge case: an empty cart still produces a valid empty array.\n  return <p>{names.length > 0 ? names.join(', ') : 'Cart is empty'}</p>\n}\n\nexport default function App() {\n  const setQty = useCart((state) => state.setQty)\n  const clear = useCart((state) => state.clear)\n  return (\n    <main>\n      <ItemNames />\n      <CartTotal />\n      <button onClick={() => setQty('apple', 5)}>Set apples to 5</button>\n      <button onClick={clear}>Clear cart</button>\n    </main>\n  )\n}"
+    },
+    {
+     "path": "src/main.tsx",
+     "lang": "tsx",
+     "code": "import { createRoot } from 'react-dom/client'\nimport App from './App'\n\n// StrictMode is left out on purpose so the console shows one log per real render.\ncreateRoot(document.getElementById('root')!).render(<App />)"
+    }
+   ],
+   "run": "npm run dev  # Vite React-TS project, entry src/main.tsx",
+   "output": "Page: \"apple, bread\" / \"Total: $4.25\"\nConsole on load:\nItemNames render #1\nCartTotal render #1\nClick \"Set apples to 5\" -> Total: $4.75:\nCartTotal render #2\nClick it again (the total is unchanged, so nothing is logged)\nClick \"Clear cart\" -> \"Cart is empty\" / \"Total: $0.00\":\nItemNames render #2\nCartTotal render #3"
+  },
+  "complex": {
+   "title": "Task board with derived stats, filtering and per-row subscriptions",
+   "summary": "Arranges computed selectors as a reusable selector module in a small app. Filtered IDs and stats objects use useShallow, progress is a guarded primitive, and per-row selectors return stable references, so toggling one task rerenders only that row.",
+   "files": [
+    {
+     "path": "src/store/taskStore.ts",
+     "lang": "ts",
+     "code": "import { create } from 'zustand'\n\nexport type Task = { id: string; title: string; done: boolean }\nexport type Filter = 'all' | 'open' | 'done'\n\nexport type TaskState = {\n  tasks: Task[]\n  filter: Filter\n  addTask: (title: string) => void\n  toggleTask: (id: string) => void\n  setFilter: (filter: Filter) => void\n}\n\nlet nextId = 4\n\n// The store keeps only source data. Counts, progress and visible IDs are\n// computed by the selectors in selectors.ts instead of being stored here.\nexport const useTasks = create<TaskState>((set) => ({\n  tasks: [\n    { id: 't1', title: 'Write release notes', done: false },\n    { id: 't2', title: 'Review PR #42', done: true },\n    { id: 't3', title: 'Update dependencies', done: false },\n  ],\n  filter: 'all',\n  addTask: (title) =>\n    set((state) => ({ tasks: [...state.tasks, { id: `t${nextId++}`, title, done: false }] })),\n  // Only the toggled task gets a new object. The other tasks keep their references.\n  toggleTask: (id) =>\n    set((state) => ({\n      tasks: state.tasks.map((t) => (t.id === id ? { ...t, done: !t.done } : t)),\n    })),\n  setFilter: (filter) => set({ filter }),\n}))"
+    },
+    {
+     "path": "src/store/selectors.ts",
+     "lang": "ts",
+     "code": "import type { TaskState } from './taskStore'\n\n// Returns a new array on every call. Use it with useShallow.\nexport const selectVisibleIds = (state: TaskState) =>\n  state.tasks\n    .filter((t) => state.filter === 'all' || (state.filter === 'done') === t.done)\n    .map((t) => t.id)\n\n// Returns a new object on every call. Use it with useShallow.\nexport const selectCounts = (state: TaskState) => {\n  const done = state.tasks.filter((t) => t.done).length\n  return { total: state.tasks.length, done, open: state.tasks.length - done }\n}\n\n// Returns a number, so Object.is comparison is enough.\n// The guard avoids dividing by zero when there are no tasks.\nexport const selectProgress = (state: TaskState) =>\n  state.tasks.length === 0\n    ? 0\n    : Math.round((state.tasks.filter((t) => t.done).length / state.tasks.length) * 100)\n\n// Returns the stored task object itself, so its reference only changes\n// when that specific task changes.\nexport const selectTaskById = (id: string) => (state: TaskState) =>\n  state.tasks.find((t) => t.id === id)"
+    },
+    {
+     "path": "src/components/TaskBoard.tsx",
+     "lang": "tsx",
+     "code": "import { useState } from 'react'\nimport { useShallow } from 'zustand/react/shallow'\nimport { useTasks, type Filter } from '../store/taskStore'\nimport { selectCounts, selectProgress, selectTaskById, selectVisibleIds } from '../store/selectors'\n\nfunction TaskStats() {\n  const { total, done, open } = useTasks(useShallow(selectCounts))\n  const progress = useTasks(selectProgress)\n  return (\n    <p>\n      {done}/{total} done, {open} open ({progress}%)\n    </p>\n  )\n}\n\nfunction FilterBar() {\n  const filter = useTasks((state) => state.filter)\n  const setFilter = useTasks((state) => state.setFilter)\n  const options: Filter[] = ['all', 'open', 'done']\n  return (\n    <div>\n      {options.map((f) => (\n        <button key={f} disabled={f === filter} onClick={() => setFilter(f)}>\n          {f}\n        </button>\n      ))}\n    </div>\n  )\n}\n\nfunction TaskRow({ id }: { id: string }) {\n  const task = useTasks(selectTaskById(id))\n  const toggleTask = useTasks((state) => state.toggleTask)\n  console.log(`TaskRow ${id} render`)\n  // Edge case: the ID may no longer match a task, so render nothing.\n  if (!task) return null\n  return (\n    <li>\n      <label>\n        <input type=\"checkbox\" checked={task.done} onChange={() => toggleTask(id)} />\n        {task.title}\n      </label>\n    </li>\n  )\n}\n\nfunction TaskList() {\n  // Toggling a task under the 'all' filter leaves the ID list shallowly equal,\n  // so useShallow keeps the list from rerendering. Only the changed row updates.\n  const ids = useTasks(useShallow(selectVisibleIds))\n  console.log(`TaskList render (${ids.length} visible)`)\n  if (ids.length === 0) return <p>No tasks match this filter.</p>\n  return (\n    <ul>\n      {ids.map((id) => (\n        <TaskRow key={id} id={id} />\n      ))}\n    </ul>\n  )\n}\n\nfunction AddTaskForm() {\n  const [title, setTitle] = useState('')\n  const addTask = useTasks((state) => state.addTask)\n  return (\n    <form\n      onSubmit={(e) => {\n        e.preventDefault()\n        // Ignore titles that are empty or contain only whitespace.\n        if (title.trim()) addTask(title.trim())\n        setTitle('')\n      }}\n    >\n      <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder=\"New task\" />\n      <button type=\"submit\">Add</button>\n    </form>\n  )\n}\n\nexport function TaskBoard() {\n  return (\n    <main>\n      <h1>Tasks</h1>\n      <TaskStats />\n      <FilterBar />\n      <TaskList />\n      <AddTaskForm />\n    </main>\n  )\n}"
+    },
+    {
+     "path": "src/main.tsx",
+     "lang": "tsx",
+     "code": "import { createRoot } from 'react-dom/client'\nimport { TaskBoard } from './components/TaskBoard'\n\n// StrictMode is left out so the console shows one log per real render.\ncreateRoot(document.getElementById('root')!).render(<TaskBoard />)"
+    }
+   ],
+   "run": "npm run dev  # Vite React-TS project, entry src/main.tsx",
+   "output": "Page: \"1/3 done, 2 open (33%)\" with three checkbox rows\nConsole on load:\nTaskList render (3 visible)\nTaskRow t1 render\nTaskRow t2 render\nTaskRow t3 render\nCheck \"Write release notes\" -> \"2/3 done, 1 open (67%)\":\nTaskRow t1 render\nClick \"done\" filter:\nTaskList render (2 visible)\nTaskRow t1 render\nTaskRow t2 render"
+  },
+  "checkedAt": "2026-12-04T05:24:59.251Z"
+ },
+ "context provider pattern": {
+  "hard": {
+   "title": "Configurable, independent and nested counter providers with a guarded hook",
+   "summary": "Builds on the simple example: the provider takes props that seed its lazily created store, sibling providers hold independent state, a nested provider shadows its parent, and a consumer outside any provider fails with a clear error.",
+   "files": [
+    {
+     "path": "main.tsx",
+     "lang": "tsx",
+     "code": "import { createContext, useContext, useState, type ReactNode } from 'react'\nimport { renderToString } from 'react-dom/server'\nimport { createStore, useStore } from 'zustand'\n\ntype CounterState = { count: number; step: number; increment: () => void }\n\n// A factory, so every provider can build its own vanilla store from its props\nconst createCounterStore = (initialCount: number, step: number) =>\n  createStore<CounterState>((set) => ({\n    count: initialCount,\n    step,\n    increment: () => set((state) => ({ count: state.count + state.step })),\n  }))\n\ntype CounterStore = ReturnType<typeof createCounterStore>\nconst CounterContext = createContext<CounterStore | null>(null)\n\ntype ProviderProps = { initialCount?: number; step?: number; children: ReactNode }\nfunction CounterProvider({ initialCount = 0, step = 1, children }: ProviderProps) {\n  // Lazy initializer: the store is created once and kept across rerenders.\n  // Later changes to the props do not recreate it.\n  const [store] = useState(() => createCounterStore(initialCount, step))\n  return <CounterContext.Provider value={store}>{children}</CounterContext.Provider>\n}\n\nfunction useCounter<T>(selector: (state: CounterState) => T): T {\n  const store = useContext(CounterContext)\n  // Gotcha from the card: fail clearly instead of passing null to useStore\n  if (!store) throw new Error('useCounter must be used inside <CounterProvider>')\n  return useStore(store, selector)\n}\n\nfunction Readout({ label }: { label: string }) {\n  // Two narrow selectors: each one subscribes to a single primitive value\n  const count = useCounter((s) => s.count)\n  const step = useCounter((s) => s.step)\n  return <p>{`${label}: count=${count} step=${step}`}</p>\n}\n\n// 1) Sibling providers: each subtree gets its own store\nconsole.log(renderToString(\n  <>\n    <CounterProvider initialCount={10} step={5}><Readout label=\"A\" /></CounterProvider>\n    <CounterProvider><Readout label=\"B\" /></CounterProvider>\n  </>,\n))\n\n// 2) Nested providers: useContext resolves to the nearest provider\nconsole.log(renderToString(\n  <CounterProvider initialCount={1}>\n    <Readout label=\"outer\" />\n    <CounterProvider initialCount={100}><Readout label=\"inner\" /></CounterProvider>\n  </CounterProvider>,\n))\n\n// 3) No provider: the guard in useCounter throws a readable error\ntry {\n  renderToString(<Readout label=\"orphan\" />)\n} catch (err) {\n  console.log('Caught:', (err as Error).message)\n}\n"
+    }
+   ],
+   "run": "npx tsx main.tsx",
+   "output": "<p>A: count=10 step=5</p><p>B: count=0 step=1</p>\n<p>outer: count=1 step=1</p><p>inner: count=100 step=1</p>\nCaught: useCounter must be used inside <CounterProvider>"
+  },
+  "complex": {
+   "title": "Side-by-side quote builder with one cart store per panel",
+   "summary": "Moves to a real multi-file React app in which each quote panel gets its own provider-scoped cart store. Small components subscribe through selectors to only the slice they render: items, a derived total or the currency.",
+   "files": [
+    {
+     "path": "src/stores/cartStore.ts",
+     "lang": "ts",
+     "code": "import { createStore } from 'zustand'\n\nexport type LineItem = { sku: string; name: string; price: number; qty: number }\n\nexport type CartState = {\n  currency: string\n  items: LineItem[]\n  addItem: (item: Omit<LineItem, 'qty'>) => void\n  removeItem: (sku: string) => void\n  clear: () => void\n}\n\n// Vanilla store factory: each CartProvider calls this once\nexport const createCartStore = (currency: string) =>\n  createStore<CartState>((set) => ({\n    currency,\n    items: [],\n    addItem: (item) =>\n      set((state) => {\n        const existing = state.items.find((i) => i.sku === item.sku)\n        if (existing) {\n          return {\n            items: state.items.map((i) => (i.sku === item.sku ? { ...i, qty: i.qty + 1 } : i)),\n          }\n        }\n        return { items: [...state.items, { ...item, qty: 1 }] }\n      }),\n    removeItem: (sku) => set((state) => ({ items: state.items.filter((i) => i.sku !== sku) })),\n    clear: () => set({ items: [] }),\n  }))\n\nexport type CartStore = ReturnType<typeof createCartStore>\n\n// Selectors return primitives or existing references, so subscriptions stay stable\nexport const selectTotal = (s: CartState) => s.items.reduce((sum, i) => sum + i.price * i.qty, 0)\nexport const selectItemCount = (s: CartState) => s.items.reduce((sum, i) => sum + i.qty, 0)\n"
+    },
+    {
+     "path": "src/stores/CartProvider.tsx",
+     "lang": "tsx",
+     "code": "import { createContext, useContext, useState, type ReactNode } from 'react'\nimport { useStore } from 'zustand'\nimport { createCartStore, type CartState, type CartStore } from './cartStore'\n\nconst CartContext = createContext<CartStore | null>(null)\n\nexport function CartProvider({ currency, children }: { currency: string; children: ReactNode }) {\n  // Lazy init keeps one store object for the lifetime of this provider\n  const [store] = useState(() => createCartStore(currency))\n  return <CartContext.Provider value={store}>{children}</CartContext.Provider>\n}\n\nexport function useCart<T>(selector: (state: CartState) => T): T {\n  const store = useContext(CartContext)\n  if (!store) throw new Error('useCart must be used inside <CartProvider>')\n  return useStore(store, selector)\n}\n"
+    },
+    {
+     "path": "src/components/QuotePanel.tsx",
+     "lang": "tsx",
+     "code": "import { useCart } from '../stores/CartProvider'\nimport { selectItemCount, selectTotal } from '../stores/cartStore'\n\nconst CATALOG = [\n  { sku: 'LAP-14', name: 'Laptop 14\"', price: 1200 },\n  { sku: 'MON-27', name: 'Monitor 27\"', price: 340 },\n  { sku: 'KB-01', name: 'Keyboard', price: 85 },\n]\n\nfunction Catalog() {\n  // Selecting only the action: this component never rerenders on cart changes\n  const addItem = useCart((s) => s.addItem)\n  return (\n    <div>\n      {CATALOG.map((p) => (\n        <button key={p.sku} onClick={() => addItem(p)}>+ {p.name}</button>\n      ))}\n    </div>\n  )\n}\n\nfunction LineItems() {\n  const items = useCart((s) => s.items)\n  const removeItem = useCart((s) => s.removeItem)\n  if (items.length === 0) return <p>No items yet.</p>\n  return (\n    <ul>\n      {items.map((i) => (\n        <li key={i.sku}>\n          {`${i.name} x${i.qty}`} <button onClick={() => removeItem(i.sku)}>remove</button>\n        </li>\n      ))}\n    </ul>\n  )\n}\n\nfunction Summary() {\n  // Derived numbers: rerenders only when the computed value changes\n  const total = useCart(selectTotal)\n  const count = useCart(selectItemCount)\n  const currency = useCart((s) => s.currency)\n  const clear = useCart((s) => s.clear)\n  return (\n    <footer>\n      <strong>{`${count} items, total ${total.toFixed(2)} ${currency}`}</strong>\n      <button onClick={clear} disabled={count === 0}>Clear</button>\n    </footer>\n  )\n}\n\nexport function QuotePanel({ title }: { title: string }) {\n  return (\n    <section style={{ border: '1px solid #ccc', padding: 12, flex: 1 }}>\n      <h2>{title}</h2>\n      <Catalog />\n      <LineItems />\n      <Summary />\n    </section>\n  )\n}\n"
+    },
+    {
+     "path": "src/App.tsx",
+     "lang": "tsx",
+     "code": "import { CartProvider } from './stores/CartProvider'\nimport { QuotePanel } from './components/QuotePanel'\n\nexport function App() {\n  // Each provider owns an independent cart, so the quotes never share state\n  return (\n    <main style={{ display: 'flex', gap: 16 }}>\n      <CartProvider currency=\"USD\">\n        <QuotePanel title=\"Quote A (US office)\" />\n      </CartProvider>\n      <CartProvider currency=\"EUR\">\n        <QuotePanel title=\"Quote B (EU office)\" />\n      </CartProvider>\n    </main>\n  )\n}\n"
+    },
+    {
+     "path": "src/main.tsx",
+     "lang": "tsx",
+     "code": "import { StrictMode } from 'react'\nimport { createRoot } from 'react-dom/client'\nimport { App } from './App'\n\ncreateRoot(document.getElementById('root')!).render(\n  <StrictMode>\n    <App />\n  </StrictMode>,\n)\n"
+    }
+   ],
+   "run": "npm run dev",
+   "output": "VITE ready -> Local: http://localhost:5173/\nThe page shows two quote panels side by side. Clicking '+ Laptop 14\"' twice in Quote A shows 'Laptop 14\" x2' and '2 items, total 2400.00 USD'. Quote B still shows 'No items yet.' and '0 items, total 0.00 EUR'."
+  },
+  "checkedAt": "2026-12-04T05:25:23.979Z"
+ },
+ "createContext": {
+  "hard": {
+   "title": "Per-provider counters with a generic selector hook and missing-provider guard",
+   "summary": "Goes beyond the simple level by typing the context as StoreApi<State> | null, seeding each provider's ref-held store from a prop, accepting any selector in the hook, and showing both isolated providers and the missing-provider error.",
+   "files": [
+    {
+     "path": "main.tsx",
+     "lang": "tsx",
+     "code": "import { createContext, useContext, useRef, type ReactNode } from 'react'\nimport { renderToString } from 'react-dom/server'\nimport { createStore, useStore, type StoreApi } from 'zustand'\n\ntype CounterState = { count: number; increment: () => void }\n\n// The null default lets the hook detect a missing provider.\nconst CounterContext = createContext<StoreApi<CounterState> | null>(null)\n\nfunction CounterProvider({ initial, children }: { initial: number; children: ReactNode }) {\n  const storeRef = useRef<StoreApi<CounterState> | null>(null)\n  // Create the store once. Later renders reuse the same instance instead of resetting state.\n  if (storeRef.current === null) {\n    storeRef.current = createStore<CounterState>((set) => ({\n      count: initial,\n      increment: () => set((state) => ({ count: state.count + 1 })),\n    }))\n  }\n  return <CounterContext.Provider value={storeRef.current}>{children}</CounterContext.Provider>\n}\n\n// A generic hook: callers choose which slice to subscribe to.\nfunction useCounter<Slice>(selector: (state: CounterState) => Slice): Slice {\n  const store = useContext(CounterContext)\n  if (!store) throw new Error('Missing CounterProvider')\n  return useStore(store, selector)\n}\n\nfunction Count({ label }: { label: string }) {\n  const count = useCounter((state) => state.count)\n  const parity = useCounter((state) => (state.count % 2 === 0 ? 'even' : 'odd'))\n  // A template string keeps the server HTML free of text-separator comments.\n  return <p>{`${label}: ${count} (${parity})`}</p>\n}\n\n// Each provider owns its own store, so the two counters do not share state.\nconsole.log(\n  renderToString(\n    <>\n      <CounterProvider initial={0}>\n        <Count label=\"A\" />\n      </CounterProvider>\n      <CounterProvider initial={7}>\n        <Count label=\"B\" />\n      </CounterProvider>\n    </>\n  )\n)\n\n// Edge case: a consumer rendered outside any provider gets the null default.\ntry {\n  renderToString(<Count label=\"orphan\" />)\n} catch (error) {\n  console.log('Error:', (error as Error).message)\n}\n"
+    },
+    {
+     "path": "tsconfig.json",
+     "lang": "json",
+     "code": "{\n  \"compilerOptions\": {\n    \"target\": \"ES2020\",\n    \"module\": \"ESNext\",\n    \"moduleResolution\": \"Bundler\",\n    \"jsx\": \"react-jsx\",\n    \"strict\": true,\n    \"esModuleInterop\": true\n  }\n}\n"
+    }
+   ],
+   "run": "npx tsx main.tsx",
+   "output": "<p>A: 0 (even)</p><p>B: 7 (odd)</p>\nError: Missing CounterProvider"
+  },
+  "complex": {
+   "title": "Per-customer shopping cart backed by a context-provided Zustand store",
+   "summary": "Splits the pattern into a real module layout: a store factory, a context and provider with a selector hook, presentational components that subscribe to derived slices, and an entry point that renders an isolated cart per customer.",
+   "files": [
+    {
+     "path": "src/cart-store.ts",
+     "lang": "ts",
+     "code": "import { createStore } from 'zustand'\n\nexport type CartItem = { sku: string; name: string; price: number; qty: number }\n\nexport type CartState = {\n  items: CartItem[]\n  addItem: (item: Omit<CartItem, 'qty'>) => void\n  removeItem: (sku: string) => void\n}\n\n// A factory, so every provider can build its own independent store.\nexport function createCartStore(initialItems: CartItem[] = []) {\n  return createStore<CartState>((set) => ({\n    items: initialItems,\n    addItem: (item) =>\n      set((state) => {\n        const existing = state.items.find((i) => i.sku === item.sku)\n        if (existing) {\n          return {\n            items: state.items.map((i) => (i.sku === item.sku ? { ...i, qty: i.qty + 1 } : i)),\n          }\n        }\n        return { items: [...state.items, { ...item, qty: 1 }] }\n      }),\n    removeItem: (sku) => set((state) => ({ items: state.items.filter((i) => i.sku !== sku) })),\n  }))\n}\n"
+    },
+    {
+     "path": "src/cart-context.tsx",
+     "lang": "tsx",
+     "code": "import { createContext, useContext, useRef, type ReactNode } from 'react'\nimport { useStore, type StoreApi } from 'zustand'\nimport { createCartStore, type CartItem, type CartState } from './cart-store'\n\n// The null default means \"no provider above\", which the hook checks for.\nconst CartContext = createContext<StoreApi<CartState> | null>(null)\n\nexport function CartProvider({\n  initialItems,\n  children,\n}: {\n  initialItems: CartItem[]\n  children: ReactNode\n}) {\n  const storeRef = useRef<StoreApi<CartState> | null>(null)\n  // Build the store once per provider. Re-renders keep the same cart.\n  if (storeRef.current === null) {\n    storeRef.current = createCartStore(initialItems)\n  }\n  return <CartContext.Provider value={storeRef.current}>{children}</CartContext.Provider>\n}\n\nexport function useCart<Slice>(selector: (state: CartState) => Slice): Slice {\n  const store = useContext(CartContext)\n  if (!store) throw new Error('useCart must be used inside <CartProvider>')\n  return useStore(store, selector)\n}\n"
+    },
+    {
+     "path": "src/components.tsx",
+     "lang": "tsx",
+     "code": "import { useCart } from './cart-context'\n\n// The selectors return primitives, so components re-render only when those numbers change.\nfunction CartBadge() {\n  const count = useCart((state) => state.items.reduce((sum, i) => sum + i.qty, 0))\n  return <span>{`${count} items`}</span>\n}\n\nfunction CartTotal() {\n  const total = useCart((state) => state.items.reduce((sum, i) => sum + i.price * i.qty, 0))\n  return <strong>{`Total: $${total.toFixed(2)}`}</strong>\n}\n\nfunction CartLines() {\n  // Selecting the array returns the same reference until an action replaces it.\n  const items = useCart((state) => state.items)\n  if (items.length === 0) return <p>Cart is empty</p>\n  return (\n    <ul>\n      {items.map((i) => (\n        <li key={i.sku}>{`${i.name} x${i.qty}`}</li>\n      ))}\n    </ul>\n  )\n}\n\nexport function CartPanel({ title }: { title: string }) {\n  return (\n    <section>\n      <h2>{title}</h2>\n      <CartBadge />\n      <CartLines />\n      <CartTotal />\n    </section>\n  )\n}\n"
+    },
+    {
+     "path": "src/main.tsx",
+     "lang": "tsx",
+     "code": "import { renderToString } from 'react-dom/server'\nimport { CartProvider } from './cart-context'\nimport { CartPanel } from './components'\nimport type { CartItem } from './cart-store'\n\nconst customers: { name: string; items: CartItem[] }[] = [\n  {\n    name: 'Ada',\n    items: [\n      { sku: 'kb', name: 'Keyboard', price: 49.5, qty: 1 },\n      { sku: 'mug', name: 'Mug', price: 8, qty: 3 },\n    ],\n  },\n  { name: 'Linus', items: [] },\n]\n\n// Each customer gets a separate provider, so each one has a separate store.\nfor (const customer of customers) {\n  console.log(\n    renderToString(\n      <CartProvider initialItems={customer.items}>\n        <CartPanel title={customer.name} />\n      </CartProvider>\n    )\n  )\n}\n\n// Rendering a consumer without a provider fails with a clear message.\ntry {\n  renderToString(<CartPanel title=\"Nobody\" />)\n} catch (error) {\n  console.log('Error:', (error as Error).message)\n}\n"
+    },
+    {
+     "path": "tsconfig.json",
+     "lang": "json",
+     "code": "{\n  \"compilerOptions\": {\n    \"target\": \"ES2020\",\n    \"module\": \"ESNext\",\n    \"moduleResolution\": \"Bundler\",\n    \"jsx\": \"react-jsx\",\n    \"strict\": true,\n    \"esModuleInterop\": true\n  },\n  \"include\": [\"src\"]\n}\n"
+    }
+   ],
+   "run": "npx tsx src/main.tsx",
+   "output": "<section><h2>Ada</h2><span>4 items</span><ul><li>Keyboard x1</li><li>Mug x3</li></ul><strong>Total: $73.50</strong></section>\n<section><h2>Linus</h2><span>0 items</span><p>Cart is empty</p><strong>Total: $0.00</strong></section>\nError: useCart must be used inside <CartProvider>"
+  },
+  "checkedAt": "2026-12-04T05:25:41.377Z"
+ },
+ "createJSONStorage": {
+  "hard": {
+   "title": "Date-aware JSON storage with SSR fallback and corrupted-data handling",
+   "summary": "Builds on the sessionStorage example by falling back to a custom in-memory engine when browser storage is missing. It also handles the Date-as-string replacer gotcha and guards against tampered or unparseable persisted data, which the helper itself never validates.",
+   "files": [
+    {
+     "path": "main.ts",
+     "lang": "ts",
+     "code": "import { createJSONStorage, type StateStorage } from 'zustand/middleware'\n\ntype Session = { user: string; someDate: Date }\n\n// Custom engine: a Map-backed StateStorage that works without browser APIs (SSR, Node).\nconst memory = new Map<string, string>()\nconst memoryEngine: StateStorage = {\n  getItem: (name) => memory.get(name) ?? null,\n  setItem: (name, value) => { memory.set(name, value) },\n  removeItem: (name) => { memory.delete(name) },\n}\n\n// The getter checks for a browser at call time instead of touching sessionStorage while the module loads.\nconst storage = createJSONStorage<Session>(\n  () => (typeof window !== 'undefined' ? window.sessionStorage : memoryEngine),\n  {\n    // Date.toJSON() has already run, so `value` is an ISO string here, not a Date.\n    replacer: (key, value) => (key === 'someDate' ? { type: 'date', value } : value),\n    reviver: (_key, value: any) => (value && value.type === 'date' ? new Date(value.value) : value),\n  },\n)\nif (!storage) throw new Error('storage unavailable')\n\n// The helper casts whatever it parses, so we check the shape ourselves.\nfunction isSession(s: unknown): s is Session {\n  const v = s as Session\n  return !!v && typeof v.user === 'string' && v.someDate instanceof Date && !isNaN(v.someDate.getTime())\n}\n\nasync function load(label: string) {\n  try {\n    const item = await storage!.getItem('session')\n    const ok = item && isSession(item.state)\n    console.log(label, ok ? `ok ${item.state.someDate.toISOString()}` : 'invalid shape, using defaults')\n  } catch (err) {\n    // Text that is not valid JSON makes parsing throw.\n    console.log(label, `unparseable (${(err as Error).name}), using defaults`)\n  }\n}\n\nasync function main() {\n  await storage!.setItem('session', {\n    state: { user: 'ada', someDate: new Date('2024-01-15T10:00:00Z') },\n    version: 0,\n  })\n  console.log('raw:', memory.get('session'))\n  await load('fresh:')\n\n  // This value is valid JSON with the wrong shape: someDate stays a plain string.\n  memory.set('session', '{\"state\":{\"user\":\"ada\",\"someDate\":\"not-a-date\"},\"version\":0}')\n  await load('tampered:')\n\n  memory.set('session', '{broken')\n  await load('corrupted:')\n\n  await storage!.removeItem('session')\n  console.log('after remove:', await storage!.getItem('session'))\n}\n\nmain()\n"
+    }
+   ],
+   "run": "npx tsx main.ts",
+   "output": "raw: {\"state\":{\"user\":\"ada\",\"someDate\":{\"type\":\"date\",\"value\":\"2024-01-15T10:00:00.000Z\"}},\"version\":0}\nfresh: ok 2024-01-15T10:00:00.000Z\ntampered: invalid shape, using defaults\ncorrupted: unparseable (SyntaxError), using defaults\nafter remove: null"
+  },
+  "complex": {
+   "title": "Persisted reminders store with Date revival and sanitized rehydration",
+   "summary": "Uses createJSONStorage as the real storage of a persisted Zustand store over a custom engine. A simulated reload restores Date objects, and a merge step drops tampered entries that the helper would otherwise cast straight into state.",
+   "files": [
+    {
+     "path": "src/storage/memoryEngine.ts",
+     "lang": "ts",
+     "code": "import type { StateStorage } from 'zustand/middleware'\n\n// Map-backed engine standing in for a server cache or test double.\nexport function createMemoryEngine() {\n  const data = new Map<string, string>()\n  const engine: StateStorage = {\n    getItem: (name) => data.get(name) ?? null,\n    setItem: (name, value) => { data.set(name, value) },\n    removeItem: (name) => { data.delete(name) },\n  }\n  return {\n    engine,\n    raw: (name: string) => data.get(name) ?? null,\n    // Lets main.ts simulate tampering with what is \"on disk\".\n    write: (name: string, value: string) => { data.set(name, value) },\n  }\n}\n"
+    },
+    {
+     "path": "src/storage/jsonStorage.ts",
+     "lang": "ts",
+     "code": "import { createJSONStorage, type StateStorage } from 'zustand/middleware'\n\nconst DATE_KEYS = new Set(['due'])\n\n// Wraps any engine so that Date fields survive a JSON round trip.\nexport function dateAwareStorage<S>(getEngine: () => StateStorage) {\n  return createJSONStorage<S>(getEngine, {\n    // toJSON() already turned the Date into an ISO string before this runs.\n    replacer: (key, value) => (DATE_KEYS.has(key) ? { type: 'date', value } : value),\n    reviver: (_key, value: any) => (value && value.type === 'date' ? new Date(value.value) : value),\n  })\n}\n"
+    },
+    {
+     "path": "src/store/reminders.ts",
+     "lang": "ts",
+     "code": "import { createStore } from 'zustand/vanilla'\nimport { persist, type StateStorage } from 'zustand/middleware'\nimport { dateAwareStorage } from '../storage/jsonStorage'\n\nexport type Reminder = { id: number; text: string; due: Date }\ntype Persisted = { reminders: Reminder[] }\nexport type ReminderState = Persisted & {\n  add: (text: string, due: Date) => void\n  overdue: (now: Date) => Reminder[]\n}\n\nfunction isReminder(r: any): r is Reminder {\n  return !!r && typeof r.id === 'number' && typeof r.text === 'string' &&\n    r.due instanceof Date && !isNaN(r.due.getTime())\n}\n\nexport function createReminderStore(getEngine: () => StateStorage) {\n  return createStore<ReminderState>()(\n    persist(\n      (set, get) => ({\n        reminders: [],\n        add: (text, due) =>\n          set((s) => ({ reminders: [...s.reminders, { id: s.reminders.length + 1, text, due }] })),\n        overdue: (now) => get().reminders.filter((r) => r.due < now),\n      }),\n      {\n        name: 'reminders',\n        storage: dateAwareStorage<Persisted>(getEngine),\n        partialize: (s) => ({ reminders: s.reminders }),\n        // Parsed data is cast without validation, so keep only well-formed reminders.\n        merge: (persisted, current) => {\n          const list = (persisted as Partial<Persisted> | undefined)?.reminders\n          return { ...current, reminders: Array.isArray(list) ? list.filter(isReminder) : [] }\n        },\n      },\n    ),\n  )\n}\n"
+    },
+    {
+     "path": "src/main.ts",
+     "lang": "ts",
+     "code": "import { createMemoryEngine } from './storage/memoryEngine'\nimport { createReminderStore } from './store/reminders'\n\nasync function main() {\n  const disk = createMemoryEngine()\n\n  const first = createReminderStore(() => disk.engine)\n  first.getState().add('Renew passport', new Date('2024-03-01T09:00:00Z'))\n  first.getState().add('Book dentist', new Date('2024-06-10T09:00:00Z'))\n  console.log('stored:', disk.raw('reminders'))\n\n  // Simulated reload: a fresh store hydrates from the same engine.\n  const second = createReminderStore(() => disk.engine)\n  await second.persist.rehydrate()\n  const now = new Date('2024-04-01T00:00:00Z')\n  console.log('due revived as Date:', second.getState().reminders[0].due instanceof Date)\n  console.log('overdue:', second.getState().overdue(now).map((r) => r.text))\n\n  // Tampered entry: the second reminder's date was never encoded by our replacer.\n  disk.write('reminders', JSON.stringify({\n    state: {\n      reminders: [\n        { id: 1, text: 'Valid', due: { type: 'date', value: '2024-01-01T00:00:00.000Z' } },\n        { id: 2, text: 'Bad date', due: 'tomorrow' },\n      ],\n    },\n    version: 0,\n  }))\n  const third = createReminderStore(() => disk.engine)\n  await third.persist.rehydrate()\n  console.log('after tamper:', third.getState().reminders.map((r) => r.text))\n}\n\nmain()\n"
+    }
+   ],
+   "run": "npx tsx src/main.ts",
+   "output": "stored: {\"state\":{\"reminders\":[{\"id\":1,\"text\":\"Renew passport\",\"due\":{\"type\":\"date\",\"value\":\"2024-03-01T09:00:00.000Z\"}},{\"id\":2,\"text\":\"Book dentist\",\"due\":{\"type\":\"date\",\"value\":\"2024-06-10T09:00:00.000Z\"}}]},\"version\":0}\ndue revived as Date: true\noverdue: [ 'Renew passport' ]\nafter tamper: [ 'Valid' ]"
+  },
+  "checkedAt": "2026-12-04T05:26:14.568Z"
+ },
+ "createStore": {
+  "hard": {
+   "title": "Guarded wallet store with subscribe and reset",
+   "summary": "Uses all three state-creator arguments (set, get, store) inside actions only. It rejects invalid input, resets via getInitialState, and observes changes with subscribe and unsubscribe.",
+   "files": [
+    {
+     "path": "wallet.ts",
+     "lang": "ts",
+     "code": "import { createStore } from 'zustand/vanilla'\n\ntype WalletStore = {\n  balance: number\n  history: string[]\n  deposit: (amount: number) => void\n  withdraw: (amount: number) => boolean\n  reset: () => void\n}\n\nconst walletStore = createStore<WalletStore>()((set, get, store) => ({\n  // Initial state is plain values. set/get/store must NOT be called here,\n  // only later inside actions (see the card's gotcha).\n  balance: 100,\n  history: [],\n  deposit: (amount) => {\n    if (amount <= 0) throw new Error(`Invalid deposit: ${amount}`)\n    set((state) => ({ balance: state.balance + amount, history: [...state.history, `+${amount}`] }))\n  },\n  withdraw: (amount) => {\n    // get() is safe here because the store already exists when actions run.\n    if (amount > get().balance) return false\n    set((state) => ({ balance: state.balance - amount, history: [...state.history, `-${amount}`] }))\n    return true\n  },\n  // The store argument exposes getInitialState, which lets the store reset itself.\n  reset: () => set(store.getInitialState()),\n}))\n\nconst unsubscribe = walletStore.subscribe((state, prev) => {\n  console.log(`balance ${prev.balance} -> ${state.balance}`)\n})\n\nconst { deposit, withdraw, reset } = walletStore.getState()\ndeposit(50)\nconsole.log('withdraw 500 ok?', withdraw(500)) // refused: no set call, so no listener output\nconsole.log('withdraw 30 ok?', withdraw(30))\ntry {\n  deposit(-5)\n} catch (err) {\n  console.log('error:', (err as Error).message)\n}\nconsole.log('history:', walletStore.getState().history)\n\nreset()\nconsole.log('after reset:', walletStore.getState().balance, walletStore.getState().history)\n\nunsubscribe()\nwalletStore.setState({ balance: 1 }) // no listener runs any more\nconsole.log('final:', walletStore.getState().balance, 'initial:', walletStore.getInitialState().balance)\n"
+    }
+   ],
+   "run": "npx tsx wallet.ts",
+   "output": "balance 100 -> 150\nwithdraw 500 ok? false\nbalance 150 -> 120\nwithdraw 30 ok? true\nerror: Invalid deposit: -5\nhistory: [ '+50', '-30' ]\nbalance 120 -> 100\nafter reset: 100 []\nfinal: 1 initial: 100"
+  },
+  "complex": {
+   "title": "Shopping cart module with a subscribed console view",
+   "summary": "Packages createStore in a reusable cart-store factory that a separate view module observes through subscribe, adding quantity merging, coupons, derived totals via get(), and a full reset to the initial state.",
+   "files": [
+    {
+     "path": "package.json",
+     "lang": "json",
+     "code": "{\n  \"name\": \"cart-demo\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"scripts\": {\n    \"start\": \"tsx src/main.ts\"\n  },\n  \"dependencies\": {\n    \"zustand\": \"^5.0.0\"\n  },\n  \"devDependencies\": {\n    \"tsx\": \"^4.0.0\",\n    \"typescript\": \"^5.0.0\"\n  }\n}\n"
+    },
+    {
+     "path": "src/cartStore.ts",
+     "lang": "ts",
+     "code": "import { createStore } from 'zustand/vanilla'\n\nexport type CartItem = { sku: string; name: string; price: number; qty: number }\n\nexport type CartState = {\n  items: CartItem[]\n  coupon: string | null\n  addItem: (product: Omit<CartItem, 'qty'>, qty?: number) => void\n  setQty: (sku: string, qty: number) => void\n  applyCoupon: (code: string) => boolean\n  total: () => number\n  clear: () => void\n}\n\nexport const COUPONS: Record<string, number> = { SAVE10: 0.1 }\n\n// A factory gives each caller (or test) its own independent vanilla store.\nexport function createCartStore(initialItems: CartItem[] = []) {\n  return createStore<CartState>()((set, get, store) => ({\n    // Only plain values at init time. set/get/store are used inside actions.\n    items: initialItems,\n    coupon: null,\n    addItem: (product, qty = 1) => {\n      if (qty <= 0) throw new Error(`Quantity must be positive, got ${qty}`)\n      set((state) => {\n        const existing = state.items.find((i) => i.sku === product.sku)\n        // Immutable updates keep initialItems (the initial state) untouched.\n        const items = existing\n          ? state.items.map((i) => (i.sku === product.sku ? { ...i, qty: i.qty + qty } : i))\n          : [...state.items, { ...product, qty }]\n        return { items }\n      })\n    },\n    setQty: (sku, qty) =>\n      set((state) => ({\n        items:\n          qty <= 0\n            ? state.items.filter((i) => i.sku !== sku)\n            : state.items.map((i) => (i.sku === sku ? { ...i, qty } : i)),\n      })),\n    applyCoupon: (code) => {\n      if (!(code in COUPONS)) return false\n      set({ coupon: code })\n      return true\n    },\n    // Derived value: reads the current state with get() at call time.\n    total: () => {\n      const { items, coupon } = get()\n      const subtotal = items.reduce((sum, i) => sum + i.price * i.qty, 0)\n      const discount = coupon ? COUPONS[coupon] : 0\n      return Math.round(subtotal * (1 - discount) * 100) / 100\n    },\n    clear: () => set(store.getInitialState()),\n  }))\n}\n\nexport type CartStore = ReturnType<typeof createCartStore>\n"
+    },
+    {
+     "path": "src/cartView.ts",
+     "lang": "ts",
+     "code": "import type { CartStore } from './cartStore'\n\n// Renders cart changes to the console. Returns the unsubscribe function.\nexport function attachCartLogger(cart: CartStore): () => void {\n  return cart.subscribe((state, prev) => {\n    const total = state.total().toFixed(2)\n    // Reference checks work because every update produces new objects.\n    if (state.items !== prev.items) {\n      const units = state.items.reduce((n, i) => n + i.qty, 0)\n      console.log(`[cart] ${state.items.length} line(s), ${units} unit(s), total $${total}`)\n    }\n    if (state.coupon !== prev.coupon) {\n      console.log(`[cart] coupon: ${state.coupon ?? 'none'}, total $${total}`)\n    }\n  })\n}\n"
+    },
+    {
+     "path": "src/main.ts",
+     "lang": "ts",
+     "code": "import { createCartStore } from './cartStore'\nimport { attachCartLogger } from './cartView'\n\nconst cart = createCartStore([{ sku: 'mug', name: 'Mug', price: 8, qty: 1 }])\nconst stop = attachCartLogger(cart)\n\nconst { addItem, setQty, applyCoupon, clear } = cart.getState()\n\naddItem({ sku: 'tee', name: 'T-shirt', price: 20 }, 2)\naddItem({ sku: 'mug', name: 'Mug', price: 8 }) // merges into the existing line\n\nconsole.log('coupon BOGUS accepted?', applyCoupon('BOGUS'))\napplyCoupon('SAVE10')\n\nsetQty('tee', 0) // a quantity of 0 removes the line\n\ntry {\n  addItem({ sku: 'cap', name: 'Cap', price: 12 }, 0)\n} catch (err) {\n  console.log('error:', (err as Error).message)\n}\n\nclear() // back to the initial items and no coupon\n\nstop()\naddItem({ sku: 'tee', name: 'T-shirt', price: 20 }) // not logged any more\nconsole.log(\n  `after unsubscribe: ${cart.getState().items.length} line(s), initial had ${cart.getInitialState().items.length}`,\n)\n"
+    }
+   ],
+   "run": "npm install && npx tsx src/main.ts",
+   "output": "[cart] 2 line(s), 3 unit(s), total $48.00\n[cart] 2 line(s), 4 unit(s), total $56.00\ncoupon BOGUS accepted? false\n[cart] coupon: SAVE10, total $50.40\n[cart] 1 line(s), 2 unit(s), total $14.40\nerror: Quantity must be positive, got 0\n[cart] 1 line(s), 1 unit(s), total $8.00\n[cart] coupon: none, total $8.00\nafter unsubscribe: 2 line(s), initial had 1"
+  },
+  "checkedAt": "2026-12-04T05:26:03.721Z"
+ },
+ "createWithEqualityFn": {
+  "hard": {
+   "title": "Default vs per-call equality and render counting",
+   "summary": "Uses the curried createWithEqualityFn<T>()(creator, shallow) form and contrasts three cases: the shallow default, a per-call Object.is override, and a custom comparator. It also covers the edge case of a selector that builds a fresh object on every call, and counts the renders each case produces.",
+   "files": [
+    {
+     "path": "src/equality.test.tsx",
+     "lang": "tsx",
+     "code": "// @vitest-environment jsdom\n// zustand/traditional is built on use-sync-external-store. Per the card's gotcha it must be\n// installed alongside zustand, or this import fails to resolve.\nimport React from 'react'\nimport { render, act } from '@testing-library/react'\nimport { expect, test } from 'vitest'\nimport { createWithEqualityFn } from 'zustand/traditional'\nimport { shallow } from 'zustand/shallow'\n\ntype ZooState = { bears: number; fish: number; addBear: () => void; addFish: () => void }\n\n// Card syntax: a curried call with the type first, then (stateCreatorFn, defaultEqualityFn).\nconst useZoo = createWithEqualityFn<ZooState>()(\n  (set, get) => ({\n    bears: 0,\n    fish: 0,\n    addBear: () => set({ bears: get().bears + 1 }),\n    addFish: () => set((s) => ({ fish: s.fish + 1 })),\n  }),\n  shallow, // the default comparator for every selector that does not pass its own\n)\n\nconst renders = { shallowDefault: 0, objectIs: 0, pairs: 0 }\n\nfunction ShallowDefault() {\n  renders.shallowDefault++\n  // Edge case: the selector builds a NEW object on every run. shallow compares the keys,\n  // so updates that only change fish are skipped.\n  const { bears } = useZoo((s) => ({ bears: s.bears }))\n  return <p>bears: {bears}</p>\n}\n\nfunction ObjectIsOverride() {\n  renders.objectIs++\n  // A per-call equality function overrides the default. Object.is sees a fresh object\n  // every time, so this component re-renders on any store update.\n  const { bears } = useZoo((s) => ({ bears: s.bears }), Object.is)\n  return <p>bears: {bears}</p>\n}\n\nfunction BearPairs() {\n  renders.pairs++\n  // Custom comparator: re-render only when the number of complete pairs changes.\n  const bears = useZoo((s) => s.bears, (a, b) => Math.floor(a / 2) === Math.floor(b / 2))\n  return <p>pairs: {Math.floor(bears / 2)}</p>\n}\n\ntest('equality functions decide which components re-render', () => {\n  const { container } = render(<><ShallowDefault /><ObjectIsOverride /><BearPairs /></>)\n  // The API utilities are attached to the hook itself.\n  const { addBear, addFish } = useZoo.getState()\n\n  act(() => { addFish() })\n  act(() => { addFish() })\n  act(() => { addBear() }) // bears = 1: still 0 pairs, so BearPairs skips this update\n  act(() => { addBear() }) // bears = 2: 1 pair, so BearPairs re-renders\n\n  console.log(renders)\n  console.log(container.textContent)\n  expect(renders).toEqual({ shallowDefault: 3, objectIs: 5, pairs: 2 })\n  expect(useZoo.getState()).toMatchObject({ bears: 2, fish: 2 })\n})\n"
+    }
+   ],
+   "run": "npm i zustand use-sync-external-store react react-dom && npm i -D vitest jsdom @testing-library/react && npx vitest run src/equality.test.tsx",
+   "output": "stdout | src/equality.test.tsx > equality functions decide which components re-render\n{ shallowDefault: 3, objectIs: 5, pairs: 2 }\nbears: 2bears: 2pairs: 1\n\n ✓ src/equality.test.tsx (1 test)\n\n Test Files  1 passed (1)\n      Tests  1 passed (1)"
+  },
+  "complex": {
+   "title": "Shopping cart with render-efficient badge and line items",
+   "summary": "Builds a small cart feature in which the store's shallow default lets derived-object and key-list selectors skip unrelated updates such as coupon edits and quantity changes. A test verifies the exact re-render counts.",
+   "files": [
+    {
+     "path": "package.json",
+     "lang": "json",
+     "code": "{\n  \"name\": \"zustand-cart\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"scripts\": {\n    \"test\": \"vitest run\"\n  },\n  \"dependencies\": {\n    \"react\": \"^18.3.1\",\n    \"react-dom\": \"^18.3.1\",\n    \"use-sync-external-store\": \"^1.2.2\",\n    \"zustand\": \"^5.0.0\"\n  },\n  \"devDependencies\": {\n    \"@testing-library/react\": \"^16.0.0\",\n    \"jsdom\": \"^25.0.0\",\n    \"typescript\": \"^5.5.0\",\n    \"vitest\": \"^2.1.0\"\n  }\n}\n"
+    },
+    {
+     "path": "src/cartStore.ts",
+     "lang": "ts",
+     "code": "import { createWithEqualityFn } from 'zustand/traditional'\nimport { shallow } from 'zustand/shallow'\n\nexport type Product = { id: string; name: string; priceCents: number }\nexport type Line = { product: Product; qty: number }\n\nexport type CartState = {\n  lines: Record<string, Line>\n  couponCode: string | null\n  add: (product: Product) => void\n  remove: (id: string) => void\n  setQty: (id: string, qty: number) => void\n  applyCoupon: (code: string) => void\n}\n\n// shallow is the default comparator, so selectors that return fresh objects or arrays\n// re-render only when their contents actually change.\nexport const useCart = createWithEqualityFn<CartState>()(\n  (set, get) => ({\n    lines: {},\n    couponCode: null,\n    add: (product) => {\n      const existing = get().lines[product.id]\n      set({ lines: { ...get().lines, [product.id]: { product, qty: (existing?.qty ?? 0) + 1 } } })\n    },\n    remove: (id) => {\n      const { [id]: _removed, ...rest } = get().lines\n      set({ lines: rest })\n    },\n    setQty: (id, qty) => {\n      // Edge cases: a quantity of zero or less removes the line, and unknown ids are ignored.\n      if (qty <= 0) return get().remove(id)\n      const line = get().lines[id]\n      if (!line) return\n      set({ lines: { ...get().lines, [id]: { ...line, qty } } })\n    },\n    applyCoupon: (code) => set({ couponCode: code.trim().toUpperCase() || null }),\n  }),\n  shallow,\n)\n\n// Derived totals. A new object on every call is fine because shallow compares count and subtotalCents.\nexport const selectTotals = (s: CartState) => {\n  let count = 0\n  let subtotalCents = 0\n  for (const { product, qty } of Object.values(s.lines)) {\n    count += qty\n    subtotalCents += product.priceCents * qty\n  }\n  return { count, subtotalCents }\n}\n"
+    },
+    {
+     "path": "src/components/CartBadge.tsx",
+     "lang": "tsx",
+     "code": "import React from 'react'\nimport { useCart, selectTotals } from '../cartStore'\n\nexport function CartBadge({ onRender }: { onRender?: (name: string) => void }) {\n  onRender?.('badge')\n  // Uses the store's default shallow equality: coupon changes leave the totals equal, so there is no re-render.\n  const { count, subtotalCents } = useCart(selectTotals)\n  return (\n    <span data-testid=\"badge\">\n      {count} items · ${(subtotalCents / 100).toFixed(2)}\n    </span>\n  )\n}\n"
+    },
+    {
+     "path": "src/components/CartLines.tsx",
+     "lang": "tsx",
+     "code": "import React, { memo } from 'react'\nimport { useCart } from '../cartStore'\n\ntype Props = { onRender?: (name: string) => void }\n\n// memo stops parent re-renders from cascading. Each row subscribes only to its own line.\nconst CartRow = memo(function CartRow({ id, onRender }: Props & { id: string }) {\n  onRender?.(`row:${id}`)\n  const line = useCart((s) => s.lines[id])\n  const setQty = useCart((s) => s.setQty)\n  if (!line) return null\n  return (\n    <li>\n      {line.product.name} × {line.qty}\n      <button onClick={() => setQty(id, line.qty - 1)}>-</button>\n    </li>\n  )\n})\n\nexport function CartLines({ onRender }: Props) {\n  onRender?.('lines')\n  // A fresh array on every call. shallow compares it element by element, so quantity changes skip this list.\n  const ids = useCart((s) => Object.keys(s.lines))\n  return (\n    <ul>\n      {ids.map((id) => (\n        <CartRow key={id} id={id} onRender={onRender} />\n      ))}\n    </ul>\n  )\n}\n"
+    },
+    {
+     "path": "src/cart.test.tsx",
+     "lang": "tsx",
+     "code": "// @vitest-environment jsdom\nimport React from 'react'\nimport { render, screen, act } from '@testing-library/react'\nimport { expect, test } from 'vitest'\nimport { useCart, type Product } from './cartStore'\nimport { CartBadge } from './components/CartBadge'\nimport { CartLines } from './components/CartLines'\n\nconst tea: Product = { id: 'tea', name: 'Green tea', priceCents: 450 }\nconst mug: Product = { id: 'mug', name: 'Mug', priceCents: 1200 }\n\nconst renders: Record<string, number> = {}\n// A stable function reference, so memoized rows are not invalidated by a changing prop.\nconst track = (name: string) => { renders[name] = (renders[name] ?? 0) + 1 }\n\ntest('cart components re-render only when their selected slice changes', () => {\n  render(<><CartBadge onRender={track} /><CartLines onRender={track} /></>)\n  const { add, setQty, applyCoupon } = useCart.getState()\n\n  act(() => add(tea))\n  act(() => add(mug))\n  act(() => setQty('tea', 3))          // totals change; the list of ids does not\n  act(() => applyCoupon(' save10 '))   // nothing visible changes, so every component skips\n  act(() => setQty('mug', 0))          // a quantity of 0 removes the line\n\n  console.log(renders)\n  expect(screen.getByTestId('badge').textContent).toBe('3 items · $13.50')\n  expect(screen.getAllByRole('listitem')).toHaveLength(1)\n  expect(useCart.getState().couponCode).toBe('SAVE10')\n  expect(renders).toEqual({ badge: 5, lines: 4, 'row:tea': 2, 'row:mug': 1 })\n})\n"
+    }
+   ],
+   "run": "npm install && npx vitest run src/cart.test.tsx",
+   "output": "stdout | src/cart.test.tsx > cart components re-render only when their selected slice changes\n{ badge: 5, lines: 4, 'row:tea': 2, 'row:mug': 1 }\n\n ✓ src/cart.test.tsx (1 test)\n\n Test Files  1 passed (1)\n      Tests  1 passed (1)"
+  },
+  "checkedAt": "2026-12-04T05:26:43.800Z"
+ },
+ "derived state": {
+  "hard": {
+   "title": "Pantry report with guarded derived values",
+   "summary": "Defines reusable typed selectors that compute several values, including zero-safe calculations, from one store shape. No store field duplicates a computed value, and display formatting stays in the component.",
+   "files": [
+    {
+     "path": "main.tsx",
+     "lang": "tsx",
+     "code": "import { create } from 'zustand'\nimport { renderToString } from 'react-dom/server'\n\ninterface PantryState {\n  bears: number\n  foodPerBear: number\n  jarsInStock: number\n  // No totalFood field: it is derived, so it can never drift out of sync\n}\n\nconst usePantryStore = create<PantryState>()(() => ({\n  bears: 3,\n  foodPerBear: 2,\n  jarsInStock: 4,\n}))\n\n// Edge case: nothing to feed and no feeding rate set\nconst useEmptyPantryStore = create<PantryState>()(() => ({\n  bears: 0,\n  foodPerBear: 0,\n  jarsInStock: 4,\n}))\n\n// Typed selectors: TypeScript checks that the arithmetic uses numbers\nconst selectTotalFood = (state: PantryState) => state.bears * state.foodPerBear\nconst selectShortfall = (state: PantryState) =>\n  Math.max(0, state.bears * state.foodPerBear - state.jarsInStock)\n// Guard the division: a foodPerBear of 0 would give Infinity\nconst selectBearsFed = (state: PantryState) =>\n  state.foodPerBear === 0 ? null : Math.floor(state.jarsInStock / state.foodPerBear)\n\nfunction PantryReport({ useStore }: { useStore: typeof usePantryStore }) {\n  const totalFood = useStore(selectTotalFood)\n  const shortfall = useStore(selectShortfall)\n  const bearsFed = useStore(selectBearsFed)\n\n  // Component-only text is computed here, not stored in the store\n  const stockLabel = shortfall > 0 ? `short by ${shortfall} jars` : 'fully stocked'\n  const fedLabel = bearsFed === null ? 'no feeding rate set' : `${bearsFed} bears can be fed`\n\n  // Template strings keep each <li> a single text node in the HTML output\n  return (\n    <ul>\n      <li>{`${totalFood} jars needed`}</li>\n      <li>{fedLabel}</li>\n      <li>{stockLabel}</li>\n    </ul>\n  )\n}\n\nconsole.log(renderToString(<PantryReport useStore={usePantryStore} />))\nconsole.log(renderToString(<PantryReport useStore={useEmptyPantryStore} />))\n"
+    },
+    {
+     "path": "tsconfig.json",
+     "lang": "json",
+     "code": "{\n  \"compilerOptions\": {\n    \"target\": \"ES2022\",\n    \"module\": \"ESNext\",\n    \"moduleResolution\": \"Bundler\",\n    \"jsx\": \"react-jsx\",\n    \"strict\": true,\n    \"esModuleInterop\": true,\n    \"skipLibCheck\": true\n  }\n}\n"
+    }
+   ],
+   "run": "npx tsx main.tsx",
+   "output": "<ul><li>6 jars needed</li><li>2 bears can be fed</li><li>short by 2 jars</li></ul>\n<ul><li>0 jars needed</li><li>no feeding rate set</li><li>fully stocked</li></ul>"
+  },
+  "complex": {
+   "title": "Shopping cart summary driven by selectors",
+   "summary": "Builds a small cart feature in which the store holds only raw line items and settings. Selectors in their own module derive the item count, subtotal, discount, shipping, free-shipping gap and total, and the component formats and renders them for several carts.",
+   "files": [
+    {
+     "path": "src/cartStore.ts",
+     "lang": "ts",
+     "code": "import { create } from 'zustand'\n\nexport interface CartLine {\n  sku: string\n  name: string\n  unitPriceCents: number // integer cents avoid floating-point rounding errors\n  quantity: number\n}\n\n// Only source data lives here. Subtotal, total and the other computed values are derived by selectors\nexport interface CartState {\n  lines: CartLine[]\n  discountPercent: number\n  shippingCents: number\n  freeShippingThresholdCents: number\n}\n\nexport const createCartStore = (initial: CartState) =>\n  create<CartState>()(() => initial)\n\nexport type CartStore = ReturnType<typeof createCartStore>\n"
+    },
+    {
+     "path": "src/selectors.ts",
+     "lang": "ts",
+     "code": "import type { CartState } from './cartStore'\n\n// Each selector returns a single number derived from the current state\nexport const selectItemCount = (state: CartState) =>\n  state.lines.reduce((sum, line) => sum + line.quantity, 0)\n\nexport const selectSubtotalCents = (state: CartState) =>\n  state.lines.reduce((sum, line) => sum + line.unitPriceCents * line.quantity, 0)\n\nexport const selectDiscountCents = (state: CartState) => {\n  // Clamp bad percentages so the discount is never negative and never exceeds the subtotal\n  const pct = Math.min(100, Math.max(0, state.discountPercent))\n  return Math.round((selectSubtotalCents(state) * pct) / 100)\n}\n\nconst selectAfterDiscountCents = (state: CartState) =>\n  selectSubtotalCents(state) - selectDiscountCents(state)\n\nexport const selectShippingCents = (state: CartState) => {\n  if (state.lines.length === 0) return 0 // an empty cart ships nothing\n  return selectAfterDiscountCents(state) >= state.freeShippingThresholdCents\n    ? 0\n    : state.shippingCents\n}\n\nexport const selectAmountToFreeShippingCents = (state: CartState) => {\n  if (state.lines.length === 0) return 0\n  return Math.max(0, state.freeShippingThresholdCents - selectAfterDiscountCents(state))\n}\n\nexport const selectTotalCents = (state: CartState) =>\n  selectAfterDiscountCents(state) + selectShippingCents(state)\n"
+    },
+    {
+     "path": "src/CartSummary.tsx",
+     "lang": "tsx",
+     "code": "import type { CartStore } from './cartStore'\nimport {\n  selectItemCount,\n  selectSubtotalCents,\n  selectDiscountCents,\n  selectShippingCents,\n  selectAmountToFreeShippingCents,\n  selectTotalCents,\n} from './selectors'\n\n// Display formatting is only used by this component, so it stays out of the store\nconst formatCents = (cents: number) => `$${(cents / 100).toFixed(2)}`\n\nexport function CartSummary({ useCart, label }: { useCart: CartStore; label: string }) {\n  const itemCount = useCart(selectItemCount)\n  const subtotal = useCart(selectSubtotalCents)\n  const discount = useCart(selectDiscountCents)\n  const shipping = useCart(selectShippingCents)\n  const toFreeShipping = useCart(selectAmountToFreeShippingCents)\n  const total = useCart(selectTotalCents)\n\n  if (itemCount === 0) {\n    return (\n      <section>\n        <h2>{label}</h2>\n        <p>Your cart is empty</p>\n      </section>\n    )\n  }\n\n  return (\n    <section>\n      <h2>{label}</h2>\n      <ul>\n        <li>{`Items: ${itemCount}`}</li>\n        <li>{`Subtotal: ${formatCents(subtotal)}`}</li>\n        {discount > 0 && <li>{`Discount: -${formatCents(discount)}`}</li>}\n        <li>{`Shipping: ${shipping === 0 ? 'Free' : formatCents(shipping)}`}</li>\n        {toFreeShipping > 0 && <li>{`Add ${formatCents(toFreeShipping)} for free shipping`}</li>}\n        <li>{`Total: ${formatCents(total)}`}</li>\n      </ul>\n    </section>\n  )\n}\n"
+    },
+    {
+     "path": "src/main.tsx",
+     "lang": "tsx",
+     "code": "import { renderToString } from 'react-dom/server'\nimport { createCartStore } from './cartStore'\nimport { CartSummary } from './CartSummary'\n\nconst settings = { shippingCents: 499, freeShippingThresholdCents: 5000 }\n\nconst useRegularCart = createCartStore({\n  ...settings,\n  discountPercent: 10,\n  lines: [\n    { sku: 'HNY-1', name: 'Honey jar', unitPriceCents: 450, quantity: 3 },\n    { sku: 'SPN-2', name: 'Wooden spoon', unitPriceCents: 1299, quantity: 1 },\n    { sku: 'BSK-3', name: 'Picnic basket', unitPriceCents: 3500, quantity: 1 },\n  ],\n})\n\nconst useSmallCart = createCartStore({\n  ...settings,\n  discountPercent: 0,\n  lines: [{ sku: 'HNY-1', name: 'Honey jar', unitPriceCents: 450, quantity: 2 }],\n})\n\n// Edge case: no lines, so every selector must return a sensible zero\nconst useEmptyCart = createCartStore({ ...settings, discountPercent: 0, lines: [] })\n\nconsole.log(renderToString(<CartSummary useCart={useRegularCart} label=\"Regular order\" />))\nconsole.log(renderToString(<CartSummary useCart={useSmallCart} label=\"Small order\" />))\nconsole.log(renderToString(<CartSummary useCart={useEmptyCart} label=\"Empty order\" />))\n"
+    },
+    {
+     "path": "tsconfig.json",
+     "lang": "json",
+     "code": "{\n  \"compilerOptions\": {\n    \"target\": \"ES2022\",\n    \"module\": \"ESNext\",\n    \"moduleResolution\": \"Bundler\",\n    \"jsx\": \"react-jsx\",\n    \"strict\": true,\n    \"esModuleInterop\": true,\n    \"skipLibCheck\": true\n  },\n  \"include\": [\"src\"]\n}\n"
+    }
+   ],
+   "run": "npx tsx src/main.tsx",
+   "output": "<section><h2>Regular order</h2><ul><li>Items: 5</li><li>Subtotal: $61.49</li><li>Discount: -$6.15</li><li>Shipping: Free</li><li>Total: $55.34</li></ul></section>\n<section><h2>Small order</h2><ul><li>Items: 2</li><li>Subtotal: $9.00</li><li>Shipping: $4.99</li><li>Add $41.00 for free shipping</li><li>Total: $13.99</li></ul></section>\n<section><h2>Empty order</h2><p>Your cart is empty</p></section>"
+  },
+  "checkedAt": "2026-12-04T05:26:19.116Z"
+ },
+ "destroy": {
+  "hard": {
+   "title": "Session teardown with a reset action",
+   "summary": "Adds a teardown action to a hook store built with `create`, reads it outside React with selectors and `getState`, and ignores cart writes that arrive after teardown. The card documents no built-in `destroy` method, so teardown here is an ordinary action written with `set`.",
+   "files": [
+    {
+     "path": "main.tsx",
+     "lang": "tsx",
+     "code": "import { create } from 'zustand'\n\ntype Session = { user: string | null; cart: string[] }\ntype SessionStore = Session & {\n  login: (user: string) => void\n  addItem: (item: string) => void\n  destroySession: () => void\n}\n\nconst initial: Session = { user: null, cart: [] }\n\n// The card documents no built-in destroy method.\n// Teardown is therefore an ordinary action that uses set to restore the initial state.\nconst useSession = create<SessionStore>((set) => ({\n  ...initial,\n  login: (user) => set({ user, cart: [] }),\n  addItem: (item) =>\n    set((state) => {\n      // Edge case: a late write after teardown must not revive the session.\n      // Returning the current state unchanged makes this a no-op.\n      if (state.user === null) return state\n      return { cart: [...state.cart, item] }\n    }),\n  destroySession: () => set({ ...initial }),\n}))\n\n// These are the same selector functions a component would pass to useSession(selector).\nconst selectUser = (s: SessionStore) => s.user ?? 'guest'\nconst selectCount = (s: SessionStore) => s.cart.length\n\n// Gotcha: the React hook is not the only way to reach the store.\n// No provider is needed, and getState works outside React.\nfunction report(label: string) {\n  const s = useSession.getState()\n  console.log(`${label}: ${selectUser(s)}, ${selectCount(s)} items`)\n}\n\nconst api = useSession.getState()\napi.login('ada')\napi.addItem('book')\napi.addItem('pen')\nreport('before destroy')\n\nuseSession.getState().destroySession()\nreport('after destroy')\n\n// A write that arrives after teardown is ignored.\nuseSession.getState().addItem('late-item')\nreport('write after destroy ignored')\n\n// The store is reset, not gone, so it can start a new session.\nuseSession.getState().login('grace')\nuseSession.getState().addItem('mug')\nreport('new session')\n"
+    }
+   ],
+   "run": "npx tsx main.tsx",
+   "output": "before destroy: ada, 2 items\nafter destroy: guest, 0 items\nwrite after destroy ignored: guest, 0 items\nnew session: grace, 1 items"
+  },
+  "complex": {
+   "title": "Shopping cart that is destroyed on logout",
+   "summary": "Puts a vanilla `createStore` cart in a small React app. Components read it through `useStore` and selectors, and a non-React logout module tears the cart down with a reset action, since the card documents no built-in `destroy`.",
+   "files": [
+    {
+     "path": "src/cartStore.ts",
+     "lang": "ts",
+     "code": "import { createStore } from 'zustand/vanilla'\n\nexport type CartItem = { id: string; name: string; price: number }\ntype CartState = { owner: string | null; items: CartItem[] }\nexport type CartStore = CartState & {\n  open: (owner: string) => void\n  add: (item: CartItem) => void\n  remove: (id: string) => void\n  destroyCart: () => void\n}\n\nconst empty: CartState = { owner: null, items: [] }\n\n// A vanilla store does not depend on React.\n// That lets plain modules such as auth.ts reach it as well as components.\nexport const cartStore = createStore<CartStore>((set) => ({\n  ...empty,\n  open: (owner) => set({ owner, items: [] }),\n  // Edge case: ignore adds after teardown so a stale click cannot refill the cart.\n  add: (item) => set((s) => (s.owner === null ? s : { items: [...s.items, item] })),\n  remove: (id) => set((s) => ({ items: s.items.filter((i) => i.id !== id) })),\n  // The card documents no built-in destroy, so teardown resets to the empty state.\n  destroyCart: () => set({ ...empty }),\n}))\n\n// A selector that derives a value from state, shared by components.\nexport const selectTotal = (s: CartStore) =>\n  s.items.reduce((sum, i) => sum + i.price, 0)\n"
+    },
+    {
+     "path": "src/auth.ts",
+     "lang": "ts",
+     "code": "import { cartStore } from './cartStore'\n\n// Non-React code: logout tears down the cart without touching any component.\nexport function logout() {\n  const { owner, items } = cartStore.getState()\n  console.log(`logging out ${owner}, discarding ${items.length} items`)\n  cartStore.getState().destroyCart()\n  console.log('cart destroyed, owner is now', cartStore.getState().owner)\n}\n"
+    },
+    {
+     "path": "src/Cart.tsx",
+     "lang": "tsx",
+     "code": "import { useStore } from 'zustand'\nimport { cartStore, selectTotal } from './cartStore'\nimport { logout } from './auth'\n\nconst catalog = [\n  { id: 'b1', name: 'Book', price: 12 },\n  { id: 'p1', name: 'Pen', price: 3 },\n]\n\nexport function Cart() {\n  // useStore subscribes this component to the existing vanilla store.\n  // Each selector makes it re-render only when its own slice changes.\n  const owner = useStore(cartStore, (s) => s.owner)\n  const items = useStore(cartStore, (s) => s.items)\n  const total = useStore(cartStore, selectTotal)\n  const { open, add, remove } = cartStore.getState()\n\n  if (owner === null) {\n    return <button onClick={() => open('ada')}>Log in as ada</button>\n  }\n\n  return (\n    <section>\n      <h2>{owner}'s cart</h2>\n      {catalog.map((p) => (\n        <button key={p.id} onClick={() => add({ ...p, id: `${p.id}-${Date.now()}` })}>\n          Add {p.name}\n        </button>\n      ))}\n      <ul>\n        {items.map((i) => (\n          <li key={i.id}>\n            {i.name} ${i.price} <button onClick={() => remove(i.id)}>x</button>\n          </li>\n        ))}\n      </ul>\n      <p>Total: ${total}</p>\n      <button onClick={logout}>Log out</button>\n    </section>\n  )\n}\n"
+    },
+    {
+     "path": "src/main.tsx",
+     "lang": "tsx",
+     "code": "import { StrictMode } from 'react'\nimport { createRoot } from 'react-dom/client'\nimport { Cart } from './Cart'\n\n// No provider wraps the tree: components import the store directly.\ncreateRoot(document.getElementById('root')!).render(\n  <StrictMode>\n    <Cart />\n  </StrictMode>,\n)\n"
+    }
+   ],
+   "run": "npm run dev  (Vite app, entry src/main.tsx)",
+   "output": "Browser: 'Log in as ada' -> ada's cart with Add Book / Add Pen and a live total.\nAfter clicking Log out, the browser console shows:\nlogging out ada, discarding 2 items\ncart destroyed, owner is now null\nThe page then shows the 'Log in as ada' button again."
+  },
+  "checkedAt": "2026-12-04T05:26:23.082Z"
+ },
+ "devtools": {
+  "hard": {
+   "title": "Stopwatch store with filtered, labelled DevTools actions",
+   "summary": "Uses every devtools option on the card (name, enabled, anonymousActionType, actionsDenylist), labels some updates and not others, guards against the missing extension, and releases the connection with cleanup.",
+   "files": [
+    {
+     "path": "main.ts",
+     "lang": "ts",
+     "code": "// Requires: npm i zustand @redux-devtools/extension\nimport { createStore } from 'zustand/vanilla'\nimport { devtools } from 'zustand/middleware'\n\ntype StopwatchState = {\n  seconds: number\n  laps: number[]\n  tick: () => void\n  lap: () => void\n  reset: () => void\n}\n\n// The extension only exists in a browser, so stay disabled under Node.\nconst inBrowser = typeof window !== 'undefined'\n\nexport const stopwatchStore = createStore<StopwatchState>()(\n  devtools(\n    (set, get) => ({\n      seconds: 0,\n      laps: [],\n      // The third argument to set is the action label shown in DevTools.\n      tick: () => set((s) => ({ seconds: s.seconds + 1 }), false, 'timer/tick'),\n      lap: () => set({ laps: [...get().laps, get().seconds] }, false, 'timer/lap'),\n      // No label here, so DevTools uses anonymousActionType.\n      reset: () => set({ seconds: 0, laps: [] }),\n    }),\n    {\n      name: 'stopwatch', // identifies this store when several are connected\n      enabled: inBrowser,\n      anonymousActionType: 'timer/unlabelled',\n      // tick fires every second; hide it so the action log stays readable\n      actionsDenylist: ['timer/tick'],\n    },\n  ),\n)\n\nconst { tick, lap, reset } = stopwatchStore.getState()\n\nfor (let i = 0; i < 3; i++) tick()\nlap()\ntick()\ntick()\nlap()\n\nconst s = stopwatchStore.getState()\nconsole.log(`seconds=${s.seconds} laps=${JSON.stringify(s.laps)}`)\n\nreset()\nconst r = stopwatchStore.getState()\nconsole.log(`after reset: seconds=${r.seconds} laps=${JSON.stringify(r.laps)}`)\n\n// The devtools API is only attached when a connection was made.\nif (stopwatchStore.devtools) {\n  stopwatchStore.devtools.cleanup() // release the DevTools connection\n  console.log('DevTools: connection cleaned up')\n} else {\n  console.log('DevTools: disabled (no browser extension available)')\n}\n"
+    }
+   ],
+   "run": "npx tsx main.ts",
+   "output": "seconds=5 laps=[3,5]\nafter reset: seconds=0 laps=[]\nDevTools: disabled (no browser extension available)"
+  },
+  "complex": {
+   "title": "Shop with cart and session stores sharing a DevTools config",
+   "summary": "Connects two separately named stores through a shared options factory, so each can be picked in Redux DevTools. It filters out noisy actions per store and cleans up both connections on shutdown.",
+   "files": [
+    {
+     "path": "package.json",
+     "lang": "json",
+     "code": "{\n  \"name\": \"shop-devtools-demo\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"scripts\": {\n    \"start\": \"tsx src/main.ts\"\n  },\n  \"dependencies\": {\n    \"@redux-devtools/extension\": \"^3.3.0\",\n    \"zustand\": \"^5.0.0\"\n  },\n  \"devDependencies\": {\n    \"@types/node\": \"^20.0.0\",\n    \"tsx\": \"^4.0.0\",\n    \"typescript\": \"^5.4.0\"\n  }\n}\n"
+    },
+    {
+     "path": "src/devtoolsConfig.ts",
+     "lang": "ts",
+     "code": "import type { DevtoolsOptions } from 'zustand/middleware'\n\nexport const isBrowser = typeof window !== 'undefined'\n\n// One place that decides how every store connects to Redux DevTools.\nexport function devtoolsOptionsFor(\n  storeName: string,\n  extra: Partial<DevtoolsOptions> = {},\n): DevtoolsOptions {\n  return {\n    // A unique name per store lets you pick it in the DevTools store selector.\n    name: `shop/${storeName}`,\n    // Never connect in production builds or outside a browser.\n    enabled: isBrowser && process.env.NODE_ENV !== 'production',\n    // Unlabelled set() calls show up as e.g. \"cart/unnamed\".\n    anonymousActionType: `${storeName}/unnamed`,\n    ...extra,\n  }\n}\n"
+    },
+    {
+     "path": "src/stores/cartStore.ts",
+     "lang": "ts",
+     "code": "import { createStore } from 'zustand/vanilla'\nimport { devtools } from 'zustand/middleware'\nimport { devtoolsOptionsFor } from '../devtoolsConfig'\n\nexport type CartItem = { sku: string; price: number; qty: number }\n\ntype CartState = {\n  items: CartItem[]\n  lastSyncedAt: number\n  addItem: (item: Omit<CartItem, 'qty'>) => void\n  removeItem: (sku: string) => void\n  syncTick: () => void\n  clear: () => void\n  total: () => number\n}\n\nexport const cartStore = createStore<CartState>()(\n  devtools(\n    (set, get) => ({\n      items: [],\n      lastSyncedAt: 0,\n      addItem: (item) =>\n        set(\n          (s) => {\n            const existing = s.items.find((i) => i.sku === item.sku)\n            return {\n              items: existing\n                ? s.items.map((i) => (i.sku === item.sku ? { ...i, qty: i.qty + 1 } : i))\n                : [...s.items, { ...item, qty: 1 }],\n            }\n          },\n          false,\n          'cart/addItem',\n        ),\n      removeItem: (sku) =>\n        set((s) => ({ items: s.items.filter((i) => i.sku !== sku) }), false, 'cart/removeItem'),\n      // Background sync runs often; it is hidden via actionsDenylist below.\n      syncTick: () => set({ lastSyncedAt: Date.now() }, false, 'cart/sync'),\n      // Deliberately unlabelled: appears as \"cart/unnamed\" in DevTools.\n      clear: () => set({ items: [] }),\n      total: () => get().items.reduce((sum, i) => sum + i.price * i.qty, 0),\n    }),\n    devtoolsOptionsFor('cart', { actionsDenylist: ['cart/sync'] }),\n  ),\n)\n"
+    },
+    {
+     "path": "src/stores/sessionStore.ts",
+     "lang": "ts",
+     "code": "import { createStore } from 'zustand/vanilla'\nimport { devtools } from 'zustand/middleware'\nimport { devtoolsOptionsFor } from '../devtoolsConfig'\n\ntype SessionState = {\n  user: string | null\n  lastSeen: number\n  login: (user: string) => void\n  logout: () => void\n  heartbeat: () => void\n}\n\nexport const sessionStore = createStore<SessionState>()(\n  devtools(\n    (set) => ({\n      user: null,\n      lastSeen: 0,\n      login: (user) => set({ user }, false, 'session/login'),\n      logout: () => set({ user: null }, false, 'session/logout'),\n      heartbeat: () => set({ lastSeen: Date.now() }, false, 'session/heartbeat'),\n    }),\n    // Several patterns can be denied at once.\n    devtoolsOptionsFor('session', { actionsDenylist: ['session/heartbeat', 'session/ping.*'] }),\n  ),\n)\n"
+    },
+    {
+     "path": "src/main.ts",
+     "lang": "ts",
+     "code": "import { cartStore } from './stores/cartStore'\nimport { sessionStore } from './stores/sessionStore'\nimport { isBrowser } from './devtoolsConfig'\n\nconsole.log(`DevTools integration: ${isBrowser ? 'enabled' : 'off (not in a browser)'}`)\n\nconst session = sessionStore.getState()\nconst cart = cartStore.getState()\n\nsession.login('ada')\nsession.heartbeat()\n\ncart.addItem({ sku: 'mug', price: 12 })\ncart.addItem({ sku: 'mug', price: 12 })\ncart.addItem({ sku: 'tee', price: 20 })\ncart.syncTick()\ncart.removeItem('tee')\n\nconst { items, total } = cartStore.getState()\nconsole.log(`user=${sessionStore.getState().user}`)\nconsole.log(`cart=${items.map((i) => `${i.sku}x${i.qty}`).join(', ')} total=${total()}`)\n\ncart.clear()\nsession.logout()\nconsole.log(`after checkout: items=${cartStore.getState().items.length} user=${sessionStore.getState().user}`)\n\n// Release each DevTools connection on shutdown. The devtools API exists only when connected.\nfor (const [label, store] of [['cart', cartStore], ['session', sessionStore]] as const) {\n  if (store.devtools) {\n    store.devtools.cleanup()\n    console.log(`${label}: DevTools connection released`)\n  }\n}\n"
+    }
+   ],
+   "run": "npm install && npm start  # runs tsx src/main.ts",
+   "output": "DevTools integration: off (not in a browser)\nuser=ada\ncart=mugx2 total=24\nafter checkout: items=0 user=null"
+  },
+  "checkedAt": "2026-12-04T05:26:30.138Z"
+ },
+ "equality function": {
+  "hard": {
+   "title": "Counter dashboard with shallow default and a per-hook tolerance check",
+   "summary": "Uses the defaultEqualityFn parameter (shallow) so object-returning selectors stop re-rendering on unrelated updates. It overrides that default per hook with a custom equality function and resets the whole state with the replace option.",
+   "files": [
+    {
+     "path": "src/main.tsx",
+     "lang": "tsx",
+     "code": "// Gotcha from the card: 'zustand/traditional' needs the extra package:\n//   npm i zustand use-sync-external-store\nimport { createRoot } from 'react-dom/client'\nimport { createWithEqualityFn } from 'zustand/traditional'\nimport { shallow } from 'zustand/vanilla/shallow'\n\ntype Store = {\n  count: number\n  temperature: number\n  tick: number\n  increment: () => void\n  warmUp: () => void\n  bumpTick: () => void\n  reset: () => void\n}\n\nconst initialState = { count: 0, temperature: 20, tick: 0 }\n\nconst useStore = createWithEqualityFn<Store>()(\n  (set, get) => ({\n    ...initialState,\n    increment: () => set((s) => ({ count: s.count + 1 })),\n    // Round to one decimal so float noise never leaks into the UI.\n    warmUp: () => set((s) => ({ temperature: Math.round((s.temperature + 0.4) * 10) / 10 })),\n    bumpTick: () => set({ tick: get().tick + 1 }),\n    // Updates merge shallowly by default. `true` replaces the whole state,\n    // so the actions must be passed back in or they would be dropped.\n    reset: () => set({ ...get(), ...initialState }, true),\n  }),\n  shallow, // default equality for every selector of this hook (instead of Object.is)\n)\n\nfunction Summary() {\n  // This selector builds a new object on every call. With Object.is it would\n  // re-render on any update. Shallow equality compares the fields instead.\n  const { count, temperature } = useStore((s) => ({ count: s.count, temperature: s.temperature }))\n  console.log('Summary render', count, temperature)\n  return <p>count {count}, temp {temperature}°C</p>\n}\n\nfunction Thermometer() {\n  // Per-hook equality function overrides the default: changes under 1°C count as equal.\n  const temperature = useStore((s) => s.temperature, (a, b) => Math.abs(a - b) < 1)\n  console.log('Thermometer render', temperature)\n  return <p>thermometer shows {temperature}°C</p>\n}\n\nfunction Controls() {\n  const { increment, warmUp, bumpTick, reset } = useStore((s) => ({\n    increment: s.increment, warmUp: s.warmUp, bumpTick: s.bumpTick, reset: s.reset,\n  }))\n  return (\n    <div>\n      <button onClick={increment}>+1</button>\n      <button onClick={warmUp}>+0.4°C</button>\n      <button onClick={bumpTick}>tick (unrelated)</button>\n      <button onClick={reset}>reset</button>\n    </div>\n  )\n}\n\ncreateRoot(document.getElementById('root')!).render(\n  <>\n    <Summary />\n    <Thermometer />\n    <Controls />\n  </>,\n)"
+    }
+   ],
+   "run": "npm run dev  (Vite react-ts template, with src/main.tsx replaced by this file)",
+   "output": "Summary render 0 20\nThermometer render 20\n[tick] -> no logs\n[+0.4°C] Summary render 0 20.4\n[+0.4°C] Summary render 0 20.8\n[+0.4°C] Summary render 0 21.2\n          Thermometer render 21.2\n[reset]  Summary render 0 20\n          Thermometer render 20"
+  },
+  "complex": {
+   "title": "Shopping cart with render-stable badge and product rows",
+   "summary": "Uses a shallow default equality function across a multi-component cart. Derived totals objects, unrelated UI state such as the last hovered product, and a replace-based clear only re-render the components whose selected data really changed.",
+   "files": [
+    {
+     "path": "src/catalog.ts",
+     "lang": "ts",
+     "code": "export type Product = { id: string; name: string; priceCents: number }\n\nexport const PRODUCTS: Product[] = [\n  { id: 'kb', name: 'Keyboard', priceCents: 4999 },\n  { id: 'ms', name: 'Mouse', priceCents: 1999 },\n  { id: 'hd', name: 'Headset', priceCents: 7999 },\n]\n\nexport const priceOf = (id: string) => PRODUCTS.find((p) => p.id === id)?.priceCents ?? 0"
+    },
+    {
+     "path": "src/cartStore.ts",
+     "lang": "ts",
+     "code": "// Requires: npm i zustand use-sync-external-store\nimport { createWithEqualityFn } from 'zustand/traditional'\nimport { shallow } from 'zustand/vanilla/shallow'\nimport { priceOf } from './catalog'\n\nexport type CartState = {\n  lines: Record<string, number> // productId -> quantity\n  lastViewed: string | null\n  add: (id: string) => void\n  remove: (id: string) => void\n  view: (id: string) => void\n  clear: () => void\n}\n\nexport const useCartStore = createWithEqualityFn<CartState>()(\n  (set, get) => ({\n    lines: {},\n    lastViewed: null,\n    add: (id) => set((s) => ({ lines: { ...s.lines, [id]: (s.lines[id] ?? 0) + 1 } })),\n    remove: (id) =>\n      set((s) => {\n        const { [id]: qty = 0, ...rest } = s.lines\n        // Drop the line entirely when it reaches zero.\n        return { lines: qty > 1 ? { ...rest, [id]: qty - 1 } : rest }\n      }),\n    view: (id) => set({ lastViewed: id }),\n    // Replace the whole state (not a shallow merge). Actions are carried over via get().\n    clear: () => set({ ...get(), lines: {}, lastViewed: null }, true),\n  }),\n  // Shallow default: selectors that return fresh objects/arrays stay stable when their contents match.\n  shallow,\n)\n\n// Derived selector: returns a new object every call, which is safe thanks to shallow.\nexport const selectTotals = (s: CartState) => {\n  let items = 0\n  let cents = 0\n  for (const [id, qty] of Object.entries(s.lines)) {\n    items += qty\n    cents += qty * priceOf(id)\n  }\n  return { items, cents }\n}"
+    },
+    {
+     "path": "src/components/CartBadge.tsx",
+     "lang": "tsx",
+     "code": "import { useCartStore, selectTotals } from '../cartStore'\n\nexport function CartBadge() {\n  // Hovering products changes lastViewed, but the totals object stays\n  // shallow-equal, so this badge does not re-render.\n  const { items, cents } = useCartStore(selectTotals)\n  console.log('CartBadge render', items, cents)\n  return (\n    <header>\n      Cart: {items} item(s), ${(cents / 100).toFixed(2)}\n    </header>\n  )\n}"
+    },
+    {
+     "path": "src/components/ProductList.tsx",
+     "lang": "tsx",
+     "code": "import { PRODUCTS, type Product } from '../catalog'\nimport { useCartStore } from '../cartStore'\n\nfunction ProductRow({ product }: { product: Product }) {\n  const qty = useCartStore((s) => s.lines[product.id] ?? 0)\n  // Shallow default lets us pick several actions in one object without extra renders.\n  const { add, remove, view } = useCartStore((s) => ({ add: s.add, remove: s.remove, view: s.view }))\n  console.log('ProductRow render', product.id, qty)\n  return (\n    <li onMouseEnter={() => view(product.id)}>\n      {product.name} x{qty}\n      <button onClick={() => add(product.id)}>+</button>\n      <button onClick={() => remove(product.id)} disabled={qty === 0}>-</button>\n    </li>\n  )\n}\n\nexport function ProductList() {\n  return (\n    <ul>\n      {PRODUCTS.map((p) => (\n        <ProductRow key={p.id} product={p} />\n      ))}\n    </ul>\n  )\n}\n\nexport function RecentlyViewed() {\n  const lastViewed = useCartStore((s) => s.lastViewed)\n  const name = PRODUCTS.find((p) => p.id === lastViewed)?.name\n  return <p>Last viewed: {name ?? 'nothing yet'}</p>\n}"
+    },
+    {
+     "path": "src/main.tsx",
+     "lang": "tsx",
+     "code": "import { createRoot } from 'react-dom/client'\nimport { CartBadge } from './components/CartBadge'\nimport { ProductList, RecentlyViewed } from './components/ProductList'\nimport { useCartStore } from './cartStore'\n\nfunction App() {\n  const clear = useCartStore((s) => s.clear)\n  return (\n    <main>\n      <CartBadge />\n      <ProductList />\n      <RecentlyViewed />\n      <button onClick={clear}>Clear cart</button>\n    </main>\n  )\n}\n\n// No StrictMode, so the render logs map 1:1 to real renders.\ncreateRoot(document.getElementById('root')!).render(<App />)"
+    }
+   ],
+   "run": "npm run dev  (Vite react-ts template; entry src/main.tsx)",
+   "output": "CartBadge render 0 0\nProductRow render kb 0\nProductRow render ms 0\nProductRow render hd 0\n[hover Mouse] -> no CartBadge/ProductRow logs, 'Last viewed: Mouse'\n[+ Keyboard] CartBadge render 1 4999\n             ProductRow render kb 1\n[+ Mouse]    CartBadge render 2 6998\n             ProductRow render ms 1\n[Clear cart] CartBadge render 0 0\n             ProductRow render kb 0\n             ProductRow render ms 0"
+  },
+  "checkedAt": "2026-12-04T05:27:08.846Z"
+ },
+ "ExtractState": {
+  "hard": {
+   "title": "Typed bear-store utilities with guarded actions",
+   "summary": "Uses the extracted type outside the store declaration to type helper functions, a derived Pick type and an input-validating wrapper. It also shows that a stored snapshot goes stale while its actions keep working.",
+   "files": [
+    {
+     "path": "main.ts",
+     "lang": "ts",
+     "code": "import { create, type ExtractState } from 'zustand'\n\nconst useBearStore = create((set) => ({\n  bears: 3,\n  food: 'honey',\n  increase: (by: number) => set((state) => ({ bears: state.bears + by })),\n  setFood: (food: string) => set({ food }),\n}))\n\n// Full state + actions type, derived instead of hand-written.\ntype BearState = ExtractState<typeof useBearStore>\n\n// Narrower types can be built from the extracted one, so they stay in sync.\ntype BearData = Pick<BearState, 'bears' | 'food'>\n\n// These helpers live outside the store declaration. That is exactly where\n// ExtractState is needed, because the inferred type is not otherwise nameable.\nfunction toData(s: BearState): BearData {\n  return { bears: s.bears, food: s.food }\n}\n\nfunction safeIncrease(s: BearState, by: number): string {\n  // Edge case: the action accepts any number, so reject NaN, Infinity and non-positive values.\n  if (!Number.isFinite(by) || by <= 0) return `rejected increase(${by})`\n  s.increase(by)\n  return `increased by ${by}`\n}\n\nconst before: BearState = useBearStore.getState()\nconsole.log('before:', toData(before))\n\nconsole.log(safeIncrease(before, 2))\nconsole.log(safeIncrease(before, -5))\nconsole.log(safeIncrease(before, NaN))\n\n// A snapshot is a plain value: it is not updated after set() runs.\nconst after: BearState = useBearStore.getState()\nconsole.log('stale snapshot:', before.bears)\nconsole.log('fresh snapshot:', after.bears)\n\n// Actions taken from an old snapshot still write to the live store.\nbefore.setFood('salmon')\nconsole.log('after:', toData(useBearStore.getState()))\n"
+    }
+   ],
+   "run": "npx tsx main.ts",
+   "output": "before: { bears: 3, food: 'honey' }\nincreased by 2\nrejected increase(-5)\nrejected increase(NaN)\nstale snapshot: 3\nfresh snapshot: 5\nafter: { bears: 5, food: 'salmon' }"
+  },
+  "complex": {
+   "title": "Shopping cart store with typed selectors and a fixture test",
+   "summary": "Shares one extracted cart type across a store module, a pricing-selector module and a test fixture. Every consumer is typed from the store itself, so no duplicate interface is needed.",
+   "files": [
+    {
+     "path": "package.json",
+     "lang": "json",
+     "code": "{\n  \"name\": \"cart-extractstate-demo\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"scripts\": {\n    \"start\": \"tsx src/main.ts\"\n  },\n  \"dependencies\": {\n    \"react\": \"^18.3.1\",\n    \"zustand\": \"^5.0.0\"\n  },\n  \"devDependencies\": {\n    \"tsx\": \"^4.19.0\",\n    \"typescript\": \"^5.5.0\"\n  }\n}\n"
+    },
+    {
+     "path": "src/store.ts",
+     "lang": "ts",
+     "code": "import { create, type ExtractState } from 'zustand'\n\nexport const useCartStore = create((set) => ({\n  // Casts give the initial values their intended element types.\n  items: [] as { sku: string; price: number; qty: number }[],\n  coupon: null as string | null,\n  addItem: (sku: string, price: number) =>\n    set((state) => {\n      const existing = state.items.find((i) => i.sku === sku)\n      // Adding a SKU that is already in the cart increments its quantity instead of duplicating it.\n      const items = existing\n        ? state.items.map((i) => (i.sku === sku ? { ...i, qty: i.qty + 1 } : i))\n        : [...state.items, { sku, price, qty: 1 }]\n      return { items }\n    }),\n  removeItem: (sku: string) =>\n    set((state) => ({ items: state.items.filter((i) => i.sku !== sku) })),\n  applyCoupon: (code: string) => set({ coupon: code }),\n}))\n\n// The single source of truth for the cart's type, reused by every other module.\nexport type CartState = ExtractState<typeof useCartStore>\n// Element type derived from the extracted state, so it never needs to be declared by hand.\nexport type CartItem = CartState['items'][number]\n"
+    },
+    {
+     "path": "src/selectors.ts",
+     "lang": "ts",
+     "code": "import type { CartItem, CartState } from './store'\n\nconst COUPONS: Record<string, number> = { SAVE10: 0.1 }\n\nexport const lineTotal = (item: CartItem): number => item.price * item.qty\n\nexport function subtotal(state: CartState): number {\n  return state.items.reduce((sum, item) => sum + lineTotal(item), 0)\n}\n\nexport function discount(state: CartState): number {\n  // An unknown or missing coupon yields no discount instead of throwing.\n  const rate = state.coupon ? COUPONS[state.coupon] ?? 0 : 0\n  return subtotal(state) * rate\n}\n\nexport function total(state: CartState): number {\n  return subtotal(state) - discount(state)\n}\n\nexport function summarize(state: CartState): string {\n  const count = state.items.reduce((n, i) => n + i.qty, 0)\n  const fmt = (n: number) => `$${n.toFixed(2)}`\n  return `${count} items, subtotal ${fmt(subtotal(state))}, discount ${fmt(discount(state))}, total ${fmt(total(state))}`\n}\n"
+    },
+    {
+     "path": "src/main.ts",
+     "lang": "ts",
+     "code": "import assert from 'node:assert/strict'\nimport { useCartStore, type CartState } from './store'\nimport { summarize, total } from './selectors'\n\nconst { addItem, removeItem, applyCoupon } = useCartStore.getState()\n\naddItem('mug', 12)\naddItem('mug', 12)\naddItem('tea', 8.5)\nconsole.log('cart:   ', summarize(useCartStore.getState()))\n\napplyCoupon('BOGUS')\nconsole.log('bogus:  ', summarize(useCartStore.getState()))\n\napplyCoupon('SAVE10')\nconsole.log('save10: ', summarize(useCartStore.getState()))\n\nremoveItem('tea')\nconsole.log('removed:', summarize(useCartStore.getState()))\n\n// Test fixture typed with the extracted type. Spreading the real state supplies\n// the actions, so the fixture satisfies the full state-and-actions shape.\nconst fixture: CartState = {\n  ...useCartStore.getState(),\n  items: [{ sku: 'kettle', price: 100, qty: 1 }],\n  coupon: 'SAVE10',\n}\nassert.equal(total(fixture), 90)\nconsole.log('fixture test passed')\n"
+    }
+   ],
+   "run": "npm install && npx tsx src/main.ts",
+   "output": "cart:    3 items, subtotal $32.50, discount $0.00, total $32.50\nbogus:   3 items, subtotal $32.50, discount $0.00, total $32.50\nsave10:  3 items, subtotal $32.50, discount $3.25, total $29.25\nremoved: 2 items, subtotal $24.00, discount $2.40, total $21.60\nfixture test passed"
+  },
+  "checkedAt": "2026-12-04T05:26:58.629Z"
+ },
+ "get": {
+  "hard": {
+   "title": "Shopping cart that reads current state through set updaters",
+   "summary": "Goes past a single counter. Actions read the current state through the `set((state) => ...)` updater form, because the card's initializer receives only `set`. An action returns an empty partial for invalid or no-op updates. Derived totals are computed in selectors, and `useShallow` keeps a multi-field selection from causing extra renders.",
+   "files": [
+    {
+     "path": "src/Cart.tsx",
+     "lang": "tsx",
+     "code": "import { create } from 'zustand'\nimport { useShallow } from 'zustand/react/shallow'\n\ninterface CartState {\n  items: Record<string, number>\n  prices: Record<string, number>\n  add: (sku: string) => void\n  remove: (sku: string) => void\n}\n\nconst useCartStore = create<CartState>()((set) => ({\n  items: {},\n  prices: { apple: 0.5, bread: 2.25 },\n  add: (sku) =>\n    set((state) => {\n      // Unknown SKU: return an empty partial so nothing is merged\n      if (!(sku in state.prices)) return {}\n      return { items: { ...state.items, [sku]: (state.items[sku] ?? 0) + 1 } }\n    }),\n  remove: (sku) =>\n    set((state) => {\n      const qty = state.items[sku] ?? 0\n      if (qty === 0) return {} // never go below zero\n      const next = { ...state.items }\n      if (qty === 1) delete next[sku]\n      else next[sku] = qty - 1\n      return { items: next } // only the changed field; prices stay as they are\n    }),\n}))\n\nexport function Cart() {\n  // The selector builds a new object on every call, so useShallow compares it field by field\n  const { add, remove } = useCartStore(\n    useShallow((state) => ({ add: state.add, remove: state.remove })),\n  )\n  const items = useCartStore((state) => state.items)\n  // Derived values come from selectors; they return primitives, so no extra renders\n  const count = useCartStore((state) =>\n    Object.values(state.items).reduce((sum, qty) => sum + qty, 0),\n  )\n  const total = useCartStore((state) =>\n    Object.entries(state.items).reduce((sum, [sku, qty]) => sum + qty * state.prices[sku], 0),\n  )\n\n  return (\n    <div>\n      <button onClick={() => add('apple')}>Add apple</button>\n      <button onClick={() => add('bread')}>Add bread</button>\n      <button onClick={() => add('caviar')}>Add caviar (unknown)</button>\n      <button onClick={() => remove('apple')}>Remove apple</button>\n      <ul>\n        {Object.entries(items).map(([sku, qty]) => (\n          <li key={sku}>{sku} x {qty}</li>\n        ))}\n      </ul>\n      <p>{count} items, total ${total.toFixed(2)}</p>\n    </div>\n  )\n}"
+    },
+    {
+     "path": "src/main.tsx",
+     "lang": "tsx",
+     "code": "import { createRoot } from 'react-dom/client'\nimport { Cart } from './Cart'\n\n// No provider is needed; the store hook is used directly\ncreateRoot(document.getElementById('root')!).render(<Cart />)"
+    }
+   ],
+   "run": "npm run dev  # Vite serves index.html, which loads src/main.tsx",
+   "output": "Click Add apple twice, Add bread once, Add caviar once, then Remove apple once. The page shows:\n- apple x 1\n- bread x 1\n2 items, total $2.75\nCaviar is ignored. Pressing Remove apple again empties the apple line, and later presses change nothing."
+  },
+  "complex": {
+   "title": "Task board with a filtered list and live stats",
+   "summary": "A multi-file feature: a typed store module, reusable derived selectors, and two independent components that read the same store without a provider. `useShallow` stabilises selectors that return a new array or object.",
+   "files": [
+    {
+     "path": "src/store/taskStore.ts",
+     "lang": "ts",
+     "code": "import { create } from 'zustand'\n\nexport type Filter = 'all' | 'open' | 'done'\n\nexport interface Task {\n  id: number\n  title: string\n  done: boolean\n}\n\nexport interface TaskState {\n  tasks: Task[]\n  nextId: number\n  filter: Filter\n  addTask: (title: string) => void\n  toggleTask: (id: number) => void\n  clearCompleted: () => void\n  setFilter: (filter: Filter) => void\n}\n\nexport const useTaskStore = create<TaskState>()((set) => ({\n  tasks: [],\n  nextId: 1,\n  filter: 'all',\n  addTask: (title) =>\n    set((state) => {\n      const clean = title.trim()\n      // Reject blank or duplicate titles by returning an empty partial update\n      if (!clean || state.tasks.some((t) => t.title === clean)) return {}\n      return {\n        tasks: [...state.tasks, { id: state.nextId, title: clean, done: false }],\n        nextId: state.nextId + 1,\n      }\n    }),\n  toggleTask: (id) =>\n    set((state) => ({\n      tasks: state.tasks.map((t) => (t.id === id ? { ...t, done: !t.done } : t)),\n    })),\n  clearCompleted: () => set((state) => ({ tasks: state.tasks.filter((t) => !t.done) })),\n  // Plain partial object: set merges it, and the other fields stay as they are\n  setFilter: (filter) => set({ filter }),\n}))"
+    },
+    {
+     "path": "src/store/selectors.ts",
+     "lang": "ts",
+     "code": "import type { TaskState } from './taskStore'\n\n// These are derived values, so they are computed here instead of being stored twice\nexport const selectVisibleTasks = (state: TaskState) =>\n  state.filter === 'all'\n    ? state.tasks\n    : state.tasks.filter((t) => (state.filter === 'done' ? t.done : !t.done))\n\nexport const selectStats = (state: TaskState) => ({\n  total: state.tasks.length,\n  done: state.tasks.filter((t) => t.done).length,\n})"
+    },
+    {
+     "path": "src/components/TaskList.tsx",
+     "lang": "tsx",
+     "code": "import { useState } from 'react'\nimport { useShallow } from 'zustand/react/shallow'\nimport { useTaskStore, type Filter } from '../store/taskStore'\nimport { selectVisibleTasks } from '../store/selectors'\n\nconst filters: Filter[] = ['all', 'open', 'done']\n\nexport function TaskList() {\n  const [draft, setDraft] = useState('')\n  // filter() returns a new array on every call; useShallow compares its items to avoid extra renders\n  const visible = useTaskStore(useShallow(selectVisibleTasks))\n  const filter = useTaskStore((state) => state.filter)\n  const { addTask, toggleTask, setFilter } = useTaskStore(\n    useShallow((state) => ({\n      addTask: state.addTask,\n      toggleTask: state.toggleTask,\n      setFilter: state.setFilter,\n    })),\n  )\n\n  return (\n    <section>\n      <form\n        onSubmit={(e) => {\n          e.preventDefault()\n          addTask(draft)\n          setDraft('')\n        }}\n      >\n        <input value={draft} onChange={(e) => setDraft(e.target.value)} placeholder=\"New task\" />\n        <button type=\"submit\">Add</button>\n      </form>\n      {filters.map((f) => (\n        <button key={f} disabled={f === filter} onClick={() => setFilter(f)}>\n          {f}\n        </button>\n      ))}\n      <ul>\n        {visible.map((t) => (\n          <li key={t.id}>\n            <label>\n              <input type=\"checkbox\" checked={t.done} onChange={() => toggleTask(t.id)} />\n              {t.title}\n            </label>\n          </li>\n        ))}\n      </ul>\n    </section>\n  )\n}"
+    },
+    {
+     "path": "src/components/TaskStats.tsx",
+     "lang": "tsx",
+     "code": "import { useShallow } from 'zustand/react/shallow'\nimport { useTaskStore } from '../store/taskStore'\nimport { selectStats } from '../store/selectors'\n\nexport function TaskStats() {\n  // A new object on every call, so it needs a shallow comparison\n  const { total, done } = useTaskStore(useShallow(selectStats))\n  const clearCompleted = useTaskStore((state) => state.clearCompleted)\n\n  return (\n    <footer>\n      <p>\n        {done} of {total} done\n      </p>\n      <button disabled={done === 0} onClick={clearCompleted}>\n        Clear completed\n      </button>\n    </footer>\n  )\n}"
+    },
+    {
+     "path": "src/main.tsx",
+     "lang": "tsx",
+     "code": "import { createRoot } from 'react-dom/client'\nimport { TaskList } from './components/TaskList'\nimport { TaskStats } from './components/TaskStats'\n\n// Both components share the store without any provider\ncreateRoot(document.getElementById('root')!).render(\n  <main>\n    <h1>Tasks</h1>\n    <TaskList />\n    <TaskStats />\n  </main>,\n)"
+    }
+   ],
+   "run": "npm run dev  # Vite serves index.html, which loads src/main.tsx",
+   "output": "Add \"Write docs\" and \"Ship v1\". Adding a blank or duplicate title is ignored. Tick \"Write docs\" and the footer shows \"1 of 2 done\". The \"done\" filter lists only Write docs. Clear completed leaves \"0 of 1 done\" with only Ship v1."
+  },
+  "checkedAt": "2026-12-04T05:27:09.511Z"
+ }
+}

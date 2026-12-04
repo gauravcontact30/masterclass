@@ -366,3 +366,430 @@
 {"at":"2026-12-04T04:12:39.700Z","file":"pandas","key":"pd.Timedelta","status":"ok","usage":{"input":2282,"output":6113,"cost":0.131388}}
 {"at":"2026-12-04T04:12:26.486Z","file":"pandas","key":"pd.read_sql_query","status":"ok","usage":{"input":2914,"output":10125,"cost":0.214156}}
 {"at":"2026-12-04T04:12:47.086Z","file":"pandas","key":"pd.Timestamp","status":"ok","usage":{"input":2819,"output":7597,"cost":0.163216}}
+{"at":"2026-12-04T04:12:35.411Z","file":"pandas","key":"pd.read_xml","status":"ok","usage":{"input":2690,"output":10454,"cost":0.21984}}
+{"at":"2026-12-04T04:13:02.807Z","file":"pandas","key":"pd.to_numeric","status":"ok","usage":{"input":2406,"output":7335,"cost":0.156324}}
+{"at":"2026-12-04T04:12:47.351Z","file":"pandas","key":"pd.to_datetime","status":"ok","usage":{"input":2867,"output":9693,"cost":0.205328}}
+{"at":"2026-12-04T04:13:22.366Z","file":"pandas","key":"pd.wide_to_long","status":"ok","usage":{"input":2457,"output":7216,"cost":0.154148}}
+{"at":"2026-12-04T04:13:29.366Z","file":"pandas","key":"read_csv","status":"ok","usage":{"input":2987,"output":6938,"cost":0.150708}}
+{"at":"2026-12-04T04:13:47.684Z","file":"pandas","key":"read_json","status":"ok","usage":{"input":2768,"output":5919,"cost":0.129452}}
+{"at":"2026-12-04T04:13:26.670Z","file":"pandas","key":"pivot_table","status":"ok","usage":{"input":2851,"output":9020,"cost":0.191804}}
+{"at":"2026-12-04T04:14:07.613Z","file":"playwright","key":"Browser","status":"ok","usage":{"input":2249,"output":5061,"cost":0.110216}}
+{"at":"2026-12-04T04:13:53.163Z","file":"pandas","key":"Series","status":"ok","usage":{"input":2309,"output":7094,"cost":0.151116}}
+{"at":"2026-12-04T04:14:29.164Z","file":"playwright","key":"chromium","status":"ok","usage":{"input":2149,"output":4737,"cost":0.103336}}
+{"at":"2026-12-04T04:14:48.278Z","file":"playwright","key":"defineConfig","status":"ok","usage":{"input":2242,"output":5122,"cost":0.111408}}
+{"at":"2026-12-04T04:14:04.211Z","file":"playwright","key":"APIRequestContext","status":"rejected","reason":"hard: does not use APIRequestContext","usage":{"input":2390,"output":4778,"cost":0.2268}}
+{"at":"2026-12-04T04:14:36.354Z","file":"playwright","key":"Clock","status":"ok","usage":{"input":2291,"output":7282,"cost":0.154804}}
+{"at":"2026-12-04T04:14:44.077Z","file":"playwright","key":"Coverage","status":"ok","usage":{"input":2411,"output":8128,"cost":0.172204}}
+{"at":"2026-12-04T04:14:51.708Z","file":"playwright","key":"devices","status":"ok","usage":{"input":2307,"output":7126,"cost":0.151748}}
+{"at":"2026-12-04T04:14:21.776Z","file":"playwright","key":"BrowserContext","status":"rejected","reason":"hard: does not use BrowserContext","usage":{"input":2398,"output":5844,"cost":0.25258400000000003}}
+{"at":"2026-12-04T04:15:14.102Z","file":"playwright","key":"Dialog","status":"ok","usage":{"input":2235,"output":6219,"cost":0.13332}}
+{"at":"2026-12-04T04:15:30.734Z","file":"playwright","key":"Download","status":"ok","usage":{"input":1967,"output":6458,"cost":0.137028}}
+{"at":"2026-12-04T04:15:52.479Z","file":"playwright","key":"expect.configure","status":"ok","usage":{"input":2004,"output":5616,"cost":0.120336}}
+{"at":"2026-12-04T04:15:55.306Z","file":"playwright","key":"expect.poll","status":"ok","usage":{"input":2118,"output":5486,"cost":0.118192}}
+{"at":"2026-12-04T04:15:37.927Z","file":"playwright","key":"expect","status":"ok","usage":{"input":2241,"output":8277,"cost":0.174504}}
+{"at":"2026-12-04T04:16:05.168Z","file":"playwright","key":"expect.soft","status":"ok","usage":{"input":2106,"output":4914,"cost":0.106704}}
+{"at":"2026-12-04T04:14:02.817Z","file":"pandas","key":"str accessor","status":"ok","usage":{"input":2044,"output":8632,"cost":0.413912}}
+{"at":"2026-12-04T04:15:53.324Z","file":"playwright","key":"expect.extend","status":"ok","usage":{"input":2013,"output":7742,"cost":0.162892}}
+{"at":"2026-12-04T04:16:40.118Z","file":"playwright","key":"firefox","status":"ok","usage":{"input":2245,"output":4684,"cost":0.10266}}
+{"at":"2026-12-04T04:16:39.757Z","file":"playwright","key":"FileChooser","status":"ok","usage":{"input":2163,"output":6713,"cost":0.142912}}
+{"at":"2026-12-04T04:15:31.366Z","file":"playwright","key":"ElementHandle","status":"rejected","reason":"hard: does not use ElementHandle","usage":{"input":2112,"output":8935,"cost":0.32751600000000003}}
+{"at":"2026-12-04T04:16:44.875Z","file":"playwright","key":"Frame","status":"ok","usage":{"input":2047,"output":6683,"cost":0.141848}}
+{"at":"2026-12-04T04:16:47.156Z","file":"playwright","key":"FrameLocator","status":"ok","usage":{"input":2289,"output":7148,"cost":0.152116}}
+{"at":"2026-12-04T04:16:52.598Z","file":"playwright","key":"Keyboard","status":"ok","usage":{"input":2254,"output":7744,"cost":0.163896}}
+{"at":"2026-12-04T04:16:21.863Z","file":"playwright","key":"expect.toPass","status":"ok","usage":{"input":2015,"output":6123,"cost":0.24919999999999998}}
+{"at":"2026-12-04T04:17:35.621Z","file":"playwright","key":"locator.all","status":"ok","usage":{"input":1834,"output":4997,"cost":0.107276}}
+{"at":"2026-12-04T04:17:37.683Z","file":"playwright","key":"locator.click","status":"ok","usage":{"input":2297,"output":4953,"cost":0.108248}}
+{"at":"2026-12-04T04:16:54.238Z","file":"playwright","key":"locator","status":"ok","usage":{"input":2217,"output":11378,"cost":0.236428}}
+{"at":"2026-12-04T04:17:36.613Z","file":"playwright","key":"locator.boundingBox","status":"ok","usage":{"input":2153,"output":5957,"cost":0.127752}}
+{"at":"2026-12-04T04:17:21.521Z","file":"playwright","key":"Locator","status":"ok","usage":{"input":2050,"output":8257,"cost":0.17334}}
+{"at":"2026-12-04T04:17:46.328Z","file":"playwright","key":"locator.count","status":"ok","usage":{"input":1871,"output":5637,"cost":0.120224}}
+{"at":"2026-12-04T04:17:54.741Z","file":"playwright","key":"locator.fill","status":"ok","usage":{"input":2176,"output":5621,"cost":0.121124}}
+{"at":"2026-12-04T04:17:57.575Z","file":"playwright","key":"locator.filter","status":"ok","usage":{"input":1944,"output":5743,"cost":0.122636}}
+{"at":"2026-12-04T04:18:18.034Z","file":"playwright","key":"locator.first","status":"ok","usage":{"input":1811,"output":4595,"cost":0.099144}}
+{"at":"2026-12-04T04:18:18.439Z","file":"playwright","key":"locator.getAttribute","status":"ok","usage":{"input":2060,"output":4929,"cost":0.10682}}
+{"at":"2026-12-04T04:18:28.865Z","file":"playwright","key":"locator.isChecked","status":"ok","usage":{"input":2016,"output":3817,"cost":0.084404}}
+{"at":"2026-12-04T04:18:25.000Z","file":"playwright","key":"locator.innerText","status":"ok","usage":{"input":1955,"output":4464,"cost":0.0971}}
+{"at":"2026-12-04T04:18:33.554Z","file":"playwright","key":"locator.isEnabled","status":"ok","usage":{"input":2015,"output":4173,"cost":0.09152}}
+{"at":"2026-12-04T04:18:39.785Z","file":"playwright","key":"locator.isVisible","status":"ok","usage":{"input":1928,"output":4617,"cost":0.100052}}
+{"at":"2026-12-04T04:18:58.499Z","file":"playwright","key":"locator.textContent","status":"ok","usage":{"input":1880,"output":4267,"cost":0.09286}}
+{"at":"2026-12-04T04:18:58.253Z","file":"playwright","key":"locator.scrollIntoViewIfNeeded","status":"ok","usage":{"input":2146,"output":6558,"cost":0.139744}}
+{"at":"2026-12-04T04:19:01.823Z","file":"playwright","key":"locator.visible","status":"ok","usage":{"input":1987,"output":6129,"cost":0.130528}}
+{"at":"2026-12-04T04:19:21.601Z","file":"playwright","key":"locator.within","status":"ok","usage":{"input":1900,"output":4722,"cost":0.10204}}
+{"at":"2026-12-04T04:18:45.483Z","file":"playwright","key":"locator.last","status":"rejected","reason":"hard: unfinished code","usage":{"input":1772,"output":4762,"cost":0.192996}}
+{"at":"2026-12-04T04:19:06.715Z","file":"playwright","key":"locator.waitFor","status":"ok","usage":{"input":2138,"output":6759,"cost":0.143732}}
+{"at":"2026-12-04T04:18:55.658Z","file":"playwright","key":"locator.press","status":"rejected","reason":"complex: unfinished code","usage":{"input":2043,"output":6329,"cost":0.24836400000000003}}
+{"at":"2026-12-04T04:18:24.762Z","file":"playwright","key":"locator.hover","status":"rejected","reason":"hard: does not use locator.hover","usage":{"input":2148,"output":7293,"cost":0.319444}}
+{"at":"2026-12-04T04:20:01.209Z","file":"playwright","key":"Page","status":"ok","usage":{"input":2081,"output":5066,"cost":0.109644}}
+{"at":"2026-12-04T04:20:03.937Z","file":"playwright","key":"page.check","status":"ok","usage":{"input":2123,"output":5083,"cost":0.110152}}
+{"at":"2026-12-04T04:19:32.547Z","file":"playwright","key":"mergeExpects","status":"rejected","reason":"hard: does not use mergeExpects","usage":{"input":2004,"output":4778,"cost":0.210992}}
+{"at":"2026-12-04T04:20:02.003Z","file":"playwright","key":"page.addInitScript","status":"ok","usage":{"input":2163,"output":6268,"cost":0.134012}}
+{"at":"2026-12-04T04:19:54.135Z","file":"playwright","key":"Mouse","status":"ok","usage":{"input":2603,"output":9251,"cost":0.195432}}
+{"at":"2026-12-04T04:20:41.325Z","file":"playwright","key":"page.evaluate","status":"ok","usage":{"input":2174,"output":5283,"cost":0.114356}}
+{"at":"2026-12-04T04:20:53.128Z","file":"playwright","key":"page.focus","status":"ok","usage":{"input":1828,"output":4162,"cost":0.090552}}
+{"at":"2026-12-04T04:20:45.618Z","file":"playwright","key":"page.fill","status":"ok","usage":{"input":2223,"output":6457,"cost":0.138032}}
+{"at":"2026-12-04T04:19:55.931Z","file":"playwright","key":"page","status":"ok","usage":{"input":2314,"output":12380,"cost":0.256856}}
+{"at":"2026-12-04T04:20:59.122Z","file":"playwright","key":"page.frameLocator","status":"ok","usage":{"input":2274,"output":6582,"cost":0.140736}}
+{"at":"2026-12-04T04:21:08.032Z","file":"playwright","key":"page.getByAltText","status":"ok","usage":{"input":2001,"output":5229,"cost":0.112584}}
+{"at":"2026-12-04T04:20:32.861Z","file":"playwright","key":"page.content","status":"rejected","reason":"hard: does not use page.content","usage":{"input":2002,"output":5277,"cost":0.217836}}
+{"at":"2026-12-04T04:21:25.270Z","file":"playwright","key":"page.getByLabel","status":"ok","usage":{"input":2026,"output":4594,"cost":0.099984}}
+{"at":"2026-12-04T04:21:27.779Z","file":"playwright","key":"page.getByPlaceholder","status":"ok","usage":{"input":2064,"output":4920,"cost":0.106656}}
+{"at":"2026-12-04T04:21:38.324Z","file":"playwright","key":"page.getByRef","status":"ok","usage":{"input":1936,"output":5465,"cost":0.117044}}
+{"at":"2026-12-04T04:20:28.014Z","file":"playwright","key":"page.click","status":"ok","usage":{"input":2447,"output":7792,"cost":0.323156}}
+{"at":"2026-12-04T04:21:53.130Z","file":"playwright","key":"page.getByText","status":"ok","usage":{"input":1999,"output":4989,"cost":0.107776}}
+{"at":"2026-12-04T04:21:58.461Z","file":"playwright","key":"page.getByTitle","status":"ok","usage":{"input":1938,"output":5198,"cost":0.111712}}
+{"at":"2026-12-04T04:21:52.938Z","file":"playwright","key":"page.getByTestId","status":"ok","usage":{"input":2000,"output":6117,"cost":0.13034}}
+{"at":"2026-12-04T04:22:02.764Z","file":"playwright","key":"page.goBack","status":"ok","usage":{"input":2055,"output":4556,"cost":0.09934}}
+{"at":"2026-12-04T04:21:40.034Z","file":"playwright","key":"page.getByRole","status":"ok","usage":{"input":2055,"output":7936,"cost":0.16694}}
+{"at":"2026-12-04T04:22:24.011Z","file":"playwright","key":"page.goto","status":"ok","usage":{"input":2448,"output":6023,"cost":0.130252}}
+{"at":"2026-12-04T04:22:35.564Z","file":"playwright","key":"page.localStorage","status":"ok","usage":{"input":2183,"output":4599,"cost":0.100712}}
+{"at":"2026-12-04T04:22:32.609Z","file":"playwright","key":"page.hover","status":"ok","usage":{"input":2273,"output":5109,"cost":0.111272}}
+{"at":"2026-12-04T04:22:07.029Z","file":"playwright","key":"page.goForward","status":"rejected","reason":"hard: does not use page.goForward","usage":{"input":2143,"output":4556,"cost":0.186644}}
+{"at":"2026-12-04T04:22:42.530Z","file":"playwright","key":"page.reload","status":"ok","usage":{"input":1970,"output":5808,"cost":0.12404}}
+{"at":"2026-12-04T04:22:40.836Z","file":"playwright","key":"page.locator","status":"ok","usage":{"input":2215,"output":6825,"cost":0.14536}}
+{"at":"2026-12-04T04:22:46.314Z","file":"playwright","key":"page.route","status":"ok","usage":{"input":2079,"output":6234,"cost":0.132996}}
+{"at":"2026-12-04T04:23:12.070Z","file":"playwright","key":"page.screenshot","status":"ok","usage":{"input":2117,"output":4936,"cost":0.107188}}
+{"at":"2026-12-04T04:23:15.813Z","file":"playwright","key":"page.setViewportSize","status":"ok","usage":{"input":2075,"output":4720,"cost":0.1027}}
+{"at":"2026-12-04T04:23:12.089Z","file":"playwright","key":"page.selectOption","status":"ok","usage":{"input":2095,"output":5257,"cost":0.11352}}
+{"at":"2026-12-04T04:23:17.657Z","file":"playwright","key":"page.title","status":"ok","usage":{"input":1751,"output":5125,"cost":0.109504}}
+{"at":"2026-12-04T04:22:41.878Z","file":"playwright","key":"page.press","status":"ok","usage":{"input":1989,"output":4872,"cost":0.224272}}
+{"at":"2026-12-04T04:23:35.623Z","file":"playwright","key":"page.uncheck","status":"ok","usage":{"input":2375,"output":4621,"cost":0.10192}}
+{"at":"2026-12-04T04:23:32.290Z","file":"playwright","key":"page.type","status":"ok","usage":{"input":2114,"output":6633,"cost":0.141116}}
+{"at":"2026-12-04T04:23:39.043Z","file":"playwright","key":"page.waitForLoadState","status":"ok","usage":{"input":2148,"output":5624,"cost":0.121072}}
+{"at":"2026-12-04T04:24:02.185Z","file":"playwright","key":"page.waitForURL","status":"ok","usage":{"input":2048,"output":5125,"cost":0.110692}}
+{"at":"2026-12-04T04:23:53.488Z","file":"playwright","key":"page.waitForResponse","status":"ok","usage":{"input":2026,"output":7290,"cost":0.153904}}
+{"at":"2026-12-04T04:23:58.776Z","file":"playwright","key":"page.waitForSelector","status":"ok","usage":{"input":1958,"output":6411,"cost":0.136052}}
+{"at":"2026-12-04T04:23:51.046Z","file":"playwright","key":"page.waitForRequest","status":"ok","usage":{"input":2157,"output":8348,"cost":0.175588}}
+{"at":"2026-12-04T04:24:24.401Z","file":"playwright","key":"playwright test --trace on","status":"ok","usage":{"input":1973,"output":4622,"cost":0.100332}}
+{"at":"2026-12-04T04:24:45.761Z","file":"playwright","key":"Reporter","status":"ok","usage":{"input":2312,"output":5440,"cost":0.118048}}
+{"at":"2026-12-04T04:24:14.605Z","file":"playwright","key":"playwright show-report","status":"rejected","reason":"complex: unfinished code","usage":{"input":2093,"output":4944,"cost":0.20766400000000002}}
+{"at":"2026-12-04T04:24:06.640Z","file":"playwright","key":"playwright codegen","status":"rejected","reason":"hard: unfinished code","usage":{"input":2076,"output":6391,"cost":0.242608}}
+{"at":"2026-12-04T04:24:53.666Z","file":"playwright","key":"Response","status":"ok","usage":{"input":1997,"output":7053,"cost":0.149048}}
+{"at":"2026-12-04T04:24:24.644Z","file":"playwright","key":"playwright test --ui","status":"ok","usage":{"input":2143,"output":5302,"cost":0.220584}}
+{"at":"2026-12-04T04:25:03.655Z","file":"playwright","key":"route.fulfill","status":"ok","usage":{"input":2242,"output":6925,"cost":0.147468}}
+{"at":"2026-12-04T04:24:57.891Z","file":"playwright","key":"Route","status":"ok","usage":{"input":2286,"output":8704,"cost":0.183224}}
+{"at":"2026-12-04T04:24:53.371Z","file":"playwright","key":"Request","status":"ok","usage":{"input":2044,"output":10071,"cost":0.209596}}
+{"at":"2026-12-04T04:25:38.849Z","file":"playwright","key":"test.afterAll","status":"ok","usage":{"input":2071,"output":6554,"cost":0.139364}}
+{"at":"2026-12-04T04:25:30.005Z","file":"playwright","key":"Setup project","status":"ok","usage":{"input":2157,"output":8221,"cost":0.173048}}
+{"at":"2026-12-04T04:26:01.347Z","file":"playwright","key":"test.beforeEach","status":"ok","usage":{"input":2180,"output":5079,"cost":0.1103}}
+{"at":"2026-12-04T04:25:52.525Z","file":"playwright","key":"test.beforeAll","status":"ok","usage":{"input":2078,"output":7051,"cost":0.149332}}
+{"at":"2026-12-04T04:25:31.758Z","file":"playwright","key":"test","status":"rejected","reason":"complex: unfinished code","usage":{"input":2142,"output":5548,"cost":0.256016}}
+{"at":"2026-12-04T04:26:09.383Z","file":"playwright","key":"test.describe","status":"ok","usage":{"input":2168,"output":8144,"cost":0.171552}}
+{"at":"2026-12-04T04:26:43.752Z","file":"playwright","key":"test.only","status":"ok","usage":{"input":2098,"output":3765,"cost":0.083692}}
+{"at":"2026-12-04T04:26:29.718Z","file":"playwright","key":"test.fail","status":"ok","usage":{"input":2303,"output":6652,"cost":0.142252}}
+{"at":"2026-12-04T04:25:49.056Z","file":"playwright","key":"test.afterEach","status":"rejected","reason":"complex: unfinished code","usage":{"input":2129,"output":6889,"cost":0.278272}}
+{"at":"2026-12-04T04:26:51.047Z","file":"playwright","key":"test.skip","status":"ok","usage":{"input":2330,"output":6965,"cost":0.14862}}
+{"at":"2026-12-04T04:26:39.308Z","file":"playwright","key":"test.fixme","status":"ok","usage":{"input":2233,"output":11104,"cost":0.231012}}
+{"at":"2026-12-04T04:27:16.607Z","file":"playwright","key":"test.use","status":"ok","usage":{"input":1909,"output":6313,"cost":0.133896}}
+{"at":"2026-12-04T04:27:10.300Z","file":"playwright","key":"test.slow","status":"ok","usage":{"input":2018,"output":7653,"cost":0.161132}}
+{"at":"2026-12-04T04:27:15.909Z","file":"playwright","key":"test.step","status":"ok","usage":{"input":2212,"output":6805,"cost":0.144948}}
+{"at":"2026-12-04T04:26:13.537Z","file":"playwright","key":"test.extend","status":"rejected","reason":"complex: unfinished code","usage":{"input":2101,"output":8381,"cost":0.33206800000000003}}
+{"at":"2026-12-04T04:27:35.845Z","file":"playwright","key":"TestInfo","status":"ok","usage":{"input":2424,"output":5711,"cost":0.123916}}
+{"at":"2026-12-04T04:27:45.802Z","file":"playwright","key":"toBeAttached","status":"ok","usage":{"input":2069,"output":5079,"cost":0.109856}}
+{"at":"2026-12-04T04:28:11.397Z","file":"playwright","key":"toBeEditable","status":"ok","usage":{"input":2215,"output":4070,"cost":0.09026}}
+{"at":"2026-12-04T04:28:12.305Z","file":"playwright","key":"toBeEnabled","status":"ok","usage":{"input":2013,"output":5249,"cost":0.113032}}
+{"at":"2026-12-04T04:28:07.322Z","file":"playwright","key":"toBeChecked","status":"ok","usage":{"input":2248,"output":6196,"cost":0.132912}}
+{"at":"2026-12-04T04:28:20.734Z","file":"playwright","key":"toBeHidden","status":"ok","usage":{"input":2027,"output":4796,"cost":0.104028}}
+{"at":"2026-12-04T04:28:07.800Z","file":"playwright","key":"toBeDisabled","status":"ok","usage":{"input":2155,"output":6644,"cost":0.1415}}
+{"at":"2026-12-04T04:27:24.413Z","file":"playwright","key":"TestConfig","status":"rejected","reason":"hard: does not use TestConfig","usage":{"input":2272,"output":7057,"cost":0.261876}}
+{"at":"2026-12-04T04:28:18.539Z","file":"playwright","key":"toBeFocused","status":"ok","usage":{"input":2063,"output":5582,"cost":0.119892}}
+{"at":"2026-12-04T04:28:47.392Z","file":"playwright","key":"toBeOK","status":"ok","usage":{"input":1856,"output":4245,"cost":0.092324}}
+{"at":"2026-12-04T04:28:55.602Z","file":"playwright","key":"toContainClass","status":"ok","usage":{"input":2061,"output":4344,"cost":0.095124}}
+{"at":"2026-12-04T04:28:54.295Z","file":"playwright","key":"toBeVisible","status":"ok","usage":{"input":2147,"output":4767,"cost":0.103928}}
+{"at":"2026-12-04T04:29:01.995Z","file":"playwright","key":"toHaveAccessibleDescription","status":"ok","usage":{"input":2175,"output":5587,"cost":0.12044}}
+{"at":"2026-12-04T04:28:26.258Z","file":"playwright","key":"toBeInViewport","status":"rejected","reason":"hard: does not use toBeInViewport","usage":{"input":2200,"output":6103,"cost":0.21314}}
+{"at":"2026-12-04T04:29:00.871Z","file":"playwright","key":"toContainText","status":"ok","usage":{"input":2313,"output":5729,"cost":0.123832}}
+{"at":"2026-12-04T04:29:02.580Z","file":"playwright","key":"toHaveAttribute","status":"ok","usage":{"input":2084,"output":5811,"cost":0.124556}}
+{"at":"2026-12-04T04:29:02.128Z","file":"playwright","key":"toHaveAccessibleName","status":"ok","usage":{"input":2197,"output":7088,"cost":0.150548}}
+{"at":"2026-12-04T04:29:48.815Z","file":"playwright","key":"toHaveJSProperty","status":"ok","usage":{"input":2216,"output":4679,"cost":0.102444}}
+{"at":"2026-12-04T04:29:47.316Z","file":"playwright","key":"toHaveId","status":"ok","usage":{"input":2185,"output":5594,"cost":0.12062}}
+{"at":"2026-12-04T04:29:50.325Z","file":"playwright","key":"toHaveRole","status":"ok","usage":{"input":2172,"output":5970,"cost":0.128088}}
+{"at":"2026-12-04T04:29:33.832Z","file":"playwright","key":"toHaveCSS","status":"ok","usage":{"input":2039,"output":4925,"cost":0.17619200000000002}}
+{"at":"2026-12-04T04:29:58.057Z","file":"playwright","key":"toHaveText","status":"ok","usage":{"input":2070,"output":6013,"cost":0.12854}}
+{"at":"2026-12-04T04:29:51.843Z","file":"playwright","key":"toHaveScreenshot","status":"ok","usage":{"input":2659,"output":7406,"cost":0.158756}}
+{"at":"2026-12-04T04:29:23.747Z","file":"playwright","key":"toHaveClass","status":"ok","usage":{"input":2028,"output":7035,"cost":0.271764}}
+{"at":"2026-12-04T04:30:28.156Z","file":"playwright","key":"toHaveTitle","status":"ok","usage":{"input":2043,"output":5072,"cost":0.109612}}
+{"at":"2026-12-04T04:29:32.794Z","file":"playwright","key":"toHaveCount","status":"rejected","reason":"complex: unfinished code","usage":{"input":2131,"output":7003,"cost":0.278288}}
+{"at":"2026-12-04T04:30:46.613Z","file":"playwright","key":"toHaveValues","status":"ok","usage":{"input":2217,"output":4820,"cost":0.105268}}
+{"at":"2026-12-04T04:30:58.502Z","file":"playwright","key":"Trace viewer","status":"ok","usage":{"input":2243,"output":3428,"cost":0.077532}}
+{"at":"2026-12-04T04:30:37.795Z","file":"playwright","key":"toHaveValue","status":"ok","usage":{"input":2068,"output":6200,"cost":0.132272}}
+{"at":"2026-12-04T04:30:32.974Z","file":"playwright","key":"toHaveURL","status":"ok","usage":{"input":2177,"output":7301,"cost":0.154728}}
+{"at":"2026-12-04T04:30:46.860Z","file":"playwright","key":"toMatchAriaSnapshot","status":"ok","usage":{"input":2243,"output":7328,"cost":0.155532}}
+{"at":"2026-12-04T04:31:13.538Z","file":"playwright","key":"UI Mode","status":"ok","usage":{"input":2026,"output":4482,"cost":0.097744}}
+{"at":"2026-12-04T04:31:11.696Z","file":"playwright","key":"Tracing","status":"ok","usage":{"input":2373,"output":5001,"cost":0.109512}}
+{"at":"2026-12-04T04:31:28.213Z","file":"pydantic","key":"AfterValidator","status":"ok","usage":{"input":2055,"output":5860,"cost":0.12542}}
+{"at":"2026-12-04T04:31:32.034Z","file":"pydantic","key":"alias_generator","status":"ok","usage":{"input":2127,"output":6498,"cost":0.138468}}
+{"at":"2026-12-04T04:31:27.709Z","file":"playwright","key":"Worker","status":"ok","usage":{"input":2226,"output":7172,"cost":0.152344}}
+{"at":"2026-12-04T04:31:55.843Z","file":"pydantic","key":"AliasPath","status":"ok","usage":{"input":2018,"output":4438,"cost":0.096832}}
+{"at":"2026-12-04T04:31:47.583Z","file":"pydantic","key":"AliasChoices","status":"ok","usage":{"input":2347,"output":5756,"cost":0.124508}}
+{"at":"2026-12-04T04:31:53.353Z","file":"pydantic","key":"AliasGenerator","status":"ok","usage":{"input":2431,"output":7595,"cost":0.161624}}
+{"at":"2026-12-04T04:32:14.057Z","file":"pydantic","key":"AmqpDsn","status":"ok","usage":{"input":1859,"output":4982,"cost":0.107076}}
+{"at":"2026-12-04T04:31:21.836Z","file":"playwright","key":"webkit","status":"ok","usage":{"input":2038,"output":7825,"cost":0.268384}}
+{"at":"2026-12-04T04:32:32.958Z","file":"pydantic","key":"arbitrary_types_allowed","status":"ok","usage":{"input":2071,"output":4793,"cost":0.104144}}
+{"at":"2026-12-04T04:32:22.550Z","file":"pydantic","key":"Annotated","status":"ok","usage":{"input":2350,"output":7039,"cost":0.15018}}
+{"at":"2026-12-04T04:32:36.439Z","file":"pydantic","key":"AwareDatetime","status":"ok","usage":{"input":1880,"output":5861,"cost":0.12474}}
+{"at":"2026-12-04T04:32:54.965Z","file":"pydantic","key":"BaseModel","status":"ok","usage":{"input":2166,"output":4400,"cost":0.096664}}
+{"at":"2026-12-04T04:31:26.510Z","file":"playwright","key":"WebSocketRoute","status":"rejected","reason":"hard: does not use WebSocketRoute","usage":{"input":2406,"output":7272,"cost":0.32112799999999997}}
+{"at":"2026-12-04T04:32:27.379Z","file":"pydantic","key":"AnyUrl","status":"ok","usage":{"input":2141,"output":5482,"cost":0.240648}}
+{"at":"2026-12-04T04:33:10.659Z","file":"pydantic","key":"BeforeValidator","status":"ok","usage":{"input":2141,"output":6581,"cost":0.140184}}
+{"at":"2026-12-04T04:33:40.696Z","file":"pydantic","key":"ConfigDict","status":"ok","usage":{"input":2033,"output":4371,"cost":0.095552}}
+{"at":"2026-12-04T04:33:02.988Z","file":"pydantic","key":"BaseSettings","status":"ok","usage":{"input":2515,"output":9088,"cost":0.19182}}
+{"at":"2026-12-04T04:33:34.010Z","file":"pydantic","key":"computed_field","status":"ok","usage":{"input":2415,"output":5421,"cost":0.11808}}
+{"at":"2026-12-04T04:33:22.293Z","file":"pydantic","key":"Color","status":"ok","usage":{"input":2256,"output":6755,"cost":0.144124}}
+{"at":"2026-12-04T04:32:51.603Z","file":"pydantic","key":"Base64Str","status":"rejected","reason":"schema: complex.files Too big: expected array to have <=5 items","usage":{"input":1931,"output":5408,"cost":0.238928}}
+{"at":"2026-12-04T04:33:17.778Z","file":"pydantic","key":"ByteSize","status":"ok","usage":{"input":2177,"output":9450,"cost":0.197708}}
+{"at":"2026-12-04T04:34:05.288Z","file":"pydantic","key":"conint","status":"ok","usage":{"input":2309,"output":6053,"cost":0.130296}}
+{"at":"2026-12-04T04:34:00.604Z","file":"pydantic","key":"confloat","status":"ok","usage":{"input":2354,"output":7748,"cost":0.164376}}
+{"at":"2026-12-04T04:34:18.703Z","file":"pydantic","key":"dataclasses.dataclass","status":"ok","usage":{"input":2690,"output":6741,"cost":0.14558}}
+{"at":"2026-12-04T04:34:38.400Z","file":"pydantic","key":"EmailStr","status":"ok","usage":{"input":1840,"output":4546,"cost":0.09828}}
+{"at":"2026-12-04T04:34:18.809Z","file":"pydantic","key":"DirectoryPath","status":"rejected","reason":"schema: complex.files.2.code Too small: expected string to have >=1 characters","usage":{"input":1967,"output":3329,"cost":0.171016}}
+{"at":"2026-12-04T04:34:17.968Z","file":"pydantic","key":"create_model","status":"ok","usage":{"input":2427,"output":8285,"cost":0.175408}}
+{"at":"2026-12-04T04:34:53.331Z","file":"pydantic","key":"extra","status":"ok","usage":{"input":2098,"output":4429,"cost":0.096972}}
+{"at":"2026-12-04T04:34:23.452Z","file":"pydantic","key":"Discriminator","status":"ok","usage":{"input":2469,"output":8713,"cost":0.184136}}
+{"at":"2026-12-04T04:34:16.879Z","file":"pydantic","key":"constr","status":"rejected","reason":"hard: does not use constr","usage":{"input":2013,"output":5310,"cost":0.230664}}
+{"at":"2026-12-04T04:35:04.501Z","file":"pydantic","key":"Field","status":"ok","usage":{"input":1881,"output":4908,"cost":0.105684}}
+{"at":"2026-12-04T04:35:23.116Z","file":"pydantic","key":"FilePath","status":"ok","usage":{"input":1886,"output":4575,"cost":0.099044}}
+{"at":"2026-12-04T04:35:23.726Z","file":"pydantic","key":"FiniteFloat","status":"ok","usage":{"input":1875,"output":5162,"cost":0.11074}}
+{"at":"2026-12-04T04:35:30.401Z","file":"pydantic","key":"frozen","status":"ok","usage":{"input":2114,"output":4423,"cost":0.096916}}
+{"at":"2026-12-04T04:35:37.153Z","file":"pydantic","key":"FutureDate","status":"ok","usage":{"input":2038,"output":4216,"cost":0.092472}}
+{"at":"2026-12-04T04:35:13.103Z","file":"pydantic","key":"field_serializer","status":"ok","usage":{"input":2494,"output":8219,"cost":0.174356}}
+{"at":"2026-12-04T04:35:14.438Z","file":"pydantic","key":"field_validator","status":"ok","usage":{"input":2317,"output":8429,"cost":0.177848}}
+{"at":"2026-12-04T04:35:46.090Z","file":"pydantic","key":"HttpUrl","status":"ok","usage":{"input":2055,"output":6006,"cost":0.12834}}
+{"at":"2026-12-04T04:35:42.685Z","file":"pydantic","key":"FutureDatetime","status":"ok","usage":{"input":1909,"output":6455,"cost":0.136736}}
+{"at":"2026-12-04T04:36:00.060Z","file":"pydantic","key":"ImportString","status":"ok","usage":{"input":1875,"output":4516,"cost":0.09782}}
+{"at":"2026-12-04T04:36:05.689Z","file":"pydantic","key":"InstanceOf","status":"ok","usage":{"input":1963,"output":4357,"cost":0.094992}}
+{"at":"2026-12-04T04:36:08.333Z","file":"pydantic","key":"IPvAnyAddress","status":"ok","usage":{"input":2096,"output":6689,"cost":0.142164}}
+{"at":"2026-12-04T04:36:26.076Z","file":"pydantic","key":"KafkaDsn","status":"ok","usage":{"input":1804,"output":4914,"cost":0.105496}}
+{"at":"2026-12-04T04:36:19.344Z","file":"pydantic","key":"json_schema_extra","status":"ok","usage":{"input":1978,"output":5936,"cost":0.126632}}
+{"at":"2026-12-04T04:36:35.038Z","file":"pydantic","key":"model_config","status":"ok","usage":{"input":2062,"output":4235,"cost":0.092948}}
+{"at":"2026-12-04T04:36:36.193Z","file":"pydantic","key":"model_construct","status":"error","reason":"terminated"}
+{"at":"2026-12-04T04:36:41.775Z","file":"pydantic","key":"model_copy","status":"error","reason":"terminated"}
+{"at":"2026-12-04T04:37:00.488Z","file":"pydantic","key":"model_dump","status":"error","reason":"terminated"}
+{"at":"2026-12-04T04:36:33.971Z","file":"pydantic","key":"model_computed_fields","status":"error","reason":"terminated"}
+{"at":"2026-12-04T04:37:06.976Z","file":"pydantic","key":"model_dump(by_alias)","status":"error","reason":"terminated"}
+{"at":"2026-12-04T04:37:07.088Z","file":"pydantic","key":"model_extra","status":"error","reason":"terminated"}
+{"at":"2026-12-04T04:37:13.725Z","file":"pydantic","key":"model_fields","status":"error","reason":"terminated"}
+{"at":"2026-12-04T04:36:11.863Z","file":"pydantic","key":"Json","status":"error","reason":"terminated"}
+{"at":"2026-12-04T04:58:43.704Z","file":"pydantic","key":"model_validate_json","status":"ok","usage":{"input":2303,"output":5178,"cost":0.112772}}
+{"at":"2026-12-04T04:58:43.703Z","file":"pydantic","key":"model_fields_set","status":"ok","usage":{"input":1995,"output":5806,"cost":0.1241}}
+{"at":"2026-12-04T04:58:43.704Z","file":"pydantic","key":"model_rebuild","status":"ok","usage":{"input":1864,"output":5771,"cost":0.122876}}
+{"at":"2026-12-04T04:58:43.704Z","file":"pydantic","key":"model_validate","status":"ok","usage":{"input":2186,"output":5965,"cost":0.128044}}
+{"at":"2026-12-04T04:58:43.704Z","file":"pydantic","key":"model_serializer","status":"ok","usage":{"input":2416,"output":6547,"cost":0.140604}}
+{"at":"2026-12-04T04:58:43.703Z","file":"pydantic","key":"model_json_schema","status":"ok","usage":{"input":2383,"output":6435,"cost":0.138232}}
+{"at":"2026-12-04T04:58:43.704Z","file":"pydantic","key":"model_parametrized_name","status":"ok","usage":{"input":2448,"output":7744,"cost":0.164672}}
+{"at":"2026-12-04T04:58:43.704Z","file":"pydantic","key":"model_post_init","status":"ok","usage":{"input":1945,"output":7788,"cost":0.16354}}
+{"at":"2026-12-04T04:59:36.991Z","file":"pydantic","key":"NameEmail","status":"ok","usage":{"input":1978,"output":4522,"cost":0.098352}}
+{"at":"2026-12-04T04:59:35.867Z","file":"pydantic","key":"NaiveDatetime","status":"ok","usage":{"input":1966,"output":5131,"cost":0.110484}}
+{"at":"2026-12-04T04:59:31.511Z","file":"pydantic","key":"MongoDsn","status":"ok","usage":{"input":1849,"output":5456,"cost":0.116516}}
+{"at":"2026-12-04T04:59:47.712Z","file":"pydantic","key":"NegativeInt","status":"ok","usage":{"input":1850,"output":4369,"cost":0.09478}}
+{"at":"2026-12-04T04:59:46.893Z","file":"pydantic","key":"NegativeFloat","status":"ok","usage":{"input":1907,"output":5078,"cost":0.109188}}
+{"at":"2026-12-04T04:59:31.013Z","file":"pydantic","key":"model_validator","status":"ok","usage":{"input":2080,"output":8451,"cost":0.17734}}
+{"at":"2026-12-04T05:00:15.325Z","file":"pydantic","key":"NonNegativeFloat","status":"ok","usage":{"input":1925,"output":3516,"cost":0.07802}}
+{"at":"2026-12-04T04:59:26.620Z","file":"pydantic","key":"model_validate_strings","status":"ok","usage":{"input":2232,"output":9521,"cost":0.199348}}
+{"at":"2026-12-04T04:59:31.185Z","file":"pydantic","key":"ModelWrapValidatorHandler","status":"rejected","reason":"hard: does not use ModelWrapValidatorHandler","usage":{"input":1891,"output":4645,"cost":0.20982800000000001}}
+{"at":"2026-12-04T05:00:13.390Z","file":"pydantic","key":"NewPath","status":"ok","usage":{"input":1979,"output":4372,"cost":0.095356}}
+{"at":"2026-12-04T05:00:16.381Z","file":"pydantic","key":"NonNegativeInt","status":"ok","usage":{"input":1863,"output":5286,"cost":0.113172}}
+{"at":"2026-12-04T05:00:22.142Z","file":"pydantic","key":"NonPositiveInt","status":"ok","usage":{"input":1951,"output":4908,"cost":0.105964}}
+{"at":"2026-12-04T05:00:29.201Z","file":"pydantic","key":"PastDate","status":"ok","usage":{"input":2013,"output":4698,"cost":0.102012}}
+{"at":"2026-12-04T05:00:50.723Z","file":"pydantic","key":"populate_by_name","status":"ok","usage":{"input":2089,"output":4236,"cost":0.093076}}
+{"at":"2026-12-04T05:00:39.544Z","file":"pydantic","key":"PastDatetime","status":"ok","usage":{"input":1955,"output":6396,"cost":0.13574}}
+{"at":"2026-12-04T05:01:04.984Z","file":"pydantic","key":"PositiveInt","status":"ok","usage":{"input":1904,"output":3395,"cost":0.075516}}
+{"at":"2026-12-04T05:00:57.335Z","file":"pydantic","key":"PositiveFloat","status":"ok","usage":{"input":1888,"output":5198,"cost":0.111512}}
+{"at":"2026-12-04T05:00:49.111Z","file":"pydantic","key":"PlainValidator","status":"ok","usage":{"input":2107,"output":6349,"cost":0.135408}}
+{"at":"2026-12-04T05:01:08.770Z","file":"pydantic","key":"PostgresDsn","status":"ok","usage":{"input":1950,"output":4783,"cost":0.10346}}
+{"at":"2026-12-04T05:00:47.303Z","file":"pydantic","key":"PlainSerializer","status":"ok","usage":{"input":2320,"output":7726,"cost":0.1638}}
+{"at":"2026-12-04T05:00:43.429Z","file":"pydantic","key":"PaymentCardNumber","status":"ok","usage":{"input":2189,"output":5575,"cost":0.224032}}
+{"at":"2026-12-04T05:01:32.342Z","file":"pydantic","key":"PydanticUseDefault","status":"ok","usage":{"input":2027,"output":5363,"cost":0.115368}}
+{"at":"2026-12-04T05:01:31.016Z","file":"pydantic","key":"PydanticCustomError","status":"ok","usage":{"input":2253,"output":5551,"cost":0.120032}}
+{"at":"2026-12-04T05:01:25.971Z","file":"pydantic","key":"PrivateAttr","status":"ok","usage":{"input":2217,"output":5997,"cost":0.128808}}
+{"at":"2026-12-04T05:01:39.633Z","file":"pydantic","key":"RedisDsn","status":"ok","usage":{"input":1809,"output":5448,"cost":0.116196}}
+{"at":"2026-12-04T05:01:49.348Z","file":"pydantic","key":"RootModel","status":"ok","usage":{"input":2145,"output":5006,"cost":0.1087}}
+{"at":"2026-12-04T05:01:39.121Z","file":"pydantic","key":"PydanticUserError","status":"ok","usage":{"input":1994,"output":7505,"cost":0.158076}}
+{"at":"2026-12-04T05:02:19.705Z","file":"pydantic","key":"SerializeAsAny","status":"ok","usage":{"input":2316,"output":4824,"cost":0.105744}}
+{"at":"2026-12-04T05:02:15.748Z","file":"pydantic","key":"SecretStr","status":"ok","usage":{"input":1979,"output":4794,"cost":0.103796}}
+{"at":"2026-12-04T05:02:13.540Z","file":"pydantic","key":"SecretBytes","status":"ok","usage":{"input":2279,"output":5838,"cost":0.125876}}
+{"at":"2026-12-04T05:02:16.512Z","file":"pydantic","key":"SerializationInfo","status":"ok","usage":{"input":2463,"output":7390,"cost":0.157652}}
+{"at":"2026-12-04T05:02:24.210Z","file":"pydantic","key":"SettingsConfigDict","status":"ok","usage":{"input":1929,"output":6286,"cost":0.133436}}
+{"at":"2026-12-04T05:02:30.382Z","file":"pydantic","key":"SkipValidation","status":"ok","usage":{"input":1951,"output":5876,"cost":0.125324}}
+{"at":"2026-12-04T05:02:38.027Z","file":"pydantic","key":"str_strip_whitespace","status":"ok","usage":{"input":1993,"output":4857,"cost":0.105112}}
+{"at":"2026-12-04T05:01:50.638Z","file":"pydantic","key":"RootModel.root","status":"ok","usage":{"input":2175,"output":5419,"cost":0.25802}}
+{"at":"2026-12-04T05:02:57.244Z","file":"pydantic","key":"strict","status":"ok","usage":{"input":2082,"output":6991,"cost":0.148148}}
+{"at":"2026-12-04T05:03:13.618Z","file":"pydantic","key":"StrictInt","status":"ok","usage":{"input":1965,"output":5123,"cost":0.11032}}
+{"at":"2026-12-04T05:03:01.125Z","file":"pydantic","key":"Strict","status":"ok","usage":{"input":2119,"output":7537,"cost":0.159216}}
+{"at":"2026-12-04T05:03:02.345Z","file":"pydantic","key":"StrictBool","status":"ok","usage":{"input":1993,"output":8382,"cost":0.175612}}
+{"at":"2026-12-04T05:03:20.246Z","file":"pydantic","key":"TypeAdapter","status":"ok","usage":{"input":2555,"output":6617,"cost":0.14256}}
+{"at":"2026-12-04T05:03:14.736Z","file":"pydantic","key":"StrictStr","status":"ok","usage":{"input":2166,"output":6895,"cost":0.146564}}
+{"at":"2026-12-04T05:03:56.755Z","file":"pydantic","key":"use_enum_values","status":"ok","usage":{"input":2173,"output":4527,"cost":0.099232}}
+{"at":"2026-12-04T05:04:01.838Z","file":"pydantic","key":"UUID1","status":"ok","usage":{"input":1890,"output":4087,"cost":0.0893}}
+{"at":"2026-12-04T05:03:51.562Z","file":"pydantic","key":"TypeAdapter.validate_python","status":"ok","usage":{"input":2367,"output":6147,"cost":0.132408}}
+{"at":"2026-12-04T05:03:18.644Z","file":"pydantic","key":"Tag","status":"rejected","reason":"hard: does not use Tag","usage":{"input":1883,"output":5288,"cost":0.219164}}
+{"at":"2026-12-04T05:03:31.920Z","file":"pydantic","key":"TypeAdapter.json_schema","status":"ok","usage":{"input":2407,"output":9013,"cost":0.189888}}
+{"at":"2026-12-04T05:04:12.874Z","file":"pydantic","key":"validate_assignment","status":"ok","usage":{"input":2029,"output":5070,"cost":0.109516}}
+{"at":"2026-12-04T05:04:11.308Z","file":"pydantic","key":"UUID5","status":"ok","usage":{"input":2001,"output":6037,"cost":0.128744}}
+{"at":"2026-12-04T05:04:08.747Z","file":"pydantic","key":"UUID4","status":"ok","usage":{"input":1870,"output":5684,"cost":0.12116}}
+{"at":"2026-12-04T05:04:40.399Z","file":"pydantic","key":"ValidationError","status":"ok","usage":{"input":1895,"output":5260,"cost":0.11278}}
+{"at":"2026-12-04T05:04:32.775Z","file":"pydantic","key":"validate_call","status":"ok","usage":{"input":2286,"output":6820,"cost":0.145544}}
+{"at":"2026-12-04T05:04:37.266Z","file":"pydantic","key":"ValidateAs","status":"ok","usage":{"input":2096,"output":7367,"cost":0.155724}}
+{"at":"2026-12-04T05:04:50.451Z","file":"pydantic","key":"validator","status":"ok","usage":{"input":2239,"output":6697,"cost":0.142896}}
+{"at":"2026-12-04T05:04:41.031Z","file":"pydantic","key":"ValidationInfo","status":"ok","usage":{"input":2157,"output":8864,"cost":0.185908}}
+{"at":"2026-12-04T05:04:59.199Z","file":"pydantic","key":"with_config","status":"ok","usage":{"input":2139,"output":7308,"cost":0.154716}}
+{"at":"2026-12-04T05:04:53.694Z","file":"pydantic","key":"ValidatorFunctionWrapHandler","status":"rejected","reason":"hard: does not use ValidatorFunctionWrapHandler","usage":{"input":2035,"output":4903,"cost":0.20226}}
+{"at":"2026-12-04T05:05:35.775Z","file":"tanstack","key":"Await","status":"ok","usage":{"input":2367,"output":5033,"cost":0.110128}}
+{"at":"2026-12-04T05:05:22.612Z","file":"pydantic","key":"WrapSerializer","status":"ok","usage":{"input":2579,"output":8558,"cost":0.181476}}
+{"at":"2026-12-04T05:05:31.791Z","file":"pydantic","key":"WrapValidator","status":"ok","usage":{"input":2274,"output":8442,"cost":0.177936}}
+{"at":"2026-12-04T05:05:50.240Z","file":"tanstack","key":"CatchBoundary","status":"ok","usage":{"input":2236,"output":5476,"cost":0.118464}}
+{"at":"2026-12-04T05:05:57.730Z","file":"tanstack","key":"Cell","status":"ok","usage":{"input":2148,"output":5689,"cost":0.122372}}
+{"at":"2026-12-04T05:05:44.320Z","file":"tanstack","key":"beforeLoad","status":"ok","usage":{"input":2221,"output":8933,"cost":0.187544}}
+{"at":"2026-12-04T05:06:06.902Z","file":"tanstack","key":"Column","status":"ok","usage":{"input":2132,"output":7880,"cost":0.166128}}
+{"at":"2026-12-04T05:05:00.326Z","file":"pydantic","key":"WithJsonSchema","status":"rejected","reason":"schema: complex.files Too big: expected array to have <=5 items","usage":{"input":2171,"output":7654,"cost":0.347588}}
+{"at":"2026-12-04T05:06:37.603Z","file":"tanstack","key":"createFileRoute","status":"ok","usage":{"input":2153,"output":4743,"cost":0.103472}}
+{"at":"2026-12-04T05:06:31.084Z","file":"tanstack","key":"createBrowserHistory","status":"ok","usage":{"input":1912,"output":6576,"cost":0.139168}}
+{"at":"2026-12-04T05:06:43.335Z","file":"tanstack","key":"createFormHook","status":"ok","usage":{"input":2036,"output":5455,"cost":0.117244}}
+{"at":"2026-12-04T05:06:16.697Z","file":"tanstack","key":"ColumnDef","status":"ok","usage":{"input":2272,"output":9871,"cost":0.206508}}
+{"at":"2026-12-04T05:06:53.117Z","file":"tanstack","key":"createLazyFileRoute","status":"ok","usage":{"input":2182,"output":5226,"cost":0.113248}}
+{"at":"2026-12-04T05:06:37.533Z","file":"tanstack","key":"createColumnHelper","status":"ok","usage":{"input":2229,"output":6817,"cost":0.145256}}
+{"at":"2026-12-04T05:07:17.044Z","file":"tanstack","key":"createRootRoute","status":"ok","usage":{"input":2194,"output":4525,"cost":0.099276}}
+{"at":"2026-12-04T05:07:14.366Z","file":"tanstack","key":"createMemoryHistory","status":"ok","usage":{"input":1987,"output":5169,"cost":0.111328}}
+{"at":"2026-12-04T05:07:14.881Z","file":"tanstack","key":"createMiddleware","status":"ok","usage":{"input":2012,"output":5640,"cost":0.120848}}
+{"at":"2026-12-04T05:07:28.400Z","file":"tanstack","key":"createRoute","status":"ok","usage":{"input":1977,"output":5102,"cost":0.109948}}
+{"at":"2026-12-04T05:07:24.775Z","file":"tanstack","key":"createRootRouteWithContext","status":"ok","usage":{"input":2140,"output":5712,"cost":0.1228}}
+{"at":"2026-12-04T05:07:36.639Z","file":"tanstack","key":"createRouter","status":"ok","usage":{"input":1987,"output":4771,"cost":0.103368}}
+{"at":"2026-12-04T05:07:38.573Z","file":"tanstack","key":"defaultShouldDehydrateQuery","status":"ok","usage":{"input":2024,"output":5514,"cost":0.118376}}
+{"at":"2026-12-04T05:07:56.938Z","file":"tanstack","key":"enabled","status":"ok","usage":{"input":2132,"output":4936,"cost":0.107248}}
+{"at":"2026-12-04T05:08:10.075Z","file":"tanstack","key":"FieldApi","status":"ok","usage":{"input":2427,"output":3879,"cost":0.087288}}
+{"at":"2026-12-04T05:08:00.302Z","file":"tanstack","key":"ErrorComponent","status":"ok","usage":{"input":2050,"output":5900,"cost":0.1262}}
+{"at":"2026-12-04T05:07:56.251Z","file":"tanstack","key":"dehydrate","status":"ok","usage":{"input":2239,"output":7174,"cost":0.152436}}
+{"at":"2026-12-04T05:08:22.896Z","file":"tanstack","key":"FormApi","status":"ok","usage":{"input":2136,"output":5038,"cost":0.109304}}
+{"at":"2026-12-04T05:08:15.364Z","file":"tanstack","key":"focusManager","status":"ok","usage":{"input":2113,"output":6858,"cost":0.145612}}
+{"at":"2026-12-04T05:07:37.736Z","file":"tanstack","key":"createServerFn","status":"rejected","reason":"complex: unfinished code","usage":{"input":2450,"output":6925,"cost":0.26782}}
+{"at":"2026-12-04T05:08:49.117Z","file":"tanstack","key":"getCoreRowModel","status":"ok","usage":{"input":2044,"output":4215,"cost":0.092476}}
+{"at":"2026-12-04T05:08:40.944Z","file":"tanstack","key":"gcTime","status":"ok","usage":{"input":2146,"output":5411,"cost":0.116804}}
+{"at":"2026-12-04T05:08:12.976Z","file":"tanstack","key":"flexRender","status":"ok","usage":{"input":2449,"output":8876,"cost":0.187316}}
+{"at":"2026-12-04T05:08:36.464Z","file":"tanstack","key":"formOptions","status":"ok","usage":{"input":1998,"output":5817,"cost":0.124332}}
+{"at":"2026-12-04T05:08:56.534Z","file":"tanstack","key":"getExpandedRowModel","status":"ok","usage":{"input":2146,"output":7266,"cost":0.153904}}
+{"at":"2026-12-04T05:09:24.101Z","file":"tanstack","key":"getGroupedRowModel","status":"ok","usage":{"input":2008,"output":4762,"cost":0.103272}}
+{"at":"2026-12-04T05:09:19.175Z","file":"tanstack","key":"getFilteredRowModel","status":"ok","usage":{"input":2229,"output":6465,"cost":0.138216}}
+{"at":"2026-12-04T05:09:29.024Z","file":"tanstack","key":"getSortedRowModel","status":"ok","usage":{"input":1992,"output":5274,"cost":0.113448}}
+{"at":"2026-12-04T05:09:26.021Z","file":"tanstack","key":"getRouteApi","status":"ok","usage":{"input":2078,"output":6226,"cost":0.132832}}
+{"at":"2026-12-04T05:09:24.990Z","file":"tanstack","key":"getPaginationRowModel","status":"ok","usage":{"input":2065,"output":7635,"cost":0.16096}}
+{"at":"2026-12-04T05:09:13.487Z","file":"tanstack","key":"getFacetedUniqueValues","status":"ok","usage":{"input":2040,"output":9510,"cost":0.19836}}
+{"at":"2026-12-04T05:09:04.835Z","file":"tanstack","key":"getFacetedRowModel","status":"ok","usage":{"input":2073,"output":6441,"cost":0.262004}}
+{"at":"2026-12-04T05:10:03.457Z","file":"tanstack","key":"HydrationBoundary","status":"ok","usage":{"input":2234,"output":5835,"cost":0.125636}}
+{"at":"2026-12-04T05:09:57.951Z","file":"tanstack","key":"hydrate","status":"ok","usage":{"input":2300,"output":7631,"cost":0.16182}}
+{"at":"2026-12-04T05:10:16.338Z","file":"tanstack","key":"initialData","status":"ok","usage":{"input":2494,"output":6829,"cost":0.146556}}
+{"at":"2026-12-04T05:10:25.926Z","file":"tanstack","key":"isCancelledError","status":"ok","usage":{"input":1900,"output":6015,"cost":0.1279}}
+{"at":"2026-12-04T05:10:44.880Z","file":"tanstack","key":"keepPreviousData","status":"ok","usage":{"input":2081,"output":4082,"cost":0.089964}}
+{"at":"2026-12-04T05:10:28.079Z","file":"tanstack","key":"IsRestoringProvider","status":"ok","usage":{"input":2127,"output":5776,"cost":0.124028}}
+{"at":"2026-12-04T05:10:11.800Z","file":"tanstack","key":"infiniteQueryOptions","status":"ok","usage":{"input":2702,"output":8553,"cost":0.181868}}
+{"at":"2026-12-04T05:10:11.249Z","file":"tanstack","key":"InfiniteQueryObserver","status":"ok","usage":{"input":2518,"output":8771,"cost":0.185492}}
+{"at":"2026-12-04T05:10:50.944Z","file":"tanstack","key":"lazyRouteComponent","status":"ok","usage":{"input":2049,"output":4453,"cost":0.097256}}
+{"at":"2026-12-04T05:10:59.784Z","file":"tanstack","key":"Link","status":"ok","usage":{"input":2375,"output":6276,"cost":0.13502}}
+{"at":"2026-12-04T05:11:15.151Z","file":"tanstack","key":"loaderDeps","status":"ok","usage":{"input":2129,"output":5297,"cost":0.114456}}
+{"at":"2026-12-04T05:11:19.464Z","file":"tanstack","key":"mergeForm","status":"ok","usage":{"input":2381,"output":5178,"cost":0.113084}}
+{"at":"2026-12-04T05:11:31.055Z","file":"tanstack","key":"Navigate","status":"ok","usage":{"input":1950,"output":5749,"cost":0.12278}}
+{"at":"2026-12-04T05:11:49.899Z","file":"tanstack","key":"notFound","status":"ok","usage":{"input":1996,"output":5824,"cost":0.124464}}
+{"at":"2026-12-04T05:12:04.411Z","file":"tanstack","key":"onlineManager","status":"ok","usage":{"input":2080,"output":5614,"cost":0.1206}}
+{"at":"2026-12-04T05:11:25.186Z","file":"tanstack","key":"mutationOptions","status":"ok","usage":{"input":2236,"output":10940,"cost":0.227744}}
+{"at":"2026-12-04T05:11:57.568Z","file":"tanstack","key":"notifyManager","status":"ok","usage":{"input":2279,"output":7573,"cost":0.160576}}
+{"at":"2026-12-04T05:11:17.633Z","file":"tanstack","key":"matchQuery","status":"rejected","reason":"complex: unfinished code","usage":{"input":2059,"output":6332,"cost":0.277772}}
+{"at":"2026-12-04T05:11:13.770Z","file":"tanstack","key":"loader","status":"ok","usage":{"input":2359,"output":7096,"cost":0.321972}}
+{"at":"2026-12-04T05:11:23.906Z","file":"tanstack","key":"MutationCache","status":"rejected","reason":"hard: unfinished code","usage":{"input":2207,"output":8721,"cost":0.316256}}
+{"at":"2026-12-04T05:12:40.404Z","file":"tanstack","key":"Outlet","status":"ok","usage":{"input":1984,"output":6656,"cost":0.141056}}
+{"at":"2026-12-04T05:12:58.805Z","file":"tanstack","key":"QueryCache","status":"ok","usage":{"input":2144,"output":6539,"cost":0.139356}}
+{"at":"2026-12-04T05:12:49.813Z","file":"tanstack","key":"PaginationState","status":"ok","usage":{"input":2075,"output":8015,"cost":0.1686}}
+{"at":"2026-12-04T05:12:18.691Z","file":"tanstack","key":"onMutate","status":"rejected","reason":"hard: unfinished code","usage":{"input":2374,"output":6658,"cost":0.279692}}
+{"at":"2026-12-04T05:13:30.410Z","file":"tanstack","key":"queryClient.ensureQueryData","status":"ok","usage":{"input":1970,"output":4535,"cost":0.09858}}
+{"at":"2026-12-04T05:12:54.735Z","file":"tanstack","key":"placeholderData","status":"rejected","reason":"hard: unfinished code","usage":{"input":2233,"output":6102,"cost":0.233624}}
+{"at":"2026-12-04T05:13:34.488Z","file":"tanstack","key":"queryClient.fetchQuery","status":"ok","usage":{"input":2083,"output":7270,"cost":0.153732}}
+{"at":"2026-12-04T05:13:53.270Z","file":"tanstack","key":"queryClient.prefetchQuery","status":"ok","usage":{"input":2078,"output":6248,"cost":0.133272}}
+{"at":"2026-12-04T05:13:08.410Z","file":"tanstack","key":"QueryClient","status":"rejected","reason":"hard: unfinished code","usage":{"input":2201,"output":6898,"cost":0.293828}}
+{"at":"2026-12-04T05:14:05.594Z","file":"tanstack","key":"queryClient.removeQueries","status":"ok","usage":{"input":1928,"output":6733,"cost":0.142372}}
+{"at":"2026-12-04T05:14:01.776Z","file":"tanstack","key":"queryClient.refetchQueries","status":"ok","usage":{"input":2213,"output":9621,"cost":0.201272}}
+{"at":"2026-12-04T05:14:31.748Z","file":"tanstack","key":"QueryClientProvider","status":"ok","usage":{"input":2217,"output":6256,"cost":0.133988}}
+{"at":"2026-12-04T05:14:43.929Z","file":"tanstack","key":"QueryErrorResetBoundary","status":"ok","usage":{"input":2223,"output":6587,"cost":0.140632}}
+{"at":"2026-12-04T05:13:20.224Z","file":"tanstack","key":"queryClient.cancelQueries","status":"rejected","reason":"complex: unfinished code","usage":{"input":2228,"output":8427,"cost":0.420504}}
+{"at":"2026-12-04T05:14:24.366Z","file":"tanstack","key":"queryClient.setQueryData","status":"rejected","reason":"hard: unfinished code","usage":{"input":2076,"output":7911,"cost":0.290168}}
+{"at":"2026-12-04T05:14:57.460Z","file":"tanstack","key":"queryFn","status":"ok","usage":{"input":2226,"output":4260,"cost":0.214688}}
+{"at":"2026-12-04T05:16:14.945Z","file":"tanstack","key":"refetchInterval","status":"ok","usage":{"input":2250,"output":4973,"cost":0.10846}}
+{"at":"2026-12-04T05:16:13.464Z","file":"tanstack","key":"redirect","status":"ok","usage":{"input":2008,"output":6014,"cost":0.128312}}
+{"at":"2026-12-04T05:13:52.727Z","file":"tanstack","key":"queryClient.invalidateQueries","status":"rejected","reason":"hard: unfinished code","usage":{"input":2232,"output":10546,"cost":0.498256}}
+{"at":"2026-12-04T05:15:37.239Z","file":"tanstack","key":"queryOptions","status":"rejected","reason":"complex: unfinished code","usage":{"input":2390,"output":7350,"cost":0.30162}}
+{"at":"2026-12-04T05:15:21.877Z","file":"tanstack","key":"queryKey","status":"rejected","reason":"hard: unfinished code","usage":{"input":2048,"output":5372,"cost":0.345304}}
+{"at":"2026-12-04T05:15:02.310Z","file":"tanstack","key":"QueryFunctionContext","status":"rejected","reason":"hard: unfinished code","usage":{"input":2131,"output":9966,"cost":0.403328}}
+{"at":"2026-12-04T05:16:56.751Z","file":"tanstack","key":"retry","status":"ok","usage":{"input":2160,"output":4865,"cost":0.10594}}
+{"at":"2026-12-04T05:17:06.372Z","file":"tanstack","key":"RouterProvider","status":"ok","usage":{"input":1984,"output":4295,"cost":0.093836}}
+{"at":"2026-12-04T05:16:15.519Z","file":"tanstack","key":"replaceEqualDeep","status":"rejected","reason":"hard: unfinished code","usage":{"input":2255,"output":5445,"cost":0.2409}}
+{"at":"2026-12-04T05:15:26.820Z","file":"tanstack","key":"QueryObserver","status":"rejected","reason":"hard: unfinished code","usage":{"input":2404,"output":7827,"cost":0.359592}}
+{"at":"2026-12-04T05:17:05.230Z","file":"tanstack","key":"revalidateLogic","status":"ok","usage":{"input":2113,"output":5478,"cost":0.118012}}
+{"at":"2026-12-04T05:17:30.896Z","file":"tanstack","key":"RowModel","status":"ok","usage":{"input":2017,"output":5149,"cost":0.111048}}
+{"at":"2026-12-04T05:17:40.224Z","file":"tanstack","key":"staleTime","status":"ok","usage":{"input":2331,"output":5165,"cost":0.112624}}
+{"at":"2026-12-04T05:17:37.637Z","file":"tanstack","key":"SortingState","status":"ok","usage":{"input":2048,"output":6850,"cost":0.145192}}
+{"at":"2026-12-04T05:17:47.355Z","file":"tanstack","key":"Table","status":"ok","usage":{"input":2156,"output":5581,"cost":0.120244}}
+{"at":"2026-12-04T05:17:46.191Z","file":"tanstack","key":"Store","status":"ok","usage":{"input":2112,"output":6375,"cost":0.135948}}
+{"at":"2026-12-04T05:17:53.368Z","file":"tanstack","key":"useAppForm","status":"ok","usage":{"input":2442,"output":5943,"cost":0.128628}}
+{"at":"2026-12-04T05:18:12.908Z","file":"tanstack","key":"useBlocker","status":"ok","usage":{"input":2504,"output":5407,"cost":0.118156}}
+{"at":"2026-12-04T05:18:20.209Z","file":"tanstack","key":"useCanGoBack","status":"ok","usage":{"input":1880,"output":4887,"cost":0.10526}}
+{"at":"2026-12-04T05:17:34.969Z","file":"tanstack","key":"skipToken","status":"ok","usage":{"input":2035,"output":11417,"cost":0.23648}}
+{"at":"2026-12-04T05:18:31.330Z","file":"tanstack","key":"useChildMatches","status":"ok","usage":{"input":2163,"output":4640,"cost":0.101452}}
+{"at":"2026-12-04T05:18:33.717Z","file":"tanstack","key":"useField","status":"ok","usage":{"input":2218,"output":4926,"cost":0.107392}}
+{"at":"2026-12-04T05:18:39.192Z","file":"tanstack","key":"useForm","status":"ok","usage":{"input":2436,"output":4630,"cost":0.102344}}
+{"at":"2026-12-04T05:19:08.962Z","file":"tanstack","key":"useIsRestoring","status":"ok","usage":{"input":1977,"output":4008,"cost":0.088068}}
+{"at":"2026-12-04T05:19:03.274Z","file":"tanstack","key":"useIsMutating","status":"ok","usage":{"input":2146,"output":4797,"cost":0.104524}}
+{"at":"2026-12-04T05:18:40.753Z","file":"tanstack","key":"useInfiniteQuery","status":"ok","usage":{"input":2570,"output":8304,"cost":0.17636}}
+{"at":"2026-12-04T05:17:34.497Z","file":"tanstack","key":"select","status":"rejected","reason":"hard: unfinished code","usage":{"input":1999,"output":8088,"cost":0.30609200000000003}}
+{"at":"2026-12-04T05:19:15.983Z","file":"tanstack","key":"useLoaderDeps","status":"ok","usage":{"input":2165,"output":5473,"cost":0.11812}}
+{"at":"2026-12-04T05:19:15.644Z","file":"tanstack","key":"useLoaderData","status":"ok","usage":{"input":2302,"output":5203,"cost":0.113268}}
+{"at":"2026-12-04T05:19:09.547Z","file":"tanstack","key":"useLinkProps","status":"ok","usage":{"input":2148,"output":5517,"cost":0.118932}}
+{"at":"2026-12-04T05:19:40.734Z","file":"tanstack","key":"useLocation","status":"ok","usage":{"input":1866,"output":4760,"cost":0.102664}}
+{"at":"2026-12-04T05:19:41.894Z","file":"tanstack","key":"useMatch","status":"ok","usage":{"input":2308,"output":4972,"cost":0.108672}}
+{"at":"2026-12-04T05:19:46.621Z","file":"tanstack","key":"useMatches","status":"ok","usage":{"input":2183,"output":5128,"cost":0.111292}}
+{"at":"2026-12-04T05:18:57.528Z","file":"tanstack","key":"useIsFetching","status":"rejected","reason":"hard: unfinished code","usage":{"input":2230,"output":5905,"cost":0.26076}}
+{"at":"2026-12-04T05:19:58.480Z","file":"tanstack","key":"useNavigate","status":"ok","usage":{"input":2130,"output":6359,"cost":0.1357}}
+{"at":"2026-12-04T05:19:59.697Z","file":"tanstack","key":"useParams","status":"ok","usage":{"input":2169,"output":6636,"cost":0.141396}}
+{"at":"2026-12-04T05:19:48.025Z","file":"tanstack","key":"useMutation","status":"rejected","reason":"hard: unfinished code","usage":{"input":2387,"output":4612,"cost":0.21183600000000002}}
+{"at":"2026-12-04T05:20:19.479Z","file":"tanstack","key":"usePrefetchInfiniteQuery","status":"ok","usage":{"input":2478,"output":6222,"cost":0.134352}}
+{"at":"2026-12-04T05:20:28.623Z","file":"tanstack","key":"useQueries","status":"ok","usage":{"input":2378,"output":5272,"cost":0.114952}}
+{"at":"2026-12-04T05:20:22.794Z","file":"tanstack","key":"usePrefetchQuery","status":"ok","usage":{"input":2495,"output":6236,"cost":0.1347}}
+{"at":"2026-12-04T05:19:57.049Z","file":"tanstack","key":"useMutationState","status":"rejected","reason":"complex: unfinished code","usage":{"input":2359,"output":4859,"cost":0.234732}}
+{"at":"2026-12-04T05:20:35.958Z","file":"tanstack","key":"useQuery","status":"ok","usage":{"input":2405,"output":6300,"cost":0.13562}}
+{"at":"2026-12-04T05:20:52.381Z","file":"tanstack","key":"useQueryErrorResetBoundary","status":"ok","usage":{"input":2120,"output":4809,"cost":0.10466}}
+{"at":"2026-12-04T05:20:49.714Z","file":"tanstack","key":"useQueryClient","status":"ok","usage":{"input":2153,"output":5247,"cost":0.113552}}
+{"at":"2026-12-04T05:21:04.305Z","file":"tanstack","key":"useReactTable","status":"ok","usage":{"input":2182,"output":5484,"cost":0.118408}}
+{"at":"2026-12-04T05:21:08.977Z","file":"tanstack","key":"useRouteContext","status":"ok","usage":{"input":2009,"output":5125,"cost":0.110536}}
+{"at":"2026-12-04T05:21:10.671Z","file":"tanstack","key":"useRouter","status":"ok","usage":{"input":1808,"output":4896,"cost":0.105152}}
+{"at":"2026-12-04T05:21:11.956Z","file":"tanstack","key":"useRouterState","status":"ok","usage":{"input":2167,"output":5398,"cost":0.116628}}
+{"at":"2026-12-04T05:21:21.466Z","file":"tanstack","key":"useSearch","status":"ok","usage":{"input":2209,"output":5978,"cost":0.128396}}
+{"at":"2026-12-04T05:21:52.129Z","file":"tanstack","key":"useWindowVirtualizer","status":"ok","usage":{"input":2488,"output":4174,"cost":0.093432}}
+{"at":"2026-12-04T05:21:30.080Z","file":"tanstack","key":"useSuspenseInfiniteQuery","status":"ok","usage":{"input":2814,"output":7766,"cost":0.166576}}
+{"at":"2026-12-04T05:21:51.606Z","file":"tanstack","key":"useVirtualizer","status":"ok","usage":{"input":2471,"output":5063,"cost":0.111144}}
+{"at":"2026-12-04T05:21:47.751Z","file":"tanstack","key":"useSuspenseQuery","status":"ok","usage":{"input":2476,"output":5988,"cost":0.129664}}
+{"at":"2026-12-04T05:21:25.298Z","file":"tanstack","key":"useStore","status":"rejected","reason":"complex: unfinished code","usage":{"input":2022,"output":4534,"cost":0.19919599999999998}}
+{"at":"2026-12-04T05:21:58.583Z","file":"tanstack","key":"validateSearch","status":"ok","usage":{"input":2310,"output":7299,"cost":0.15522}}
+{"at":"2026-12-04T05:22:09.975Z","file":"tanstack","key":"Virtualizer","status":"ok","usage":{"input":2612,"output":6006,"cost":0.130568}}
+{"at":"2026-12-04T05:22:24.539Z","file":"tanstack","key":"virtualizer.getTotalSize","status":"ok","usage":{"input":2032,"output":4996,"cost":0.108048}}
+{"at":"2026-12-04T05:22:32.300Z","file":"tanstack","key":"virtualizer.getVirtualItems","status":"ok","usage":{"input":1990,"output":5612,"cost":0.1202}}
+{"at":"2026-12-04T05:22:36.183Z","file":"tanstack","key":"virtualizer.scrollToIndex","status":"ok","usage":{"input":2189,"output":5351,"cost":0.115776}}
+{"at":"2026-12-04T05:22:32.420Z","file":"tanstack","key":"virtualizer.measureElement","status":"ok","usage":{"input":2190,"output":6678,"cost":0.14232}}
+{"at":"2026-12-04T05:22:39.283Z","file":"tanstack","key":"VisibilityState","status":"ok","usage":{"input":2035,"output":6705,"cost":0.14224}}
+{"at":"2026-12-04T05:21:34.852Z","file":"tanstack","key":"useSuspenseQueries","status":"ok","usage":{"input":2356,"output":7862,"cost":0.311108}}
+{"at":"2026-12-04T05:22:56.246Z","file":"tanstack","key":"windowScroll","status":"ok","usage":{"input":2368,"output":7283,"cost":0.155132}}
+{"at":"2026-12-04T05:23:18.694Z","file":"zustand","key":"anonymousActionType","status":"ok","usage":{"input":2129,"output":5662,"cost":0.121756}}
+{"at":"2026-12-04T05:22:56.811Z","file":"zustand","key":"action creators","status":"rejected","reason":"complex: does not use action creators","usage":{"input":1912,"output":6207,"cost":0.24691599999999997}}
+{"at":"2026-12-04T05:23:04.117Z","file":"zustand","key":"actions in store","status":"ok","usage":{"input":2056,"output":5484,"cost":0.252948}}
+{"at":"2026-12-04T05:23:53.273Z","file":"zustand","key":"combine","status":"ok","usage":{"input":2268,"output":7219,"cost":0.153452}}
+{"at":"2026-12-04T05:24:08.422Z","file":"zustand","key":"computed selectors","status":"ok","usage":{"input":2209,"output":6449,"cost":0.137816}}
+{"at":"2026-12-04T05:23:17.366Z","file":"zustand","key":"actionsDenylist","status":"ok","usage":{"input":2361,"output":7226,"cost":0.284968}}
+{"at":"2026-12-04T05:23:31.980Z","file":"zustand","key":"async actions","status":"rejected","reason":"hard: does not use async actions","usage":{"input":1932,"output":5902,"cost":0.269896}}
+{"at":"2026-12-04T05:23:33.371Z","file":"zustand","key":"atomic selectors","status":"rejected","reason":"hard: does not use atomic selectors","usage":{"input":2203,"output":5311,"cost":0.288544}}
+{"at":"2026-12-04T05:24:35.969Z","file":"zustand","key":"context provider pattern","status":"ok","usage":{"input":2439,"output":5879,"cost":0.127336}}
+{"at":"2026-12-04T05:23:34.020Z","file":"zustand","key":"auto-generating selectors","status":"rejected","reason":"hard: does not use auto-generating selectors","usage":{"input":2453,"output":8004,"cost":0.330404}}
+{"at":"2026-12-04T05:24:49.382Z","file":"zustand","key":"createContext","status":"ok","usage":{"input":2244,"output":6325,"cost":0.135476}}
+{"at":"2026-12-04T05:25:08.275Z","file":"zustand","key":"createStore","status":"ok","usage":{"input":2092,"output":7141,"cost":0.151188}}
+{"at":"2026-12-04T05:24:27.982Z","file":"zustand","key":"computed values","status":"rejected","reason":"hard: unfinished code","usage":{"input":2089,"output":6288,"cost":0.283992}}
+{"at":"2026-12-04T05:24:59.252Z","file":"zustand","key":"createJSONStorage","status":"ok","usage":{"input":2258,"output":9242,"cost":0.193872}}
+{"at":"2026-12-04T05:25:22.165Z","file":"zustand","key":"derived state","status":"ok","usage":{"input":2004,"output":7190,"cost":0.151816}}
+{"at":"2026-12-04T05:25:39.514Z","file":"zustand","key":"destroy","status":"ok","usage":{"input":2096,"output":5319,"cost":0.114764}}
+{"at":"2026-12-04T05:25:41.380Z","file":"zustand","key":"devtools","status":"ok","usage":{"input":2401,"output":5797,"cost":0.125544}}
+{"at":"2026-12-04T05:25:15.956Z","file":"zustand","key":"createWithEqualityFn","status":"ok","usage":{"input":2258,"output":10414,"cost":0.217312}}
+{"at":"2026-12-04T05:26:19.118Z","file":"zustand","key":"ExtractState","status":"ok","usage":{"input":2033,"output":4803,"cost":0.104192}}
+{"at":"2026-12-04T05:26:14.086Z","file":"zustand","key":"equality function","status":"ok","usage":{"input":2250,"output":6177,"cost":0.13254}}
+{"at":"2026-12-04T05:26:30.141Z","file":"zustand","key":"get","status":"ok","usage":{"input":2255,"output":4953,"cost":0.10808}}
