@@ -6,6 +6,7 @@ import { requireLearningUser as currentUser } from "@/lib/server/subscription-ac
 import { authConfigured, billingConfigured, databaseConfigured } from "@/lib/server/config";
 import { signInFor } from "@/lib/safe-redirect";
 import { isSuperAdminUser } from "@/lib/study/preparations";
+import { account } from "@/lib/server/repository";
 // Signed-in page: renders once the user is read, like its layout (instant = false there does not cover pages).
 export const instant = false;
 export const metadata = { title: "Competitive Exams · NDA, Defence, Banks, Railways" };
@@ -18,7 +19,10 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   const user = (authEnabled || process.env.NODE_ENV === "production") ? await currentUser("/learning/competitive-exams") : null;
   if (authEnabled && !user) redirect(signInFor("/learning/competitive-exams"));
   const query = await searchParams;
+  // A paid membership (not the trial) opens every TET year paper; app/api/exams/tet-papers checks again.
+  const tier = user ? (await account(user.id)).tier : "free";
+  const paid = isSuperAdminUser(user) || tier === "monthly" || tier === "yearly";
   return <Workspace initialCategory="competitive-exams" authEnabled={authEnabled}
     configured={databaseConfigured()} billingEnabled={billingConfigured()} userEmail={user?.email ?? null} initialSuperAdmin={isSuperAdminUser(user)}
-    notesContent={<ExamLocaleProvider><CompetitiveExams context="learning" initial={{ exam: one(query.exam), type: one(query.type) }} /></ExamLocaleProvider>} />;
+    notesContent={<ExamLocaleProvider><CompetitiveExams context="learning" initial={{ exam: one(query.exam), type: one(query.type) }} paid={paid} /></ExamLocaleProvider>} />;
 }

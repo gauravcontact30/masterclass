@@ -2,7 +2,8 @@ import {
   Activity, Anchor, AtSign, Blocks, Bot, Box, Boxes, Braces, Brain, CalendarClock, ChartColumn, CheckCheck, Cloud, Code, Component, Container, Cookie, Cpu,
   Database, Dices, FileJson, FileText, FlaskConical, FolderOpen, GitBranch, Globe, Hash, KeyRound, Layers, LayoutTemplate, Lightbulb, ListOrdered, Lock,
   MessageSquareText, MessagesSquare, Network, Package, Palette, Plug, Puzzle, Radio, Rocket, Route, Search, Server, Settings, ShieldCheck, Sigma, SlidersHorizontal,
-  SquareFunction, Table, Terminal, Timer, TriangleAlert, Type, Variable, Workflow, Wrench, type LucideIcon,
+  SquareFunction, Table, Terminal, Timer, TriangleAlert, Type, Variable, Workflow, Wrench, List, Brackets, Shapes, Pyramid, SearchCode, Repeat, Calculator, BookOpen,
+  type LucideIcon,
 } from "lucide-react";
 
 /**
@@ -18,6 +19,10 @@ const KIND_ICONS: Record<string, LucideIcon> = {
 };
 
 const KEYWORD_ICONS: [RegExp, LucideIcon][] = [
+  // DSA's data structures (2026-12-05), ahead of the generic words they contain.
+  [/· (list|array)$/, List], [/· typed arrays$/, Brackets], [/· (dict|map & set|object)$/, KeyRound], [/· set$/, Shapes], [/· heapq$/, Pyramid], [/· bisect$/, SearchCode],
+  [/· itertools$/, Repeat], [/· (functools & math|math & number)$/, Calculator], [/· graphs & queues$/, Network], [/· collections$/, Layers], [/· str(ing)?$/, Type],
+  [/swagger|openapi/, BookOpen],
   [/structured|schema|valid|pydantic|zod|json/, FileJson],
   [/keras|torch|tensorflow|sklearn|\bnn\b|neural/, Brain],
   [/middleware|plugin|extension/, Layers],

@@ -74,7 +74,7 @@ export const EXAM_GUIDES: Record<ExamGuidePath, ExamGuide> = {
     ] },
   },
   "/tet-exam": {
-    path: "/tet-exam", eyebrow: "CTET · UPTET · State TETs", image: "/images/landing/slide-exams.webp", imageSize: [1920, 1080],
+    path: "/tet-exam", eyebrow: "CTET · UPTET · Super TET · State TETs", image: "/images/landing/slide-exams.webp", imageSize: [1920, 1080],
     imageAlt: "Teacher Eligibility Test preparation: child development, pedagogy and teaching", dashboard: "/exams/competitive-exams?exam=tet&type=topics", cta: "Start your 1-day free trial",
     courseName: "TET Preparation: CTET, UPTET and State Teacher Eligibility Tests",
     teaches: ["Child Development and Pedagogy", "Learning Theories", "Language Pedagogy", "Mathematics Pedagogy", "Environmental Studies", "Inclusive Education"],
@@ -84,7 +84,7 @@ export const EXAM_GUIDES: Record<ExamGuidePath, ExamGuide> = {
       { title: "Most asked questions", text: "Questions asked in past CTET and UPTET papers, rated by how often they come back." },
       { title: "Pedagogy explained", text: "Short reasons for every answer, so a concept is understood rather than memorised." },
       { title: "Hindi medium", text: "The full TET bank switches to Hindi for Hindi-medium candidates." },
-      { title: "Subjects & Topics grid", text: "Search, filter and page through every TET subject, five rows at a time." },
+      { title: "35 full year papers", text: "CTET Paper 1 and 2 for 2015 to 2026, UPTET 2017 to 2021 and Super TET 2018, 2019 and 2026, each in that year's pattern, with answers, explanations, an answer key and a timed test. One paper is free." },
     ],
     samples: [
       { tag: "Child Development", q: "Who proposed the Zone of Proximal Development?", a: "Lev Vygotsky. It is the gap between what a child can do alone and what the child can do with guidance." },
@@ -93,12 +93,13 @@ export const EXAM_GUIDES: Record<ExamGuidePath, ExamGuide> = {
       { tag: "Pedagogy", q: "What is formative assessment?", a: "Assessment during learning, used to give feedback and adjust teaching, such as quizzes, observation and class discussion." },
       { tag: "Inclusive Education", q: "What does inclusive education mean?", a: "Teaching children of all abilities and backgrounds, including children with disabilities, together in the same classroom with the support each needs." },
     ],
-    keywords: ["TET exam preparation", "CTET preparation", "CTET Paper 1 questions", "CTET Paper 2 questions", "UPTET questions", "child development and pedagogy questions", "CDP questions for CTET", "Piaget theory questions", "Vygotsky questions CTET", "TET previous year questions", "teacher eligibility test", "CTET in Hindi", "super TET preparation"],
+    keywords: ["TET exam preparation", "CTET preparation", "CTET Paper 1 questions", "CTET Paper 2 questions", "UPTET questions", "child development and pedagogy questions", "CDP questions for CTET", "Piaget theory questions", "Vygotsky questions CTET", "TET previous year questions", "teacher eligibility test", "CTET in Hindi", "super TET preparation", "Super TET 2026 practice paper", "CTET year-wise practice papers", "UPTET year-wise practice papers", "TET papers with answer key"],
     answers: { faqs: [
       { question: "What is the TET exam?", answer: "The Teacher Eligibility Test qualifies candidates to teach Classes 1 to 8. CTET is run by CBSE for central schools; UPTET and other state TETs qualify teachers for state schools. Paper 1 is for Classes 1 to 5 and Paper 2 for Classes 6 to 8." },
       { question: "What is the CTET exam pattern?", answer: "Each paper has 150 multiple-choice questions for 150 marks in 2 hours 30 minutes, with no negative marking. Paper 1 covers Child Development and Pedagogy, two languages, Mathematics and Environmental Studies." },
       { question: "Which topics are asked most in Child Development and Pedagogy?", answer: "Piaget's stages, Vygotsky's Zone of Proximal Development and scaffolding, Kohlberg's moral development, learning theories, intelligence, inclusive education and formative assessment come up in almost every CTET paper." },
       { question: "Can I prepare for TET in Hindi?", answer: "Yes. The TET question bank switches to Hindi with one button, for Hindi-medium candidates preparing for CTET, UPTET and other state TETs." },
+      { question: "Are there full TET and Super TET papers year by year?", answer: "Yes: 35 full-length papers. CTET Paper 1 and Paper 2 for each year from 2015 to 2026, UPTET Paper 1 and Paper 2 for 2017, 2018, 2019 and 2021, and Super TET 2018, 2019 and 2026 (120 questions, 360 marks, 1 mark off for a wrong answer). Each follows that year's pattern and comes with answers, explanations, a printable answer key and a timed test, in Hindi or English. The questions are written by us, not copied from the exam's own paper. One paper is free; a membership opens the rest." },
       { question: "Where is TET in the dashboard?", answer: "TET is part of the Exam Aspirants portal. The TET Exams link in its sidebar opens TET directly on its Subjects & Topics grid, with a one-day free trial for new accounts." },
     ] },
   },

@@ -381,6 +381,104 @@
   },
   "checkedAt": "2026-12-04T05:26:14.568Z"
  },
+ "createJSONStorage.replacer": {
+  "hard": {
+   "title": "Round-trip Date, Map and Set through createJSONStorage",
+   "summary": "Uses both replacer and reviver to tag Date, Map and Set values, accounts for a Date arriving as an ISO string, and awaits getItem because it may be asynchronous.",
+   "files": [
+    {
+     "path": "main.ts",
+     "lang": "ts",
+     "code": "import { createJSONStorage, type StateStorage } from 'zustand/middleware'\n\n// Minimal in-memory backing store so the script runs in Node\nconst data = new Map<string, string>()\nconst memory: StateStorage = {\n  getItem: (name) => data.get(name) ?? null,\n  setItem: (name, value) => {\n    data.set(name, value)\n  },\n  removeItem: (name) => {\n    data.delete(name)\n  },\n}\n\nconst storage = createJSONStorage(() => memory, {\n  replacer: (key, value) => {\n    // A Date is already an ISO string here (toJSON ran first), so match by key + string\n    if (key === 'savedAt' && typeof value === 'string') return { type: 'date', value }\n    if (value instanceof Map) return { type: 'map', value: [...value] }\n    if (value instanceof Set) return { type: 'set', value: [...value] }\n    return value\n  },\n  reviver: (_key, value) => {\n    if (typeof value === 'object' && value !== null && 'type' in value && 'value' in value) {\n      if (value.type === 'date' && typeof value.value === 'string') return new Date(value.value)\n      if (value.type === 'map' && Array.isArray(value.value)) return new Map(value.value)\n      if (value.type === 'set' && Array.isArray(value.value)) return new Set(value.value)\n    }\n    return value\n  },\n})\n\nasync function main() {\n  if (!storage) throw new Error('storage is unavailable')\n\n  await storage.setItem('demo', {\n    state: {\n      savedAt: new Date('2024-05-01T10:00:00.000Z'),\n      scores: new Map([['ana', 3]]),\n      tags: new Set(['a', 'b']),\n    },\n    version: 0,\n  })\n  console.log('raw:', data.get('demo'))\n\n  // getItem may be sync or async, so await it\n  const restored = await storage.getItem('demo')\n  const s = restored?.state as { savedAt: Date; scores: Map<string, number>; tags: Set<string> }\n  console.log(s.savedAt instanceof Date, s.scores instanceof Map, s.tags instanceof Set)\n  console.log(s.savedAt.toISOString(), s.scores.get('ana'), [...s.tags])\n}\n\nmain()\n"
+    }
+   ],
+   "run": "npx tsx main.ts",
+   "output": "raw: {\"state\":{\"savedAt\":{\"type\":\"date\",\"value\":\"2024-05-01T10:00:00.000Z\"},\"scores\":{\"type\":\"map\",\"value\":[[\"ana\",3]]},\"tags\":{\"type\":\"set\",\"value\":[\"a\",\"b\"]}},\"version\":0}\ntrue true true\n2024-05-01T10:00:00.000Z 3 [ 'a', 'b' ]"
+  },
+  "complex": {
+   "title": "Persisted reading-list store that survives a reload",
+   "summary": "Builds a persisted Zustand store whose Date, Map and Set state is restored by a shared replacer/reviver pair, simulating a reload with a second store instance.",
+   "files": [
+    {
+     "path": "src/memory.ts",
+     "lang": "ts",
+     "code": "import type { StateStorage } from 'zustand/middleware'\n\n// Stand-in for localStorage so the demo runs outside a browser\nexport const backing = new Map<string, string>()\n\nexport const memoryStorage: StateStorage = {\n  getItem: (name) => backing.get(name) ?? null,\n  setItem: (name, value) => {\n    backing.set(name, value)\n  },\n  removeItem: (name) => {\n    backing.delete(name)\n  },\n}\n"
+    },
+    {
+     "path": "src/storage.ts",
+     "lang": "ts",
+     "code": "import { createJSONStorage, type StateStorage } from 'zustand/middleware'\n\ntype Tagged = { type: string; value: unknown }\n\nfunction isTagged(value: unknown): value is Tagged {\n  return (\n    typeof value === 'object' &&\n    value !== null &&\n    'type' in value &&\n    typeof value.type === 'string' &&\n    'value' in value\n  )\n}\n\n// Runs during JSON.stringify: wrap values JSON cannot represent\nexport function replacer(key: string, value: unknown): unknown {\n  // Date#toJSON already ran, so the value is an ISO string, not a Date\n  if (key === 'lastOpened' && typeof value === 'string') {\n    return { type: 'date', value }\n  }\n  if (value instanceof Map) return { type: 'map', value: [...value] }\n  if (value instanceof Set) return { type: 'set', value: [...value] }\n  return value\n}\n\n// Runs during JSON.parse: JSON.parse never rebuilds these types by itself\nexport function reviver(_key: string, value: unknown): unknown {\n  if (!isTagged(value)) return value\n  if (value.type === 'date' && typeof value.value === 'string') {\n    return new Date(value.value)\n  }\n  if (value.type === 'map' && Array.isArray(value.value)) return new Map(value.value)\n  if (value.type === 'set' && Array.isArray(value.value)) return new Set(value.value)\n  return value\n}\n\nexport function createStorage(getStorage: () => StateStorage) {\n  return createJSONStorage(getStorage, { replacer, reviver })\n}\n"
+    },
+    {
+     "path": "src/store.ts",
+     "lang": "ts",
+     "code": "import { createStore } from 'zustand/vanilla'\nimport { persist } from 'zustand/middleware'\nimport { memoryStorage } from './memory'\nimport { createStorage } from './storage'\n\nexport type ReadingState = {\n  tags: Set<string>\n  visits: Map<string, number>\n  lastOpened: Date | null\n  addTag: (tag: string) => void\n  visit: (url: string, at: Date) => void\n}\n\nexport function makeStore() {\n  return createStore<ReadingState>()(\n    persist(\n      (set) => ({\n        tags: new Set<string>(),\n        visits: new Map<string, number>(),\n        lastOpened: null,\n        // Create new Set/Map instances so state updates immutably\n        addTag: (tag) => set((s) => ({ tags: new Set(s.tags).add(tag) })),\n        visit: (url, at) =>\n          set((s) => {\n            const visits = new Map(s.visits)\n            visits.set(url, (visits.get(url) ?? 0) + 1)\n            return { visits, lastOpened: at }\n          }),\n      }),\n      { name: 'reading-list', storage: createStorage(() => memoryStorage) },\n    ),\n  )\n}\n"
+    },
+    {
+     "path": "src/main.ts",
+     "lang": "ts",
+     "code": "import { backing } from './memory'\nimport { makeStore } from './store'\n\n// Session 1: write some state\nconst first = makeStore()\nfirst.getState().addTag('zustand')\nfirst.getState().addTag('ts')\nfirst.getState().visit('/docs', new Date('2024-05-01T09:00:00.000Z'))\nfirst.getState().visit('/docs', new Date('2024-05-01T10:00:00.000Z'))\n\nconsole.log('stored:', backing.get('reading-list'))\n\n// Session 2: a fresh store reads the same storage, like a page reload\nconst second = makeStore()\nconst s = second.getState()\nconsole.log('tags is Set:', s.tags instanceof Set, [...s.tags])\nconsole.log('visits is Map:', s.visits instanceof Map, s.visits.get('/docs'))\nconsole.log('lastOpened is Date:', s.lastOpened instanceof Date, s.lastOpened?.toISOString())\n"
+    },
+    {
+     "path": "package.json",
+     "lang": "json",
+     "code": "{\n  \"name\": \"reading-list-persist\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"dependencies\": {\n    \"zustand\": \"^5.0.0\"\n  },\n  \"devDependencies\": {\n    \"tsx\": \"^4.0.0\",\n    \"typescript\": \"^5.4.0\"\n  }\n}\n"
+    }
+   ],
+   "run": "npm install && npx tsx src/main.ts",
+   "output": "stored: {\"state\":{\"tags\":{\"type\":\"set\",\"value\":[\"zustand\",\"ts\"]},\"visits\":{\"type\":\"map\",\"value\":[[\"/docs\",2]]},\"lastOpened\":{\"type\":\"date\",\"value\":\"2024-05-01T10:00:00.000Z\"}},\"version\":0}\ntags is Set: true [ 'zustand', 'ts' ]\nvisits is Map: true 2\nlastOpened is Date: true 2024-05-01T10:00:00.000Z"
+  },
+  "checkedAt": "2026-12-05T06:57:46.152Z"
+ },
+ "createJSONStorage.reviver": {
+  "hard": {
+   "title": "Round-trip Map, Set and Date through createJSONStorage",
+   "summary": "Uses replacer and reviver together to restore Map, Set and Date, awaits getItem because it may be sync or promise-like, and handles a missing key.",
+   "files": [
+    {
+     "path": "roundtrip.ts",
+     "lang": "ts",
+     "code": "import { createJSONStorage } from 'zustand/middleware'\nimport type { StateStorage } from 'zustand/middleware'\n\n// Minimal string-based engine backed by a plain object\nconst data: Record<string, string> = {}\nconst engine: StateStorage = {\n  getItem: (name) => data[name] ?? null,\n  setItem: (name, value) => { data[name] = value },\n  removeItem: (name) => { delete data[name] },\n}\n\ntype Tagged = { type: string; value: unknown }\nconst isTagged = (v: unknown): v is Tagged =>\n  typeof v === 'object' && v !== null && 'type' in v && 'value' in v\n\nconst storage = createJSONStorage<{ tags: Set<string>; scores: Map<string, number>; savedAt: Date }>(\n  () => engine,\n  {\n    replacer: (key, value) => {\n      if (value instanceof Map) return { type: 'map', value: [...value] }\n      if (value instanceof Set) return { type: 'set', value: [...value] }\n      // Date has already become an ISO string when the replacer sees it\n      if (key === 'savedAt' && typeof value === 'string') return { type: 'date', value }\n      return value\n    },\n    reviver: (_key, value) => {\n      if (isTagged(value)) {\n        if (value.type === 'map' && Array.isArray(value.value)) return new Map(value.value)\n        if (value.type === 'set' && Array.isArray(value.value)) return new Set(value.value)\n        if (value.type === 'date' && typeof value.value === 'string') return new Date(value.value)\n      }\n      return value\n    },\n  },\n)\n\nasync function main() {\n  await storage?.setItem('demo', {\n    state: { tags: new Set(['a', 'b']), scores: new Map([['ann', 3]]), savedAt: new Date('2024-01-02T03:04:05.000Z') },\n    version: 0,\n  })\n  console.log('raw:', data['demo'])\n\n  // getItem may return a value or a promise, so await it\n  const restored = await storage?.getItem('demo')\n  console.log(restored?.state.tags instanceof Set, restored?.state.scores.get('ann'))\n  console.log(restored?.state.savedAt instanceof Date, restored?.state.savedAt.toISOString())\n\n  // Edge case: nothing stored under this name\n  console.log('missing:', await storage?.getItem('nope'))\n}\n\nmain()\n"
+    }
+   ],
+   "run": "npx tsx roundtrip.ts",
+   "output": "raw: {\"state\":{\"tags\":{\"type\":\"set\",\"value\":[\"a\",\"b\"]},\"scores\":{\"type\":\"map\",\"value\":[[\"ann\",3]]},\"savedAt\":{\"type\":\"date\",\"value\":\"2024-01-02T03:04:05.000Z\"}},\"version\":0}\ntrue 3\ntrue 2024-01-02T03:04:05.000Z\nmissing: null"
+  },
+  "complex": {
+   "title": "Persisted shopping cart with Map, Set and Date state",
+   "summary": "Builds a persisted Zustand store whose Map, Set and Date fields survive a simulated reload thanks to a shared codec module passed as replacer and reviver.",
+   "files": [
+    {
+     "path": "package.json",
+     "lang": "json",
+     "code": "{\n  \"name\": \"cart-persist\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"dependencies\": {\n    \"zustand\": \"^5.0.0\"\n  },\n  \"devDependencies\": {\n    \"tsx\": \"^4.0.0\",\n    \"typescript\": \"^5.0.0\"\n  }\n}\n"
+    },
+    {
+     "path": "src/codec.ts",
+     "lang": "ts",
+     "code": "// Tagged representation for values JSON cannot keep\ntype Tagged = { type: string; value: unknown }\n\nconst isTagged = (v: unknown): v is Tagged =>\n  typeof v === 'object' && v !== null && 'type' in v && 'value' in v\n\nexport const replacer = (key: string, value: unknown): unknown => {\n  if (value instanceof Map) return { type: 'map', value: [...value] }\n  if (value instanceof Set) return { type: 'set', value: [...value] }\n  // JSON.stringify calls Date.toJSON first, so the replacer receives a string\n  if (key === 'updatedAt' && typeof value === 'string') return { type: 'date', value }\n  return value\n}\n\nexport const reviver = (_key: string, value: unknown): unknown => {\n  if (!isTagged(value)) return value\n  if (value.type === 'map' && Array.isArray(value.value)) return new Map(value.value)\n  if (value.type === 'set' && Array.isArray(value.value)) return new Set(value.value)\n  if (value.type === 'date' && typeof value.value === 'string') return new Date(value.value)\n  return value\n}\n"
+    },
+    {
+     "path": "src/memoryStorage.ts",
+     "lang": "ts",
+     "code": "import type { StateStorage } from 'zustand/middleware'\n\n// Stand-in for localStorage so the demo runs in Node\nexport function createMemoryStorage(): StateStorage & { dump(name: string): string | null } {\n  const map = new Map<string, string>()\n  return {\n    getItem: (name) => map.get(name) ?? null,\n    setItem: (name, value) => { map.set(name, value) },\n    removeItem: (name) => { map.delete(name) },\n    dump: (name) => map.get(name) ?? null,\n  }\n}\n"
+    },
+    {
+     "path": "src/cartStore.ts",
+     "lang": "ts",
+     "code": "import { create } from 'zustand'\nimport { createJSONStorage, persist } from 'zustand/middleware'\nimport type { StateStorage } from 'zustand/middleware'\nimport { replacer, reviver } from './codec'\n\nexport interface CartState {\n  quantities: Map<string, number>\n  coupons: Set<string>\n  updatedAt: Date | null\n  addItem: (sku: string) => void\n  addCoupon: (code: string) => void\n}\n\nexport function createCartStore(engine: StateStorage) {\n  return create<CartState>()(\n    persist(\n      (set) => ({\n        quantities: new Map(),\n        coupons: new Set(),\n        updatedAt: null,\n        addItem: (sku) =>\n          set((s) => {\n            const next = new Map(s.quantities) // never mutate the old Map\n            next.set(sku, (next.get(sku) ?? 0) + 1)\n            return { quantities: next, updatedAt: new Date('2024-05-01T10:00:00.000Z') }\n          }),\n        addCoupon: (code) =>\n          set((s) => ({ coupons: new Set(s.coupons).add(code) })),\n      }),\n      {\n        name: 'cart',\n        storage: createJSONStorage(() => engine, { replacer, reviver }),\n      },\n    ),\n  )\n}\n"
+    },
+    {
+     "path": "src/main.ts",
+     "lang": "ts",
+     "code": "import { createMemoryStorage } from './memoryStorage'\nimport { createCartStore } from './cartStore'\n\nconst engine = createMemoryStorage()\n\n// Session 1: fill the cart\nconst first = createCartStore(engine)\nfirst.getState().addItem('apple')\nfirst.getState().addItem('apple')\nfirst.getState().addItem('pear')\nfirst.getState().addCoupon('SPRING')\nconsole.log('stored:', engine.dump('cart'))\n\n// Session 2: a new store reads the same engine, like a page reload\nconst second = createCartStore(engine)\nawait second.persist.rehydrate() // wait in case the storage read is asynchronous\nconst s = second.getState()\nconsole.log('quantities is Map:', s.quantities instanceof Map, s.quantities.get('apple'))\nconsole.log('coupons has SPRING:', s.coupons.has('SPRING'))\nconsole.log('updatedAt is Date:', s.updatedAt instanceof Date, s.updatedAt?.getUTCFullYear())\n"
+    }
+   ],
+   "run": "npm install && npx tsx src/main.ts",
+   "output": "stored: {\"state\":{\"quantities\":{\"type\":\"map\",\"value\":[[\"apple\",2],[\"pear\",1]]},\"coupons\":{\"type\":\"set\",\"value\":[\"SPRING\"]},\"updatedAt\":{\"type\":\"date\",\"value\":\"2024-05-01T10:00:00.000Z\"}},\"version\":0}\nquantities is Map: true 2\ncoupons has SPRING: true\nupdatedAt is Date: true 2024"
+  },
+  "checkedAt": "2026-12-05T06:57:49.040Z"
+ },
  "createStore": {
   "hard": {
    "title": "Guarded wallet store with subscribe and reset",
@@ -620,6 +718,55 @@
    "output": "DevTools integration: off (not in a browser)\nuser=ada\ncart=mugx2 total=24\nafter checkout: items=0 user=null"
   },
   "checkedAt": "2026-12-04T05:26:30.138Z"
+ },
+ "devtools.name": {
+  "hard": {
+   "title": "Counter store with named actions, anonymous label and denylist",
+   "summary": "Uses name, enabled, anonymousActionType, actionsDenylist and the third set argument, then cleans up the connection.",
+   "files": [
+    {
+     "path": "main.ts",
+     "lang": "ts",
+     "code": "import { create } from 'zustand'\nimport { devtools } from 'zustand/middleware'\n\ntype Store = {\n  count: number\n  increment: () => void\n  reset: () => void\n  tick: () => void\n}\n\n// Enable DevTools only outside production (the card says it is normally disabled there)\nconst isDev = process.env.NODE_ENV !== 'production'\n\nconst useStore = create<Store>()(\n  devtools(\n    (set) => ({\n      count: 0,\n      // Named action: third argument to set\n      increment: () =>\n        set((s) => ({ count: s.count + 1 }), undefined, 'counter/increment'),\n      reset: () => set({ count: 0 }, undefined, 'counter/reset'),\n      // No action name: labelled with anonymousActionType\n      tick: () => set((s) => ({ count: s.count + 10 })),\n    }),\n    {\n      name: 'CounterStore',\n      enabled: isDev,\n      anonymousActionType: 'counter/unnamed',\n      // Hides matching actions in the DevTools display only; they are still sent\n      actionsDenylist: ['counter/reset'],\n    },\n  ),\n)\n\nconst { increment, tick, reset } = useStore.getState()\nincrement()\ntick()\nreset()\nincrement()\nconsole.log('count:', useStore.getState().count)\n\n// Release the DevTools connection when the store is no longer needed\nuseStore.devtools.cleanup()\nconsole.log('devtools connection cleaned up')\n"
+    }
+   ],
+   "run": "npx tsx main.ts",
+   "output": "count: 1\ndevtools connection cleaned up"
+  },
+  "complex": {
+   "title": "Multi-store shopping app with named DevTools connections",
+   "summary": "Builds two separately named stores in a small module layout, with action names defined in one place and environment-driven config.",
+   "files": [
+    {
+     "path": "src/config.ts",
+     "lang": "ts",
+     "code": "// DevTools should normally be on in development and off in production\nexport const devtoolsEnabled = process.env.NODE_ENV !== 'production'\n"
+    },
+    {
+     "path": "src/actionNames.ts",
+     "lang": "ts",
+     "code": "// Central action names so the store and tests agree on labels\nexport const CART_ACTIONS = {\n  add: 'cart/add',\n  remove: 'cart/remove',\n  clear: 'cart/clear',\n} as const\n\nexport const USER_ACTIONS = {\n  login: 'user/login',\n  logout: 'user/logout',\n} as const\n"
+    },
+    {
+     "path": "src/cartStore.ts",
+     "lang": "ts",
+     "code": "import { create } from 'zustand'\nimport { devtools } from 'zustand/middleware'\nimport { devtoolsEnabled } from './config'\nimport { CART_ACTIONS } from './actionNames'\n\nexport type Item = { id: string; price: number }\n\ntype CartState = {\n  items: Item[]\n  total: () => number\n  add: (item: Item) => void\n  remove: (id: string) => void\n  clear: () => void\n}\n\nexport const useCartStore = create<CartState>()(\n  devtools(\n    (set, get) => ({\n      items: [],\n      total: () => get().items.reduce((sum, i) => sum + i.price, 0),\n      add: (item) =>\n        set((s) => ({ items: [...s.items, item] }), undefined, CART_ACTIONS.add),\n      remove: (id) =>\n        set(\n          (s) => ({ items: s.items.filter((i) => i.id !== id) }),\n          undefined,\n          CART_ACTIONS.remove,\n        ),\n      clear: () => set({ items: [] }, undefined, CART_ACTIONS.clear),\n    }),\n    {\n      // Distinct name so you can pick this store in Redux DevTools\n      name: 'CartStore',\n      enabled: devtoolsEnabled,\n      anonymousActionType: 'cart/unknown',\n    },\n  ),\n)\n"
+    },
+    {
+     "path": "src/userStore.ts",
+     "lang": "ts",
+     "code": "import { create } from 'zustand'\nimport { devtools } from 'zustand/middleware'\nimport { devtoolsEnabled } from './config'\nimport { USER_ACTIONS } from './actionNames'\n\ntype UserState = {\n  name: string | null\n  login: (name: string) => void\n  logout: () => void\n}\n\nexport const useUserStore = create<UserState>()(\n  devtools(\n    (set) => ({\n      name: null,\n      login: (name) => set({ name }, undefined, USER_ACTIONS.login),\n      logout: () => set({ name: null }, undefined, USER_ACTIONS.logout),\n    }),\n    {\n      name: 'UserStore',\n      enabled: devtoolsEnabled,\n      anonymousActionType: 'user/unknown',\n    },\n  ),\n)\n"
+    },
+    {
+     "path": "src/main.ts",
+     "lang": "ts",
+     "code": "import { useCartStore } from './cartStore'\nimport { useUserStore } from './userStore'\n\nconst user = useUserStore.getState()\nconst cart = useCartStore.getState()\n\nuser.login('ada')\ncart.add({ id: 'book', price: 12 })\ncart.add({ id: 'pen', price: 3 })\ncart.remove('pen')\n\nconsole.log('user:', useUserStore.getState().name)\nconsole.log('items:', useCartStore.getState().items.map((i) => i.id))\nconsole.log('total:', useCartStore.getState().total())\n\ncart.clear()\nuser.logout()\nconsole.log('after clear:', useCartStore.getState().items.length)\n\n// Release the DevTools connections when done\nuseCartStore.devtools.cleanup()\nuseUserStore.devtools.cleanup()\n"
+    }
+   ],
+   "run": "npx tsx src/main.ts",
+   "output": "user: ada\nitems: [ 'book' ]\ntotal: 12\nafter clear: 0"
+  },
+  "checkedAt": "2026-12-05T06:58:03.794Z"
  },
  "equality function": {
   "hard": {
@@ -1090,5 +1237,230 @@
    "output": "Cart:\n  3 x Green tea @ 4.50\n  1 x Mug @ 12.00\nTotal: 25.50\nORD-1000 placed for 25.50\ncannot place an empty order\nOrders: [ 'ORD-1000' ]\nSnapshot still has 2 lines"
   },
   "checkedAt": "2026-12-04T05:29:19.039Z"
+ },
+ "persist.onHydrate": {
+  "hard": {
+   "title": "Watching hydration start with onHydrate and rehydrate",
+   "summary": "Registers an onHydrate listener, triggers rehydrate, checks hasHydrated afterwards, unsubscribes, and shows that clearStorage leaves current state untouched.",
+   "files": [
+    {
+     "path": "shim.ts",
+     "lang": "ts",
+     "code": "// Minimal in-memory localStorage so persist works when run in Node.\n// It must be imported before the store is created.\nconst data = new Map<string, string>()\n\n;(globalThis as any).localStorage = {\n  getItem: (key: string) => data.get(key) ?? null,\n  setItem: (key: string, value: string) => void data.set(key, value),\n  removeItem: (key: string) => void data.delete(key),\n}\n"
+    },
+    {
+     "path": "main.ts",
+     "lang": "ts",
+     "code": "import './shim' // first import: installs localStorage before persist runs\nimport { create } from 'zustand'\nimport { persist } from 'zustand/middleware'\n\ntype Store = {\n  count: number\n  increase: () => void\n}\n\nconst useStore = create<Store>()(\n  persist(\n    (set) => ({\n      count: 0,\n      increase: () => set((state) => ({ count: state.count + 1 })),\n    }),\n    { name: 'counter-storage' },\n  ),\n)\n\nasync function main() {\n  // onHydrate fires at the BEGINNING of hydration and returns an unsubscribe function\n  const unsubscribe = useStore.persist.onHydrate(() => {\n    console.log('hydration started')\n  })\n\n  // Simulate data saved by an earlier session\n  const key = useStore.persist.getOptions().name!\n  localStorage.setItem(key, JSON.stringify({ state: { count: 5 }, version: 0 }))\n\n  // rehydrate returns a promise that resolves after hydration finishes.\n  // hasHydrated may be false while it runs, so only trust it after awaiting.\n  await useStore.persist.rehydrate()\n  console.log('after rehydrate: count =', useStore.getState().count, 'hydrated =', useStore.persist.hasHydrated())\n\n  unsubscribe() // the listener will not be called again\n  await useStore.persist.rehydrate()\n  console.log('second rehydrate done without a log from the listener')\n\n  // clearStorage removes saved data but does NOT reset current state\n  useStore.persist.clearStorage()\n  console.log('storage:', localStorage.getItem(key), '| count still', useStore.getState().count)\n}\n\nmain()\n"
+    }
+   ],
+   "run": "npx tsx main.ts",
+   "output": "hydration started\nafter rehydrate: count = 5 hydrated = true\nsecond rehydrate done without a log from the listener\nstorage: null | count still 5"
+  },
+  "complex": {
+   "title": "Settings panel with a hydration status tracker",
+   "summary": "Builds a persisted settings store plus a small status tracker that uses onHydrate to flip a UI-facing status to 'hydrating' and rehydrate to mark it 'ready', with cleanup and a reload path.",
+   "files": [
+    {
+     "path": "src/shim.ts",
+     "lang": "ts",
+     "code": "// In-memory localStorage for Node, pre-seeded with a previous session's settings.\nconst data = new Map<string, string>()\n\n;(globalThis as any).localStorage = {\n  getItem: (key: string) => data.get(key) ?? null,\n  setItem: (key: string, value: string) => void data.set(key, value),\n  removeItem: (key: string) => void data.delete(key),\n}\n\nexport function writeSavedSettings(theme: string) {\n  data.set('settings', JSON.stringify({ state: { theme }, version: 0 }))\n}\n"
+    },
+    {
+     "path": "src/settingsStore.ts",
+     "lang": "ts",
+     "code": "import { create } from 'zustand'\nimport { persist } from 'zustand/middleware'\n\nexport type SettingsState = {\n  theme: 'light' | 'dark'\n  setTheme: (theme: 'light' | 'dark') => void\n}\n\nexport const useSettings = create<SettingsState>()(\n  persist(\n    (set) => ({\n      theme: 'light',\n      setTheme: (theme) => set({ theme }),\n    }),\n    { name: 'settings' },\n  ),\n)\n"
+    },
+    {
+     "path": "src/hydrationStatus.ts",
+     "lang": "ts",
+     "code": "import { useSettings } from './settingsStore'\n\nexport type Status = 'hydrating' | 'ready'\n\n// Tracks hydration for UI code that must not show saved values too early.\nexport function trackHydration(onChange: (status: Status) => void) {\n  // onHydrate runs when hydration begins, so the UI can show a loading state\n  const unsubscribe = useSettings.persist.onHydrate(() => onChange('hydrating'))\n\n  async function reload() {\n    // rehydrate resolves once hydration finishes (works for async storage too)\n    await useSettings.persist.rehydrate()\n    // hasHydrated can be false mid-rehydrate, so check it after the await\n    onChange(useSettings.persist.hasHydrated() ? 'ready' : 'hydrating')\n  }\n\n  return { reload, stop: unsubscribe }\n}\n"
+    },
+    {
+     "path": "src/main.ts",
+     "lang": "ts",
+     "code": "import { writeSavedSettings } from './shim' // must come before the store import\nimport { useSettings } from './settingsStore'\nimport { trackHydration } from './hydrationStatus'\n\nasync function main() {\n  const storageKey = useSettings.persist.getOptions().name\n  console.log('storage key:', storageKey)\n\n  const tracker = trackHydration((status) => {\n    console.log(`[status] ${status} (theme=${useSettings.getState().theme})`)\n  })\n\n  // Another tab/session saved a dark theme; pull it in\n  writeSavedSettings('dark')\n  await tracker.reload()\n\n  // Normal use after hydration\n  useSettings.getState().setTheme('light')\n  console.log('changed theme to', useSettings.getState().theme)\n\n  // Reload again: saved data (now light) is restored, listener fires again\n  await tracker.reload()\n\n  // Stop listening; later rehydrates no longer report 'hydrating'\n  tracker.stop()\n  await tracker.reload()\n\n  // clearStorage deletes saved data only; current state is kept\n  useSettings.persist.clearStorage()\n  console.log('after clearStorage, theme is still', useSettings.getState().theme)\n}\n\nmain()\n"
+    }
+   ],
+   "run": "npx tsx src/main.ts",
+   "output": "storage key: settings\n[status] hydrating (theme=light)\n[status] ready (theme=dark)\nchanged theme to light\n[status] hydrating (theme=light)\n[status] ready (theme=light)\n[status] ready (theme=light)\nafter clearStorage, theme is still light"
+  },
+  "checkedAt": "2026-12-05T06:58:20.307Z"
+ },
+ "zustand/middleware/immer": {
+  "hard": {
+   "title": "Inventory with Map, Set and immerable class",
+   "summary": "Handles the card's gotchas: enableMapSet for Map/Set drafts, braces around mutating updaters, and the immerable marker for class instances.",
+   "files": [
+    {
+     "path": "main.ts",
+     "lang": "ts",
+     "code": "import { createStore } from 'zustand/vanilla'\nimport { immer } from 'zustand/middleware/immer'\nimport { enableMapSet, immerable } from 'immer'\n\n// Must be called once before the first update that drafts a Map or Set\nenableMapSet()\n\n// Class instances are only drafted when marked with `immerable`\nclass Counter {\n  [immerable] = true\n  value = 0\n}\n\ntype Store = {\n  stock: Map<string, number>\n  tags: Set<string>\n  counter: Counter\n  add: (sku: string, qty: number) => void\n  tag: (name: string) => void\n  bump: () => void\n}\n\nconst store = createStore<Store>()(\n  immer((set) => ({\n    stock: new Map<string, number>(),\n    tags: new Set<string>(),\n    counter: new Counter(),\n    add: (sku, qty) =>\n      // Braces: the updater returns nothing\n      set((state) => {\n        state.stock.set(sku, (state.stock.get(sku) ?? 0) + qty)\n      }),\n    tag: (name) =>\n      set((state) => {\n        state.tags.add(name)\n      }),\n    bump: () =>\n      set((state) => {\n        state.counter.value++ // safe inside braces, returns nothing\n      }),\n  })),\n)\n\nconst before = store.getState().stock\nstore.getState().add('apple', 5)\nstore.getState().add('apple', 3)\nstore.getState().tag('fruit')\nstore.getState().tag('fruit')\nstore.getState().bump()\n\nconst after = store.getState()\nconsole.log('stock:', [...after.stock])\nconsole.log('tags:', [...after.tags])\nconsole.log('counter:', after.counter.value)\nconsole.log('old map untouched:', before.size === 0, 'new map is different:', before !== after.stock)\n"
+    }
+   ],
+   "run": "npx tsx main.ts",
+   "output": "stock: [ [ 'apple', 8 ] ]\ntags: [ 'fruit' ]\ncounter: 1\nold map untouched: true new map is different: true"
+  },
+  "complex": {
+   "title": "Shopping cart store with tests-style checks",
+   "summary": "A small cart module using immer for nested updates, with a separate selectors file and a runner that verifies immutability and the plain-object merge behavior.",
+   "files": [
+    {
+     "path": "src/cartStore.ts",
+     "lang": "ts",
+     "code": "import { createStore } from 'zustand/vanilla'\nimport { immer } from 'zustand/middleware/immer'\n\nexport type Item = { id: string; name: string; price: number; qty: number }\n\nexport type CartState = {\n  items: Item[]\n  coupon: string | null\n  addItem: (item: Omit<Item, 'qty'>) => void\n  changeQty: (id: string, delta: number) => void\n  applyCoupon: (code: string) => void\n  clear: () => void\n}\n\nexport const cartStore = createStore<CartState>()(\n  immer((set) => ({\n    items: [],\n    coupon: null,\n    addItem: (item) =>\n      set((state) => {\n        const existing = state.items.find((i) => i.id === item.id)\n        if (existing) {\n          existing.qty += 1 // nested mutation on the draft\n        } else {\n          state.items.push({ ...item, qty: 1 })\n        }\n      }),\n    changeQty: (id, delta) =>\n      set((state) => {\n        const item = state.items.find((i) => i.id === id)\n        if (!item) return // returning nothing is fine\n        item.qty += delta\n        if (item.qty <= 0) {\n          state.items = state.items.filter((i) => i.id !== id)\n        }\n      }),\n    applyCoupon: (code) =>\n      set((state) => {\n        state.coupon = code.toUpperCase()\n      }),\n    // A plain object passed to set keeps Zustand's normal merge behavior\n    clear: () => set({ items: [], coupon: null }),\n  })),\n)\n"
+    },
+    {
+     "path": "src/selectors.ts",
+     "lang": "ts",
+     "code": "import type { CartState } from './cartStore'\n\nexport const itemCount = (s: Pick<CartState, 'items'>) =>\n  s.items.reduce((n, i) => n + i.qty, 0)\n\nexport const total = (s: Pick<CartState, 'items' | 'coupon'>) => {\n  const sum = s.items.reduce((n, i) => n + i.price * i.qty, 0)\n  return s.coupon === 'SAVE10' ? sum * 0.9 : sum\n}\n"
+    },
+    {
+     "path": "src/main.ts",
+     "lang": "ts",
+     "code": "import { cartStore } from './cartStore'\nimport { itemCount, total } from './selectors'\n\nconst { addItem, changeQty, applyCoupon, clear } = cartStore.getState()\n\nconst initial = cartStore.getState()\n\naddItem({ id: 'a', name: 'Notebook', price: 5 })\naddItem({ id: 'b', name: 'Pen', price: 2 })\naddItem({ id: 'a', name: 'Notebook', price: 5 })\n\nconst afterAdds = cartStore.getState()\nconsole.log('items:', itemCount(afterAdds), 'total:', total(afterAdds))\n\n// Earlier snapshots were not mutated\nconsole.log('initial still empty:', initial.items.length === 0)\n\nchangeQty('b', -1) // removes the pen\nchangeQty('zzz', 3) // unknown id: no-op\napplyCoupon('save10')\n\nconst s = cartStore.getState()\nconsole.log('after changes:', s.items.map((i) => `${i.name}x${i.qty}`), 'coupon:', s.coupon)\nconsole.log('total with coupon:', total(s))\nconsole.log('snapshot untouched:', afterAdds.items.length === 2)\n\nclear()\nconsole.log('cleared:', cartStore.getState().items.length, cartStore.getState().coupon)\n"
+    }
+   ],
+   "run": "npx tsx src/main.ts",
+   "output": "items: 3 total: 12\ninitial still empty: true\nafter changes: [ 'Notebookx2' ] coupon: SAVE10\ntotal with coupon: 9\nsnapshot untouched: true\ncleared: 0 null"
+  },
+  "checkedAt": "2026-12-05T06:58:26.446Z"
+ },
+ "zustand/react/shallow": {
+  "hard": {
+   "title": "Stable selectors for keys and arrays",
+   "summary": "Uses useShallow on selectors that build a new array or object on every call, avoiding the v5 infinite loop and skipping renders when the shallow contents are unchanged.",
+   "files": [
+    {
+     "path": "src/App.tsx",
+     "lang": "tsx",
+     "code": "import { useRef } from 'react'\nimport { create } from 'zustand'\nimport { useShallow } from 'zustand/react/shallow'\n\ntype Store = {\n  bears: Record<string, number>\n  addBear: (name: string) => void\n  feed: (name: string) => void\n}\n\nconst useStore = create<Store>((set) => ({\n  bears: { grizzly: 1, polar: 2 },\n  addBear: (name) => set((s) => ({ bears: { ...s.bears, [name]: 0 } })),\n  feed: (name) =>\n    set((s) => ({ bears: { ...s.bears, [name]: (s.bears[name] ?? 0) + 1 } })),\n}))\n\nfunction BearNames() {\n  // Object.keys creates a new array on every call. Without useShallow,\n  // v5 would treat each result as different (Object.is) and loop forever.\n  const names = useStore(useShallow((state) => Object.keys(state.bears)))\n  const renders = useRef(0)\n  renders.current += 1\n  return (\n    <p>\n      Names: {names.join(', ')} (renders: {renders.current})\n    </p>\n  )\n}\n\nfunction Summary() {\n  // A new object each call; shallow comparison keeps it stable\n  const { total, kinds } = useStore(\n    useShallow((state) => ({\n      total: Object.values(state.bears).reduce((a, b) => a + b, 0),\n      kinds: Object.keys(state.bears).length,\n    }))\n  )\n  return (\n    <p>\n      {kinds} kinds, {total} fed\n    </p>\n  )\n}\n\nexport default function App() {\n  const addBear = useStore((s) => s.addBear)\n  const feed = useStore((s) => s.feed)\n  return (\n    <div>\n      <BearNames />\n      <Summary />\n      {/* Feeding changes values, not keys: BearNames does not re-render */}\n      <button onClick={() => feed('grizzly')}>Feed grizzly</button>\n      <button onClick={() => addBear('panda')}>Add panda</button>\n    </div>\n  )\n}\n"
+    }
+   ],
+   "run": "npm run dev",
+   "output": "Initially: \"Names: grizzly, polar (renders: 1)\" and \"2 kinds, 3 fed\". Clicking Feed grizzly updates the summary to \"2 kinds, 4 fed\" but the render count stays 1. Clicking Add panda shows \"Names: grizzly, polar, panda (renders: 2)\"."
+  },
+  "complex": {
+   "title": "Task board with shallow-selected slices",
+   "summary": "Builds a small task board where several components use useShallow for derived arrays and object slices, plus a test showing the selector result stays stable.",
+   "files": [
+    {
+     "path": "src/store.ts",
+     "lang": "ts",
+     "code": "import { create } from 'zustand'\n\nexport type Task = {\n  id: number\n  title: string\n  done: boolean\n}\n\nexport type BoardState = {\n  tasks: Task[]\n  filter: 'all' | 'open'\n  addTask: (title: string) => void\n  toggle: (id: number) => void\n  setFilter: (filter: 'all' | 'open') => void\n}\n\nlet nextId = 3\n\nexport const useBoard = create<BoardState>((set) => ({\n  tasks: [\n    { id: 1, title: 'Write docs', done: false },\n    { id: 2, title: 'Ship release', done: true },\n  ],\n  filter: 'all',\n  addTask: (title) =>\n    set((s) => ({ tasks: [...s.tasks, { id: nextId++, title, done: false }] })),\n  toggle: (id) =>\n    set((s) => ({\n      tasks: s.tasks.map((t) => (t.id === id ? { ...t, done: !t.done } : t)),\n    })),\n  setFilter: (filter) => set({ filter }),\n}))\n"
+    },
+    {
+     "path": "src/selectors.ts",
+     "lang": "ts",
+     "code": "import { useShallow } from 'zustand/react/shallow'\nimport { useBoard, type BoardState } from './store'\n\n// Selector functions are kept separate so they can be tested alone.\n// Each one builds a new array/object on every call.\nexport const selectVisibleIds = (state: BoardState): number[] =>\n  state.tasks.filter((t) => state.filter === 'all' || !t.done).map((t) => t.id)\n\nexport const selectCounts = (state: BoardState) => ({\n  total: state.tasks.length,\n  done: state.tasks.filter((t) => t.done).length,\n})\n\n// Hooks wrap the selectors with useShallow so results stay stable\n// when their shallow contents are unchanged (required in v5 to avoid loops).\nexport function useVisibleIds() {\n  return useBoard(useShallow(selectVisibleIds))\n}\n\nexport function useCounts() {\n  return useBoard(useShallow(selectCounts))\n}\n"
+    },
+    {
+     "path": "src/Board.tsx",
+     "lang": "tsx",
+     "code": "import { useBoard } from './store'\nimport { useCounts, useVisibleIds } from './selectors'\n\nfunction TaskRow({ id }: { id: number }) {\n  // Single value selection needs no useShallow\n  const task = useBoard((s) => s.tasks.find((t) => t.id === id))\n  const toggle = useBoard((s) => s.toggle)\n  if (!task) return null\n  return (\n    <li>\n      <label>\n        <input\n          type=\"checkbox\"\n          checked={task.done}\n          onChange={() => toggle(id)}\n        />\n        {task.title}\n      </label>\n    </li>\n  )\n}\n\nfunction Counts() {\n  const { total, done } = useCounts()\n  return (\n    <p>\n      {done}/{total} done\n    </p>\n  )\n}\n\nexport function Board() {\n  // The list only re-renders when the set of visible ids changes\n  const ids = useVisibleIds()\n  const filter = useBoard((s) => s.filter)\n  const setFilter = useBoard((s) => s.setFilter)\n  const addTask = useBoard((s) => s.addTask)\n  return (\n    <section>\n      <Counts />\n      <button onClick={() => setFilter(filter === 'all' ? 'open' : 'all')}>\n        Showing: {filter}\n      </button>\n      <button onClick={() => addTask('New task')}>Add task</button>\n      <ul>\n        {ids.map((id) => (\n          <TaskRow key={id} id={id} />\n        ))}\n      </ul>\n    </section>\n  )\n}\n"
+    },
+    {
+     "path": "src/check.ts",
+     "lang": "ts",
+     "code": "import { useBoard } from './store'\nimport { selectVisibleIds } from './selectors'\n\n// Plain script showing why useShallow is needed: the raw selector\n// returns a different array each call, even with identical contents.\nconst a = selectVisibleIds(useBoard.getState())\nconst b = selectVisibleIds(useBoard.getState())\nconsole.log('Object.is on raw results:', Object.is(a, b))\nconsole.log('same contents:', JSON.stringify(a) === JSON.stringify(b))\n"
+    }
+   ],
+   "run": "npx tsx src/check.ts",
+   "output": "Object.is on raw results: false\nsame contents: true"
+  },
+  "checkedAt": "2026-12-05T06:58:19.121Z"
+ },
+ "zustand/shallow": {
+  "hard": {
+   "title": "Shallow equality edge cases checker",
+   "summary": "Exercises shallow on flat objects, nested references, differing prototypes, Sets and Maps, and uses it to guard against redundant updates.",
+   "files": [
+    {
+     "path": "main.ts",
+     "lang": "ts",
+     "code": "import { shallow } from 'zustand/shallow'\n\n// Small helper: report each comparison with a label\nfunction check(label: string, result: boolean, expected: boolean): void {\n  const status = result === expected ? 'ok ' : 'BAD'\n  console.log(`${status} ${label}: ${result}`)\n}\n\n// 1. Primitives compare by value\ncheck('numbers', shallow(1, 1), true)\ncheck('strings', shallow('a', 'b'), false)\ncheck('bigints', shallow(10n, 10n), true)\n\n// 2. Flat objects: top-level values are compared\ncheck('flat objects', shallow({ a: 1, b: 'x' }, { a: 1, b: 'x' }), true)\ncheck('flat objects differ', shallow({ a: 1 }, { a: 2 }), false)\n\n// 3. Gotcha: nested objects are compared by reference\nconst shared = { name: 'Ada' }\ncheck('nested, same ref', shallow({ user: shared }, { user: shared }), true)\ncheck(\n  'nested, equal-looking',\n  shallow({ user: { name: 'Ada' } }, { user: { name: 'Ada' } }),\n  false\n)\n\n// 4. Gotcha: different prototypes are never equal\nconst plain = { x: 1 }\nconst bare = Object.create(null) as { x: number }\nbare.x = 1\ncheck('different prototypes', shallow(plain, bare), false)\n\n// 5. Sets and Maps with matching contents\ncheck('sets', shallow(new Set([1, 2]), new Set([1, 2])), true)\ncheck(\n  'maps',\n  shallow(new Map([['k', 1]]), new Map([['k', 1]])),\n  true\n)\ncheck('maps differ', shallow(new Map([['k', 1]]), new Map([['k', 2]])), false)\n\n// 6. Practical use: skip updates when the top-level data is unchanged\nlet current = { count: 1, label: 'items' }\nlet renders = 0\nfunction update(next: { count: number; label: string }): void {\n  if (shallow(current, next)) return // nothing changed at the top level\n  current = next\n  renders++\n}\nupdate({ count: 1, label: 'items' }) // skipped\nupdate({ count: 2, label: 'items' }) // applied\nconsole.log('renders:', renders)\n"
+    }
+   ],
+   "run": "npx tsx main.ts",
+   "output": "ok  numbers: true\nok  strings: false\nok  bigints: true\nok  flat objects: true\nok  flat objects differ: false\nok  nested, same ref: true\nok  nested, equal-looking: false\nok  different prototypes: false\nok  sets: true\nok  maps: true\nok  maps differ: false\nrenders: 1"
+  },
+  "complex": {
+   "title": "Selector-driven store subscriber with shallow equality",
+   "summary": "Builds a Zustand store and a subscriber helper that only notifies listeners when a selected slice changes at the top level, with tests showing nested-reference pitfalls.",
+   "files": [
+    {
+     "path": "src/store.ts",
+     "lang": "ts",
+     "code": "import { createStore } from 'zustand/vanilla'\n\nexport interface CartState {\n  items: string[]\n  user: { name: string }\n  coupon: string | null\n  addItem: (item: string) => void\n  setCoupon: (coupon: string | null) => void\n  renameUser: (name: string) => void\n}\n\nexport const cartStore = createStore<CartState>()((set) => ({\n  items: [],\n  user: { name: 'Ada' },\n  coupon: null,\n  addItem: (item) => set((s) => ({ items: [...s.items, item] })),\n  setCoupon: (coupon) => set({ coupon }),\n  renameUser: (name) => set({ user: { name } }),\n}))\n"
+    },
+    {
+     "path": "src/watch.ts",
+     "lang": "ts",
+     "code": "import { shallow } from 'zustand/shallow'\nimport type { StoreApi } from 'zustand/vanilla'\n\n// Subscribes to a selected slice and calls the listener only when the\n// slice differs under a shallow comparison.\nexport function watch<S, T>(\n  store: StoreApi<S>,\n  selector: (state: S) => T,\n  listener: (slice: T) => void\n): () => void {\n  let previous = selector(store.getState())\n  return store.subscribe((state) => {\n    const next = selector(state)\n    // shallow compares top-level values; nested objects by reference\n    if (shallow(previous, next)) return\n    previous = next\n    listener(next)\n  })\n}\n"
+    },
+    {
+     "path": "src/selectors.ts",
+     "lang": "ts",
+     "code": "import type { CartState } from './store'\n\n// Returns a new object every call, so reference equality would always fail.\n// shallow still sees equal top-level values.\nexport const selectSummary = (s: CartState) => ({\n  count: s.items.length,\n  coupon: s.coupon,\n})\n\n// Includes a nested object: its reference changes only when renameUser runs.\nexport const selectProfile = (s: CartState) => ({\n  user: s.user,\n  coupon: s.coupon,\n})\n"
+    },
+    {
+     "path": "src/main.ts",
+     "lang": "ts",
+     "code": "import { cartStore } from './store'\nimport { watch } from './watch'\nimport { selectProfile, selectSummary } from './selectors'\n\nlet summaryCalls = 0\nlet profileCalls = 0\n\nwatch(cartStore, selectSummary, (s) => {\n  summaryCalls++\n  console.log('summary changed:', JSON.stringify(s))\n})\n\nwatch(cartStore, selectProfile, (p) => {\n  profileCalls++\n  console.log('profile changed:', JSON.stringify(p))\n})\n\nconst { addItem, setCoupon, renameUser } = cartStore.getState()\n\naddItem('book') // summary changes (count 0 -> 1); profile unchanged\nsetCoupon('SAVE5') // both slices change\nsetCoupon('SAVE5') // same value: neither listener fires\nrenameUser('Ada') // new nested object, equal-looking: profile fires anyway\n\nconsole.log({ summaryCalls, profileCalls })\n"
+    }
+   ],
+   "run": "npx tsx src/main.ts",
+   "output": "summary changed: {\"count\":1,\"coupon\":null}\nsummary changed: {\"count\":1,\"coupon\":\"SAVE5\"}\nprofile changed: {\"user\":{\"name\":\"Ada\"},\"coupon\":\"SAVE5\"}\nprofile changed: {\"user\":{\"name\":\"Ada\"},\"coupon\":\"SAVE5\"}\n{ summaryCalls: 2, profileCalls: 2 }"
+  },
+  "checkedAt": "2026-12-05T06:58:26.722Z"
+ },
+ "zustand/traditional": {
+  "hard": {
+   "title": "Order store with shallow equality and immutable updates",
+   "summary": "Adds a default shallow equality function, immutable nested and array updates, and a subscribe callback, all checked from a plain script.",
+   "files": [
+    {
+     "path": "main.tsx",
+     "lang": "tsx",
+     "code": "import { createWithEqualityFn } from 'zustand/traditional'\nimport { shallow } from 'zustand/vanilla/shallow'\n\ntype Order = {\n  customer: { name: string; address: { city: string; zip: string } }\n  items: string[]\n  rename: (name: string) => void\n  moveTo: (city: string) => void\n  addItem: (item: string) => void\n}\n\nconst useOrder = createWithEqualityFn<Order>()(\n  (set) => ({\n    customer: { name: 'Ada', address: { city: 'London', zip: 'N1' } },\n    items: [],\n    // Nested objects are not merged: copy each level before changing a field\n    rename: (name) =>\n      set((s) => ({ customer: { ...s.customer, name } })),\n    moveTo: (city) =>\n      set((s) => ({\n        customer: {\n          ...s.customer,\n          address: { ...s.customer.address, city },\n        },\n      })),\n    // New array instead of push, so the change is visible to selectors\n    addItem: (item) => set((s) => ({ items: [...s.items, item] })),\n  }),\n  shallow, // default equality for every hook call of this store\n)\n\n// The hook exposes store API methods; subscribe runs on every store change\nlet notifications = 0\nconst unsubscribe = useOrder.subscribe(() => {\n  notifications++\n  const { customer, items } = useOrder.getState()\n  console.log(`#${notifications}`, customer.name, customer.address.city, items)\n})\n\nconst before = useOrder.getState().customer.address\nuseOrder.getState().rename('Grace')\nuseOrder.getState().moveTo('Paris')\nuseOrder.getState().addItem('keyboard')\nuseOrder.getState().addItem('mouse')\nunsubscribe()\n\nconst after = useOrder.getState().customer.address\nconsole.log('zip kept:', after.zip, '| address object replaced:', before !== after)\nconsole.log('original address untouched:', before.city)\n"
+    }
+   ],
+   "run": "npx tsx main.tsx",
+   "output": "#1 Grace London []\n#2 Grace Paris []\n#3 Grace Paris [ 'keyboard' ]\n#4 Grace Paris [ 'keyboard', 'mouse' ]\nzip kept: N1 | address object replaced: true\noriginal address untouched: London"
+  },
+  "complex": {
+   "title": "Shopping cart with selective re-rendering",
+   "summary": "Builds a small Vite React app where a cart store with a shallow default equality function feeds components through object selectors, with actions kept in the store and a subscribe-based persistence hook.",
+   "files": [
+    {
+     "path": "package.json",
+     "lang": "json",
+     "code": "{\n  \"name\": \"cart-demo\",\n  \"private\": true,\n  \"scripts\": {\n    \"dev\": \"vite\"\n  },\n  \"dependencies\": {\n    \"react\": \"^18.3.1\",\n    \"react-dom\": \"^18.3.1\",\n    \"use-sync-external-store\": \"^1.2.0\",\n    \"zustand\": \"^4.5.0\"\n  },\n  \"devDependencies\": {\n    \"@types/react\": \"^18.3.0\",\n    \"@types/react-dom\": \"^18.3.0\",\n    \"typescript\": \"^5.4.0\",\n    \"vite\": \"^5.2.0\"\n  }\n}\n"
+    },
+    {
+     "path": "index.html",
+     "lang": "bash",
+     "code": "<!doctype html>\n<html>\n  <body>\n    <div id=\"root\"></div>\n    <script type=\"module\" src=\"/src/main.tsx\"></script>\n  </body>\n</html>\n"
+    },
+    {
+     "path": "src/cartStore.ts",
+     "lang": "ts",
+     "code": "import { createWithEqualityFn } from 'zustand/traditional'\nimport { shallow } from 'zustand/vanilla/shallow'\n\nexport type Line = { id: string; name: string; price: number; qty: number }\n\ntype Cart = {\n  lines: Line[]\n  note: { text: string; gift: boolean }\n  add: (line: Omit<Line, 'qty'>) => void\n  remove: (id: string) => void\n  setNote: (text: string) => void\n  toggleGift: () => void\n}\n\nexport const useCart = createWithEqualityFn<Cart>()(\n  (set) => ({\n    lines: [],\n    note: { text: '', gift: false },\n    add: (line) =>\n      set((s) => {\n        const existing = s.lines.find((l) => l.id === line.id)\n        // Build new arrays/objects; never mutate the old ones\n        return {\n          lines: existing\n            ? s.lines.map((l) => (l.id === line.id ? { ...l, qty: l.qty + 1 } : l))\n            : [...s.lines, { ...line, qty: 1 }],\n        }\n      }),\n    remove: (id) => set((s) => ({ lines: s.lines.filter((l) => l.id !== id) })),\n    // Copy the nested note so the other field survives\n    setNote: (text) => set((s) => ({ note: { ...s.note, text } })),\n    toggleGift: () => set((s) => ({ note: { ...s.note, gift: !s.note.gift } })),\n  }),\n  shallow, // selectors returning small objects will not re-render unless a field changes\n)\n\n// Outside React: the hook also carries subscribe and getState\nuseCart.subscribe(() => {\n  const { lines } = useCart.getState()\n  console.log('cart changed, lines:', lines.length)\n})\n"
+    },
+    {
+     "path": "src/CartView.tsx",
+     "lang": "tsx",
+     "code": "import React from 'react'\nimport { useCart } from './cartStore'\n\nconst products = [\n  { id: 'p1', name: 'Notebook', price: 4 },\n  { id: 'p2', name: 'Pen', price: 2 },\n]\n\nexport function Catalog() {\n  // Only the stable action is selected, so this never re-renders on cart changes\n  const add = useCart((s) => s.add)\n  return (\n    <ul>\n      {products.map((p) => (\n        <li key={p.id}>\n          {p.name} (${p.price}) <button onClick={() => add(p)}>Add</button>\n        </li>\n      ))}\n    </ul>\n  )\n}\n\nexport function Summary() {\n  // Object selector: shallow equality keeps it from looping or over-rendering\n  const { count, total } = useCart((s) => ({\n    count: s.lines.reduce((n, l) => n + l.qty, 0),\n    total: s.lines.reduce((sum, l) => sum + l.qty * l.price, 0),\n  }))\n  return <p>{count} items, total ${total}</p>\n}\n\nexport function Lines() {\n  const lines = useCart((s) => s.lines)\n  const remove = useCart((s) => s.remove)\n  if (lines.length === 0) return <p>Cart is empty</p>\n  return (\n    <ul>\n      {lines.map((l) => (\n        <li key={l.id}>\n          {l.name} x{l.qty}{' '}\n          <button onClick={() => remove(l.id)}>Remove</button>\n        </li>\n      ))}\n    </ul>\n  )\n}\n\nexport function Note() {\n  const { text, gift } = useCart((s) => s.note)\n  const setNote = useCart((s) => s.setNote)\n  const toggleGift = useCart((s) => s.toggleGift)\n  return (\n    <div>\n      <input value={text} onChange={(e) => setNote(e.target.value)} />\n      <label>\n        <input type=\"checkbox\" checked={gift} onChange={toggleGift} /> Gift\n      </label>\n    </div>\n  )\n}\n"
+    },
+    {
+     "path": "src/main.tsx",
+     "lang": "tsx",
+     "code": "import React from 'react'\nimport { createRoot } from 'react-dom/client'\nimport { Catalog, Summary, Lines, Note } from './CartView'\n\nfunction App() {\n  return (\n    <main>\n      <h1>Shop</h1>\n      <Catalog />\n      <h2>Cart</h2>\n      <Lines />\n      <Summary />\n      <Note />\n    </main>\n  )\n}\n\ncreateRoot(document.getElementById('root')!).render(<App />)\n"
+    }
+   ],
+   "run": "npm install && npm run dev",
+   "output": "Vite serves the app at http://localhost:5173. Clicking Add shows items in the cart and updates \"2 items, total $6\"; the console logs \"cart changed, lines: 1\" on each change."
+  },
+  "checkedAt": "2026-12-05T06:59:14.065Z"
  }
 }

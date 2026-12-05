@@ -1,7 +1,7 @@
 "use client";
 import { ResultReport } from "./result-report";
-import { useEffect, useId, useMemo, useState, type ReactNode } from "react";
-import { BadgeCheck, BookOpenCheck, CalendarDays, CheckCircle2, PencilLine, Printer, Send, Timer, ClipboardList, Clock, ExternalLink, History, RotateCcw, ScrollText, SlidersHorizontal, Star, X, XCircle } from "lucide-react";
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
+import { BadgeCheck, BookOpenCheck, CalendarDays, CheckCircle2, KeyRound, Lock, LogOut, PencilLine, Printer, Send, Timer, ClipboardList, Clock, ExternalLink, History, RotateCcw, ScrollText, SlidersHorizontal, Star, X, XCircle } from "lucide-react";
 import { ExamContent } from "./exam-locale";
 import { ExamSearch } from "./exam-search";
 import { ExamSelect } from "./exam-select";
@@ -70,7 +70,13 @@ function QuestionCard({ n, q, exam, chosen, onChoose, solved = false, freshConte
 const clock = (seconds: number) => { const s = Math.max(0, Math.round(seconds)); const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sec = s % 60; return `${h ? `${h}:` : ""}${String(m).padStart(h ? 2 : 1, "0")}:${String(sec).padStart(2, "0")}`; };
 
 /** The whole paper on paper: every question in order, with or without its answers. */
-function PrintPaper({ paper, answers, boardName }: { paper: Paper; answers: boolean; boardName: string }) {
+function PrintPaper({ paper, answers, boardName }: { paper: Paper; answers: boolean | "key"; boardName: string }) {
+  // The answer sheet: every question number with its right option, as a key to mark a paper by hand.
+  if (answers === "key") return <div className={styles.printArea}>
+    <header><h1>{paper.title}: answer key</h1><p>{boardName} · {paper.questions.length} questions · {paper.marks} marks</p></header>
+    <table className={styles.printKey}><tbody>{Array.from({ length: Math.ceil(paper.questions.length / 10) }, (_, row) => <tr key={row}>
+      {paper.questions.slice(row * 10, row * 10 + 10).map((q, i) => <td key={q.id}><b>{row * 10 + i + 1}.</b> {q.correct === undefined ? "–" : `(${LETTER[q.correct]})`}</td>)}</tr>)}</tbody></table>
+  </div>;
   return <div className={styles.printArea}>
     <header><h1>{paper.title}</h1><p>{boardName}{paper.official ? ` · ${paper.official.paper}${paper.official.set ? ` · ${paper.official.set}` : ""}` : ""}</p>
       <p><b>Time:</b> {paper.minutes} minutes · <b>Maximum marks:</b> {paper.marks}</p>
@@ -90,11 +96,16 @@ function PrintPaper({ paper, answers, boardName }: { paper: Paper; answers: bool
 /** Wording that differs between dashboards (Board Exams is the default). */
 export type PapersCopy = { yearsTab?: string; sampleTab?: string; mockTab?: string; askedTab?: string; lede?: ReactNode; yearNote?: (paper: Paper) => ReactNode; askedNote?: ReactNode; mockNote?: ReactNode };
 
-export function ExamSamplePapers({ set, title, boardName, officialHref = "", archiveNote = () => "", officialYears = [], loadOfficial, copy = {} }: {
+/** What loading a remote paper gives: the paper, a reason it stays locked, or null when it is not there. */
+export type RemotePaper = Paper | { locked: "signin_required" | "subscription_required" } | null;
+
+export function ExamSamplePapers({ set, title, boardName, officialHref = "", archiveNote = () => "", officialYears = [], loadOfficial, copy = {}, loadRemote, isLocked = () => false, plansHref = "" }: {
   /** `boardName` names whose questions these are (a board, an exam or "IELTS"). */
   set: PaperSet; title: string; boardName: string; officialHref?: string; archiveNote?: (year: number) => string; copy?: PapersCopy;
   /** Years with the board's own paper (lib/board-exams/official-papers), and how to load one. */
   officialYears?: number[]; loadOfficial?: (year: number) => Promise<Paper | null>;
+  /** Papers marked `remote` are fetched with this when opened (TET year papers); `isLocked` marks the ones this reader cannot open. */
+  loadRemote?: (paper: Paper) => Promise<RemotePaper>; isLocked?: (paper: Paper) => boolean; plansHref?: string;
 }) {
   const [tab, setTab] = useState<Tab>("sample");
   const [pick, setPick] = useState<Record<Tab, number>>({ sample: 0, mock: 0, years: 0, asked: 0 });
@@ -110,7 +121,11 @@ export function ExamSamplePapers({ set, title, boardName, officialHref = "", arc
   // Mock test clock (ms since epoch) and the print view.
   const [test, setTest] = useState<{ startedAt: number | null; submittedAt: number | null }>({ startedAt: null, submittedAt: null });
   const [now, setNow] = useState(0);
-  const [printing, setPrinting] = useState<null | "paper" | "answers">(null);
+  const [printing, setPrinting] = useState<null | "paper" | "answers" | "key">(null);
+  // A year paper that can be timed (TET full papers) is read like any paper until the reader starts it as a test.
+  const [testMode, setTestMode] = useState(false);
+  // Remote papers once fetched, for the loader that fetched them (a new loader, such as another medium, starts afresh).
+  const [remote, setRemote] = useState<{ loader?: unknown; papers: Record<string, RemotePaper> }>({ papers: {} });
   // Unsolved to practise, solved to check: every paper in both forms (user request 2026-12-04). Mock tests stay unsolved until submitted.
   const [solved, setSolved] = useState(false);
   // Official papers by year once loaded (null: the load found none); `practice` shows our paper for that year instead.
@@ -129,7 +144,28 @@ export function ExamSamplePapers({ set, title, boardName, officialHref = "", arc
     void loadOfficial(year).catch(() => null).then(next => { if (live) setOfficial(o => ({ ...o, [year]: next })); });
     return () => { live = false; };
   }, [hasOfficial, year, official, loadOfficial]);
-  const paper = hasOfficial && !practice ? (loading ? undefined : official[year!] ?? practicePaper) : practicePaper;
+  const remoteId = practicePaper?.remote && loadRemote ? practicePaper.id : null;
+  const fetched = remote.loader === loadRemote ? remote.papers : {};
+  const remoteState = remoteId ? fetched[remoteId] : undefined;
+  const remoteLoading = Boolean(remoteId) && !(remoteId! in fetched);
+  const inFlight = useRef(new Map<string, unknown>());
+  const latestLoader = useRef(loadRemote);
+  useEffect(() => { latestLoader.current = loadRemote; }, [loadRemote]);
+  useEffect(() => {
+    if (!remoteId || !loadRemote || !practicePaper) return;
+    if (remote.loader === loadRemote && remoteId in remote.papers) return;
+    if (inFlight.current.get(remoteId) === loadRemote) return;
+    inFlight.current.set(remoteId, loadRemote);
+    void loadRemote(practicePaper).catch(() => null).then(next => {
+      if (inFlight.current.get(remoteId) === loadRemote) inFlight.current.delete(remoteId);
+      // A reply for a loader that has since been replaced (another medium) is dropped.
+      if (latestLoader.current === loadRemote) setRemote(r => ({ loader: loadRemote, papers: { ...(r.loader === loadRemote ? r.papers : {}), [remoteId]: next } }));
+    });
+  }, [remoteId, loadRemote, practicePaper, remote]);
+  const locked = remoteState && "locked" in remoteState ? remoteState.locked : null;
+  const loadedPaper = remoteId ? (remoteState && !("locked" in remoteState) ? remoteState : undefined) : undefined;
+  const paper = remoteId ? loadedPaper : hasOfficial && !practice ? (loading ? undefined : official[year!] ?? practicePaper) : practicePaper;
+  const asTest = tab === "mock" || (tab === "years" && testMode && Boolean(paper?.timed));
   const isOfficial = Boolean(paper?.official);
   const base = useMemo(() => tab === "asked" ? set.asked : paper?.questions ?? [], [tab, set.asked, paper]);
   // Question numbers stay those of the paper while filtering.
@@ -148,19 +184,20 @@ export function ExamSamplePapers({ set, title, boardName, officialHref = "", arc
 
   const clearFilters = () => { setChapter(""); setKind("all"); setMinStars(0); setMarks("all"); setPage(0); };
   const clearAll = () => { clearFilters(); setQuery(""); };
-  const goTab = (next: Tab) => { setTab(next); setPage(0); resetTest(); clearAll(); };
+  const goTab = (next: Tab) => { setTab(next); setPage(0); resetTest(); setTestMode(false); clearAll(); };
   const resetTest = () => { setChosen({}); setTest({ startedAt: null, submittedAt: null }); };
-  const goPaper = (index: number) => { setPick(p => ({ ...p, [tab]: index })); setPage(0); resetTest(); setPractice(false); clearAll(); };
+  const startTest = () => { const t = Date.now(); setNow(t); setTest({ startedAt: t, submittedAt: null }); };
+  const goPaper = (index: number) => { setPick(p => ({ ...p, [tab]: index })); setPage(0); resetTest(); setTestMode(false); setPractice(false); clearAll(); };
   const showPractice = (on: boolean) => { setPractice(on); setPage(0); clearAll(); };
   const toPanel = () => document.getElementById("sample-papers")?.scrollIntoView({ behavior: "smooth", block: "start" });
 
   // Mock test score: objective questions answered so far.
-  const mcqs = tab === "mock" ? base.filter(q => q.options) : [];
+  const mcqs = asTest ? base.filter(q => q.options) : [];
   const done = mcqs.filter(q => chosen[q.id] !== undefined); const right = done.filter(q => chosen[q.id] === q.correct);
   // Net marks: negative marking takes off each wrong answer's penalty (unanswered questions cost nothing).
   const wrongMarks = done.filter(q => chosen[q.id] !== q.correct).reduce((sum, q) => sum + (q.negative ?? 0), 0);
   const objectiveMarks = Math.round((right.reduce((sum, q) => sum + q.marks, 0) - wrongMarks) * 100) / 100;
-  const running = tab === "mock" && test.startedAt !== null && test.submittedAt === null;
+  const running = asTest && test.startedAt !== null && test.submittedAt === null;
   const remaining = running && paper ? paper.minutes * 60 - (now - test.startedAt!) / 1000 : 0;
   const submit = () => setTest(t => t.startedAt !== null && t.submittedAt === null ? { ...t, submittedAt: Date.now() } : t);
   // The clock ticks once a second while a mock runs, and submits the paper when time is up.
@@ -206,36 +243,48 @@ export function ExamSamplePapers({ set, title, boardName, officialHref = "", arc
       <div className={styles.chips} role="group" aria-label={tab === "years" ? "Year" : tab === "mock" ? "Mock test" : "Sample paper"}>
         {papers.map((p, i) => ({ p, i })).filter(({ i }) => tab !== "years" || Math.floor(i / YEARS_PER_PAGE) === yearPage).map(({ p, i }) =>
           <button key={p.id} type="button" aria-pressed={pick[tab] === i} onClick={() => goPaper(i)}>{tab === "years" ? (p.series ? `${p.year} ${p.series}` : p.year) : tab === "mock" ? `Mock ${i + 1}` : `Paper ${i + 1}`}
-            {tab === "years" && officialYears.includes(p.year!) && <BadgeCheck size={14} className={styles.officialMark} aria-label="official paper" />}</button>)}
+            {tab === "years" && officialYears.includes(p.year!) && <BadgeCheck size={14} className={styles.officialMark} aria-label="official paper" />}
+            {isLocked(p) && <Lock size={12} className={styles.lockMark} aria-label="members only" />}{p.remote?.free && <small className={styles.freeMark}>Free</small>}</button>)}
       </div>
       {tab === "years" && yearPages > 1 && <button type="button" className={styles.step} aria-label="Older years" disabled={yearPage >= yearPages - 1} onClick={() => setYearPage(p => p + 1)}>›</button>}
     </div>}
 
     {loading && <div className={styles.loading} aria-busy="true">Loading the {year} paper…</div>}
+    {remoteLoading && <div className={styles.loading} aria-busy="true">Loading {practicePaper?.title}…</div>}
+    {remoteId && !remoteLoading && !paper && <div className={styles.locked} role="status">
+      <Lock size={22} aria-hidden="true" />
+      <div><h3>{practicePaper?.title}</h3>
+        <p>{locked === "subscription_required" ? "This full paper opens with a membership. The free paper is marked Free above; choose a plan to open every year's paper, with answers, explanations and the timed test."
+          : locked === "signin_required" ? "Sign in to open this paper." : "This paper is not ready yet. Please check back soon."}</p>
+        {locked && plansHref && <a className={styles.start} href={plansHref}>{locked === "subscription_required" ? "Choose a plan" : "Sign in"}</a>}</div>
+    </div>}
     {paper && <div className={styles.paperHead}>
       <div><h3>{paper.title}{isOfficial && <span className={styles.officialBadge}><BadgeCheck size={14} aria-hidden="true" />Official paper</span>}</h3>
         {paper.official && <p className={styles.printed}>{paper.official.paper}{paper.official.set && ` · ${paper.official.set}`}</p>}
         <p><span>{paper.questions.length} questions</span><span>{paper.marks} marks</span><span><Clock size={13} aria-hidden="true" />{paper.minutes} min</span>{sections.map(([s, n]) => <span key={s} title={paper.sectionNames?.[s]}>{paper.sectionNames?.[s] ? `Section ${s} · ${paper.sectionNames[s]}` : sectionName(s, isOfficial)}: {n}</span>)}</p></div>
       <div className={styles.headActions}>
-        {tab === "mock" && <div className={styles.score} aria-live="polite">
+        {asTest && <div className={styles.score} aria-live="polite">
           {test.startedAt === null && <><strong><Timer size={18} aria-hidden="true" />{paper.minutes} min</strong><small>The clock starts when you begin</small>
-            <button type="button" className={styles.start} onClick={() => { const t = Date.now(); setNow(t); setTest({ startedAt: t, submittedAt: null }); }}><Timer size={14} aria-hidden="true" />Start test</button></>}
+            <button type="button" className={styles.start} onClick={startTest}><Timer size={14} aria-hidden="true" />Start test</button></>}
           {running && <><strong data-low={remaining < 300 || undefined} role="timer" aria-label="Time left">{clock(remaining)}</strong><small>{done.length} of {mcqs.length} objective answered</small>
             <button type="button" className={styles.start} onClick={submit}><Send size={14} aria-hidden="true" />Submit</button></>}
           {test.submittedAt !== null && <><strong>{right.length}/{mcqs.length}</strong><small>objective correct · {objectiveMarks} of {paper.marks} marks{wrongMarks ? ` after −${Math.round(wrongMarks * 100) / 100} negative` : ""} · time used {clock((test.submittedAt - test.startedAt!) / 1000)}</small>
             <button type="button" onClick={resetTest}><RotateCcw size={13} aria-hidden="true" />Retake</button></>}
+          {tab === "years" && !running && <button type="button" onClick={() => { resetTest(); setTestMode(false); }}><LogOut size={13} aria-hidden="true" />Back to the paper</button>}
         </div>}
-        {tab !== "mock" && <div className={styles.print} role="group" aria-label="Paper form">
+        {tab === "years" && paper.timed && !asTest && <button type="button" className={styles.start} onClick={() => { resetTest(); setTestMode(true); setPage(0); clearAll(); }}><Timer size={14} aria-hidden="true" />Take as a timed test</button>}
+        {!asTest && <div className={styles.print} role="group" aria-label="Paper form">
           <button type="button" aria-pressed={!solved} onClick={() => setSolved(false)}><PencilLine size={14} aria-hidden="true" />Unsolved</button>
           <button type="button" aria-pressed={solved} onClick={() => setSolved(true)}><BookOpenCheck size={14} aria-hidden="true" />Solved</button>
         </div>}
         <div className={styles.print}>
           <button type="button" onClick={() => setPrinting("paper")}><Printer size={14} aria-hidden="true" />Print unsolved</button>
           {!running && <button type="button" onClick={() => setPrinting("answers")}><Printer size={14} aria-hidden="true" />Print solved</button>}
+          {!running && paper.remote && <button type="button" onClick={() => setPrinting("key")}><KeyRound size={14} aria-hidden="true" />Print answer key</button>}
         </div>
       </div>
     </div>}
-    {tab === "mock" && paper && test.submittedAt !== null && test.startedAt !== null && mcqs.length > 0 && <ResultReport title={paper.title ?? "Mock test"} subtitle={`${boardName} · objective section`}
+    {asTest && paper && test.submittedAt !== null && test.startedAt !== null && mcqs.length > 0 && <ResultReport title={paper.title ?? "Mock test"} subtitle={`${boardName} · objective section`}
       seconds={Math.round((test.submittedAt - test.startedAt) / 1000)}
       rows={mcqs.map(q => { const mine = chosen[q.id]; const status = mine === undefined ? "skipped" : mine === q.correct ? "correct" : "wrong";
         return { status, subject: q.ch, marks: q.marks, earned: status === "correct" ? q.marks : status === "wrong" ? -(q.negative ?? 0) : 0 }; })} />}
@@ -264,9 +313,9 @@ export function ExamSamplePapers({ set, title, boardName, officialHref = "", arc
     <p className={styles.count} aria-live="polite">{rows.length ? `Showing ${safePage * PAPER_PAGE_SIZE + 1}–${safePage * PAPER_PAGE_SIZE + visible.length} of ${rows.length} ${rows.length === 1 ? "question" : "questions"}` : "No question matches."}
       {!rows.length && <button type="button" onClick={clearAll}>Clear search and filters</button>}</p>
     <ol className={styles.list} key={`${tab}-${paper?.id ?? "asked"}-${safePage}`}>
-      {visible.map(({ q, n }, i) => <QuestionCard key={`${q.id}-${solved}`} n={n} q={q} solved={tab !== "mock" && solved} freshContext={i === 0 || visible[i - 1].q.context !== q.context} freshFigure={i === 0 || visible[i - 1].q.figure?.src !== q.figure?.src} exam={tab === "mock" ? { running, submitted: test.submittedAt !== null } : undefined} chosen={chosen[q.id]} onChoose={option => setChosen(c => ({ ...c, [q.id]: option }))} />)}
+      {visible.map(({ q, n }, i) => <QuestionCard key={`${q.id}-${solved}-${asTest}`} n={n} q={q} solved={!asTest && solved} freshContext={i === 0 || visible[i - 1].q.context !== q.context} freshFigure={i === 0 || visible[i - 1].q.figure?.src !== q.figure?.src} exam={asTest ? { running, submitted: test.submittedAt !== null } : undefined} chosen={chosen[q.id]} onChoose={option => setChosen(c => ({ ...c, [q.id]: option }))} />)}
     </ol>
     {pages > 1 && <Pager page={safePage} pages={pages} label="Question pages" onPage={next => { setPage(next); toPanel(); }} />}
-    {printing && paper && <PrintPaper paper={paper} answers={printing === "answers"} boardName={boardName} />}
+    {printing && paper && <PrintPaper paper={paper} answers={printing === "key" ? "key" : printing === "answers"} boardName={boardName} />}
   </div></ExamContent>;
 }

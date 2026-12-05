@@ -15,6 +15,7 @@
  *   npm run official:examples -- --dry-run                          # the work per package and an estimated cost, no calls
  *   npm run official:examples -- --packages nextjs --limit 5        # a pilot of five
  *   npm run official:examples -- --packages react --only useState   # one API
+ *   npm run official:examples -- --names-file names.json          # only these: { "<package>": ["<name>", …] }
  *   npm run official:examples -- --model claude-sonnet-5-5          # a cheaper model
  *
  * Needs ANTHROPIC_API_KEY. --concurrency (default 4) caps APIs in flight.
@@ -37,6 +38,10 @@ const effort = option("effort") ?? "medium";
 const concurrency = Number(option("concurrency") ?? 4);
 const limit = option("limit") ? Number(option("limit")) : Infinity;
 const only = list("only"), packages = list("packages");
+/** --names-file: a JSON object of package id → the API names to write, for a run scoped to an approved list. */
+const namesFile = option("names-file");
+const allowed = namesFile ? JSON.parse(readFileSync(namesFile, "utf8")) as Record<string, string[]> : undefined;
+const allowedSets = allowed ? new Map(Object.entries(allowed).map(([id, names]) => [officialSlug(id), new Set(names)])) : undefined;
 const dryRun = flag("dry-run"), retryRejected = flag("retry-rejected");
 const cardsDir = join(process.cwd(), "content", "official", "api");
 const outDir = join(process.cwd(), "content", "official", "api-examples");
@@ -164,7 +169,7 @@ async function main() {
     if (!existing.has(item.file)) existing.set(item.file, readJson(join(outDir, `${item.file}.json`)));
     return Boolean(existing.get(item.file)![item.key]);
   };
-  const queue = all.filter(item => !rejected.has(`${item.file}\u0000${item.key}`) && (!only || only.includes(item.key)) && !done(item)).slice(0, limit);
+  const queue = all.filter(item => !rejected.has(`${item.file}\u0000${item.key}`) && (!only || only.includes(item.key)) && (!allowedSets || allowedSets.get(item.file)?.has(item.key)) && !done(item)).slice(0, limit);
   console.log(`api examples: ${all.length} APIs with an official example, ${queue.length} to write with ${model} (effort ${effort})`);
   if (dryRun) {
     const byFile = new Map<string, number>();

@@ -1,4 +1,1284 @@
 {
+ "\"use memo\"": {
+  "sourceUrl": "https://react.dev/reference/react-compiler/directives/use-memo",
+  "sourceTitle": "\"use memo\" directive – React API Reference",
+  "summary": "\"use memo\" marks a function for React Compiler optimization. It is mainly useful in annotation mode, where optimization is explicit.",
+  "explanation": "Place \"use memo\" as the first statement in a function. The React Compiler then analyzes that function during the build and can memoize values and components to reduce repeated work. Its effect depends on the compiler's compilation mode.",
+  "syntax": "function FunctionName() {\n  \"use memo\";\n  // ...\n}",
+  "parameters": [],
+  "returns": "",
+  "example": {
+   "title": "Mark a component for optimization",
+   "code": "function ProductCard({ product }) {\n  \"use memo\";\n  return <article>{product.name}</article>;\n}",
+   "language": "tsx",
+   "explanation": "The directive marks this component for optimization when the compiler is configured for annotation mode."
+  },
+  "useCases": [
+   {
+    "title": "Opt in to optimization",
+    "scenario": "Annotation mode"
+   },
+   {
+    "title": "Optimize selected components",
+    "scenario": "Gradual compiler adoption"
+   },
+   {
+    "title": "Confirm compiler optimization",
+    "scenario": "Build verification"
+   }
+  ],
+  "related": [
+   "\"use no memo\"",
+   "compilationMode",
+   "React Compiler"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "What does \"use memo\" do?",
+    "answer": "\"use memo\" marks a function for React Compiler optimization. The compiler analyzes the function during the build and can memoize values and components.",
+    "followUp": "When is the directive required? In annotation mode, every function that should be optimized needs the directive; in all mode, it is unnecessary because everything is optimized by default."
+   },
+   {
+    "question": "How does compilation mode change the directive's behavior?",
+    "answer": "In annotation mode, only functions with the directive are optimized. In infer mode, the compiler uses naming patterns: PascalCase for components and the use prefix for hooks.",
+    "followUp": "What should you do when infer mode skips a component? Fix its naming convention instead of adding the directive solely to force compilation."
+   },
+   {
+    "question": "What rules apply to the directive's placement and spelling?",
+    "answer": "The directive must be the first statement in the function body and must use exactly the text \"use memo\" in single or double quotes. Comments are allowed before it.",
+    "followUp": "How can you verify the result? Inspect the compiled build output or look for the Memo badge in React DevTools."
+   }
+  ],
+  "keyPoints": [
+   "Write the directive at the start of a function to request compiler optimization for that function.",
+   "Optimization happens during the build, not as a runtime command.",
+   "The compiler can memoize values and components to avoid some repeated calculations and renders.",
+   "Annotation mode uses the directive as an explicit opt-in for each function.",
+   "The directive adds no value in all mode because optimization is already enabled by default.",
+   "React DevTools can help confirm that a component was optimized."
+  ],
+  "gotchas": [
+   "Put the directive before all other statements in the function. Comments may appear before it.",
+   "Use single or double quotes. Do not write the directive as a template literal.",
+   "Do not rely on later directives in the same function.",
+   "In infer mode, rename a component to PascalCase or a hook to start with use when automatic detection misses it."
+  ],
+  "checkedAt": "2026-12-05"
+ },
+ "\"use no memo\"": {
+  "sourceUrl": "https://react.dev/reference/react-compiler/directives/use-no-memo",
+  "sourceTitle": "\"use no memo\" – React",
+  "summary": "\"use no memo\" tells React Compiler to skip optimizing a function. Place it first in the function, or at the top of a module to skip functions in that file.",
+  "explanation": "React Compiler normally analyzes functions during the build and may optimize them. Placing \"use no memo\" first in a function creates a boundary that makes the compiler skip that function, leaving its code as written. A module-level directive applies to every function in the file.",
+  "syntax": "\"use no memo\";",
+  "parameters": [],
+  "returns": "",
+  "example": {
+   "title": "Skip optimization for one component",
+   "code": "function DataProcessor({ data }: { data: string[] }) {\n  \"use no memo\";\n  return <div>{data.join(\", \")}</div>;\n}",
+   "language": "tsx",
+   "explanation": "The directive makes React Compiler leave this component unoptimized."
+  },
+  "useCases": [
+   {
+    "title": "Debug a compiler issue",
+    "scenario": "A component behaves differently after compiler optimization, so you need to isolate the cause."
+   },
+   {
+    "title": "Wrap incompatible library code",
+    "scenario": "A third-party hook or library may not work correctly with compiler optimization."
+   },
+   {
+    "title": "Skip a module",
+    "scenario": "A whole module needs a temporary compiler opt-out during investigation."
+   }
+  ],
+  "related": [
+   "use memo",
+   "React Compiler",
+   "Compiling Libraries"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "How do you exclude one function from React Compiler optimization?",
+    "answer": "Add \"use no memo\" as the first statement in a function body. React Compiler then skips that function during optimization.",
+    "followUp": "Does it only work when the compiler is in a selective mode? No. The directive takes precedence over the compiler's compilation modes."
+   },
+   {
+    "question": "Can the directive apply to a whole module?",
+    "answer": "Yes. Put \"use no memo\" at the top of the file. The directive then causes functions in that module to be skipped.",
+    "followUp": "What happens if a function also has its own directive? The function-level directive overrides the module-level setting."
+   },
+   {
+    "question": "When is this directive appropriate?",
+    "answer": "Use it to isolate suspected compiler problems or to protect code that does not work correctly with compiler optimization, such as a third-party integration. It should be used sparingly and temporarily.",
+    "followUp": "What should you do after identifying the problem? Remove the escape hatch and correct the underlying Rules of React issue or compatibility problem."
+   }
+  ],
+  "keyPoints": [
+   "A function containing the directive is not optimized by React Compiler.",
+   "The opt-out wins over global compiler settings and other directives.",
+   "Skipped functions remain as the developer wrote them.",
+   "A file-level directive skips functions throughout that module.",
+   "A function-level declaration has priority over the module-level declaration.",
+   "A useful first case is temporarily disabling optimization to investigate a suspected compiler issue."
+  ],
+  "gotchas": [
+   "Put the directive before all executable statements in the function. Comments may come before it.",
+   "Use a quoted string with single or double quotes. Do not use a template literal.",
+   "Use it briefly while investigating a compiler problem, then fix the underlying issue and remove it.",
+   "Do not change the spelling or spacing. The documented alias is \"use no forget\"."
+  ],
+  "checkedAt": "2026-12-05"
+ },
+ "<form>": {
+  "sourceUrl": "https://react.dev/reference/react-dom/components/form",
+  "sourceTitle": "<form> – React",
+  "summary": "The React <form> component creates controls for submitting information. Its action can be a URL for normal browser behavior or a function that receives submitted FormData.",
+  "explanation": "The built-in form component creates controls for submitting information. Its action can be a URL for normal browser submission or a function that receives the submitted FormData. React runs function actions in a Transition, and a button or submit input can replace the form action with formAction.",
+  "syntax": "<form action={action} method={method} onSubmit={onSubmit}>...</form>",
+  "parameters": [
+   {
+    "name": "action",
+    "type": "string | function",
+    "description": "A URL string or a function receiving the submitted FormData."
+   },
+   {
+    "name": "method",
+    "type": "string",
+    "description": "The HTTP method for a URL action; it defaults to get."
+   },
+   {
+    "name": "onSubmit",
+    "type": "function",
+    "description": "An event handler called when the form is submitted."
+   }
+  ],
+  "returns": "A form element that renders interactive controls for submitting information.",
+  "example": {
+   "title": "Submit form data with an action",
+   "code": "export default function Search() {\n  async function search(formData: FormData) {\n    const query = formData.get('query');\n    alert(`You searched for '${query}'`);\n  }\n\n  return (\n    <form action={search}>\n      <input name=\"query\" />\n      <button type=\"submit\">Search</button>\n    </form>\n  );\n}",
+   "language": "tsx",
+   "explanation": "The function receives the submitted FormData when the user submits the form."
+  },
+  "useCases": [
+   {
+    "title": "Standard browser submission",
+    "scenario": "Use a URL action when the browser should submit to a server endpoint with normal HTML behavior."
+   },
+   {
+    "title": "Handle submitted values",
+    "scenario": "Use a function action to process FormData in React."
+   },
+   {
+    "title": "Show pending state",
+    "scenario": "Use useFormStatus to disable a submit button and show progress during submission."
+   },
+   {
+    "title": "Optimistic updates",
+    "scenario": "Use useOptimistic to show an expected result before a background operation completes."
+   }
+  ],
+  "related": [
+   "useFormStatus",
+   "useOptimistic",
+   "useActionState",
+   "Server Function",
+   "formAction",
+   "Error Boundary"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "What can the form action prop contain?",
+    "answer": "The action prop accepts either a URL or a function. A URL uses normal HTML form behavior; a function receives the submitted FormData and runs in a React Transition.",
+    "followUp": "How can a submit button use a different action? Add a formAction prop to that button or to a submit input; it overrides the form action."
+   },
+   {
+    "question": "How does a function action receive submitted values?",
+    "answer": "Controls contribute their values when they have name attributes. The function action receives the submitted values as one FormData object.",
+    "followUp": "How can extra data be sent? Use a hidden input, bind a value to a Server Function, or read values in a client function before calling the Server Function."
+   },
+   {
+    "question": "How do you show that a form submission is pending?",
+    "answer": "Use useFormStatus in a component rendered inside the form. Its pending value can disable the submit button and show a submitting label.",
+    "followUp": "How can the interface update before the request finishes? Use useOptimistic to display the expected result while the background operation runs."
+   }
+  ],
+  "keyPoints": [
+   "Use form to group controls that submit user-entered information.",
+   "A URL action keeps standard browser form submission behavior.",
+   "A function action lets React handle the submission with your code.",
+   "A particular submit control can select a different action with formAction.",
+   "Use useFormStatus inside the form tree to read whether submission is pending."
+  ],
+  "gotchas": [
+   "A function action always uses POST, even when the method prop has another value.",
+   "Function actions receive one FormData argument, so controls need name attributes to contribute values.",
+   "Showing submission errors before JavaScript loads requires a Client Component, a Server Function, and useActionState."
+  ],
+  "checkedAt": "2026-12-05"
+ },
+ "<img>": {
+  "sourceUrl": "https://react.dev/reference/react-dom/components/img",
+  "sourceTitle": "<img> – React",
+  "summary": "React’s built-in img component embeds an image with src. Add alt text for accessibility, and add width and height when known to reserve layout space.",
+  "explanation": "The built-in browser img component displays an image from src. Use alt to describe meaningful images, and use width and height when known so the browser can reserve space before loading. During server rendering, React can add a preload hint unless loading is lazy or fetchPriority is low.",
+  "syntax": "<img src=\"image-url\" alt=\"description\" />",
+  "parameters": [
+   {
+    "name": "src",
+    "type": "string",
+    "description": "Image URL."
+   },
+   {
+    "name": "alt",
+    "type": "string",
+    "description": "Alternative text, or an empty string for a decorative image."
+   },
+   {
+    "name": "width",
+    "type": "number | string",
+    "description": "Rendered image width."
+   },
+   {
+    "name": "height",
+    "type": "number | string",
+    "description": "Rendered image height."
+   },
+   {
+    "name": "srcSet",
+    "type": "string",
+    "description": "Candidate image sources."
+   },
+   {
+    "name": "loading",
+    "type": "string",
+    "description": "Image loading behavior: eager or lazy."
+   },
+   {
+    "name": "fetchPriority",
+    "type": "string",
+    "description": "Fetch priority: high, low, or auto."
+   },
+   {
+    "name": "onLoad",
+    "type": "event handler function",
+    "description": "Called when loading finishes."
+   },
+   {
+    "name": "onError",
+    "type": "event handler function",
+    "description": "Called when loading fails."
+   }
+  ],
+  "returns": "A rendered browser img element.",
+  "example": {
+   "title": "Display an image",
+   "code": "export default function Profile() {\n  return (\n    <img\n      src=\"https://example.com/photo.jpg\"\n      alt=\"A person walking through a park\"\n      width={640}\n      height={480}\n    />\n  );\n}",
+   "language": "tsx",
+   "explanation": "This renders an image with alternative text and known dimensions."
+  },
+  "useCases": [
+   {
+    "title": "Display an image",
+    "scenario": "Show a meaningful photo or illustration."
+   },
+   {
+    "title": "Lazy-load an image",
+    "scenario": "Avoid delaying content for below-the-fold images."
+   },
+   {
+    "title": "Choose from image candidates",
+    "scenario": "Offer multiple image files for different display conditions."
+   }
+  ],
+  "related": [
+   "preload",
+   "ViewTransition",
+   "Suspense"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "How do you render an accessible image?",
+    "answer": "Use src for the image URL and alt for its text alternative. Use alt=\"\" when the image is only decorative. Width and height can reserve layout space before the image loads.",
+    "followUp": "How can you stop automatic server preloading? Add loading=\"lazy\" or fetchPriority=\"low\" to the image. An explicit preload can be created with preload."
+   },
+   {
+    "question": "When does React preload an image during server rendering?",
+    "answer": "React automatically creates a server-rendering preload hint for an img by default. loading=\"lazy\" and fetchPriority=\"low\" prevent that automatic hint, while their normal HTML behavior remains.",
+    "followUp": "What is the difference between the two controls? loading=\"lazy\" asks the browser to delay loading near the viewport; fetchPriority=\"low\" changes relative fetch priority."
+   },
+   {
+    "question": "How does img interact with ViewTransition?",
+    "answer": "During a ViewTransition update, React waits up to 500 ms for visible images to load. This includes new images and existing images whose src or srcSet changes. loading=\"lazy\" or an onLoad handler opts an image out.",
+    "followUp": "Does fetchPriority=\"low\" also opt out? Not for a client-rendered View Transition; use loading=\"lazy\" or onLoad."
+   }
+  ],
+  "keyPoints": [
+   "Use the built-in img component to embed an image in a React component.",
+   "alt provides the text alternative. Use an empty string for a decorative image.",
+   "srcSet provides multiple image candidates so the browser can choose a suitable source.",
+   "loading=\"lazy\" asks the browser to delay loading until the image is near the viewport."
+  ],
+  "gotchas": [
+   "Do not use an empty src value. Omit the img or pass null to src when no image should render.",
+   "An img is a void element. Do not put children inside it or pass dangerouslySetInnerHTML.",
+   "For a client-rendered View Transition, low fetch priority does not opt the image out of waiting. Use loading=\"lazy\" or an onLoad handler instead."
+  ],
+  "checkedAt": "2026-12-05"
+ },
+ "<input>": {
+  "sourceUrl": "https://react.dev/reference/react-dom/components/input",
+  "sourceTitle": "<input> – React",
+  "summary": "React’s built-in <input> component renders browser form controls. Use defaultValue or defaultChecked for an initial value, or value or checked with onChange to control the input.",
+  "explanation": "The built-in React DOM input renders text fields, checkboxes, radios, file controls, and other HTML input types. Use defaultValue or defaultChecked for an initial value, or use value or checked with an onChange handler for a controlled input.",
+  "syntax": "<input />",
+  "parameters": [
+   {
+    "name": "type",
+    "type": "string",
+    "description": "The input type, such as text, checkbox, radio, file, or submit."
+   },
+   {
+    "name": "value",
+    "type": "string",
+    "description": "The current text for a controlled text input, or submitted form data for a radio button."
+   },
+   {
+    "name": "checked",
+    "type": "boolean",
+    "description": "The current selected state for a controlled checkbox or radio button."
+   },
+   {
+    "name": "defaultValue",
+    "type": "string",
+    "description": "The initial text for an uncontrolled text input."
+   },
+   {
+    "name": "defaultChecked",
+    "type": "boolean",
+    "description": "The initial selected state for an uncontrolled checkbox or radio button."
+   },
+   {
+    "name": "name",
+    "type": "string",
+    "description": "The form field name used when form data is submitted."
+   },
+   {
+    "name": "onChange",
+    "type": "Event handler function",
+    "description": "A function called when the user changes the input."
+   }
+  ],
+  "returns": "A browser input element rendered in the React DOM.",
+  "example": {
+   "title": "Controlled text input",
+   "code": "import { useState } from 'react';\n\nexport default function NameForm() {\n  const [name, setName] = useState('');\n\n  return (\n    <label>\n      Name:\n      <input\n        name=\"name\"\n        value={name}\n        onChange={event => setName(event.target.value)}\n      />\n    </label>\n  );\n}",
+   "language": "tsx",
+   "explanation": "This controlled input keeps its text in state and updates that state after each edit."
+  },
+  "useCases": [
+   {
+    "title": "Uncontrolled forms",
+    "scenario": "Collect form data without storing every edit in React state."
+   },
+   {
+    "title": "Controlled text fields",
+    "scenario": "Show other UI that changes as the user types."
+   },
+   {
+    "title": "Checkboxes and radio buttons",
+    "scenario": "Let users choose one or more options."
+   },
+   {
+    "title": "Other HTML input types",
+    "scenario": "Let users select files or enter specialized values."
+   }
+  ],
+  "related": [
+   "useId",
+   "useState",
+   "<form>",
+   "<label>",
+   "<button>"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "What is an uncontrolled input?",
+    "answer": "An uncontrolled input keeps its current value in the browser. Use defaultValue or defaultChecked only to set its starting value.",
+    "followUp": "How can you initialize an uncontrolled checkbox? Use defaultChecked={true}; do not use checked unless React should control it."
+   },
+   {
+    "question": "How do you make a text input controlled?",
+    "answer": "A controlled text input receives its current text through value. Its onChange handler must synchronously update the state used for value.",
+    "followUp": "What happens if onChange does not update that state? React keeps rendering the old value, so user edits do not persist."
+   },
+   {
+    "question": "How should an input be labeled?",
+    "answer": "Use a label around the input, or connect label htmlFor to input id. This lets users activate the field through the label and gives assistive technology its label.",
+    "followUp": "How should the id be made unique when a component can render more than once? Generate it with React useId."
+   }
+  ],
+  "keyPoints": [
+   "Render <input /> to create a browser input. Without a type prop, it is a text input.",
+   "Use the type prop to choose the input kind, such as checkbox or radio.",
+   "Use defaultValue to set the starting text of an uncontrolled text input.",
+   "For controlled text, checkbox, or radio inputs, pair value or checked with onChange.",
+   "Give form inputs a name so submitted form data includes a key for each field.",
+   "Associate each input with a label. Nest the input or match label htmlFor with input id.",
+   "React onChange runs when the user changes the input, including on each keystroke for text fields."
+  ],
+  "gotchas": [
+   "Do not change an input from uncontrolled to controlled, or the reverse. Decide which mode it uses when it is created.",
+   "A controlled input must update the value or checked state during the change event, or typing and selection will not behave correctly.",
+   "Set type=\"button\" for buttons that should not submit a form. Use type=\"submit\" explicitly for submit buttons.",
+   "Do not put nested content inside an input element. Put its label text in a label element."
+  ],
+  "checkedAt": "2026-12-05"
+ },
+ "<link>": {
+  "sourceUrl": "https://react.dev/reference/react-dom/components/link",
+  "sourceTitle": "<link> – React",
+  "summary": "The built-in React DOM <link> component adds external resources or link metadata. React normally places it in document.head and can manage stylesheet loading, ordering, and deduplication.",
+  "explanation": "Render the built-in React DOM component to add external resources or link metadata. React normally places its DOM node in document.head, and it can manage stylesheet loading, ordering, and deduplication when you provide the required props.",
+  "syntax": "<link rel=\"relationship\" href=\"resource-url\" />",
+  "parameters": [
+   {
+    "name": "rel",
+    "type": "string",
+    "description": "Required relationship to the linked resource."
+   },
+   {
+    "name": "href",
+    "type": "string",
+    "description": "Resource URL."
+   },
+   {
+    "name": "precedence",
+    "type": "string",
+    "description": "Ordering group for managed stylesheets."
+   },
+   {
+    "name": "media",
+    "type": "string",
+    "description": "Media query that limits a stylesheet."
+   },
+   {
+    "name": "title",
+    "type": "string",
+    "description": "Name of an alternative stylesheet."
+   },
+   {
+    "name": "disabled",
+    "type": "boolean",
+    "description": "Disables the stylesheet and disables special stylesheet handling."
+   },
+   {
+    "name": "onLoad",
+    "type": "function",
+    "description": "Called when the resource loads."
+   },
+   {
+    "name": "onError",
+    "type": "function",
+    "description": "Called when loading fails."
+   },
+   {
+    "name": "hrefLang",
+    "type": "string",
+    "description": "Language of the linked resource."
+   },
+   {
+    "name": "integrity",
+    "type": "string",
+    "description": "Cryptographic resource hash."
+   },
+   {
+    "name": "type",
+    "type": "string",
+    "description": "MIME type of the linked resource."
+   }
+  ],
+  "returns": "A link DOM element. React normally places it in document.head; managed stylesheets may suspend, deduplicate, and be ordered by precedence.",
+  "example": {
+   "title": "Add a stylesheet",
+   "code": "import { Suspense } from 'react';\n\nexport default function Page() {\n  return (\n    <Suspense fallback={<p>Loading styles…</p>}>\n      <link rel=\"stylesheet\" href=\"/page.css\" precedence=\"page\" />\n      <p>Page content</p>\n    </Suspense>\n  );\n}",
+   "language": "tsx",
+   "explanation": "This component adds a stylesheet. The precedence prop lets React place it among other stylesheets."
+  },
+  "useCases": [
+   {
+    "title": "Add external resources",
+    "scenario": "A page needs an icon or font."
+   },
+   {
+    "title": "Load a stylesheet",
+    "scenario": "A component owns a page stylesheet."
+   },
+   {
+    "title": "Avoid duplicate stylesheet links",
+    "scenario": "Several components use the same CSS file."
+   },
+   {
+    "title": "Control CSS order",
+    "scenario": "Several stylesheets must override one another predictably."
+   }
+  ],
+  "related": [
+   "preinit",
+   "Suspense",
+   "style"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "Where does React place a link component?",
+    "answer": "The built-in link component adds external resources or link metadata. React usually places its DOM element in document.head, even when a component renders it elsewhere.",
+    "followUp": "What prevents that placement? An itemProp prop, or onLoad/onError handlers, disables the special placement behavior."
+   },
+   {
+    "question": "How does precedence affect stylesheets?",
+    "answer": "For rel=\"stylesheet\", precedence tells React how to order the stylesheet relative to others. Stylesheets with the same precedence are grouped together.",
+    "followUp": "Are precedence names predefined? No. React infers order from when it first discovers each precedence value."
+   },
+   {
+    "question": "How are repeated stylesheet links handled?",
+    "answer": "React deduplicates stylesheet links when they have the same href. Multiple components can render the same stylesheet, but React puts only one link in the document.",
+    "followUp": "When does deduplication not use the special stylesheet behavior? If precedence is missing, or if onLoad, onError, or disabled is supplied."
+   }
+  ],
+  "keyPoints": [
+   "Use link for stylesheets, fonts, icons, and other external resources.",
+   "The rel prop is required and identifies the link's relationship.",
+   "React orders precedence values by discovery order; later discovered values rank higher.",
+   "Same-href stylesheet links render as one DOM link when special stylesheet handling applies.",
+   "A managed stylesheet can suspend its rendering component while it loads.",
+   "The media prop limits when a stylesheet applies."
+  ],
+  "gotchas": [
+   "A stylesheet needs precedence for React's special stylesheet behavior. Without it, React does not manage the stylesheet specially.",
+   "These props disable React's special stylesheet handling.",
+   "An itemProp link describes metadata for part of the page, so React does not move it to the document head.",
+   "Use link for head resources and metadata, not as ordinary visible page content."
+  ],
+  "checkedAt": "2026-12-05"
+ },
+ "<meta>": {
+  "sourceUrl": "https://react.dev/reference/react-dom/components/meta",
+  "sourceTitle": "<meta> – React",
+  "summary": "React’s built-in <meta> component adds document metadata. React normally places it in the document head, even when a nested component renders it.",
+  "explanation": "Render the built-in React DOM component with one metadata selector: name, httpEquiv, charset, or itemProp. React normally places it in the document head, but itemProp keeps the metadata with the item it describes.",
+  "syntax": "<meta name=\"...\" content=\"...\" />",
+  "parameters": [
+   {
+    "name": "content",
+    "type": "string",
+    "description": "The metadata value, or the directive behavior when used with httpEquiv."
+   },
+   {
+    "name": "name",
+    "type": "string",
+    "description": "Names the kind of document metadata."
+   },
+   {
+    "name": "charset",
+    "type": "string",
+    "description": "Sets the document character set; the documented valid value is utf-8."
+   },
+   {
+    "name": "httpEquiv",
+    "type": "string",
+    "description": "Sets a document-processing directive."
+   },
+   {
+    "name": "itemProp",
+    "type": "string",
+    "description": "Associates metadata with a specific item."
+   }
+  ],
+  "returns": "A DOM <meta> element, normally placed in the document head; itemProp metadata is rendered with its associated item.",
+  "example": {
+   "title": "Add document metadata",
+   "code": "export default function Page() {\n  return (\n    <>\n      <meta name=\"description\" content=\"A page about React\" />\n      <h1>React</h1>\n    </>\n  );\n}",
+   "language": "tsx",
+   "explanation": "React moves this metadata element into the document head."
+  },
+  "useCases": [
+   {
+    "title": "Document metadata",
+    "scenario": "Set page-wide information such as a description, author, or keywords."
+   },
+   {
+    "title": "Item metadata",
+    "scenario": "Describe an element or item inside the page using itemScope and itemProp."
+   },
+   {
+    "title": "Processing directives",
+    "scenario": "Set browser-facing directives with httpEquiv."
+   }
+  ],
+  "related": [
+   "link",
+   "script"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "Where does React render a meta element?",
+    "answer": "The built-in meta component creates a DOM meta element. React places it in the document head even when the component is rendered deeper in the tree.",
+    "followUp": "What changes when itemProp is used? React keeps the element in the document flow because it describes a specific item rather than the whole document."
+   },
+   {
+    "question": "How do the main meta props differ?",
+    "answer": "Use name for document metadata, httpEquiv for a processing directive, charset for the document encoding, or itemProp for metadata about a particular item. The content prop supplies the value or directive behavior.",
+    "followUp": "What charset value is allowed? The documentation specifies only utf-8."
+   },
+   {
+    "question": "When should itemProp be used?",
+    "answer": "A meta element with itemProp annotates a specific item, so React renders it like another component instead of putting it in the head. This supports metadata inside an itemScope section.",
+    "followUp": "Why is this useful? It lets a component describe its own item without treating that information as document-wide metadata."
+   }
+  ],
+  "keyPoints": [
+   "Render the built-in meta component to add metadata such as an author, description, or keywords.",
+   "A page component or a nested component can declare the metadata it needs.",
+   "Document-level metadata ends up in the head, regardless of where its React element appears.",
+   "The name prop identifies the type of document metadata.",
+   "Use httpEquiv when the metadata represents a browser processing directive.",
+   "Use itemProp for metadata tied to one item in the page."
+  ],
+  "gotchas": [
+   "Use exactly one metadata selector. Do not combine name, httpEquiv, charset, and itemProp on the same element.",
+   "When using charset, set its value to utf-8."
+  ],
+  "checkedAt": "2026-12-05"
+ },
+ "<option>": {
+  "sourceUrl": "https://react.dev/reference/react-dom/components/option",
+  "sourceTitle": "<option> – React",
+  "summary": "The built-in option component renders one choice inside a select box. Set its value for form submission and control selection through the parent select.",
+  "explanation": "Use option elements inside a select element to create choices. Set value to the data submitted for a selected choice, and use disabled or label when needed. Choose the selected item on the parent select with defaultValue for an uncontrolled select or value for a controlled select.",
+  "syntax": "<option value=\"someOption\">Some option</option>",
+  "parameters": [
+   {
+    "name": "disabled",
+    "type": "boolean",
+    "description": "Prevents selection and dims the option when true."
+   },
+   {
+    "name": "label",
+    "type": "string",
+    "description": "Meaning of the option. The option text is used if omitted."
+   },
+   {
+    "name": "value",
+    "type": "string",
+    "description": "Form value submitted when this option is selected."
+   }
+  ],
+  "returns": "An option element rendered inside a select box.",
+  "example": {
+   "title": "A select box with options",
+   "code": "export default function FruitPicker() {\n  return (\n    <label>\n      Pick a fruit:\n      <select name=\"selectedFruit\" defaultValue=\"banana\">\n        <option value=\"apple\">Apple</option>\n        <option value=\"banana\">Banana</option>\n        <option value=\"orange\">Orange</option>\n      </select>\n    </label>\n  );\n}",
+   "language": "tsx",
+   "explanation": "This renders a select box with three choices. The select starts with banana selected through defaultValue."
+  },
+  "useCases": [
+   {
+    "title": "Render select choices",
+    "scenario": "Create a form field with several choices, such as fruits or categories."
+   },
+   {
+    "title": "Disable a choice",
+    "scenario": "Prevent a user from choosing a temporary or unavailable choice."
+   },
+   {
+    "title": "Add an option label",
+    "scenario": "Provide a separate meaning for an option when its visible text is not enough."
+   }
+  ],
+  "related": [
+   "select",
+   "defaultValue",
+   "value",
+   "input",
+   "progress"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "What is the purpose of the option component?",
+    "answer": "The option component renders one choice inside a select element. Its value is submitted when that choice is selected in a form.",
+    "followUp": "How should the initially selected choice be set? Set defaultValue on the parent select for an uncontrolled field, or value for a controlled field."
+   },
+   {
+    "question": "What do disabled and label do?",
+    "answer": "disabled makes the choice unavailable and displays it as dimmed. label supplies the option's meaning; without it, the option's text is used.",
+    "followUp": "Where is the selection state configured? On the parent select, using defaultValue or value rather than selected on an option."
+   },
+   {
+    "question": "How do you choose between defaultValue and value?",
+    "answer": "Use defaultValue when the select is uncontrolled. Use value when the select is controlled.",
+    "followUp": "What data should each option carry? Give each option a value that represents the data submitted with the form."
+   }
+  ],
+  "keyPoints": [
+   "Place option elements inside a select element to show choices.",
+   "Set disabled to prevent a choice from being selected and to show it as dimmed.",
+   "Use label to provide the option's meaning.",
+   "When label is absent, the option's visible text supplies its meaning.",
+   "Set value to the form data sent when the choice is selected."
+  ],
+  "gotchas": [
+   "Do not set selected on an option. Set the selected value on the parent select with defaultValue or value."
+  ],
+  "checkedAt": "2026-12-05"
+ },
+ "<progress>": {
+  "sourceUrl": "https://react.dev/reference/react-dom/components/progress",
+  "sourceTitle": "<progress> – React",
+  "summary": "Use React’s built-in <progress> component to show how much work is complete. Pass a number for measured progress or null when the amount is unknown.",
+  "explanation": "Render the built-in browser progress element in JSX. Give it a numeric value for completed work, set max when the range is not 0 to 1, or use null when the amount cannot be measured.",
+  "syntax": "<progress value={value} max={max} />",
+  "parameters": [
+   {
+    "name": "max",
+    "type": "number",
+    "description": "The highest value in the progress range. Defaults to 1 when omitted."
+   },
+   {
+    "name": "value",
+    "type": "number | null",
+    "description": "The completed amount. Use a number from 0 to max, or null for indeterminate progress."
+   }
+  ],
+  "returns": "A rendered browser progress indicator.",
+  "example": {
+   "title": "Render progress indicators",
+   "code": "export default function App() {\n  return (\n    <>\n      <progress value={0.5} />\n      <progress value={75} max={100} />\n      <progress value={null} />\n    </>\n  );\n}",
+   "language": "tsx",
+   "explanation": "The first indicator uses the default maximum of 1. The second uses a maximum of 100. The third shows progress with no known amount."
+  },
+  "useCases": [
+   {
+    "title": "Determinate progress",
+    "scenario": "A task has a known completed amount, such as 50 out of 100 units."
+   },
+   {
+    "title": "Indeterminate progress",
+    "scenario": "A task is running, but its final amount cannot be measured."
+   },
+   {
+    "title": "Default scale",
+    "scenario": "A task uses a fractional scale from 0 to 1."
+   }
+  ],
+  "related": [
+   "<option>",
+   "<select>"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "How do you show determinate progress with React?",
+    "answer": "The built-in progress component displays a progress indicator. Pass value as a number between 0 and max to show measured progress.",
+    "followUp": "How do you represent unknown progress? Set value to null so the indicator is indeterminate."
+   },
+   {
+    "question": "What does the max prop control?",
+    "answer": "max sets the highest value in the progress range. If max is omitted, its default is 1.",
+    "followUp": "How would you show 75 percent using a 0-to-100 scale? Render progress with value={75} and max={100}."
+   },
+   {
+    "question": "When should value be null?",
+    "answer": "Use value={null} when the operation is still running but its amount cannot be represented by a number. This produces an indeterminate indicator.",
+    "followUp": "What should you use when the completed amount becomes known? Replace null with a number between 0 and max."
+   }
+  ],
+  "keyPoints": [
+   "React supports the browser's built-in progress element for showing work status.",
+   "Common element props can also be passed to this component.",
+   "The component adds max and value to its common element props.",
+   "max defines the top of the progress scale.",
+   "value accepts a number in range or null for unknown progress."
+  ],
+  "gotchas": [
+   "Use null for an indeterminate indicator. A numeric value represents measured progress.",
+   "Without max, the component treats 1 as the maximum."
+  ],
+  "checkedAt": "2026-12-05"
+ },
+ "<script>": {
+  "sourceUrl": "https://react.dev/reference/react-dom/components/script",
+  "sourceTitle": "<script> – React",
+  "summary": "React's built-in <script> component adds inline or external scripts to the document. External scripts with async={true} can be moved to the head and de-duplicated by src.",
+  "explanation": "Render the built-in React DOM component with either a string child for inline code or a src prop for an external file. An external script with async set to true can be moved to the document head and de-duplicated by its src.",
+  "syntax": "<script>inline code</script>\n<script src=\"script.js\" />",
+  "parameters": [
+   {
+    "name": "children",
+    "type": "string",
+    "description": "Inline script source. Use this instead of src for an inline script."
+   },
+   {
+    "name": "src",
+    "type": "string",
+    "description": "URL of an external script."
+   },
+   {
+    "name": "async",
+    "type": "boolean",
+    "description": "Allows deferred browser execution and enables React's special external-script handling when true."
+   },
+   {
+    "name": "onLoad",
+    "type": "function",
+    "description": "Callback invoked when the script finishes loading."
+   }
+  ],
+  "returns": "A script element in the document.",
+  "example": {
+   "title": "Load an external script",
+   "code": "export default function Page() {\n  return (\n    <>\n      <script\n        async\n        src=\"https://example.com/map-api.js\"\n        onLoad={() => console.log(\"script loaded\")}\n      />\n      <div id=\"map\" />\n    </>\n  );\n}",
+   "language": "tsx",
+   "explanation": "This loads an external script and logs after the browser finishes loading it."
+  },
+  "useCases": [
+   {
+    "title": "Load an external dependency",
+    "scenario": "A component needs a third-party library before it can finish setup."
+   },
+   {
+    "title": "Add inline JavaScript",
+    "scenario": "A page needs a small script embedded directly in its markup."
+   },
+   {
+    "title": "Avoid duplicate script elements",
+    "scenario": "Several components need the same external script."
+   }
+  ],
+  "related": [
+   "preinit",
+   "Suspense",
+   "onLoad"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "How do you render inline and external scripts?",
+    "answer": "Use children for inline JavaScript or src for an external script. The component supports common script attributes such as async, integrity, nonce, and type.",
+    "followUp": "How can you make React manage an external script globally? Render it with src and async={true}; React can move it to the head and de-duplicate matching src values."
+   },
+   {
+    "question": "What special behavior does React provide for external scripts?",
+    "answer": "React can de-duplicate external scripts when they have the same src. With async={true}, React may also move the script to the document head.",
+    "followUp": "What happens if two components render the same script? React inserts only one matching script element into the DOM."
+   },
+   {
+    "question": "When is it safe to use an external script's code?",
+    "answer": "The component may render before the external script finishes loading. Use onLoad to begin depending on the script's exported or global functionality.",
+    "followUp": "How can fetching start earlier? Call preinit when appropriate, because it may let the browser begin fetching before the script component renders."
+   }
+  ],
+  "keyPoints": [
+   "Provide either inline source as children or an external URL through src.",
+   "Use async to let the browser delay script execution until document processing has progressed.",
+   "Use integrity to check that a downloaded script matches its expected cryptographic hash.",
+   "Use nonce when a strict Content Security Policy requires an approved script token.",
+   "Set type to describe whether the script is classic JavaScript, an ES module, or an import map."
+  ],
+  "gotchas": [
+   "Do not change the script props after it renders. React ignores later changes and warns during development.",
+   "Unmounting the component does not guarantee that React removes the script element.",
+   "Wait for onLoad before using APIs supplied by the script.",
+   "Avoid defer with streaming server-rendered components. Use async instead."
+  ],
+  "checkedAt": "2026-12-05"
+ },
+ "<select>": {
+  "sourceUrl": "https://react.dev/reference/react-dom/components/select",
+  "sourceTitle": "<select> – React",
+  "summary": "React's built-in select renders a browser choice box. Use defaultValue for an initial choice, or value with onChange for a controlled select; use multiple for several choices.",
+  "explanation": "Render option elements inside select. Use defaultValue when React should set only the initial choice. Use value with onChange when React must control the current choice. Set multiple to true for several selections.",
+  "syntax": "<select value={value} onChange={handleChange}>\n  <option value=\"...\">...</option>\n</select>",
+  "parameters": [
+   {
+    "name": "value",
+    "type": "string | string[]",
+    "description": "String or an array of strings when multiple is true; controls the selected option in a controlled select."
+   },
+   {
+    "name": "defaultValue",
+    "type": "string | string[]",
+    "description": "String or an array of strings when multiple is true; sets the initial selection for an uncontrolled select."
+   },
+   {
+    "name": "multiple",
+    "type": "boolean",
+    "description": "Boolean; lets the user choose more than one option when true."
+   },
+   {
+    "name": "onChange",
+    "type": "(event) => void",
+    "description": "Change event handler; required for a controlled select and should synchronously update its value."
+   },
+   {
+    "name": "name",
+    "type": "string",
+    "description": "String; names the field used as the key in submitted form data."
+   }
+  ],
+  "returns": "A React element that renders a native browser select box.",
+  "example": {
+   "title": "Controlled select box",
+   "code": "import { useState } from 'react';\n\nexport default function FruitPicker() {\n  const [fruit, setFruit] = useState('orange');\n  return (\n    <label>\n      Fruit:\n      <select value={fruit} onChange={e => setFruit(e.target.value)}>\n        <option value=\"apple\">Apple</option>\n        <option value=\"orange\">Orange</option>\n      </select>\n    </label>\n  );\n}",
+   "language": "tsx",
+   "explanation": "This controlled select keeps its choice in React state and updates that state when the user selects an option."
+  },
+  "useCases": [
+   {
+    "title": "React-driven selection",
+    "scenario": "Use a controlled select when other UI must update after every choice."
+   },
+   {
+    "title": "Simple uncontrolled form",
+    "scenario": "Use defaultValue when the browser should manage the field after its initial choice."
+   },
+   {
+    "title": "Multiple choices",
+    "scenario": "Use multiple when users need to choose several values."
+   },
+   {
+    "title": "Form submission",
+    "scenario": "Use name and FormData when submitting the selection with a form."
+   }
+  ],
+  "related": [
+   "option",
+   "optgroup",
+   "datalist",
+   "label",
+   "useId",
+   "useState",
+   "FormData"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "What is the difference between defaultValue and value on select?",
+    "answer": "Use defaultValue when the browser should manage the selection after the initial value. Use value when React must manage the current selection. A value prop makes the select controlled, and it needs an onChange handler that updates the value.",
+    "followUp": "How do you control several selected options? Pass multiple={true}, store an array of strings, and use that array for value; update the array in onChange."
+   },
+   {
+    "question": "How do you build an accessible select with choices?",
+    "answer": "Put option elements inside select and give each option a value. The option value is the data associated with that choice, including data submitted by a form.",
+    "followUp": "How is a select connected to its label? Nest it inside label, or use matching select id and label htmlFor values."
+   },
+   {
+    "question": "How do you read a select value during form submission?",
+    "answer": "Add a name to the select and place it in a form. On submit, FormData receives the selected value under that name; with multiple selection, each selected value appears as a separate name-value pair.",
+    "followUp": "How can you stop the browser from navigating after submission? Call preventDefault in the form's onSubmit handler, then process the FormData yourself."
+   }
+  ],
+  "keyPoints": [
+   "Use the native select element to show a choice box.",
+   "Its children can include options, option groups, and datalists.",
+   "If you provide no initial choice, the first option is selected.",
+   "Enable multiple selection with multiple={true}.",
+   "A form submits every selected value separately when multiple selection is enabled.",
+   "Set name so submitted form data has a key for the select value."
+  ],
+  "gotchas": [
+   "Do not mark an option with selected. Set the select's defaultValue or value instead.",
+   "Choose controlled or uncontrolled behavior when the component starts and keep that choice.",
+   "A controlled select must update the state used by value during the change event.",
+   "Give non-submit buttons type=\"button\" so they do not submit the form by accident."
+  ],
+  "checkedAt": "2026-12-05"
+ },
+ "<style>": {
+  "sourceUrl": "https://react.dev/reference/react-dom/components/style",
+  "sourceTitle": "<style> – React",
+  "summary": "The built-in React DOM style component adds an inline CSS stylesheet. React can place it in the document head, order it with precedence, and de-duplicate styles.",
+  "explanation": "Render the built-in React DOM style component with a required string child. React can place its DOM node in the document head and remove duplicate styles. Use precedence to control order, and href when identical styles need a shared identity.",
+  "syntax": "<style precedence=\"name\" href=\"id\">{`CSS rules`}</style>",
+  "parameters": [
+   {
+    "name": "children",
+    "type": "string",
+    "description": "Required stylesheet contents as a string."
+   },
+   {
+    "name": "precedence",
+    "type": "string",
+    "description": "Controls ordering relative to other stylesheets in the document head."
+   },
+   {
+    "name": "href",
+    "type": "string",
+    "description": "Lets React identify and de-duplicate styles sharing the same href."
+   },
+   {
+    "name": "media",
+    "type": "string",
+    "description": "Limits the stylesheet to a media query."
+   },
+   {
+    "name": "nonce",
+    "type": "string",
+    "description": "Nonce for allowing the style under a strict Content Security Policy."
+   },
+   {
+    "name": "title",
+    "type": "string",
+    "description": "Name of an alternative stylesheet."
+   }
+  ],
+  "returns": "A React style element that adds an inline stylesheet to the document; React may place it in the document head and de-duplicate identical styles.",
+  "example": {
+   "title": "Add an inline stylesheet",
+   "code": "export default function App() {\n  return (\n    <>\n      <style precedence=\"app\" href=\"app-styles\">\n        {`p { color: red; }`}\n      </style>\n      <p>Hello</p>\n    </>\n  );\n}",
+   "language": "tsx",
+   "explanation": "This renders an inline stylesheet and a paragraph. The precedence and href values help React order and identify the stylesheet."
+  },
+  "useCases": [
+   {
+    "title": "Inline component styles",
+    "scenario": "A component needs to provide CSS rules without a separate stylesheet file."
+   },
+   {
+    "title": "Style ordering",
+    "scenario": "A page uses several style sources and needs predictable ordering."
+   },
+   {
+    "title": "CSP-compatible styles",
+    "scenario": "A strict Content Security Policy requires a nonce on style resources."
+   }
+  ],
+  "related": [
+   "react-dom",
+   "Suspense",
+   "link",
+   "preinit"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "How do you add an inline stylesheet in React?",
+    "answer": "Use the built-in style component and place the CSS text in its required children. React may move the resulting element to the document head and can de-duplicate matching styles.",
+    "followUp": "How can styles be ordered? Use precedence values. React treats values discovered earlier as lower and later values as higher."
+   },
+   {
+    "question": "What props does the style component support?",
+    "answer": "The children prop contains the stylesheet text and must be a string. Common element props are supported, including media, nonce, and title.",
+    "followUp": "How can a strict Content Security Policy permit the style? Pass the cryptographic nonce through the nonce prop."
+   },
+   {
+    "question": "How does precedence affect style ordering?",
+    "answer": "precedence tells React how to rank the style node against other head stylesheets. Stylesheets with the same precedence are grouped together, including links and styles loaded with preinit.",
+    "followUp": "What can identify an otherwise duplicate stylesheet? Provide href so React can de-duplicate styles with the same href."
+   }
+  ],
+  "keyPoints": [
+   "Use this built-in component when CSS must be declared inline in the document.",
+   "A style component can be rendered from any React component, not only from the root component.",
+   "Pass the complete stylesheet as a string through children; the prop is required.",
+   "Set precedence to control the style node's position relative to other stylesheets in the head.",
+   "The same precedence groups inline styles with link styles and styles loaded by preinit.",
+   "Use media to apply the stylesheet only when its media query matches.",
+   "Use nonce when a strict CSP requires a cryptographic value for the style resource.",
+   "Use title to name an alternative stylesheet."
+  ],
+  "gotchas": [
+   "Avoid the blocking prop. React recommends Suspense for more precise control over waiting for styles.",
+   "Precedence depends on discovery order. A value found later is treated as higher, so keep the order predictable."
+  ],
+  "checkedAt": "2026-12-05"
+ },
+ "<textarea>": {
+  "sourceUrl": "https://react.dev/reference/react-dom/components/textarea",
+  "sourceTitle": "<textarea> – React",
+  "summary": "React's built-in <textarea> renders a multiline text input. Use defaultValue for initial text, or value with onChange for a controlled field.",
+  "explanation": "Render <textarea> for multiline text. Use defaultValue for an initial value without control, or use value with an onChange handler that updates state on every edit. Put a label around it for a clear accessible name.",
+  "syntax": "<textarea name=\"fieldName\" value={value} onChange={handleChange} />",
+  "parameters": [
+   {
+    "name": "value",
+    "type": "string",
+    "description": "String that controls the current text. Requires an onChange handler that updates the value."
+   },
+   {
+    "name": "defaultValue",
+    "type": "string",
+    "description": "String used as the initial text for an uncontrolled textarea."
+   },
+   {
+    "name": "onChange",
+    "type": "function",
+    "description": "Function called when the user edits the text; controlled textareas must update their backing value synchronously."
+   },
+   {
+    "name": "name",
+    "type": "string",
+    "description": "String used as the key when the textarea is included in form data."
+   },
+   {
+    "name": "rows",
+    "type": "number",
+    "description": "Default height in average character heights. The documented default is 2."
+   },
+   {
+    "name": "cols",
+    "type": "number",
+    "description": "Default width in average character widths. The documented default is 20."
+   }
+  ],
+  "returns": "A rendered multiline text input element.",
+  "example": {
+   "title": "Textarea in a form",
+   "code": "export default function PostForm() {\n  function handleSubmit(e) {\n    e.preventDefault();\n    const data = Object.fromEntries(new FormData(e.target).entries());\n    console.log(data);\n  }\n\n  return (\n    <form onSubmit={handleSubmit}>\n      <label>\n        Post:\n        <textarea name=\"postContent\" defaultValue=\"Hello\" rows={4} />\n      </label>\n      <button type=\"submit\">Save</button>\n    </form>\n  );\n}",
+   "language": "tsx",
+   "explanation": "This form gives the textarea a name, starts it with defaultValue, and reads its value on submit."
+  },
+  "useCases": [
+   {
+    "title": "Multiline input",
+    "scenario": "Collect several lines of user text, such as a post or comment."
+   },
+   {
+    "title": "Initial content",
+    "scenario": "Show editable text that starts with existing content."
+   },
+   {
+    "title": "Form submission",
+    "scenario": "Read fields when a form is submitted."
+   },
+   {
+    "title": "Controlled editing",
+    "scenario": "Keep the field synchronized with React state and validation."
+   }
+  ],
+  "related": [
+   "input",
+   "form",
+   "label",
+   "button",
+   "FormData",
+   "onChange",
+   "defaultValue"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "When should you use value versus defaultValue?",
+    "answer": "Use defaultValue when React should provide only the starting text. Use value when React state must control the current text.",
+    "followUp": "What is required with value? An onChange handler must synchronously update the state or other backing value."
+   },
+   {
+    "question": "How do you read a textarea value when submitting a form?",
+    "answer": "Give the textarea a name and place it in a form. In onSubmit, prevent the default navigation, then read the form with new FormData(e.target).",
+    "followUp": "How can the data be sent without converting it? Pass the FormData object directly as the body of a fetch request."
+   },
+   {
+    "question": "How should a textarea be labeled?",
+    "answer": "Put the textarea inside a label, or associate it with a label by using standard HTML labeling. Clicking the label focuses the textarea, and assistive technology can announce its caption.",
+    "followUp": "What other form details matter? Set type=\"submit\" only on buttons intended to submit; other form buttons should use type=\"button\"."
+   }
+  ],
+  "keyPoints": [
+   "Use the built-in textarea element to render a multiline text input.",
+   "The value prop makes the textarea controlled and requires an onChange handler.",
+   "The defaultValue prop sets starting text without controlling later edits.",
+   "Use rows and cols to set the default height and width.",
+   "A label connects the field with its caption and helps keyboard and screen-reader users.",
+   "Set name so the textarea value has a key in submitted FormData."
+  ],
+  "gotchas": [
+   "Do not put initial text between the opening and closing tags. Use defaultValue instead.",
+   "Choose either controlled mode with value or uncontrolled mode with defaultValue.",
+   "Keep the same control mode for the component's entire lifetime.",
+   "A controlled textarea must update its value during onChange, or typing will not work correctly."
+  ],
+  "checkedAt": "2026-12-05"
+ },
+ "<title>": {
+  "sourceUrl": "https://react.dev/reference/react-dom/components/title",
+  "sourceTitle": "<title> – React",
+  "summary": "The built-in React DOM <title> component sets the document title. React places its DOM element in the document head, no matter where the component appears in the React tree.",
+  "explanation": "Render <title> inside any React component. React places its matching DOM element in the document head. Its child must resolve to one text value, such as a string, number, or object with toString. This makes page components able to define their own document title.",
+  "syntax": "<title>text</title>",
+  "parameters": [
+   {
+    "name": "children",
+    "type": "string | number | object",
+    "description": "Text content for the document title. It must be one string, number, or object with a toString method."
+   }
+  ],
+  "returns": "",
+  "example": {
+   "title": "Set a title with a variable",
+   "code": "import { useState } from 'react';\n\nexport default function ResultsPage() {\n  const [pageNumber] = useState(3);\n\n  return (\n    <>\n      <title>{`Results page ${pageNumber}`}</title>\n      <h1>Results</h1>\n    </>\n  );\n}",
+   "language": "tsx",
+   "explanation": "The component sets the document title and builds one text string with the page number."
+  },
+  "useCases": [
+   {
+    "title": "Page titles",
+    "scenario": "Set the title for a page component when its route or view is rendered."
+   },
+   {
+    "title": "Dynamic titles",
+    "scenario": "Include a page number in a title by creating one interpolated string."
+   },
+   {
+    "title": "Reusable title text",
+    "scenario": "Use a custom component that returns only text as the title content."
+   }
+  ],
+  "related": [
+   "style",
+   "svg",
+   "itemProp"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "What does React's <title> component do?",
+    "answer": "The built-in React DOM <title> component sets the document title. It can be rendered from any component, and React places the corresponding DOM element in the document head.",
+    "followUp": "What happens inside SVG? There is no special document-title behavior because SVG <title> is an accessibility annotation."
+   },
+   {
+    "question": "What can be passed as <title> children?",
+    "answer": "Its children must be one text value. A single string, number, or object with a toString method is allowed.",
+    "followUp": "How should text and a variable be combined? Use a template string so the component receives one string instead of multiple JSX children."
+   },
+   {
+    "question": "What is the main pitfall when using <title>?",
+    "answer": "Only one document <title> should be active at a time. If several components render one, React puts all of them in the head, and browser and search-engine behavior is undefined.",
+    "followUp": "Does itemProp change the behavior? Yes. With itemProp, <title> is metadata for a specific page part and is not specially moved to the head."
+   }
+  ],
+  "keyPoints": [
+   "Render the built-in component to set the document title.",
+   "A page component does not need to be placed near the document root to define its title.",
+   "React moves the matching DOM element into the document head.",
+   "Common element props are supported.",
+   "The child must be text, not multiple JSX child values.",
+   "The child text becomes the title shown by the browser."
+  ],
+  "gotchas": [
+   "Render only one document title at a time. Multiple active titles make browser and search-engine behavior undefined.",
+   "Do not put separate JSX text and variable children inside <title>. Combine them into one string instead.",
+   "Inside SVG, <title> describes the graphic for accessibility and is not moved to the document head.",
+   "With itemProp, the element is treated as metadata for part of the page, so React does not apply the document-title behavior."
+  ],
+  "checkedAt": "2026-12-05"
+ },
  "act": {
   "sourceUrl": "https://react.dev/reference/react/act",
   "sourceTitle": "act",
@@ -739,6 +2019,84 @@
   ],
   "checkedAt": "2026-10-15"
  },
+ "compilationMode": {
+  "sourceUrl": "https://react.dev/reference/react-compiler/compilationMode",
+  "sourceTitle": "compilationMode – React API Reference",
+  "summary": "compilationMode controls which functions the React Compiler optimizes. It supports inference, explicit annotations, Flow syntax, or compilation of all top-level functions.",
+  "explanation": "The option chooses which functions the React Compiler optimizes. The default uses React naming and code patterns, annotation mode uses only \"use memo\", syntax mode uses Flow declarations, and all mode processes every top-level function.",
+  "syntax": "{ compilationMode: 'infer' | 'annotation' | 'syntax' | 'all' }",
+  "parameters": [
+   {
+    "name": "compilationMode",
+    "type": "'infer' | 'syntax' | 'annotation' | 'all'",
+    "description": "Determines how the compiler selects functions for optimization: infer, annotation, syntax, or all."
+   }
+  ],
+  "returns": "Not applicable; this is a compiler configuration option.",
+  "example": {
+   "title": "Compile only marked functions",
+   "code": "const compilerConfig = {\n  compilationMode: \"annotation\",\n};\n\nfunction ExpensiveList({items}) {\n  \"use memo\";\n  return (\n    <ul>\n      {items.map(item => <li key={item.id}>{item.name}</li>)}\n    </ul>\n  );\n}\n\nfunction NormalComponent({content}) {\n  return <div>{content}</div>;\n}",
+   "language": "tsx",
+   "explanation": "In annotation mode, the compiler processes the marked component but skips the unmarked one."
+  },
+  "useCases": [
+   {
+    "title": "Standard React codebases",
+    "scenario": "Use the default when functions follow normal React naming and hook patterns."
+   },
+   {
+    "title": "Incremental adoption",
+    "scenario": "Use annotation while migrating a large project in small steps."
+   },
+   {
+    "title": "Flow syntax",
+    "scenario": "Use syntax in a Flow project that uses component and hook declarations."
+   },
+   {
+    "title": "Complete top-level coverage",
+    "scenario": "Use all only when compiling every top-level function is intentional."
+   }
+  ],
+  "related": [
+   "use memo",
+   "use no memo",
+   "React Compiler",
+   "babel-plugin-react-compiler"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "How does infer mode decide what to compile?",
+    "answer": "The default is infer. It looks for a \"use memo\" directive or for PascalCase components and use-prefixed hooks that return JSX or call hooks.",
+    "followUp": "When would annotation be safer? It is useful during gradual adoption because only functions with \"use memo\" are compiled."
+   },
+   {
+    "question": "What is annotation mode used for?",
+    "answer": "Annotation mode compiles only functions explicitly marked with \"use memo\". Unmarked functions remain unchanged.",
+    "followUp": "How can one function be excluded even when it would otherwise match? Add \"use no memo\" inside that function."
+   },
+   {
+    "question": "How do syntax and all modes differ?",
+    "answer": "Syntax mode targets Flow component and hook syntax. It does not work with TypeScript, while all mode compiles every top-level function and can include non-React code.",
+    "followUp": "Why avoid all mode by default? Compiling utility functions can negatively affect performance."
+   }
+  ],
+  "keyPoints": [
+   "compilationMode selects the compiler's function-detection strategy.",
+   "Infer is the default and detects likely components and hooks using code patterns.",
+   "A use memo directive marks a function for compilation, including functions that do not match usual names.",
+   "Annotation mode supports incremental adoption by limiting compilation to marked functions.",
+   "Syntax mode recognizes Flow's component and hook declarations.",
+   "All mode processes every top-level function, not only React components or hooks."
+  ],
+  "gotchas": [
+   "Infer mode may miss functions that do not use component or hook naming conventions.",
+   "All mode can compile ordinary utility functions and may reduce performance.",
+   "Syntax mode is not suitable for TypeScript projects.",
+   "The opt-out directive prevents compilation in every mode."
+  ],
+  "checkedAt": "2026-12-05"
+ },
  "Component": {
   "sourceUrl": "https://react.dev/reference/react/Component",
   "sourceTitle": "Component – React",
@@ -1166,58 +2524,83 @@
   "checkedAt": "2026-11-03"
  },
  "Context": {
-  "sourceUrl": "https://react.dev/reference/react/createContext.md",
-  "sourceTitle": "createContext – React",
-  "summary": "createContext defines a context object for passing information through a component tree without explicitly forwarding it as props. Its default value is used only when no matching provider is found above the reader.",
-  "explanation": "In React, a context object represents a kind of information that components can provide or read. Create it outside components with a default value, provide a value from an ancestor using the context object as a provider in React 19, and read the nearest provided value with useContext. The default is used only when no matching provider exists above the reader.",
-  "syntax": "createContext(defaultValue)",
+  "sourceUrl": "https://react.dev/reference/react/useContext",
+  "sourceTitle": "useContext – React API Reference",
+  "summary": "useContext reads and subscribes to a context value. It returns the closest provider's value, or the context's default when no provider is above the component.",
+  "explanation": "Context lets a component read shared data without receiving it through every intermediate component. Create the context outside components, provide a value above the reader, and call useContext at the top level of the component that needs it.",
+  "syntax": "const value = useContext(SomeContext)",
   "parameters": [
    {
     "name": "defaultValue",
     "type": "any",
-    "description": "The fallback value used when a component reads the context without a matching provider above it. It is static and does not change."
+    "description": "The fallback value used when no matching provider is above the reader. It is static."
+   },
+   {
+    "name": "SomeContext",
+    "type": "context object",
+    "description": "The context object created with createContext."
    }
   ],
-  "returns": "A context object representing the information that components can provide or read.",
+  "returns": "createContext returns a context object. useContext returns the current value for the calling component.",
   "example": {
-   "title": "Providing and reading a theme context",
-   "code": "import { createContext, useContext } from 'react';\n\ntype Theme = 'light' | 'dark';\n\nconst ThemeContext = createContext<Theme>('light');\n\nfunction Toolbar() {\n  const theme = useContext(ThemeContext);\n  return <button className={theme}>Save</button>;\n}\n\nexport default function App() {\n  return (\n    <ThemeContext value=\"dark\">\n      <Toolbar />\n    </ThemeContext>\n  );\n}",
+   "title": "A changing context value",
+   "code": "import { createContext, useContext, useState } from 'react';\n\nconst ThemeContext = createContext('light');\n\nfunction App() {\n  const [theme, setTheme] = useState('light');\n  return (\n    <ThemeContext value={theme}>\n      <button onClick={() => setTheme(theme === 'light' ? 'dark' : 'light')}>\n        Theme: {useContext(ThemeContext)}\n      </button>\n    </ThemeContext>\n  );\n}\n\nexport default App;",
    "language": "tsx",
-   "explanation": "Creates a context with a fallback value and provides a theme to a deeply nested component."
+   "explanation": "The provider supplies the current theme. The button reads that value and changes it with state."
   },
   "useCases": [
    {
-    "title": "Application-wide configuration",
-    "scenario": "Share a theme, locale, or other ambient configuration with deeply nested components."
+    "title": "Pass data deeply",
+    "scenario": "Share a theme, user, or other value with deeply nested components without passing props through every layer."
    },
    {
-    "title": "Complex screen state",
-    "scenario": "Expose state and dispatch functions to a subtree without prop drilling."
+    "title": "Update shared data",
+    "scenario": "Keep shared data current by storing it in state and passing that state to a provider."
    },
    {
-    "title": "Provider-independent fallback",
-    "scenario": "Define a controlled fallback for components rendered outside their intended provider."
+    "title": "Override a subtree",
+    "scenario": "Use a nested provider to give one subtree a different value."
    }
   ],
   "related": [
+   "createContext",
    "useContext",
-   "use",
-   "Context Provider"
+   "useState",
+   "useMemo",
+   "useCallback"
   ],
-  "since": "",
+  "since": "React 19 for rendering <SomeContext> directly as a provider;",
+  "interview": [
+   {
+    "question": "How does useContext choose its value?",
+    "answer": "useContext reads the value from the closest matching provider above the component. Without a provider, it returns the default given to createContext.",
+    "followUp": "What happens with nested providers? The innermost matching provider wins for components below it."
+   },
+   {
+    "question": "When do context consumers re-render?",
+    "answer": "Changing the provider's value causes components that read that context to re-render. React compares the old and new values with Object.is.",
+    "followUp": "How can object values cause extra renders? A newly created object is a different value, so memoize it when this optimization is needed."
+   },
+   {
+    "question": "What is the normal context pattern?",
+    "answer": "Create a context outside components with createContext, then provide a value using <SomeContext value={...}>. Read it with useContext(SomeContext) at the top level.",
+    "followUp": "Can a component read a provider it returns? No. The provider must be above the component doing the read."
+   }
+  ],
   "keyPoints": [
-   "Declare the context at module scope so every component uses the same context object.",
-   "The defaultValue is returned when no matching provider exists above the component reading the context.",
-   "Use null when the application has no sensible fallback value.",
-   "A context's default value does not update; changing values must come from a provider.",
-   "The API returns the context object that providers and readers use."
+   "Create the context outside component functions.",
+   "The default value is a static fallback, not a way to update context.",
+   "A provider can pass strings, objects, functions, or other JavaScript values.",
+   "A reader receives the value from the nearest matching provider above it.",
+   "Readers update when their context value changes.",
+   "Use state in a parent and pass the current state to the provider when the context must change."
   ],
   "gotchas": [
-   "Create contexts at module scope rather than inside component functions.",
-   "Treat the default as a fallback for missing providers, not as dynamic application state.",
-   "The context object identifies what is being provided or read; the current value comes from a provider."
+   "A provider returned by the same component does not affect that component's useContext call. Put the provider above the component that reads the context.",
+   "A provider without a value passes undefined. The createContext default is used only when no matching provider exists.",
+   "The provider and reader must use the same context object. Duplicate modules, such as those caused by symlinks, can break this."
   ],
-  "checkedAt": "2026-10-15"
+  "checkedAt": "2026-12-05"
  },
  "createContext": {
   "sourceUrl": "https://react.dev/reference/react/createContext",
@@ -1741,58 +3124,82 @@
   "checkedAt": "2026-11-03"
  },
  "DependencyList": {
-  "sourceUrl": "https://react.dev/reference/react/useMemo.md",
-  "sourceTitle": "react.dev · reference · react",
-  "summary": "DependencyList is the fixed-length array of reactive values used by React hooks such as useMemo, useEffect, and useCallback. React compares each entry with its previous value using Object.is to decide whether dependent work should run again.",
-  "explanation": "React uses a dependency list to determine whether a hook's calculation or Effect should run again. It must contain every reactive value referenced by the hook code, have a constant number of items, be written inline, and is compared with the previous list using Object.is.",
-  "syntax": "type DependencyList = readonly unknown[]",
+  "sourceUrl": "https://react.dev/reference/react/useEffect",
+  "sourceTitle": "useEffect – React API Reference",
+  "summary": "useEffect lets a component synchronize with an external system. React runs its setup after rendering and runs cleanup when synchronization must restart or the component is removed.",
+  "explanation": "useEffect declares synchronization with something outside React. React runs setup after rendering, and it runs the returned cleanup before re-running the setup when dependencies change and when the component is removed.",
+  "syntax": "useEffect(setup, dependencies?)",
   "parameters": [
    {
+    "name": "setup",
+    "type": "() => void | (() => void)",
+    "description": "A function that starts synchronization and may return a cleanup function."
+   },
+   {
     "name": "dependencies",
-    "type": "DependencyList",
-    "description": "The fixed-length array of every reactive value referenced by the hook's calculation or setup code."
+    "type": "DependencyList | undefined",
+    "description": "Optional fixed-length list of reactive values used by setup."
    }
   ],
-  "returns": "A dependency list is an input array used by React hooks to determine whether work should be repeated; DependencyList itself has no runtime return value.",
+  "returns": "Returns undefined.",
   "example": {
-   "title": "Using a dependency list with useMemo",
-   "code": "import { useMemo } from 'react';\n\ntype DependencyList = readonly unknown[];\n\nexport default function Total({ items }: { items: number[] }) {\n  const total = useMemo(\n    () => items.reduce((sum, item) => sum + item, 0),\n    [items]\n  );\n  return <output>{total}</output>;\n}",
+   "title": "Update a clock with an Effect",
+   "code": "import { useEffect, useState } from \"react\";\n\nexport default function Clock() {\n  const [time, setTime] = useState(new Date());\n\n  useEffect(() => {\n    const id = setInterval(() => setTime(new Date()), 1000);\n    return () => clearInterval(id);\n  }, []);\n\n  return <time>{time.toLocaleTimeString()}</time>;\n}",
    "language": "tsx",
-   "explanation": "A dependency list is an inline, fixed-length array containing every reactive value used by the calculation."
+   "explanation": "The Effect starts a timer after the component mounts. The returned cleanup function stops the timer when the component is removed."
   },
   "useCases": [
    {
-    "title": "Control useMemo recalculation",
-    "scenario": "Memoizing an expensive calculation"
+    "title": "Manage a connection",
+    "scenario": "Open or close a chat, WebSocket, or other external connection when a component is active."
    },
    {
-    "title": "Control useEffect re-synchronization",
-    "scenario": "Synchronizing with an external system"
+    "title": "Manage subscriptions",
+    "scenario": "Subscribe to an external store or browser event and remove the subscription during cleanup."
    },
    {
-    "title": "Control useCallback updates",
-    "scenario": "Caching a callback"
+    "title": "Control external widgets",
+    "scenario": "Control a non-React widget or browser API whose state must follow component values."
    }
   ],
   "related": [
+   "useState",
    "useEffect",
-   "useMemo",
-   "useCallback",
-   "exhaustive-deps"
+   "Strict Mode",
+   "Object.is"
   ],
   "since": "",
+  "interview": [
+   {
+    "question": "What does useEffect do, and how is it called?",
+    "answer": "Call useEffect at the top level of a component. Pass a setup function and, optionally, a dependency list. React runs setup after the component commits and uses the dependencies to decide when to synchronize again.",
+    "followUp": "What must setup return? It may return a cleanup function, or nothing. Cleanup should undo the external connection, subscription, timer, or other resource created by setup."
+   },
+   {
+    "question": "How do dependencies control an Effect?",
+    "answer": "The dependency list contains every reactive value used by the setup code, including props, state, and values declared in the component. React compares each dependency with its previous value using Object.is.",
+    "followUp": "Why can an object cause repeated runs? A newly created object has a new identity on each render, so moving object creation inside the Effect can make the dependency stable when its primitive inputs are stable."
+   },
+   {
+    "question": "When does cleanup run?",
+    "answer": "React runs cleanup before setup runs again when dependencies change. It also runs cleanup when the component is removed, allowing the Effect to release resources and stop external work.",
+    "followUp": "Why should cleanup mirror setup? A symmetric cleanup makes repeated setup safe, including the extra setup-and-cleanup cycle used by development Strict Mode."
+   }
+  ],
   "keyPoints": [
-   "DependencyList contains the reactive inputs used by a hook calculation.",
-   "Props, state, and component-local declarations are reactive values when referenced by the hook.",
-   "Use a fixed-size array literal rather than generating dependencies dynamically.",
-   "React checks each entry against its previous value with Object.is.",
-   "For useMemo, dependencies control when the cached calculation is reused or recomputed."
+   "Use useEffect to keep a component synchronized with an external system.",
+   "Call the Hook at the top level of a component, not inside conditions or loops.",
+   "Its signature takes setup code and an optional dependency list.",
+   "React uses Object.is to compare each dependency with its previous value.",
+   "Cleanup runs before setup is repeated for changed dependencies, and when the component unmounts.",
+   "Write a fixed-length dependency list inline."
   ],
   "gotchas": [
-   "Do not construct the list dynamically or change its length between renders.",
-   "A dependency is considered changed according to Object.is comparison, not deep equality."
+   "Effects do not run during server rendering, so server-rendered output cannot depend on an Effect.",
+   "Do not use an Effect for ordinary derived values or event handling when no external system is involved.",
+   "In development Strict Mode, setup and cleanup run an extra time to expose cleanup bugs."
   ],
-  "checkedAt": "2026-10-15"
+  "checkedAt": "2026-12-05"
  },
  "Dispatch": {
   "sourceUrl": "https://react.dev/reference/react/useReducer",
@@ -2020,6 +3427,65 @@
   ],
   "checkedAt": "2026-11-03"
  },
+ "ElementType": {
+  "sourceUrl": "https://react.dev/reference/react/createElement",
+  "sourceTitle": "createElement – React API Reference",
+  "summary": "ElementType identifies values that React can render as element types. These include HTML tag names and React components.",
+  "explanation": "ElementType is a React type alias for values that can be used as element types. Common values include HTML tag names and React components. It is useful when a component accepts another component or tag as a prop.",
+  "syntax": "type ElementType = ...",
+  "parameters": [],
+  "returns": "",
+  "example": {
+   "title": "Create and check an element",
+   "code": "import { createElement, isValidElement } from 'react';\n\nconst element = createElement('button', { type: 'button' }, 'Save');\n\nconsole.log(isValidElement(element)); // true",
+   "language": "javascript",
+   "explanation": "This creates a button element without JSX and checks that the result is a React element."
+  },
+  "useCases": [
+   {
+    "title": "Polymorphic components",
+    "scenario": "A component accepts a tag name and renders that tag."
+   },
+   {
+    "title": "Dynamic component selection",
+    "scenario": "A component chooses which React component to render from a prop."
+   }
+  ],
+  "related": [
+   "createElement",
+   "isValidElement",
+   "Fragment"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "What does ElementType represent?",
+    "answer": "ElementType describes a value that React can use as an element type. This includes a tag name such as `div` and React components.",
+    "followUp": "How can you create an element from an ElementType value? Pass the value as the first argument to `createElement`, followed by props and children."
+   },
+   {
+    "question": "Why would a component use ElementType?",
+    "answer": "A component can receive an element type and render it dynamically. The value may be an intrinsic HTML tag or a component type.",
+    "followUp": "What should the component do with props? It should pass compatible props to the selected element type, because different types can accept different props."
+   },
+   {
+    "question": "How is an element created from an ElementType?",
+    "answer": "`createElement` accepts the type, props, and zero or more children. The type can be a tag name or a React component.",
+    "followUp": "What happens when props is `null`? React treats it like an empty props object."
+   }
+  ],
+  "keyPoints": [
+   "An ElementType value must be usable as a React component type.",
+   "HTML tag names are valid element types.",
+   "Function components, class components, and special components can also be element types.",
+   "The type is used to create a React element."
+  ],
+  "gotchas": [
+   "A number, string, or plain object is not a React element, even though some of these values can be valid React nodes.",
+   "Do not expect key and ref to behave like normal props on the created element."
+  ],
+  "checkedAt": "2026-12-05"
+ },
  "eslint-plugin-react-hooks": {
   "sourceUrl": "https://it.react.dev/reference/eslint-plugin-react-hooks/lints/rules-of-hooks",
   "sourceTitle": "rules-of-hooks – React API Reference",
@@ -2085,6 +3551,230 @@
    "Hooks cannot be called at module level or from arbitrary functions. Call them inside a component or custom Hook."
   ],
   "checkedAt": "2026-11-03"
+ },
+ "experimental_taintObjectReference": {
+  "sourceUrl": "https://react.dev/reference/react/experimental_taintObjectReference",
+  "sourceTitle": "experimental_taintObjectReference – React",
+  "summary": "Marks a specific server-side object instance so React rejects it if passed to a Client Component. This experimental API helps catch accidental exposure of sensitive data.",
+  "explanation": "Call this experimental API in a React Server Components environment after obtaining sensitive data. React records the object instance. If code later passes that instance to a Client Component, React throws an error containing the supplied message. This helps catch accidental leaks, but it does not replace safe data access, careful APIs, or isolation.",
+  "syntax": "experimental_taintObjectReference(message, object);",
+  "parameters": [
+   {
+    "name": "message",
+    "type": "string",
+    "description": "Text included in the error if the tainted object is passed to a Client Component."
+   },
+   {
+    "name": "object",
+    "type": "object",
+    "description": "The object instance that React should prevent from being passed to a Client Component."
+   }
+  ],
+  "returns": "The page documents no return value.",
+  "example": {
+   "title": "Taint a user object before returning it",
+   "code": "import { experimental_taintObjectReference } from \"react\";\n\nexport async function getUser(id: string) {\n  const user = await db.users.findById(id);\n  experimental_taintObjectReference(\n    \"Pass selected user fields instead of the full object.\",\n    user,\n  );\n  return user;\n}\n\n// A Server Component can pass only selected data.\nexport async function Profile({ userId }: { userId: string }) {\n  const user = await getUser(userId);\n  return <InfoCard name={user.name} />;\n}",
+   "language": "tsx",
+   "explanation": "Mark a server-side object so React throws an error if that same object is passed to a Client Component."
+  },
+  "useCases": [
+   {
+    "title": "Guard a user record",
+    "scenario": "A server data function loads a full user record that contains fields a client view does not need."
+   },
+   {
+    "title": "Catch unsafe prop forwarding",
+    "scenario": "A refactor might accidentally pass a server object through component props."
+   },
+   {
+    "title": "Customize blocked-object errors",
+    "scenario": "A function or class instance must receive a custom diagnostic instead of React’s default message."
+   }
+  ],
+  "related": [
+   "experimental_taintUniqueValue"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "What does experimental_taintObjectReference do?",
+    "answer": "Call the function with an error message and the object instance. React records that instance and throws an error if it is later passed to a Client Component.",
+    "followUp": "Can this protect a copied object? No. The API targets a specific object instance, so copying or selecting fields changes what is passed and may avoid the taint."
+   },
+   {
+    "question": "When would you use this API?",
+    "answer": "It is intended for React Server Components and helps detect accidental transfer of sensitive server data to the client. A typical target is a complete user object returned by a data API.",
+    "followUp": "What should the application do first? Avoid returning unnecessary sensitive fields and pass only the properties needed by the Client Component."
+   },
+   {
+    "question": "What are the message and object arguments for?",
+    "answer": "The first argument becomes part of the error shown when the tainted object reaches a Client Component. Functions and class instances can also be supplied, although React already blocks them by default.",
+    "followUp": "How do you protect a secret token or key instead? Use experimental_taintUniqueValue, which the page identifies for unique values rather than object references."
+   }
+  ],
+  "keyPoints": [
+   "It blocks a particular object instance from being passed as-is to a Client Component.",
+   "Register the object after loading it on the server.",
+   "The message explains the problem when React rejects the transfer.",
+   "Functions and class instances are valid inputs, though they already receive default protection."
+  ],
+  "gotchas": [
+   "The API is experimental and unavailable in stable React. Use an experimental React build only for testing, not production.",
+   "Call it only in a React Server Components environment. It is not a general client-side API.",
+   "Tainting is a backup guard. Design data-fetching functions and component props so sensitive objects are not exposed."
+  ],
+  "checkedAt": "2026-12-05"
+ },
+ "experimental_taintUniqueValue": {
+  "sourceUrl": "https://react.dev/reference/react/experimental_taintUniqueValue",
+  "sourceTitle": "experimental_taintUniqueValue – React",
+  "summary": "experimental_taintUniqueValue marks a unique secret value so React rejects attempts to pass that exact value to a Client Component. It is experimental and works only in React Server Components.",
+  "explanation": "Call this experimental React Server Components API with an error message, a lifetime object, and a secret string, bigint, or TypedArray. React blocks the exact registered value from being sent to Client Components while the lifetime object exists. Choose a long-lived object such as process for an app-wide secret, or an object that owns the secret for request-scoped protection.",
+  "syntax": "experimental_taintUniqueValue(message, lifetime, value)",
+  "parameters": [
+   {
+    "name": "message",
+    "type": "string",
+    "description": "Text included in the error thrown when the value reaches a Client Component."
+   },
+   {
+    "name": "lifetime",
+    "type": "object",
+    "description": "Object that controls the taint lifetime. The value stays blocked while this object exists."
+   },
+   {
+    "name": "value",
+    "type": "string | bigint | TypedArray",
+    "description": "Unique secret data to protect. It can be a string, bigint, or TypedArray."
+   }
+  ],
+  "returns": "The page does not specify a return value.",
+  "example": {
+   "title": "Taint a server API token",
+   "code": "import { experimental_taintUniqueValue } from \"react\";\n\nconst apiToken = process.env.API_TOKEN;\n\nexperimental_taintUniqueValue(\n  \"Do not pass the API token to the client.\",\n  process,\n  apiToken\n);\n\nexport async function fetchData() {\n  const response = await fetch(\"https://api.example.com/data\", {\n    headers: { Authorization: `Bearer ${apiToken}` },\n  });\n  return response.json();\n}",
+   "language": "typescript",
+   "explanation": "Registers an API token so React rejects attempts to send that exact value to a Client Component."
+  },
+  "useCases": [
+   {
+    "title": "Server API credentials",
+    "scenario": "Protect an API password or token used by server-side fetch code from accidental direct transfer to a Client Component."
+   },
+   {
+    "title": "Request or user session data",
+    "scenario": "Register a user session token with the user object so protection follows that object’s lifetime."
+   },
+   {
+    "title": "Application-wide secrets",
+    "scenario": "Use a long-lived object such as process or globalThis when a secret should remain tainted for the application’s lifetime."
+   }
+  ],
+  "related": [
+   "experimental_taintObjectReference",
+   "React Server Components",
+   "Client Components",
+   "server-only"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "What does experimental_taintUniqueValue protect?",
+    "answer": "It registers a string, bigint, or TypedArray as blocked for transfer to Client Components. If React sees that exact value being passed, it throws an error using the supplied message.",
+    "followUp": "What does tainting fail to catch? A derived value, such as an uppercased or concatenated string, is a different value and is not automatically tainted."
+   },
+   {
+    "question": "What is the purpose of the lifetime argument?",
+    "answer": "The lifetime is an object that controls how long the value stays tainted. The value remains blocked while that object exists; process or globalThis can provide app-wide lifetime, while an owning user object can provide narrower lifetime.",
+    "followUp": "How would you choose the lifetime for a session token? Use the object that encapsulates the token, provided it remains reachable for the required session lifetime."
+   },
+   {
+    "question": "Why should tainting not be the only security measure?",
+    "answer": "The API is experimental and works only in React Server Components. It helps catch accidental transfers of secrets, but it is not a complete security boundary because derived values can avoid the taint.",
+    "followUp": "What additional design prevents accidental client exposure? Keep secret-fetching helpers server-only and avoid returning secrets or derived secret data to client-facing code."
+   }
+  ],
+  "keyPoints": [
+   "Use it to mark a secret that must not be sent directly to a Client Component.",
+   "The lifetime object determines how long React blocks the registered value.",
+   "The protected input can be a string, bigint, or TypedArray.",
+   "The protected value must be unique; a common or reused value may not identify one secret safely.",
+   "A request-owned object can keep its token protected if that object remains reachable through a cache or another request.",
+   "React throws an error with the message supplied during registration when code tries to pass the tainted value."
+  ],
+  "gotchas": [
+   "Tainting is only an extra safeguard. It does not replace proper server-only code, access control, or secret handling.",
+   "A transformed value may escape protection. For example, uppercasing, concatenating, base64-encoding, or taking a substring creates a new untainted value.",
+   "Use it only with the experimental React packages, and do not use it in production.",
+   "Do not call it from ordinary Client Component code."
+  ],
+  "checkedAt": "2026-12-05"
+ },
+ "FC": {
+  "sourceUrl": "https://react.dev/reference/react",
+  "sourceTitle": "React Reference Overview",
+  "summary": "React is a library for building user interfaces from components. Its reference covers React features and browser-specific React DOM features.",
+  "explanation": "React components are JavaScript functions that return user interface markup. You can combine small components to build screens, pages, and complete applications.",
+  "syntax": "function Component(props) { return <UI />; }",
+  "parameters": [],
+  "returns": "Components return user interface markup, commonly JSX.",
+  "example": {
+   "title": "A function component",
+   "code": "function Greeting({ name }) {\n  return <h1>Hello, {name}!</h1>;\n}",
+   "language": "tsx",
+   "explanation": "This function component receives a name prop and returns JSX for a heading."
+  },
+  "useCases": [
+   {
+    "title": "Compose a page",
+    "scenario": "Building a page from reusable parts such as headers, lists, and buttons."
+   },
+   {
+    "title": "Reuse interface pieces",
+    "scenario": "Sharing a component between screens or applications."
+   },
+   {
+    "title": "Use React DOM",
+    "scenario": "Rendering React in a browser."
+   }
+  ],
+  "related": [
+   "Hooks",
+   "Components",
+   "APIs",
+   "Directives",
+   "React DOM",
+   "Client APIs",
+   "Server APIs"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "What is a React component?",
+    "answer": "A React component is a reusable piece of a user interface. In modern React, it is commonly written as a JavaScript function that returns JSX.",
+    "followUp": "How do components become a larger interface? Compose them by rendering one component inside another and passing data through props."
+   },
+   {
+    "question": "How does a component receive data?",
+    "answer": "Props are values passed from a parent component to a child component. A component can use them to render different content without changing its own definition.",
+    "followUp": "What should a component do when a list of values must be displayed? Map the list to elements and give each element a stable key."
+   },
+   {
+    "question": "How is the React reference organized?",
+    "answer": "React also provides built-in components, APIs, and hooks. The reference is divided into React features and React DOM features for browser applications.",
+    "followUp": "Which part should you use for browser-only rendering? Use React DOM APIs, including the client APIs for rendering in the browser."
+   }
+  ],
+  "keyPoints": [
+   "Build an interface by combining independent components.",
+   "Components can represent focused parts such as media, buttons, or lists.",
+   "Composition lets small components form complete application views.",
+   "The modern component form is a JavaScript function.",
+   "Use the Learn section for beginner instruction; use the reference for detailed API information."
+  ],
+  "gotchas": [
+   "A component is normally a function, not a class. Use class components only when working with existing code that needs them."
+  ],
+  "checkedAt": "2026-12-05"
  },
  "findDOMNode": {
   "sourceUrl": "https://az.react.dev/reference/react-dom/findDOMNode",
@@ -2665,6 +4355,85 @@
   ],
   "checkedAt": "2026-11-03"
  },
+ "gating": {
+  "sourceUrl": "https://react.dev/reference/react-compiler/gating",
+  "sourceTitle": "gating – React API Reference",
+  "summary": "The gating option lets a feature flag choose between compiler-optimized code and original code at runtime. The choice is made once when the module loads.",
+  "explanation": "The gating option adds a feature-flag import to files that contain compiled functions. At module evaluation time, the flag chooses either the optimized function or the original function, and that choice remains unchanged for the browser session.",
+  "syntax": "{ gating: { source: string, importSpecifierName: string } | null }",
+  "parameters": [
+   {
+    "name": "source",
+    "type": "string",
+    "description": "Module path to import the feature flag from."
+   },
+   {
+    "name": "importSpecifierName",
+    "type": "string",
+    "description": "Name of the exported function to import."
+   }
+  ],
+  "returns": "",
+  "example": {
+   "title": "Enable compiler output with a feature flag",
+   "code": "// src/utils/feature-flags.js\nexport function shouldUseCompiler() {\n  return true;\n}\n\n// compiler configuration\nconst config = {\n  gating: {\n    source: './src/utils/feature-flags',\n    importSpecifierName: 'shouldUseCompiler',\n  },\n};\n\nexport default config;",
+   "language": "javascript",
+   "explanation": "The compiler imports the named function and uses its boolean result to choose compiled code."
+  },
+  "useCases": [
+   {
+    "title": "Controlled rollout",
+    "scenario": "Roll out compiler-optimized code gradually."
+   },
+   {
+    "title": "Feature-flag control",
+    "scenario": "Turn optimized output on or off with an existing application flag."
+   },
+   {
+    "title": "Safe testing",
+    "scenario": "Compare optimized and original behavior during testing."
+   }
+  ],
+  "related": [
+   "React Compiler",
+   "babel-plugin-react-compiler",
+   "feature flags",
+   "compiled functions"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "What does the gating option configure?",
+    "answer": "The gating option configures runtime feature-flag gating for compiled functions. It takes a module path and the name of an exported function.",
+    "followUp": "What must the imported function return? It must return a boolean."
+   },
+   {
+    "question": "How does gating choose the function version?",
+    "answer": "The compiler creates both an optimized function and the original function. The flag result selects which one is used.",
+    "followUp": "Why can this affect bundle size? Both function versions are included in the bundle."
+   },
+   {
+    "question": "When is the feature flag evaluated?",
+    "answer": "The flag is evaluated when the module is evaluated. After that, the selected component version stays fixed for the browser session.",
+    "followUp": "What happens if the flag changes later? The already selected version does not change until the module is evaluated again."
+   }
+  ],
+  "keyPoints": [
+   "Use gating to control whether compiled functions run at runtime.",
+   "The source value identifies the module that exports the feature-flag function.",
+   "importSpecifierName names the export that the compiler should import.",
+   "Put the flag logic in a separate module and export the required function.",
+   "The generated code selects an optimized or original function based on the flag.",
+   "The flag is checked once when the module loads, not on every component call."
+  ],
+  "gotchas": [
+   "Return only a boolean value from the gating function.",
+   "Gating keeps two function versions, so the bundle becomes larger.",
+   "The feature-flag module is imported in each file that has compiled functions.",
+   "Changing the flag later does not switch the component during the same browser session."
+  ],
+  "checkedAt": "2026-12-05"
+ },
  "hydrate": {
   "sourceUrl": "https://he.react.dev/reference/react-dom/hydrate",
   "sourceTitle": "hydrate – React",
@@ -3074,6 +4843,76 @@
   ],
   "checkedAt": "2026-11-03"
  },
+ "KeyboardEvent": {
+  "sourceUrl": "https://react.dev/reference/react-dom/components/common",
+  "sourceTitle": "Common components (e.g. <div>)",
+  "summary": "A KeyboardEvent handler is a function for keyboard events in React. React passes it an event object with keyboard details such as the key, code, modifiers, and repeat state.",
+  "explanation": "A KeyboardEvent handler is a function used with keyboard events such as onKeyDown and onKeyUp. React passes an event object to the function. The object includes keyboard data such as the pressed key, physical key code, modifier keys, repeat status, and keyboard location.",
+  "syntax": "<input onKeyDown={handler} onKeyUp={handler} />",
+  "parameters": [
+   {
+    "name": "e",
+    "type": "React.KeyboardEvent",
+    "description": "The React event object passed to the handler. It includes KeyboardEvent properties such as key, code, modifier keys, and repeat."
+   }
+  ],
+  "returns": "The handler returns nothing to React; it performs the event-handling logic.",
+  "example": {
+   "title": "Read keyboard event data",
+   "code": "function SearchBox() {\n  function handleKeyDown(e: React.KeyboardEvent<HTMLInputElement>) {\n    if (e.key === \"Enter\") {\n      console.log(e.key, e.code);\n    }\n  }\n\n  return <input onKeyDown={handleKeyDown} />;\n}",
+   "language": "tsx",
+   "explanation": "This logs keyboard details when the user presses Enter."
+  },
+  "useCases": [
+   {
+    "title": "Handle key presses",
+    "scenario": "Run logic when a user presses a key in an input."
+   },
+   {
+    "title": "Inspect keyboard data",
+    "scenario": "Read the key name or physical key code."
+   },
+   {
+    "title": "Handle keyboard modifiers",
+    "scenario": "Check modifier keys or repeated input."
+   }
+  ],
+  "related": [
+   "InputEvent handler function",
+   "MouseEvent handler function",
+   "UIEvent handler function",
+   "onKeyDown",
+   "onKeyUp"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "What is a KeyboardEvent handler in React?",
+    "answer": "A KeyboardEvent handler is a function for keyboard events. React passes it an event object with keyboard properties such as key, code, and modifier-key state.",
+    "followUp": "How can a handler detect Enter? Check whether e.key equals \"Enter\"."
+   },
+   {
+    "question": "When do onKeyDown and onKeyUp run?",
+    "answer": "Use onKeyDown when a key is pressed and onKeyUp when a key is released. Both receive a React event object.",
+    "followUp": "What event can replace deprecated onKeyPress? Use onKeyDown or onBeforeInput."
+   },
+   {
+    "question": "What information is available on the event object?",
+    "answer": "The event includes properties such as key, code, altKey, ctrlKey, metaKey, shiftKey, repeat, and location. It also includes inherited UIEvent properties such as detail and view.",
+    "followUp": "How would you distinguish a repeated key press? Check the repeat property on the event."
+   }
+  ],
+  "keyPoints": [
+   "Use a KeyboardEvent handler for keyboard-related JSX events.",
+   "Attach the handler with onKeyDown or onKeyUp.",
+   "The event exposes key identity, modifier keys, locale, location, and repeat information.",
+   "The event also has the inherited UIEvent properties detail and view."
+  ],
+  "gotchas": [
+   "Do not use onKeyPress for new code. Use onKeyDown or onBeforeInput instead."
+  ],
+  "checkedAt": "2026-12-05"
+ },
  "lazy": {
   "sourceUrl": "https://react.dev/reference/react/lazy",
   "sourceTitle": "lazy - React",
@@ -3144,6 +4983,86 @@
    "A failed module load is surfaced to the nearest Error Boundary, so provide error handling in addition to the loading fallback."
   ],
   "checkedAt": "2026-10-15"
+ },
+ "logger": {
+  "sourceUrl": "https://react.dev/reference/react-compiler/logger",
+  "sourceTitle": "logger – React API Reference",
+  "summary": "The logger option lets you record React Compiler events during compilation. Provide logEvent to inspect filenames and event details.",
+  "explanation": "Set logger to an object with a logEvent function. React Compiler calls this function for each event and passes the source filename and event details. Check event.kind to handle success, errors, diagnostics, skips, pipeline failures, or timing data.",
+  "syntax": "{ logger: { logEvent(filename: string | null, event: LoggerEvent): void } | null }",
+  "parameters": [
+   {
+    "name": "filename",
+    "type": "string | null",
+    "description": "The source filename, or null when no filename is available."
+   },
+   {
+    "name": "event",
+    "type": "LoggerEvent",
+    "description": "Details about the compiler event. Its fields depend on event.kind."
+   }
+  ],
+  "returns": "logEvent returns void. The logger option itself accepts null.",
+  "example": {
+   "title": "Log compiler errors",
+   "code": "const compilerOptions = {\n  logger: {\n    logEvent(filename, event) {\n      if (event.kind === 'CompileError') {\n        console.error(`Skipped: ${filename}`);\n      }\n    },\n  },\n};",
+   "language": "javascript",
+   "explanation": "This logger reports functions that the compiler skips because of errors."
+  },
+  "useCases": [
+   {
+    "title": "Track compilation results",
+    "scenario": "You need to see which functions compile successfully or are skipped."
+   },
+   {
+    "title": "Debug compiler errors",
+    "scenario": "A function is skipped and you need its reason and source position."
+   },
+   {
+    "title": "Inspect compiler timing",
+    "scenario": "You want to measure compilation work."
+   }
+  ],
+  "related": [
+   "LoggerEvent",
+   "CompileSuccess",
+   "CompileError",
+   "CompileDiagnostic",
+   "CompileSkip",
+   "PipelineError",
+   "Timing"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "What does the logger option do?",
+    "answer": "The logger option accepts an object with logEvent, or null. The compiler calls logEvent for every compiler event with a filename and a LoggerEvent.",
+    "followUp": "How would you avoid noisy output? Check event.kind and log only the event types needed for debugging."
+   },
+   {
+    "question": "Which event types can logEvent receive?",
+    "answer": "CompileSuccess means a function compiled successfully. CompileError means the function was skipped because of errors. Other event kinds report diagnostics, skips, pipeline errors, or timing information.",
+    "followUp": "How should code handle event details safely? First narrow by event.kind, then read fields that belong to that event type."
+   },
+   {
+    "question": "How can compilation failures be logged in detail?",
+    "answer": "For a CompileError event, the detail can include a reason, description, and source location. The location has a start position with line and column values.",
+    "followUp": "What should happen when description or location is absent? Log the required reason and check optional fields before reading them."
+   }
+  ],
+  "keyPoints": [
+   "Use logger to observe what the React Compiler does while it compiles code.",
+   "The option is either null or an object whose logEvent receives a nullable filename and a LoggerEvent.",
+   "React Compiler invokes logEvent once for every compiler event.",
+   "CompileDiagnostic reports information that does not stop compilation.",
+   "PipelineError identifies an unexpected failure in the compilation pipeline.",
+   "Timing events provide performance data about compilation."
+  ],
+  "gotchas": [
+   "Do not depend on event fields without checking the event kind. The event shape can change in a later version.",
+   "A large project can produce many messages. Filter events or send only useful events to your logging system."
+  ],
+  "checkedAt": "2026-12-05"
  },
  "memo": {
   "sourceUrl": "https://react.dev/reference/react/memo",
@@ -3368,6 +5287,72 @@
    "The initial value is only used during the first render; later renders keep the existing ref object and current value."
   ],
   "checkedAt": "2026-10-15"
+ },
+ "panicThreshold": {
+  "sourceUrl": "https://react.dev/reference/react-compiler/panicThreshold",
+  "sourceTitle": "panicThreshold – React API Reference",
+  "summary": "panicThreshold controls whether React Compiler errors fail the build or only skip optimization. The recommended default, 'none', lets the build continue.",
+  "explanation": "The option chooses what the React Compiler does when it finds compilation problems. With 'none', it skips optimization for affected components and lets the build continue; stricter values make the build fail for critical or all diagnostics.",
+  "syntax": "{ panicThreshold: 'none' }",
+  "parameters": [
+   {
+    "name": "panicThreshold",
+    "type": "'none' | 'critical_errors' | 'all_errors'",
+    "description": "Controls whether compiler errors fail the build or skip optimization. Accepted values are 'none', 'critical_errors', and 'all_errors'."
+   }
+  ],
+  "returns": "",
+  "example": {
+   "title": "Use different development and production settings",
+   "code": "const isDevelopment = process.env.NODE_ENV === 'development';\n\nconst compilerOptions = {\n  panicThreshold: isDevelopment ? 'critical_errors' : 'none',\n};\n\nexport default compilerOptions;",
+   "language": "javascript",
+   "explanation": "Use a stricter setting during development and keep the production setting at 'none'."
+  },
+  "useCases": [
+   {
+    "title": "Keep production builds resilient",
+    "scenario": "Production builds"
+   },
+   {
+    "title": "Expose compiler problems during development",
+    "scenario": "Development debugging"
+   }
+  ],
+  "related": [
+   "logger",
+   "target"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "What does panicThreshold control?",
+    "answer": "The option controls whether compiler errors stop the build or cause the compiler to skip optimization. 'none' skips components that cannot be compiled and continues the build.",
+    "followUp": "What should production use? Production should use 'none', because affected components can still run without compiler optimization."
+   },
+   {
+    "question": "What are the available values?",
+    "answer": "The default is 'none'. 'critical_errors' fails the build only for critical compiler errors, while 'all_errors' fails it for every compiler diagnostic.",
+    "followUp": "When might a stricter value help? It can help during development when you want compiler problems to be visible as build failures."
+   },
+   {
+    "question": "Which setting is recommended for production?",
+    "answer": "Production should use 'none'. This prevents compiler issues from breaking the build and lets components that cannot be optimized run normally.",
+    "followUp": "How can development use a stricter setting safely? Choose it only when NODE_ENV is development, and use 'none' for other environments."
+   }
+  ],
+  "keyPoints": [
+   "panicThreshold decides how compiler errors affect compilation.",
+   "'none' skips uncompiled components and allows the build to continue.",
+   "'critical_errors' stops the build only for critical compiler errors.",
+   "'all_errors' stops the build for every compiler diagnostic.",
+   "Using 'none' keeps compiler issues from failing the build.",
+   "A component that is not optimized still runs normally."
+  ],
+  "gotchas": [
+   "Use 'none' for production builds. A stricter value can stop the application from building.",
+   "Use stricter values only temporarily while investigating compiler problems during development."
+  ],
+  "checkedAt": "2026-12-05"
  },
  "PointerEvent": {
   "sourceUrl": "https://react.dev/reference/react-dom/components/common",
@@ -4414,6 +6399,1105 @@
   ],
   "checkedAt": "2026-11-03"
  },
+ "react-hooks/component-hook-factories": {
+  "sourceUrl": "https://react.dev/reference/eslint-plugin-react-hooks/lints/component-hook-factories",
+  "sourceTitle": "component-hook-factories – React",
+  "summary": "This lint rule requires components and hooks to be defined at module scope. Nested definitions and factories can create new identities, reset state, and hurt performance.",
+  "explanation": "This lint rule checks that components and hooks are not created inside other functions. Define them at module scope so React does not treat each render or factory call as a new component or hook.",
+  "syntax": "eslint-plugin-react-hooks: component-hook-factories",
+  "parameters": [],
+  "returns": "",
+  "example": {
+   "title": "Define components at module scope",
+   "code": "function Child() {\n  return <p>Child</p>;\n}\n\nfunction Parent() {\n  return <Child />;\n}\n\nexport default Parent;",
+   "language": "tsx",
+   "explanation": "Define Child outside Parent so React can preserve its identity and state."
+  },
+  "useCases": [
+   {
+    "title": "Find nested component definitions",
+    "scenario": "Reviewing React components"
+   },
+   {
+    "title": "Avoid hook factories",
+    "scenario": "Designing custom hooks"
+   },
+   {
+    "title": "Use props and hook arguments",
+    "scenario": "Passing changing values"
+   }
+  ],
+  "related": [
+   "eslint-plugin-react-hooks",
+   "Rules of Hooks",
+   "useData",
+   "Component"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "What problem does this lint rule prevent?",
+    "answer": "The rule rejects factories that return components or hooks, and definitions nested inside components or other functions. Such definitions can create a new identity on each call. Define the component or hook at module scope instead.",
+    "followUp": "How can dynamic values be passed without a factory? Pass them through props or hook arguments. The component or hook function itself should remain stable."
+   },
+   {
+    "question": "Why can nested component definitions reset state?",
+    "answer": "React can interpret a newly created nested component as a different component. It may destroy and recreate the child tree, which loses state and can hurt performance.",
+    "followUp": "What should be checked when state unexpectedly resets? Look for component or hook declarations inside render functions, callbacks, or factory functions."
+   },
+   {
+    "question": "How should a custom hook receive changing configuration?",
+    "answer": "A custom hook should be declared at module level, such as `function useData(endpoint)`. The changing endpoint belongs in the hook's parameter, not in a function that creates a new hook.",
+    "followUp": "What is the safer alternative to a hook factory? Use one stable hook and pass configuration through its arguments."
+   }
+  ],
+  "keyPoints": [
+   "Place component and hook declarations at module scope.",
+   "The rule also checks higher-order functions that define nested components or hooks.",
+   "A function that returns a newly declared component is an invalid factory pattern.",
+   "A function that returns a newly declared custom hook is also invalid.",
+   "Use props to provide values to a module-level component."
+  ],
+  "gotchas": [
+   "Do not define a component or hook inside another function. A new instance is created each time the outer function runs.",
+   "Nested definitions can make React discard and rebuild the child tree, so its state is lost."
+  ],
+  "checkedAt": "2026-12-05"
+ },
+ "react-hooks/config": {
+  "sourceUrl": "https://react.dev/reference/eslint-plugin-react-hooks/lints/config",
+  "sourceTitle": "config – React API Reference Lints",
+  "summary": "The config lint checks React Compiler settings. It catches unknown option names and invalid values before configuration mistakes silently affect compilation.",
+  "explanation": "The config lint checks React Compiler configuration objects. It catches unknown option names and values with the wrong type or unsupported value, helping prevent settings from being ignored because of spelling mistakes.",
+  "syntax": "module.exports = { plugins: [[\"babel-plugin-react-compiler\", { compilationMode: \"infer\", panicThreshold: \"critical_errors\" }]] };",
+  "parameters": [],
+  "returns": "",
+  "example": {
+   "title": "Valid compiler configuration",
+   "code": "module.exports = {\n  plugins: [\n    [\n      \"babel-plugin-react-compiler\",\n      {\n        compilationMode: \"infer\",\n        panicThreshold: \"critical_errors\"\n      }\n    ]\n  ]\n};",
+   "language": "javascript",
+   "explanation": "This Babel configuration uses documented compiler option names and valid values."
+  },
+  "useCases": [
+   {
+    "title": "Validate compiler options",
+    "scenario": "Adding React Compiler to a Babel setup"
+   },
+   {
+    "title": "Find option-name typos",
+    "scenario": "Reviewing a compiler configuration after an edit"
+   },
+   {
+    "title": "Reject unsupported values",
+    "scenario": "Checking a compilation mode value"
+   }
+  ],
+  "related": [
+   "React Compiler",
+   "babel-plugin-react-compiler",
+   "compilationMode",
+   "panicThreshold"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "What does the config lint rule check?",
+    "answer": "The config lint validates React Compiler configuration options. It checks option names and value types so incorrect settings do not silently fail.",
+    "followUp": "What problem does this prevent? It helps catch spelling mistakes and invalid configuration values before they affect compilation."
+   },
+   {
+    "question": "Why is compileMode invalid in the example?",
+    "answer": "An unknown option name is invalid. For example, compileMode is a typo when the intended option is compilationMode.",
+    "followUp": "How should the error be fixed? Rename the property to the documented option name and use a supported value."
+   },
+   {
+    "question": "Which compilationMode values are valid?",
+    "answer": "compilationMode must use a supported value. The documented examples use infer or all, while everything is invalid.",
+    "followUp": "What other setting appears in the valid example? panicThreshold is set to critical_errors."
+   }
+  ],
+  "keyPoints": [
+   "React Compiler has configuration options that change how it behaves.",
+   "The rule checks both property names and value types.",
+   "The check helps expose mistakes that might otherwise be ignored.",
+   "Use compilationMode, not compileMode.",
+   "For compilationMode, use all or infer.",
+   "The valid example sets panicThreshold to critical_errors."
+  ],
+  "gotchas": [
+   "A misspelled option can fail silently instead of producing the intended compiler behavior.",
+   "The compilationMode option accepts only the documented values all or infer."
+  ],
+  "checkedAt": "2026-12-05"
+ },
+ "react-hooks/error-boundaries": {
+  "sourceUrl": "https://react.dev/reference/eslint-plugin-react-hooks/lints/error-boundaries",
+  "sourceTitle": "error-boundaries – React API Reference Lints",
+  "summary": "This lint rule recommends Error Boundaries instead of try/catch for errors from child component rendering. It also warns that try/catch cannot handle the suspension caused by use.",
+  "explanation": "This lint rule checks that code uses Error Boundaries for errors from child component rendering instead of try/catch. Rendering methods and hooks can pass errors up the component tree, where an Error Boundary can handle them. The rule also warns against wrapping use in try/catch because use suspends for pending promises; Suspense and Error Boundaries handle that behavior.",
+  "syntax": "<ErrorBoundary><ChildComponent /></ErrorBoundary>",
+  "parameters": [],
+  "returns": "",
+  "example": {
+   "title": "Wrap a child with an Error Boundary",
+   "code": "function Parent() {\n  return (\n    <ErrorBoundary>\n      <ChildComponent />\n    </ErrorBoundary>\n  );\n}",
+   "language": "tsx",
+   "explanation": "Place the child inside an Error Boundary so rendering errors can be handled by React."
+  },
+  "useCases": [
+   {
+    "title": "Handle render errors",
+    "scenario": "A child component may throw while rendering."
+   },
+   {
+    "title": "Handle suspension",
+    "scenario": "A component reads a pending promise with use."
+   },
+   {
+    "title": "Isolate a UI region",
+    "scenario": "A parent needs a fallback for a failed part of the UI."
+   }
+  ],
+  "related": [
+   "Error Boundaries",
+   "Suspense",
+   "use"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "Why does this rule reject try/catch around a child component?",
+    "answer": "The rule prefers an Error Boundary because try/catch cannot catch errors during React rendering. Errors from rendering methods and hooks move up the component tree, where an Error Boundary can handle them.",
+    "followUp": "What should handle a pending promise read with use? Suspense should show the loading fallback, while an Error Boundary handles an actual error."
+   },
+   {
+    "question": "How should a component handle an error from child rendering?",
+    "answer": "An Error Boundary wraps the child in the component tree. If rendering fails, React can use that boundary to display its fallback instead of relying on local imperative control flow.",
+    "followUp": "Where should the boundary go? Put it around the smallest UI region whose failure should be isolated, while keeping the fallback useful."
+   },
+   {
+    "question": "Why does the rule warn about try/catch around use?",
+    "answer": "use can suspend when it receives a pending promise. That is different from an ordinary synchronous exception, so try/catch is not the right mechanism for this case.",
+    "followUp": "Can try/catch replace Suspense for use? No. React needs Suspense to handle the suspended render and show its fallback."
+   }
+  ],
+  "keyPoints": [
+   "Render-time errors travel upward through the component tree.",
+   "Use an Error Boundary to catch errors from rendering and hooks.",
+   "The supported pattern is to render the child inside an Error Boundary.",
+   "A pending promise read by use pauses the component so React can show a fallback."
+  ],
+  "gotchas": [
+   "A try/catch around JSX does not catch an error thrown while the child renders.",
+   "Do not treat use like a normal throwing function. A pending promise suspends the component.",
+   "Use Suspense for suspension and Error Boundaries for render errors."
+  ],
+  "checkedAt": "2026-12-05"
+ },
+ "react-hooks/exhaustive-deps": {
+  "sourceUrl": "https://react.dev/reference/eslint-plugin-react-hooks/lints/exhaustive-deps",
+  "sourceTitle": "exhaustive-deps – React",
+  "summary": "Checks that React hook dependency arrays include every value used by the hook. Missing dependencies can cause stale values and prevent effects or calculations from updating.",
+  "explanation": "The exhaustive-deps lint checks dependency arrays in hooks such as useEffect, useMemo, and useCallback. Add every value read by the hook so React can update the effect or calculation when those values change.",
+  "syntax": "useEffect(setup, dependencies)\nuseMemo(calculateValue, dependencies)\nuseCallback(fn, dependencies)",
+  "parameters": [],
+  "returns": "",
+  "example": {
+   "title": "List values used by an effect",
+   "code": "import { useEffect, useState } from \"react\";\n\nexport default function User({ userId }: { userId: string }) {\n  const [name, setName] = useState(\"\");\n\n  useEffect(() => {\n    fetch(`/api/users/${userId}`)\n      .then((response) => response.json())\n      .then((user) => setName(user.name));\n  }, [userId]);\n\n  return <p>{name}</p>;\n}",
+   "language": "tsx",
+   "explanation": "The effect reads userId, so userId is listed as a dependency. The effect runs again when that value changes."
+  },
+  "useCases": [
+   {
+    "title": "Find missing dependencies",
+    "scenario": "Reviewing useEffect, useMemo, or useCallback code"
+   },
+   {
+    "title": "Check custom effect hooks",
+    "scenario": "Adding project-specific hooks that behave like effects"
+   },
+   {
+    "title": "Prevent stale closures",
+    "scenario": "Debugging an effect that reads old props or state"
+   }
+  ],
+  "related": [
+   "useEffect",
+   "useMemo",
+   "useCallback",
+   "rules-of-hooks",
+   "Removing Effect Dependencies"
+  ],
+  "since": "eslint-plugin-react-hooks 6.1.1 for shared additionalEffectH",
+  "interview": [
+   {
+    "question": "What does exhaustive-deps check?",
+    "answer": "The rule checks whether dependency arrays include the values used inside hooks such as useEffect, useMemo, and useCallback. Missing values can prevent React from re-running an effect or recalculating a value after a change.",
+    "followUp": "What problem can a missing dependency cause? It can create a stale closure, where the hook reads an outdated value."
+   },
+   {
+    "question": "How do you fix a missing-dependency warning?",
+    "answer": "Add each value that the hook reads to its dependency array. For example, an effect that reads userId should list userId.",
+    "followUp": "What should you do when adding dependencies causes a difficult design? Restructure the code instead of trying to hide the dependency from the linter."
+   },
+   {
+    "question": "How can a project configure custom effect hooks?",
+    "answer": "Custom effect hooks can be checked with additionalEffectHooks in shared react-hooks settings. This uses a regular expression and is available in eslint-plugin-react-hooks 6.1.1 and later.",
+    "followUp": "What if a rule-level additionalHooks option is also present? It takes precedence over the shared setting."
+   }
+  ],
+  "keyPoints": [
+   "The rule applies to hooks that receive dependency arrays, including useEffect, useMemo, and useCallback.",
+   "A missing dependency can stop React from updating an effect or memoized result when the value changes.",
+   "Stale closures happen when the hook keeps a value from an earlier render.",
+   "The array describes the values an effect reads so React knows when to synchronize it again.",
+   "Shared custom-effect configuration is supported from eslint-plugin-react-hooks 6.1.1 onward."
+  ],
+  "gotchas": [
+   "Leaving out a value can create a stale closure. The hook may keep using an older value.",
+   "Do not use the dependency array only to force an effect to run at chosen times. Restructure the code when the dependencies are difficult to manage.",
+   "If both custom-hook settings are configured, the rule-level additionalHooks option wins."
+  ],
+  "checkedAt": "2026-12-05"
+ },
+ "react-hooks/gating": {
+  "sourceUrl": "https://react.dev/reference/eslint-plugin-react-hooks/lints/gating",
+  "sourceTitle": "gating – React",
+  "summary": "The `react-hooks/gating` lint checks the React Compiler gating configuration. Gating lets you enable compiler optimization for selected components during a gradual rollout.",
+  "explanation": "Gating lets you adopt the React Compiler gradually. The compiler checks a named export from a module and uses its result to decide which components to optimize. The gating configuration must include both the export name and the module source.",
+  "syntax": "gating: { importSpecifierName: string, source: string }",
+  "parameters": [],
+  "returns": "",
+  "example": {
+   "title": "Configure compiler gating",
+   "code": "module.exports = {\n  plugins: [\n    [\"babel-plugin-react-compiler\", {\n      gating: {\n        importSpecifierName: \"isCompilerEnabled\",\n        source: \"featureFlags\"\n      }\n    }]\n  ]\n};",
+   "language": "javascript",
+   "explanation": "The compiler reads `isCompilerEnabled` from the `featureFlags` module to decide whether to optimize a component."
+  },
+  "useCases": [
+   {
+    "title": "Incremental adoption",
+    "scenario": "Enable compiler optimization for a subset of components during a gradual rollout."
+   },
+   {
+    "title": "Feature-controlled optimization",
+    "scenario": "Use a feature flag to control compiler optimization."
+   }
+  ],
+  "related": [
+   "babel-plugin-react-compiler",
+   "react-hooks/gating",
+   "importSpecifierName",
+   "source"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "What does compiler gating do?",
+    "answer": "The `gating` option tells the React Compiler how to decide whether a component should be optimized. It uses an imported function or value identified by `importSpecifierName` and `source`.",
+    "followUp": "What happens when the configuration is incomplete? The lint rule reports it as invalid because the compiler cannot determine the gating source."
+   },
+   {
+    "question": "What fields are required for gating?",
+    "answer": "A valid configuration is an object with `importSpecifierName` and `source`. The first names the exported gate, and the second names the module that exports it.",
+    "followUp": "Why are both fields needed? The name identifies what to import, while the source identifies where to import it from."
+   },
+   {
+    "question": "What is the difference between gating and no gating?",
+    "answer": "Without a `gating` field, the compiler uses the no-gating behavior shown in the documentation and compiles everything. With gating, optimization can be enabled selectively.",
+    "followUp": "How can a team roll this out safely? Put the gate behind a feature flag and enable it for selected components or environments."
+   }
+  ],
+  "keyPoints": [
+   "The `react-hooks/gating` rule checks whether the compiler's gating configuration is valid.",
+   "A valid gate tells the compiler which components it may process.",
+   "Leaving out required configuration fields makes the setup invalid."
+  ],
+  "gotchas": [
+   "Gating is for gradual compiler adoption, not for changing compiler behavior in general.",
+   "If you omit `gating`, the compiler processes everything instead of using a feature flag."
+  ],
+  "checkedAt": "2026-12-05"
+ },
+ "react-hooks/globals": {
+  "sourceUrl": "https://react.dev/reference/eslint-plugin-react-hooks/lints/globals",
+  "sourceTitle": "globals – React API Reference Lints",
+  "summary": "Validates that components do not assign to or mutate global values during render. Global changes belong outside render because React does not control those values.",
+  "explanation": "The rule checks component render code for changes to values outside React's control. Rendering should calculate UI without changing shared state. Put side effects, such as global updates or cache writes, outside render so React can render consistently and optimize the application.",
+  "syntax": "react-hooks/globals",
+  "parameters": [],
+  "returns": "",
+  "example": {
+   "title": "Read a global without mutating it",
+   "code": "let renderCount = 0;\n\nfunction Component() {\n  // Do not change renderCount here.\n  return <div>Render count: {renderCount}</div>;\n}",
+   "language": "tsx",
+   "explanation": "The component reads a global value but does not change it during rendering. Move updates to an event handler or an Effect when the update must happen."
+  },
+  "useCases": [
+   {
+    "title": "Find render-time global writes",
+    "scenario": "Reviewing component code"
+   },
+   {
+    "title": "Enable the globals lint",
+    "scenario": "Configuring ESLint"
+   },
+   {
+    "title": "Keep rendering pure",
+    "scenario": "Preparing code for optimization"
+   }
+  ],
+  "related": [
+   "react-hooks/rules-of-hooks",
+   "rendering purity",
+   "side effects"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "What does react-hooks/globals check?",
+    "answer": "The rule finds assignments or mutations of global values while a component renders. Globals are outside React's control, so changing them makes rendering impure.",
+    "followUp": "Why can this affect optimization? React needs rendering to be predictable; hidden writes make that assumption unsafe for compiler optimizations."
+   },
+   {
+    "question": "What kinds of code does this rule reject?",
+    "answer": "Do not increment a module-level counter, assign to a window property, push into a global array, or write into a shared cache during render. These operations change state outside React.",
+    "followUp": "What should replace a render-time cache write? Use a mechanism designed for the operation outside render, such as an event handler or an Effect when appropriate."
+   },
+   {
+    "question": "Why must global mutation happen outside render?",
+    "answer": "Rendering should compute the result from inputs without side effects. A component may read a global, but it should not change that global while producing its UI.",
+    "followUp": "Why is reading different from writing? Reading does not alter external state, while writing can make repeated renders produce different results."
+   }
+  ],
+  "keyPoints": [
+   "The rule targets values that React does not manage.",
+   "Run changes to external state outside the render phase.",
+   "Assigning a component value to a window property during render is invalid.",
+   "Pushing an event into a shared array during render is invalid."
+  ],
+  "gotchas": [
+   "Changing a global during render breaks the purity React expects from rendering.",
+   "Global mutation can produce different behavior between development and production.",
+   "Mutating globals during render can interfere with Fast Refresh.",
+   "Global changes during render can prevent optimizations such as React Compiler."
+  ],
+  "checkedAt": "2026-12-05"
+ },
+ "react-hooks/immutability": {
+  "sourceUrl": "https://react.dev/reference/eslint-plugin-react-hooks/lints/immutability",
+  "sourceTitle": "immutability – React",
+  "summary": "The React Hooks ESLint immutability rule checks that props, state, and other immutable values are not changed directly. Create new arrays or objects and use the state setter instead.",
+  "explanation": "React treats props and state as immutable snapshots. Do not change them directly. Create a new array or object, then pass that new value to the state setter or child component.",
+  "syntax": "react-hooks/immutability",
+  "parameters": [],
+  "returns": "",
+  "example": {
+   "title": "Update state without mutation",
+   "code": "import { useState } from \"react\";\n\nexport default function Items() {\n  const [items, setItems] = useState([1, 2, 3]);\n\n  function addItem() {\n    setItems([...items, 4]);\n  }\n\n  function sortItems() {\n    setItems([...items].sort((a, b) => a - b));\n  }\n\n  return (\n    <>\n      <button onClick={addItem}>Add item</button>\n      <button onClick={sortItems}>Sort</button>\n      <pre>{JSON.stringify(items)}</pre>\n    </>\n  );\n}",
+   "language": "tsx",
+   "explanation": "Create a new array before updating state. The original state stays unchanged."
+  },
+  "useCases": [
+   {
+    "title": "Update arrays",
+    "scenario": "Adding or removing state items"
+   },
+   {
+    "title": "Update objects",
+    "scenario": "Changing fields in state"
+   },
+   {
+    "title": "Sort without mutation",
+    "scenario": "Ordering state items"
+   }
+  ],
+  "related": [
+   "useState",
+   "props",
+   "state",
+   "eslint-plugin-react-hooks"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "Why should React state not be mutated directly?",
+    "answer": "Treat props and state as read-only snapshots. To change state, build a new value and pass it to the setter instead of editing the old value.",
+    "followUp": "How can an array be sorted safely? Copy it first, such as with `[...items].sort(...)`, and store the copied result."
+   },
+   {
+    "question": "How do you add an item to an array in state?",
+    "answer": "Use a new array, for example `[...items, newItem]`, rather than calling a mutating method on the existing array. This preserves the old state value.",
+    "followUp": "How would you update one array element? Map over the array and return a new object or value only for the matching element."
+   },
+   {
+    "question": "How do you update an object in state?",
+    "answer": "Use a new object, such as `{...user, name: \"Bob\"}`, and pass it to the setter. Do not assign directly to `user.name`.",
+    "followUp": "What if nested data must change? Copy every object and array along the path that is being changed."
+   }
+  ],
+  "keyPoints": [
+   "Treat props and state as read-only values for each render.",
+   "Send changed data through new props or the state setter.",
+   "For an added item, build a new array with spread syntax instead of using push.",
+   "For an object update, copy the object and replace the changed property."
+  ],
+  "gotchas": [
+   "Do not assign to state or props. Direct mutation can leave the UI with stale data.",
+   "Passing the same object or array reference back to the setter may not cause a re-render."
+  ],
+  "checkedAt": "2026-12-05"
+ },
+ "react-hooks/incompatible-library": {
+  "sourceUrl": "https://react.dev/reference/eslint-plugin-react-hooks/lints/incompatible-library",
+  "sourceTitle": "incompatible-library – React API Reference Lints",
+  "summary": "Reports known library APIs that do not work with React memoization. React Compiler can skip affected components to avoid changing their behavior.",
+  "explanation": "This lint rule finds calls to known library APIs that do not work with React memoization. React Compiler can then avoid compiling components that use those APIs, which helps prevent behavior changes.",
+  "syntax": "react-hooks/incompatible-library",
+  "parameters": [],
+  "returns": "",
+  "example": {
+   "title": "Read an incompatible library value directly",
+   "code": "function Form() {\n  const { watch } = useForm();\n  const name = watch(\"name\");\n  return <p>{name}</p>;\n}",
+   "language": "tsx",
+   "explanation": "Read the library value directly during rendering instead of wrapping the call in useMemo."
+  },
+  "useCases": [
+   {
+    "title": "Find unsupported library APIs",
+    "scenario": "Reviewing lint output"
+   },
+   {
+    "title": "Avoid unsafe compilation",
+    "scenario": "Using React Compiler"
+   },
+   {
+    "title": "Plan a migration to Rules of React",
+    "scenario": "Maintaining a library integration"
+   }
+  ],
+  "related": [
+   "React Compiler",
+   "Rules of React",
+   "useMemo",
+   "eslint-plugin-react-hooks"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "What does react-hooks/incompatible-library detect?",
+    "answer": "The rule checks calls to APIs from a known list of libraries that use patterns unsupported by React memoization. It reports those uses so compiler optimization does not change component behavior.",
+    "followUp": "What does the compiler do after finding one? It can skip compiling the component that uses the incompatible API."
+   },
+   {
+    "question": "Why can these libraries break memoization?",
+    "answer": "Some libraries expose values or subscriptions through patterns that do not follow React's memoization model. Code using those patterns may not update correctly when manually memoized or compiled.",
+    "followUp": "Why were these libraries created this way? Their patterns were reasonable for their earlier optimization goals, before React's memoization rules were fully documented."
+   },
+   {
+    "question": "What is the long-term direction for incompatible libraries?",
+    "answer": "The rule is about compatibility with React's programming model, not simply whether a library is old. React plans to work with library authors so these APIs can move toward supported patterns.",
+    "followUp": "What should a library author change? The library should migrate its APIs to patterns that follow the Rules of React."
+   }
+  ],
+  "keyPoints": [
+   "The rule checks library usage that cannot safely work with manual or automatic memoization.",
+   "Only APIs recognized on the rule's known list are reported.",
+   "A detected API use produces a lint finding under react-hooks/incompatible-library.",
+   "These library patterns do not fit React's current programming model.",
+   "The rule targets library patterns that React does not support."
+  ],
+  "gotchas": [
+   "Do not memoize a value returned by an incompatible API when that API can change over time.",
+   "A lint finding does not necessarily mean the component must stop working; the compiler can skip it."
+  ],
+  "checkedAt": "2026-12-05"
+ },
+ "react-hooks/preserve-manual-memoization": {
+  "sourceUrl": "https://react.dev/reference/eslint-plugin-react-hooks/lints/preserve-manual-memoization",
+  "sourceTitle": "preserve-manual-memoization – React",
+  "summary": "This lint checks that React Compiler can preserve existing manual memoization. Complete dependency lists help the compiler understand data flow and apply further optimizations.",
+  "explanation": "The rule checks whether manual memoization has complete dependencies. React Compiler keeps existing useMemo, useCallback, and React.memo calls when its analysis agrees with them. Missing dependencies can block the compiler from understanding data flow and applying more optimizations.",
+  "syntax": "react-hooks/preserve-manual-memoization",
+  "parameters": [],
+  "returns": "",
+  "example": {
+   "title": "Complete manual memoization",
+   "code": "function Component({ data, filter }) {\n  const filtered = useMemo(\n    () => data.filter(filter),\n    [data, filter]\n  );\n  return <List items={filtered} />;\n}",
+   "language": "tsx",
+   "explanation": "The dependency list includes every value used by the memoized calculation."
+  },
+  "useCases": [
+   {
+    "title": "Compiler compatibility",
+    "scenario": "You use useMemo or useCallback and want React Compiler to analyze the component safely."
+   },
+   {
+    "title": "Dependency checking",
+    "scenario": "A memoized calculation reads several props or variables."
+   },
+   {
+    "title": "Protecting existing optimizations",
+    "scenario": "A team uses React Compiler with existing manual performance optimizations."
+   }
+  ],
+  "related": [
+   "useMemo",
+   "useCallback",
+   "React.memo",
+   "eslint-plugin-react-hooks"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "What does preserve-manual-memoization validate?",
+    "answer": "The rule checks that existing manual memoization remains valid, especially by checking dependency lists. Complete dependencies help the compiler understand the component or hook.",
+    "followUp": "What happens when a dependency is missing? The compiler may not understand the data flow well enough to apply additional optimizations."
+   },
+   {
+    "question": "Which manual memoization forms does React Compiler preserve?",
+    "answer": "Existing useMemo, useCallback, and React.memo calls are preserved. The compiler assumes manual memoization was intentional and does not remove it.",
+    "followUp": "Does preservation mean dependencies can be incomplete? No. Incomplete dependencies can prevent further compiler optimizations."
+   },
+   {
+    "question": "How should dependencies be written?",
+    "answer": "Each value used by a memoized calculation or callback should be represented in its dependency list. For example, a callback using onUpdate and value needs both dependencies.",
+    "followUp": "Why is this useful beyond avoiding stale values? Complete dependencies also give the compiler a clearer view of data flow."
+   }
+  ],
+  "keyPoints": [
+   "The rule protects manual memoization that the compiler can understand.",
+   "Compilation requires the compiler's result to match or improve the current memoization behavior.",
+   "Manual memoization is treated as intentional rather than accidental.",
+   "Dependency lists must be complete so the compiler can follow values through the code.",
+   "A useMemo calculation that reads filter must include filter in its dependency list."
+  ],
+  "gotchas": [
+   "A missing dependency can stop the compiler from applying further optimizations.",
+   "The compiler does not remove existing manual memoization when it can preserve it."
+  ],
+  "checkedAt": "2026-12-05"
+ },
+ "react-hooks/purity": {
+  "sourceUrl": "https://react.dev/reference/eslint-plugin-react-hooks/lints/purity",
+  "sourceTitle": "purity – React",
+  "summary": "The react-hooks/purity lint checks that components and hooks do not use changing values during render. Stable inputs should produce stable JSX.",
+  "explanation": "The purity rule checks component and hook code for known functions whose results can change between renders. Keep changing work outside render, or create a value once with lazy initial state when that fits the component's needs.",
+  "syntax": "react-hooks/purity",
+  "parameters": [],
+  "returns": "",
+  "example": {
+   "title": "Create a stable ID",
+   "code": "function Component() {\n  const [id] = useState(() => crypto.randomUUID());\n  return <div id={id}>Content</div>;\n}",
+   "language": "tsx",
+   "explanation": "Create the ID once in the initial state, not during rendering."
+  },
+  "useCases": [
+   {
+    "title": "Find impure render code",
+    "scenario": "Review a component that generates IDs, timestamps, or random values in its function body."
+   },
+   {
+    "title": "Prevent hydration differences",
+    "scenario": "Keep render output stable for server rendering and client hydration."
+   },
+   {
+    "title": "Preserve predictable optimization",
+    "scenario": "Avoid changing values that can invalidate React memoization."
+   }
+  ],
+  "related": [
+   "React components",
+   "Hooks",
+   "Math.random()",
+   "Date.now()",
+   "crypto.randomUUID()",
+   "performance.now()"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "What does react-hooks/purity enforce?",
+    "answer": "The rule checks that components and hooks stay pure. A pure render gives the same JSX for the same props, so it should not call changing APIs such as Math.random() or Date.now().",
+    "followUp": "Why can this affect server rendering? Different server and client values can produce different initial markup, causing a hydration mismatch."
+   },
+   {
+    "question": "Which APIs commonly violate this rule?",
+    "answer": "Avoid calling Math.random(), Date.now(), new Date(), crypto.randomUUID(), or performance.now() during render. These APIs can return new values even when their inputs are unchanged.",
+    "followUp": "How can an ID be created safely? Initialize it once, such as with a lazy state initializer, rather than generating it on every render."
+   },
+   {
+    "question": "Why does render purity matter?",
+    "answer": "Render-time values must remain stable for React's assumptions. Changing values can break hydration, make memoization incorrect, and lead to unpredictable output.",
+    "followUp": "Does moving the call into a render helper fix it? No. The helper is still part of render if the component calls it while producing JSX."
+   }
+  ],
+  "keyPoints": [
+   "A component should act like a pure function: identical props should lead to identical JSX.",
+   "Render output must not depend on a changing clock, random source, or similar external value.",
+   "Typical violations include random values and current dates or times.",
+   "Random UUID generation and high-resolution timing are also listed as unsafe during render.",
+   "Impure render code can cause server-client markup differences, invalid memoization, and unpredictable results."
+  ],
+  "gotchas": [
+   "Do not call time, random-number, or random-ID APIs while rendering. Their values can change on every render and can cause hydration mismatches or unstable behavior.",
+   "The rule is broader than the listed examples: an API is unsafe when equal inputs can produce different results."
+  ],
+  "checkedAt": "2026-12-05"
+ },
+ "react-hooks/refs": {
+  "sourceUrl": "https://react.dev/reference/eslint-plugin-react-hooks/lints/refs",
+  "sourceTitle": "refs – React API Reference Lints",
+  "summary": "The react-hooks/refs lint checks that refs are used safely. It reports reading or writing ref.current during render, where the ref may be missing, stale, or inconsistent.",
+  "explanation": "The lint recognizes values created by useRef or createRef, values named ref or ending in Ref that use .current, and values passed to JSX ref props. It follows those values through assignments, destructuring, and helper calls. It reports reads or writes to .current during render because ref values may be unset, stale, or inconsistent there.",
+  "syntax": "react-hooks/refs",
+  "parameters": [],
+  "returns": "",
+  "example": {
+   "title": "Read a ref after rendering",
+   "code": "function SaveButton({ buttonRef }: { buttonRef: React.RefObject<HTMLButtonElement | null> }) {\n  function handleClick() {\n    buttonRef.current?.focus();\n  }\n\n  return <button ref={buttonRef} onClick={handleClick}>Save</button>;\n}",
+   "language": "tsx",
+   "explanation": "Read the ref in an event handler, not while rendering."
+  },
+  "useCases": [
+   {
+    "title": "Keep a DOM reference",
+    "scenario": "Store a DOM node for later interaction without using it to render UI."
+   },
+   {
+    "title": "Store non-rendering data",
+    "scenario": "Keep a mutable value across renders without causing another render."
+   },
+   {
+    "title": "Validate ref timing",
+    "scenario": "Check event-handler code for unsafe ref access."
+   }
+  ],
+  "related": [
+   "useRef",
+   "React.createRef",
+   "ref prop",
+   "ref.current",
+   "useState"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "What does react-hooks/refs validate?",
+    "answer": "The rule checks ref values that React can identify, such as values from useRef or createRef, JSX ref values, and identifiers named ref or ending in Ref that use .current. It then reports reads and writes to .current during render.",
+    "followUp": "How can the rule find a problem inside a helper? It tracks a known ref through assignments, destructuring, and helper arguments."
+   },
+   {
+    "question": "How are refs different from state?",
+    "answer": "Refs store values that do not participate in rendering. Updating ref.current does not cause a re-render, so render should not depend on reading or changing it.",
+    "followUp": "What should hold a value that must update the rendered output? Use state rather than a ref."
+   },
+   {
+    "question": "When is reading a ref appropriate?",
+    "answer": "Use a ref for a value that should persist without triggering rendering, but access it outside render, such as in an event handler. The example focuses a button after a click.",
+    "followUp": "Why can render-time access be unsafe? The ref may not be initialized, or its value may be stale or inconsistent."
+   }
+  ],
+  "keyPoints": [
+   "Use refs for values that do not control the rendered output.",
+   "Changing ref.current does not cause React to render again.",
+   "The lint treats values returned by useRef or React.createRef as refs.",
+   "Names such as ref and inputRef can help the lint identify ref usage.",
+   "A value used in a JSX ref prop is also treated as a ref.",
+   "The rule keeps tracking a ref after assignment, destructuring, or passing it to a helper."
+  ],
+  "gotchas": [
+   "Do not read or change ref.current while the component renders.",
+   "Changing a ref does not update the screen like changing state does.",
+   "A ref can be empty when render code tries to access it."
+  ],
+  "checkedAt": "2026-12-05"
+ },
+ "react-hooks/rules-of-hooks": {
+  "sourceUrl": "https://react.dev/reference/eslint-plugin-react-hooks/lints/rules-of-hooks",
+  "sourceTitle": "rules-of-hooks – React",
+  "summary": "The rules-of-hooks lint checks that ordinary React hooks are called in a stable order. Call them at the top level of components or custom hooks, with a special exception for use.",
+  "explanation": "React tracks hook state by call order. Call hooks at the top level of a component or custom hook so every render uses the same order. Do not put them in conditions, loops, callbacks, async functions, class methods, or module-level code. The special use hook may be conditional or inside loops, but it still has restrictions.",
+  "syntax": "eslint-plugin-react-hooks/rules-of-hooks",
+  "parameters": [],
+  "returns": "",
+  "example": {
+   "title": "Call a hook at the top level",
+   "code": "import { useState } from 'react';\n\nfunction Counter() {\n  const [count, setCount] = useState(0);\n  return <button onClick={() => setCount(count + 1)}>{count}</button>;\n}",
+   "language": "tsx",
+   "explanation": "The hook is called at the top level on every render, so its position stays stable."
+  },
+  "useCases": [
+   {
+    "title": "Check hook placement",
+    "scenario": "Use the lint rule while developing React components to detect hook calls in invalid locations."
+   },
+   {
+    "title": "Preserve hook state",
+    "scenario": "Keep state and effect hooks aligned across renders by calling them in a fixed order."
+   },
+   {
+    "title": "Read conditionally with use",
+    "scenario": "Use the special use hook when a conditional or loop-based read is required."
+   }
+  ],
+  "related": [
+   "Rules of Hooks",
+   "use",
+   "eslint-plugin-react-hooks"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "Why must hooks be called in the same order?",
+    "answer": "React uses the order of hook calls to match each hook with its saved state. If the order changes between renders, state can attach to the wrong hook or React can report a hook-count error.",
+    "followUp": "Why does an early return cause the same problem? It can skip hooks on some renders, changing the sequence and number of calls."
+   },
+   {
+    "question": "Where may ordinary hooks be called?",
+    "answer": "Call hooks at the top level of a function component or custom hook. Avoid conditions, loops, early returns before hooks, callbacks, event handlers, async functions, class methods, and module-level calls.",
+    "followUp": "How should conditional behavior be implemented? Keep the hook call unconditional and put the condition inside the hook or use a conditional value."
+   },
+   {
+    "question": "Is the use hook subject to the same rule?",
+    "answer": "The use hook is different: it may be called conditionally and in loops. It still cannot be used in every context, so its remaining restrictions must be followed.",
+    "followUp": "Does this exception apply to useState or useEffect? No. The exception described here is for use, not ordinary hooks."
+   }
+  ],
+  "keyPoints": [
+   "React matches hook state by the order of calls.",
+   "Every render must call the same hooks in the same sequence.",
+   "Changing the sequence can make React associate state with the wrong hook.",
+   "Do not call ordinary hooks inside for, while, or do-while loops.",
+   "Do not call hooks from class methods.",
+   "Do not call hooks at module scope.",
+   "The use hook may be called conditionally and inside loops."
+  ],
+  "gotchas": [
+   "Do not call hooks inside conditions, including ternaries and logical operators.",
+   "Call hooks before any early return so later renders do not skip them.",
+   "Do not call hooks inside callbacks or event handlers; call them directly in the component or custom hook.",
+   "Do not call hooks from async functions."
+  ],
+  "checkedAt": "2026-12-05"
+ },
+ "react-hooks/set-state-in-effect": {
+  "sourceUrl": "https://react.dev/reference/eslint-plugin-react-hooks/lints/set-state-in-effect",
+  "sourceTitle": "set-state-in-effect – React",
+  "summary": "This lint rule warns about synchronous state updates inside effects. Prefer deriving values during render to avoid an unnecessary extra render.",
+  "explanation": "The lint rule flags synchronous state updates inside an effect. Such an update causes React to render again after the effect runs, even when the value could have been calculated during the original render. Derive values from props or state during rendering when possible.",
+  "syntax": "react-hooks/set-state-in-effect",
+  "parameters": [],
+  "returns": "",
+  "example": {
+   "title": "Avoid state updates in effects",
+   "code": "import { useState, useEffect } from 'react';\n\nfunction TodoCount({ todos }) {\n  const [count, setCount] = useState(0);\n\n  useEffect(() => {\n    setCount(todos.length);\n  }, [todos]);\n\n  return <p>{count}</p>;\n}",
+   "language": "tsx",
+   "explanation": "This is a violation because the effect copies data from props into state. Render the length directly instead: <p>{todos.length}</p>."
+  },
+  "useCases": [
+   {
+    "title": "Derive a prop-based value during render",
+    "scenario": "A value is calculated from props"
+   },
+   {
+    "title": "Transform state without duplicating it",
+    "scenario": "A value is transformed from existing state"
+   },
+   {
+    "title": "Remove an unnecessary effect",
+    "scenario": "An effect only copies data into another state variable"
+   }
+  ],
+  "related": [
+   "useEffect",
+   "setState",
+   "You Might Not Need an Effect"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "Why does this rule discourage setState in an effect?",
+    "answer": "The rule catches synchronous calls to a state setter from inside an effect. React must render again after applying that update, so the value should often be derived during render instead.",
+    "followUp": "How can you avoid the update when the value comes from props? Compute the value directly from the props at the top level of the component."
+   },
+   {
+    "question": "What performance problem does synchronous setState in an effect cause?",
+    "answer": "An effect runs after React has rendered. If it immediately updates state, React performs another render before the browser paints. This adds work when one render could have produced the final result.",
+    "followUp": "What should you inspect first? Look for a derived value that can be calculated from existing props or state without storing it separately."
+   },
+   {
+    "question": "What is the preferred replacement for a common violation?",
+    "answer": "Transform data during rendering when the result depends on props or state. React will recalculate it when those inputs change, without the extra effect-driven render.",
+    "followUp": "When might an effect still be appropriate? Use an effect for synchronization with an external system, but do not use it just to copy derivable data into state."
+   }
+  ],
+  "keyPoints": [
+   "The lint rule detects synchronous state setter calls inside effects.",
+   "The update makes React render, update the DOM, and run effects again.",
+   "Derive transformed data during render instead of storing it with another state update.",
+   "Put simple data transformations in the component body.",
+   "Render-time derivation updates naturally when its inputs change."
+  ],
+  "gotchas": [
+   "An immediate state update in an effect creates another render cycle.",
+   "The extra render can happen before the browser paints, which may cause visual jank.",
+   "Check whether the logic can be removed instead of moving it to another effect."
+  ],
+  "checkedAt": "2026-12-05"
+ },
+ "react-hooks/set-state-in-render": {
+  "sourceUrl": "https://react.dev/reference/eslint-plugin-react-hooks/lints/set-state-in-render",
+  "sourceTitle": "set-state-in-render – React",
+  "summary": "Do not unconditionally call a state setter while rendering. Derive values during render or update state from an event handler instead.",
+  "explanation": "During rendering, calculate values from props or existing state. Do not call a state setter unconditionally. Such a call starts another render before the current render ends and can create an infinite loop.",
+  "syntax": "eslint-plugin-react-hooks/set-state-in-render",
+  "parameters": [],
+  "returns": "",
+  "example": {
+   "title": "Update state after a click",
+   "code": "function Counter() {\n  const [count, setCount] = useState(0);\n\n  function handleClick() {\n    setCount(count + 1);\n  }\n\n  return <button onClick={handleClick}>{count}</button>;\n}",
+   "language": "tsx",
+   "explanation": "Update state from an event handler, not while rendering the component."
+  },
+  "useCases": [
+   {
+    "title": "Derive a sorted value",
+    "scenario": "A component needs a sorted list for display."
+   },
+   {
+    "title": "Update from an event",
+    "scenario": "A button changes a counter."
+   },
+   {
+    "title": "Read values from props",
+    "scenario": "A component displays fields from a user prop."
+   }
+  ],
+  "related": [
+   "useState",
+   "eslint-plugin-react-hooks"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "Why is setting state unconditionally during render dangerous?",
+    "answer": "An unconditional state update in render starts another render before the current render finishes. That can continue forever and crash the app. Use an event handler for user actions, or calculate the value directly.",
+    "followUp": "How should a sorted list be handled? Create the sorted value during render when it is derived from the input, rather than storing it with a setter."
+   },
+   {
+    "question": "Where should a user-triggered state update usually happen?",
+    "answer": "Use an event handler such as a button callback to call the setter. The update then happens in response to an event instead of during every render.",
+    "followUp": "What if the value only mirrors a prop? Read the value from the prop directly instead of copying it into state."
+   },
+   {
+    "question": "When should a value be derived instead of stored in state?",
+    "answer": "If a value can be calculated from props or state, calculate it during render. For example, derive a name from a user object or sort a copied items array.",
+    "followUp": "Why copy the items before sorting? Sorting the copied array avoids changing the input while deriving the display value."
+   }
+  ],
+  "keyPoints": [
+   "The lint rule checks for unconditional state updates during render because they can cause extra renders.",
+   "A repeated render caused by a setter can become an infinite render loop.",
+   "Compute values directly during rendering when they come from existing data.",
+   "Put state changes caused by interaction in an event handler.",
+   "Read a value from props when it only reflects those props."
+  ],
+  "gotchas": [
+   "An unconditional setter call in render can start another render immediately and cause a loop.",
+   "Avoid this pattern because the loop can crash the application."
+  ],
+  "checkedAt": "2026-12-05"
+ },
+ "react-hooks/static-components": {
+  "sourceUrl": "https://react.dev/reference/eslint-plugin-react-hooks/lints/static-components",
+  "sourceTitle": "static-components – React",
+  "summary": "The `static-components` lint rule finds components recreated during rendering. Define components at module scope so React can preserve their state and DOM.",
+  "explanation": "The rule checks that components are not declared or created during another component's render. Declare components at module scope and select among stable references when rendering different UI types.",
+  "syntax": "const Component = () => <Element />;",
+  "parameters": [],
+  "returns": "",
+  "example": {
+   "title": "Use stable component references",
+   "code": "function Parent({type}: {type: \"button\" | \"text\"}) {\n  const Component = type === \"button\" ? ButtonComponent : TextComponent;\n  return <Component />;\n}\n\nconst ButtonComponent = () => <button>Click</button>;\nconst TextComponent = () => <div>Text</div>;",
+   "language": "tsx",
+   "explanation": "Choose between components that are declared outside the parent, so their identities stay stable."
+  },
+  "useCases": [
+   {
+    "title": "Keep child identity stable",
+    "scenario": "A parent renders a reusable child component."
+   },
+   {
+    "title": "Select stable component references",
+    "scenario": "A parent chooses between button and text views."
+   },
+   {
+    "title": "Prevent state resets",
+    "scenario": "A child owns local state."
+   }
+  ],
+  "related": [
+   "eslint-plugin-react-hooks",
+   "static-components",
+   "useState"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "Why can defining a component inside another component be a bug?",
+    "answer": "The rule flags components declared inside another component or otherwise created during rendering. React treats each newly created function as a different component type, which can reset state and replace DOM nodes.",
+    "followUp": "How should conditional rendering be implemented? Select from stable component references declared at module scope, or render the conditional elements directly."
+   },
+   {
+    "question": "How do you fix a component that is recreated on every render?",
+    "answer": "Declare reusable components at module scope. Their identity remains stable between renders, so React can preserve their state and existing DOM.",
+    "followUp": "What if the child needs values from the parent? Pass those values as props rather than closing over them in a newly created component."
+   },
+   {
+    "question": "What does the rule mean by dynamic component creation?",
+    "answer": "Dynamic component creation means choosing or defining a component during a render, such as creating one function for one branch and another for a different branch. The rule prefers references to components that already exist.",
+    "followUp": "What is the key test? The rendered component type should remain the same when the intended UI component has not changed."
+   }
+  ],
+  "keyPoints": [
+   "The lint rule checks that component identities stay stable across renders.",
+   "Move child component declarations outside the parent component.",
+   "Replacing a recreated component destroys its local state and DOM nodes.",
+   "Module-level component declarations provide stable component references."
+  ],
+  "gotchas": [
+   "Do not define a component function inside another component; each parent render creates a new component type.",
+   "A recreated component is unmounted and replaced, so its state and DOM nodes are lost.",
+   "Avoid creating new component functions conditionally during render; choose already-declared components instead."
+  ],
+  "checkedAt": "2026-12-05"
+ },
+ "react-hooks/unsupported-syntax": {
+  "sourceUrl": "https://react.dev/reference/eslint-plugin-react-hooks/lints/unsupported-syntax",
+  "sourceTitle": "unsupported-syntax – React API Reference Lints",
+  "summary": "This lint rule finds syntax that React Compiler cannot statically analyze. Avoid constructs such as `eval` and `with` in React components, while keeping necessary uses outside React code.",
+  "explanation": "This lint rule reports syntax that React Compiler cannot analyze safely. Constructs such as `eval` and `with` change how code is understood at runtime, so components that use them cannot be optimized. Keep such syntax in standalone utility code when needed, outside compiled React components.",
+  "syntax": "react-hooks/unsupported-syntax",
+  "parameters": [],
+  "returns": "",
+  "example": {
+   "title": "Compiler-supported property access",
+   "code": "function Component({ propName, props }) {\n  const value = props[propName];\n  return <div>{value}</div>;\n}",
+   "language": "tsx",
+   "explanation": "Use normal property access so the compiler can understand which value the component reads."
+  },
+  "useCases": [
+   {
+    "title": "Check component syntax",
+    "scenario": "You want compiler optimizations for a React component."
+   },
+   {
+    "title": "Use analyzable property access",
+    "scenario": "A component needs a value from a property with a dynamic name."
+   },
+   {
+    "title": "Keep unsupported syntax outside React",
+    "scenario": "You need dynamic code in a non-React helper."
+   }
+  ],
+  "related": [
+   "React Compiler",
+   "eval",
+   "with",
+   "eslint-plugin-react-hooks"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "What problem does `react-hooks/unsupported-syntax` detect?",
+    "answer": "The rule checks for syntax that React Compiler cannot statically analyze. Examples include `eval` and `with`, which can change what code or names mean at runtime.",
+    "followUp": "Why does static analysis matter here? It lets the compiler understand component behavior before running the code, which is needed for its optimizations."
+   },
+   {
+    "question": "Why is `eval` invalid inside a component?",
+    "answer": "`eval` can build or execute code dynamically, so the compiler cannot determine the component's behavior from its source. Use direct JavaScript operations instead, such as bracket notation for a dynamic property name.",
+    "followUp": "How would you replace `eval` for `props[propName]`? Read the property directly with `props[propName]`, which remains analyzable."
+   },
+   {
+    "question": "Why is the `with` statement unsupported?",
+    "answer": "The `with` statement changes name lookup by modifying the scope used inside its block. That dynamic scope prevents React Compiler from reliably understanding references such as `sin` and `PI`.",
+    "followUp": "What should replace a `with (Math)` block? Use explicit names such as `Math.sin(Math.PI / 2)` so name resolution is clear."
+   }
+  ],
+  "keyPoints": [
+   "The lint rule finds syntax that React Compiler does not support.",
+   "Static analysis is required before the compiler can apply its optimizations.",
+   "`eval` and `with` are examples of syntax that blocks reliable static understanding.",
+   "Do not use `eval` to read a property whose name is determined at runtime.",
+   "Use ordinary bracket notation for dynamic properties, such as `props[propName]`."
+  ],
+  "gotchas": [
+   "The rule applies to code handled by React Compiler. A standalone utility function outside React may still use unsupported syntax when necessary.",
+   "Do not use `eval` or `with` in components because their dynamic behavior prevents static analysis."
+  ],
+  "checkedAt": "2026-12-05"
+ },
+ "react-hooks/use-memo": {
+  "sourceUrl": "https://react.dev/reference/eslint-plugin-react-hooks/lints/use-memo",
+  "sourceTitle": "use-memo – React API Reference Lints",
+  "summary": "The use-memo lint checks that useMemo returns a value. Use useMemo for computed values, not side effects; a callback with no return produces undefined.",
+  "explanation": "useMemo should compute and cache a value. Its callback must return that value. If the callback only performs an effect and returns nothing, the memoized result is undefined, so useMemo is likely the wrong hook.",
+  "syntax": "useMemo(calculateValue, dependencies)",
+  "parameters": [],
+  "returns": "The memoized value returned by the useMemo callback; if the callback returns nothing, the result is undefined.",
+  "example": {
+   "title": "Return a computed value from useMemo",
+   "code": "import { useMemo } from \"react\";\n\nexport default function Component({ data }: { data: number[] }) {\n  const processed = useMemo(() => {\n    return data.map(item => item * 2);\n  }, [data]);\n\n  return <div>{processed.join(\", \")}</div>;\n}",
+   "language": "tsx",
+   "explanation": "The callback returns the computed array, so the memoized value can be used during rendering."
+  },
+  "useCases": [
+   {
+    "title": "Memoize a computed result",
+    "scenario": "Transform input data before rendering."
+   },
+   {
+    "title": "Detect side-effect misuse",
+    "scenario": "Avoid a useMemo callback that only logs, tracks, or changes external state."
+   }
+  ],
+  "related": [
+   "useMemo",
+   "eslint-plugin-react-hooks"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "What must the useMemo callback do?",
+    "answer": "The callback passed to useMemo must return the value that React should memoize. If it returns nothing, the result is undefined.",
+    "followUp": "What pattern suggests that useMemo is being misused? A callback that only performs an effect, such as logging or analytics, suggests that an effect hook is more appropriate."
+   },
+   {
+    "question": "What is useMemo designed for?",
+    "answer": "useMemo is intended for computing and caching values. It is not intended for side effects.",
+    "followUp": "Why is a missing return a useful warning sign? It often means the code is doing work for its effect rather than producing a value for rendering."
+   },
+   {
+    "question": "How can you use useMemo correctly?",
+    "answer": "A valid callback can transform input data and return the transformed result. That returned value can then be rendered or used by the component.",
+    "followUp": "What should be checked when the computed value is unexpectedly undefined? Check that every callback path returns the intended value."
+   }
+  ],
+  "keyPoints": [
+   "The lint rule checks that a useMemo callback returns a value.",
+   "For the hook's full behavior, consult the useMemo documentation.",
+   "Use useMemo when the callback computes a value that may benefit from caching.",
+   "The memoized result is undefined when the callback has no return value.",
+   "A missing result can indicate that another hook should be used instead."
+  ],
+  "gotchas": [
+   "Do not use useMemo to run side effects. Use a hook intended for effects instead.",
+   "A callback without a return value produces undefined, so the memoized result cannot provide the intended computed data."
+  ],
+  "checkedAt": "2026-12-05"
+ },
  "ReactElement": {
   "sourceUrl": "https://uk.react.dev/reference/react/createElement",
   "sourceTitle": "createElement – React API Reference",
@@ -5345,6 +8429,74 @@
   ],
   "checkedAt": "2026-11-03"
  },
+ "requestFormReset": {
+  "sourceUrl": "https://react.dev/reference/react-dom/requestFormReset",
+  "sourceTitle": "requestFormReset – React API Reference",
+  "summary": "Schedules a reset for a React-managed form after the current Action or Transition finishes. It resets uncontrolled fields; controlled fields require state updates.",
+  "explanation": "requestFormReset schedules a reset for a React-managed HTML form when the current Action or Transition completes. It resets uncontrolled fields; controlled fields must be reset through component state.",
+  "syntax": "requestFormReset(form)",
+  "parameters": [
+   {
+    "name": "form",
+    "type": "HTMLFormElement",
+    "description": "A React-rendered HTML form element to reset."
+   }
+  ],
+  "returns": "Nothing (undefined).",
+  "example": {
+   "title": "Reset a custom form after submission",
+   "code": "import { startTransition } from 'react';\nimport { requestFormReset } from 'react-dom';\n\nexport default function SearchForm() {\n  function handleSubmit(event) {\n    event.preventDefault();\n    const form = event.currentTarget;\n    startTransition(async () => {\n      const data = new FormData(form);\n      requestFormReset(form);\n      await save(data);\n    });\n  }\n\n  return (\n    <form onSubmit={handleSubmit}>\n      <input name=\"query\" />\n      <button type=\"submit\">Search</button>\n    </form>\n  );\n}\n\nasync function save(data) {\n  console.log(data.get('query'));\n}",
+   "language": "tsx",
+   "explanation": "Use this when custom submission code should reset uncontrolled fields after the transition finishes."
+  },
+  "useCases": [
+   {
+    "title": "Custom form submission",
+    "scenario": "You handle submit with onSubmit, preventDefault(), and startTransition, but still want React-style resetting."
+   },
+   {
+    "title": "Clear saved form fields",
+    "scenario": "A form uses uncontrolled inputs and should clear them after asynchronous save work succeeds."
+   }
+  ],
+  "related": [
+   "<form>",
+   "startTransition",
+   "FormData",
+   "useFormStatus",
+   "useActionState",
+   "useOptimistic"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "What does requestFormReset do?",
+    "answer": "It schedules the reset of a React-managed form after the current Action or Transition finishes. The function returns nothing.",
+    "followUp": "What happens outside a Transition? React warns in development and resets synchronously."
+   },
+   {
+    "question": "What argument does it require?",
+    "answer": "Pass the HTML form element rendered by React, usually obtained from an event's currentTarget. The function is imported from react-dom.",
+    "followUp": "Why should the form be captured before starting asynchronous work? It gives the callback the exact form element to reset."
+   },
+   {
+    "question": "Does it reset controlled inputs?",
+    "answer": "It affects uncontrolled fields, whose values come from the DOM and default values. Controlled fields need a state update, such as handling onReset.",
+    "followUp": "How can an application reset both fields and local component state? Change the key of the component that renders the form."
+   }
+  ],
+  "keyPoints": [
+   "Place the call inside the Action or Transition that owns the submission.",
+   "It provides the reset behavior normally supplied by a function passed to the form action prop.",
+   "A successful function action already resets uncontrolled fields, so this API is mainly for manual submission flows."
+  ],
+  "gotchas": [
+   "The argument must be a React-rendered form element. Passing another element or a form outside React causes an error.",
+   "Call it inside an Action or Transition to avoid a warning and immediate reset.",
+   "Controlled inputs do not reset from this call; update their state instead."
+  ],
+  "checkedAt": "2026-12-05"
+ },
  "resume": {
   "sourceUrl": "https://react.dev/reference/react-dom/server/resume",
   "sourceTitle": "resume – React API Reference Server APIs",
@@ -5748,6 +8900,180 @@
    "The special use Hook may be used in conditions and loops, but it still cannot be wrapped in try/catch."
   ],
   "checkedAt": "2026-11-03"
+ },
+ "Server Components": {
+  "sourceUrl": "https://react.dev/reference/rsc/server-components",
+  "sourceTitle": "Server Components",
+  "summary": "Server Components render in a separate server environment before bundling. They can read server data or files, while interactive behavior is added with Client Components.",
+  "explanation": "A Server Component renders before the client bundle is made. It can read files or server data and send rendered output to the browser. It cannot use interactive APIs such as useState, so interactive parts belong in Client Components marked with “use client”.",
+  "syntax": "async function Component(props) { return ... }",
+  "parameters": [],
+  "returns": "Rendered output and data passed to Client Components; the original Server Component is not sent to the browser.",
+  "example": {
+   "title": "Server data with client interaction",
+   "code": "import db from './database';\nimport Expandable from './Expandable';\n\nexport default async function Notes() {\n  const notes = await db.notes.getAll();\n  return (\n    <div>\n      {notes.map(note => (\n        <Expandable key={note.id}>\n          <p>{note.content}</p>\n        </Expandable>\n      ))}\n    </div>\n  );\n}",
+   "language": "tsx",
+   "explanation": "The server component reads data before sending the result. The client component adds state and button interaction."
+  },
+  "useCases": [
+   {
+    "title": "Render static files or CMS content without sending parsing libraries to the browser.",
+    "scenario": "Build-time content"
+   },
+   {
+    "title": "Read database data on the server without creating a separate client API request.",
+    "scenario": "Request-time data"
+   },
+   {
+    "title": "Keep data loading on the server and compose the result with Client Components.",
+    "scenario": "Interactive pages"
+   },
+   {
+    "title": "Render a Client Component context provider around server-rendered children.",
+    "scenario": "Shared context"
+   }
+  ],
+  "related": [
+   "Client Components",
+   "use client",
+   "use server",
+   "Suspense",
+   "use",
+   "useContext",
+   "Server Functions"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "What is a Server Component?",
+    "answer": "A Server Component runs in a separate server environment before bundling. It can read server data or files, and the browser receives rendered output rather than the original component.",
+    "followUp": "Can it run for every request? Yes. It may run at build time or on a web server for each request."
+   },
+   {
+    "question": "How do you add interaction?",
+    "answer": "Server Components cannot use interactive APIs such as useState. Put the interactive part in a Client Component with the “use client” directive, then compose it with the Server Component.",
+    "followUp": "Can the client component receive server-rendered content? Yes. The bundler passes the Server Component output to the Client Component as props or children."
+   },
+   {
+    "question": "How does asynchronous rendering work?",
+    "answer": "An async Server Component can use await during rendering. React suspends until the promise resolves, and this can work across server and client boundaries with Suspense streaming.",
+    "followUp": "Can a promise cross the boundary? Yes. The server can create a promise and the client can await it."
+   }
+  ],
+  "keyPoints": [
+   "They can run during a build, so a web server is not required for static content.",
+   "They can run per request and access a server-side data layer without requiring an API endpoint.",
+   "The browser does not receive the original Server Component or its server-only libraries.",
+   "Because they stay on the server, they cannot use browser-side interaction APIs such as useState.",
+   "A Server Component can render a context provider imported from a Client Component module.",
+   "Async components can await data during rendering, with Suspense support across server and client boundaries."
+  ],
+  "gotchas": [
+   "Do not mark a Server Component with “use server”. That directive is for Server Functions. Server Components have no special directive.",
+   "A Server Component cannot create a context itself. It may render a provider that comes from a Client Component module.",
+   "Framework and bundler authors should pin a React version or use Canary because the implementation APIs can change between React 19 minor versions."
+  ],
+  "checkedAt": "2026-12-05"
+ },
+ "Server Functions": {
+  "sourceUrl": "https://react.dev/reference/rsc/server-functions",
+  "sourceTitle": "Server Functions – React",
+  "summary": "Server Functions are async functions that run on the server and can be called from Client Components. Mark them with \"use server\"; React sends calls to the server and returns their results.",
+  "explanation": "A Server Function is an async function marked with \"use server\". A framework creates a reference for it, so a Client Component can call that reference. React sends the call to the server and returns the function result. Server Functions can be passed from Server Components or imported from a server-only file.",
+  "syntax": "async function functionName(args) { \"use server\"; ... }\n\n// Or in a module:\n\"use server\";\nexport async function functionName(args) { ... }",
+  "parameters": [
+   {
+    "name": "function arguments",
+    "type": "application-defined",
+    "description": "No fixed parameters; a Server Function can define the arguments needed by its application."
+   },
+   {
+    "name": "previousState",
+    "type": "any",
+    "description": "Previous state returned by the prior call when using useActionState."
+   },
+   {
+    "name": "formData",
+    "type": "FormData",
+    "description": "Submitted fields when using a Server Function with useActionState."
+   },
+   {
+    "name": "initialState",
+    "type": "any",
+    "description": "Initial state used by useActionState."
+   },
+   {
+    "name": "permalink",
+    "type": "string",
+    "description": "Optional URL used by useActionState for progressive enhancement."
+   }
+  ],
+  "returns": "The Server Function's returned value. When used with useActionState, that value becomes the next state. React also exposes a pending state through useActionState.",
+  "example": {
+   "title": "Validate form data on the server",
+   "code": "\"use server\";\n\nexport async function updateName(formData: FormData) {\n  const name = formData.get(\"name\");\n  if (typeof name !== \"string\" || !name) {\n    return { error: \"Name is required\" };\n  }\n  return { error: null };\n}",
+   "language": "typescript",
+   "explanation": "This server function reads the submitted form data and returns an error when the name is missing."
+  },
+  "useCases": [
+   {
+    "title": "Run server-side data changes",
+    "scenario": "A Client Component needs to create or update data without moving database code into the browser."
+   },
+   {
+    "title": "Process and validate forms",
+    "scenario": "A form needs server validation and a returned error state."
+   },
+   {
+    "title": "Support progressive enhancement",
+    "scenario": "A form should work before client JavaScript finishes loading."
+   },
+   {
+    "title": "Pass a server callback as a prop",
+    "scenario": "A Server Component needs to give a Client Component a server-side callback."
+   }
+  ],
+  "related": [
+   "useActionState",
+   "useTransition",
+   "Server Components",
+   "Client Components",
+   "Actions",
+   "Forms",
+   "\"use server\""
+  ],
+  "since": "React 19",
+  "interview": [
+   {
+    "question": "What is a Server Function?",
+    "answer": "A Server Function is an async function marked with \"use server\". The framework turns it into a reference that a Client Component can call, and React sends the call to the server.",
+    "followUp": "How can a Client Component use one? It can import a function from a file marked \"use server\", or receive a Server Function as a prop from a Server Component."
+   },
+   {
+    "question": "How do Server Functions work with forms?",
+    "answer": "A function passed to a form action can receive FormData. React resets uncontrolled form fields after the Server Function succeeds, and the form can be submitted before its JavaScript bundle loads.",
+    "followUp": "How can the pending state and result be read? Pass the Server Function to useActionState; its function receives previous state and FormData, and its result becomes the next state."
+   },
+   {
+    "question": "What does useActionState add?",
+    "answer": "useActionState returns the current state, a submit action, and a pending flag. The Server Function receives previous state first and submitted FormData second.",
+    "followUp": "How can progressive enhancement be supported? Pass a permalink as the third argument to useActionState so submission can work before hydration finishes."
+   }
+  ],
+  "keyPoints": [
+   "Mark an async function with \"use server\" so the framework can create a client-callable server reference.",
+   "Calling the client reference sends a request to the server. The returned value becomes the call result.",
+   "A Server Component can define a Server Function and pass it to a Client Component as a prop.",
+   "A Client Component can import a Server Function from a file containing the module-level \"use server\" directive.",
+   "A successful Server Function used as a form action automatically resets uncontrolled form fields.",
+   "With useActionState, the function receives previous state first and FormData second; its result becomes the next state."
+  ],
+  "gotchas": [
+   "The bundler or framework APIs that implement Server Functions may change between React 19 minor versions. Framework and bundler authors should pin a React version or use Canary.",
+   "The term Server Action applies only when a Server Function is used through an action prop or from inside an action.",
+   "After awaiting a Server Function inside a transition, wrap later state updates in another startTransition."
+  ],
+  "checkedAt": "2026-12-05"
  },
  "SetStateAction": {
   "sourceUrl": "https://react.dev/reference/react/useState",
@@ -6188,6 +9514,78 @@
   ],
   "checkedAt": "2026-10-15"
  },
+ "target": {
+  "sourceUrl": "https://react.dev/reference/react-compiler/target",
+  "sourceTitle": "target – React API Reference",
+  "summary": "The `target` option tells the React Compiler which React version to support in generated code. It defaults to `'19'`; React 17 and 18 need the compatibility runtime package.",
+  "explanation": "The `target` option tells the React Compiler which React version the generated code must support. React 19 is the default and uses runtime APIs built into React. React 17 and 18 need the `react-compiler-runtime` package and the matching string value.",
+  "syntax": "{ target: '19' }",
+  "parameters": [
+   {
+    "name": "target",
+    "type": "'17' | '18' | '19'",
+    "description": "The React major version used as the compiler target. Use a string."
+   }
+  ],
+  "returns": "",
+  "example": {
+   "title": "Target React 18",
+   "code": "{\n  \"target\": \"18\"\n}",
+   "language": "json",
+   "explanation": "Use this configuration when the project runs React 18. Install the compatibility runtime first."
+  },
+  "useCases": [
+   {
+    "title": "Use the default target",
+    "scenario": "A project uses React 19."
+   },
+   {
+    "title": "Compile for React 18",
+    "scenario": "A project uses React 18."
+   },
+   {
+    "title": "Compile for React 17",
+    "scenario": "A project uses React 17."
+   }
+  ],
+  "related": [
+   "react-compiler-runtime",
+   "React 17",
+   "React 18",
+   "React 19"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "What does the `target` option control?",
+    "answer": "The option selects the React version that the compiler targets. Its default is `'19'`, and valid values are `'17'`, `'18'`, and `'19'`.",
+    "followUp": "What runtime changes with an older target? React 17 and 18 use `react-compiler-runtime`, while React 19 uses built-in runtime APIs."
+   },
+   {
+    "question": "What is the default target?",
+    "answer": "React 19 needs no extra runtime package because its compiler runtime APIs are built in. Leaving the option unset uses `'19'`.",
+    "followUp": "How would you configure React 18? Install `react-compiler-runtime@latest` and set `target: '18'`."
+   },
+   {
+    "question": "How do you target React 17 or 18?",
+    "answer": "For React 17 or 18, install `react-compiler-runtime@latest` and set the corresponding string target. This lets compiled output use the compatibility runtime.",
+    "followUp": "What should you check if the runtime module is missing? Confirm the installed React version with `npm why react`, then install the runtime if the project uses React 17 or 18."
+   }
+  ],
+  "keyPoints": [
+   "The option controls which React version the compiled code is compatible with.",
+   "The allowed values are the strings `'17'`, `'18'`, and `'19'`.",
+   "If you omit the option, the compiler targets React 19.",
+   "React 19 does not need a separate compiler runtime package.",
+   "React 17 and React 18 require the compatibility runtime package."
+  ],
+  "gotchas": [
+   "Write the version as a string, such as `'18'`, not as the number `18`.",
+   "Use a major version such as `'18'`; do not write a patch version such as `'18.2.0'`.",
+   "React 17 and 18 need the compatibility runtime package."
+  ],
+  "checkedAt": "2026-12-05"
+ },
  "TransitionFunction": {
   "sourceUrl": "https://react.dev/reference/react/startTransition",
   "sourceTitle": "startTransition – React API Reference",
@@ -6251,6 +9649,72 @@
    "Do not use it when the update must finish immediately before the next interaction."
   ],
   "checkedAt": "2026-11-03"
+ },
+ "unstable_batchedUpdates": {
+  "sourceUrl": "https://react.dev/learn/queueing-a-series-of-state-updates",
+  "sourceTitle": "Queueing a Series of State Updates",
+  "summary": "React batches state updates before a new render. Use updater functions to apply several changes to the same state value in order.",
+  "explanation": "React groups state updates from an event before rendering again. To apply several changes to one state value, pass updater functions such as `n => n + 1`; React puts them in a queue and applies them in order during the next render.",
+  "syntax": "setState(previousState => nextState)",
+  "parameters": [],
+  "returns": "",
+  "example": {
+   "title": "Apply three updates",
+   "code": "import { useState } from 'react';\n\nexport default function Counter() {\n  const [number, setNumber] = useState(0);\n\n  return (\n    <>\n      <p>{number}</p>\n      <button onClick={() => {\n        setNumber(n => n + 1);\n        setNumber(n => n + 1);\n        setNumber(n => n + 1);\n      }}>\n        +3\n      </button>\n    </>\n  );\n}",
+   "language": "tsx",
+   "explanation": "Each updater receives the result of the previous update, so one click adds three."
+  },
+  "useCases": [
+   {
+    "title": "Repeated increments",
+    "scenario": "Increase a counter several times from one button click."
+   },
+   {
+    "title": "Dependent updates",
+    "scenario": "Compute new state from the value queued by an earlier update."
+   },
+   {
+    "title": "State derived from prior state",
+    "scenario": "Avoid stale values when several updates run in one event."
+   }
+  ],
+  "related": [
+   "useState",
+   "state setter functions",
+   "updater functions",
+   "batching",
+   "event handlers"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "What does batching mean in React?",
+    "answer": "React batches multiple state updates so it can process them together before the next render. This means several setter calls in one event do not normally cause a separate render for each call.",
+    "followUp": "How can three updates to the same value produce three increments? Use three updater functions. React queues them and passes each result to the next updater."
+   },
+   {
+    "question": "When should you use a functional state updater?",
+    "answer": "An updater function receives the previous state value and returns the next value. React applies queued updater functions in order, so each one can use the result produced by the one before it.",
+    "followUp": "Why is this safer than reading the state variable from the handler? The handler sees the state snapshot from its render, while the updater queue receives the current queued result."
+   },
+   {
+    "question": "Why does calling setState three times with the same expression not add three?",
+    "answer": "A render gives its event handler a fixed snapshot of state. Calling `setNumber(number + 1)` repeatedly reuses that snapshot, so three calls may all request the same next value.",
+    "followUp": "What should be used when the next state depends on the previous state? Pass a function such as `previous => previous + 1` to the setter."
+   }
+  ],
+  "keyPoints": [
+   "Calling a state setter schedules a later render rather than changing the value immediately in the current render.",
+   "React groups several state updates from one event and processes them together.",
+   "Use updater functions when multiple changes must be applied to one state variable before the next render.",
+   "The state value captured by an event handler stays constant while that handler runs.",
+   "For a handler created when the state was zero, every direct `number + 1` expression reads zero."
+  ],
+  "gotchas": [
+   "A state value does not change inside the event handler that is already running. Repeating `setNumber(number + 1)` therefore uses the same value each time.",
+   "Do not expect a render after every setter call in one event. React processes the grouped updates together after the handler finishes."
+  ],
+  "checkedAt": "2026-12-05"
  },
  "Usable": {
   "sourceUrl": "https://react.dev/learn/describing-the-ui",

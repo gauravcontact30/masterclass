@@ -29,10 +29,17 @@ export type ApiExamples = z.infer<typeof apiExamplesSchema>;
 export const apiExamplesDraftSchema = apiExamplesSchema.omit({ checkedAt: true });
 export type ApiExamplesDraft = z.infer<typeof apiExamplesDraftSchema>;
 
-/** The word of an API name that its code must contain: "page.getByRole" → "getByRole", "@app.get" → "get", "next build" → "build". */
+/**
+ * The word of an API name that its code must contain: "page.getByRole" → "getByRole", "@app.get" → "get", "next build"
+ * → "build", "ndarray.argmax" → "argmax". The last word, as a method is called on an instance (`arr.argmax()`), not on
+ * its class; the longest word picked "ndarray" and rejected good NumPy examples (2026-12-05). Under three letters, the
+ * longest word instead.
+ */
 export function apiWord(name: string): string {
   const words = name.replace(/[{}()<>[\]"'`@]/g, " ").split(/[\s./:-]+/).filter(word => /\w/.test(word));
-  return words.sort((a, b) => b.length - a.length)[0] ?? name;
+  const last = words.at(-1);
+  if (last && last.length >= 3) return last;
+  return [...words].sort((a, b) => b.length - a.length)[0] ?? name;
 }
 
 /**

@@ -77,6 +77,13 @@ const API_EXTRA_HOSTS: Record<string, string[]> = {
   integrations: ["reference.langchain.com", "docs.langchain.com", "python.langchain.com"],
   langsmith: ["reference.langchain.com", "docs.langchain.com", "docs.smith.langchain.com"],
   pydantic: ["docs.pydantic.dev"],
+  // 2026-12-05: the twelve technologies of scripts/import-more-reference.ts.
+  dsa: ["docs.python.org", "developer.mozilla.org", "wiki.python.org"],
+  fastapi: ["fastapi.tiangolo.com", "www.starlette.io", "starlette.dev"],
+  langserve: ["github.com", "python.langchain.com", "docs.langchain.com"],
+  nestjs: ["docs.nestjs.com"],
+  tanstack: ["tanstack.com"],
+  zustand: ["zustand.docs.pmnd.rs"],
 };
 
 /** System design has no single vendor, so it searches openly like the mixed Search tabs. */

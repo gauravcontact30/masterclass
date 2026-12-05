@@ -935,6 +935,164 @@
   ],
   "checkedAt": "2026-10-15"
  },
+ "createJSONStorage.replacer": {
+  "sourceUrl": "https://zustand.docs.pmnd.rs/reference/middlewares/persist",
+  "sourceTitle": "persist",
+  "summary": "createJSONStorage lets you customize JSON serialization for persisted Zustand data. Use replacer before writing and reviver after reading to preserve values such as Date, Map, and Set.",
+  "explanation": "The replacer and reviver options customize JSON serialization for createJSONStorage. The replacer changes values before storage, while the reviver changes parsed values when they are read. A Date is already an ISO string when the replacer receives it because JSON.stringify calls Date.prototype.toJSON first.",
+  "syntax": "createJSONStorage(() => storage, { replacer, reviver })",
+  "parameters": [
+   {
+    "name": "options.replacer",
+    "type": "(key: string, value: unknown) => unknown",
+    "description": "A function that receives each key and value during JSON.stringify and returns the value to store."
+   },
+   {
+    "name": "options.reviver",
+    "type": "(key: string, value: unknown) => unknown",
+    "description": "A function that receives each key and value during JSON.parse and returns the value to use."
+   }
+  ],
+  "returns": "A storage configuration that serializes values with JSON and applies the supplied replacer and reviver callbacks.",
+  "example": {
+   "title": "Restore a Date value",
+   "code": "import { createJSONStorage } from 'zustand/middleware'\n\nconst storage = createJSONStorage(() => sessionStorage, {\n  replacer: (key, value) => {\n    if (key === 'someDate' && typeof value === 'string') {\n      return { type: 'date', value }\n    }\n    return value\n  },\n  reviver: (key, value) => {\n    if (\n      typeof value === 'object' &&\n      value !== null &&\n      'type' in value &&\n      value.type === 'date' &&\n      'value' in value &&\n      typeof value.value === 'string'\n    ) {\n      return new Date(value.value)\n    }\n    return value\n  },\n})",
+   "language": "typescript",
+   "explanation": "This storage converts a serialized date marker back into a Date when data is read."
+  },
+  "useCases": [
+   {
+    "title": "Restore dates",
+    "scenario": "A persisted state contains Date values that must become Date objects after reload."
+   },
+   {
+    "title": "Restore collections",
+    "scenario": "A store persists Map or Set values that JSON cannot restore by itself."
+   },
+   {
+    "title": "Customize JSON",
+    "scenario": "A storage format needs custom conversion before JSON is written or after it is parsed."
+   }
+  ],
+  "related": [
+   "createJSONStorage",
+   "persist",
+   "PersistStorage",
+   "StateStorage",
+   "StorageValue"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "What do replacer and reviver do?",
+    "answer": "The replacer is passed to JSON.stringify and can change values before they are stored. The reviver is passed to JSON.parse and can rebuild values after parsing.",
+    "followUp": "Why does a Date need special handling? JSON.stringify calls Date.prototype.toJSON first, so the replacer receives an ISO string. The reviver must identify that string's marker and create a Date."
+   },
+   {
+    "question": "How does createJSONStorage support custom value types?",
+    "answer": "createJSONStorage uses JSON serialization for a string-based storage engine. Its options let you provide replacer and reviver functions to customize serialization and parsing.",
+    "followUp": "When would you implement PersistStorage instead? Use it when JSON serialization is not wanted, such as when using a serializer like superjson."
+   },
+   {
+    "question": "What happens to Map, Set, and Date after reload?",
+    "answer": "Map and Set become empty objects with the default JSON serialization, and Date becomes a string. JSON.parse does not restore their original types, so custom conversion is needed.",
+    "followUp": "What alternative can avoid writing custom conversion logic for many types? Use a library such as superjson and implement PersistStorage directly."
+   }
+  ],
+  "keyPoints": [
+   "Use replacer to transform values before writing and reviver to restore values after reading.",
+   "Each callback receives a property key and an unknown value, then returns the replacement value.",
+   "The default behavior stores state as JSON text.",
+   "Date conversion in the replacer must account for the value already being an ISO string.",
+   "The official Date example uses createJSONStorage with custom serialization callbacks."
+  ],
+  "gotchas": [
+   "A Date reaches the replacer as an ISO string, not as a Date object.",
+   "Parsing stored JSON does not restore Map, Set, or Date instances automatically.",
+   "Handle getItem as possibly asynchronous when calling the returned storage directly."
+  ],
+  "checkedAt": "2026-12-05"
+ },
+ "createJSONStorage.reviver": {
+  "sourceUrl": "https://zustand.docs.pmnd.rs/reference/middlewares/persist",
+  "sourceTitle": "persist - Zustand Docs",
+  "summary": "createJSONStorage wraps a string-based storage engine for Zustand persistence. Use its replacer and reviver options to encode and restore values that JSON does not preserve, such as Map, Set, and Date.",
+  "explanation": "createJSONStorage builds a PersistStorage wrapper around a string-based storage engine. Its replacer changes values before JSON serialization, and its reviver changes parsed values back into the desired runtime types.",
+  "syntax": "createJSONStorage<T>(getStorage: () => StateStorage, options?: { replacer?: (key: string, value: unknown) => unknown; reviver?: (key: string, value: unknown) => unknown }): PersistStorage<T>",
+  "parameters": [
+   {
+    "name": "getStorage",
+    "type": "() => StateStorage",
+    "description": "Function that returns the string-based storage engine, such as localStorage or AsyncStorage."
+   },
+   {
+    "name": "options",
+    "type": "{ replacer?: (key: string, value: unknown) => unknown; reviver?: (key: string, value: unknown) => unknown }",
+    "description": "Optional serialization settings. replacer is passed to JSON.stringify and reviver is passed to JSON.parse."
+   }
+  ],
+  "returns": "A PersistStorage object that serializes and parses stored values as JSON; its read may be synchronous or promise-like.",
+  "example": {
+   "title": "Restore a Date value",
+   "code": "import { createJSONStorage } from 'zustand/middleware'\n\nconst storage = createJSONStorage(() => sessionStorage, {\n  replacer: (key, value) => {\n    if (key === 'someDate' && typeof value === 'string') {\n      return { type: 'date', value }\n    }\n    return value\n  },\n  reviver: (key, value) => {\n    if (\n      typeof value === 'object' && value !== null &&\n      'type' in value && value.type === 'date' &&\n      'value' in value && typeof value.value === 'string'\n    ) {\n      return new Date(value.value)\n    }\n    return value\n  },\n})",
+   "language": "typescript",
+   "explanation": "Creates JSON storage that restores the someDate field as a Date."
+  },
+  "useCases": [
+   {
+    "title": "Restore Date values",
+    "scenario": "A persisted Date must remain a Date after a reload."
+   },
+   {
+    "title": "Restore non-JSON collections",
+    "scenario": "A store persists Map or Set instances."
+   },
+   {
+    "title": "Use custom serialization",
+    "scenario": "The storage format needs a serializer other than JSON."
+   }
+  ],
+  "related": [
+   "persist",
+   "PersistStorage",
+   "StateStorage",
+   "StorageValue",
+   "JSON.stringify",
+   "JSON.parse",
+   "rehydrate",
+   "superjson"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "What does createJSONStorage do?",
+    "answer": "createJSONStorage accepts a function that returns a string-based storage engine, such as localStorage or sessionStorage. It returns storage that serializes values with JSON and can use custom replacer and reviver functions.",
+    "followUp": "How would you avoid JSON serialization completely? Implement PersistStorage directly, for example with a serializer such as superjson."
+   },
+   {
+    "question": "How do replacer and reviver work together?",
+    "answer": "The replacer runs during JSON.stringify, while the reviver runs during JSON.parse. A replacer can encode a special value with type information, and the reviver can detect that information and construct the original type.",
+    "followUp": "Why must Date handling account for toJSON? Date.prototype.toJSON runs before the replacer, so the replacer receives an ISO string rather than a Date object."
+   },
+   {
+    "question": "What should callers know about storage reads?",
+    "answer": "The engine's getItem may return a string, null, or a promise-like result. The wrapper's getItem therefore may also be asynchronous, and direct callers should await it when handling the result.",
+    "followUp": "Does direct getItem always return a native Promise? No. Unlike rehydrate, it does not convert promise-like results to a native Promise, so catch and finally are not guaranteed."
+   }
+  ],
+  "keyPoints": [
+   "The replacer controls how values are transformed during JSON.stringify.",
+   "The reviver controls how parsed values are transformed during JSON.parse.",
+   "StateStorage, StorageValue, and PersistStorage are exported from zustand/middleware.",
+   "Use a custom PersistStorage when the storage format should not use JSON.",
+   "A string storage engine may return a stored string, null, or a promise-like result from getItem."
+  ],
+  "gotchas": [
+   "JSON serialization does not restore Map or Set instances, and Date values return as strings unless a reviver or another representation is used.",
+   "The returned storage may produce a synchronous result or a promise-like result, so direct callers should handle both."
+  ],
+  "checkedAt": "2026-12-05"
+ },
  "createStore": {
   "sourceUrl": "https://zustand.docs.pmnd.rs/reference/apis/create-store.html",
   "sourceTitle": "createStore - Zustand Docs",
@@ -1405,6 +1563,496 @@
   ],
   "checkedAt": "2026-10-15"
  },
+ "devtools.anonymousActionType": {
+  "sourceUrl": "https://zustand.docs.pmnd.rs/reference/middlewares/devtools",
+  "sourceTitle": "devtools - Zustand Docs",
+  "summary": "`anonymousActionType` sets the Redux DevTools label for Zustand mutations that have no action type. Without it, the label defaults to an inferred type or `anonymous` when no type is available.",
+  "explanation": "Set `anonymousActionType` in the second argument to `devtools` to choose the label Redux DevTools uses when a state update has no explicit action name. Updates can still provide their own action type as the third argument to `set`.",
+  "syntax": "devtools(stateCreatorFn, { anonymousActionType: string })",
+  "parameters": [
+   {
+    "name": "stateCreatorFn",
+    "type": "StateCreator<T, [], []>",
+    "description": "The Zustand state creator that defines state and actions. It receives `set`, `get`, and `store`."
+   },
+   {
+    "name": "devtoolsOptions",
+    "type": "DevtoolsOptions",
+    "description": "Optional Redux DevTools settings. `anonymousActionType` is a string used for mutations without an available action type."
+   },
+   {
+    "name": "anonymousActionType",
+    "type": "string",
+    "description": "The default label for anonymous mutations in Redux DevTools."
+   }
+  ],
+  "returns": "A state creator function.",
+  "example": {
+   "title": "Set a default anonymous action name",
+   "code": "import { create } from 'zustand'\nimport { devtools } from 'zustand/middleware'\n\ntype Store = {\n  count: number\n  increase: () => void\n}\n\nconst useStore = create<Store>()(\n  devtools(\n    (set) => ({\n      count: 0,\n      increase: () =>\n        set(\n          (state) => ({ count: state.count + 1 }),\n          undefined,\n          'counter/increase',\n        ),\n    }),\n    { anonymousActionType: 'state/update' },\n  ),\n)",
+   "language": "typescript",
+   "explanation": "The option names anonymous mutations in Redux DevTools when an update has no action type."
+  },
+  "useCases": [
+   {
+    "title": "Give unnamed updates a useful label",
+    "scenario": "A store has updates without explicit action names."
+   },
+   {
+    "title": "Standardize debugging labels",
+    "scenario": "A team wants consistent labels in Redux DevTools."
+   }
+  ],
+  "related": [
+   "devtools",
+   "DevtoolsOptions",
+   "zustand/middleware",
+   "Redux DevTools",
+   "set"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "What does `anonymousActionType` configure?",
+    "answer": "`anonymousActionType` is a string option for the Zustand `devtools` middleware. It sets the action type used for anonymous mutations in Redux DevTools when no action name is available.",
+    "followUp": "How can one update use a different name? Pass the desired action type as the third argument to `set`; that explicit name takes precedence for that update."
+   },
+   {
+    "question": "When is this option used?",
+    "answer": "The option applies when an update does not provide an action type. It changes the default label shown for that update in Redux DevTools.",
+    "followUp": "What should you do when action names are missing in a slice-based store? Add an action type as the third `set` argument in each mutation, while passing `undefined` as the second argument to keep replacement behavior."
+   },
+   {
+    "question": "How is the option supplied?",
+    "answer": "Wrap the state creator with `devtools`, then pass an options object as its second argument. The option value is a string, such as `state/update`.",
+    "followUp": "What other middleware setup requirement is documented? Install `@redux-devtools/extension` to use `devtools` from `zustand/middleware`."
+   }
+  ],
+  "keyPoints": [
+   "Use this string to label mutations that do not have an inferred or explicit action type.",
+   "Zustand first uses an inferred action type; if it cannot find one, the default is `anonymous` unless you configure this option.",
+   "The middleware returns a state creator, so it can be passed into Zustand store creation.",
+   "The wrapped state creator receives `set`, `get`, and `store`, which it can use to define state and actions."
+  ],
+  "gotchas": [
+   "Without an action name, Redux DevTools labels the mutation `anonymous` unless this option changes the default."
+  ],
+  "checkedAt": "2026-12-05"
+ },
+ "devtools.enabled": {
+  "sourceUrl": "https://zustand.docs.pmnd.rs/reference/middlewares/devtools",
+  "sourceTitle": "devtools - Zustand Docs",
+  "summary": "The devtools middleware connects a Zustand store to Redux DevTools without Redux. It can label, filter, and control actions shown by the extension.",
+  "explanation": "The devtools middleware connects a Zustand store to the Redux DevTools Extension. It adds the connection while leaving the store's state and actions in Zustand; updates can include an action name for clearer debugging.",
+  "syntax": "devtools<T>(stateCreatorFn: StateCreator<T, [], []>, devtoolsOptions?: DevtoolsOptions): StateCreator<T, [['zustand/devtools', never]], []>",
+  "parameters": [
+   {
+    "name": "stateCreatorFn",
+    "type": "StateCreator<T, [], []>",
+    "description": "Function receiving set, get, and store; it normally returns the store state and methods."
+   },
+   {
+    "name": "devtoolsOptions",
+    "type": "DevtoolsOptions",
+    "description": "Optional Redux DevTools settings, including name, enabled, anonymousActionType, store, actionsDenylist, and actionCreators."
+   }
+  ],
+  "returns": "A state creator function.",
+  "example": {
+   "title": "Debug a Zustand store with Redux DevTools",
+   "code": "import { create } from 'zustand'\nimport { devtools } from 'zustand/middleware'\n\ntype Store = {\n  count: number\n  increment: () => void\n}\n\nconst useStore = create<Store>()(\n  devtools((set) => ({\n    count: 0,\n    increment: () =>\n      set(\n        (state) => ({ count: state.count + 1 }),\n        undefined,\n        'counter/increment',\n      ),\n  }), { name: 'Counter' }),\n)\n\nexport default useStore",
+   "language": "typescript",
+   "explanation": "Wrap the store creator with devtools. Give each update an action name so it is easier to identify in Redux DevTools."
+  },
+  "useCases": [
+   {
+    "title": "Debug state updates",
+    "scenario": "Inspect state changes while developing a Zustand store."
+   },
+   {
+    "title": "Identify store connections",
+    "scenario": "Work with several stores in one DevTools session."
+   },
+   {
+    "title": "Filter displayed actions",
+    "scenario": "Reduce noise or hide sensitive action names."
+   },
+   {
+    "title": "Dispatch selected actions",
+    "scenario": "Expose selected store functions in the DevTools dispatch menu."
+   }
+  ],
+  "related": [
+   "create",
+   "createStore",
+   "persist",
+   "redux",
+   "immer",
+   "combine",
+   "subscribeWithSelector",
+   "Redux DevTools Extension"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "What does the devtools middleware do?",
+    "answer": "devtools takes a state creator and optional DevtoolsOptions, then returns another state creator. The returned creator adds the zustand/devtools mutator so the store can connect to Redux DevTools.",
+    "followUp": "How can you make the connection identifiable when several stores are open? Set the name option, and use store for a custom store identifier."
+   },
+   {
+    "question": "How do you name actions?",
+    "answer": "Pass the third argument to set as the action name. For example, set(update, undefined, 'counter/increment') makes that label available in Redux DevTools.",
+    "followUp": "What if an update has no explicit name? Configure anonymousActionType to choose the label used for anonymous mutations."
+   },
+   {
+    "question": "What is actionCreators used for?",
+    "answer": "The actionCreators option selects state functions that can be dispatched from the Redux DevTools action dropdown. Its keys use dot notation, and * or ** can match nested paths.",
+    "followUp": "How can actions be hidden or replaced? Use false to omit a function, or provide another function as the option value."
+   }
+  ],
+  "keyPoints": [
+   "Use this middleware to inspect a Zustand store in Redux DevTools without adding Redux.",
+   "Pass an options object to configure the DevTools connection.",
+   "Use name to give the DevTools connection a custom identifier.",
+   "Use enabled to turn the integration on or off for one store.",
+   "Use actionsDenylist to filter actions with one regular expression or several patterns.",
+   "Use actionCreators paths and wildcards to control which functions appear in the action menu."
+  ],
+  "gotchas": [
+   "Install @redux-devtools/extension before using this middleware.",
+   "The integration is normally enabled in development and disabled in production unless you set enabled explicitly."
+  ],
+  "checkedAt": "2026-12-05"
+ },
+ "devtools.name": {
+  "sourceUrl": "https://zustand.docs.pmnd.rs/reference/middlewares/devtools",
+  "sourceTitle": "devtools",
+  "summary": "The devtools middleware connects a Zustand store to Redux DevTools without Redux. Name updates with the third argument to set, and configure the connection with options such as name and enabled.",
+  "explanation": "Wrap a Zustand state creator with devtools to connect the store to Redux DevTools. Give updates an action name as the third argument to set, and use options such as name or enabled to control the connection.",
+  "syntax": "devtools<T>(stateCreatorFn: StateCreator<T, [], []>, devtoolsOptions?: DevtoolsOptions): StateCreator<T, [['zustand/devtools', never]], []>",
+  "parameters": [
+   {
+    "name": "stateCreatorFn",
+    "type": "StateCreator<T, [], []>",
+    "description": "A function receiving set, get, and store, usually returning the store state and methods."
+   },
+   {
+    "name": "devtoolsOptions",
+    "type": "DevtoolsOptions",
+    "description": "Optional Redux DevTools settings, including name, enabled, anonymousActionType, store, actionsDenylist, and actionCreators."
+   }
+  ],
+  "returns": "A state creator function.",
+  "example": {
+   "title": "Name store updates in Redux DevTools",
+   "code": "import { create } from 'zustand'\nimport { devtools } from 'zustand/middleware'\n\ntype Store = {\n  count: number\n  increment: () => void\n}\n\nconst useStore = create<Store>()(\n  devtools(\n    (set) => ({\n      count: 0,\n      increment: () =>\n        set(\n          (state) => ({ count: state.count + 1 }),\n          undefined,\n          'counter/increment',\n        ),\n    }),\n    { name: 'CounterStore' },\n  ),\n)",
+   "language": "typescript",
+   "explanation": "This store appears in Redux DevTools under a custom name. The third argument to set gives the update an action name."
+  },
+  "useCases": [
+   {
+    "title": "Debug store updates",
+    "scenario": "Inspect state changes while developing a Zustand application."
+   },
+   {
+    "title": "Identify store connections",
+    "scenario": "Separate several Zustand stores in Redux DevTools."
+   },
+   {
+    "title": "Dispatch selected actions",
+    "scenario": "Expose selected store methods in the DevTools action menu."
+   },
+   {
+    "title": "Clean up dynamic stores",
+    "scenario": "Remove a store created for a temporary context or dynamic feature."
+   }
+  ],
+  "related": [
+   "create",
+   "createStore",
+   "persist",
+   "redux",
+   "immer",
+   "combine",
+   "subscribeWithSelector"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "What does the devtools middleware do?",
+    "answer": "The middleware takes a state creator and optional DevTools options, then returns a state creator with the Zustand DevTools mutator. It connects the store to Redux DevTools without requiring Redux.",
+    "followUp": "How can an update receive a useful action name? Pass the partial state or updater first, undefined as the replacement argument, and the action name as the third set argument."
+   },
+   {
+    "question": "Which options control the DevTools connection?",
+    "answer": "The name option identifies the connection in Redux DevTools. The enabled option turns the integration on or off; its default is development on and production off.",
+    "followUp": "How would you keep debugging disabled in a production build? Set enabled explicitly according to the application's build or runtime configuration."
+   },
+   {
+    "question": "How can functions be dispatched from Redux DevTools?",
+    "answer": "actionCreators exposes selected functions from the state in the Redux DevTools action dropdown. Keys use dot notation, and * matches one level while ** matches any depth.",
+    "followUp": "What if the store uses redux middleware? The action dropdown is not supported there, so dispatch a custom JSON action instead."
+   }
+  ],
+  "keyPoints": [
+   "It adds Redux DevTools debugging to a Zustand store without adding Redux.",
+   "The integration is normally enabled in development and disabled in production.",
+   "Use name to give the DevTools connection a custom identifier.",
+   "Set anonymousActionType to choose the label for updates that have no inferred action type.",
+   "actionCreators uses dot paths and wildcard patterns to select functions.",
+   "Call the store's devtools.cleanup method when a dynamically created store is no longer needed."
+  ],
+  "gotchas": [
+   "Install @redux-devtools/extension before using this middleware.",
+   "Updates without an action name appear as anonymous in Redux DevTools.",
+   "When several stores exist, select the store you want to view in Redux DevTools.",
+   "actionsDenylist hides matching actions in the display; it does not stop them from being sent."
+  ],
+  "checkedAt": "2026-12-05"
+ },
+ "devtools.store": {
+  "sourceUrl": "https://zustand.docs.pmnd.rs/reference/middlewares/devtools",
+  "sourceTitle": "devtools - Zustand Docs",
+  "summary": "The devtools middleware connects a Zustand store to the Redux DevTools Extension without Redux. It helps inspect updates, label actions, filter displayed actions, and dispatch selected store functions.",
+  "explanation": "The middleware wraps a Zustand state creator and connects the resulting store to Redux DevTools. Give updates a third argument to label them, and use options such as name, enabled, filters, or actionCreators to control the connection.",
+  "syntax": "devtools(stateCreatorFn, devtoolsOptions?)",
+  "parameters": [
+   {
+    "name": "stateCreatorFn",
+    "type": "StateCreator<T, [], []>",
+    "description": "Function receiving set, get, and store; it normally returns the store's state and methods."
+   },
+   {
+    "name": "devtoolsOptions",
+    "type": "DevtoolsOptions (optional)",
+    "description": "Options for the Redux DevTools connection, including name, enabled, anonymousActionType, store, actionsDenylist, and actionCreators."
+   }
+  ],
+  "returns": "A state creator function with the Zustand devtools mutator.",
+  "example": {
+   "title": "Debug a store with Redux DevTools",
+   "code": "import { create } from 'zustand'\nimport { devtools } from 'zustand/middleware'\n\ntype Store = {\n  count: number\n  increment: () => void\n}\n\nconst useStore = create<Store>()(\n  devtools((set) => ({\n    count: 0,\n    increment: () =>\n      set(\n        (state) => ({ count: state.count + 1 }),\n        undefined,\n        'counter/increment',\n      ),\n  }), { name: 'CounterStore' }),\n)",
+   "language": "typescript",
+   "explanation": "This store connects to Redux DevTools and gives its update a visible action name."
+  },
+  "useCases": [
+   {
+    "title": "Debug updates",
+    "scenario": "Inspect state changes while developing a Zustand store."
+   },
+   {
+    "title": "Filter displayed actions",
+    "scenario": "Hide internal or sensitive actions from the DevTools timeline."
+   },
+   {
+    "title": "Dispatch actions",
+    "scenario": "Run selected store functions from the DevTools action dropdown."
+   },
+   {
+    "title": "Clean up dynamic stores",
+    "scenario": "Remove connections for stores created and destroyed at runtime."
+   }
+  ],
+  "related": [
+   "persist",
+   "redux",
+   "immer",
+   "combine",
+   "subscribeWithSelector",
+   "create",
+   "createStore"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "What does the devtools middleware do?",
+    "answer": "devtools takes a state creator and optional DevTools options, then returns another state creator. The wrapper adds the Zustand devtools mutator and connects the store to Redux DevTools.",
+    "followUp": "How can an update receive a useful action name? Pass undefined as the second set argument and the label as the third argument, such as set(update, undefined, 'counter/increment')."
+   },
+   {
+    "question": "How do you configure a store's DevTools connection?",
+    "answer": "Use the name option to identify the connection. Use store to give a custom store identifier when multiple stores share a DevTools connection.",
+    "followUp": "What happens with action dropdown functions when store is used? Only the first store's functions appear there; later stores can still use custom JSON actions."
+   },
+   {
+    "question": "How can functions be dispatched from Redux DevTools?",
+    "answer": "The actionCreators option selects state functions for the Redux DevTools action dropdown. Dot paths identify functions, * matches one level, and ** matches any depth; false excludes a function.",
+    "followUp": "How can a function be called without the dropdown? Dispatch JSON such as {\"type\":\"actions.increment\",\"args\":[5]} or provide named arguments."
+   }
+  ],
+  "keyPoints": [
+   "It adds Redux DevTools debugging to a Zustand store without requiring Redux.",
+   "The integration is enabled by default in development and disabled by default in production.",
+   "Use anonymousActionType to change the fallback label for updates without an action name.",
+   "actionsDenylist accepts one regex string or an array of regex patterns for filtering displayed actions.",
+   "actionCreators uses dot-path keys; * matches one level and ** matches any depth.",
+   "Arguments entered in the DevTools action dropdown must use JSON syntax; an empty argument means undefined."
+  ],
+  "gotchas": [
+   "actionsDenylist hides matching actions in the DevTools display, but does not stop those actions from being sent to the extension.",
+   "Do not expect the action dropdown when combining this option with the redux middleware; dispatch a custom JSON action instead.",
+   "If several stores exist, use the DevTools store selector to switch between them.",
+   "Call the store's devtools.cleanup method when dynamically created stores are no longer needed."
+  ],
+  "checkedAt": "2026-12-05"
+ },
+ "DevtoolsOptions": {
+  "sourceUrl": "https://zustand.docs.pmnd.rs/reference/middlewares/devtools",
+  "sourceTitle": "devtools - Zustand Docs",
+  "summary": "Zustand's devtools middleware connects a store to the Redux DevTools Extension without Redux. It wraps a state creator and accepts options for connection names, enabling, action labels, filtering, and action selection.",
+  "explanation": "The middleware connects a Zustand store to the Redux DevTools Extension. It wraps the state creator and accepts options such as a connection name, enabled state, anonymous action type, store identifier, action filters, and selectable action creators.",
+  "syntax": "devtools(stateCreatorFn, devtoolsOptions?)",
+  "parameters": [
+   {
+    "name": "stateCreatorFn",
+    "type": "StateCreator<T, [], []>",
+    "description": "State creator function that receives set, get, and store and returns the store state and methods."
+   },
+   {
+    "name": "devtoolsOptions",
+    "type": "DevtoolsOptions",
+    "description": "Optional Redux DevTools configuration, including name, enabled, anonymousActionType, store, actionsDenylist, and actionCreators."
+   }
+  ],
+  "returns": "A state creator function with the Zustand devtools mutator.",
+  "example": {
+   "title": "Debug a Zustand store with Redux DevTools",
+   "code": "import { create } from 'zustand'\nimport { devtools } from 'zustand/middleware'\n\ntype CounterState = {\n  count: number\n  increase: () => void\n}\n\nconst useCounter = create<CounterState>()(\n  devtools((set) => ({\n    count: 0,\n    increase: () => set((state) => ({ count: state.count + 1 }), false, 'counter/increase'),\n  }), { name: 'Counter' })\n)\n\nuseCounter.getState().increase()\nconsole.log(useCounter.getState().count)",
+   "language": "typescript",
+   "explanation": "Wrap the store creator with devtools, then give named updates to the Redux DevTools extension."
+  },
+  "useCases": [
+   {
+    "title": "Debug state updates",
+    "scenario": "Inspect state changes while developing a Zustand store."
+   },
+   {
+    "title": "Label actions",
+    "scenario": "Give updates clear names in the Redux DevTools timeline."
+   },
+   {
+    "title": "Filter actions",
+    "scenario": "Hide sensitive or noisy updates from the DevTools view."
+   }
+  ],
+  "related": [
+   "create",
+   "createStore",
+   "persist",
+   "redux",
+   "immer",
+   "combine",
+   "subscribeWithSelector"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "What does Zustand's devtools middleware do?",
+    "answer": "The middleware adds Redux DevTools support to Zustand without requiring Redux. It returns another state creator that can be passed to a store factory.",
+    "followUp": "What does the middleware change in the store type? It adds the ['zustand/devtools', never] mutator to the state creator type."
+   },
+   {
+    "question": "What are name and store used for?",
+    "answer": "The name option sets a custom identifier for the connection in Redux DevTools. The store option provides a custom identifier for the store in that extension.",
+    "followUp": "When would store be useful? It helps identify a particular store when several stores use the same DevTools connection."
+   },
+   {
+    "question": "How can DevTools actions be controlled?",
+    "answer": "actionCreators selects functions from the state for the Redux DevTools action dropdown. Its keys use dot notation, where * matches one level and ** matches any depth; a value can exclude a function or replace it with another function.",
+    "followUp": "How can actions be hidden? Use actionsDenylist with a string or regex-pattern array, such as ['secret.*']."
+   }
+  ],
+  "keyPoints": [
+   "It adds Redux DevTools debugging to a Zustand store without adding Redux.",
+   "The wrapped state creator receives set, get, and store, so it can build the store state and methods.",
+   "The second argument is optional and configures the DevTools connection and action behavior.",
+   "actionsDenylist filters matching action names before they appear in Redux DevTools.",
+   "actionCreators can target nested functions with dot paths and wildcard depth rules.",
+   "The middleware result is a state creator, which can be passed to Zustand's store creation APIs."
+  ],
+  "gotchas": [
+   "Install @redux-devtools/extension before using this middleware from zustand/middleware.",
+   "The integration is normally enabled in development and disabled in production unless you set enabled explicitly."
+  ],
+  "checkedAt": "2026-12-05"
+ },
+ "dispatch": {
+  "sourceUrl": "https://zustand.docs.pmnd.rs/reference/middlewares/redux",
+  "sourceTitle": "redux - Zustand Docs",
+  "summary": "The `redux` middleware lets a Zustand store update through actions and a reducer. It adds a typed `dispatch` method to the store.",
+  "explanation": "The middleware adds a `dispatch` method to a Zustand store. Each dispatched action goes to the reducer, which receives the current state and returns the next state.",
+  "syntax": "redux<T, A extends { type: string }>(reducerFn: (state: T, action: A) => T, initialState: T): StateCreator<T & { dispatch: (action: A) => A }, [['zustand/redux', A]], []>",
+  "parameters": [
+   {
+    "name": "reducerFn",
+    "type": "(state: T, action: A) => T",
+    "description": "A pure function that receives the current state and an action, then returns the resulting state."
+   },
+   {
+    "name": "initialState",
+    "type": "T",
+    "description": "The initial store state. It can be any value except a function."
+   }
+  ],
+  "returns": "A state creator function that adds `dispatch: (action: A) => A` to the store state.",
+  "example": {
+   "title": "Create a reducer-driven store",
+   "code": "import { createStore } from 'zustand/vanilla'\nimport { redux } from 'zustand/middleware'\n\ntype State = { count: number }\ntype Action =\n  | { type: 'increment' }\n  | { type: 'add'; amount: number }\n\nconst reducer = (state: State, action: Action): State => {\n  switch (action.type) {\n    case 'increment': return { count: state.count + 1 }\n    case 'add': return { count: state.count + action.amount }\n    default: return state\n  }\n}\n\nconst store = createStore(redux(reducer, { count: 0 }))\nstore.dispatch({ type: 'add', amount: 2 })\nconsole.log(store.getState().count)\n",
+   "language": "typescript",
+   "explanation": "This store changes its state by dispatching typed actions to a reducer."
+  },
+  "useCases": [
+   {
+    "title": "Centralize state updates",
+    "scenario": "A team wants predictable state transitions defined in one reducer."
+   },
+   {
+    "title": "Type actions",
+    "scenario": "A store needs action objects with compile-time checking."
+   },
+   {
+    "title": "Reuse reducer patterns",
+    "scenario": "An existing Redux-style reducer should drive a Zustand store."
+   }
+  ],
+  "related": [
+   "create",
+   "createStore",
+   "devtools",
+   "zustand/middleware"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "What does the Zustand `redux` middleware provide?",
+    "answer": "`redux` takes a reducer and initial state, then returns a Zustand state creator. The resulting store includes `dispatch`, and actions update state through the reducer.",
+    "followUp": "What must the reducer do for an unknown action? It should return the current state unchanged."
+   },
+   {
+    "question": "What are the reducer's requirements?",
+    "answer": "The reducer must be pure. It receives the current state and an action, then returns the new state produced by applying that action.",
+    "followUp": "How can action-specific fields remain type-safe? Define the action parameter as a discriminated union and narrow on `action.type`."
+   },
+   {
+    "question": "How should actions be typed?",
+    "answer": "The action type is inferred from the reducer's action parameter. A broad `{ type: string }` type allows arbitrary actions, so a union of known actions is safer.",
+    "followUp": "What happens when an invalid action is dispatched with a strict union? TypeScript reports a type error at the dispatch call."
+   }
+  ],
+  "keyPoints": [
+   "Use `redux` when you want Zustand updates to follow the action-and-reducer pattern.",
+   "Pass the returned state creator to `createStore` or `create`.",
+   "The initial state may be any value except a function.",
+   "Typing the reducer action parameter controls the type accepted by `dispatch`."
+  ],
+  "gotchas": [
+   "The store type passed to `createStore<T>()` or `create<T>()` must include `dispatch`, unless TypeScript infers the type.",
+   "Use the `devtools` middleware around `redux` to connect the store to Redux DevTools.",
+   "In the DevTools Dispatch panel, enter the action as JSON instead of using the action dropdown.",
+   "Use a union of specific action types so misspelled action names are rejected."
+  ],
+  "checkedAt": "2026-12-05"
+ },
  "enabled": {
   "sourceUrl": "https://zustand.docs.pmnd.rs/reference/middlewares/devtools",
   "sourceTitle": "devtools - Zustand Docs",
@@ -1708,6 +2356,79 @@
    "Use `ExtractState` when the inferred store type is needed outside the declaration where the state is created."
   ],
   "checkedAt": "2026-10-15"
+ },
+ "fireImmediately": {
+  "sourceUrl": "https://zustand.docs.pmnd.rs/reference/middlewares/subscribe-with-selector.html",
+  "sourceTitle": "subscribeWithSelector - Zustand Docs",
+  "summary": "subscribeWithSelector adds selector-based subscriptions to a Zustand store. A listener runs only when the selected value changes.",
+  "explanation": "The middleware adds a subscribe overload that accepts a selector, a listener, and options. The listener runs only when the selected value changes. Use fireImmediately to call it during subscription, and call the returned function to stop listening.",
+  "syntax": "subscribeWithSelector<T>(stateCreatorFn: StateCreator<T, [], []>): StateCreator<T, [['zustand/subscribeWithSelector', never]], []>",
+  "parameters": [
+   {
+    "name": "stateCreatorFn",
+    "type": "StateCreator<T, [], []>",
+    "description": "State creator function that receives set, get, and store and returns the store state and actions."
+   }
+  ],
+  "returns": "A state creator function with selector-based subscribe support.",
+  "example": {
+   "title": "Subscribe to one field",
+   "code": "import { createStore } from 'zustand/vanilla'\nimport { subscribeWithSelector } from 'zustand/middleware'\n\ntype Store = {\n  count: number\n  setCount: (count: number) => void\n}\n\nconst store = createStore<Store>()(\n  subscribeWithSelector((set) => ({\n    count: 0,\n    setCount: (count) => set({ count }),\n  })),\n)\n\nconst unsubscribe = store.subscribe(\n  (state) => state.count,\n  (count, previousCount) => console.log(count, previousCount),\n)\n\nstore.getState().setCount(1)\nunsubscribe()",
+   "language": "typescript",
+   "explanation": "The listener receives the selected count and its previous value when count changes."
+  },
+  "useCases": [
+   {
+    "title": "Watch one state field",
+    "scenario": "React or vanilla applications"
+   },
+   {
+    "title": "Run work when selected data changes",
+    "scenario": "External side effects"
+   },
+   {
+    "title": "Compare selected objects with an equality function",
+    "scenario": "Object selections"
+   }
+  ],
+  "related": [
+   "createStore",
+   "subscribe",
+   "persist",
+   "devtools",
+   "shallow",
+   "equalityFn",
+   "fireImmediately"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "What problem does subscribeWithSelector solve?",
+    "answer": "subscribeWithSelector lets a store subscription watch a selected part of the state instead of the whole state. The listener runs only when that selected value changes.",
+    "followUp": "How can a listener receive the current value immediately? Pass { fireImmediately: true } as the options argument."
+   },
+   {
+    "question": "What is the subscribe call shape?",
+    "answer": "The selector is the first argument, the listener is the second, and an optional options object is third. The listener receives the selected value and, on later changes, the previous selected value.",
+    "followUp": "How can an object selection avoid unnecessary calls? Provide an equalityFn such as shallow in the options."
+   },
+   {
+    "question": "How is a subscription stopped and composed with middleware?",
+    "answer": "The middleware returns a state creator that changes the store's subscribe API. The returned unsubscribe function removes the listener when it is no longer needed.",
+    "followUp": "Can it be combined with other middleware? Yes. The documentation shows it nested with persist and devtools."
+   }
+  ],
+  "keyPoints": [
+   "It lets a subscription focus on a selected value instead of reacting to every state update.",
+   "The listener is called only when the selector result changes.",
+   "With fireImmediately enabled, the first callback receives the current selected value twice.",
+   "Save the returned function and call it to remove the subscription."
+  ],
+  "gotchas": [
+   "A new listener does not receive the current selected value by default. Add fireImmediately: true when it must run at subscription time.",
+   "The selector form of subscribe is unavailable on a normal store. Wrap the state creator with this middleware first."
+  ],
+  "checkedAt": "2026-12-05"
  },
  "Flux pattern": {
   "sourceUrl": "https://zustand.docs.pmnd.rs/learn/guides/flux-inspired-practice",
@@ -4039,6 +4760,87 @@
   ],
   "checkedAt": "2026-11-03"
  },
+ "persist.onHydrate": {
+  "sourceUrl": "https://zustand.docs.pmnd.rs/reference/middlewares/persist",
+  "sourceTitle": "persist - Zustand Docs",
+  "summary": "persist saves Zustand store state across page reloads or application restarts. It also provides APIs for hydration, storage options, clearing saved data, and hydration listeners.",
+  "explanation": "persist wraps a Zustand state creator and saves selected state so it can be restored after a page reload or application restart. The returned store exposes a persist object for reading hydration status, starting hydration, changing options, listening to hydration events, and clearing stored data.",
+  "syntax": "persist<T, U = T>(stateCreatorFn: StateCreator<T, [], []>, persistOptions: PersistOptions<T, U>): StateCreator<T, [['zustand/persist', U]], []>",
+  "parameters": [
+   {
+    "name": "stateCreatorFn",
+    "type": "StateCreator<T, [], []>",
+    "description": "Function that creates the Zustand store state."
+   },
+   {
+    "name": "persistOptions",
+    "type": "PersistOptions<T, U>",
+    "description": "Persistence settings, such as the storage name and selected persisted state."
+   }
+  ],
+  "returns": "A state creator with the Zustand persist mutator: StateCreator<T, [['zustand/persist', U]], []>.",
+  "example": {
+   "title": "Persist a Zustand store",
+   "code": "import { create } from 'zustand'\nimport { persist } from 'zustand/middleware'\n\ntype Store = {\n  count: number\n  increase: () => void\n}\n\nexport const useStore = create<Store>()(\n  persist(\n    (set) => ({\n      count: 0,\n      increase: () => set((state) => ({ count: state.count + 1 })),\n    }),\n    { name: 'counter-storage' },\n  ),\n)",
+   "language": "typescript",
+   "explanation": "This store saves count under the given storage name and restores it when the application starts."
+  },
+  "useCases": [
+   {
+    "title": "Browser persistence",
+    "scenario": "Save settings, counters, or other client state between browser page loads."
+   },
+   {
+    "title": "Asynchronous storage",
+    "scenario": "Restore data from React Native AsyncStorage or another asynchronous storage system."
+   },
+   {
+    "title": "Hydration-aware UI",
+    "scenario": "Show loading UI until saved session data is available."
+   }
+  ],
+  "related": [
+   "createJSONStorage",
+   "partialize",
+   "onRehydrateStorage",
+   "rehydrate",
+   "hasHydrated",
+   "onFinishHydration",
+   "Persisting store data"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "What does the persist middleware do?",
+    "answer": "persist takes a state creator and persist options. It returns another state creator that adds the persist mutator and saves the configured state.",
+    "followUp": "How can the stored shape differ from the store shape? Use partialize to return a smaller persisted object; its type is the generic U, which defaults to T."
+   },
+   {
+    "question": "How do you control or inspect persistence after creating a store?",
+    "answer": "The persist API is available at store.persist. It includes methods such as rehydrate, hasHydrated, clearStorage, setOptions, and hydration event listeners.",
+    "followUp": "How can a component know when saved data is ready? Track onHydrate and onFinishHydration, or read hasHydrated together with those listeners."
+   },
+   {
+    "question": "When does hydration finish?",
+    "answer": "Synchronous storage hydrates during store creation. Asynchronous storage hydrates later, so the store initially contains its default state.",
+    "followUp": "What should code do before relying on rehydration? Await store.persist.rehydrate(), especially when migration or asynchronous storage writes may delay completion."
+   }
+  ],
+  "keyPoints": [
+   "Use persist when state must survive a page reload or application restart.",
+   "The first generic describes the full store, while the second describes the value written to storage.",
+   "getOptions reads the current persistence settings, including the storage key.",
+   "setOptions changes selected settings without replacing every existing option.",
+   "rehydrate loads saved data again and returns a promise that resolves after hydration finishes.",
+   "onHydrate registers a callback for the beginning of hydration and returns an unsubscribe function."
+  ],
+  "gotchas": [
+   "Asynchronous storage hydrates later, so UI that uses saved values should wait for hydration before displaying dependent content.",
+   "clearStorage removes saved data but does not reset the current store state.",
+   "hasHydrated can become false during a new rehydrate call, so do not treat it as permanently true."
+  ],
+  "checkedAt": "2026-12-05"
+ },
  "persist.rehydrate": {
   "sourceUrl": "https://zustand.docs.pmnd.rs/reference/middlewares/persist.html",
   "sourceTitle": "persist - Zustand Docs",
@@ -6107,6 +6909,85 @@
    "Create the storage through createJSONStorage rather than reading localStorage while the module is evaluated, especially in SSR environments."
   ],
   "checkedAt": "2026-10-15"
+ },
+ "StorageValue": {
+  "sourceUrl": "https://zustand.docs.pmnd.rs/reference/middlewares/persist",
+  "sourceTitle": "persist - Zustand Docs",
+  "summary": "`StorageValue<S>` describes the object persisted by Zustand's custom storage API. It contains stored state and an optional version number.",
+  "explanation": "`StorageValue<S>` describes the value that a custom persist storage reads and writes. It contains the partialized store state and an optional version number. Use it when implementing `PersistStorage` directly, such as when converting values before saving.",
+  "syntax": "type StorageValue<S> = { state: S; version?: number }",
+  "parameters": [
+   {
+    "name": "S",
+    "type": "generic type",
+    "description": "The state shape stored in the `state` field."
+   },
+   {
+    "name": "R",
+    "type": "unknown",
+    "description": "The result type returned by storage methods."
+   }
+  ],
+  "returns": "A type describing `{ state: S; version?: number }`, the structured value used by `PersistStorage`.",
+  "example": {
+   "title": "Persist a Zustand store",
+   "code": "import { create } from 'zustand'\nimport { persist } from 'zustand/middleware'\n\ntype State = {\n  count: number\n  increase: () => void\n}\n\nexport const useStore = create<State>()(\n  persist(\n    (set) => ({\n      count: 0,\n      increase: () => set((state) => ({ count: state.count + 1 })),\n    }),\n    { name: 'counter-storage' },\n  ),\n)",
+   "language": "typescript",
+   "explanation": "This store saves the count under the `counter-storage` key and restores it after a reload."
+  },
+  "useCases": [
+   {
+    "title": "Store values that JSON cannot represent directly",
+    "scenario": "Custom serialization"
+   },
+   {
+    "title": "Implement `PersistStorage` with a different storage format",
+    "scenario": "Custom persistence"
+   },
+   {
+    "title": "Represent the state returned by `partialize`",
+    "scenario": "State selection"
+   }
+  ],
+  "related": [
+   "persist",
+   "PersistStorage",
+   "StateStorage",
+   "createJSONStorage",
+   "partialize",
+   "StorageValue"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "What does `StorageValue` represent?",
+    "answer": "`StorageValue<S>` is the shape passed through a custom persisted storage. It has a `state` property containing the stored state and an optional `version` number.",
+    "followUp": "Why might a custom storage be needed? It lets the application control serialization, for example when values such as `Map` need conversion before writing and reconstruction after reading."
+   },
+   {
+    "question": "How would you implement custom persistence?",
+    "answer": "`PersistStorage<S>` works with structured `StorageValue<S>` objects. Its methods are `getItem`, `setItem`, and `removeItem`, and they can return synchronous values or promise-like values.",
+    "followUp": "What changes when storage is asynchronous? Hydration occurs later in a microtask, so initialization code must account for the store not being restored immediately."
+   },
+   {
+    "question": "How can persisted data have a different shape from the store?",
+    "answer": "The generic state type describes the store state, while the value passed to storage can be a different shape when `partialize` selects or transforms data. The persisted value also carries an optional version.",
+    "followUp": "Why can the stored shape differ from the store shape? `partialize` controls what is written, so only selected state can be persisted."
+   }
+  ],
+  "keyPoints": [
+   "The stored value contains the state selected by persistence and may include a version number.",
+   "`PersistStorage` is generic over the stored state and the return type of storage operations.",
+   "`getItem` receives a storage key and returns a stored value, `null`, or a promise-like result.",
+   "`setItem` receives the key and a structured `StorageValue`, then returns the storage operation result.",
+   "`removeItem` receives the key and removes the persisted entry.",
+   "Import `StorageValue` and related persistence types from `zustand/middleware`."
+  ],
+  "gotchas": [
+   "Asynchronous storage hydrates later, in a microtask, rather than when the store is created. Code that reads the store immediately can therefore see the initial state first.",
+   "A custom `PersistStorage` does not use the default JSON serialization. This is useful when a format such as superjson is needed, but the conversion rules become your responsibility."
+  ],
+  "checkedAt": "2026-12-05"
  },
  "store": {
   "sourceUrl": "https://zustand.docs.pmnd.rs/learn/getting-started/introduction",
@@ -8353,5 +9234,397 @@
    "Asynchronous persistence can add a cost, so use it only when needed."
   ],
   "checkedAt": "2026-11-03"
+ },
+ "zustand/middleware/immer": {
+  "sourceUrl": "https://zustand.docs.pmnd.rs/reference/middlewares/immer",
+  "sourceTitle": "immer - Zustand Docs",
+  "summary": "Zustand's `immer` middleware enables immutable updates through mutable-looking draft code. Wrap a state creator, then change draft values inside `set` updater functions without returning a value.",
+  "explanation": "Wrap a Zustand state creator with `immer` to let updater functions receive an Immer draft. Change that draft directly and return nothing; Immer creates the next immutable state, while plain objects are merged as usual.",
+  "syntax": "immer<T>(stateCreatorFn: StateCreator<T, [], []>): StateCreator<T, [['zustand/immer', never]], []>",
+  "parameters": [
+   {
+    "name": "stateCreatorFn",
+    "type": "StateCreator<T, [], []>",
+    "description": "A function receiving `set`, `get`, and `store`, usually returning the state and methods to expose."
+   }
+  ],
+  "returns": "A state creator function whose resulting store accepts Immer-draft updater functions.",
+  "example": {
+   "title": "Update nested state with Immer",
+   "code": "import { createStore } from 'zustand/vanilla'\nimport { immer } from 'zustand/middleware/immer'\n\ntype Store = {\n  todos: { title: string; done: boolean }[]\n  addTodo: (title: string) => void\n}\n\nconst store = createStore<Store>()(\n  immer((set) => ({\n    todos: [],\n    addTodo: (title) => set((state) => {\n      state.todos.push({ title, done: false })\n    }),\n  })),\n)\n\nstore.getState().addTodo('Read the docs')\nconsole.log(store.getState().todos)",
+   "language": "typescript",
+   "explanation": "The updater changes the draft array directly. Immer creates the next immutable state."
+  },
+  "useCases": [
+   {
+    "title": "Nested object updates",
+    "scenario": "Update fields several levels deep without manually copying each containing object."
+   },
+   {
+    "title": "Array changes",
+    "scenario": "Add, remove, or edit array items through direct-looking draft operations."
+   },
+   {
+    "title": "Collection updates",
+    "scenario": "Change `Map` or `Set` values after enabling Immer's MapSet plugin."
+   }
+  ],
+  "related": [
+   "create",
+   "createStore",
+   "persist",
+   "devtools",
+   "redux",
+   "combine",
+   "subscribeWithSelector",
+   "Immer's pitfalls"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "What does Zustand's Immer middleware do?",
+    "answer": "The middleware changes the state creator so `set` and `setState` accept updater functions that receive an Immer draft. You mutate the draft and return nothing, and Immer produces the immutable next state.",
+    "followUp": "What happens when an updater also returns a value? It can cause an Immer error or incorrect behavior, so use a block body with no return."
+   },
+   {
+    "question": "How do you update nested state with this middleware?",
+    "answer": "Wrap the creator as `immer((set) => ({ ... }))`. Inside an updater, change nested fields directly, such as `state.person.firstName = value`; Immer handles the required immutable copying.",
+    "followUp": "How should a replacement value be handled? Pass a plain object to `set` when appropriate, because plain objects are merged into the state like normal Zustand updates."
+   },
+   {
+    "question": "Which values can Immer draft?",
+    "answer": "Immer drafts plain objects, arrays, `Map`, and `Set` when configured. A custom class instance is not drafted unless it is marked with `[immerable] = true`, so mutating it may leave the state reference unchanged and skip subscribers.",
+    "followUp": "What additional setup does `Map` or `Set` need? Import `enableMapSet` from `immer` and call it once before the first update."
+   }
+  ],
+  "keyPoints": [
+   "It removes much of the manual copying needed for immutable updates.",
+   "Both store update methods can use draft-based updater functions.",
+   "Change draft fields in place, but do not return a second value from the updater.",
+   "A plain object passed to `set` keeps Zustand's normal merge behavior.",
+   "The middleware is used by wrapping the original state creator.",
+   "`Map` and `Set` updates require Immer's MapSet plugin to be enabled first."
+  ],
+  "gotchas": [
+   "Use braces around a mutating updater. An expression such as `state.count++` returns a number, which conflicts with Immer's expected no-return update.",
+   "Call `enableMapSet()` once before the first update when draft updates use `Map` or `Set`.",
+   "Do not mutate state obtained from `get()` or `getState()` directly. Make changes inside a `set` updater.",
+   "Custom class instances are not drafted by default. Add Immer's `immerable` marker when class fields must be changed through a draft."
+  ],
+  "checkedAt": "2026-12-05"
+ },
+ "zustand/react/shallow": {
+  "sourceUrl": "https://zustand.docs.pmnd.rs/reference/hooks/use-shallow",
+  "sourceTitle": "useShallow - Zustand Docs",
+  "summary": "useShallow wraps a Zustand selector with shallow comparison. It helps keep selector results stable when a selector creates a new object or array whose shallow contents did not change.",
+  "explanation": "useShallow wraps a Zustand selector with shallow comparison. It helps keep selector results stable when a selector creates a new object, array, or other reference whose shallow contents have not changed.",
+  "syntax": "useShallow<T, U = T>(selectorFn: (state: T) => U): (state: T) => U",
+  "parameters": [
+   {
+    "name": "selectorFn",
+    "type": "(state: T) => U",
+    "description": "A function that receives the current state and returns selected data."
+   }
+  ],
+  "returns": "A memoized selector function that uses shallow comparison for its result.",
+  "example": {
+   "title": "Select multiple values safely",
+   "code": "import { create } from 'zustand'\nimport { useShallow } from 'zustand/react/shallow'\n\ntype Store = {\n  first: string\n  last: string\n  count: number\n}\n\nconst useStore = create<Store>(() => ({\n  first: 'Ada',\n  last: 'Lovelace',\n  count: 0,\n}))\n\nexport function Name() {\n  const name = useStore(\n    useShallow((state) => ({ first: state.first, last: state.last }))\n  )\n  return <div>{name.first} {name.last}</div>\n}",
+   "language": "tsx",
+   "explanation": "The selector returns two store values in one object. useShallow keeps the previous object when its properties have not changed."
+  },
+  "useCases": [
+   {
+    "title": "Select multiple values",
+    "scenario": "A component needs several store values in one selected object."
+   },
+   {
+    "title": "Keep derived arrays stable",
+    "scenario": "A selector creates an array of keys or values on each call."
+   },
+   {
+    "title": "Avoid unstable selector results",
+    "scenario": "A Zustand v5 selector returns a fresh reference while its shallow contents stay equal."
+   }
+  ],
+  "related": [
+   "create",
+   "useStore",
+   "useStoreWithEqualityFn",
+   "shallow",
+   "persist",
+   "devtools"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "What does useShallow do?",
+    "answer": "useShallow takes a selector function and returns a memoized selector. It compares the new selector result shallowly with the previous result and can return the previous result when the shallow values match.",
+    "followUp": "What alternative avoids creating a wrapper object? Subscribe to each value with a separate selector, such as useStore(state => state.value)."
+   },
+   {
+    "question": "When should a selector use useShallow?",
+    "answer": "It is useful when a selector returns a new object or array reference. Without stable output, Zustand's default Object.is comparison sees every new reference as different.",
+    "followUp": "Why can this become an error in v5? React may never receive the same snapshot twice, which can lead to a maximum update depth error."
+   },
+   {
+    "question": "How do you use useShallow in a component?",
+    "answer": "Import it from zustand/react/shallow and pass the wrapped selector to the Zustand hook. The wrapped selector keeps the result stable when only the reference changes but shallow properties remain equal.",
+    "followUp": "When should separate selectors be preferred? Use them when selecting individual values is simple and avoids constructing a wrapper entirely."
+   }
+  ],
+  "keyPoints": [
+   "useShallow is a React Hook for reducing unnecessary component re-renders.",
+   "It returns a memoized selector that uses shallow comparison.",
+   "The selector receives the current store state and returns the data the component needs.",
+   "For selectors such as Object.keys(state), shallow comparison can prevent renders when the keys stay the same.",
+   "Wrap a selector that creates a new result on each call when its shallow contents may remain unchanged."
+  ],
+  "gotchas": [
+   "In Zustand v5, a selector that creates a new reference on every call can cause an infinite update loop. Use useShallow or select each value separately.",
+   "The default comparison checks the selector result with Object.is, so a newly created wrapper is treated as different even when its values are unchanged.",
+   "The same stability issue also affects vanilla stores when they are read through useStore."
+  ],
+  "checkedAt": "2026-12-05"
+ },
+ "zustand/shallow": {
+  "sourceUrl": "https://zustand.docs.pmnd.rs/reference/apis/shallow",
+  "sourceTitle": "shallow - Zustand Docs",
+  "summary": "shallow compares two values using their top-level data. It is useful for fast checks of simple structures, but it does not deeply compare nested objects.",
+  "explanation": "shallow compares two values without recursively checking nested data. For objects, it checks their top-level properties and values; nested objects are compared by reference. It also checks that the values have the same prototype.",
+  "syntax": "shallow<T>(a: T, b: T): boolean",
+  "parameters": [
+   {
+    "name": "a",
+    "type": "T",
+    "description": "The first value to compare."
+   },
+   {
+    "name": "b",
+    "type": "T",
+    "description": "The second value to compare."
+   }
+  ],
+  "returns": "A boolean: true when the values are equal under a shallow comparison; otherwise false.",
+  "example": {
+   "title": "Compare top-level values",
+   "code": "import { shallow } from 'zustand/shallow'\n\nconst left = { name: 'Ada', age: 36 }\nconst right = { name: 'Ada', age: 36 }\n\nconsole.log(shallow(left, right)) // true\n\nconst nestedLeft = { user: { name: 'Ada' } }\nconst nestedRight = { user: { name: 'Ada' } }\n\nconsole.log(shallow(nestedLeft, nestedRight)) // false",
+   "language": "typescript",
+   "explanation": "The first comparison matches top-level values. The second has different nested object references."
+  },
+  "useCases": [
+   {
+    "title": "Compare flat objects",
+    "scenario": "Check whether a selector result with flat properties changed without doing a deep comparison."
+   },
+   {
+    "title": "Compare sets and maps",
+    "scenario": "Compare simple collections such as sets or maps when their entries match."
+   },
+   {
+    "title": "Compare primitive values",
+    "scenario": "Compare primitive selector results such as strings, numbers, booleans, or BigInts."
+   }
+  ],
+  "related": [
+   "Object.is",
+   "useShallow",
+   "useStore",
+   "create",
+   "createStore"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "What does Zustand's shallow function do?",
+    "answer": "shallow(a, b) returns a boolean. It performs a shallow comparison of the two values and checks top-level properties rather than recursively comparing nested data.",
+    "followUp": "What happens with nested objects? Their references are compared, so two separately created but identical nested objects are different."
+   },
+   {
+    "question": "How does shallow differ from Object.is for objects?",
+    "answer": "For two separate objects with the same primitive top-level properties, shallow can return true. Object.is returns false because the object references are different.",
+    "followUp": "Would this remain true for nested objects? No. Different nested object references cause the shallow comparison to return false."
+   },
+   {
+    "question": "Why can objects with similar properties compare as unequal?",
+    "answer": "The function also checks whether the two values have the same prototype. Objects with different prototypes return false before their top-level contents can make them appear equal.",
+    "followUp": "How can object creation affect this? Object.create(proto) uses the supplied prototype, which may differ from Object.prototype used by ordinary object literals."
+   }
+  ],
+  "keyPoints": [
+   "Use shallow for quick comparisons of simple, mostly flat data.",
+   "The result is true when the compared top-level data is equal.",
+   "Strings, numbers, booleans, and BigInts compare by value.",
+   "For objects, it compares property values at the first level.",
+   "Sets with matching elements can compare as equal under this comparison.",
+   "Maps with matching key-value pairs can compare as equal."
+  ],
+  "gotchas": [
+   "Nested objects are not compared by their contents. Equal-looking nested objects can still make the comparison return false because their references differ.",
+   "Values with different prototypes are not considered equal, even when their visible properties look the same."
+  ],
+  "checkedAt": "2026-12-05"
+ },
+ "zustand/traditional": {
+  "sourceUrl": "https://zustand.docs.pmnd.rs/reference/apis/create-with-equality-fn",
+  "sourceTitle": "createWithEqualityFn - Zustand Docs",
+  "summary": "createWithEqualityFn creates a React hook with store API methods and an optional equality function. Use selectors and equality checks to avoid unnecessary component re-renders.",
+  "explanation": "Call createWithEqualityFn with a state creator and, optionally, an equality function. The returned hook accepts a selector and can use that equality rule to avoid unnecessary React re-renders. The default comparison is Object.is. Import it from zustand/traditional, which requires use-sync-external-store.",
+  "syntax": "createWithEqualityFn<T>()(stateCreatorFn, defaultEqualityFn?)",
+  "parameters": [
+   {
+    "name": "stateCreatorFn",
+    "type": "StateCreator<T, [], []>",
+    "description": "Function receiving set, get, and store; usually returns the state and actions to expose."
+   },
+   {
+    "name": "defaultEqualityFn",
+    "type": "<U>(a: U, b: U) => boolean",
+    "description": "Optional equality function used to skip re-renders; defaults to Object.is."
+   }
+  ],
+  "returns": "A React hook with attached API utilities that can select state and skip re-renders with an equality function.",
+  "example": {
+   "title": "Create a store with custom equality",
+   "code": "import { createWithEqualityFn } from 'zustand/traditional'\nimport { shallow } from 'zustand/vanilla/shallow'\n\ntype Counter = { count: number; increment: () => void }\n\nconst useCounter = createWithEqualityFn<Counter>()(\n  (set) => ({\n    count: 0,\n    increment: () => set((state) => ({ count: state.count + 1 })),\n  }),\n  shallow,\n)\n\nexport function CounterView() {\n  const count = useCounter((state) => state.count)\n  return <button onClick={useCounter.getState().increment}>{count}</button>\n}",
+   "language": "tsx",
+   "explanation": "This creates a React hook with store methods and uses shallow equality for selected values."
+  },
+  "useCases": [
+   {
+    "title": "Control component re-renders",
+    "scenario": "A component reads several related fields and should avoid rendering when their selected values are shallowly unchanged."
+   },
+   {
+    "title": "Use store APIs outside React",
+    "scenario": "Application code needs to update or inspect the store without calling the hook."
+   },
+   {
+    "title": "Update nested object state",
+    "scenario": "A form stores related values inside one object and updates one field while preserving the others."
+   },
+   {
+    "title": "Subscribe to store updates",
+    "scenario": "An external system needs to react whenever store data changes."
+   }
+  ],
+  "related": [
+   "create",
+   "createStore",
+   "shallow",
+   "useStore",
+   "useStoreWithEqualityFn",
+   "useShallow",
+   "subscribeWithSelector"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "What does createWithEqualityFn provide?",
+    "answer": "It creates a React hook with store API methods attached, like create, and accepts an optional default equality function. The default equality function is Object.is, and selectors can use equality checks to skip renders.",
+    "followUp": "How would you reduce updates for an object selection? Use a suitable equality function such as shallow, while ensuring state updates create new immutable objects."
+   },
+   {
+    "question": "What arguments does the state creator receive?",
+    "answer": "Its state creator receives set, get, and the store. The returned hook can select current state, while attached methods such as setState and subscribe support updates outside component rendering.",
+    "followUp": "When should external subscriptions be cleaned up? Store the unsubscribe function and call it when the component effect is removed."
+   },
+   {
+    "question": "How should different state shapes be updated?",
+    "answer": "The default set behavior shallow-merges the top level. For nested objects, create a copied object with the changed field; for primitive or tuple root state, use replacement when the new value must replace the whole state.",
+    "followUp": "Why avoid mutating arrays? Mutations can preserve the same reference, making equality-based update detection unreliable; create a new array instead."
+   }
+  ],
+  "keyPoints": [
+   "It returns a React hook that also exposes store API utilities.",
+   "You can provide an equality function to control whether selected values trigger renders.",
+   "If no equality function is supplied, the comparison defaults to Object.is.",
+   "Pass a selector to read only the part of state needed by a component.",
+   "The attached subscribe method can run a callback whenever the store changes.",
+   "Keep actions inside the store with state unless external actions are specifically useful."
+  ],
+  "gotchas": [
+   "Install use-sync-external-store when importing createWithEqualityFn from zustand/traditional.",
+   "Nested objects are not merged automatically; copy the nested object before changing one of its fields.",
+   "Use set(..., true) or setState(..., true) only when you intend to discard the existing state.",
+   "Update arrays immutably with a new array instead of mutating the existing array."
+  ],
+  "checkedAt": "2026-12-05"
+ },
+ "zustand/vanilla": {
+  "sourceUrl": "https://zustand.docs.pmnd.rs/reference/apis/create-store",
+  "sourceTitle": "createStore - Zustand Docs",
+  "summary": "createStore creates a vanilla Zustand store without React. It provides state, actions, and methods for reading, updating, and observing the store.",
+  "explanation": "createStore builds a Zustand store without React. The store holds state and actions, and provides methods to read state, update it, read its initial value, and subscribe to changes.",
+  "syntax": "createStore<T>()(stateCreatorFn: StateCreator<T, [], []>): StoreApi<T>",
+  "parameters": [
+   {
+    "name": "stateCreatorFn",
+    "type": "StateCreator<T, [], []>",
+    "description": "A function that receives set, get, and store, and usually returns the state and actions exposed by the store."
+   }
+  ],
+  "returns": "A vanilla store with setState, getState, getInitialState, and subscribe.",
+  "example": {
+   "title": "Create and use a vanilla store",
+   "code": "import { createStore } from 'zustand/vanilla'\n\ntype Counter = { count: number; increment: () => void }\n\nconst counter = createStore<Counter>()((set) => ({\n  count: 0,\n  increment: () => set((state) => ({ count: state.count + 1 })),\n}))\n\nconsole.log(counter.getState().count)\ncounter.getState().increment()\nconsole.log(counter.getState().count)\n\nconst unsubscribe = counter.subscribe((state) => {\n  console.log('changed:', state.count)\n})\ncounter.getState().increment()\nunsubscribe()",
+   "language": "typescript",
+   "explanation": "This creates a vanilla counter store, changes its state through an action, reads the current state, and listens for updates."
+  },
+  "useCases": [
+   {
+    "title": "External application state",
+    "scenario": "Use a store from DOM event handlers or other browser code without React."
+   },
+   {
+    "title": "React-free subscriptions",
+    "scenario": "Register callbacks that update the DOM or log changes when state changes."
+   },
+   {
+    "title": "Typed state and actions",
+    "scenario": "Keep related values and action functions together in one typed store."
+   }
+  ],
+  "related": [
+   "create",
+   "createWithEqualityFn",
+   "useStore",
+   "subscribeWithSelector",
+   "persist",
+   "devtools",
+   "immer"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "What does createStore return?",
+    "answer": "createStore creates a vanilla Zustand store. It returns an API with setState, getState, getInitialState, and subscribe, so it can be used without React.",
+    "followUp": "How can a React component use it? Use Zustand's React integration, such as useStore, with the vanilla store and a selector."
+   },
+   {
+    "question": "What is the state creator function?",
+    "answer": "The creator receives set, get, and store. It normally returns the initial state and the actions that the store exposes.",
+    "followUp": "When are these creator arguments safe to use? After creation, for example when an action runs; they should not be called synchronously during initialization."
+   },
+   {
+    "question": "How should objects and arrays be updated?",
+    "answer": "State updates should use new objects or arrays. The default set behavior merges only the top level, so nested values need an explicit copy.",
+    "followUp": "How should a primitive be replaced? Assign the new primitive directly, and use replacement mode only when the whole store should be replaced."
+   }
+  ],
+  "keyPoints": [
+   "Use createStore when you need Zustand state outside React, such as in browser event handlers or other external code.",
+   "The returned store lets you update state, read current state, read the initial state, and register listeners.",
+   "subscribe runs a callback after the store state changes. It can connect state changes to external rendering or logging.",
+   "A store may contain primitives, objects, arrays, and action functions.",
+   "Treat arrays as immutable: create a new array instead of changing the stored array in place.",
+   "The normal shallow merge is useful for changing selected top-level properties without replacing the whole state."
+  ],
+  "gotchas": [
+   "Do not call the creator's set, get, or store arguments while the store is being initialized. Call them later, such as inside an action.",
+   "Nested objects are not merged automatically. Copy the existing nested object and change only the needed field.",
+   "Use replacement mode carefully. It removes existing state data instead of merging with it."
+  ],
+  "checkedAt": "2026-12-05"
  }
 }

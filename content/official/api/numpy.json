@@ -75821,6 +75821,102 @@
   ],
   "checkedAt": "2026-12-04"
  },
+ "np.trace": {
+  "sourceUrl": "https://numpy.org/doc/stable/reference/generated/numpy.trace.html#numpy.trace",
+  "sourceTitle": "numpy.trace — NumPy v2.5 Manual",
+  "summary": "`numpy.trace` adds the values on a chosen diagonal. For higher-dimensional arrays, it computes traces across two selected axes and returns results over the remaining axes.",
+  "explanation": "For a two-dimensional array, `trace` adds the elements on one diagonal. `offset` selects another diagonal. For arrays with more dimensions, `axis1` and `axis2` identify the two axes that form each matrix, and the result keeps the other axes.",
+  "syntax": "numpy.trace(a, offset=0, axis1=0, axis2=1, dtype=None, out=None)",
+  "parameters": [
+   {
+    "name": "a",
+    "type": "array_like",
+    "description": "Input array from which diagonal values are taken."
+   },
+   {
+    "name": "offset",
+    "type": "int, optional",
+    "description": "Diagonal offset from the main diagonal. It may be positive or negative."
+   },
+   {
+    "name": "axis1",
+    "type": "int, optional",
+    "description": "First axis used for each 2-D sub-array."
+   },
+   {
+    "name": "axis2",
+    "type": "int, optional",
+    "description": "Second axis used for each 2-D sub-array."
+   },
+   {
+    "name": "dtype",
+    "type": "dtype, optional",
+    "description": "Type of the output array and summation accumulator."
+   },
+   {
+    "name": "out",
+    "type": "ndarray, optional",
+    "description": "Destination array for the output. It must have the required shape."
+   }
+  ],
+  "returns": "If `a` is 2-D, returns the sum on the selected diagonal. For higher-dimensional input, returns an array containing one sum for each remaining-axis position.",
+  "example": {
+   "title": "Sum matrix diagonals",
+   "code": "import numpy as np\n\nmatrix = np.array([[1, 2], [3, 4]])\nprint(np.trace(matrix))\nprint(np.trace(matrix, offset=1))",
+   "language": "python",
+   "explanation": "The first call sums the main diagonal, 1 + 4. The second sums the diagonal above it, which contains 2."
+  },
+  "useCases": [
+   {
+    "title": "Matrix trace",
+    "scenario": "Find the trace of a square matrix in linear algebra."
+   },
+   {
+    "title": "Batch matrix traces",
+    "scenario": "Sum matching positions across two axes of a multidimensional array."
+   },
+   {
+    "title": "Offset diagonal sums",
+    "scenario": "Select a diagonal above or below the main diagonal with `offset`."
+   }
+  ],
+  "related": [
+   "diag",
+   "diagonal",
+   "diagflat"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "What does `numpy.trace` compute?",
+    "answer": "For a 2-D array, it returns the sum of elements on the selected diagonal. The default is the main diagonal because `offset` defaults to zero.",
+    "followUp": "How does it behave for a higher-dimensional array? It takes traces of 2-D slices formed by `axis1` and `axis2`, returning an array over the remaining axes."
+   },
+   {
+    "question": "How does the `offset` argument work?",
+    "answer": "`offset` moves the selected diagonal from the main diagonal. Positive and negative offsets are allowed.",
+    "followUp": "What does a positive offset select? It selects elements where the second selected-axis index is larger than the first by that offset."
+   },
+   {
+    "question": "What do `axis1` and `axis2` control?",
+    "answer": "For arrays with more than two dimensions, `axis1` and `axis2` specify the axes used to form the 2-D slices. The output shape is the input shape after those two axes are removed.",
+    "followUp": "How can the output type be controlled? Pass a `dtype`; it controls both the returned array type and the accumulator used for summation."
+   }
+  ],
+  "keyPoints": [
+   "`numpy.trace` sums values along a diagonal.",
+   "For a 2-D input, an offset selects elements whose column index is the row index plus that offset.",
+   "Higher-dimensional inputs use two chosen axes to define the matrices whose traces are computed.",
+   "The output retains the dimensions not used as the two trace axes.",
+   "`dtype` controls the result type and the type used during addition.",
+   "`axis1` and `axis2` default to the first two axes."
+  ],
+  "gotchas": [
+   "If you use `out`, its array type is kept, and its shape must match the result.",
+   "With the default `dtype`, smaller integer inputs use the default integer precision for accumulation."
+  ],
+  "checkedAt": "2026-12-04"
+ },
  "np.transpose": {
   "sourceUrl": "https://numpy.org/doc/stable/reference/generated/numpy.transpose.html",
   "sourceTitle": "numpy.transpose — NumPy v2.4 Manual",
@@ -75987,6 +76083,1130 @@
   ],
   "checkedAt": "2026-11-03"
  },
+ "np.tri": {
+  "sourceUrl": "https://numpy.org/doc/stable/reference/generated/numpy.tri.html#numpy.tri",
+  "sourceTitle": "numpy.tri — NumPy v2.5 Manual",
+  "summary": "Creates an array filled with ones through a chosen diagonal and zeros elsewhere. It can make square or rectangular arrays and lets you choose the diagonal and data type.",
+  "explanation": "Call `numpy.tri` to create a two-dimensional array whose entries are ones through a selected diagonal and zeros after it. The result has `N` rows and `M` columns; if `M` is omitted, the array is square.",
+  "syntax": "numpy.tri(N, M=None, k=0, dtype=<class 'float'>, *, like=None)",
+  "parameters": [
+   {
+    "name": "N",
+    "type": "int",
+    "description": "Number of rows in the array."
+   },
+   {
+    "name": "M",
+    "type": "int, optional",
+    "description": "Number of columns. Defaults to `N`."
+   },
+   {
+    "name": "k",
+    "type": "int, optional",
+    "description": "Boundary diagonal. Zero is the main diagonal; negative values are below it and positive values are above it."
+   },
+   {
+    "name": "dtype",
+    "type": "dtype, optional",
+    "description": "Type of the returned array. Defaults to `float`."
+   },
+   {
+    "name": "like",
+    "type": "array_like, optional",
+    "description": "Reference array-like object for compatible array creation."
+   }
+  ],
+  "returns": "An ndarray with shape `(N, M)`. It contains ones where `j <= i + k` and zeros elsewhere.",
+  "example": {
+   "title": "Create triangular arrays",
+   "code": "import numpy as np\n\nlower = np.tri(3, 5, k=-1)\nprint(lower)\n\ninteger_mask = np.tri(3, 5, k=2, dtype=np.int_)\nprint(integer_mask)",
+   "language": "python",
+   "explanation": "The first array contains ones strictly below the main diagonal. The second uses integers and includes two diagonals above the main diagonal."
+  },
+  "useCases": [
+   {
+    "title": "Build triangular masks",
+    "scenario": "Create a lower-triangular mask for matrix operations."
+   },
+   {
+    "title": "Control matrix layout",
+    "scenario": "Make a rectangular pattern with a boundary above or below the main diagonal."
+   },
+   {
+    "title": "Choose the output type",
+    "scenario": "Create integer, floating-point, or other supported array values."
+   }
+  ],
+  "related": [
+   "numpy.tril",
+   "numpy.triu"
+  ],
+  "since": "1.20.0 (like parameter)",
+  "interview": [
+   {
+    "question": "What does `numpy.tri` create?",
+    "answer": "`numpy.tri` returns an array of shape `(N, M)` with ones where `j <= i + k` and zeros elsewhere. `N` is the row count, while `M` defaults to `N`.",
+    "followUp": "What does `k=-1` do? It excludes the main diagonal, so only positions below it contain ones."
+   },
+   {
+    "question": "How does `k` change the result?",
+    "answer": "`k=0` includes the main diagonal and all positions below it. A negative `k` moves the boundary below the main diagonal, while a positive `k` moves it above.",
+    "followUp": "For `k=2`, row zero has ones in columns zero through two, subject to the array width."
+   },
+   {
+    "question": "What are `dtype` and `like` used for?",
+    "answer": "`dtype` selects the data type of the returned array, and it defaults to `float`. `like` can request an array compatible with another array-like object when that object supports the `__array_function__` protocol.",
+    "followUp": "Why use `like`? It lets a compatible non-NumPy array system define the created array."
+   }
+  ],
+  "keyPoints": [
+   "The function builds a triangular array: entries through one diagonal are one, and the remaining entries are zero.",
+   "`N` sets how many rows the result has.",
+   "`M` sets the column count; when omitted, it matches `N`.",
+   "The `k` value chooses the boundary diagonal relative to the main diagonal.",
+   "Use `dtype` to choose the type of the values in the result.",
+   "`like` can delegate creation to a compatible array implementation."
+  ],
+  "gotchas": [
+   "Unless you set `dtype`, the returned array uses floating-point values.",
+   "The `like` parameter was added in NumPy 1.20.0."
+  ],
+  "checkedAt": "2026-12-04"
+ },
+ "np.tril": {
+  "sourceUrl": "https://numpy.org/doc/stable/reference/generated/numpy.tril.html#numpy.tril",
+  "sourceTitle": "numpy.tril — NumPy v2.5 Manual",
+  "summary": "`numpy.tril` returns a copy of an array with entries above a selected diagonal replaced by zeros. It applies the rule to the final two axes of higher-dimensional arrays.",
+  "explanation": "`np.tril` returns a copy of an array with entries above a chosen diagonal set to zero. For arrays with more than two dimensions, it applies this rule to the last two axes while keeping the original shape and data type.",
+  "syntax": "numpy.tril(m, k=0)",
+  "parameters": [
+   {
+    "name": "m",
+    "type": "array_like",
+    "description": "The input array-like object. Its shape can be written as `(..., M, N)`."
+   },
+   {
+    "name": "k",
+    "type": "int, optional",
+    "description": "The diagonal cutoff. The default is `0`, the main diagonal."
+   }
+  ],
+  "returns": "An ndarray containing the lower triangle of `m`, with the same shape and data type as `m`.",
+  "example": {
+   "title": "Keep the strict lower triangle",
+   "code": "import numpy as np\n\nm = np.array([[1, 2, 3], [4, 5, 6], [7, 8, 9]])\nresult = np.tril(m, k=-1)\nprint(result)",
+   "language": "python",
+   "explanation": "This keeps values below the main diagonal and replaces the diagonal and values above it with zeros."
+  },
+  "useCases": [
+   {
+    "title": "Keep lower-triangle values",
+    "scenario": "Create a matrix that contains only values on and below a diagonal."
+   },
+   {
+    "title": "Build a strict lower triangle",
+    "scenario": "Remove the main diagonal and all values above it by using `k=-1`."
+   },
+   {
+    "title": "Process batched matrices",
+    "scenario": "Apply the same matrix mask to each final two-dimensional slice of a higher-dimensional array."
+   }
+  ],
+  "related": [
+   "numpy.triu"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "What does `numpy.tril` do?",
+    "answer": "It returns a copy of the input with values above the selected diagonal replaced by zeros. The default cutoff is the main diagonal.",
+    "followUp": "What happens for a three-dimensional input? The same lower-triangle rule is applied independently to each matrix formed by the final two axes."
+   },
+   {
+    "question": "How does the `k` argument change the result?",
+    "answer": "`k=0` includes the main diagonal, so entries on and below it remain. A negative `k` excludes more diagonals, while a positive `k` retains more entries above the main diagonal.",
+    "followUp": "What does `k=-1` do? It zeros the main diagonal and everything above it, leaving only entries strictly below the main diagonal."
+   },
+   {
+    "question": "What shape and data type does `numpy.tril` return?",
+    "answer": "The result has the same shape and data type as the input. For an input with shape `(..., M, N)`, the returned array has that same shape.",
+    "followUp": "Does the function modify the input? No. The documentation describes the result as a copy, so the original array is not changed."
+   }
+  ],
+  "keyPoints": [
+   "The function extracts the lower-triangle pattern of an array.",
+   "It returns a separate array and sets entries above the selected diagonal to zero.",
+   "The input can be array-like and has a shape ending in two dimensions, represented as `M` by `N`.",
+   "The diagonal offset is an optional integer argument.",
+   "The output keeps both the input shape and data type.",
+   "`numpy.triu` is the related function for producing an upper-triangle result."
+  ],
+  "gotchas": [
+   "With three or more dimensions, the operation affects only the final two axes.",
+   "Changing `k` changes which diagonal is the cutoff; negative values move the cutoff below the main diagonal, and positive values move it above."
+  ],
+  "checkedAt": "2026-12-04"
+ },
+ "np.tril_indices": {
+  "sourceUrl": "https://numpy.org/doc/stable/reference/generated/numpy.tril_indices.html#numpy.tril_indices",
+  "sourceTitle": "numpy.tril_indices — NumPy v2.5 Manual",
+  "summary": "Returns row and column indices for the lower triangle of an n by m array. Use k to shift the diagonal boundary; m defaults to n.",
+  "explanation": "numpy.tril_indices returns two arrays containing row and column positions for the lower-triangle elements of an array with n rows and m columns. The optional k value moves the selected diagonal, while m defaults to n.",
+  "syntax": "numpy.tril_indices(n, k=0, m=None)",
+  "parameters": [
+   {
+    "name": "n",
+    "type": "int",
+    "description": "Number of rows in the array for which the indices are valid."
+   },
+   {
+    "name": "k",
+    "type": "int, optional",
+    "description": "Diagonal offset that changes the triangle boundary."
+   },
+   {
+    "name": "m",
+    "type": "int, optional",
+    "description": "Number of columns in the array. It defaults to n."
+   }
+  ],
+  "returns": "A tuple of two arrays: row indices followed by column indices.",
+  "example": {
+   "title": "Set lower-triangle values",
+   "code": "import numpy as np\n\nvalues = np.arange(16).reshape(4, 4)\nrows, cols = np.tril_indices(4)\nvalues[rows, cols] = -1\nprint(values)",
+   "language": "python",
+   "explanation": "This creates indices for the lower triangle of a 4×4 array and uses them to assign -1."
+  },
+  "useCases": [
+   {
+    "title": "Read lower-triangle values",
+    "scenario": "Use the returned tuple to read all selected elements from a matrix."
+   },
+   {
+    "title": "Assign matrix regions",
+    "scenario": "Use the returned tuple on the left side of indexed assignment to update selected elements."
+   },
+   {
+    "title": "Handle rectangular arrays",
+    "scenario": "Pass a non-square m value when the target array has a different number of columns than rows."
+   }
+  ],
+  "related": [
+   "numpy.triu_indices",
+   "numpy.mask_indices",
+   "numpy.tril",
+   "numpy.triu"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "What does numpy.tril_indices return?",
+    "answer": "It returns a tuple containing row indices and column indices for the lower triangle. The first array contains row positions, and the second contains column positions.",
+    "followUp": "How can the result be used? Use the tuple directly for NumPy indexing, such as array[np.tril_indices(n)]."
+   },
+   {
+    "question": "What do n, k, and m mean?",
+    "answer": "n gives the row count. k shifts the selected diagonal, and m gives the column count; if m is not supplied, it uses n.",
+    "followUp": "What shape does the function describe when n=3 and m=5? It describes a 3-row by 5-column array."
+   },
+   {
+    "question": "What does the default diagonal select?",
+    "answer": "For a 4 by 4 array with the default k=0, the result selects the main diagonal and all positions below it. The returned row indices are non-decreasing.",
+    "followUp": "How would you select only positions below the main diagonal? Use k=-1 to exclude the main diagonal."
+   }
+  ],
+  "keyPoints": [
+   "The function identifies positions in the lower triangle of an array with n rows and m columns.",
+   "k controls which diagonal is used as the boundary for the lower-triangle selection.",
+   "Returned row indices never decrease as the result is traversed.",
+   "The tuple order is rows first, then columns.",
+   "Use triu_indices when the required positions are in the upper triangle instead."
+  ],
+  "gotchas": [
+   "If m is omitted, the function creates indices for an n by n array.",
+   "Within each row, the column positions increase strictly; do not assume the two returned arrays are independently sorted in the same way."
+  ],
+  "checkedAt": "2026-12-04"
+ },
+ "np.tril_indices_from": {
+  "sourceUrl": "https://numpy.org/doc/stable/reference/generated/numpy.tril_indices_from.html#numpy.tril_indices_from",
+  "sourceTitle": "numpy.tril_indices_from — NumPy v2.5 Manual",
+  "summary": "Returns row and column indices for the lower triangle of an array's square shape. The k argument shifts which diagonal forms the triangle boundary.",
+  "explanation": "Pass an array-like object to get two index arrays for a square shape matching the input dimensions. Use k to move the selected diagonal: 0 includes the main diagonal, positive values include diagonals above it, and negative values exclude diagonals below it.",
+  "syntax": "numpy.tril_indices_from(arr, k=0)",
+  "parameters": [
+   {
+    "name": "arr",
+    "type": "array_like",
+    "description": "Array-like input whose dimensions define the square shape for valid indices."
+   },
+   {
+    "name": "k",
+    "type": "int, optional",
+    "description": "Diagonal offset. The default is 0."
+   }
+  ],
+  "returns": "A tuple of row and column index arrays for the lower triangle of the square shape defined by arr.",
+  "example": {
+   "title": "Get lower-triangle indices",
+   "code": "import numpy as np\n\na = np.arange(16).reshape(4, 4)\nrows, cols = np.tril_indices_from(a, k=1)\nprint(a[rows, cols])",
+   "language": "python",
+   "explanation": "This selects the main lower triangle and the diagonal one step above it."
+  },
+  "useCases": [
+   {
+    "title": "Matrix indexing",
+    "scenario": "Select lower-triangular values from a matrix."
+   },
+   {
+    "title": "Triangle-based filtering",
+    "scenario": "Create a mask or coordinate list for entries at or below a chosen diagonal."
+   },
+   {
+    "title": "Shape-based indexing",
+    "scenario": "Use an existing array's dimensions without manually passing its size."
+   }
+  ],
+  "related": [
+   "numpy.tril_indices",
+   "numpy.tril",
+   "numpy.triu_indices_from"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "What does numpy.tril_indices_from return?",
+    "answer": "It returns a tuple containing row and column index arrays for the lower triangle of a square shape based on arr. With the default k=0, the main diagonal is included.",
+    "followUp": "How can you select the values rather than only the indices? Use the returned tuple directly for advanced indexing, such as a[rows, cols]."
+   },
+   {
+    "question": "What is the purpose of k?",
+    "answer": "k controls the diagonal offset. A value of 1 includes one diagonal above the main diagonal, while a negative value moves the boundary below it.",
+    "followUp": "What equivalent function can generate indices from a size instead of an array? Use numpy.tril_indices with the relevant dimension."
+   },
+   {
+    "question": "How is the result commonly used?",
+    "answer": "For a 4 by 4 array, the default result contains the coordinates from the lower-left portion through the main diagonal. Indexing the array with that tuple extracts those elements in row order.",
+    "followUp": "How would you inspect the selected coordinates? Print the two arrays returned by the function before indexing the input."
+   }
+  ],
+  "keyPoints": [
+   "The function finds coordinates belonging to the lower triangle.",
+   "The optional k argument shifts the triangle boundary relative to the main diagonal.",
+   "Use the input array itself to define the shape used for the indices.",
+   "It is a convenient array-based form of numpy.tril_indices.",
+   "A positive k includes additional diagonals above the main diagonal."
+  ],
+  "gotchas": [
+   "The returned indices are intended for square arrays with equal dimensions."
+  ],
+  "checkedAt": "2026-12-04"
+ },
+ "np.trim_zeros": {
+  "sourceUrl": "https://numpy.org/doc/stable/reference/generated/numpy.trim_zeros.html#numpy.trim_zeros",
+  "sourceTitle": "numpy.trim_zeros — NumPy v2.5 Manual",
+  "summary": "Removes zero-only edges from an array or sequence. It can trim the front, back, or both sides, and it supports multidimensional input.",
+  "explanation": "The function removes zero-only edges from an array. With no axis, it finds the smallest multidimensional region that contains every nonzero value; with an axis, it trims only that dimension while retaining the other dimensions.",
+  "syntax": "numpy.trim_zeros(filt, trim='fb', axis=None)",
+  "parameters": [
+   {
+    "name": "filt",
+    "type": "array_like",
+    "description": "Input array or sequence to trim."
+   },
+   {
+    "name": "trim",
+    "type": "{'fb', 'f', 'b'}, optional",
+    "description": "Sides to trim: 'f' for the front, 'b' for the back, or 'fb' for both. Default: 'fb'."
+   },
+   {
+    "name": "axis",
+    "type": "int or sequence, optional",
+    "description": "Dimension or dimensions to process. None trims to the smallest nonzero bounding box. Added in NumPy 2.2.0."
+   }
+  ],
+  "returns": "A trimmed ndarray or sequence. The number of dimensions and input data type are preserved.",
+  "example": {
+   "title": "Trim zeros at both ends",
+   "code": "import numpy as np\n\nvalues = np.array([0, 0, 4, 5, 0, 2, 0])\nprint(np.trim_zeros(values))\n# [4 5 0 2]",
+   "language": "python",
+   "explanation": "This removes zeros from both ends but keeps the zero between 5 and 2."
+  },
+  "useCases": [
+   {
+    "title": "Remove edge padding",
+    "scenario": "Remove padding zeros around a one-dimensional signal before processing it."
+   },
+   {
+    "title": "Crop sparse data",
+    "scenario": "Reduce a matrix to the smallest region containing its nonzero entries."
+   },
+   {
+    "title": "Control the trimmed dimension",
+    "scenario": "Trim only rows or columns by selecting an axis."
+   }
+  ],
+  "related": [
+   "numpy.trim_zeros"
+  ],
+  "since": "2.2.0",
+  "interview": [
+   {
+    "question": "What does numpy.trim_zeros do?",
+    "answer": "It removes zero values from the front, back, or both ends of an input. The default trim value is 'fb', so both sides are removed.",
+    "followUp": "What does trim='f' do? It removes only the front edge, where the index is lowest."
+   },
+   {
+    "question": "How does axis affect trimming?",
+    "answer": "Without axis, it returns the smallest bounding box containing all nonzero values. For a one-dimensional array, this means removing leading and trailing zeros.",
+    "followUp": "How does axis change this? It limits slicing to the chosen dimension, while the remaining area is still reduced around nonzero values."
+   },
+   {
+    "question": "What properties of the input does the result preserve?",
+    "answer": "The function preserves the number of dimensions and the input data type. It also keeps the input container type for lists and tuples.",
+    "followUp": "What happens with a list input? A list is returned, rather than an ndarray."
+   }
+  ],
+  "keyPoints": [
+   "Use trim='f' for the front, trim='b' for the back, or trim='fb' for both.",
+   "The front is the lowest-index edge, and the back is the highest-index edge.",
+   "The default axis=None crops the full input to the smallest box containing nonzero values.",
+   "An axis restricts trimming to that dimension; other dimensions are not independently trimmed there.",
+   "The function accepts multidimensional arrays.",
+   "The returned array keeps the input dtype.",
+   "A list or tuple input produces the same kind of sequence as output."
+  ],
+  "gotchas": [
+   "An array containing only zeros has special behavior: trimming starts with the first axis."
+  ],
+  "checkedAt": "2026-12-04"
+ },
+ "np.triu": {
+  "sourceUrl": "https://numpy.org/doc/stable/reference/generated/numpy.triu.html#numpy.triu",
+  "sourceTitle": "numpy.triu — NumPy v2.5 Manual",
+  "summary": "Returns a copy of an array with values below a selected diagonal set to zero. For higher-dimensional arrays, it uses the final two axes.",
+  "explanation": "`np.triu` creates a copy of an array and sets values below a selected diagonal to zero. For arrays with more than two dimensions, it performs this operation on the last two axes of each item.",
+  "syntax": "numpy.triu(m, k=0)",
+  "parameters": [
+   {
+    "name": "m",
+    "type": "array_like",
+    "description": "The input array or array-like value."
+   },
+   {
+    "name": "k",
+    "type": "int",
+    "description": "The diagonal offset used to choose which values remain."
+   }
+  ],
+  "returns": "A copy of the input array with elements below the selected diagonal set to zero.",
+  "example": {
+   "title": "Keep the upper triangle",
+   "code": "import numpy as np\n\nmatrix = np.array([[1, 2, 3],\n                   [4, 5, 6],\n                   [7, 8, 9]])\n\nresult = np.triu(matrix, k=0)\nprint(result)",
+   "language": "python",
+   "explanation": "This keeps the main diagonal and the values above it. It changes values below the main diagonal to zero."
+  },
+  "useCases": [
+   {
+    "title": "Keep an upper triangle",
+    "scenario": "Create a matrix containing only values on and above the main diagonal."
+   },
+   {
+    "title": "Select a diagonal band",
+    "scenario": "Retain more or fewer diagonals by changing the diagonal offset."
+   },
+   {
+    "title": "Process higher-dimensional arrays",
+    "scenario": "Apply upper-triangle masking to batches of matrices."
+   }
+  ],
+  "related": [
+   "numpy.tril"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "What does `numpy.triu` do?",
+    "answer": "It returns a copy with elements below the chosen diagonal replaced by zero. With the default `k=0`, the main diagonal and everything above it remain.",
+    "followUp": "What happens when the input has more than two dimensions? The upper-triangle operation is applied independently to the final two axes."
+   },
+   {
+    "question": "How does the `k` argument change the result?",
+    "answer": "`k` selects the diagonal boundary. A positive value moves the boundary above the main diagonal, while a negative value moves it below the main diagonal.",
+    "followUp": "What does `k=-1` preserve? It preserves the main diagonal, the values above it, and the first diagonal below it."
+   },
+   {
+    "question": "Does `numpy.triu` modify its input?",
+    "answer": "The function accepts an array-like input, returns an array, and replaces the excluded lower-triangle values with zeros. The input is not modified because the result is a copy.",
+    "followUp": "How can you apply the same idea to the lower triangle? Use the related `numpy.tril` function."
+   }
+  ],
+  "keyPoints": [
+   "It extracts the upper-triangle pattern of an array.",
+   "The returned array is a copy, and values below the selected diagonal become zero.",
+   "For higher-dimensional input, it works across the last two dimensions.",
+   "`numpy.tril` is the related function for producing the lower triangle."
+  ],
+  "gotchas": [
+   "With a three-dimensional or higher-dimensional array, the operation affects only the last two axes."
+  ],
+  "checkedAt": "2026-12-04"
+ },
+ "np.triu_indices": {
+  "sourceUrl": "https://numpy.org/doc/stable/reference/generated/numpy.triu_indices.html#numpy.triu_indices",
+  "sourceTitle": "numpy.triu_indices — NumPy v2.5 Manual",
+  "summary": "Returns row and column index arrays for the upper triangle of an n by m array. Use the returned pair to read or update those positions, with k controlling the starting diagonal.",
+  "explanation": "The function creates two one-dimensional index arrays for an array with n rows and m columns. The first contains row numbers and the second contains matching column numbers. Use the pair together for advanced indexing, either to read the upper-triangle elements or to assign new values. The k argument shifts the selected diagonal.",
+  "syntax": "numpy.triu_indices(n, k=0, m=None)",
+  "parameters": [
+   {
+    "name": "n",
+    "type": "int",
+    "description": "The size of the arrays for which the returned indices will be valid."
+   },
+   {
+    "name": "k",
+    "type": "int, optional",
+    "description": "Diagonal offset."
+   },
+   {
+    "name": "m",
+    "type": "int, optional",
+    "description": "The column dimension of the arrays for which the returned arrays will be valid. Defaults to n."
+   }
+  ],
+  "returns": "A tuple of two one-dimensional ndarrays: row indices followed by column indices.",
+  "example": {
+   "title": "Select and update the upper triangle",
+   "code": "import numpy as np\n\na = np.arange(16).reshape(4, 4)\nrows, cols = np.triu_indices(4)\nprint(a[rows, cols])\na[rows, cols] = -1\nprint(a)",
+   "language": "python",
+   "explanation": "This selects every element on and above the main diagonal, then assigns -1 to those positions."
+  },
+  "useCases": [
+   {
+    "title": "Read upper-triangle values",
+    "scenario": "Extract values above or on a matrix diagonal without building a boolean mask."
+   },
+   {
+    "title": "Update selected positions",
+    "scenario": "Set all selected matrix positions to one value through advanced indexing."
+   },
+   {
+    "title": "Index a rectangular array",
+    "scenario": "Work with rectangular arrays by supplying a separate column size."
+   }
+  ],
+  "related": [
+   "numpy.tril_indices",
+   "numpy.mask_indices",
+   "numpy.triu",
+   "numpy.tril"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "What does numpy.triu_indices return?",
+    "answer": "It returns a tuple containing two one-dimensional arrays. The arrays hold matching row and column indices for the upper triangle of an n by m array.",
+    "followUp": "How can the indices be used? Use them together as a[rows, cols] to read selected values or assign values to those positions."
+   },
+   {
+    "question": "What does the k parameter do?",
+    "answer": "k controls which diagonal begins the selection. The default k=0 includes the main diagonal, while a positive offset starts farther to the right.",
+    "followUp": "What happens when m is not supplied? The column dimension defaults to n, so the valid shape is square."
+   },
+   {
+    "question": "What ordering do the returned indices have?",
+    "answer": "The first returned array contains row indices in non-decreasing order. For each row, its matching column indices are strictly increasing.",
+    "followUp": "Which related function selects the opposite triangular part? numpy.tril_indices provides indices for the lower triangle."
+   }
+  ],
+  "keyPoints": [
+   "The function identifies positions in the upper triangle of a rectangular or square array.",
+   "n specifies the row size for the arrays where the returned indices can be used.",
+   "k shifts the starting diagonal; zero starts at the main diagonal.",
+   "m specifies the column size and can differ from n.",
+   "The result is a two-item tuple: row indices first, column indices second.",
+   "Rows appear in ascending order, allowing related positions to be grouped by row."
+  ],
+  "gotchas": [
+   "If m is omitted, the function creates indices for a square n by n shape.",
+   "Within each row, the column index values increase without repeats."
+  ],
+  "checkedAt": "2026-12-04"
+ },
+ "np.triu_indices_from": {
+  "sourceUrl": "https://numpy.org/doc/stable/reference/generated/numpy.triu_indices_from.html#numpy.triu_indices_from",
+  "sourceTitle": "numpy.triu_indices_from — NumPy v2.5 Manual",
+  "summary": "Returns row and column indices for the upper triangle of a square NumPy array. Use `k` to choose a different starting diagonal.",
+  "explanation": "The function accepts a square array and returns two arrays: row indices and column indices for its upper triangle. Use `k` to move the selected diagonal: `k=0` includes the main diagonal, while `k=1` starts above it.",
+  "syntax": "numpy.triu_indices_from(arr, k=0)",
+  "parameters": [
+   {
+    "name": "arr",
+    "type": "ndarray, shape (N, N)",
+    "description": "Square input array whose upper-triangle indices are requested."
+   },
+   {
+    "name": "k",
+    "type": "int, optional",
+    "description": "Diagonal offset. The default is 0."
+   }
+  ],
+  "returns": "A tuple containing two NumPy arrays of indices for the upper triangle of `arr`.",
+  "example": {
+   "title": "Get upper-triangle values",
+   "code": "import numpy as np\n\na = np.arange(16).reshape(4, 4)\nrows, cols = np.triu_indices_from(a, k=1)\nprint(a[rows, cols])",
+   "language": "python",
+   "explanation": "This prints the values above the main diagonal."
+  },
+  "useCases": [
+   {
+    "title": "Extract upper-triangle values",
+    "scenario": "Select values above or including a matrix diagonal."
+   },
+   {
+    "title": "Create triangular index coordinates",
+    "scenario": "Build masks or coordinate lists for square matrices."
+   },
+   {
+    "title": "Use an existing array's shape",
+    "scenario": "Avoid passing the matrix dimension separately to `triu_indices`."
+   }
+  ],
+  "related": [
+   "numpy.triu_indices",
+   "numpy.triu",
+   "numpy.tril_indices_from"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "What does `numpy.triu_indices_from` return?",
+    "answer": "It returns a pair of index arrays. The first contains row positions, and the second contains column positions for elements in the upper triangle.",
+    "followUp": "How can you use the result to select values? Use tuple indexing, such as `arr[np.triu_indices_from(arr)]`."
+   },
+   {
+    "question": "What does the `k` parameter control?",
+    "answer": "By default, `k=0`, so the main diagonal and the elements above it are selected. With `k=1`, selection starts one diagonal above the main diagonal.",
+    "followUp": "What would a negative `k` do? It would include diagonals below the main diagonal, following the diagonal-offset behavior of `triu`."
+   },
+   {
+    "question": "How does this function relate to `numpy.triu_indices`?",
+    "answer": "It is a convenience form of `numpy.triu_indices` for an existing square array. The array supplies the size, so you do not need to pass its dimension separately.",
+    "followUp": "When would `triu_indices` be preferable? Use it when you want to specify the array dimensions directly rather than derive them from an array."
+   }
+  ],
+  "keyPoints": [
+   "It finds coordinates for the upper-triangular part of an array.",
+   "The input is an ndarray with shape `(N, N)`.",
+   "The diagonal offset is an optional integer.",
+   "The offset determines which diagonal is the starting boundary.",
+   "The result is a two-item tuple containing index arrays.",
+   "The function is a shorter way to call `triu_indices` using the input array's size."
+  ],
+  "gotchas": [
+   "The input must be square. The returned indices are intended for arrays with the same number of rows and columns."
+  ],
+  "checkedAt": "2026-12-04"
+ },
+ "np.true_divide": {
+  "sourceUrl": "https://numpy.org/doc/stable/reference/generated/numpy.true_divide.html#numpy.true_divide",
+  "sourceTitle": "numpy.true_divide — NumPy v2.5 Manual",
+  "summary": "`numpy.true_divide` divides values element by element. It supports broadcasting and is an alias for `numpy.divide`.",
+  "explanation": "`numpy.true_divide` divides two values or arrays element by element. NumPy broadcasts compatible shapes before division and returns a scalar when both inputs are scalars.",
+  "syntax": "numpy.true_divide(x1, x2, /, out=None, *, where=True, casting='same_kind', order='K', dtype=None, subok=True[, signature])",
+  "parameters": [
+   {
+    "name": "x1",
+    "type": "array_like",
+    "description": "Array-like dividend."
+   },
+   {
+    "name": "x2",
+    "type": "array_like",
+    "description": "Array-like divisor."
+   },
+   {
+    "name": "out",
+    "type": "ndarray, None, or tuple",
+    "description": "Destination array for the result, or `None` to allocate one."
+   },
+   {
+    "name": "where",
+    "type": "array_like",
+    "description": "Boolean-like condition selecting positions to calculate."
+   },
+   {
+    "name": "casting",
+    "type": "str",
+    "description": "Casting rule for input and output types."
+   },
+   {
+    "name": "order",
+    "type": "str",
+    "description": "Memory layout preference for the result."
+   },
+   {
+    "name": "dtype",
+    "type": "dtype, None",
+    "description": "Data type of the result."
+   },
+   {
+    "name": "subok",
+    "type": "bool",
+    "description": "Whether subclasses should be preserved."
+   }
+  ],
+  "returns": "The element-wise quotient. It is an ndarray unless both inputs are scalars, in which case it is a scalar.",
+  "example": {
+   "title": "Element-wise division",
+   "code": "import numpy as np\n\nvalues = np.array([10.0, 20.0, 30.0])\nresult = np.true_divide(values, 10.0)\nprint(result)  # [1. 2. 3.]",
+   "language": "python",
+   "explanation": "This divides every array element by 10 and returns a new floating-point array."
+  },
+  "useCases": [
+   {
+    "title": "Element-wise numeric division",
+    "scenario": "Divide every value in an array by one scalar or another compatible array."
+   },
+   {
+    "title": "Masked division",
+    "scenario": "Calculate only selected positions while preserving existing output values."
+   },
+   {
+    "title": "In-place destination",
+    "scenario": "Write results into a preallocated array."
+   }
+  ],
+  "related": [
+   "numpy.divide",
+   "numpy.seterr"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "What does `numpy.true_divide` do?",
+    "answer": "It performs element-wise true division and is an alias for `numpy.divide`. Inputs with compatible shapes are broadcast to a common output shape.",
+    "followUp": "What happens when the shapes differ? NumPy broadcasts them if they are broadcastable; otherwise the operation fails."
+   },
+   {
+    "question": "How does the `where` argument affect the result?",
+    "answer": "`where` selects the positions that receive division results. Positions where it is false keep the existing `out` value.",
+    "followUp": "What if `out` is omitted? False positions in the newly allocated output are uninitialized, so provide and initialize `out` when using a partial mask."
+   },
+   {
+    "question": "What is the purpose of `out`?",
+    "answer": "`out` specifies where NumPy stores the result. It must have a shape compatible with the broadcasted inputs; without it, NumPy allocates a new array.",
+    "followUp": "Why can an output tuple be used? A ufunc output argument is a tuple whose length matches the number of outputs; this function has one output."
+   }
+  ],
+  "keyPoints": [
+   "The function divides corresponding values in its inputs.",
+   "Different input shapes are allowed when NumPy can broadcast them to one common shape.",
+   "With no `out` array, the function creates and returns a new result array.",
+   "The `where` mask is broadcast so it can select result positions.",
+   "The return value is the element-wise quotient of the two arguments.",
+   "Scalar inputs produce a scalar result instead of a zero-dimensional array."
+  ],
+  "gotchas": [
+   "If `where` is used with the default `out=None`, positions where the condition is false can contain uninitialized data.",
+   "Division by zero follows NumPy's error-handling settings, which can warn or raise an error."
+  ],
+  "checkedAt": "2026-12-04"
+ },
+ "np.trunc": {
+  "sourceUrl": "https://numpy.org/doc/stable/reference/generated/numpy.trunc.html#numpy.trunc",
+  "sourceTitle": "numpy.trunc — NumPy v2.5 Manual",
+  "summary": "`numpy.trunc` removes the fractional part of each input value. It moves values toward zero and returns the result element by element.",
+  "explanation": "`numpy.trunc` removes the fractional part of each input value. For positive and negative numbers, the result is the integer closest to zero, returned as a scalar or array matching the input shape.",
+  "syntax": "numpy.trunc(x, /, out=None, *, where=True, casting='same_kind', order='K', dtype=None, subok=True[, signature])",
+  "parameters": [
+   {
+    "name": "x",
+    "type": "array_like",
+    "description": "Input array or array-like values to truncate."
+   },
+   {
+    "name": "out",
+    "type": "ndarray, None, or tuple of ndarray and None",
+    "description": "Optional destination array. Its shape must be compatible with the broadcast inputs."
+   },
+   {
+    "name": "where",
+    "type": "array_like",
+    "description": "Optional broadcastable condition controlling where results are written."
+   },
+   {
+    "name": "**kwargs",
+    "type": "keyword-only ufunc arguments",
+    "description": "Other keyword-only ufunc options, such as casting, order, dtype, and subok."
+   }
+  ],
+  "returns": "An ndarray or scalar containing the truncated value of each element in `x`.",
+  "example": {
+   "title": "Truncate array values",
+   "code": "import numpy as np\n\nvalues = np.array([-1.7, -1.5, -0.2, 0.2, 1.5, 1.7, 2.0])\nresult = np.trunc(values)\nprint(result)",
+   "language": "python",
+   "explanation": "This removes the fractional part of every array element, moving values toward zero."
+  },
+  "useCases": [
+   {
+    "title": "Remove fractional parts",
+    "scenario": "Prepare numeric data for logic that needs integer-like values without rounding away from zero."
+   },
+   {
+    "title": "Process arrays element-wise",
+    "scenario": "Apply truncation to every element of a NumPy array in one operation."
+   },
+   {
+    "title": "Write selected results",
+    "scenario": "Reuse an existing destination array and control which positions are updated."
+   }
+  ],
+  "related": [
+   "ceil",
+   "floor",
+   "rint",
+   "fix"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "What does `numpy.trunc` do?",
+    "answer": "It truncates each value toward zero by discarding its fractional part. For example, -1.7 becomes -1 and 1.7 becomes 1.",
+    "followUp": "How does it differ from `floor` for negative values? `floor(-1.7)` is -2, while `trunc(-1.7)` is -1 because truncation moves toward zero."
+   },
+   {
+    "question": "What types of input and output does it support?",
+    "answer": "The input can be array-like. The function returns an array for array input and a scalar for scalar input.",
+    "followUp": "What happens when an output array is supplied? It must have a shape compatible with broadcasting the inputs."
+   },
+   {
+    "question": "How does the `where` argument affect the result?",
+    "answer": "`where` selects the positions where the ufunc writes its result. Positions where it is false keep the existing value in `out`.",
+    "followUp": "What if `out=None`? False positions in a newly allocated output are not initialized, so they should not be read as meaningful results."
+   }
+  ],
+  "keyPoints": [
+   "The operation is applied separately to every input element.",
+   "Each result is the integer nearer to zero than the original value.",
+   "Truncation removes the fractional portion while preserving the number's direction.",
+   "Use `out` to write results into an existing array instead of allocating a new one.",
+   "The `where` condition can be broadcast across the input shape.",
+   "The returned values correspond element by element with `x`."
+  ],
+  "gotchas": [
+   "When `where` is false and `out` is omitted, those output locations can contain uninitialized values."
+  ],
+  "checkedAt": "2026-12-04"
+ },
+ "np.typename": {
+  "sourceUrl": "https://numpy.org/doc/stable/reference/generated/numpy.typename.html#numpy.typename",
+  "sourceTitle": "numpy.typename — NumPy v2.5 Manual",
+  "summary": "Returns a text description for a NumPy data type code. It is deprecated in NumPy 2.5; use np.dtype(code).name instead.",
+  "explanation": "The function accepts a string data type code and returns a text description of that type. In NumPy 2.5, use np.dtype(code).name instead because np.typename is deprecated.",
+  "syntax": "numpy.typename(char)",
+  "parameters": [
+   {
+    "name": "char",
+    "type": "str",
+    "description": "A string data type code, such as \"i\", \"f\", or \"?\"."
+   }
+  ],
+  "returns": "str: A description of the input data type code.",
+  "example": {
+   "title": "Get a data type name",
+   "code": "import numpy as np\n\nfor code in [\"i\", \"f\", \"?\", \"U\"]:\n    print(code, \"->\", np.dtype(code).name)",
+   "language": "python",
+   "explanation": "Use dtype.name to get the name for a data type code. This is the documented replacement for typename."
+  },
+  "useCases": [
+   {
+    "title": "Understand legacy type descriptions",
+    "scenario": "Reading older NumPy code that calls typename."
+   },
+   {
+    "title": "Migrate to dtype.name",
+    "scenario": "Replacing deprecated code with the supported dtype API."
+   },
+   {
+    "title": "Show type information",
+    "scenario": "Displaying a type description for a known NumPy data type code."
+   }
+  ],
+  "related": [
+   "numpy.dtype",
+   "numpy.dtype.name"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "What does numpy.typename do?",
+    "answer": "np.typename accepts a string data type code and returns a description of the corresponding type. Examples include codes such as \"i\", \"f\", and \"?\".",
+    "followUp": "What should new code use instead? Use np.dtype(code).name, as recommended by the documentation."
+   },
+   {
+    "question": "What are the parameter and return types?",
+    "answer": "The input is a string containing a data type code. The result is a string that describes that data type.",
+    "followUp": "What happens if the code is not valid? The page does not document invalid-code behavior, so it should not be assumed from this reference page."
+   },
+   {
+    "question": "Why should numpy.typename be avoided?",
+    "answer": "The function is deprecated in NumPy 2.5. The documented replacement is the name attribute of a dtype object.",
+    "followUp": "How can a code such as \"i\" be converted with the replacement? Call np.dtype(\"i\").name."
+   }
+  ],
+  "keyPoints": [
+   "The function converts a data type code into a human-readable description.",
+   "Its input is a string that identifies a NumPy data type.",
+   "The return value is text describing the supplied code.",
+   "The code \"D\" represents complex double precision."
+  ],
+  "gotchas": [
+   "Do not use this function in new code. Replace it with np.dtype(code).name."
+  ],
+  "checkedAt": "2026-12-04"
+ },
+ "np.ubyte": {
+  "sourceUrl": "https://numpy.org/doc/stable/reference/arrays.scalars.html#numpy.ubyte",
+  "sourceTitle": "Scalars — NumPy v2.5 Manual",
+  "summary": "np.ubyte is NumPy's unsigned 8-bit integer scalar. It matches C unsigned char and represents values from 0 to 255.",
+  "explanation": "Use np.ubyte when a scalar must store a nonnegative integer in 8 bits. It is the NumPy scalar type compatible with C unsigned char, and its values range from 0 through 255.",
+  "syntax": "numpy.ubyte(value=0, /)",
+  "parameters": [
+   {
+    "name": "value",
+    "type": "integer",
+    "description": "The integer value used to create the scalar. The documented default is 0."
+   }
+  ],
+  "returns": "A NumPy unsigned 8-bit integer scalar.",
+  "example": {
+   "title": "Create a NumPy unsigned byte",
+   "code": "import numpy as np\n\nvalue = np.ubyte(255)\nprint(value, type(value))\nprint(value + np.ubyte(1))",
+   "language": "python",
+   "explanation": "This creates an unsigned 8-bit NumPy scalar and prints its value and type."
+  },
+  "useCases": [
+   {
+    "title": "Compact integer data",
+    "scenario": "Store small nonnegative values with an explicit 8-bit width."
+   },
+   {
+    "title": "C-compatible scalar values",
+    "scenario": "Represent values that match a C unsigned char field."
+   },
+   {
+    "title": "Array and scalar operations",
+    "scenario": "Use a NumPy scalar when working with arrays and scalar operations together."
+   }
+  ],
+  "related": [
+   "numpy.unsignedinteger",
+   "numpy.uint8",
+   "numpy.ushort",
+   "numpy.uintc",
+   "numpy.uint",
+   "numpy.ulonglong",
+   "numpy.generic"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "What is np.ubyte?",
+    "answer": "np.ubyte is an unsigned integer scalar type compatible with C unsigned char. It uses 8 bits and represents values from 0 to 255.",
+    "followUp": "How can you recognize NumPy scalar objects? Use isinstance(value, np.generic); NumPy array scalars share many attributes and methods with ndarrays."
+   },
+   {
+    "question": "What are its character code and canonical name?",
+    "answer": "Its character code is 'B', and its canonical name is numpy.ubyte. The type can be constructed with a value, using the documented default of 0 when no value is supplied.",
+    "followUp": "How does np.ubyte differ from np.uint16? np.uint16 is an unsigned 16-bit type with a larger documented range, from 0 to 65,535."
+   },
+   {
+    "question": "Where does np.ubyte fit in NumPy's scalar hierarchy?",
+    "answer": "np.ubyte is one member of NumPy's unsigned integer scalar hierarchy. The abstract base class for all unsigned integer scalar types is numpy.unsignedinteger.",
+    "followUp": "Why use a fixed-width type? It makes the intended storage width and range explicit, unlike a platform-dependent unsigned integer type."
+   }
+  ],
+  "keyPoints": [
+   "np.ubyte is an unsigned integer scalar type that matches the C unsigned char type.",
+   "Its NumPy character code is B.",
+   "Its canonical NumPy name is numpy.ubyte.",
+   "It stores 8-bit unsigned integer values from 0 through 255.",
+   "As an array scalar, it shares attributes and methods with NumPy arrays."
+  ],
+  "gotchas": [
+   "The documented alias and platform details can vary. On Linux x86_64, np.ubyte is also np.uint8."
+  ],
+  "checkedAt": "2026-12-04"
+ },
+ "np.ufunc": {
+  "sourceUrl": "https://numpy.org/doc/stable/reference/generated/numpy.ufunc.html#numpy.ufunc",
+  "sourceTitle": "numpy.ufunc — NumPy v2.5 Manual",
+  "summary": "A NumPy ufunc applies an operation element by element to arrays. It supports broadcasting, optional output arrays, and conditional updates with `where`.",
+  "explanation": "A ufunc is a NumPy operation that processes array elements individually. Calling it applies the operation to broadcast-compatible inputs and can write results into an existing output array, optionally only where a condition is true.",
+  "syntax": "op(*x[, out], where=True, **kwargs)",
+  "parameters": [
+   {
+    "name": "*x",
+    "type": "array_like",
+    "description": "Input arrays or array-like values."
+   },
+   {
+    "name": "out",
+    "type": "ndarray, None, or tuple",
+    "description": "Destination array or tuple of destinations. `None` requests allocation for that output."
+   },
+   {
+    "name": "where",
+    "type": "array_like",
+    "description": "Broadcastable condition that selects positions to update."
+   },
+   {
+    "name": "**kwargs",
+    "type": "keyword-only arguments",
+    "description": "Other keyword-only options documented for the specific ufunc."
+   }
+  ],
+  "returns": "An ndarray or tuple of ndarrays with the broadcast shape. If `out` is supplied, the supplied output is returned.",
+  "example": {
+   "title": "Element-wise addition with a mask",
+   "code": "import numpy as np\n\nx = np.array([1, 2, 3])\ny = np.array([10, 20, 30])\n\nresult = np.add(x, y, where=x > 1, out=np.zeros_like(x))\nprint(result)  # [0 22 33]",
+   "language": "python",
+   "explanation": "This applies addition element by element. Broadcasting lets compatible input shapes work together. The mask controls which positions are changed."
+  },
+  "useCases": [
+   {
+    "title": "Element-wise array operations",
+    "scenario": "Apply arithmetic or another supported NumPy operation to complete arrays without writing explicit element loops."
+   },
+   {
+    "title": "Writing into an output array",
+    "scenario": "Reuse an allocated destination array to control storage and avoid creating a separate result."
+   },
+   {
+    "title": "Masked computation",
+    "scenario": "Update only selected positions using a broadcastable Boolean condition."
+   },
+   {
+    "title": "Aggregate and pairwise operations",
+    "scenario": "Use reductions or pairwise expansion through methods such as `reduce`, `accumulate`, and `outer`."
+   }
+  ],
+  "related": [
+   "numpy.ufunc.__call__",
+   "numpy.ufunc.accumulate",
+   "numpy.ufunc.at",
+   "numpy.ufunc.outer",
+   "numpy.ufunc.reduce",
+   "numpy.ufunc.reduceat",
+   "numpy.ufunc.resolve_dtypes"
+  ],
+  "since": "2.3",
+  "interview": [
+   {
+    "question": "What is a NumPy ufunc?",
+    "answer": "A ufunc applies an operation element by element to its inputs. Its inputs are broadcast, so compatible shapes can be combined.",
+    "followUp": "What happens when shapes differ? Dimensions of length one can be added, and values can repeat along those dimensions."
+   },
+   {
+    "question": "How does the `out` argument work?",
+    "answer": "`out` selects where results are stored. Without it, NumPy creates new result arrays; it can also be a tuple for multiple outputs.",
+    "followUp": "What does `out=...` do? It ensures an array is returned even when the result has zero dimensions."
+   },
+   {
+    "question": "How does `where` affect a ufunc call?",
+    "answer": "`where` is broadcast over the inputs. True positions receive the ufunc result, while false positions keep the existing output value.",
+    "followUp": "What if `out` is omitted with `where`? Newly allocated output positions where the mask is false can remain uninitialized."
+   }
+  ],
+  "keyPoints": [
+   "Ufuncs perform one operation separately for each array element.",
+   "A call broadcasts its input arrays before applying the operation.",
+   "Broadcasting can add dimensions of length one to make shapes compatible.",
+   "Values can be reused along a dimension whose length is one."
+  ],
+  "gotchas": [
+   "If `where` is used without an initialized `out` array, positions where the condition is false can contain unspecified values.",
+   "A ufunc with multiple outputs returns a tuple, not one array."
+  ],
+  "checkedAt": "2026-12-04"
+ },
+ "np.uint": {
+  "sourceUrl": "https://numpy.org/doc/stable/reference/arrays.scalars.html#numpy.uint",
+  "sourceTitle": "Scalars — NumPy v2.5 Manual",
+  "summary": "`numpy.uint` is a platform-dependent unsigned integer scalar. It is 64-bit on 64-bit systems and 32-bit on 32-bit systems.",
+  "explanation": "`numpy.uint` is an unsigned integer scalar type. On a 64-bit system it uses 64 bits, while on a 32-bit system it uses 32 bits; its size is therefore platform-dependent.",
+  "syntax": "numpy.uint(value=0, /)",
+  "parameters": [
+   {
+    "name": "value",
+    "type": "integer",
+    "description": "The value used to construct the scalar. It defaults to 0."
+   }
+  ],
+  "returns": "A NumPy unsigned integer scalar.",
+  "example": {
+   "title": "Create a uint scalar",
+   "code": "import numpy as np\n\nvalue = np.uint(42)\nprint(value)\nprint(type(value))\nprint(np.iinfo(np.uint).min, np.iinfo(np.uint).max)",
+   "language": "python",
+   "explanation": "This creates a NumPy unsigned integer scalar and prints its type and platform-dependent range."
+  },
+  "useCases": [
+   {
+    "title": "NumPy scalar operations",
+    "scenario": "Use a NumPy unsigned scalar when working with NumPy arrays or scalar operations that require NumPy's type hierarchy."
+   },
+   {
+    "title": "Platform-sized unsigned values",
+    "scenario": "Use `numpy.uint` when the integer width may follow the target platform."
+   },
+   {
+    "title": "Portable fixed-width data",
+    "scenario": "Use `numpy.uint64` instead when serialized data or an interface requires a fixed 64-bit width."
+   }
+  ],
+  "related": [
+   "numpy.unsignedinteger",
+   "numpy.uint8",
+   "numpy.uint16",
+   "numpy.uint32",
+   "numpy.uint64",
+   "numpy.uintp",
+   "numpy.integer"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "What is `numpy.uint`?",
+    "answer": "`numpy.uint` is an unsigned NumPy integer scalar. Its width is 64 bits on 64-bit systems and 32 bits on 32-bit systems, so its range depends on the platform.",
+    "followUp": "How would you make the width stable across machines? Use `numpy.uint64` when a 64-bit unsigned integer is required."
+   },
+   {
+    "question": "What range does `numpy.uint` have?",
+    "answer": "The canonical name is `numpy.uint`. On Linux x86_64, it is an alias for `numpy.uint64`, with values from 0 through 18,446,744,073,709,551,615.",
+    "followUp": "Why should code avoid relying on that alias? Other platforms may use a different width, so use a sized alias for portable data layouts."
+   },
+   {
+    "question": "How does `numpy.uint` relate to other NumPy types?",
+    "answer": "`numpy.uint` is a NumPy scalar type, not the same as Python's unrestricted integer type. It belongs to NumPy's unsigned-integer scalar hierarchy and is compatible with C's unsigned long type.",
+    "followUp": "How can code identify an unsigned integer scalar category? Check the value against NumPy's scalar type hierarchy, such as `numpy.unsignedinteger`."
+   }
+  ],
+  "keyPoints": [
+   "`numpy.uint` is an unsigned integer scalar type that matches the C `unsigned long` concept.",
+   "Its width changes with the platform: 64 bits on 64-bit systems and 32 bits on 32-bit systems.",
+   "On Linux x86_64, its values range from 0 to 18,446,744,073,709,551,615.",
+   "The documented canonical name is `numpy.uint`.",
+   "On Linux x86_64, `numpy.uint` is an alias for `numpy.uint64`.",
+   "On Linux x86_64, the documentation also lists `numpy.uintp` as an alias."
+  ],
+  "gotchas": [
+   "The width of `numpy.uint` depends on the platform. Code that needs a fixed width should use a sized type such as `numpy.uint64` instead.",
+   "Operations and conversions with NumPy integer types can raise overflow-related errors, so do not assume unlimited integer range."
+  ],
+  "checkedAt": "2026-12-04"
+ },
  "np.uint8": {
   "sourceUrl": "https://numpy.org/doc/stable/user/basics.types.html",
   "sourceTitle": "Data types — NumPy v2.3 Manual",
@@ -76052,6 +77272,150 @@
    "Overflow behavior differs between scalar and array operations: scalar overflow can warn, while equivalent array operations may not."
   ],
   "checkedAt": "2026-10-15"
+ },
+ "np.uintc": {
+  "sourceUrl": "https://numpy.org/doc/stable/reference/arrays.scalars.html#numpy.uintc",
+  "sourceTitle": "Scalars — NumPy v2.5 Manual",
+  "summary": "`numpy.uintc` is an unsigned integer scalar compatible with C `unsigned int`. On Linux x86_64, NumPy documents it as a 32-bit `numpy.uint32` alias with values from 0 to 4,294,967,295.",
+  "explanation": "`numpy.uintc` creates an unsigned integer scalar compatible with the C `unsigned int` type. In the documented Linux x86_64 environment, it is an alias for `numpy.uint32`, so values use 32 bits and range from 0 to 4,294,967,295.",
+  "syntax": "numpy.uintc(value=0, /)",
+  "parameters": [
+   {
+    "name": "value",
+    "type": "integer",
+    "description": "The value used to construct the unsigned integer scalar; the documented default is 0."
+   }
+  ],
+  "returns": "A NumPy unsigned-integer scalar of type `numpy.uintc`.",
+  "example": {
+   "title": "Create a uintc scalar",
+   "code": "import numpy as np\n\nvalue = np.uintc(42)\nprint(value)\nprint(type(value))\nprint(np.iinfo(np.uintc).min, np.iinfo(np.uintc).max)",
+   "language": "python",
+   "explanation": "This creates a NumPy scalar with the platform's C unsigned-int type and prints its limits."
+  },
+  "useCases": [
+   {
+    "title": "Match a C unsigned integer",
+    "scenario": "Use a NumPy scalar that matches the C `unsigned int` data type when exchanging numeric values with C-oriented code."
+   },
+   {
+    "title": "Store nonnegative integer data",
+    "scenario": "Use a fixed-width unsigned value for calculations or array data on platforms where `uintc` maps to the expected width."
+   },
+   {
+    "title": "Work with scalar metadata",
+    "scenario": "Inspect or classify NumPy scalar values using the shared array-scalar interface."
+   }
+  ],
+  "related": [
+   "numpy.uint32",
+   "numpy.ubyte",
+   "numpy.ushort",
+   "numpy.uint",
+   "numpy.uintp",
+   "numpy.generic",
+   "numpy.iinfo"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "What is `numpy.uintc`?",
+    "answer": "`numpy.uintc` is an unsigned integer scalar compatible with C `unsigned int`. Its character code is `I`, and on Linux x86_64 it maps to `numpy.uint32`.",
+    "followUp": "How can you check the limits? Use `numpy.iinfo(np.uintc)` to inspect the integer range for the selected type."
+   },
+   {
+    "question": "What values can it represent?",
+    "answer": "The documented Linux x86_64 form is a 32-bit unsigned integer. Its range is 0 through 4,294,967,295.",
+    "followUp": "Why should code avoid assuming this alias everywhere? The documentation ties the alias to a platform, so the mapped NumPy type can differ on another platform."
+   },
+   {
+    "question": "How does a `uintc` value fit into NumPy's scalar system?",
+    "answer": "It is an array scalar, so it has the same attributes and methods as an ndarray. This lets scalar values work partly like arrays during mixed scalar and array operations.",
+    "followUp": "How can you identify an array scalar generally? Test whether a value is an instance of `np.generic`."
+   }
+  ],
+  "keyPoints": [
+   "`numpy.uintc` represents an unsigned integer compatible with C `unsigned int`.",
+   "Its NumPy character code is `I`.",
+   "On the documented platform, it is a 32-bit type with values from 0 to 4,294,967,295.",
+   "As an array scalar, it supports the same attributes and methods as an ndarray.",
+   "You can detect array scalar objects with `isinstance(value, np.generic)`."
+  ],
+  "gotchas": [
+   "The exact alias depends on the platform; the page identifies Linux x86_64 as `numpy.uint32`."
+  ],
+  "checkedAt": "2026-12-04"
+ },
+ "np.ulonglong": {
+  "sourceUrl": "https://numpy.org/doc/stable/reference/arrays.scalars.html#numpy.ulonglong",
+  "sourceTitle": "Scalars — NumPy v2.5 Manual",
+  "summary": "`numpy.ulonglong` is an unsigned NumPy integer scalar compatible with C `unsigned long long`. Its character code is `Q`, and its constructor defaults to zero.",
+  "explanation": "`numpy.ulonglong` creates an unsigned integer scalar that is compatible with the C `unsigned long long` type. It represents whole numbers without a sign; the page identifies its character code as `Q`.",
+  "syntax": "numpy.ulonglong(value=0, /)",
+  "parameters": [
+   {
+    "name": "value",
+    "type": "integer",
+    "description": "The unsigned integer value to create. It defaults to 0 and must be passed positionally."
+   }
+  ],
+  "returns": "A NumPy unsigned integer scalar of type `numpy.ulonglong`.",
+  "example": {
+   "title": "Create a NumPy unsigned long long scalar",
+   "code": "import numpy as np\n\nvalue = np.ulonglong(42)\nprint(value)\nprint(value.dtype)",
+   "language": "python",
+   "explanation": "Creates an unsigned integer scalar compatible with C unsigned long long and prints its value and data type."
+  },
+  "useCases": [
+   {
+    "title": "Represent a C unsigned long long value",
+    "scenario": "C interoperability"
+   },
+   {
+    "title": "Store a non-negative integer with an explicit NumPy scalar type",
+    "scenario": "Typed numeric data"
+   },
+   {
+    "title": "Work with a typed scalar alongside NumPy arrays",
+    "scenario": "Scalar inspection"
+   }
+  ],
+  "related": [
+   "numpy.uint",
+   "numpy.uint64",
+   "numpy.uintp",
+   "numpy.generic",
+   "numpy.ulong"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "What is `numpy.ulonglong`?",
+    "answer": "`numpy.ulonglong` is an unsigned integer scalar type compatible with C `unsigned long long`. Its NumPy character code is `Q`.",
+    "followUp": "How can you recognize a NumPy scalar generally? Check whether the value is an instance of `np.generic`."
+   },
+   {
+    "question": "What is its constructor signature?",
+    "answer": "The declaration is `numpy.ulonglong(value=0, /)`. The default value is zero, and the argument is positional-only.",
+    "followUp": "What should you check before assuming a fixed-width integer has a particular range? Check the documented type and platform details for that type."
+   },
+   {
+    "question": "What kind of values does it represent?",
+    "answer": "It is an unsigned integer type, so it is intended for non-negative whole-number values. NumPy documents it as compatible with C `unsigned long long`.",
+    "followUp": "How do NumPy scalar types fit into the wider scalar hierarchy? They are array-scalar types and can be detected through the `np.generic` base class."
+   }
+  ],
+  "keyPoints": [
+   "It is NumPy's scalar type corresponding to the C `unsigned long long` type.",
+   "Its NumPy dtype character code is `Q`.",
+   "Its documented constructor accepts one positional value and defaults to zero.",
+   "NumPy adds scalar types so programs can choose more specific numeric representations than Python's single integer type.",
+   "NumPy array scalars can be identified through the common `np.generic` base class."
+  ],
+  "gotchas": [
+   "This is a scalar, not a one-dimensional array, although NumPy array scalars share array-like attributes and methods."
+  ],
+  "checkedAt": "2026-12-04"
  },
  "np.union1d": {
   "sourceUrl": "https://numpy.org/doc/stable/reference/generated/numpy.union1d.html",
@@ -76228,6 +77592,819 @@
   ],
   "checkedAt": "2026-10-15"
  },
+ "np.unique_all": {
+  "sourceUrl": "https://numpy.org/doc/stable/reference/generated/numpy.unique_all.html#numpy.unique_all",
+  "sourceTitle": "numpy.unique_all — NumPy v2.5 Manual",
+  "summary": "Finds the distinct elements of an array and returns their first positions, reconstruction indexes, and counts. The outputs are grouped in a namedtuple for named access.",
+  "explanation": "NumPy flattens the input when needed, finds each distinct value, and returns related information in a namedtuple. The fields show the values, their first positions, indexes that can rebuild the input, and occurrence counts.",
+  "syntax": "numpy.unique_all(x)",
+  "parameters": [
+   {
+    "name": "x",
+    "type": "array_like",
+    "description": "The array-like input. NumPy flattens it when it is not already one-dimensional."
+   }
+  ],
+  "returns": "A namedtuple with values, indices, inverse_indices, and counts.",
+  "example": {
+   "title": "Find unique values and their details",
+   "code": "import numpy as np\n\nx = [1, 1, 2]\nresult = np.unique_all(x)\n\nprint(result.values)           # [1 2]\nprint(result.indices)           # [0 2]\nprint(result.inverse_indices)  # [0 0 1]\nprint(result.counts)            # [2 1]",
+   "language": "python",
+   "explanation": "This example gets every result through a named field."
+  },
+  "useCases": [
+   {
+    "title": "Count distinct values",
+    "scenario": "Use the values and counts fields to summarize repeated data."
+   },
+   {
+    "title": "Find first positions",
+    "scenario": "Use indices when you need the first location of each value."
+   },
+   {
+    "title": "Reconstruct or encode data",
+    "scenario": "Use inverse_indices to map each input item to its unique-value position."
+   }
+  ],
+  "related": [
+   "numpy.unique"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "What does numpy.unique_all return?",
+    "answer": "It returns a namedtuple with four parts: values, indices, inverse_indices, and counts. These provide the distinct values, first positions, reconstruction indexes, and frequencies.",
+    "followUp": "How can inverse_indices help rebuild the input? Use the unique values with those indexes; indexing the values array by inverse_indices produces the original flattened input."
+   },
+   {
+    "question": "How do values and counts relate?",
+    "answer": "The values field contains one copy of each distinct input value. The counts field gives the number of times each corresponding value occurs.",
+    "followUp": "How are counts aligned with values? Each position in counts describes the value at the same position in values."
+   },
+   {
+    "question": "What happens to a multidimensional input?",
+    "answer": "The function accepts an array-like input. If the input has more than one dimension, NumPy flattens it before finding unique elements.",
+    "followUp": "What does indices contain for a repeated value? It contains the index where that value first appears in the flattened input."
+   }
+  ],
+  "keyPoints": [
+   "The function finds distinct elements and also returns counts, inverse indexes, and occurrence indexes.",
+   "A multidimensional input is processed as one flattened array.",
+   "The result is a namedtuple, so each output can be accessed by a clear field name.",
+   "values contains the distinct elements.",
+   "indices records the first position of every distinct element.",
+   "inverse_indices maps input positions back to unique-value positions, allowing reconstruction.",
+   "counts reports how often each distinct element appears."
+  ],
+  "gotchas": [
+   "The output is sorted now, but this behavior may change in a future minor NumPy release."
+  ],
+  "checkedAt": "2026-12-04"
+ },
+ "np.unique_counts": {
+  "sourceUrl": "https://numpy.org/doc/stable/reference/generated/numpy.unique_counts.html#numpy.unique_counts",
+  "sourceTitle": "numpy.unique_counts — NumPy v2.5 Manual",
+  "summary": "Finds distinct elements in array-like input and counts each one. The result is a namedtuple with `.values` and `.counts`.",
+  "explanation": "`numpy.unique_counts` flattens the input when needed, finds each distinct element, and counts its occurrences. It returns a namedtuple, so use `.values` for the unique elements and `.counts` for their matching counts.",
+  "syntax": "numpy.unique_counts(x)",
+  "parameters": [
+   {
+    "name": "x",
+    "type": "array_like",
+    "description": "The input data. It is flattened automatically when it is not one-dimensional."
+   }
+  ],
+  "returns": "A namedtuple with `values`, the unique elements, and `counts`, their corresponding frequencies.",
+  "example": {
+   "title": "Count unique values",
+   "code": "import numpy as np\n\nx = [1, 1, 2]\nresult = np.unique_counts(x)\n\nprint(result.values)  # [1 2]\nprint(result.counts)  # [2 1]",
+   "language": "python",
+   "explanation": "This finds the distinct values in `x` and the number of times each value occurs."
+  },
+  "useCases": [
+   {
+    "title": "Count repeated values",
+    "scenario": "You need a frequency table for values in a NumPy array."
+   },
+   {
+    "title": "Read results by name",
+    "scenario": "You want named fields instead of positional outputs from `np.unique`."
+   },
+   {
+    "title": "Process all array entries",
+    "scenario": "Your input may have more than one dimension."
+   }
+  ],
+  "related": [
+   "numpy.unique"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "What does `numpy.unique_counts` return?",
+    "answer": "It returns the unique elements and their corresponding occurrence counts. The result is a namedtuple with `values` and `counts` fields.",
+    "followUp": "How can you access the two outputs? Use `result.values` and `result.counts`, rather than unpacking an unnamed tuple."
+   },
+   {
+    "question": "How does the function handle multidimensional input?",
+    "answer": "The input is flattened when it is not already one-dimensional. Therefore, elements from all dimensions are counted together.",
+    "followUp": "What happens to a two-dimensional array? Its entries are treated as one flattened sequence before unique values and counts are computed."
+   },
+   {
+    "question": "How does this function relate to `np.unique`?",
+    "answer": "It is an Array API-compatible alternative to `np.unique(x, return_counts=True, equal_nan=False, sorted=False)`. Unlike that call, it returns a namedtuple for easier field access.",
+    "followUp": "What is the practical advantage of the namedtuple? Code can use descriptive attributes such as `.values` and `.counts` instead of depending on tuple positions."
+   }
+  ],
+  "keyPoints": [
+   "The function finds every distinct element and counts how often it appears.",
+   "The result is a namedtuple, which gives the outputs descriptive attribute names.",
+   "The input can be array-like and is flattened automatically when it has more than one dimension.",
+   "The `values` field contains the distinct elements.",
+   "The `counts` field contains counts aligned with the elements in `values`."
+  ],
+  "gotchas": [
+   "The output is currently sorted, but NumPy may change this behavior in a minor release. Do not rely on sorting unless your code sorts the result itself."
+  ],
+  "checkedAt": "2026-12-04"
+ },
+ "np.unique_inverse": {
+  "sourceUrl": "https://numpy.org/doc/stable/reference/generated/numpy.unique_inverse.html#numpy.unique_inverse",
+  "sourceTitle": "numpy.unique_inverse — NumPy v2.5 Manual",
+  "summary": "Find unique elements and return indices that reconstruct the input. The result is a namedtuple with values and inverse_indices fields.",
+  "explanation": "The function flattens the input when needed, finds its unique elements, and returns both the values and integer positions that can reconstruct the flattened input. The outputs are available by name through the returned namedtuple.",
+  "syntax": "numpy.unique_inverse(x)",
+  "parameters": [
+   {
+    "name": "x",
+    "type": "array_like",
+    "description": "The array-like input. It is flattened if it is not already one-dimensional."
+   }
+  ],
+  "returns": "A namedtuple with values, the unique elements, and inverse_indices, the indices used to reconstruct the flattened input.",
+  "example": {
+   "title": "Get unique values and inverse indices",
+   "code": "import numpy as np\n\nx = [1, 1, 2]\nresult = np.unique_inverse(x)\n\nprint(result.values)           # [1 2]\nprint(result.inverse_indices)  # [0 0 1]",
+   "language": "python",
+   "explanation": "The named result gives the unique values and the indices that rebuild the input."
+  },
+  "useCases": [
+   {
+    "title": "Encode repeated values",
+    "scenario": "Create a compact list of distinct labels while retaining a mapping from every original element to its label index."
+   },
+   {
+    "title": "Reconstruct input",
+    "scenario": "Recover the original flattened data by indexing the unique values with inverse_indices."
+   }
+  ],
+  "related": [
+   "numpy.unique"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "What does numpy.unique_inverse return?",
+    "answer": "It returns a namedtuple with values and inverse_indices. The values contain the unique elements, and inverse_indices identify which value reconstructs each input element.",
+    "followUp": "What happens to a multidimensional input? It is flattened before the unique values and reconstruction indices are computed."
+   },
+   {
+    "question": "How does the function handle the input shape?",
+    "answer": "The function accepts an array-like input. If the input is not one-dimensional, NumPy flattens it before processing.",
+    "followUp": "How can the result be accessed? Use result.values and result.inverse_indices, or the namedtuple's positional fields."
+   },
+   {
+    "question": "How do the inverse indices reconstruct the input?",
+    "answer": "For x = [1, 1, 2], values is [1, 2] and inverse_indices is [0, 0, 1]. Using these indices to select from values reconstructs the flattened input.",
+    "followUp": "What ordering should code rely on? The current documentation says the result is always sorted, but that may change in a minor release."
+   }
+  ],
+  "keyPoints": [
+   "It finds distinct input elements and provides indices for rebuilding the input.",
+   "Current results are sorted.",
+   "A namedtuple lets you read each output with a field name.",
+   "The input can be array-like and is flattened when it has more than one dimension.",
+   "The values field contains the distinct elements.",
+   "The inverse_indices field maps each input position to a unique-value position."
+  ],
+  "gotchas": [
+   "The output is sorted now, but this behavior may change in a future NumPy minor release."
+  ],
+  "checkedAt": "2026-12-04"
+ },
+ "np.unique_values": {
+  "sourceUrl": "https://numpy.org/doc/stable/reference/generated/numpy.unique_values.html#numpy.unique_values",
+  "sourceTitle": "numpy.unique_values — NumPy v2.5 Manual",
+  "summary": "Returns the distinct elements of an input array. The input is flattened when needed, and the output is not implicitly sorted.",
+  "explanation": "The function accepts an array-like input, flattens it when needed, and returns an ndarray containing one copy of each distinct element. Unlike np.unique with its default behavior, its results are not guaranteed to be sorted.",
+  "syntax": "numpy.unique_values(x)",
+  "parameters": [
+   {
+    "name": "x",
+    "type": "array_like",
+    "description": "The array-like input. Non-1-D inputs are flattened."
+   }
+  ],
+  "returns": "ndarray containing the unique elements of the input array.",
+  "example": {
+   "title": "Get distinct values",
+   "code": "import numpy as np\n\nvalues = np.unique_values([1, 1, 2, 3, 2])\nprint(values)",
+   "language": "python",
+   "explanation": "This returns one copy of each value in the input array."
+  },
+  "useCases": [
+   {
+    "title": "Find distinct values",
+    "scenario": "Remove repeated values from a one-dimensional list or array."
+   },
+   {
+    "title": "Flatten and deduplicate",
+    "scenario": "Process a matrix as one collection of values."
+   },
+   {
+    "title": "Write portable array code",
+    "scenario": "Use an Array API-compatible alternative to np.unique."
+   }
+  ],
+  "related": [
+   "numpy.unique"
+  ],
+  "since": "2.3",
+  "interview": [
+   {
+    "question": "What does np.unique_values do?",
+    "answer": "np.unique_values returns the distinct elements from an input array. It is an Array API-compatible alternative to np.unique with equal_nan=False and sorted=False.",
+    "followUp": "What happens to a multidimensional input? The function flattens it before finding the unique elements."
+   },
+   {
+    "question": "What are the input and output types?",
+    "answer": "The input is array-like, and the function returns an ndarray. If the input is not one-dimensional, it is flattened first.",
+    "followUp": "What type does the function return? It returns an ndarray containing the unique elements."
+   },
+   {
+    "question": "Are the results sorted?",
+    "answer": "The function's results are not implicitly sorted. This changed in NumPy 2.3 because the algorithm no longer relies on sorting.",
+    "followUp": "How can sorted output be obtained? Apply an explicit sorting operation to the returned array."
+   }
+  ],
+  "keyPoints": [
+   "Use this function to keep one instance of each distinct element.",
+   "It follows the Array API form and provides an alternative to np.unique.",
+   "A multidimensional input is treated as one flattened sequence.",
+   "The result is an ndarray containing the distinct values.",
+   "NumPy 2.3 changed the implementation to use a faster algorithm."
+  ],
+  "gotchas": [
+   "Do not rely on the returned values being sorted. Sort the result yourself if your code needs a defined order."
+  ],
+  "checkedAt": "2026-12-05"
+ },
+ "np.unpackbits": {
+  "sourceUrl": "https://numpy.org/doc/stable/reference/generated/numpy.unpackbits.html#numpy.unpackbits",
+  "sourceTitle": "numpy.unpackbits — NumPy v2.5 Manual",
+  "summary": "numpy.unpackbits converts uint8 values into binary bits. You can control the unpacking axis, number of bits, and bit order.",
+  "explanation": "numpy.unpackbits converts each uint8 value into its eight binary bits. Set axis to keep array dimensions, count to select or trim bits, and bitorder to choose whether the most or least significant bit comes first.",
+  "syntax": "numpy.unpackbits(a, /, axis=None, count=None, bitorder='big')",
+  "parameters": [
+   {
+    "name": "a",
+    "type": "ndarray, uint8",
+    "description": "Input array with uint8 elements to unpack."
+   },
+   {
+    "name": "axis",
+    "type": "int or None",
+    "description": "Dimension used for unpacking. None flattens the input first."
+   },
+   {
+    "name": "count",
+    "type": "int or None",
+    "description": "Number of bits to output, or number of trailing bits to remove when negative."
+   },
+   {
+    "name": "bitorder",
+    "type": "{'big', 'little'}",
+    "description": "Bit order: 'big' or 'little'."
+   }
+  ],
+  "returns": "A uint8 ndarray whose elements are 0 or 1.",
+  "example": {
+   "title": "Unpack bytes into bits",
+   "code": "import numpy as np\n\na = np.array([2, 7, 23], dtype=np.uint8)\nbits = np.unpackbits(a)\nprint(bits)\n# [0 0 0 0 0 0 1 0 0 0 0 0 0 1 1 1 0 0 0 1 0 1 1 1]",
+   "language": "python",
+   "explanation": "This converts each byte into eight bits and flattens the input because axis is not set."
+  },
+  "useCases": [
+   {
+    "title": "Inspect binary data",
+    "scenario": "Convert byte data into individual 0/1 values for inspection or processing."
+   },
+   {
+    "title": "Restore packed bits",
+    "scenario": "Reverse a previous bit-packing operation when the original bit count was tracked."
+   },
+   {
+    "title": "Read bit-oriented formats",
+    "scenario": "Choose the bit significance order needed by a binary file or protocol."
+   }
+  ],
+  "related": [
+   "numpy.packbits"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "What does numpy.unpackbits return?",
+    "answer": "The function accepts a uint8 array and returns a uint8 array containing only 0 and 1. Each input byte becomes eight output bits unless count changes the number of bits.",
+    "followUp": "What happens when count is larger than the available bits? The result is padded with zero bits."
+   },
+   {
+    "question": "How does axis affect the output shape?",
+    "answer": "axis chooses the dimension along which bits are expanded. If axis is None, the input is flattened and the output is one-dimensional.",
+    "followUp": "How can the original dimensions be retained? Pass an axis value, such as axis=1, so unpacking occurs along that dimension."
+   },
+   {
+    "question": "What is the difference between big and little bit order?",
+    "answer": "bitorder='big' places the highest-order bit first and matches the usual binary representation. bitorder='little' reverses the eight-bit order.",
+    "followUp": "For the value 3, what does little order produce? It produces [1, 1, 0, 0, 0, 0, 0, 0]."
+   }
+  ],
+  "keyPoints": [
+   "Use it to turn byte values into an array of binary-valued bits.",
+   "The output is one-dimensional without an axis; otherwise, its shape follows the input except along the unpacked dimension.",
+   "axis identifies the dimension where each byte is expanded into bits.",
+   "A non-negative count limits unpacking to that many bits along the selected axis.",
+   "A negative count removes bits from the end of the selected axis.",
+   "Big-endian bit order follows the familiar binary form returned by bin()."
+  ],
+  "gotchas": [
+   "A count greater than the available bits adds zero padding.",
+   "A negative count cannot remove more bits than are available.",
+   "With axis=None, the input is flattened before unpacking."
+  ],
+  "checkedAt": "2026-12-05"
+ },
+ "np.unravel_index": {
+  "sourceUrl": "https://numpy.org/doc/stable/reference/generated/numpy.unravel_index.html#numpy.unravel_index",
+  "sourceTitle": "numpy.unravel_index — NumPy v2.5 Manual",
+  "summary": "Converts flat array positions into coordinates for a given shape. It supports one index or many indices and can use C-style or Fortran-style ordering.",
+  "explanation": "The function treats each value in indices as a position in a flattened array with the dimensions in shape. It returns one coordinate array for each dimension. The default uses row-major order; use order='F' for column-major order.",
+  "syntax": "numpy.unravel_index(indices, shape, order='C')",
+  "parameters": [
+   {
+    "name": "indices",
+    "type": "array_like",
+    "description": "Integer index or array of indices into the flattened array."
+   },
+   {
+    "name": "shape",
+    "type": "tuple of ints",
+    "description": "Dimensions of the array used to interpret the indices."
+   },
+   {
+    "name": "order",
+    "type": "{'C', 'F'}, optional",
+    "description": "Either 'C' or 'F'. The default is 'C'."
+   }
+  ],
+  "returns": "A tuple of ndarray objects. There is one coordinate array for each dimension, and each has the same shape as indices.",
+  "example": {
+   "title": "Convert flat indices to coordinates",
+   "code": "import numpy as np\n\nshape = (7, 6)\nindices = [22, 41, 37]\nrows, columns = np.unravel_index(indices, shape)\n\nprint(rows)     # [3 6 6]\nprint(columns)  # [4 5 1]",
+   "language": "python",
+   "explanation": "This converts three flat indices for a 7-by-6 array into row and column arrays."
+  },
+  "useCases": [
+   {
+    "title": "Turn flat result positions into row and column coordinates.",
+    "scenario": "Finding multidimensional locations"
+   },
+   {
+    "title": "Decode indices using Fortran-style order with order='F'.",
+    "scenario": "Working with column-major data"
+   },
+   {
+    "title": "Convert an array of flat indices in one call.",
+    "scenario": "Processing many positions"
+   }
+  ],
+  "related": [
+   "numpy.ravel_multi_index"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "What does numpy.unravel_index do?",
+    "answer": "It converts one flat index or an array of flat indices into coordinates for an array with the given shape. The result is a tuple containing one coordinate array per dimension.",
+    "followUp": "What determines the number of returned arrays? The number of dimensions in shape determines it; a three-dimensional shape produces three coordinate arrays."
+   },
+   {
+    "question": "What are the roles of indices and shape?",
+    "answer": "indices contains integer positions in the flattened form of an array. shape supplies the dimensions used to map each position back to coordinates.",
+    "followUp": "What happens when indices is an array? Each returned coordinate array has the same shape as the indices array."
+   },
+   {
+    "question": "How does the order argument affect the result?",
+    "answer": "The default order is 'C', which views flat positions in row-major order. Passing order='F' uses column-major, or Fortran-style, order instead.",
+    "followUp": "When would the choice matter? It matters when the flat positions were created or interpreted using a different memory-order convention."
+   }
+  ],
+  "keyPoints": [
+   "Use this function to change flat positions into coordinates.",
+   "indices must contain integer positions from the flattened array.",
+   "shape tells NumPy the dimensions of the original array.",
+   "The order argument chooses row-major or column-major interpretation.",
+   "For array input, every coordinate output keeps the input's shape.",
+   "The function now supports an array of flat indices, not only one value."
+  ],
+  "gotchas": [
+   "Only 'C' and 'F' are documented order values. 'C' is the default, while 'F' changes how flat positions are interpreted."
+  ],
+  "checkedAt": "2026-12-05"
+ },
+ "np.unsignedinteger": {
+  "sourceUrl": "https://numpy.org/doc/stable/reference/arrays.scalars.html#numpy.unsignedinteger",
+  "sourceTitle": "Scalars — NumPy v2.5 Manual",
+  "summary": "`numpy.unsignedinteger` is the abstract base class for NumPy unsigned-integer scalar types. It lets code recognize values such as `np.uint8`, `np.uint16`, and `np.uint64` through one common type.",
+  "explanation": "`numpy.unsignedinteger` is the abstract base class for every NumPy unsigned-integer scalar type. Use it to recognize values such as `np.uint8`, `np.uint16`, and `np.uint64` without naming each concrete type.",
+  "syntax": "class numpy.unsignedinteger",
+  "parameters": [],
+  "returns": "",
+  "example": {
+   "title": "Check an unsigned integer scalar",
+   "code": "import numpy as np\n\nvalue = np.uint8(255)\nprint(isinstance(value, np.unsignedinteger))  # True\nprint(value + np.uint8(1))  # 0\n",
+   "language": "python",
+   "explanation": "This creates an unsigned 8-bit scalar and checks whether it belongs to the unsigned-integer base class. The addition wraps around because the result stays in the uint8 type."
+  },
+  "useCases": [
+   {
+    "title": "Type checking",
+    "scenario": "Accept any NumPy unsigned-integer scalar in a validation or conversion function."
+   },
+   {
+    "title": "Scalar classification",
+    "scenario": "Group unsigned scalar values without listing every fixed-width type."
+   },
+   {
+    "title": "Fixed-width storage",
+    "scenario": "Choose a concrete width when storing compact integer data."
+   }
+  ],
+  "related": [
+   "numpy.ubyte",
+   "numpy.uint8",
+   "numpy.ushort",
+   "numpy.uint16",
+   "numpy.uintc",
+   "numpy.uint32",
+   "numpy.uint",
+   "numpy.uint64"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "What is `numpy.unsignedinteger`?",
+    "answer": "`numpy.unsignedinteger` is an abstract base class for all unsigned integer scalar types. It is useful with `isinstance` when code should accept any NumPy unsigned integer.",
+    "followUp": "How can code distinguish only 8-bit values? Use `isinstance(value, np.uint8)` or `type(value) is np.uint8` when an exact type check is required."
+   },
+   {
+    "question": "Which concrete types belong to this family?",
+    "answer": "The documented concrete types include `ubyte`/`uint8`, `ushort`/`uint16`, `uintc`/`uint32`, and `uint`/`uint64` on Linux x86_64. Their ranges are determined by their bit widths.",
+    "followUp": "Why should portable code avoid assuming `np.uint` is always 64-bit? The documentation states that it is 64-bit on 64-bit systems and 32-bit on 32-bit systems."
+   },
+   {
+    "question": "How does this class fit into NumPy's scalar hierarchy?",
+    "answer": "NumPy array scalars have attributes and methods similar to ndarrays, so scalar values can participate in operations using much of the same interface. `np.unsignedinteger` identifies the unsigned-integer branch of the scalar hierarchy.",
+    "followUp": "How can a program detect any NumPy scalar, not just unsigned integers? Check `isinstance(value, np.generic)`."
+   }
+  ],
+  "keyPoints": [
+   "Use this class as the common base for NumPy unsigned-integer scalars.",
+   "`numpy.ubyte` matches the C `unsigned char` type and is also known as `numpy.uint8`.",
+   "`numpy.ushort` matches C `unsigned short` and is also known as `numpy.uint16`.",
+   "`numpy.uintc` matches C `unsigned int` and is also known as `numpy.uint32`.",
+   "On Linux x86_64, `numpy.uint` is an unsigned 64-bit type with the documented maximum value.",
+   "`numpy.ulonglong` represents an unsigned integer compatible with C `unsigned long long`."
+  ],
+  "gotchas": [
+   "Each unsigned type has a fixed range. For example, `np.uint8` can store only values from 0 through 255.",
+   "`np.uintp` is sized to hold an unsigned pointer value, so its size depends on the platform."
+  ],
+  "checkedAt": "2026-12-05"
+ },
+ "np.unstack": {
+  "sourceUrl": "https://numpy.org/doc/stable/reference/generated/numpy.unstack.html#numpy.unstack",
+  "sourceTitle": "numpy.unstack — NumPy v2.5 Manual",
+  "summary": "Splits an ndarray into a tuple of arrays along one axis. The selected axis is removed from each returned array; the default axis is 0.",
+  "explanation": "`numpy.unstack` moves the chosen axis to the front and returns one array for each position on that axis. Each returned array has that axis removed, so stacking the tuple along the same axis rebuilds the input.",
+  "syntax": "numpy.unstack(x, /, *, axis=0)",
+  "parameters": [
+   {
+    "name": "x",
+    "type": "ndarray",
+    "description": "The ndarray to split."
+   },
+   {
+    "name": "axis",
+    "type": "int, optional",
+    "description": "The axis along which to split. Defaults to 0."
+   }
+  ],
+  "returns": "A tuple containing the arrays produced by splitting `x` along the selected axis.",
+  "example": {
+   "title": "Split and rebuild an array",
+   "code": "import numpy as np\n\narr = np.arange(24).reshape((2, 3, 4))\nparts = np.unstack(arr, axis=1)\n\nprint(len(parts))       # 3\nprint(parts[0].shape)    # (2, 4)\nprint(np.array_equal(np.stack(parts, axis=1), arr))  # True",
+   "language": "python",
+   "explanation": "This splits the second axis into three arrays, then stacks them back to rebuild the original array."
+  },
+  "useCases": [
+   {
+    "title": "Process slices independently",
+    "scenario": "Separate batches, rows, or channels into individual arrays along a chosen dimension."
+   },
+   {
+    "title": "Round-trip with stack",
+    "scenario": "Split an array and later restore its original shape and axis order."
+   },
+   {
+    "title": "Use explicit axis selection",
+    "scenario": "Handle the first or last dimension without manually moving axes."
+   }
+  ],
+  "related": [
+   "numpy.stack",
+   "numpy.concatenate",
+   "numpy.block",
+   "numpy.split"
+  ],
+  "since": "2.1.0",
+  "interview": [
+   {
+    "question": "What does `numpy.unstack` do?",
+    "answer": "It splits an array along the selected axis and returns one array for every position on that axis. The selected axis is removed from each returned array.",
+    "followUp": "How can you reconstruct the input? Use `np.stack(np.unstack(x, axis=axis), axis=axis)` and compare it with `x`."
+   },
+   {
+    "question": "What is the default axis, and how do negative axes work?",
+    "answer": "The default is `axis=0`, which is the first dimension. Passing `axis=-1` selects the last dimension.",
+    "followUp": "Why does the result order follow the selected axis? The function is equivalent to moving that axis to position zero and iterating over it."
+   },
+   {
+    "question": "How is `unstack` related to `stack`?",
+    "answer": "It is the reverse of `stack`: unstacking separates one existing axis, while stacking joins arrays along a new axis. Applying `stack` to the unstacked arrays with the same axis restores the original array.",
+    "followUp": "What equivalent expression describes it? `tuple(np.moveaxis(x, axis, 0))`."
+   }
+  ],
+  "keyPoints": [
+   "Use it when you need separate arrays for each slice along one dimension.",
+   "`axis` chooses which dimension is separated.",
+   "With the default axis, a two-dimensional array is split into its rows.",
+   "Each item in the returned tuple is an ndarray.",
+   "Stacking the result along the same axis reverses the operation.",
+   "Its behavior can be understood as moving the selected axis to the front and iterating over it."
+  ],
+  "gotchas": [
+   "The return value is a tuple, not a single ndarray or list.",
+   "Negative axis values count dimensions from the end; `-1` selects the last axis.",
+   "This function requires NumPy 2.1.0 or newer."
+  ],
+  "checkedAt": "2026-12-05"
+ },
+ "np.unwrap": {
+  "sourceUrl": "https://numpy.org/doc/stable/reference/generated/numpy.unwrap.html#numpy.unwrap",
+  "sourceTitle": "numpy.unwrap — NumPy v2.5 Manual",
+  "summary": "Unwraps a signal by replacing large jumps with equivalent values separated by whole periods. It is commonly used to remove wrapping from phase data.",
+  "explanation": "NumPy compares each value with the previous value along the chosen axis. When a jump exceeds the allowed threshold, it adds or subtracts whole periods to replace that jump with its complementary value. The default period is \\(2\\pi\\), so the usual use is to remove phase jumps larger than \\(\\pi\\).",
+  "syntax": "numpy.unwrap(p, discont=None, axis=-1, *, period=6.283185307179586)",
+  "parameters": [
+   {
+    "name": "p",
+    "type": "array_like",
+    "description": "Input array."
+   },
+   {
+    "name": "discont",
+    "type": "float, optional",
+    "description": "Maximum discontinuity. Defaults to period/2; values below period/2 are treated as period/2."
+   },
+   {
+    "name": "axis",
+    "type": "int, optional",
+    "description": "Axis along which to unwrap. Defaults to the last axis."
+   },
+   {
+    "name": "period",
+    "type": "float, optional",
+    "description": "Size of the wrapping range. Defaults to 2π."
+   }
+  ],
+  "returns": "ndarray: The unwrapped output array.",
+  "example": {
+   "title": "Unwrap a signal with a custom period",
+   "code": "import numpy as np\n\nphase = np.array([0, 1, 2, -1, 0])\nresult = np.unwrap(phase, period=4)\nprint(result)  # [0 1 2 3 4]",
+   "language": "python",
+   "explanation": "This changes jumps larger than half the period into equivalent values with smaller jumps."
+  },
+  "useCases": [
+   {
+    "title": "Remove radian phase wraps",
+    "scenario": "A phase signal crosses the \\(-\\pi\\) to \\(\\pi\\) boundary."
+   },
+   {
+    "title": "Unwrap custom-period values",
+    "scenario": "Measurements repeat over a fixed range such as 360 degrees."
+   },
+   {
+    "title": "Process a selected axis",
+    "scenario": "A multidimensional array contains sequences along one dimension."
+   }
+  ],
+  "related": [
+   "numpy.rad2deg",
+   "numpy.deg2rad"
+  ],
+  "since": "1.21.0",
+  "interview": [
+   {
+    "question": "How does numpy.unwrap change a wrapped phase signal?",
+    "answer": "The function removes large jumps by adding or subtracting integer multiples of the period. For the default period, it makes adjacent phase differences no greater than \\(\\pi\\).",
+    "followUp": "What happens if a jump is large but its complementary jump is even larger? It stays unchanged, because unwrapping would increase the discontinuity."
+   },
+   {
+    "question": "What does discont control?",
+    "answer": "discont sets the maximum discontinuity used for unwrapping, and its default is half the period. Values below half the period are treated as half the period, so a smaller value has no extra effect.",
+    "followUp": "How can you make unwrapping less sensitive? Set discont to a value greater than period/2."
+   },
+   {
+    "question": "What does the axis argument do?",
+    "answer": "axis selects the dimension along which predecessor differences are examined. It defaults to the last axis.",
+    "followUp": "How would you unwrap rows instead of the last dimension? Pass the axis containing each row's sequence, such as axis=1 for a two-dimensional array."
+   }
+  ],
+  "keyPoints": [
+   "The function compares every value with its predecessor along the selected axis.",
+   "A jump is changed only when its size is greater than the larger of discont and half the period.",
+   "Use axis to choose the dimension processed by the function; the default is the final dimension.",
+   "Use period for signals that wrap over a range other than the default period."
+  ],
+  "gotchas": [
+   "A discont value smaller than half the period does not make the threshold smaller.",
+   "Some jumps are left unchanged when complementing them would make the jump larger."
+  ],
+  "checkedAt": "2026-12-05"
+ },
+ "np.ushort": {
+  "sourceUrl": "https://numpy.org/doc/stable/reference/arrays.scalars.html#numpy.ushort",
+  "sourceTitle": "Scalars — NumPy v2.5 Manual",
+  "summary": "`np.ushort` is a NumPy unsigned integer scalar compatible with C `unsigned short`. It is a 16-bit type on Linux x86_64, with values from 0 to 65,535.",
+  "explanation": "Use `np.ushort` when you need an unsigned integer scalar compatible with C `unsigned short`. On Linux x86_64, it is an alias for `np.uint16`, which stores values from 0 through 65,535.",
+  "syntax": "numpy.ushort(value=0, /)",
+  "parameters": [
+   {
+    "name": "value",
+    "type": "integer, default 0",
+    "description": "The initial scalar value; the documented signature uses a default of 0."
+   }
+  ],
+  "returns": "A NumPy unsigned integer scalar of type `numpy.ushort`.",
+  "example": {
+   "title": "Create a uint16 scalar",
+   "code": "import numpy as np\n\nvalue = np.ushort(500)\nprint(value)\nprint(type(value))\nprint(np.uint16 is np.ushort)",
+   "language": "python",
+   "explanation": "This creates a NumPy unsigned 16-bit scalar, prints its value and type, and checks its platform alias."
+  },
+  "useCases": [
+   {
+    "title": "Use a compact unsigned integer",
+    "scenario": "Store non-negative whole numbers with a known 16-bit representation."
+   },
+   {
+    "title": "Match a C type",
+    "scenario": "Match a C `unsigned short` value when exchanging data with C-compatible code."
+   },
+   {
+    "title": "Use the `uint16` alias",
+    "scenario": "Use a fixed-width unsigned scalar on Linux x86_64."
+   }
+  ],
+  "related": [
+   "numpy.unsignedinteger",
+   "numpy.ubyte",
+   "numpy.uintc",
+   "numpy.uint16",
+   "numpy.generic",
+   "numpy.ndarray"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "What is `np.ushort`?",
+    "answer": "`np.ushort` is an unsigned integer scalar type compatible with C `unsigned short`. It has the character code `H` and is a 16-bit unsigned integer on the documented Linux x86_64 platform.",
+    "followUp": "How does it differ from `np.uint16`? On Linux x86_64, `np.ushort` is an alias for `np.uint16`; the fixed-width name communicates the size directly."
+   },
+   {
+    "question": "What values can `np.ushort` represent?",
+    "answer": "Its documented value range is 0 to 65,535. Values outside that range cannot be represented by this 16-bit unsigned type.",
+    "followUp": "Why use a NumPy scalar instead of a normal Python integer? NumPy provides explicit scalar types so scientific code can control how values are represented."
+   },
+   {
+    "question": "How do NumPy scalars relate to arrays?",
+    "answer": "NumPy array scalars have the same attributes and methods as ndarrays. This lets a scalar taken from an array work partly like an array during scalar and array operations.",
+    "followUp": "How can you recognize a NumPy array scalar? Test whether the value is an instance of `np.generic`."
+   }
+  ],
+  "keyPoints": [
+   "`np.ushort` represents an unsigned integer compatible with C's `unsigned short` type.",
+   "Its NumPy dtype character code is `H`.",
+   "The canonical NumPy name is `numpy.ushort`.",
+   "On Linux x86_64, `np.ushort` is the same type as `np.uint16`.",
+   "It is a 16-bit unsigned integer with values from 0 to 65,535.",
+   "NumPy array scalars share ndarray attributes and methods, which helps when handling values from arrays."
+  ],
+  "gotchas": [
+   "Some size-named NumPy aliases depend on the platform, so do not assume every wider integer alias exists everywhere."
+  ],
+  "checkedAt": "2026-12-05"
+ },
+ "np.vander": {
+  "sourceUrl": "https://numpy.org/doc/stable/reference/generated/numpy.vander.html#numpy.vander",
+  "sourceTitle": "numpy.vander — NumPy v2.5 Manual",
+  "summary": "Creates a Vandermonde matrix from a one-dimensional array. Its columns contain element-wise powers of the input, descending by default or ascending with increasing=True.",
+  "explanation": "The function turns a one-dimensional input array into a matrix. Each output column contains the input values raised element-wise to one power. By default, powers descend from N - 1 to 0; setting increasing=True makes them ascend from 0 to N - 1.",
+  "syntax": "numpy.vander(x, N=None, increasing=False)",
+  "parameters": [
+   {
+    "name": "x",
+    "type": "array_like",
+    "description": "One-dimensional input array."
+   },
+   {
+    "name": "N",
+    "type": "int, optional",
+    "description": "Optional number of output columns. If omitted, NumPy uses the input length."
+   },
+   {
+    "name": "increasing",
+    "type": "bool, optional",
+    "description": "Optional column-power order. True increases powers from left to right; False reverses them."
+   }
+  ],
+  "returns": "out ndarray: the Vandermonde matrix.",
+  "example": {
+   "title": "Create a Vandermonde matrix",
+   "code": "import numpy as np\n\nx = np.array([1, 2, 3, 5])\nresult = np.vander(x, N=3)\nprint(result)",
+   "language": "python",
+   "explanation": "This creates three columns containing each value raised to powers 2, 1, and 0."
+  },
+  "useCases": [
+   {
+    "title": "Polynomial powers",
+    "scenario": "Create polynomial feature columns from one input vector."
+   },
+   {
+    "title": "Polynomial systems",
+    "scenario": "Build a matrix for polynomial interpolation or related linear algebra tasks."
+   },
+   {
+    "title": "Square Vandermonde matrix",
+    "scenario": "Use a square matrix when the number of powers should match the number of input values."
+   }
+  ],
+  "related": [
+   "polynomial.polynomial.polyvander"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "What does numpy.vander do?",
+    "answer": "It creates a Vandermonde matrix from a one-dimensional array. Each column contains the input values raised to a particular power.",
+    "followUp": "What does the default column order mean? For N columns, column i contains x raised element-wise to N - i - 1."
+   },
+   {
+    "question": "What does the N argument control?",
+    "answer": "N sets the number of output columns. If N is omitted, NumPy uses len(x), producing a square matrix.",
+    "followUp": "What happens when N is smaller than len(x)? The function still creates N columns, using powers from N - 1 through 0."
+   },
+   {
+    "question": "How does increasing change the result?",
+    "answer": "With increasing=False, columns are x^(N-1), x^(N-2), and so on through x^0. With increasing=True, they are x^0, x^1, through x^(N-1).",
+    "followUp": "How can you verify the result? Build columns with a comprehension such as x ** (N - 1 - i) and stack them."
+   }
+  ],
+  "keyPoints": [
+   "numpy.vander builds a matrix whose columns are powers of the input vector.",
+   "The input must represent a one-dimensional array.",
+   "N chooses how many columns the returned matrix contains.",
+   "The default order starts with the highest requested power and decreases toward zero.",
+   "Increasing order starts with a column of ones and ends with the highest power.",
+   "For a square result, its determinant equals the product of pairwise differences among input values."
+  ],
+  "gotchas": [
+   "If you omit N, the output has one column for each input value, so it is square.",
+   "The default places the highest power first. Use increasing=True when you need powers in ascending order."
+  ],
+  "checkedAt": "2026-12-05"
+ },
  "np.var": {
   "sourceUrl": "https://numpy.org/doc/stable/reference/generated/numpy.var.html",
   "sourceTitle": "numpy.var",
@@ -76345,6 +78522,256 @@
   ],
   "checkedAt": "2026-10-15"
  },
+ "np.vdot": {
+  "sourceUrl": "https://numpy.org/doc/stable/reference/generated/numpy.vdot.html#numpy.vdot",
+  "sourceTitle": "numpy.vdot — NumPy v2.5 Manual",
+  "summary": "Computes a vector dot product. It conjugates a complex first input and flattens multidimensional inputs before calculating.",
+  "explanation": "NumPy flattens both inputs into one-dimensional arrays, then multiplies matching elements and adds the results. For a complex first input, it uses that input's complex conjugate before calculating the sum.",
+  "syntax": "numpy.vdot(a, b, /)",
+  "parameters": [
+   {
+    "name": "a",
+    "type": "array_like",
+    "description": "First input. If it is complex, NumPy conjugates it before the calculation."
+   },
+   {
+    "name": "b",
+    "type": "array_like",
+    "description": "Second input to the dot-product calculation."
+   }
+  ],
+  "returns": "The dot product of `a` and `b`, returned as an integer, float, or complex value depending on the inputs.",
+  "example": {
+   "title": "Complex vector dot product",
+   "code": "import numpy as np\n\na = np.array([1 + 2j, 3 + 4j])\nb = np.array([5 + 6j, 7 + 8j])\n\nprint(np.vdot(a, b))  # (70-8j)",
+   "language": "python",
+   "explanation": "This computes the dot product after conjugating the first complex array."
+  },
+  "useCases": [
+   {
+    "title": "Complex vector calculations",
+    "scenario": "Calculate an inner product between complex vectors while applying conjugation to the first vector."
+   },
+   {
+    "title": "Matrix inner products",
+    "scenario": "Reduce two same-shaped matrices to one scalar using the Frobenius inner product."
+   },
+   {
+    "title": "Flattened array comparison",
+    "scenario": "Compute a dot product from arrays that may have more than one dimension."
+   }
+  ],
+  "related": [
+   "numpy.dot"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "How does `numpy.vdot` differ from `numpy.dot` for complex inputs?",
+    "answer": "`numpy.vdot` returns a vector dot product. It conjugates the first argument when that argument is complex, unlike `numpy.dot`.",
+    "followUp": "What happens with two-dimensional arrays? They are flattened before the calculation, so the operation is not a matrix product."
+   },
+   {
+    "question": "How does `numpy.vdot` handle multidimensional arrays?",
+    "answer": "The function converts each input conceptually to a one-dimensional sequence, multiplies corresponding values, and sums them. Its result can be an integer, floating-point value, or complex value based on the input types.",
+    "followUp": "What does it compute for same-shaped two-dimensional arrays? It gives their Frobenius inner product."
+   },
+   {
+    "question": "What does `vdot` compute for same-shaped matrices?",
+    "answer": "For two arrays with the same two-dimensional shape, `vdot` sums the products of all corresponding entries. This is the Frobenius, or trace, inner product.",
+    "followUp": "Does it return a matrix? No. It returns one scalar dot-product value."
+   }
+  ],
+  "keyPoints": [
+   "Use `vdot(a, b)` to calculate a dot product.",
+   "Its complex-number behavior differs from `numpy.dot`.",
+   "The conjugated first input is used in the vector dot-product calculation.",
+   "Two-dimensional arrays with matching shapes produce a matrix inner product.",
+   "That matrix inner product is the Frobenius inner product.",
+   "The returned scalar type depends on the input types."
+  ],
+  "gotchas": [
+   "The first argument is conjugated when it contains complex values.",
+   "For multidimensional inputs, this is not matrix multiplication; both arrays are flattened first."
+  ],
+  "checkedAt": "2026-12-05"
+ },
+ "np.vecdot": {
+  "sourceUrl": "https://numpy.org/doc/stable/reference/generated/numpy.vecdot.html#numpy.vecdot",
+  "sourceTitle": "numpy.vecdot — NumPy v2.5 Manual",
+  "summary": "np.vecdot computes dot products between corresponding vectors in two arrays. It sums along the last axis by default and supports complex conjugation of the first input.",
+  "explanation": "NumPy computes the dot product between corresponding vectors in x1 and x2. It sums over the last axis by default and conjugates values from x1 when they are complex.",
+  "syntax": "numpy.vecdot(x1, x2, /, out=None, *, casting='same_kind', order='K', dtype=None, subok=True[, signature, axes, axis])",
+  "parameters": [
+   {
+    "name": "x1",
+    "type": "array_like",
+    "description": "First array-like input. Scalars are not allowed."
+   },
+   {
+    "name": "x2",
+    "type": "array_like",
+    "description": "Second array-like input. Its vector dimension must match x1."
+   },
+   {
+    "name": "out",
+    "type": "ndarray, optional",
+    "description": "Optional output array. It must match the broadcasted input shape with the last axis removed."
+   },
+   {
+    "name": "**kwargs",
+    "type": "keyword-only",
+    "description": "Other keyword-only ufunc options, such as casting, order, dtype, and subok."
+   }
+  ],
+  "returns": "y: ndarray — The vector dot product of the inputs.",
+  "example": {
+   "title": "Dot rows with one vector",
+   "code": "import numpy as np\n\nvectors = np.array([[0.0, 5.0, 0.0], [0.0, 0.0, 10.0], [0.0, 6.0, 8.0]])\nnormal = np.array([0.0, 0.6, 0.8])\n\nresult = np.vecdot(vectors, normal)\nprint(result)  # [ 3.  8. 10.]",
+   "language": "python",
+   "explanation": "Each row is dotted with the normal vector."
+  },
+  "useCases": [
+   {
+    "title": "Vector projections",
+    "scenario": "Project many vectors onto one direction or normal vector."
+   },
+   {
+    "title": "Batched vector comparisons",
+    "scenario": "Compute pairwise dot products across batches of vectors."
+   },
+   {
+    "title": "Complex vector products",
+    "scenario": "Calculate complex-valued inner products with conjugation of the first input."
+   }
+  ],
+  "related": [
+   "numpy.vdot",
+   "numpy.matvec",
+   "numpy.vecmat",
+   "numpy.matmul",
+   "numpy.einsum"
+  ],
+  "since": "2.0.0",
+  "interview": [
+   {
+    "question": "How does np.vecdot work?",
+    "answer": "It computes a dot product for corresponding vectors. By default, it sums element products over the last axis, conjugating elements from x1 when they are complex.",
+    "followUp": "What happens with two two-dimensional arrays? The operation produces one result for each broadcast-compatible pair of rows, with the final vector axis removed."
+   },
+   {
+    "question": "What input-shape rule does np.vecdot require?",
+    "answer": "The input vectors must have equal lengths on the last axis. If those dimensions differ, NumPy raises ValueError.",
+    "followUp": "How can the summed axis be changed? Use the axis option described by the ufunc interface."
+   },
+   {
+    "question": "What shape does np.vecdot return?",
+    "answer": "For one-dimensional inputs, the result is a scalar-like ndarray result. With higher-dimensional inputs, the vector axis is removed, so the result keeps the remaining broadcasted dimensions.",
+    "followUp": "How can an existing array receive the result? Pass out with the broadcasted shape after removing the last axis."
+   }
+  ],
+  "keyPoints": [
+   "np.vecdot computes the dot product between two arrays of vectors.",
+   "It sums products along the last dimension unless an axis is specified.",
+   "For complex x1 values, the operation uses their complex conjugates before multiplication.",
+   "The result is an ndarray containing the vector dot products.",
+   "Only two one-dimensional inputs produce a scalar result.",
+   "The function was added in NumPy 2.0.0."
+  ],
+  "gotchas": [
+   "Both inputs must be arrays or array-like values; scalar inputs are rejected.",
+   "The vectors must have equal lengths along the summed axis, or NumPy raises ValueError.",
+   "When using out, provide an array with the broadcasted input shape after removing the vector axis."
+  ],
+  "checkedAt": "2026-12-05"
+ },
+ "np.vecmat": {
+  "sourceUrl": "https://numpy.org/doc/stable/reference/generated/numpy.vecmat.html#numpy.vecmat",
+  "sourceTitle": "numpy.vecmat — NumPy v2.5 Manual",
+  "summary": "Computes the vector-matrix dot product of two arrays. It supports stacked inputs and conjugates complex vector values.",
+  "explanation": "The function computes a vector-matrix product. It combines the last axis of the first input with the second-to-last axis of the second input, unless custom axes are given. Complex vector values are conjugated before multiplication.",
+  "syntax": "numpy.vecmat(x1, x2, /, out=None, *, casting='same_kind', order='K', dtype=None, subok=True[, signature, axes, axis])",
+  "parameters": [
+   {
+    "name": "x1",
+    "type": "array_like",
+    "description": "First array. It is the vector or stack of vectors. Scalars are not allowed."
+   },
+   {
+    "name": "x2",
+    "type": "array_like",
+    "description": "Second array. It is the matrix or stack of matrices. Scalars are not allowed."
+   },
+   {
+    "name": "out",
+    "type": "ndarray, optional",
+    "description": "Optional destination array for the result. It must have the broadcasted output shape."
+   },
+   {
+    "name": "**kwargs",
+    "type": "keyword-only ufunc arguments",
+    "description": "Keyword-only ufunc options. The page refers to the ufunc documentation for their details."
+   }
+  ],
+  "returns": "y: ndarray — The vector-matrix product of the inputs.",
+  "example": {
+   "title": "Vector-matrix product",
+   "code": "import numpy as np\n\nv = np.array([0.0, 4.0, 2.0])\na = np.array([[1.0, 0.0, 0.0],\n              [0.0, 1.0, 0.0],\n              [0.0, 0.0, 0.0]])\n\nresult = np.vecmat(v, a)\nprint(result)  # [0. 4. 0.]",
+   "language": "python",
+   "explanation": "This multiplies the vector by the matrix and prints the resulting vector."
+  },
+  "useCases": [
+   {
+    "title": "Apply a matrix to a vector",
+    "scenario": "Project or transform a vector with a matrix."
+   },
+   {
+    "title": "Work with stacked arrays",
+    "scenario": "Process multiple vectors and matrices using broadcast-compatible leading dimensions."
+   },
+   {
+    "title": "Handle complex vectors",
+    "scenario": "Compute a complex inner-style vector-matrix product where the vector is conjugated."
+   }
+  ],
+  "related": [
+   "vecdot",
+   "matvec",
+   "matmul",
+   "einsum"
+  ],
+  "since": "2.2.0",
+  "interview": [
+   {
+    "question": "What does np.vecmat compute?",
+    "answer": "It computes a vector-matrix dot product. The vector uses its last dimension, and the matrix uses its second-to-last dimension by default.",
+    "followUp": "What happens with a complex vector? Its values are complex-conjugated before the products are summed."
+   },
+   {
+    "question": "What shape rule must the inputs satisfy?",
+    "answer": "The vector length must match the matrix dimension used for the summation. By default, this is the last dimension of x1 and the second-to-last dimension of x2.",
+    "followUp": "What error is expected when these dimensions differ? The function raises ValueError."
+   },
+   {
+    "question": "How does complex input affect the result?",
+    "answer": "The function conjugates complex values from the vector input. For a non-conjugated operation, the documentation suggests using np.matvec(x2.mT, x1).",
+    "followUp": "Which argument controls where the result is written? The optional out argument supplies the destination array."
+   }
+  ],
+  "keyPoints": [
+   "np.vecmat computes a vector-matrix dot product for two arrays.",
+   "The default summation axes are x1's last axis and x2's second-to-last axis.",
+   "Complex vector elements are conjugated during the product.",
+   "An out array must match the broadcast result after removing the summed dimension.",
+   "The function was added in NumPy 2.2.0."
+  ],
+  "gotchas": [
+   "Both inputs must be array-like and neither input may be a scalar.",
+   "The vector length must equal the matrix dimension used for the sum.",
+   "The vector input is conjugated when it is complex; use the documented alternative when conjugation is not wanted."
+  ],
+  "checkedAt": "2026-12-05"
+ },
  "np.vectorize": {
   "sourceUrl": "https://numpy.org/doc/stable/reference/generated/numpy.vectorize",
   "sourceTitle": "numpy.vectorize — NumPy v2.5 Manual",
@@ -76439,6 +78866,85 @@
    "excluded arguments and keyword calls add more overhead."
   ],
   "checkedAt": "2026-11-03"
+ },
+ "np.void": {
+  "sourceUrl": "https://numpy.org/doc/stable/reference/arrays.scalars.html#numpy.void",
+  "sourceTitle": "Scalars — NumPy v2.5 Manual",
+  "summary": "`numpy.void` creates a scalar for arbitrary bytes or data described by a void dtype. It supports both unstructured byte storage and structured records.",
+  "explanation": "`numpy.void` creates a scalar that stores arbitrary bytes or data described by a void dtype. Without `dtype`, an integer means the byte length and bytes-like input supplies the stored bytes; with `dtype`, the input supplies structured or unstructured data.",
+  "syntax": "numpy.void(length_or_data, /, dtype=None)",
+  "parameters": [
+   {
+    "name": "length_or_data",
+    "type": "int, array-like, bytes-like, object",
+    "description": "An integer byte length, bytes-like data, or data for the new scalar. With `dtype`, it can be array-like or another supported data object."
+   },
+   {
+    "name": "dtype",
+    "type": "dtype",
+    "description": "Optional void dtype describing structured or unstructured data."
+   }
+  ],
+  "returns": "A new structured or unstructured `numpy.void` scalar; with some array-like inputs and `dtype`, an array may be returned.",
+  "example": {
+   "title": "Create void scalars",
+   "code": "import numpy as np\n\nraw = np.void(5)\nprint(raw, raw.dtype)\n\nrecord = np.void((3.2, b\"eggs\"), dtype=\"d,S5\")\nprint(record[0], record[1])",
+   "language": "python",
+   "explanation": "The first value creates five zero bytes. The second creates a structured scalar with a float field and a five-byte string field."
+  },
+  "useCases": [
+   {
+    "title": "Unstructured byte storage",
+    "scenario": "Store a fixed number of raw bytes, initialized to zero."
+   },
+   {
+    "title": "Structured records",
+    "scenario": "Build a record with named or positional fields and fixed NumPy types."
+   },
+   {
+    "title": "Byte data conversion",
+    "scenario": "Convert bytes-like input into a scalar whose item size matches the input."
+   }
+  ],
+  "related": [
+   "numpy.generic",
+   "numpy.flexible",
+   "numpy.str_",
+   "numpy.bytes_",
+   "Structured datatypes"
+  ],
+  "since": "1.24",
+  "interview": [
+   {
+    "question": "What is `numpy.void` used to represent?",
+    "answer": "`numpy.void` is a scalar type for arbitrary bytes or data described by a void dtype. It can represent both unstructured byte data and structured records.",
+    "followUp": "What does `np.void(5)` create? It creates a `V5` scalar containing five zero bytes."
+   },
+   {
+    "question": "How do the constructor arguments change its behavior?",
+    "answer": "Without `dtype`, an integer is interpreted as the number of bytes, while bytes-like input determines the item size. With `dtype`, the input is interpreted using that void dtype.",
+    "followUp": "Why can the result differ with an array-like input? The documentation says an array may be returned when such input is used with `dtype`."
+   },
+   {
+    "question": "How can `numpy.void` represent a structured record?",
+    "answer": "A structured dtype gives fields and their types, such as a floating-point field and a fixed-size byte-string field. The resulting value is still a void scalar rather than a normal numeric scalar.",
+    "followUp": "How can you make a two-field record? Pass a tuple and a dtype such as `[(\"x\", np.int8), (\"y\", np.int8)]`."
+   }
+  ],
+  "keyPoints": [
+   "The constructor creates either a structured record or an unstructured byte container.",
+   "An integer argument sets the byte length and fills the scalar with zero bytes.",
+   "Bytes-like input becomes the scalar data, and its length sets the void item size.",
+   "For bytes-like input, the dtype item size matches the number of supplied bytes.",
+   "Supplying `dtype` makes construction follow array-style data conversion.",
+   "With a supplied dtype, the intended result is a void scalar when the input is suitable.",
+   "The NumPy type character for `void` is `V`."
+  ],
+  "gotchas": [
+   "When `dtype` is supplied, an array-like input can produce an array instead of a scalar.",
+   "A supplied dtype must be a void dtype, either structured or unstructured."
+  ],
+  "checkedAt": "2026-12-05"
  },
  "np.vsplit": {
   "sourceUrl": "https://numpy.org/doc/stable/reference/generated/numpy.vsplit.html",
@@ -80347,6 +82853,975 @@
   "gotchas": [
    "The distribution parameter a must be greater than 1.",
    "With the default size=None, a scalar a gives one result, while an array-like a gives one sample per element."
+  ],
+  "checkedAt": "2026-12-04"
+ },
+ "ufunc.accumulate": {
+  "sourceUrl": "https://numpy.org/doc/stable/reference/generated/numpy.ufunc.accumulate.html#numpy.ufunc.accumulate",
+  "sourceTitle": "numpy.ufunc.accumulate — NumPy v2.5 Manual",
+  "summary": "numpy.ufunc.accumulate repeatedly applies a ufunc and returns each intermediate result. It works along one axis, using axis 0 by default.",
+  "explanation": "The method applies a ufunc repeatedly along one axis. Each output element combines the current input with the result accumulated so far. In one dimension, the first result starts from the ufunc identity, then each later result uses the previous accumulated value and the next input value.",
+  "syntax": "ufunc.accumulate(array, axis=0, dtype=None, out=None)",
+  "parameters": [
+   {
+    "name": "array",
+    "type": "array_like",
+    "description": "The array to process."
+   },
+   {
+    "name": "axis",
+    "type": "int, optional",
+    "description": "The axis for accumulation. Defaults to 0."
+   },
+   {
+    "name": "dtype",
+    "type": "data-type code, optional",
+    "description": "The data type for intermediate results."
+   },
+   {
+    "name": "out",
+    "type": "ndarray, None, or tuple of ndarray and None, optional",
+    "description": "The destination for the result. If omitted, NumPy creates an array."
+   }
+  ],
+  "returns": "An ndarray containing the accumulated values. When out is supplied, the returned object refers to out.",
+  "example": {
+   "title": "Running results with add and multiply",
+   "code": "import numpy as np\n\nvalues = np.array([2, 3, 5])\nprint(np.add.accumulate(values))\nprint(np.multiply.accumulate(values))",
+   "language": "python",
+   "explanation": "This prints the running sums and running products: [2, 5, 10] and [2, 6, 30]."
+  },
+  "useCases": [
+   {
+    "title": "Running sums",
+    "scenario": "Create running totals with np.add.accumulate, which is equivalent to np.cumsum for one-dimensional data."
+   },
+   {
+    "title": "Running products",
+    "scenario": "Create cumulative products with np.multiply.accumulate."
+   },
+   {
+    "title": "Axis-based accumulation",
+    "scenario": "Process rows or columns of a multidimensional array by selecting the required axis."
+   }
+  ],
+  "related": [
+   "numpy.cumsum",
+   "numpy.ufunc",
+   "numpy.add",
+   "numpy.multiply"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "What does ufunc.accumulate do?",
+    "answer": "It applies the ufunc repeatedly along an axis and returns each intermediate result. For a one-dimensional input, each result combines the prior accumulated value with the next element.",
+    "followUp": "What does the default axis do for a matrix? It accumulates down axis 0, so corresponding rows are combined successively."
+   },
+   {
+    "question": "Which axis does accumulate use?",
+    "answer": "The default axis is 0. You can pass another integer with axis to choose the dimension along which the operation runs.",
+    "followUp": "How would you process every dimension? Repeat accumulation with separate calls for the required axes."
+   },
+   {
+    "question": "How do add.accumulate and multiply.accumulate differ?",
+    "answer": "add.accumulate produces running sums, matching cumsum for this operation. multiply.accumulate produces running products. The method is available on ufuncs, so the chosen operator determines the calculation.",
+    "followUp": "What happens when out is given? The result is stored there, and the returned value refers to that output array."
+   }
+  ],
+  "keyPoints": [
+   "The method returns the intermediate results from repeatedly applying a ufunc.",
+   "axis selects the dimension to process, and its default value is 0.",
+   "Use dtype to choose the type used for intermediate accumulated values.",
+   "Pass out to place the result in an existing output array.",
+   "For addition, accumulate gives the same kind of running total as np.cumsum."
+  ],
+  "gotchas": [
+   "For multidimensional arrays, one call processes only the selected axis. Use additional calls when accumulation across multiple axes is needed.",
+   "The dtype controls the type used during intermediate calculations. If omitted, NumPy chooses it from out when supplied, otherwise from the input."
+  ],
+  "checkedAt": "2026-12-04"
+ },
+ "ufunc.at": {
+  "sourceUrl": "https://numpy.org/doc/stable/reference/generated/numpy.ufunc.at.html#numpy.ufunc.at",
+  "sourceTitle": "numpy.ufunc.at — NumPy v2.5 Manual",
+  "summary": "`ufunc.at` applies a NumPy ufunc to selected array elements in place. It handles repeated indices one at a time, so repeated updates are accumulated.",
+  "explanation": "Call a ufunc's at method to update selected elements of an array in place without buffering. Repeated indices are processed separately, so each occurrence contributes to the result. For a two-operand ufunc, the second operand must broadcast over the selected part of the first array.",
+  "syntax": "ufunc.at(a, indices, b=None, /)",
+  "parameters": [
+   {
+    "name": "a",
+    "type": "array_like",
+    "description": "Array that receives the in-place ufunc operation."
+   },
+   {
+    "name": "indices",
+    "type": "array_like or tuple",
+    "description": "Index, tuple of indices, or slice selecting elements in `a`."
+   },
+   {
+    "name": "b",
+    "type": "array_like",
+    "description": "Second operand for ufuncs that need two operands; it must broadcast over the selected values."
+   }
+  ],
+  "returns": "",
+  "example": {
+   "title": "Accumulate repeated indexed updates",
+   "code": "import numpy as np\n\na = np.array([1, 2, 3, 4])\nnp.add.at(a, [0, 1, 2, 2], 1)\nprint(a)  # [2 3 5 4]",
+   "language": "python",
+   "explanation": "This adds 1 at each selected position. Index 2 appears twice, so it increases twice."
+  },
+  "useCases": [
+   {
+    "title": "Accumulate repeated updates",
+    "scenario": "Several updates target the same array position."
+   },
+   {
+    "title": "Change indexed values",
+    "scenario": "Selected values need an in-place unary transformation."
+   },
+   {
+    "title": "Apply indexed binary operations",
+    "scenario": "Values from another array must be combined with selected positions."
+   }
+  ],
+  "related": [
+   "numpy.add.at",
+   "numpy.negative.at",
+   "numpy.ufunc"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "What does `ufunc.at` do?",
+    "answer": "Use `ufunc.at(a, indices, b)` to apply a ufunc directly to selected elements of `a`. The operation changes `a` in place and handles repeated indices one at a time.",
+    "followUp": "What happens with repeated indices? Each occurrence is applied, so `np.add.at(a, [0, 0], 1)` adds 2 to `a[0]`."
+   },
+   {
+    "question": "How does `add.at` differ from `a[indices] += b`?",
+    "answer": "For addition, `np.add.at(a, indices, b)` is the unbuffered form of indexed addition. It is like `a[indices] += b`, but repeated indices are accumulated instead of being lost through buffering.",
+    "followUp": "Why can regular indexed assignment differ? A buffered temporary may combine repeated selections before writing back, so a repeated position may be changed only once."
+   },
+   {
+    "question": "What arguments does `ufunc.at` accept?",
+    "answer": "`a` is the array changed in place. `indices` can be an array-like index, a slice, or a tuple of array-like indices or slices for a multidimensional first operand; `b` is needed for binary ufuncs and must broadcast over the selected values.",
+    "followUp": "How can you update a multidimensional array? Pass a tuple containing the index objects for its dimensions, such as `np.add.at(a, (rows, cols), values)`."
+   }
+  ],
+  "keyPoints": [
+   "The method performs an unbuffered operation directly on selected elements of `a`.",
+   "With the addition ufunc, its basic effect matches indexed `+=` when indices are not repeated.",
+   "Normal indexed addition may update a repeated position only once because it uses buffering.",
+   "`add.at` applies the update for every occurrence of an index.",
+   "For binary ufuncs, `b` must broadcast across the selected or sliced part of `a`."
+  ],
+  "gotchas": [
+   "Repeated indices are accumulated. This differs from ordinary indexed augmented assignment, which can update a repeated position only once because of buffering."
+  ],
+  "checkedAt": "2026-12-04"
+ },
+ "ufunc.identity": {
+  "sourceUrl": "https://numpy.org/doc/stable/reference/generated/numpy.ufunc.identity.html#numpy.ufunc.identity",
+  "sourceTitle": "numpy.ufunc.identity — NumPy v2.5 Manual",
+  "summary": "Returns the identity element for a NumPy ufunc. It is None when that ufunc has no identity.",
+  "explanation": "A ufunc's identity is the value that leaves its operation unchanged when used as the starting value for a reduction. Some ufuncs have one, while others do not; those return None.",
+  "syntax": "ufunc.identity",
+  "parameters": [],
+  "returns": "The ufunc's identity element, or None if the ufunc has no identity.",
+  "example": {
+   "title": "Read ufunc identity values",
+   "code": "import numpy as np\n\nprint(np.add.identity)      # 0\nprint(np.multiply.identity) # 1\nprint(np.power.identity)    # None\nprint(np.exp.identity)      # None",
+   "language": "python",
+   "explanation": "This prints the identity value for four NumPy ufuncs."
+  },
+  "useCases": [
+   {
+    "title": "Find the neutral starting value for a ufunc reduction.",
+    "scenario": "Reduction setup"
+   },
+   {
+    "title": "Check whether an operation provides an identity before using it.",
+    "scenario": "Validation"
+   },
+   {
+    "title": "Inspect how different ufuncs define identity values.",
+    "scenario": "Debugging"
+   }
+  ],
+  "related": [
+   "numpy.ufunc",
+   "numpy.add",
+   "numpy.multiply",
+   "numpy.power",
+   "numpy.exp"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "What does numpy.ufunc.identity represent?",
+    "answer": "The identity is the neutral value associated with a ufunc. For addition it is 0, and for multiplication it is 1.",
+    "followUp": "What does None mean? It means the ufunc does not define an identity value."
+   },
+   {
+    "question": "How do you inspect a ufunc's identity?",
+    "answer": "Read it as an attribute, such as np.add.identity. The result is the identity element for that ufunc, or None when no identity exists.",
+    "followUp": "How can you check whether one exists? Compare the attribute with None before using it."
+   },
+   {
+    "question": "Do all NumPy ufuncs have an identity?",
+    "answer": "np.power.identity and np.exp.identity are None in the documented examples. This shows that identity values depend on the operation.",
+    "followUp": "What should code do with such a result? Handle the missing value instead of treating it as a numeric neutral element."
+   }
+  ],
+  "keyPoints": [
+   "The identity is exposed through the ufunc.identity attribute.",
+   "The attribute stores the element associated with that ufunc.",
+   "A ufunc may define an identity, but it is not guaranteed.",
+   "When no identity exists, the attribute returns None.",
+   "The addition ufunc has identity 0.",
+   "The multiplication ufunc has identity 1."
+  ],
+  "gotchas": [
+   "Do not assume every ufunc has an identity. For example, power and exp have None."
+  ],
+  "checkedAt": "2026-12-04"
+ },
+ "ufunc.nargs": {
+  "sourceUrl": "https://numpy.org/doc/stable/reference/generated/numpy.ufunc.nargs.html#numpy.ufunc.nargs",
+  "sourceTitle": "numpy.ufunc.nargs — NumPy v2.5 Manual",
+  "summary": "`numpy.ufunc.nargs` gives the total number of arguments accepted by a ufunc. It includes optional arguments such as `out`.",
+  "explanation": "Read the `nargs` attribute on a NumPy ufunc to get its total argument count. This count includes optional arguments, such as `out`, so it can be higher than the number of input values you expect.",
+  "syntax": "ufunc.nargs",
+  "parameters": [],
+  "returns": "An integer containing the ufunc's total number of arguments, including optional arguments.",
+  "example": {
+   "title": "Read a ufunc's argument count",
+   "code": "import numpy as np\n\nfor name in (\"add\", \"multiply\", \"power\", \"exp\"):\n    operation = getattr(np, name)\n    print(name, operation.nargs)",
+   "language": "python",
+   "explanation": "This prints the argument count for four NumPy ufuncs."
+  },
+  "useCases": [
+   {
+    "title": "Inspect ufunc signatures",
+    "scenario": "Check a ufunc before writing generic code that handles different operations."
+   },
+   {
+    "title": "Compare operations",
+    "scenario": "Compare the argument counts of several NumPy operations."
+   }
+  ],
+  "related": [
+   "numpy.ufunc",
+   "numpy.ufunc.nin",
+   "numpy.ufunc.nout"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "What does `numpy.ufunc.nargs` return?",
+    "answer": "`ufunc.nargs` is a data attribute that reports how many arguments the ufunc takes. The count includes optional arguments.",
+    "followUp": "Why can the value be larger than the number of input operands? Because the optional `out` argument is included."
+   },
+   {
+    "question": "What values do common ufuncs report?",
+    "answer": "For `np.add`, `np.multiply`, and `np.power`, the value is 3. These ufuncs have two input arguments and include the optional `out` argument in the count.",
+    "followUp": "What value does `np.exp.nargs` have? It is 2, counting its input and the optional `out` argument."
+   },
+   {
+    "question": "How do you access this attribute?",
+    "answer": "Use the attribute directly on a ufunc, such as `np.exp.nargs`. It is not called like a function and does not require an input array.",
+    "followUp": "How can you inspect several ufuncs? Store or obtain each ufunc object, then read its `nargs` attribute."
+   }
+  ],
+  "keyPoints": [
+   "`nargs` reports the number of arguments accepted by a ufunc.",
+   "The value includes optional arguments.",
+   "The reported total is often one higher than the number of required input values.",
+   "The optional `out` argument is included for every ufunc.",
+   "For `np.add`, the documented value is 3.",
+   "For `np.exp`, the documented value is 2."
+  ],
+  "gotchas": [
+   "The count often includes one extra argument because ufuncs also accept the optional `out` argument."
+  ],
+  "checkedAt": "2026-12-04"
+ },
+ "ufunc.nin": {
+  "sourceUrl": "https://numpy.org/doc/stable/reference/generated/numpy.ufunc.nin.html#numpy.ufunc.nin",
+  "sourceTitle": "numpy.ufunc.nin — NumPy v2.5 Manual",
+  "summary": "`ufunc.nin` gives the number of input arguments for a NumPy universal function. For example, binary ufuncs such as `add` have `nin == 2`, while unary ufuncs such as `exp` have `nin == 1`.",
+  "explanation": "A ufunc's `nin` attribute tells you how many arguments the function accepts as inputs. For example, `add`, `multiply`, and `power` each have two inputs, while `exp` has one.",
+  "syntax": "ufunc.nin",
+  "parameters": [],
+  "returns": "An integer containing the number of input arguments treated as inputs by the ufunc.",
+  "example": {
+   "title": "Read a ufunc's input count",
+   "code": "import numpy as np\n\nprint(np.add.nin)       # 2\nprint(np.exp.nin)       # 1\nprint(np.power.nin)     # 2",
+   "language": "python",
+   "explanation": "This prints the number of input arguments for several NumPy universal functions."
+  },
+  "useCases": [
+   {
+    "title": "Check its input count",
+    "scenario": "Inspect an unfamiliar ufunc before using it."
+   },
+   {
+    "title": "Classify ufuncs",
+    "scenario": "Separate one-input functions from functions that need two inputs."
+   },
+   {
+    "title": "Write introspection tools",
+    "scenario": "Build generic code that handles ufunc inputs."
+   }
+  ],
+  "related": [
+   "numpy.ufunc",
+   "numpy.ufunc.nout",
+   "numpy.add",
+   "numpy.multiply",
+   "numpy.power",
+   "numpy.exp"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "What does `ufunc.nin` mean?",
+    "answer": "`nin` is a data attribute on a NumPy ufunc. It contains the number of arguments that the ufunc treats as inputs.",
+    "followUp": "How can you check whether a ufunc is unary or binary?"
+   },
+   {
+    "question": "What value does `np.add.nin` have, and why?",
+    "answer": "`np.add.nin` is `2` because addition takes two input arguments. The attribute describes inputs, not the number of outputs.",
+    "followUp": "Which other ufunc attribute would you inspect to learn the output count?"
+   },
+   {
+    "question": "What is an example of a one-input ufunc?",
+    "answer": "`np.exp.nin` is `1`, because the exponential ufunc takes one input. This makes `nin` useful for distinguishing one-input and two-input ufuncs.",
+    "followUp": "How would you use this value when inspecting an unknown ufunc?"
+   }
+  ],
+  "keyPoints": [
+   "`nin` reports the number of input arguments for a ufunc.",
+   "It is a data attribute, not a function that you call.",
+   "The `add` ufunc has two inputs.",
+   "The `multiply` ufunc also has two inputs.",
+   "The `power` ufunc has two inputs.",
+   "The `exp` ufunc has one input."
+  ],
+  "gotchas": [],
+  "checkedAt": "2026-12-04"
+ },
+ "ufunc.nout": {
+  "sourceUrl": "https://numpy.org/doc/stable/reference/generated/numpy.ufunc.nout.html#numpy.ufunc.nout",
+  "sourceTitle": "numpy.ufunc.nout — NumPy v2.5 Manual",
+  "summary": "`numpy.ufunc.nout` gives the number of output arguments handled by a NumPy ufunc. Its value is always at least 1.",
+  "explanation": "Read the `nout` attribute on a NumPy ufunc to learn how many arguments it treats as outputs. Every ufunc reports at least one because ufuncs can accept output arguments.",
+  "syntax": "ufunc.nout",
+  "parameters": [],
+  "returns": "",
+  "example": {
+   "title": "Read a ufunc's output count",
+   "code": "import numpy as np\n\nprint(np.add.nout)\nprint(np.exp.nout)",
+   "language": "python",
+   "explanation": "This prints the number of output values accepted by each universal function."
+  },
+  "useCases": [
+   {
+    "title": "Inspect output structure",
+    "scenario": "Inspect a ufunc before writing generic code that handles its outputs."
+   },
+   {
+    "title": "Validate output count",
+    "scenario": "Check whether a ufunc reports one or more output arguments."
+   }
+  ],
+  "related": [
+   "numpy.ufunc",
+   "numpy.ufunc.nin",
+   "numpy.ufunc.nargs"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "What does `numpy.ufunc.nout` tell you?",
+    "answer": "`nout` is a data attribute on a ufunc. It gives the number of arguments that the ufunc treats as outputs.",
+    "followUp": "Why is the minimum value 1? Every ufunc can accept output arguments, so the documented minimum is one."
+   },
+   {
+    "question": "What value does `np.add.nout` have?",
+    "answer": "For example, `np.add.nout` is `1`. This means the ufunc has one output argument.",
+    "followUp": "How can you inspect it? Access the attribute directly, such as `np.add.nout`."
+   },
+   {
+    "question": "Which objects expose this attribute?",
+    "answer": "The attribute applies to NumPy universal functions, such as `add`, `multiply`, `power`, and `exp`. The documentation shows each of these with a value of `1`.",
+    "followUp": "What should you check before using a different ufunc? Read that ufunc's own `nout` value, because the output count belongs to the individual ufunc."
+   }
+  ],
+  "keyPoints": [
+   "`nout` reports how many outputs the ufunc handles.",
+   "It is a data attribute, not a function that you call.",
+   "All ufuncs have a minimum `nout` value of 1.",
+   "The documented example reads the attribute from `np.add`.",
+   "The documented examples also show `np.multiply.nout`.",
+   "The `power` ufunc is another documented example.",
+   "The `exp` ufunc is shown with the same attribute."
+  ],
+  "gotchas": [
+   "The value cannot be zero. A ufunc always has at least one output argument."
+  ],
+  "checkedAt": "2026-12-04"
+ },
+ "ufunc.ntypes": {
+  "sourceUrl": "https://numpy.org/doc/stable/reference/generated/numpy.ufunc.ntypes.html#numpy.ufunc.ntypes",
+  "sourceTitle": "numpy.ufunc.ntypes — NumPy v2.5 Manual",
+  "summary": "`ufunc.ntypes` reports how many numerical NumPy type entries a universal function supports. For example, `np.add.ntypes` returns 22.",
+  "explanation": "A ufunc can support different NumPy input types through separate implementations. The `ntypes` property reports how many such type entries the ufunc has. For example, `np.add.ntypes` is 22, while `np.exp.ntypes` is 10.",
+  "syntax": "ufunc.ntypes",
+  "parameters": [],
+  "returns": "An integer giving the number of supported numerical type entries for the ufunc.",
+  "example": {
+   "title": "Read a ufunc's type count",
+   "code": "import numpy as np\n\nprint(np.add.ntypes)\nprint(np.multiply.ntypes)",
+   "language": "python",
+   "explanation": "This prints the number of supported type-specific implementations for two universal functions."
+  },
+  "useCases": [
+   {
+    "title": "Compare ufunc support",
+    "scenario": "Compare the type coverage of several ufuncs before choosing one for mixed numeric data."
+   },
+   {
+    "title": "Inspect a ufunc",
+    "scenario": "Display a quick summary of a ufunc's supported numerical type count during debugging."
+   }
+  ],
+  "related": [
+   "numpy.ufunc.types"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "What does `ufunc.ntypes` return?",
+    "answer": "`ntypes` is a ufunc property that gives the number of supported type entries. It describes how many numerical NumPy type implementations the ufunc can operate on.",
+    "followUp": "How can you inspect the actual type signatures? Use the related `ufunc.types` attribute."
+   },
+   {
+    "question": "Why can two ufuncs have different `ntypes` values?",
+    "answer": "Different ufuncs have different counts because they support different sets of numerical types. The documentation gives 22 for `np.add`, 23 for `np.multiply`, 21 for `np.power`, 10 for `np.exp`, and 16 for `np.remainder`.",
+    "followUp": "Which property exposes the supported type signatures rather than only their count? `ufunc.types`."
+   },
+   {
+    "question": "How do you use this property in Python?",
+    "answer": "Access it on a ufunc object, such as `np.add.ntypes`. The result is an integer count; the documented example prints `22` for `np.add`.",
+    "followUp": "How would you compare several ufuncs? Read each object's `ntypes` value and compare the resulting integers."
+   }
+  ],
+  "keyPoints": [
+   "`ntypes` gives the number of type entries associated with a ufunc.",
+   "The count concerns numerical NumPy types that the ufunc can use.",
+   "The page states that the numerical NumPy types described here total 18.",
+   "The property reflects the types on which the ufunc can operate.",
+   "Use `numpy.ufunc.types` when you need the related type information rather than only this count."
+  ],
+  "gotchas": [
+   "The count is about the numerical NumPy type entries supported by the ufunc. It is not simply the number of input or output arguments."
+  ],
+  "checkedAt": "2026-12-04"
+ },
+ "ufunc.outer": {
+  "sourceUrl": "https://numpy.org/doc/stable/reference/generated/numpy.ufunc.outer.html#numpy.ufunc.outer",
+  "sourceTitle": "numpy.ufunc.outer — NumPy v2.5 Manual",
+  "summary": "`ufunc.outer` applies a NumPy ufunc to every pair of values from two inputs. It preserves all dimensions of the first input and then appends all dimensions of the second.",
+  "explanation": "`ufunc.outer` applies a universal function to every pair of values from two inputs. The output keeps all dimensions of the first input, followed by all dimensions of the second input.",
+  "syntax": "ufunc.outer(A, B, /, **kwargs)",
+  "parameters": [
+   {
+    "name": "A",
+    "type": "array_like",
+    "description": "First array-like input."
+   },
+   {
+    "name": "B",
+    "type": "array_like",
+    "description": "Second array-like input."
+   },
+   {
+    "name": "**kwargs",
+    "type": "any",
+    "description": "Keyword arguments passed to the ufunc, such as `dtype` or `out`."
+   }
+  ],
+  "returns": "`r`, an ndarray containing the pairwise ufunc results.",
+  "example": {
+   "title": "Outer product of all value pairs",
+   "code": "import numpy as np\n\nA = np.array([[1, 2, 3], [4, 5, 6]])\nB = np.array([[1, 2, 3, 4]])\nC = np.multiply.outer(A, B)\n\nprint(C.shape)\nprint(C[1, 2, 0, 3])  # 24",
+   "language": "python",
+   "explanation": "The result has one group of dimensions from A and one group from B. Each output value multiplies one value from A by one value from B."
+  },
+  "useCases": [
+   {
+    "title": "Pairwise products",
+    "scenario": "Create a multiplication table or pairwise product matrix from two one-dimensional arrays."
+   },
+   {
+    "title": "General pairwise operations",
+    "scenario": "Apply addition, comparison, or another ufunc to every cross-input pair."
+   },
+   {
+    "title": "Multidimensional combinations",
+    "scenario": "Keep multidimensional structure while combining every value from two arrays."
+   }
+  ],
+  "related": [
+   "numpy.outer",
+   "numpy.tensordot",
+   "numpy.multiply.outer",
+   "ufunc"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "How does `ufunc.outer` determine the output shape?",
+    "answer": "The output has `A.ndim + B.ndim` dimensions. Its index contains all indices for A first, then all indices for B.",
+    "followUp": "What shape results from inputs with shapes `(2, 3)` and `(1, 4)`? The shape is `(2, 3, 1, 4)` because the input dimensions are joined."
+   },
+   {
+    "question": "What does `np.multiply.outer` calculate?",
+    "answer": "For one-dimensional inputs, it computes the ufunc for every pair of elements. For multiplication, each output cell is one element from the first input times one element from the second.",
+    "followUp": "How can the operation be generalized beyond multiplication? Use another ufunc, such as `np.add.outer`, with the same pairwise structure."
+   },
+   {
+    "question": "Which keyword arguments can be passed to `ufunc.outer`?",
+    "answer": "The method accepts extra keyword arguments and passes them to the ufunc. Common examples include `dtype` and `out`.",
+    "followUp": "Why might `out` be useful? It lets the caller provide the destination array for the result, when its shape and type are suitable."
+   }
+  ],
+  "keyPoints": [
+   "The chosen ufunc runs on every pair made from one value in A and one value in B.",
+   "If A has M dimensions and B has N dimensions, the result has M plus N dimensions.",
+   "Output indexing first uses all indices from A, then all indices from B.",
+   "With one-dimensional inputs, the result is a two-dimensional pairwise table.",
+   "Keyword arguments can control details such as the output data type or destination array.",
+   "A zero-axis tensor dot product and multiplication outer produce the same result for any input dimensions."
+  ],
+  "gotchas": [
+   "`numpy.outer` is different: it flattens every input to one dimension before computing the result."
+  ],
+  "checkedAt": "2026-12-04"
+ },
+ "ufunc.reduce": {
+  "sourceUrl": "https://numpy.org/doc/stable/reference/generated/numpy.ufunc.reduce.html#numpy.ufunc.reduce",
+  "sourceTitle": "numpy.ufunc.reduce — NumPy v2.5 Manual",
+  "summary": "numpy.ufunc.reduce repeatedly applies a universal function along one or more axes, reducing the array’s dimensionality. You can control the data type, output location, starting value, and included elements.",
+  "explanation": "A ufunc reduction combines values along selected array axes. It applies the ufunc repeatedly, can start with an initial value, and can skip values selected by where.",
+  "syntax": "ufunc.reduce(array, axis=0, dtype=None, out=None, keepdims=False, initial=<no value>, where=True)",
+  "parameters": [
+   {
+    "name": "array",
+    "type": "array_like",
+    "description": "Input array or array-like object."
+   },
+   {
+    "name": "axis",
+    "type": "None, int, or tuple of ints",
+    "description": "Axis or axes to reduce; defaults to 0. Use None for all axes or a tuple for multiple axes."
+   },
+   {
+    "name": "dtype",
+    "type": "data-type code, optional",
+    "description": "Data type used for the operation."
+   },
+   {
+    "name": "out",
+    "type": "ndarray, None, or tuple of ndarray and None, optional",
+    "description": "Array where the result is stored."
+   },
+   {
+    "name": "keepdims",
+    "type": "bool, optional",
+    "description": "Whether to retain reduced axes with size one."
+   },
+   {
+    "name": "initial",
+    "type": "scalar, optional",
+    "description": "Starting value for the reduction."
+   },
+   {
+    "name": "where",
+    "type": "array_like of bool, optional",
+    "description": "Boolean selector, broadcast to the input shape."
+   }
+  ],
+  "returns": "ndarray containing the reduced array; when out is supplied, the return value refers to out.",
+  "example": {
+   "title": "Reduce rows with addition",
+   "code": "import numpy as np\n\nx = np.array([[1, 2], [3, 4]])\nresult = np.add.reduce(x, axis=1)\nprint(result)  # [3 7]",
+   "language": "python",
+   "explanation": "This adds values across each row and removes axis 1."
+  },
+  "useCases": [
+   {
+    "title": "Aggregate an axis",
+    "scenario": "Sum or multiply values along rows, columns, or other dimensions."
+   },
+   {
+    "title": "Filter included values",
+    "scenario": "Ignore entries selected by a Boolean mask during a reduction."
+   },
+   {
+    "title": "Handle empty input",
+    "scenario": "Provide a safe result for an empty reduction when the operation has no identity."
+   },
+   {
+    "title": "Reuse output storage",
+    "scenario": "Write the reduced values into an existing output array."
+   }
+  ],
+  "related": [
+   "numpy.add.reduce",
+   "numpy.minimum.reduce",
+   "numpy.ufunc"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "What does the axis argument control?",
+    "answer": "The default axis is 0, so the first dimension is reduced. A negative axis counts from the last dimension toward the first.",
+    "followUp": "What does axis=None do? It reduces over every axis, producing a scalar for a fully reduced array."
+   },
+   {
+    "question": "How does ufunc.reduce combine values?",
+    "answer": "The ufunc is applied cumulatively along the selected axis. For example, np.add.reduce is the reduction form of summing values along that axis.",
+    "followUp": "How can selected values be excluded? Pass a Boolean where array; it is broadcast to the input shape and selects included elements."
+   },
+   {
+    "question": "When should initial be used?",
+    "answer": "initial supplies a starting value for the reduction. It can allow an empty reduction for a ufunc without an identity, such as minimum, when the initial value is appropriate.",
+    "followUp": "What happens if out is supplied? The result is stored there, and the returned value refers to that output array."
+   }
+  ],
+  "keyPoints": [
+   "reduce normally removes the selected axis from the result by repeatedly applying the ufunc.",
+   "Set axis=None to reduce across every axis.",
+   "A tuple of axis numbers lets one call reduce across several axes.",
+   "Negative axis values select dimensions from the end.",
+   "where is broadcast to the input shape and controls which values participate.",
+   "dtype chooses the type used while performing the reduction.",
+   "out provides the destination array for the reduced result."
+  ],
+  "gotchas": [
+   "Without an identity or initial value, an empty reduction raises an error.",
+   "Do not reduce multiple axes with an operation whose order or grouping changes the result.",
+   "Use initial with identity-free operations such as minimum when empty or filtered input is possible."
+  ],
+  "checkedAt": "2026-12-04"
+ },
+ "ufunc.reduceat": {
+  "sourceUrl": "https://numpy.org/doc/stable/reference/generated/numpy.ufunc.reduceat.html#numpy.ufunc.reduceat",
+  "sourceTitle": "numpy.ufunc.reduceat — NumPy v2.5 Manual",
+  "summary": "Applies a ufunc reduction to several local slices along one axis. The indices list defines each slice, and the output has one position for each index.",
+  "explanation": "The method applies a ufunc reduction to each range along one axis. Each range starts at one value in indices and ends before the next start; the final range ends at the axis length. When a start is not less than its next start, the output uses the single value at that start.",
+  "syntax": "ufunc.reduceat(array, indices, axis=0, dtype=None, out=None)",
+  "parameters": [
+   {
+    "name": "array",
+    "type": "array_like",
+    "description": "Array-like input on which the ufunc operates."
+   },
+   {
+    "name": "indices",
+    "type": "array_like",
+    "description": "Indices that define the starts and ends of the local ranges."
+   },
+   {
+    "name": "axis",
+    "type": "int, optional",
+    "description": "Axis on which to apply the reduction. The default is 0."
+   },
+   {
+    "name": "dtype",
+    "type": "data-type code, optional",
+    "description": "Data type used for the operation."
+   },
+   {
+    "name": "out",
+    "type": "ndarray, None, or tuple of ndarray and None, optional",
+    "description": "Destination for the result. If omitted, NumPy allocates an array."
+   }
+  ],
+  "returns": "The reduced values as an ndarray; when out is supplied, the result is stored there and returned.",
+  "example": {
+   "title": "Sum local ranges",
+   "code": "import numpy as np\n\nvalues = np.arange(8)\nstarts = [0, 4, 1, 5, 2, 6, 3, 7]\nresult = np.add.reduceat(values, starts)[::2]\nprint(result)  # [ 6 10 14 18]",
+   "language": "python",
+   "explanation": "This computes sums for four pairs of successive values by using alternating slice starts."
+  },
+  "useCases": [
+   {
+    "title": "Reduce local ranges",
+    "scenario": "You need sums or products for several ranges in one array."
+   },
+   {
+    "title": "Process a selected axis",
+    "scenario": "You need reductions along rows or columns of a multidimensional array."
+   },
+   {
+    "title": "Control output size with indices",
+    "scenario": "You need a result with a custom number of positions."
+   }
+  ],
+  "related": [
+   "numpy.ufunc.reduce",
+   "numpy.ufunc.accumulate",
+   "numpy.add.reduceat",
+   "numpy.multiply.reduceat"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "What does reduceat do?",
+    "answer": "It performs separate local reductions along one axis. For each index, it reduces the slice from that index up to the next index; the last slice ends at the axis length.",
+    "followUp": "What happens when two neighboring indices are not increasing? The result for that position is the element at the current index instead of a reduced slice."
+   },
+   {
+    "question": "What determines the output shape?",
+    "answer": "The output size follows the number of entries in indices. Therefore, it can be larger than the input along the selected axis.",
+    "followUp": "How can the output exceed the input? Supplying more index entries than the input axis length creates more output positions."
+   },
+   {
+    "question": "What do axis, dtype, and out control?",
+    "answer": "axis selects the dimension whose slices are reduced. dtype controls the computation type, and out specifies where NumPy stores the result.",
+    "followUp": "What is the default dtype? It normally comes from out when out is supplied, otherwise from array, with some precision-preserving upcasts."
+   }
+  ],
+  "keyPoints": [
+   "Use it to reduce multiple local ranges along one chosen axis.",
+   "The final range automatically continues to the end of the selected axis.",
+   "Changing the number of indices changes the output shape along the reduced axis.",
+   "The axis argument chooses which dimension receives the local reductions.",
+   "Specify dtype when the reduction should run using a chosen data type.",
+   "Pass out to place the reduced values into a supplied destination array."
+  ],
+  "gotchas": [
+   "If a start index is greater than or equal to the next start index, no reduction range is used; the single selected element becomes the result.",
+   "A negative index or an index outside the array raises an error.",
+   "The output can have more entries than the input axis when indices has more elements."
+  ],
+  "checkedAt": "2026-12-04"
+ },
+ "ufunc.resolve_dtypes": {
+  "sourceUrl": "https://numpy.org/doc/stable/reference/generated/numpy.ufunc.resolve_dtypes.html#numpy.ufunc.resolve_dtypes",
+  "sourceTitle": "numpy.ufunc.resolve_dtypes — NumPy v2.5 Manual",
+  "summary": "Resolves the dtypes that a NumPy ufunc will use. It returns types for inputs and outputs, which can differ from the types you pass.",
+  "explanation": "Pass one dtype for each ufunc operand. Use `None` when NumPy must choose an output dtype. The method returns the complete dtype tuple that the operation would use, including any needed casting. `signature` can require exact DType classes, while `casting` limits allowed conversions. Set `reduction=True` when resolving a reduction.",
+  "syntax": "ufunc.resolve_dtypes(dtypes, *, signature=None, casting=None, reduction=False)",
+  "parameters": [
+   {
+    "name": "dtypes",
+    "type": "tuple of dtypes, None, or literal int, float, complex",
+    "description": "A tuple containing one dtype, `None`, or the literal `int`, `float`, or `complex` for each operand."
+   },
+   {
+    "name": "signature",
+    "type": "tuple of DTypes or None",
+    "description": "Optional tuple of DType classes that fixes the exact type of selected operands."
+   },
+   {
+    "name": "casting",
+    "type": "{'no', 'equiv', 'safe', 'same_kind', 'unsafe'}",
+    "description": "Optional casting rule: `no`, `equiv`, `safe`, `same_kind`, or `unsafe`."
+   },
+   {
+    "name": "reduction",
+    "type": "boolean",
+    "description": "Whether to apply reduction-specific promotion and type-resolution rules."
+   }
+  ],
+  "returns": "A tuple containing the dtypes NumPy would use for all operands.",
+  "example": {
+   "title": "Resolve ufunc dtypes",
+   "code": "import numpy as np\n\nu = np.add\ndtypes = (np.dtype(np.int32), np.dtype(np.float32), None)\nresolved = u.resolve_dtypes(dtypes)\n\nprint(resolved)",
+   "language": "python",
+   "explanation": "This asks `np.add` which dtypes it will use for two inputs and one output."
+  },
+  "useCases": [
+   {
+    "title": "Preview ufunc types",
+    "scenario": "Inspect type promotion before running a ufunc."
+   },
+   {
+    "title": "Validate casting",
+    "scenario": "Check whether a planned conversion is allowed."
+   },
+   {
+    "title": "Resolve reduction dtypes",
+    "scenario": "Model dtype selection for a ufunc reduction."
+   }
+  ],
+  "related": [
+   "numpy.ufunc",
+   "numpy.ufunc.__call__",
+   "numpy.ufunc.reduce",
+   "numpy.dtype"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "What does `resolve_dtypes` return?",
+    "answer": "It returns the dtypes selected for every operand in the ufunc calculation. The returned tuple includes both input and output dtypes, and it can differ from the dtypes passed in.",
+    "followUp": "What does `None` mean in the input tuple? It marks an output operand whose dtype NumPy must determine."
+   },
+   {
+    "question": "What are `signature` and `casting` used for?",
+    "answer": "`signature` fixes the exact DType class for selected operands. `casting` controls which conversions are allowed when the operation needs casting.",
+    "followUp": "How can a reduction change resolution? Pass `reduction=True`; reduction promotion and type-resolution rules differ slightly from a normal ufunc call."
+   },
+   {
+    "question": "Why can Python scalar types matter here?",
+    "answer": "Pass weak Python types such as `int`, `float`, or `complex` when representing untyped Python input. The method cannot use actual values, so it applies NEP 50 rules.",
+    "followUp": "How are reductions commonly represented? A reduction often uses a tuple such as `(None, np.dtype(\"i2\"), None)`, because the first input also acts as the output."
+   }
+  ],
+  "keyPoints": [
+   "Use this method to inspect the dtypes chosen for a ufunc operation.",
+   "The result includes every operand, and NumPy may choose types different from the ones supplied.",
+   "Use `None` for an output when its dtype should be resolved.",
+   "Use `signature` to require exact DType classes for particular operands.",
+   "Use `casting` to set the permitted conversion policy.",
+   "Set `reduction=True` when resolving dtypes for a reduction."
+  ],
+  "gotchas": [
+   "The method does not inspect actual array values. It always uses NEP 50 type-resolution rules.",
+   "The default is `same_kind`, but reductions use `unsafe` casting by default."
+  ],
+  "checkedAt": "2026-12-04"
+ },
+ "ufunc.signature": {
+  "sourceUrl": "https://numpy.org/doc/stable/reference/generated/numpy.ufunc.signature.html#numpy.ufunc.signature",
+  "sourceTitle": "numpy.ufunc.signature — NumPy v2.5 Manual",
+  "summary": "A ufunc signature defines the core dimensions of a generalized ufunc. Remaining dimensions are loop dimensions that broadcast together.",
+  "explanation": "A ufunc signature describes the core dimensions used by a generalized ufunc. Dimensions with the same label must have equal sizes. Other dimensions are loop dimensions and are broadcast together.",
+  "syntax": "ufunc.signature",
+  "parameters": [],
+  "returns": "A signature string describing the ufunc's core dimensions, or None for scalar ufuncs.",
+  "example": {
+   "title": "Read ufunc signatures",
+   "code": "import numpy as np\n\nprint(np.linalg._umath_linalg.det.signature)\nprint(np.matmul.signature)\nprint(np.add.signature)",
+   "language": "python",
+   "explanation": "This prints signatures for matrix determinant, matrix multiplication, and scalar addition."
+  },
+  "useCases": [
+   {
+    "title": "Understand array shape rules",
+    "scenario": "Inspect a generalized ufunc"
+   },
+   {
+    "title": "Read matrix dimension requirements",
+    "scenario": "Check matrix operations"
+   },
+   {
+    "title": "Distinguish scalar ufuncs",
+    "scenario": "Identify scalar behavior"
+   }
+  ],
+  "related": [
+   "numpy.ufunc",
+   "numpy.matmul",
+   "numpy.add",
+   "numpy.linalg._umath_linalg.det"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "What does a generalized ufunc signature describe?",
+    "answer": "The signature shows how each array shape is split into core and loop dimensions. Core dimensions appear in parentheses, while remaining dimensions are loop dimensions.",
+    "followUp": "What happens to loop dimensions? They are broadcast together after the core dimensions are removed."
+   },
+   {
+    "question": "How are core dimensions with the same label handled?",
+    "answer": "Matching labels represent shared core dimensions. Their sizes must be equal, and broadcasting is not applied to these dimensions.",
+    "followUp": "How can a matrix multiplication signature express optional dimensions? It can use labels such as n? and m? in the documented matmul signature."
+   },
+   {
+    "question": "What does None mean for a ufunc signature?",
+    "answer": "A scalar ufunc has signature None. This has the same meaning as an empty core signature for every input and output, such as (),()->().",
+    "followUp": "What is the determinant signature shown in the documentation? It is (m,m)->(), meaning a square matrix produces a scalar."
+   }
+  ],
+  "keyPoints": [
+   "The signature separates each input and output shape into core dimensions and loop dimensions.",
+   "Signature dimensions map to dimensions in the corresponding array.",
+   "Matching starts with the last dimensions of the array shape.",
+   "After core dimensions are removed, the remaining dimensions are broadcast.",
+   "The broadcast dimensions form the ufunc's loop dimensions.",
+   "The documented matmul signature includes shared k and optional n and m dimensions."
+  ],
+  "gotchas": [
+   "Dimensions with the same label do not broadcast. Their sizes must match exactly.",
+   "A scalar ufunc has None instead of an explicit empty signature."
+  ],
+  "checkedAt": "2026-12-04"
+ },
+ "ufunc.types": {
+  "sourceUrl": "https://numpy.org/doc/stable/reference/generated/numpy.ufunc.types.html#numpy.ufunc.types",
+  "sourceTitle": "numpy.ufunc.types — NumPy v2.5 Manual",
+  "summary": "`ufunc.types` lists the data-type signatures supported by a NumPy ufunc. Each signature shows input type codes, `->`, and the output type code.",
+  "explanation": "Access the `types` attribute on a NumPy ufunc to inspect its supported data-type signatures. Each item uses character codes for the input types, followed by `->`, then the output type.",
+  "syntax": "ufunc.types",
+  "parameters": [],
+  "returns": "A list of strings containing the ufunc's supported input-to-output data-type signatures, expressed with character codes.",
+  "example": {
+   "title": "List supported addition signatures",
+   "code": "import numpy as np\n\nfor signature in np.add.types[:3]:\n    print(signature)",
+   "language": "python",
+   "explanation": "This prints the first three supported input-to-output type signatures for the addition ufunc."
+  },
+  "useCases": [
+   {
+    "title": "Inspect supported types",
+    "scenario": "Check which type combinations a ufunc supports before choosing input arrays."
+   },
+   {
+    "title": "Compare ufunc behavior",
+    "scenario": "Compare the signatures of operations such as `add`, `power`, and `exp`."
+   },
+   {
+    "title": "Create debugging information",
+    "scenario": "Build diagnostic output that reports a ufunc's available type signatures."
+   }
+  ],
+  "related": [
+   "numpy.ufunc.ntypes"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "What does `numpy.ufunc.types` return?",
+    "answer": "`ufunc.types` returns a list of supported type signatures for a ufunc. A signature describes the input data types and the output data type, such as `bb->b`.",
+    "followUp": "How can you inspect how many signatures a ufunc provides? Use the related `ufunc.ntypes` attribute, which reports the number of supported type signatures."
+   },
+   {
+    "question": "How should a type signature be read?",
+    "answer": "Each list entry uses the form input types, then `->`, then the output type. For example, `e->e` describes one input and one output using NumPy character codes.",
+    "followUp": "What does a signature with several input characters mean? It represents a ufunc with several inputs, with the characters before `->` describing them in order."
+   },
+   {
+    "question": "Do all ufuncs have the same entries in `types`?",
+    "answer": "The supported signatures depend on the ufunc. For example, `np.exp.types` lists unary signatures, while `np.add.types` lists signatures for addition with multiple inputs.",
+    "followUp": "How would you inspect signatures for another operation? Access that operation's ufunc and read its own `types` attribute, such as `np.power.types`."
+   }
+  ],
+  "keyPoints": [
+   "The attribute returns a list of type signatures grouped from inputs to output.",
+   "It is a data attribute that lists the data-type domain-to-range groupings the ufunc can provide.",
+   "The listed groupings describe the type combinations that the ufunc can deliver.",
+   "For example, the addition ufunc exposes signatures such as `??->?`, `bb->b`, and `BB->B`.",
+   "A unary ufunc can show one input code and one output code, as in the exponential function's signatures."
+  ],
+  "gotchas": [
+   "The entries do not contain full dtype names. Decode the character codes with NumPy's dtype character-code documentation when needed."
   ],
   "checkedAt": "2026-12-04"
  },

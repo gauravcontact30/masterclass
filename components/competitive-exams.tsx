@@ -7,7 +7,7 @@ import { useLanguage } from "./language-provider";
 import { hindiPaper, hindiQuestion } from "@/lib/locales/exam-hi-reviewed";
 import { RouteH1 } from "@/components/route-heading";
 import { Pager } from "@/components/pager";
-import { useDeferredValue, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useDeferredValue, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { ArrowDownAZ, ArrowDownWideNarrow, BookOpen, Building2, CalendarClock, Languages, CalendarDays, CircleCheck, ExternalLink, FileText, Flame, LayoutGrid, ListChecks, MessageSquareText, PencilLine, Scale, Star, Trophy, X, Zap } from "lucide-react";
 import { QuickQa } from "@/components/quick-qa";
 import type { QuickItem } from "@/lib/quick-qa";
@@ -26,7 +26,13 @@ import { ExamSelect } from "./exam-select";
 import shared from "./board-exams.module.css";
 import styles from "./competitive-exams.module.css";
 import dynamic from "next/dynamic";
-import { buildExamPapers, COMPETITIVE_YEARS, SUPER_TET_YEARS, TET_YEARS } from "@/lib/competitive-exams/papers";
+import { buildExamPapers, COMPETITIVE_YEARS } from "@/lib/competitive-exams/papers";
+import { TET_PAPERS, stub as tetStub } from "@/lib/competitive-exams/tet-papers";
+import { READY_TET_PAPERS } from "@/lib/competitive-exams/tet-papers-ready";
+import type { Paper } from "@/lib/board-exams/sample-papers";
+import type { RemotePaper } from "./exam-sample-papers";
+import { requestJson } from "@/lib/client";
+import { PORTALS } from "@/lib/portal";
 // Sample Papers loads with its tab, so the other question types do not ship it.
 const ExamSamplePapers = dynamic(() => import("./exam-sample-papers").then(m => m.ExamSamplePapers), { loading: () => <div className={shared.skeleton} aria-busy="true" aria-label="Loading papers"><span /><span /><span /></div> });
 
@@ -172,7 +178,8 @@ function SubjectiveList({ items, terms, start, exam }: { items: Subjective[]; te
 }
 
 /** `context`: which dashboard hosts the page (Exams portal or Learning Dashboard), for the eyebrow label. */
-export function CompetitiveExams({ initial, context = "exams" }: { initial?: { exam?: string; type?: string }; context?: "exams" | "learning" }) {
+/** `paid`: the account has a paid membership (not a trial), which opens every TET year paper; the server checks again. */
+export function CompetitiveExams({ initial, context = "exams", paid = false }: { initial?: { exam?: string; type?: string }; context?: "exams" | "learning"; paid?: boolean }) {
   const { dictionary, localize, english } = useExamLocale();
   const { language, setLanguage } = useLanguage(); const hindi = language === "hi"; const tr = useTr();
   const first = Math.max(0, EXAMS.findIndex(e => e.id === initial?.exam));
@@ -219,11 +226,17 @@ export function CompetitiveExams({ initial, context = "exams" }: { initial?: { e
   // the year-wise papers read the English "asked" notes (lib/locales/exam-hi-reviewed.ts).
   const paperSet = useMemo(() => {
     if (kind !== "papers" || loaded?.id !== examId) return null;
-    const set = buildExamPapers(loaded.pack, examId, exam.name);
+    const built = buildExamPapers(loaded.pack, examId, exam.name);
+    // TET: the year tab holds the full-length CTET, UPTET and Super TET papers (lib/competitive-exams/tet-papers.ts),
+    // already in the reader's medium; their questions load when a paper is opened.
+    const set = examId === "tet" ? { ...built, years: TET_PAPERS.filter(p => READY_TET_PAPERS.includes(p.id)).map(p => tetStub(p, hindi)) } : built;
     if (!hindi) return set;
     const paper = (p: (typeof set.sample)[number]) => hindiPaper(p, dictionary);
-    return { ...set, sample: set.sample.map(paper), mock: set.mock.map(paper), years: set.years.map(paper), asked: set.asked.map(q => hindiQuestion(q, dictionary)) };
+    return { ...set, sample: set.sample.map(paper), mock: set.mock.map(paper), years: examId === "tet" ? set.years : set.years.map(paper), asked: set.asked.map(q => hindiQuestion(q, dictionary)) };
   }, [kind, loaded, examId, exam.name, hindi, dictionary]);
+  const loadTetPaper = useCallback((paper: Paper): Promise<RemotePaper> => requestJson<{ paper?: Paper; locked?: "signin_required" | "subscription_required" }>(`/api/exams/tet-papers/${encodeURIComponent(paper.remote!.id)}?lang=${hindi ? "hi" : "en"}`)
+    .then(data => data.paper ?? (data.locked ? { locked: data.locked } : null)), [hindi]);
+  const tetLocked = useCallback((paper: Paper) => Boolean(paper.remote && !paper.remote.free && !paid), [paid]);
   const terms = useMemo(() => words(deferred), [deferred]);
   const all = useMemo<(Objective | Subjective)[]>(() => source && (kind === "objective" || kind === "subjective") ? source[kind] : [], [source, kind]);
   const subjects = useMemo(() => [...new Set(all.map(item => item.subject))], [all]);
@@ -264,8 +277,8 @@ export function CompetitiveExams({ initial, context = "exams" }: { initial?: { e
   const openSubject = (name: string, next: "objective" | "subjective") => { pickKind(next); setSubject(name); requestAnimationFrame(toPanel); };
   const KINDS: { id: Kind; label: string; hint: string; icon: typeof ListChecks; count: number | null }[] = [
     { id: "topics", label: "Subjects & Topics", hint: "Every subject as a picture card", icon: LayoutGrid, count: source ? subjectCards.length : null },
-    { id: "papers", label: "Sample Papers", hint: examId === "tet" ? tr(`Sample, mock & ${TET_YEARS.length} years of TET/Super TET`, `सैंपल, मॉक व ${TET_YEARS.length} वर्षों के TET/सुपर TET पेपर`) : tr(`Sample, mock & ${COMPETITIVE_YEARS.length} years`, `सैंपल, मॉक व ${COMPETITIVE_YEARS.length} वर्षों के पेपर`), icon: FileText,
-      count: source ? 12 + (examId === "tet" ? TET_YEARS.length + SUPER_TET_YEARS.length : COMPETITIVE_YEARS.length) : null },
+    { id: "papers", label: "Sample Papers", hint: examId === "tet" ? tr(`Sample, mock & ${READY_TET_PAPERS.length} full CTET, UPTET & Super TET papers`, `सैंपल, मॉक व ${READY_TET_PAPERS.length} पूरे CTET, UPTET व सुपर TET पेपर`) : tr(`Sample, mock & ${COMPETITIVE_YEARS.length} years`, `सैंपल, मॉक व ${COMPETITIVE_YEARS.length} वर्षों के पेपर`), icon: FileText,
+      count: source ? 12 + (examId === "tet" ? READY_TET_PAPERS.length : COMPETITIVE_YEARS.length) : null },
     { id: "objective", label: "Objective", hint: "Multiple choice with explanations", icon: ListChecks, count: source?.objective.length ?? null },
     { id: "subjective", label: "Subjective", hint: tr(`${SUBJECTIVE_MINIMUM}+ descriptive, short and one-line answers`, `${SUBJECTIVE_MINIMUM}+ वर्णनात्मक, संक्षिप्त व एक पंक्ति के उत्तर`), icon: PencilLine, count: source?.subjective.length ?? null },
     { id: "quick", label: "Quick Q&A", hint: "200+ short, to-the-point answers", icon: Zap, count: quickItems?.length ?? null },
@@ -352,10 +365,11 @@ export function CompetitiveExams({ initial, context = "exams" }: { initial?: { e
         <SubjectGrid key={examId} cards={subjectCards} texts={subjectTexts} examName={exam.name} onOpen={openSubject} art={name => <SubjectArt key={name} src={competitiveSubjectImage(english(name))} />} />
       </>) : kind === "papers" ? (!paperSet ? <div className={shared.skeleton} aria-busy="true" aria-label="Loading papers"><span /><span /><span /></div> : <>
         <div className={shared.panelHead}><h2>{exam.name}{tr(" · Sample Papers", " · सैंपल पेपर")}</h2><p>{tr(`${paperSet.unique}+ questions with answers`, `उत्तर सहित ${paperSet.unique}+ प्रश्न`)}</p></div>
-        <ExamSamplePapers key={examId} set={paperSet} boardName={exam.name} title={exam.name} copy={{
+        <ExamSamplePapers key={examId} set={paperSet} boardName={exam.name} title={exam.name}
+          {...(examId === "tet" ? { loadRemote: loadTetPaper, isLocked: tetLocked, plansHref: context === "learning" ? PORTALS.tech.plans : PORTALS.competitive.plans } : {})} copy={{
           yearsTab: tr(`Previous ${new Set(paperSet.years.map(p => p.year)).size} years`, `पिछले ${new Set(paperSet.years.map(p => p.year)).size} वर्ष`),
-          lede: hindi ? <>{exam.name}: {paperSet.sample[0]?.questions.length} प्रश्नों वाले {paperSet.sample.length + paperSet.mock.length + paperSet.years.length} पेपरों में उत्तर सहित {paperSet.unique}+ अलग-अलग वस्तुनिष्ठ प्रश्न, और स्टार रेटिंग सहित {paperSet.asked.length} सबसे ज़्यादा पूछे गए प्रश्न (वस्तुनिष्ठ व लिखित)। अंकन: {MARKING[examId].basis}।</>
-            : <>{exam.name}: {paperSet.unique}+ different objective questions with answers across {paperSet.sample.length + paperSet.mock.length + paperSet.years.length} papers of {paperSet.sample[0]?.questions.length} questions, plus {paperSet.asked.length} most asked questions (objective and written) rated by stars. Marking: {MARKING[examId].basis}.</>,
+          lede: hindi ? <>{exam.name}: {paperSet.sample[0]?.questions.length} प्रश्नों वाले {paperSet.sample.length + paperSet.mock.length + (examId === "tet" ? 0 : paperSet.years.length)} पेपरों{examId === "tet" ? ` और ${paperSet.years.length} पूरे वर्षवार पेपरों (CTET, UPTET, सुपर TET)` : ""} में उत्तर सहित {paperSet.unique}+ अलग-अलग वस्तुनिष्ठ प्रश्न, और स्टार रेटिंग सहित {paperSet.asked.length} सबसे ज़्यादा पूछे गए प्रश्न (वस्तुनिष्ठ व लिखित)। अंकन: {MARKING[examId].basis}।</>
+            : <>{exam.name}: {paperSet.unique}+ different objective questions with answers across {paperSet.sample.length + paperSet.mock.length + (examId === "tet" ? 0 : paperSet.years.length)} papers of {paperSet.sample[0]?.questions.length} questions{examId === "tet" ? ` and ${paperSet.years.length} full-length year papers (CTET, UPTET and Super TET)` : ""}, plus {paperSet.asked.length} most asked questions (objective and written) rated by stars. Marking: {MARKING[examId].basis}.</>,
           yearNote: paper => paper.note,
           askedNote: tr("Highest rated first. Stars, and the exam and years under each answer, are our editorial rating of how regularly a question or a close variant recurs, from released and memory-based papers as best recalled. A study guide, not an official count.",
             "सबसे ऊँची रेटिंग पहले। स्टार, और हर उत्तर के नीचे परीक्षा व वर्ष, हमारी संपादकीय रेटिंग हैं कि कोई प्रश्न या उससे मिलता-जुलता प्रश्न कितनी बार आता है, जारी और स्मृति-आधारित पेपरों से जितना याद है। यह अध्ययन-मार्गदर्शिका है, आधिकारिक गिनती नहीं।"),

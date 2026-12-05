@@ -148,3 +148,11 @@ div.options button[data-state="chosen"] { border-color: var(--sp-navy); backgrou
   .filterButton, .clear { flex: 1 1 auto; justify-content: center; }
 }
 @media (prefers-reduced-motion: reduce) { .reveal { transition: none; } }
+
+/* TET full papers: members-only mark and the free paper, on the year chips; the card shown in place of a locked paper. */
+.lockMark { margin-left: 4px; opacity: 0.7; vertical-align: -1px; }
+.freeMark { margin-left: 6px; padding: 1px 6px; border-radius: 999px; background: var(--sp-good-bg); color: var(--sp-good); font-size: 11px; font-weight: 700; }
+.locked { display: flex; gap: 14px; align-items: flex-start; padding: 18px; border: 1px solid var(--sp-rule); border-radius: 14px; }
+.locked h3 { margin: 0 0 6px; font-size: 16px; }
+.locked p { margin: 0 0 12px; color: var(--sp-muted); font-size: 14px; }
+@media print { .printKey { width: 100%; border-collapse: collapse; } .printKey td { border: 0.5pt solid #000; padding: 3pt 5pt; font-size: 10pt; } }

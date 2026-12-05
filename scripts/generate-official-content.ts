@@ -81,9 +81,18 @@ function searchWork(): Work[] {
 /** Agentic APIs listed from the official references know their exact page and module (scripts/import-agentic-reference.mjs). */
 const AGENTIC_SOURCES: Record<string, Record<string, { module: string; url: string }>> = (() => {
   const read = (file: string) => { const path = join(process.cwd(), "content", "official", file); return existsSync(path) ? JSON.parse(readFileSync(path, "utf8")) : {}; };
-  // NumPy and Pydantic too (scripts/import-python-reference.mjs).
-  return { ...read("python-reference.json"), ...read("agentic-reference.json") };
+  // NumPy and Pydantic too (scripts/import-python-reference.mjs), and the twelve of scripts/import-more-reference.ts.
+  const merged: Record<string, Record<string, { module: string; url: string }>> = {};
+  for (const file of ["python-reference.json", "agentic-reference.json", "more-reference.json"])
+    for (const [id, names] of Object.entries(read(file) as typeof merged)) merged[id] = { ...merged[id], ...names };
+  // A site's home page (NestJS lists every API there) names no exact page: such a card searches for its own.
+  for (const names of Object.values(merged)) for (const source of Object.values(names)) if (new URL(source.url).pathname === "/") source.url = "";
+  return merged;
 })();
+/** What a technology's cards must say beyond the usual fields. */
+const PACKAGE_NOTES: Record<string, string> = {
+  dsa: "This technology is Data Structures & Algorithms: the card is about using this built-in in algorithm problems. In the summary or a gotcha, name the data structure or algorithm it serves and state its time complexity (and space where it matters). Use the complexity the official page gives; where it gives none, state the standard one (for example, list.append is amortised O(1)) and say it is the usual CPython or engine behaviour.",
+};
 
 function apiWork(): Work[] {
   return API_PACKAGES.filter(pkg => !packages || packages.includes(pkg.id)).flatMap(pkg => {
@@ -92,10 +101,11 @@ function apiWork(): Work[] {
       const kind = API_TYPES.find(type => type.k === entry.kind)?.label ?? "identifier";
       const status = API_STATUSES.find(item => item.id === entry.status)?.label ?? "Stable";
       return {
-        file: officialSlug(pkg.id), key: entry.name, label: `${pkg.name} › ${entry.name}`, policy, url: AGENTIC_SOURCES[pkg.id]?.[entry.name]?.url,
+        file: officialSlug(pkg.id), key: entry.name, label: `${pkg.name} › ${entry.name}`, policy, url: AGENTIC_SOURCES[pkg.id]?.[entry.name]?.url || undefined,
         brief: `Identifier: ${JSON.stringify(entry.name)}\nPackage: ${pkg.name} — ${pkg.description}\nKind: ${kind}\nStatus in our catalogue: ${status}\nOfficial documentation root: ${pkg.docs}${(() => { const source = AGENTIC_SOURCES[pkg.id]?.[entry.name]; return source ? `
-Official reference page for this exact API (fetch it first): ${source.url}
-Defined in Python module: ${source.module}` : ""; })()}`,
+${source.url ? `Official reference page for this exact API (fetch it first): ${source.url}
+` : ""}Defined in module: ${source.module}` : ""; })()}${PACKAGE_NOTES[pkg.id] ? `
+${PACKAGE_NOTES[pkg.id]}` : ""}`,
       };
     });
   });

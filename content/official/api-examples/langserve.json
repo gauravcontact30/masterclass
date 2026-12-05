@@ -1,0 +1,1225 @@
+{
+ "APIHandler.astream_events": {
+  "hard": {
+   "title": "Guarded APIHandler for the astream_events endpoint",
+   "summary": "Wraps APIHandler creation in checks for the card's gotchas (leading slash in path, no run_name in config_keys, sse_starlette installed) and selects the stream-events version.",
+   "files": [
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "import importlib.util\n\nfrom langchain_core.runnables import RunnableLambda\nfrom langserve import APIHandler\n\n\ndef build_handler(runnable, path, config_keys=(\"configurable\",), version=\"v2\"):\n    # Gotcha: a path must begin with \"/\"\n    if not path.startswith(\"/\"):\n        raise ValueError(f\"path must begin with '/': {path!r}\")\n    # Gotcha: the handler sets run_name from its base URL itself\n    if \"run_name\" in config_keys:\n        raise ValueError(\"do not include 'run_name' in config_keys\")\n    # Gotcha: streaming endpoints need sse_starlette\n    if importlib.util.find_spec(\"sse_starlette\") is None:\n        raise RuntimeError(\"install sse_starlette to use the streaming endpoints\")\n    return APIHandler(\n        runnable,\n        path=path,\n        input_type=\"auto\",   # validate with the runnable's input type\n        output_type=\"auto\",  # validate with the runnable's output type\n        config_keys=config_keys,\n        include_callback_events=False,  # beta feature, keep it off\n        stream_log_name_allow_list=None,  # None permits every log name\n        astream_events_version=version,\n    )\n\n\nrunnable = RunnableLambda(lambda text: text.upper())\n\nattempts = [\n    (\"/chain\", (\"configurable\",), \"v2\"),\n    (\"chain\", (\"configurable\",), \"v2\"),\n    (\"/chain\", (\"configurable\", \"run_name\"), \"v2\"),\n    (\"/legacy\", (\"configurable\",), \"v1\"),\n]\nfor path, keys, version in attempts:\n    try:\n        handler = build_handler(runnable, path, keys, version)\n        print(f\"ok    {path} events={version} -> {type(handler).__name__}\")\n    except (ValueError, RuntimeError) as exc:\n        print(f\"error {path}: {exc}\")\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "ok    /chain events=v2 -> APIHandler\nerror chain: path must begin with '/': 'chain'\nerror /chain: do not include 'run_name' in config_keys\nok    /legacy events=v1 -> APIHandler"
+  },
+  "complex": {
+   "title": "Config-driven registry of streaming handlers",
+   "summary": "Builds several APIHandlers from a JSON config, validating each entry against the card's gotchas, with a test file that checks the registry rules.",
+   "files": [
+    {
+     "path": "handlers.json",
+     "lang": "json",
+     "code": "[\n  {\"name\": \"shout\", \"path\": \"/shout\", \"config_keys\": [\"configurable\"], \"events_version\": \"v2\", \"feedback\": true},\n  {\"name\": \"whisper\", \"path\": \"/whisper\", \"config_keys\": [\"configurable\"], \"events_version\": \"v1\", \"feedback\": false},\n  {\"name\": \"broken\", \"path\": \"broken\", \"config_keys\": [\"configurable\"], \"events_version\": \"v2\", \"feedback\": false}\n]\n"
+    },
+    {
+     "path": "app/chains.py",
+     "lang": "py",
+     "code": "from langchain_core.runnables import Runnable, RunnableLambda\n\n# Runnables available to serve, keyed by the name used in handlers.json\nCHAINS: dict[str, Runnable] = {\n    \"shout\": RunnableLambda(lambda text: text.upper()),\n    \"whisper\": RunnableLambda(lambda text: text.lower()),\n    \"broken\": RunnableLambda(lambda text: text),\n}\n"
+    },
+    {
+     "path": "app/registry.py",
+     "lang": "py",
+     "code": "import importlib.util\nimport json\nfrom pathlib import Path\n\nfrom langserve import APIHandler\n\nfrom app.chains import CHAINS\n\n\nclass ConfigError(Exception):\n    pass\n\n\ndef validate(entry: dict) -> None:\n    \"\"\"Apply the card's gotchas to one config entry.\"\"\"\n    if not entry[\"path\"].startswith(\"/\"):\n        raise ConfigError(f\"{entry['name']}: path must begin with '/'\")\n    if \"run_name\" in entry[\"config_keys\"]:\n        raise ConfigError(f\"{entry['name']}: run_name cannot be a config key\")\n    if entry[\"events_version\"] not in (\"v1\", \"v2\"):\n        raise ConfigError(f\"{entry['name']}: events_version must be v1 or v2\")\n\n\ndef build_handlers(config_file: str):\n    \"\"\"Return (handlers by name, error messages).\"\"\"\n    if importlib.util.find_spec(\"sse_starlette\") is None:\n        raise RuntimeError(\"sse_starlette is required for streaming endpoints\")\n    handlers, errors = {}, []\n    for entry in json.loads(Path(config_file).read_text()):\n        try:\n            validate(entry)\n        except ConfigError as exc:\n            errors.append(str(exc))\n            continue\n        handlers[entry[\"name\"]] = APIHandler(\n            CHAINS[entry[\"name\"]],\n            path=entry[\"path\"],\n            config_keys=tuple(entry[\"config_keys\"]),\n            include_callback_events=False,  # beta; avoid leaking details\n            enable_feedback_endpoint=entry[\"feedback\"],\n            astream_events_version=entry[\"events_version\"],\n        )\n    return handlers, errors\n"
+    },
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "from app.registry import build_handlers\n\nhandlers, errors = build_handlers(\"handlers.json\")\n\nfor name, handler in handlers.items():\n    print(f\"ready: {name} ({type(handler).__name__})\")\nfor message in errors:\n    print(f\"skipped: {message}\")\n"
+    },
+    {
+     "path": "tests/test_registry.py",
+     "lang": "py",
+     "code": "import pytest\n\nfrom app.registry import ConfigError, build_handlers, validate\n\n\ndef test_rejects_path_without_slash():\n    entry = {\"name\": \"x\", \"path\": \"x\", \"config_keys\": [], \"events_version\": \"v2\"}\n    with pytest.raises(ConfigError):\n        validate(entry)\n\n\ndef test_rejects_run_name():\n    entry = {\"name\": \"x\", \"path\": \"/x\", \"config_keys\": [\"run_name\"], \"events_version\": \"v2\"}\n    with pytest.raises(ConfigError):\n        validate(entry)\n\n\ndef test_builds_valid_handlers():\n    handlers, errors = build_handlers(\"handlers.json\")\n    assert set(handlers) == {\"shout\", \"whisper\"}\n    assert len(errors) == 1\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "ready: shout (APIHandler)\nready: whisper (APIHandler)\nskipped: broken: path must begin with '/'"
+  },
+  "checkedAt": "2026-12-05T05:44:53.645Z"
+ },
+ "APIHandler.batch": {
+  "hard": {
+   "title": "Batch route with shared, per-input and invalid configs",
+   "summary": "Calls the generated batch route with a single config object, a per-input config list, and the mismatched or wrongly typed configs from the card's gotchas.",
+   "files": [
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "from fastapi import FastAPI\nfrom fastapi.testclient import TestClient\nfrom langchain_core.runnables import RunnableLambda\nfrom langserve import add_routes\n\napp = FastAPI()\nrunnable = RunnableLambda(lambda text: text.upper())\n# add_routes creates POST /upper/batch, which is served by APIHandler.batch\nadd_routes(app, runnable, path=\"/upper\")\n\nclient = TestClient(app)\ninputs = [\"alpha\", \"beta\", \"gamma\"]\n\n\ndef call(label, body):\n    resp = client.post(\"/upper/batch\", json=body)\n    if resp.status_code == 200:\n        print(label, \"->\", resp.json()[\"output\"])\n    else:\n        # validation failures come back as request/HTTP errors\n        print(label, \"-> error\", resp.status_code)\n\n\n# 1. One config object shared by every input\ncall(\"shared config\", {\"inputs\": inputs, \"config\": {\"tags\": [\"demo\"]}})\n\n# 2. A list of configs: one per input, so lengths must match\ncall(\n    \"per-input config\",\n    {\"inputs\": inputs, \"config\": [{\"tags\": [\"a\"]}, {\"tags\": [\"b\"]}, {\"tags\": [\"c\"]}]},\n)\n\n# 3. Gotcha: the config list does not match the number of inputs\ncall(\"length mismatch\", {\"inputs\": inputs, \"config\": [{}, {}]})\n\n# 4. Gotcha: config must be an object or a list, not a string\ncall(\"bad config type\", {\"inputs\": inputs, \"config\": \"fast\"})\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "shared config -> ['ALPHA', 'BETA', 'GAMMA']\nper-input config -> ['ALPHA', 'BETA', 'GAMMA']\nlength mismatch -> error 422\nbad config type -> error 422"
+  },
+  "complex": {
+   "title": "Bulk text normalizer service with a batching client",
+   "summary": "Builds a small service whose client splits large workloads into batch requests with per-item configs, and reports failed chunks instead of crashing.",
+   "files": [
+    {
+     "path": "app/chains.py",
+     "lang": "py",
+     "code": "import re\n\nfrom langchain_core.runnables import RunnableLambda\n\n\ndef _normalize(text: str) -> str:\n    # collapse whitespace and lowercase so the output is comparable\n    return re.sub(r\"\\s+\", \" \", text).strip().lower()\n\n\nnormalizer = RunnableLambda(_normalize)\n"
+    },
+    {
+     "path": "app/server.py",
+     "lang": "py",
+     "code": "from fastapi import FastAPI\nfrom langserve import add_routes\n\nfrom app.chains import normalizer\n\napp = FastAPI(title=\"Normalizer\")\n\n# Exposes /normalize/invoke, /normalize/batch (APIHandler.batch), etc.\nadd_routes(app, normalizer, path=\"/normalize\")\n"
+    },
+    {
+     "path": "app/client.py",
+     "lang": "py",
+     "code": "from typing import Any, List\n\n\nclass BatchError(Exception):\n    \"\"\"Raised when the batch endpoint rejects a request.\"\"\"\n\n\nclass NormalizerClient:\n    def __init__(self, http: Any, chunk_size: int = 2):\n        # http is any object with a .post(url, json=...) like httpx or TestClient\n        self.http = http\n        self.chunk_size = chunk_size\n\n    def _post_batch(self, texts: List[str]) -> List[str]:\n        # one config per input: the list length must equal len(texts)\n        configs = [{\"tags\": [f\"item-{i}\"]} for i in range(len(texts))]\n        resp = self.http.post(\n            \"/normalize/batch\", json={\"inputs\": texts, \"config\": configs}\n        )\n        if resp.status_code != 200:\n            raise BatchError(f\"batch failed with status {resp.status_code}\")\n        return resp.json()[\"output\"]\n\n    def normalize_all(self, texts: List[str]) -> dict:\n        results: List[str] = []\n        failed_chunks: List[int] = []\n        for start in range(0, len(texts), self.chunk_size):\n            chunk = texts[start:start + self.chunk_size]\n            try:\n                results.extend(self._post_batch(chunk))\n            except BatchError:\n                failed_chunks.append(start)\n        return {\"results\": results, \"failed_chunks\": failed_chunks}\n"
+    },
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "from fastapi.testclient import TestClient\n\nfrom app.client import NormalizerClient\nfrom app.server import app\n\nhttp = TestClient(app)\nclient = NormalizerClient(http, chunk_size=2)\n\nsamples = [\n    \"  Hello   WORLD \",\n    \"LangServe\\n\\nBatch\",\n    \"Many   Spaces   Here\",\n    \"Final  Item\",\n    \"  Odd one out \",\n]\nreport = client.normalize_all(samples)\nprint(\"results:\", report[\"results\"])\nprint(\"failed chunks:\", report[\"failed_chunks\"])\n\n# Direct call showing the endpoint rejecting a config of the wrong type\nbad = http.post(\"/normalize/batch\", json={\"inputs\": [\"x\"], \"config\": 5})\nprint(\"bad config status:\", bad.status_code)\n"
+    },
+    {
+     "path": "tests/test_client.py",
+     "lang": "py",
+     "code": "from fastapi.testclient import TestClient\n\nfrom app.client import NormalizerClient\nfrom app.server import app\n\n\ndef test_normalize_all_chunks():\n    client = NormalizerClient(TestClient(app), chunk_size=2)\n    report = client.normalize_all([\" A  B \", \"C\", \"D   E\"])\n    assert report[\"results\"] == [\"a b\", \"c\", \"d e\"]\n    assert report[\"failed_chunks\"] == []\n\n\ndef test_bad_config_is_rejected():\n    resp = TestClient(app).post(\n        \"/normalize/batch\", json={\"inputs\": [\"x\"], \"config\": \"nope\"}\n    )\n    assert resp.status_code != 200\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "results: ['hello world', 'langserve batch', 'many spaces here', 'final item', 'odd one out']\nfailed chunks: []\nbad config status: 422"
+  },
+  "checkedAt": "2026-12-05T05:45:02.554Z"
+ },
+ "APIHandler.input_schema": {
+  "hard": {
+   "title": "Explicit input type with a Pydantic v2 model",
+   "summary": "Supplies an explicit input type via with_types, reads the handler's resolved input_schema, and validates sample payloads against it, handling validation failures.",
+   "files": [
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "from pydantic import BaseModel, ValidationError  # Pydantic v2, not pydantic.v1\nfrom langchain_core.runnables import RunnableLambda\nfrom langserve import APIHandler\n\n\nclass Question(BaseModel):\n    text: str\n    max_words: int = 50\n\n\ndef answer(data):\n    # Input arrives as a validated Question-like object\n    return f\"Echo: {data.text}\"\n\n\n# Automatic resolution can fail for plain lambdas, so declare the type explicitly\nrunnable = RunnableLambda(answer).with_types(input_type=Question)\n\n# input_type other than \"auto\" is applied explicitly before the schema is resolved\nhandler = APIHandler(runnable, input_type=Question)\n\ninput_schema = handler.input_schema\nprint(\"Schema title:\", input_schema.model_json_schema()[\"title\"])\nprint(\"Fields:\", sorted(input_schema.model_json_schema()[\"properties\"]))\n\nsamples = [\n    {\"text\": \"What is LangServe?\"},\n    {\"text\": \"Too many\", \"max_words\": \"not-a-number\"},\n]\nfor sample in samples:\n    try:\n        parsed = input_schema.model_validate(sample)\n        print(\"valid:\", parsed)\n    except ValidationError as exc:\n        # The handler turns such failures into a request-validation error\n        print(\"invalid:\", exc.error_count(), \"error(s)\")\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "Schema title: Question\nFields: ['max_words', 'text']\nvalid: text='What is LangServe?' max_words=50\ninvalid: 1 error(s)"
+  },
+  "complex": {
+   "title": "Input contract inspector for a summarizer service",
+   "summary": "Builds a small project where several handlers expose their resolved input schemas through a module that generates a contract report and is covered by a test.",
+   "files": [
+    {
+     "path": "src/models.py",
+     "lang": "py",
+     "code": "from typing import Optional\n\nfrom pydantic import BaseModel, Field  # Pydantic v2 models only\n\n\nclass SummarizeInput(BaseModel):\n    text: str = Field(min_length=1)\n    max_words: int = Field(default=50, ge=1, le=500)\n\n\nclass TranslateInput(BaseModel):\n    text: str\n    target_language: str\n    formality: Optional[str] = None\n"
+    },
+    {
+     "path": "src/handlers.py",
+     "lang": "py",
+     "code": "from langchain_core.runnables import RunnableLambda\nfrom langserve import APIHandler\n\nfrom src.models import SummarizeInput, TranslateInput\n\n\ndef _summarize(data):\n    words = data.text.split()[: data.max_words]\n    return \" \".join(words)\n\n\ndef _translate(data):\n    return f\"[{data.target_language}] {data.text}\"\n\n\ndef build_handlers() -> dict:\n    # Lambdas have no inferable input type, so declare it with with_types\n    summarize = RunnableLambda(_summarize).with_types(input_type=SummarizeInput)\n    translate = RunnableLambda(_translate).with_types(input_type=TranslateInput)\n    return {\n        \"summarize\": APIHandler(summarize, input_type=SummarizeInput),\n        \"translate\": APIHandler(translate, input_type=TranslateInput),\n    }\n"
+    },
+    {
+     "path": "src/contracts.py",
+     "lang": "py",
+     "code": "from pydantic import ValidationError\n\nfrom src.handlers import build_handlers\n\n\ndef describe_contracts() -> dict:\n    \"\"\"Return required and optional fields for each handler's input schema.\"\"\"\n    report = {}\n    for name, handler in build_handlers().items():\n        schema = handler.input_schema.model_json_schema()\n        required = set(schema.get(\"required\", []))\n        report[name] = {\n            \"required\": sorted(required),\n            \"optional\": sorted(set(schema[\"properties\"]) - required),\n        }\n    return report\n\n\ndef check_payload(name: str, payload: dict):\n    \"\"\"Validate a payload against a handler's input schema.\"\"\"\n    handler = build_handlers()[name]\n    try:\n        return handler.input_schema.model_validate(payload)\n    except ValidationError as exc:\n        return {\"error\": [e[\"loc\"][0] for e in exc.errors()]}\n"
+    },
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "from src.contracts import check_payload, describe_contracts\n\nfor name, info in describe_contracts().items():\n    print(name, info)\n\nprint(check_payload(\"summarize\", {\"text\": \"hello world\"}))\nprint(check_payload(\"summarize\", {\"text\": \"\", \"max_words\": 9999}))\nprint(check_payload(\"translate\", {\"text\": \"hi\"}))\n"
+    },
+    {
+     "path": "test_contracts.py",
+     "lang": "py",
+     "code": "from src.contracts import check_payload, describe_contracts\n\n\ndef test_required_fields():\n    report = describe_contracts()\n    assert report[\"summarize\"][\"required\"] == [\"text\"]\n    assert report[\"translate\"][\"required\"] == [\"target_language\", \"text\"]\n\n\ndef test_invalid_payload_reports_fields():\n    result = check_payload(\"summarize\", {\"text\": \"\", \"max_words\": 9999})\n    assert set(result[\"error\"]) == {\"text\", \"max_words\"}\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "summarize {'required': ['text'], 'optional': ['max_words']}\ntranslate {'required': ['target_language', 'text'], 'optional': ['formality']}\ntext='hello world' max_words=50\n{'error': ['text', 'max_words']}\n{'error': ['target_language']}"
+  },
+  "checkedAt": "2026-12-05T05:44:58.724Z"
+ },
+ "APIHandler.invoke": {
+  "hard": {
+   "title": "Invoke a runnable with a server config and error handling",
+   "summary": "Builds a Starlette request by hand, passes a server_config that is merged last, and handles failed invocations while reading the JSON response.",
+   "files": [
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "import asyncio\nimport json\n\nfrom langchain_core.runnables import RunnableConfig, RunnableLambda\nfrom langserve import APIHandler\nfrom starlette.requests import Request\n\n\ndef shout(text: str, config: RunnableConfig) -> str:\n    # The runnable reads metadata that only the server config provides\n    tenant = (config.get(\"metadata\") or {}).get(\"tenant\", \"unknown\")\n    return f\"[{tenant}] {text.upper()}\"\n\n\ndef make_request(payload: dict) -> Request:\n    body = json.dumps(payload).encode()\n\n    async def receive():\n        return {\"type\": \"http.request\", \"body\": body, \"more_body\": False}\n\n    scope = {\n        \"type\": \"http\",\n        \"method\": \"POST\",\n        \"path\": \"/invoke\",\n        \"query_string\": b\"\",\n        \"headers\": [(b\"content-type\", b\"application/json\")],\n    }\n    return Request(scope, receive)\n\n\nasync def main() -> None:\n    handler = APIHandler(runnable=RunnableLambda(shout))\n    # server_config is merged last, so it wins over any other configuration\n    server_config = {\"metadata\": {\"tenant\": \"acme\"}}\n\n    for payload in ({\"input\": \"hello\"}, {\"not_input\": 1}):\n        try:\n            response = await handler.invoke(\n                make_request(payload), server_config=server_config\n            )\n        except Exception as exc:  # invalid request or runnable failure\n            print(\"invoke failed:\", type(exc).__name__)\n            continue\n        data = json.loads(response.body)\n        print(response.status_code, data.get(\"output\"))\n\n\nasyncio.run(main())\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "200 [acme] HELLO\ninvoke failed: RequestValidationError"
+  },
+  "complex": {
+   "title": "Tenant-aware text service on top of APIHandler.invoke",
+   "summary": "Wraps APIHandler.invoke in a small service that runs several requests concurrently, applies per-tenant server config, and converts failures into structured results.",
+   "files": [
+    {
+     "path": "src/chains.py",
+     "lang": "py",
+     "code": "from langchain_core.runnables import RunnableConfig, RunnableLambda\n\n\ndef _summarize(text: str, config: RunnableConfig) -> str:\n    # Tenant name arrives through the server config metadata\n    tenant = (config.get(\"metadata\") or {}).get(\"tenant\", \"unknown\")\n    words = text.split()\n    if not words:\n        raise ValueError(\"empty text\")\n    short = \" \".join(words[:4])\n    return f\"{tenant}: {short} ({len(words)} words)\"\n\n\nsummarizer = RunnableLambda(_summarize)\n"
+    },
+    {
+     "path": "src/service.py",
+     "lang": "py",
+     "code": "import asyncio\nimport json\nfrom typing import Any\n\nfrom langchain_core.runnables import RunnableConfig\nfrom langserve import APIHandler\nfrom starlette.requests import Request\n\nfrom src.chains import summarizer\n\n\ndef build_request(payload: dict) -> Request:\n    \"\"\"Wrap a payload in the Starlette request that invoke expects.\"\"\"\n    body = json.dumps(payload).encode()\n\n    async def receive():\n        return {\"type\": \"http.request\", \"body\": body, \"more_body\": False}\n\n    scope = {\n        \"type\": \"http\",\n        \"method\": \"POST\",\n        \"path\": \"/summarize/invoke\",\n        \"query_string\": b\"\",\n        \"headers\": [(b\"content-type\", b\"application/json\")],\n    }\n    return Request(scope, receive)\n\n\nclass SummaryService:\n    def __init__(self) -> None:\n        self._handler = APIHandler(runnable=summarizer)\n\n    async def summarize_one(self, tenant: str, text: str) -> dict[str, Any]:\n        # Server config is merged last, so a client cannot override the tenant\n        config: RunnableConfig = {\"metadata\": {\"tenant\": tenant}}\n        try:\n            response = await self._handler.invoke(\n                build_request({\"input\": text}), server_config=config\n            )\n        except Exception as exc:\n            return {\"ok\": False, \"error\": type(exc).__name__}\n        data = json.loads(response.body)\n        return {\"ok\": True, \"status\": response.status_code, \"output\": data.get(\"output\")}\n\n    async def summarize_many(self, tenant: str, texts: list[str]) -> list[dict[str, Any]]:\n        # invoke is async, so independent requests can run concurrently\n        return await asyncio.gather(*(self.summarize_one(tenant, t) for t in texts))\n"
+    },
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "import asyncio\n\nfrom src.service import SummaryService\n\n\nasync def main() -> None:\n    service = SummaryService()\n    texts = [\n        \"LangServe exposes runnables over HTTP with very little code\",\n        \"short note\",\n        \"\",  # makes the runnable raise, which the service reports as an error\n    ]\n    results = await service.summarize_many(\"acme\", texts)\n    for text, result in zip(texts, results):\n        print(repr(text[:20]), \"->\", result)\n\n\nasyncio.run(main())\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "'LangServe exposes ru' -> {'ok': True, 'status': 200, 'output': 'acme: LangServe exposes runnables over (9 words)'}\n'short note' -> {'ok': True, 'status': 200, 'output': 'acme: short note (2 words)'}\n'' -> {'ok': False, 'error': 'ValueError'}"
+  },
+  "checkedAt": "2026-12-05T05:45:33.281Z"
+ },
+ "APIHandler.output_schema": {
+  "hard": {
+   "title": "Inspect an output schema with explicit types and error handling",
+   "summary": "Sets the runnable's types with with_types, reads handler.output_schema, and handles the schema-resolution failure the card describes.",
+   "files": [
+    {
+     "path": "inspect_output.py",
+     "lang": "py",
+     "code": "from pydantic import BaseModel  # use pydantic v2 BaseModel, not pydantic.v1\nfrom langchain_core.runnables import RunnableLambda\nfrom langserve.api_handler import APIHandler\n\n\nclass Answer(BaseModel):\n    text: str\n    score: float\n\n\ndef answer(question: str) -> Answer:\n    return Answer(text=f\"You asked: {question}\", score=0.9)\n\n\ndef describe(runnable, label: str) -> None:\n    try:\n        handler = APIHandler(runnable)\n        output_model = handler.output_schema  # property, no call parentheses\n    except Exception as exc:\n        # The card says unresolvable output types raise an error and\n        # suggest setting the type explicitly with with_types.\n        print(f\"[{label}] could not resolve output schema: {exc}\")\n        return\n    fields = list(output_model.model_json_schema().get(\"properties\", {}))\n    print(f\"[{label}] output model: {output_model.__name__}, fields: {fields}\")\n\n\nif __name__ == \"__main__\":\n    # Explicit types make the output schema easy to resolve.\n    typed = RunnableLambda(answer).with_types(input_type=str, output_type=Answer)\n    describe(typed, \"typed\")\n\n    # Without explicit types, the schema comes from whatever can be inferred.\n    describe(RunnableLambda(answer), \"inferred\")\n"
+    }
+   ],
+   "run": "python inspect_output.py",
+   "output": "[typed] output model: AnswerOutput, fields: ['text', 'score']\n[inferred] output model: AnswerOutput, fields: ['text', 'score']"
+  },
+  "complex": {
+   "title": "Output schema contract checker for served chains",
+   "summary": "Builds a small project that registers several runnables, reads each handler's output_schema to produce a field report, and tests the contract so API response shapes don't drift.",
+   "files": [
+    {
+     "path": "app/models.py",
+     "lang": "py",
+     "code": "from pydantic import BaseModel  # pydantic v2; pydantic.v1 models are rejected\n\n\nclass Summary(BaseModel):\n    title: str\n    bullet_points: list[str]\n\n\nclass Sentiment(BaseModel):\n    label: str\n    confidence: float\n"
+    },
+    {
+     "path": "app/chains.py",
+     "lang": "py",
+     "code": "from langchain_core.runnables import Runnable, RunnableLambda\n\nfrom app.models import Sentiment, Summary\n\n\ndef _summarize(text: str) -> Summary:\n    sentences = [s.strip() for s in text.split(\".\") if s.strip()]\n    return Summary(title=sentences[0] if sentences else \"\", bullet_points=sentences[1:])\n\n\ndef _sentiment(text: str) -> Sentiment:\n    positive = \"good\" in text.lower()\n    return Sentiment(label=\"positive\" if positive else \"neutral\", confidence=0.8)\n\n\ndef build_chains() -> dict[str, Runnable]:\n    # with_types pins the input and output types so the output schema\n    # can be resolved into a model.\n    return {\n        \"summarize\": RunnableLambda(_summarize).with_types(\n            input_type=str, output_type=Summary\n        ),\n        \"sentiment\": RunnableLambda(_sentiment).with_types(\n            input_type=str, output_type=Sentiment\n        ),\n    }\n"
+    },
+    {
+     "path": "app/contracts.py",
+     "lang": "py",
+     "code": "from langchain_core.runnables import Runnable\nfrom langserve.api_handler import APIHandler\n\n\ndef output_fields(runnable: Runnable) -> list[str]:\n    \"\"\"Return the field names of the response model for a runnable.\"\"\"\n    try:\n        handler = APIHandler(runnable)\n        model = handler.output_schema  # generated output model\n    except Exception as exc:\n        raise RuntimeError(\n            f\"Output schema could not be resolved; set types with with_types: {exc}\"\n        ) from exc\n    return sorted(model.model_json_schema().get(\"properties\", {}))\n\n\ndef build_report(chains: dict[str, Runnable]) -> dict[str, list[str]]:\n    report: dict[str, list[str]] = {}\n    for name, runnable in chains.items():\n        try:\n            report[name] = output_fields(runnable)\n        except RuntimeError as exc:\n            report[name] = [f\"ERROR: {exc}\"]\n    return report\n"
+    },
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "import json\n\nfrom app.chains import build_chains\nfrom app.contracts import build_report\n\nif __name__ == \"__main__\":\n    report = build_report(build_chains())\n    print(json.dumps(report, indent=2))\n"
+    },
+    {
+     "path": "tests/test_contracts.py",
+     "lang": "py",
+     "code": "from app.chains import build_chains\nfrom app.contracts import build_report, output_fields\n\n\ndef test_summarize_contract():\n    chains = build_chains()\n    assert output_fields(chains[\"summarize\"]) == [\"bullet_points\", \"title\"]\n\n\ndef test_sentiment_contract():\n    chains = build_chains()\n    assert output_fields(chains[\"sentiment\"]) == [\"confidence\", \"label\"]\n\n\ndef test_report_covers_all_chains():\n    chains = build_chains()\n    assert set(build_report(chains)) == set(chains)\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "{\n  \"summarize\": [\n    \"bullet_points\",\n    \"title\"\n  ],\n  \"sentiment\": [\n    \"confidence\",\n    \"label\"\n  ]\n}"
+  },
+  "checkedAt": "2026-12-05T05:45:10.878Z"
+ },
+ "APIHandler.playground": {
+  "hard": {
+   "title": "Playground-ready handler with guarded options",
+   "summary": "Builds an APIHandler with explicit playground_type, config_keys and callback-event settings, and guards against the run_name and callback-event gotchas.",
+   "files": [
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "from langchain_core.runnables import RunnableLambda\nfrom langserve import APIHandler\n\n\ndef shout(text: str) -> str:\n    return text.upper()\n\n\n# The docs recommend declaring types on the runnable rather than via input_type/output_type.\nrunnable = RunnableLambda(shout).with_types(input_type=str, output_type=str)\n\n# run_name is NOT an accepted client config key: the handler sets it from the path.\nrequested_keys = (\"configurable\", \"run_name\")\nsafe_keys = tuple(k for k in requested_keys if k != \"run_name\")\nif safe_keys != requested_keys:\n    print(\"Dropped run_name from config_keys; the handler sets it from the path\")\n\ntry:\n    handler = APIHandler(\n        runnable,\n        path=\"/shout\",\n        prefix=\"/api\",\n        config_keys=safe_keys,\n        # Callback events can leak server-side trace details, so keep them off.\n        include_callback_events=False,\n        enable_feedback_endpoint=False,\n        playground_type=\"default\",\n    )\nexcept Exception as exc:  # construction validates the runnable and its types\n    raise SystemExit(f\"Could not build handler: {exc}\")\n\n# Generated request/response models are available on the handler.\nprint(\"InvokeRequest ready:\", handler.InvokeRequest is not None)\nprint(\"InvokeResponse ready:\", handler.InvokeResponse is not None)\nprint(\"Accepted config keys:\", safe_keys)\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "Dropped run_name from config_keys; the handler sets it from the path\nInvokeRequest ready: True\nInvokeResponse ready: True\nAccepted config keys: ('configurable',)"
+  },
+  "complex": {
+   "title": "Configurable handler factory for several playground endpoints",
+   "summary": "Splits settings, runnable definitions and a handler factory into a small project that validates config per endpoint and builds several playground-enabled handlers.",
+   "files": [
+    {
+     "path": "src/settings.py",
+     "lang": "py",
+     "code": "from dataclasses import dataclass, field\n\n\n@dataclass(frozen=True)\nclass EndpointSettings:\n    path: str\n    prefix: str = \"/api\"\n    # Keys clients may send in the request config.\n    config_keys: tuple = (\"configurable\",)\n    # Callback events may expose server trace details; off by default.\n    include_callback_events: bool = False\n    enable_feedback_endpoint: bool = False\n    stream_log_name_allow_list: tuple = field(default_factory=tuple)\n\n\nENDPOINTS = {\n    \"shout\": EndpointSettings(path=\"/shout\"),\n    \"reverse\": EndpointSettings(\n        path=\"/reverse\",\n        stream_log_name_allow_list=(\"reverse\",),\n    ),\n}\n"
+    },
+    {
+     "path": "src/runnables.py",
+     "lang": "py",
+     "code": "from langchain_core.runnables import Runnable, RunnableLambda\n\n\ndef _shout(text: str) -> str:\n    return text.upper()\n\n\ndef _reverse(text: str) -> str:\n    return text[::-1]\n\n\ndef get_runnables() -> dict[str, Runnable]:\n    # Types are declared on the runnable, as the docs recommend,\n    # so input_type/output_type can stay \"auto\" in the handler.\n    return {\n        \"shout\": RunnableLambda(_shout).with_types(input_type=str, output_type=str),\n        \"reverse\": RunnableLambda(_reverse).with_types(input_type=str, output_type=str),\n    }\n"
+    },
+    {
+     "path": "src/handlers.py",
+     "lang": "py",
+     "code": "from langserve import APIHandler\n\nfrom src.runnables import get_runnables\nfrom src.settings import ENDPOINTS, EndpointSettings\n\n\ndef _validate(name: str, settings: EndpointSettings) -> None:\n    # run_name is set by the handler from the path, so clients cannot supply it.\n    if \"run_name\" in settings.config_keys:\n        raise ValueError(f\"{name}: run_name is not an accepted config key\")\n    if not settings.path.startswith(\"/\"):\n        raise ValueError(f\"{name}: path must start with '/'\")\n\n\ndef build_handlers() -> dict[str, APIHandler]:\n    runnables = get_runnables()\n    handlers: dict[str, APIHandler] = {}\n    for name, settings in ENDPOINTS.items():\n        _validate(name, settings)\n        allow = settings.stream_log_name_allow_list or None\n        handlers[name] = APIHandler(\n            runnables[name],\n            path=settings.path,\n            prefix=settings.prefix,\n            config_keys=settings.config_keys,\n            include_callback_events=settings.include_callback_events,\n            enable_feedback_endpoint=settings.enable_feedback_endpoint,\n            stream_log_name_allow_list=allow,\n            playground_type=\"default\",\n        )\n    return handlers\n"
+    },
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "from src.handlers import build_handlers\n\nhandlers = build_handlers()\nfor name, handler in handlers.items():\n    print(f\"{name}: InvokeRequest={handler.InvokeRequest is not None}, \"\n          f\"InvokeResponse={handler.InvokeResponse is not None}\")\n"
+    },
+    {
+     "path": "tests/test_settings.py",
+     "lang": "py",
+     "code": "import pytest\n\nfrom src.handlers import _validate\nfrom src.settings import EndpointSettings\n\n\ndef test_run_name_rejected():\n    bad = EndpointSettings(path=\"/x\", config_keys=(\"configurable\", \"run_name\"))\n    with pytest.raises(ValueError):\n        _validate(\"x\", bad)\n\n\ndef test_path_must_start_with_slash():\n    with pytest.raises(ValueError):\n        _validate(\"x\", EndpointSettings(path=\"x\"))\n\n\ndef test_defaults_are_safe():\n    s = EndpointSettings(path=\"/x\")\n    assert s.include_callback_events is False\n    _validate(\"x\", s)\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "shout: InvokeRequest=True, InvokeResponse=True\nreverse: InvokeRequest=True, InvokeResponse=True"
+  },
+  "checkedAt": "2026-12-05T05:45:19.719Z"
+ },
+ "APIHandler.stream": {
+  "hard": {
+   "title": "Streaming endpoint with restricted config keys",
+   "summary": "Wires APIHandler.stream into a FastAPI route, restricts config_keys, guards the run_name and sse_starlette gotchas, and reads the SSE stream.",
+   "files": [
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "import json\nfrom typing import Iterator\n\nfrom fastapi import FastAPI, Request\nfrom fastapi.testclient import TestClient\nfrom langchain_core.runnables import RunnableLambda\nfrom langserve import APIHandler\n\n# The streaming endpoint needs sse_starlette; fail early with a clear message.\ntry:\n    import sse_starlette  # noqa: F401\nexcept ImportError:\n    raise SystemExit(\"Install sse_starlette: pip install sse-starlette\")\n\n\ndef shout(text: str) -> Iterator[str]:\n    # A generator function, so the runnable streams one chunk per word.\n    for word in text.split():\n        yield word.upper() + \" \"\n\n\nrunnable = RunnableLambda(shout)\n\n# run_name is set from the API path, so the handler rejects it in config_keys.\ntry:\n    APIHandler(runnable, path=\"/shout\", config_keys=[\"run_name\"])\nexcept Exception as exc:\n    print(\"rejected config key:\", type(exc).__name__)\n\n# Only \"configurable\" may be sent by clients; callback events stay off.\nhandler = APIHandler(\n    runnable,\n    path=\"/shout\",\n    config_keys=(\"configurable\",),\n    include_callback_events=False,\n)\n\napp = FastAPI()\n\n\n@app.post(\"/shout/stream\")\nasync def stream(request: Request):\n    # The handler reads the Starlette request and returns an SSE response.\n    return await handler.stream(request)\n\n\nif __name__ == \"__main__\":\n    client = TestClient(app)\n    with client.stream(\"POST\", \"/shout/stream\", json={\"input\": \"hello streaming world\"}) as resp:\n        event = None\n        for line in resp.iter_lines():\n            if line.startswith(\"event:\"):\n                event = line.split(\":\", 1)[1].strip()\n            elif line.startswith(\"data:\") and event == \"data\":\n                print(\"chunk:\", json.loads(line.split(\":\", 1)[1]))\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "rejected config key: ValueError\nchunk: HELLO \nchunk: STREAMING \nchunk: WORLD "
+  },
+  "complex": {
+   "title": "Word-streaming service with router prefix and tests",
+   "summary": "Splits a streaming runnable, an APIHandler mounted under a router prefix, and a test that checks the streamed SSE events and invalid input handling.",
+   "files": [
+    {
+     "path": "app/chain.py",
+     "lang": "py",
+     "code": "from typing import Iterator\n\nfrom langchain_core.runnables import RunnableLambda\n\n\ndef _words(text: str) -> Iterator[str]:\n    # Yield one word at a time so clients see incremental output.\n    for word in text.split():\n        yield word + \" \"\n\n\n# Input type is str, output type is str; APIHandler infers both with \"auto\".\nword_chain = RunnableLambda(_words)\n"
+    },
+    {
+     "path": "app/server.py",
+     "lang": "py",
+     "code": "from fastapi import APIRouter, FastAPI, Request\nfrom langserve import APIHandler\n\nfrom app.chain import word_chain\n\n# sse_starlette must be installed for the streaming endpoint to work.\n# Router prefix and handler prefix must match so generated paths are right.\nrouter = APIRouter(prefix=\"/api\")\n\nhandler = APIHandler(\n    word_chain,\n    path=\"/words\",\n    prefix=\"/api\",\n    # Clients may only send \"configurable\"; never add run_name here.\n    config_keys=(\"configurable\",),\n    # Callback events can leak server-side trace data, keep them off.\n    include_callback_events=False,\n)\n\n\n@router.post(\"/words/stream\")\nasync def stream_words(request: Request):\n    return await handler.stream(request)\n\n\napp = FastAPI(title=\"Word streamer\")\napp.include_router(router)\n"
+    },
+    {
+     "path": "app/client.py",
+     "lang": "py",
+     "code": "import json\n\nfrom fastapi.testclient import TestClient\n\n\ndef collect_chunks(client: TestClient, text: str) -> list[str]:\n    \"\"\"POST to the stream endpoint and return the data chunks in order.\"\"\"\n    chunks: list[str] = []\n    with client.stream(\"POST\", \"/api/words/stream\", json={\"input\": text}) as resp:\n        resp.raise_for_status()\n        event = None\n        for line in resp.iter_lines():\n            if line.startswith(\"event:\"):\n                event = line.split(\":\", 1)[1].strip()\n            elif line.startswith(\"data:\") and event == \"data\":\n                chunks.append(json.loads(line.split(\":\", 1)[1]))\n    return chunks\n"
+    },
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "from fastapi.testclient import TestClient\n\nfrom app.client import collect_chunks\nfrom app.server import app\n\nclient = TestClient(app)\n\nchunks = collect_chunks(client, \"streaming works well\")\nprint(\"chunks:\", chunks)\nprint(\"joined:\", \"\".join(chunks).strip())\n\n# Invalid input (a number instead of a string) fails request validation.\nbad = client.post(\"/api/words/stream\", json={\"input\": {\"not\": \"a string\"}})\nprint(\"invalid input status:\", bad.status_code)\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "chunks: ['streaming ', 'works ', 'well ']\njoined: streaming works well\ninvalid input status: 422"
+  },
+  "checkedAt": "2026-12-05T05:45:18.441Z"
+ },
+ "APIHandler.stream_log": {
+  "hard": {
+   "title": "Streaming run logs from a runnable with APIHandler.stream_log",
+   "summary": "Serves a runnable through a FastAPI route that calls APIHandler.stream_log, restricts logged names with stream_log_name_allow_list, and handles the sse-starlette ImportError and path validation named in the card's gotchas.",
+   "files": [
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "from fastapi import FastAPI, Request\nfrom fastapi.testclient import TestClient\nfrom langchain_core.runnables import RunnableLambda\n\nPATH = \"/upper\"\n\n# The card says a custom path must begin with a slash; check it before building.\nif not PATH.startswith(\"/\"):\n    raise SystemExit(\"path must begin with a slash\")\n\ntry:\n    from langserve import APIHandler\nexcept ImportError as exc:\n    raise SystemExit(f\"langserve is not installed: {exc}\")\n\n\ndef upper(text: str) -> str:\n    return text.upper()\n\n\nrunnable = RunnableLambda(upper)\n\ntry:\n    handler = APIHandler(\n        runnable,\n        path=PATH,\n        input_type=str,\n        # Only these names are allowed to appear in the streamed log.\n        stream_log_name_allow_list=[\"upper\"],\n        # run_name is deliberately NOT listed: the handler sets it from the path.\n        config_keys=(\"configurable\",),\n    )\nexcept ImportError:\n    # Stream and stream-log endpoints need sse-starlette; creation raises without it.\n    raise SystemExit(\"Install sse-starlette: pip install sse-starlette\")\n\napp = FastAPI()\n\n\n@app.post(PATH + \"/stream_log\")\nasync def stream_log(request: Request):\n    # Same pattern as handler.invoke(request): pass the request through.\n    return await handler.stream_log(request)\n\n\nif __name__ == \"__main__\":\n    client = TestClient(app)\n    resp = client.post(PATH + \"/stream_log\", json={\"input\": \"hello\", \"config\": {}, \"kwargs\": {}})\n    print(resp.status_code)\n    for line in resp.text.splitlines():\n        if line.startswith(\"event:\"):\n            print(line)\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "200\nevent: metadata\nevent: data\nevent: data\nevent: end"
+  },
+  "complex": {
+   "title": "Live progress feed for a text-cleanup service",
+   "summary": "Builds a small FastAPI project where a shared handler factory uses per_req_config_modifier, config_keys and stream_log_name_allow_list, and a client consumes the stream_log server-sent events.",
+   "files": [
+    {
+     "path": "app/chain.py",
+     "lang": "py",
+     "code": "from langchain_core.runnables import RunnableLambda\n\n\ndef strip(text: str) -> str:\n    return text.strip()\n\n\ndef collapse(text: str) -> str:\n    return \" \".join(text.split())\n\n\ndef title_case(text: str) -> str:\n    return text.title()\n\n\n# Three named steps so the streamed log shows progress step by step.\ncleanup = (\n    RunnableLambda(strip)\n    | RunnableLambda(collapse)\n    | RunnableLambda(title_case)\n)\n\nSTEP_NAMES = [\"strip\", \"collapse\", \"title_case\"]\n"
+    },
+    {
+     "path": "app/handlers.py",
+     "lang": "py",
+     "code": "from typing import Any, Dict\n\nfrom fastapi import Request\nfrom langserve import APIHandler\n\nfrom app.chain import STEP_NAMES, cleanup\n\n\ndef add_user_tag(config: Dict[str, Any], request: Request) -> Dict[str, Any]:\n    # Receives the runnable config as a dict plus the request, per the card.\n    user = request.headers.get(\"x-user\", \"anonymous\")\n    config = dict(config)\n    config[\"tags\"] = list(config.get(\"tags\", [])) + [f\"user:{user}\"]\n    return config\n\n\ndef build_handler(path: str = \"/cleanup\") -> APIHandler:\n    if not path.startswith(\"/\"):\n        raise ValueError(\"path must begin with a slash\")\n    try:\n        return APIHandler(\n            cleanup,\n            path=path,\n            input_type=str,\n            # run_name must not be here; the handler derives it from the path.\n            config_keys=(\"configurable\", \"tags\"),\n            per_req_config_modifier=add_user_tag,\n            stream_log_name_allow_list=STEP_NAMES,\n        )\n    except ImportError as exc:\n        # Raised when sse-starlette is missing.\n        raise RuntimeError(\"pip install sse-starlette to enable stream_log\") from exc\n"
+    },
+    {
+     "path": "app/server.py",
+     "lang": "py",
+     "code": "from fastapi import FastAPI, Request\n\nfrom app.handlers import build_handler\n\napp = FastAPI(title=\"Cleanup service\")\nhandler = build_handler(\"/cleanup\")\n\n\n@app.post(\"/cleanup/stream_log\")\nasync def cleanup_stream_log(request: Request):\n    return await handler.stream_log(request)\n"
+    },
+    {
+     "path": "client.py",
+     "lang": "py",
+     "code": "import httpx\n\nURL = \"http://localhost:8000/cleanup/stream_log\"\n\nbody = {\"input\": \"   hello    streaming   world  \", \"config\": {}, \"kwargs\": {}}\n\nwith httpx.stream(\n    \"POST\", URL, json=body, headers={\"x-user\": \"ana\"}, timeout=30\n) as resp:\n    resp.raise_for_status()\n    event = None\n    for line in resp.iter_lines():\n        if line.startswith(\"event:\"):\n            event = line.split(\":\", 1)[1].strip()\n            print(\"event ->\", event)\n        elif line.startswith(\"data:\") and event == \"data\":\n            # Each data payload is a JSON log patch for an allowed step name.\n            print(\"  patch:\", line[5:].strip()[:80])\n"
+    }
+   ],
+   "run": "uvicorn app.server:app --port 8000 & sleep 3 && python client.py",
+   "output": "event -> metadata\nevent -> data\n  patch: {\"ops\": [{\"op\": \"replace\", \"path\": \"\", \"value\": {\"streamed_output\": [] ...\nevent -> data\n  patch: {\"ops\": [{\"op\": \"add\", \"path\": \"/logs/strip\", ...\nevent -> data\n  patch: {\"ops\": [{\"op\": \"add\", \"path\": \"/logs/collapse\", ...\nevent -> data\n  patch: {\"ops\": [{\"op\": \"add\", \"path\": \"/logs/title_case\", ...\nevent -> end"
+  },
+  "checkedAt": "2026-12-05T05:45:24.615Z"
+ },
+ "astream_events_version": {
+  "hard": {
+   "title": "Serve one runnable with explicit v1 events and validate the setting",
+   "summary": "Passes astream_events_version to add_routes, rejects values outside \"v1\"/\"v2\", and exercises the stream-events route with a client.",
+   "files": [
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "from typing import Literal\n\nfrom fastapi import FastAPI\nfrom fastapi.testclient import TestClient\nfrom langchain_core.runnables import RunnableLambda\nfrom langserve import add_routes\n\nALLOWED = (\"v1\", \"v2\")\n\n\ndef build_app(version: str = \"v2\") -> FastAPI:\n    # The card says only \"v1\" or \"v2\" are accepted, so fail early otherwise\n    if version not in ALLOWED:\n        raise ValueError(f\"astream_events_version must be one of {ALLOWED}, got {version!r}\")\n    app = FastAPI()\n    runnable = RunnableLambda(lambda text: text.upper())\n    add_routes(\n        app,\n        runnable,\n        path=\"/upper\",\n        # Default is \"v2\"; set \"v1\" explicitly for clients expecting the older format\n        astream_events_version=version,  # type: ignore[arg-type]\n    )\n    return app\n\n\ndef main() -> None:\n    try:\n        build_app(\"v3\")\n    except ValueError as exc:\n        print(\"rejected:\", exc)\n\n    for version in (\"v1\", \"v2\"):\n        client = TestClient(build_app(version))\n        resp = client.post(\"/upper/stream_events\", json={\"input\": \"hello\"})\n        print(version, resp.status_code, \"event: data\" in resp.text)\n\n\nif __name__ == \"__main__\":\n    main()\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "rejected: astream_events_version must be one of ('v1', 'v2'), got 'v3'\nv1 200 True\nv2 200 True"
+  },
+  "complex": {
+   "title": "Versioned runnable service with config and tests",
+   "summary": "Builds a small service where the events version comes from environment config, is validated in a module, and is checked by tests against several routes.",
+   "files": [
+    {
+     "path": "app/config.py",
+     "lang": "py",
+     "code": "import os\n\nALLOWED_VERSIONS = (\"v1\", \"v2\")\n\n\ndef get_events_version() -> str:\n    # Defaults to \"v2\", matching the LangServe default\n    version = os.environ.get(\"EVENTS_VERSION\", \"v2\")\n    if version not in ALLOWED_VERSIONS:\n        raise ValueError(\n            f\"EVENTS_VERSION must be one of {ALLOWED_VERSIONS}, got {version!r}\"\n        )\n    return version\n"
+    },
+    {
+     "path": "app/chains.py",
+     "lang": "py",
+     "code": "from langchain_core.runnables import RunnableLambda\n\n# Two simple runnables served as separate routes\nupper = RunnableLambda(lambda text: text.upper())\nreverse = RunnableLambda(lambda text: text[::-1])\n"
+    },
+    {
+     "path": "app/server.py",
+     "lang": "py",
+     "code": "from fastapi import FastAPI\nfrom langserve import add_routes\n\nfrom app.chains import reverse, upper\nfrom app.config import get_events_version\n\n\ndef create_app() -> FastAPI:\n    app = FastAPI(title=\"Text tools\")\n    version = get_events_version()\n    for path, chain in ((\"/upper\", upper), (\"/reverse\", reverse)):\n        # Same events format for every route; clients on the older format use v1\n        add_routes(app, chain, path=path, astream_events_version=version)\n    return app\n\n\napp = create_app()\n\nif __name__ == \"__main__\":\n    import uvicorn\n\n    uvicorn.run(app, host=\"127.0.0.1\", port=8000)\n"
+    },
+    {
+     "path": "tests/test_events.py",
+     "lang": "py",
+     "code": "import pytest\nfrom fastapi.testclient import TestClient\n\nfrom app.config import get_events_version\nfrom app.server import create_app\n\n\ndef test_default_is_v2(monkeypatch):\n    monkeypatch.delenv(\"EVENTS_VERSION\", raising=False)\n    assert get_events_version() == \"v2\"\n\n\ndef test_invalid_version(monkeypatch):\n    monkeypatch.setenv(\"EVENTS_VERSION\", \"v3\")\n    with pytest.raises(ValueError):\n        get_events_version()\n\n\n@pytest.mark.parametrize(\"version\", [\"v1\", \"v2\"])\n@pytest.mark.parametrize(\"path,expected\", [(\"/upper\", \"ABC\"), (\"/reverse\", \"cba\")])\ndef test_stream_events(monkeypatch, version, path, expected):\n    monkeypatch.setenv(\"EVENTS_VERSION\", version)\n    client = TestClient(create_app())\n    resp = client.post(f\"{path}/stream_events\", json={\"input\": \"abc\"})\n    assert resp.status_code == 200\n    assert expected in resp.text\n"
+    }
+   ],
+   "run": "python -m pytest tests/test_events.py -q",
+   "output": "10 passed in 1.2s"
+  },
+  "checkedAt": "2026-12-05T05:45:21.194Z"
+ },
+ "CustomUserType": {
+  "hard": {
+   "title": "Discriminated union of custom user types",
+   "summary": "Subclasses CustomUserType with a `type` field so Pydantic can choose the right union member, and handles invalid input.",
+   "files": [
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "from typing import Union\n\nfrom langserve.schema import CustomUserType\nfrom pydantic.v1 import BaseModel, Field, ValidationError\n\n\nclass User(CustomUserType):\n    type: str = \"user\"  # the `type` field helps Pydantic pick the union member\n    name: str\n\n\nclass Bot(CustomUserType):\n    type: str = \"bot\"\n    model: str\n\n\nclass Envelope(BaseModel):\n    # Pydantic v1 tries union members in order; the required field\n    # of each model decides which one matches\n    sender: Union[User, Bot]\n\n\ndef decode(payload: dict):\n    try:\n        return Envelope(**payload).sender\n    except ValidationError as exc:\n        # Edge case: data matches no member of the union\n        print(\"invalid payload:\", exc.errors()[0][\"loc\"])\n        return None\n\n\nfor data in [\n    {\"sender\": {\"type\": \"user\", \"name\": \"Ada\"}},\n    {\"sender\": {\"type\": \"bot\", \"model\": \"gpt\"}},\n    {\"sender\": {\"type\": \"user\"}},\n]:\n    result = decode(data)\n    if result is not None:\n        # Decoded values stay Pydantic model instances, not dicts\n        print(type(result).__name__, isinstance(result, CustomUserType), result.type)\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "User True user\nBot True bot\ninvalid payload: ('sender', 'User', 'name')"
+  },
+  "complex": {
+   "title": "Typed request decoding for a message service",
+   "summary": "Splits a small project into models, a handler that relies on decoded model instances, and a test that checks union selection and validation errors.",
+   "files": [
+    {
+     "path": "src/models.py",
+     "lang": "py",
+     "code": "from typing import Union\n\nfrom langserve.schema import CustomUserType\nfrom pydantic.v1 import BaseModel\n\n\nclass UserMessage(CustomUserType):\n    type: str = \"user\"\n    name: str\n    text: str\n\n\nclass SystemMessage(CustomUserType):\n    type: str = \"system\"\n    level: int\n    text: str\n\n\nclass Request(BaseModel):\n    # Server-side decoding keeps the member as a model instance\n    message: Union[UserMessage, SystemMessage]\n"
+    },
+    {
+     "path": "src/service.py",
+     "lang": "py",
+     "code": "from pydantic.v1 import ValidationError\n\nfrom src.models import Request, SystemMessage, UserMessage\n\n\ndef handle(payload: dict) -> str:\n    \"\"\"Decode a raw payload and build a reply string.\"\"\"\n    try:\n        request = Request(**payload)\n    except ValidationError:\n        return \"rejected: unrecognised message\"\n\n    message = request.message\n    # Attribute access works because the value is a model, not a dict\n    if isinstance(message, UserMessage):\n        return f\"{message.name} says: {message.text}\"\n    if isinstance(message, SystemMessage):\n        return f\"[system level {message.level}] {message.text}\"\n    return \"unsupported\"\n"
+    },
+    {
+     "path": "tests/test_service.py",
+     "lang": "py",
+     "code": "from src.models import Request, SystemMessage, UserMessage\nfrom src.service import handle\n\n\ndef test_user_message_decoded_as_model():\n    req = Request(message={\"type\": \"user\", \"name\": \"Ada\", \"text\": \"hi\"})\n    assert isinstance(req.message, UserMessage)\n\n\ndef test_system_message_decoded_as_model():\n    req = Request(message={\"type\": \"system\", \"level\": 2, \"text\": \"boot\"})\n    assert isinstance(req.message, SystemMessage)\n\n\ndef test_handle_replies():\n    assert handle({\"message\": {\"name\": \"Ada\", \"text\": \"hi\"}}) == \"Ada says: hi\"\n    assert handle({\"message\": {\"level\": 3, \"text\": \"disk\"}}) == \"[system level 3] disk\"\n\n\ndef test_handle_rejects_bad_payload():\n    assert handle({\"message\": {\"text\": \"orphan\"}}).startswith(\"rejected\")\n"
+    },
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "from src.service import handle\n\npayloads = [\n    {\"message\": {\"type\": \"user\", \"name\": \"Ada\", \"text\": \"hello\"}},\n    {\"message\": {\"type\": \"system\", \"level\": 1, \"text\": \"started\"}},\n    {\"message\": {\"text\": \"no sender\"}},\n]\n\nfor p in payloads:\n    print(handle(p))\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "Ada says: hello\n[system level 1] started\nrejected: unrecognised message"
+  },
+  "checkedAt": "2026-12-05T05:45:29.586Z"
+ },
+ "dependencies": {
+  "hard": {
+   "title": "Protected runnable with disabled endpoints and prefix validation",
+   "summary": "Uses the dependencies, disabled_endpoints, input_type and path parameters to protect a route with an API key check, and guards against a path missing its leading slash.",
+   "files": [
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "from fastapi import FastAPI, Depends, Header, HTTPException\nfrom fastapi.testclient import TestClient\nfrom langchain_core.runnables import RunnableLambda\nfrom langserve import add_routes\n\n\nasync def require_key(x_api_key: str = Header(default=\"\")) -> None:\n    # Runs before every route generated by add_routes\n    if x_api_key != \"secret\":\n        raise HTTPException(status_code=401, detail=\"Bad API key\")\n\n\napp = FastAPI()\nrunnable = RunnableLambda(lambda text: text.upper())\n\n# The card says a non-empty path must begin with '/'\ntry:\n    add_routes(app, runnable, path=\"upper\")\nexcept Exception as exc:\n    print(\"Rejected path:\", type(exc).__name__)\n\nadd_routes(\n    app,\n    runnable,\n    path=\"/upper\",\n    input_type=str,  # validate requests as plain strings\n    dependencies=[Depends(require_key)],\n    disabled_endpoints=[\"playground\"],  # turn off the playground group\n)\n\nclient = TestClient(app)\n\nbad = client.post(\"/upper/invoke\", json={\"input\": \"hello\"})\nprint(\"no key:\", bad.status_code)\n\ngood = client.post(\n    \"/upper/invoke\",\n    json={\"input\": \"hello\"},\n    headers={\"x-api-key\": \"secret\"},\n)\nprint(\"with key:\", good.status_code, good.json()[\"output\"])\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "Rejected path: ValueError\nno key: 401\nwith key: 200 HELLO"
+  },
+  "complex": {
+   "title": "Team text-tools API with routers, auth dependency and per-route settings",
+   "summary": "Builds a small multi-file service where an APIRouter hosts several runnables, shares an auth dependency, disables some endpoint groups, and is verified by a test script.",
+   "files": [
+    {
+     "path": "app/security.py",
+     "lang": "py",
+     "code": "import os\n\nfrom fastapi import Header, HTTPException\n\n\ndef expected_key() -> str:\n    # Read the key from the environment, with a local default for demos\n    return os.environ.get(\"TOOLS_API_KEY\", \"dev-key\")\n\n\nasync def require_key(x_api_key: str = Header(default=\"\")) -> None:\n    \"\"\"Dependency applied to every generated route.\"\"\"\n    if x_api_key != expected_key():\n        raise HTTPException(status_code=401, detail=\"Invalid or missing API key\")\n"
+    },
+    {
+     "path": "app/chains.py",
+     "lang": "py",
+     "code": "from langchain_core.runnables import RunnableLambda\n\n# Both runnables are stateless: output depends only on the input\nupper = RunnableLambda(lambda text: text.upper())\nword_count = RunnableLambda(lambda text: len(text.split()))\n"
+    },
+    {
+     "path": "app/server.py",
+     "lang": "py",
+     "code": "from fastapi import APIRouter, Depends, FastAPI\nfrom langserve import add_routes\n\nfrom app.chains import upper, word_count\nfrom app.security import require_key\n\nrouter = APIRouter(prefix=\"/tools\")\n\n# Routes can be added to an APIRouter, not just the app\nadd_routes(\n    router,\n    upper,\n    path=\"/upper\",  # leading slash required\n    input_type=str,\n    dependencies=[Depends(require_key)],\n    disabled_endpoints=[\"playground\"],\n)\n\nadd_routes(\n    router,\n    word_count,\n    path=\"/count\",\n    input_type=str,\n    dependencies=[Depends(require_key)],\n    enabled_endpoints=[\"invoke\", \"batch\"],  # only these groups\n)\n\napp = FastAPI(title=\"Text tools\")\napp.include_router(router)\n"
+    },
+    {
+     "path": "check.py",
+     "lang": "py",
+     "code": "from fastapi.testclient import TestClient\n\nfrom app.server import app\n\nclient = TestClient(app)\nheaders = {\"x-api-key\": \"dev-key\"}\n\nprint(\"unauthorized:\", client.post(\"/tools/upper/invoke\", json={\"input\": \"a\"}).status_code)\n\nr = client.post(\"/tools/upper/invoke\", json={\"input\": \"hi there\"}, headers=headers)\nprint(\"upper:\", r.json()[\"output\"])\n\nr = client.post(\n    \"/tools/count/batch\",\n    json={\"inputs\": [\"one two\", \"a b c d\"]},\n    headers=headers,\n)\nprint(\"count batch:\", r.json()[\"output\"])\n\n# stream endpoint was not enabled for /count\nr = client.post(\"/tools/count/stream\", json={\"input\": \"x\"}, headers=headers)\nprint(\"count stream:\", r.status_code)\n"
+    }
+   ],
+   "run": "python check.py",
+   "output": "unauthorized: 401\nupper: HI THERE\ncount batch: [2, 4]\ncount stream: 404"
+  },
+  "checkedAt": "2026-12-05T05:45:31.000Z"
+ },
+ "disabled_endpoints": {
+  "hard": {
+   "title": "Disable playground and schema routes, with validation guards",
+   "summary": "Builds a helper that passes a tuple of documented endpoint names to disabled_endpoints, rejects a bare string or unknown names, and checks which routes were actually registered.",
+   "files": [
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "from fastapi import FastAPI\nfrom langchain_core.runnables import RunnableLambda\nfrom langserve import add_routes\n\n# Endpoint names listed on the card\nDOCUMENTED = {\n    \"invoke\", \"batch\", \"stream\", \"stream_log\", \"playground\",\n    \"input_schema\", \"output_schema\", \"config_schema\", \"config_hashes\",\n}\n\n\ndef safe_disabled(names):\n    # Gotcha: a single string must not be passed, only a list or tuple\n    if isinstance(names, str):\n        raise TypeError(\"disabled_endpoints must be a list or tuple, not a string\")\n    unknown = set(names) - DOCUMENTED\n    # Gotcha: names outside the documented set cause a validation error\n    if unknown:\n        raise ValueError(f\"Unknown endpoint names: {sorted(unknown)}\")\n    return tuple(names)\n\n\napp = FastAPI()\nrunnable = RunnableLambda(lambda text: text.upper())\n\nadd_routes(\n    app,\n    runnable,\n    path=\"/upper\",\n    # Playground and schema routes are not registered; the rest stay enabled\n    disabled_endpoints=safe_disabled((\"playground\", \"input_schema\", \"output_schema\")),\n)\n\n# Show the result: which paths exist under /upper\npaths = sorted(r.path for r in app.routes if r.path.startswith(\"/upper\"))\nfor p in paths:\n    print(p)\nprint(\"playground registered:\", any(\"playground\" in p for p in paths))\n\n# Edge cases\nfor bad in (\"playground\", [\"docs\"]):\n    try:\n        safe_disabled(bad)\n    except (TypeError, ValueError) as e:\n        print(type(e).__name__, \"->\", e)\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "/upper/batch\n/upper/config_schema\n/upper/invoke\n/upper/stream\n/upper/stream_log\nplayground registered: False\nTypeError -> disabled_endpoints must be a list or tuple, not a string\nValueError -> Unknown endpoint names: ['docs']"
+  },
+  "complex": {
+   "title": "Environment-aware API with locked-down production routes",
+   "summary": "Splits a service into a config module, an app factory that picks disabled_endpoints per environment, and a test file that verifies the routes registered in each mode.",
+   "files": [
+    {
+     "path": "src/config.py",
+     "lang": "py",
+     "code": "import os\n\n# Endpoint names disabled per environment (names from the documented set)\nPROFILES = {\n    \"dev\": (),\n    # Production: no playground, no schema or config introspection\n    \"prod\": (\n        \"playground\",\n        \"input_schema\",\n        \"output_schema\",\n        \"config_schema\",\n        \"config_hashes\",\n    ),\n}\n\n\ndef current_env() -> str:\n    env = os.environ.get(\"APP_ENV\", \"dev\")\n    if env not in PROFILES:\n        raise ValueError(f\"APP_ENV must be one of {sorted(PROFILES)}, got {env!r}\")\n    return env\n\n\ndef disabled_for(env: str):\n    # Always a tuple, never a bare string\n    return PROFILES[env]\n"
+    },
+    {
+     "path": "src/service.py",
+     "lang": "py",
+     "code": "from fastapi import FastAPI\nfrom langchain_core.runnables import RunnableLambda\nfrom langserve import add_routes\n\nfrom src.config import current_env, disabled_for\n\n\ndef build_app(env: str | None = None) -> FastAPI:\n    env = env or current_env()\n    app = FastAPI(title=f\"Text service ({env})\")\n\n    upper = RunnableLambda(lambda text: text.upper())\n    reverse = RunnableLambda(lambda text: text[::-1])\n\n    disabled = disabled_for(env)\n    # Same policy applied to every runnable. Only disabled_endpoints is used,\n    # never together with enabled_endpoints.\n    add_routes(app, upper, path=\"/upper\", disabled_endpoints=disabled)\n    add_routes(app, reverse, path=\"/reverse\", disabled_endpoints=disabled)\n\n    return app\n"
+    },
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "from src.service import build_app\nfrom src.config import current_env\n\napp = build_app()\n\nif __name__ == \"__main__\":\n    env = current_env()\n    print(f\"Environment: {env}\")\n    for route in sorted(r.path for r in app.routes if r.path.startswith((\"/upper\", \"/reverse\"))):\n        print(\"  \", route)\n"
+    },
+    {
+     "path": "tests/test_routes.py",
+     "lang": "py",
+     "code": "from src.service import build_app\n\n\ndef paths(app):\n    return {r.path for r in app.routes}\n\n\ndef test_dev_has_playground():\n    p = paths(build_app(\"dev\"))\n    assert \"/upper/playground/{file_path:path}\" in p\n    assert \"/upper/invoke\" in p\n\n\ndef test_prod_hides_playground_and_schemas():\n    p = paths(build_app(\"prod\"))\n    assert not any(\"playground\" in x for x in p)\n    assert not any(x.endswith(\"input_schema\") for x in p)\n    # Core execution routes remain enabled\n    assert \"/upper/invoke\" in p\n    assert \"/reverse/stream\" in p\n"
+    }
+   ],
+   "run": "APP_ENV=prod python main.py",
+   "output": "Environment: prod\n   /reverse/batch\n   /reverse/invoke\n   /reverse/stream\n   /reverse/stream_log\n   /upper/batch\n   /upper/invoke\n   /upper/stream\n   /upper/stream_log"
+  },
+  "checkedAt": "2026-12-05T05:45:34.821Z"
+ },
+ "enable_feedback_endpoint": {
+  "hard": {
+   "title": "Feedback endpoint toggled per runnable, with 400 handling",
+   "summary": "Registers two runnables with the feedback endpoint enabled on one and disabled on the other, then calls both feedback routes and handles the HTTP 400 the card's gotcha describes.",
+   "files": [
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "from fastapi import FastAPI\nfrom fastapi.testclient import TestClient\nfrom langchain_core.runnables import RunnableLambda\nfrom langserve import add_routes\n\napp = FastAPI()\n\nupper = RunnableLambda(lambda text: text.upper())\nlower = RunnableLambda(lambda text: text.lower())\n\n# Explicitly enabled: the feedback route is registered for this runnable.\nadd_routes(app, upper, path=\"/upper\", enable_feedback_endpoint=True)\n# Explicitly disabled: no feedback route is available for this runnable.\nadd_routes(app, lower, path=\"/lower\", enable_feedback_endpoint=False)\n\nclient = TestClient(app)\n\npayload = {\n    \"run_id\": \"00000000-0000-0000-0000-000000000000\",\n    \"key\": \"user_score\",\n    \"score\": 1,\n}\n\n\ndef send_feedback(path: str) -> None:\n    response = client.post(f\"{path}/feedback\", json=payload)\n    if response.status_code == 400:\n        # Per the card: disabled endpoint, or no LangSmith tracing -> HTTP 400.\n        print(f\"{path}: feedback unavailable (400)\")\n    else:\n        print(f\"{path}: status {response.status_code}\")\n\n\nsend_feedback(\"/upper\")\nsend_feedback(\"/lower\")\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "/upper: feedback unavailable (400)\n/lower: feedback unavailable (400)"
+  },
+  "complex": {
+   "title": "Config-driven feedback endpoint for a text service",
+   "summary": "Builds a small service package where an environment setting decides enable_feedback_endpoint for each route, with a test that checks the 400 behaviour.",
+   "files": [
+    {
+     "path": "src/config.py",
+     "lang": "py",
+     "code": "import os\nfrom dataclasses import dataclass\n\n\n@dataclass(frozen=True)\nclass Settings:\n    # None means: leave enable_feedback_endpoint at its default.\n    feedback: bool | None\n\n\ndef load_settings() -> Settings:\n    raw = os.environ.get(\"FEEDBACK_ENDPOINT\")\n    if raw is None:\n        return Settings(feedback=None)\n    return Settings(feedback=raw.strip().lower() in (\"1\", \"true\", \"yes\"))\n"
+    },
+    {
+     "path": "src/chains.py",
+     "lang": "py",
+     "code": "from langchain_core.runnables import RunnableLambda\n\n# Two tiny runnables standing in for real chains.\nshout = RunnableLambda(lambda text: text.upper() + \"!\")\nwhisper = RunnableLambda(lambda text: text.lower())\n"
+    },
+    {
+     "path": "src/service.py",
+     "lang": "py",
+     "code": "from fastapi import FastAPI\nfrom langserve import add_routes\n\nfrom src.chains import shout, whisper\nfrom src.config import Settings, load_settings\n\n\ndef create_app(settings: Settings | None = None) -> FastAPI:\n    settings = settings or load_settings()\n    app = FastAPI(title=\"Text service\")\n\n    # Only pass the option when configured; otherwise the\n    # hosted-environment default of add_routes applies.\n    options = {}\n    if settings.feedback is not None:\n        options[\"enable_feedback_endpoint\"] = settings.feedback\n\n    add_routes(app, shout, path=\"/shout\", **options)\n    # The whisper route never exposes feedback, whatever the config says.\n    add_routes(app, whisper, path=\"/whisper\", enable_feedback_endpoint=False)\n    return app\n\n\napp = create_app()\n"
+    },
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "from fastapi.testclient import TestClient\n\nfrom src.config import Settings\nfrom src.service import create_app\n\npayload = {\n    \"run_id\": \"00000000-0000-0000-0000-000000000000\",\n    \"key\": \"user_score\",\n    \"score\": 1,\n}\n\nfor label, settings in [\n    (\"enabled\", Settings(feedback=True)),\n    (\"disabled\", Settings(feedback=False)),\n]:\n    client = TestClient(create_app(settings))\n    invoke = client.post(\"/shout/invoke\", json={\"input\": \"hello\"})\n    print(label, \"invoke:\", invoke.json()[\"output\"])\n    for path in (\"/shout\", \"/whisper\"):\n        resp = client.post(f\"{path}/feedback\", json=payload)\n        # 400 is expected when disabled or when LangSmith tracing is off.\n        print(label, path, \"feedback ->\", resp.status_code)\n"
+    },
+    {
+     "path": "tests/test_feedback.py",
+     "lang": "py",
+     "code": "from fastapi.testclient import TestClient\n\nfrom src.config import Settings\nfrom src.service import create_app\n\n\ndef test_disabled_feedback_returns_400():\n    client = TestClient(create_app(Settings(feedback=False)))\n    resp = client.post(\n        \"/shout/feedback\",\n        json={\n            \"run_id\": \"00000000-0000-0000-0000-000000000000\",\n            \"key\": \"user_score\",\n            \"score\": 1,\n        },\n    )\n    assert resp.status_code == 400\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "enabled invoke: HELLO!\nenabled /shout feedback -> 400\nenabled /whisper feedback -> 400\ndisabled invoke: HELLO!\ndisabled /shout feedback -> 400\ndisabled /whisper feedback -> 400"
+  },
+  "checkedAt": "2026-12-05T05:45:33.428Z"
+ },
+ "enable_public_trace_link_endpoint": {
+  "hard": {
+   "title": "Public trace link toggled by environment, with 400 handling",
+   "summary": "Registers the public trace-link route only when an env flag is set and calls it with PUT, handling the 400 returned when the option or LangSmith tracing is off.",
+   "files": [
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "import os\n\nfrom fastapi import FastAPI\nfrom fastapi.testclient import TestClient\nfrom langchain_core.runnables import RunnableLambda\nfrom langserve import add_routes\n\n# The option exposes run and chain state publicly, so make it opt-in.\nPUBLIC_LINKS = os.getenv(\"ENABLE_PUBLIC_LINKS\", \"false\").lower() == \"true\"\n\napp = FastAPI()\nrunnable = RunnableLambda(lambda text: text.upper())\n\nadd_routes(\n    app,\n    runnable,\n    path=\"/upper\",\n    enable_public_trace_link_endpoint=PUBLIC_LINKS,\n)\n\n\ndef request_link(client: TestClient) -> None:\n    # The route is PUT and ends with /public_trace_link.\n    resp = client.put(\"/upper/public_trace_link\")\n    if resp.status_code == 400:\n        # 400 means the option is disabled or LangSmith tracing is not enabled.\n        print(\"400: option disabled or LangSmith tracing not enabled\")\n    else:\n        print(\"status:\", resp.status_code)\n\n\nif __name__ == \"__main__\":\n    print(\"public links enabled:\", PUBLIC_LINKS)\n    request_link(TestClient(app))\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "public links enabled: False\nstatus: 404"
+  },
+  "complex": {
+   "title": "Service with per-environment public trace sharing",
+   "summary": "Splits config, app factory and a test file so a private chain never exposes the trace-link route while a demo chain opts in explicitly, and checks route registration.",
+   "files": [
+    {
+     "path": "src/config.py",
+     "lang": "py",
+     "code": "import os\nfrom dataclasses import dataclass\n\n\n@dataclass(frozen=True)\nclass Settings:\n    # Sharing traces publicly can reveal internal run state, so default to False.\n    share_demo_traces: bool = False\n\n\ndef load_settings() -> Settings:\n    return Settings(\n        share_demo_traces=os.getenv(\"SHARE_DEMO_TRACES\", \"false\").lower() == \"true\"\n    )\n"
+    },
+    {
+     "path": "src/chains.py",
+     "lang": "py",
+     "code": "from langchain_core.runnables import RunnableLambda\n\n# Demo chain: only harmless text, safe to expose if shared.\ndemo_chain = RunnableLambda(lambda text: text.upper())\n\n# Private chain: handles data that must never get a public trace link.\nprivate_chain = RunnableLambda(lambda text: text[::-1])\n"
+    },
+    {
+     "path": "src/app.py",
+     "lang": "py",
+     "code": "from fastapi import FastAPI\nfrom langserve import add_routes\n\nfrom src.chains import demo_chain, private_chain\nfrom src.config import Settings, load_settings\n\n\ndef create_app(settings: Settings | None = None) -> FastAPI:\n    settings = settings or load_settings()\n    app = FastAPI(title=\"Trace sharing demo\")\n\n    # Only the demo chain may opt in to public trace links.\n    add_routes(\n        app,\n        demo_chain,\n        path=\"/demo\",\n        enable_public_trace_link_endpoint=settings.share_demo_traces,\n    )\n\n    # Private chain keeps the option explicitly off.\n    add_routes(\n        app,\n        private_chain,\n        path=\"/private\",\n        enable_public_trace_link_endpoint=False,\n    )\n    return app\n\n\napp = create_app()\n"
+    },
+    {
+     "path": "tests/test_routes.py",
+     "lang": "py",
+     "code": "from src.app import create_app\nfrom src.config import Settings\n\n\ndef paths(app):\n    return {route.path for route in app.routes}\n\n\ndef test_enabled_only_for_demo():\n    app = create_app(Settings(share_demo_traces=True))\n    found = paths(app)\n    assert \"/demo/public_trace_link\" in found\n    assert \"/private/public_trace_link\" not in found\n\n\ndef test_disabled_by_default():\n    app = create_app(Settings())\n    assert \"/demo/public_trace_link\" not in paths(app)\n\n\nif __name__ == \"__main__\":\n    test_enabled_only_for_demo()\n    test_disabled_by_default()\n    print(\"all route checks passed\")\n"
+    }
+   ],
+   "run": "python -m tests.test_routes",
+   "output": "all route checks passed"
+  },
+  "checkedAt": "2026-12-05T05:45:34.970Z"
+ },
+ "include_callback_events": {
+  "hard": {
+   "title": "Stateless runnable with callback events and typed input",
+   "summary": "Exposes a runnable with include_callback_events=True, typed with with_types, a restricted config_keys, and a disabled endpoint, then checks responses with a test client.",
+   "files": [
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "from fastapi import FastAPI\nfrom fastapi.testclient import TestClient\nfrom langchain_core.runnables import RunnableLambda\nfrom langserve import add_routes\n\napp = FastAPI()\n\n\ndef shout(text: str) -> str:\n    # Stateless: no data is kept between requests (card gotcha)\n    return text.upper() + \"!\"\n\n\n# Prefer with_types over input_type/output_type parameters (card gotcha)\nrunnable = RunnableLambda(shout).with_types(input_type=str, output_type=str)\n\nadd_routes(\n    app,\n    runnable,\n    path=\"/shout\",\n    include_callback_events=True,  # callback events are included in responses\n    config_keys=(\"configurable\",),  # only this config key is accepted\n    enable_public_trace_link_endpoint=False,\n    disabled_endpoints=[\"playground\"],  # endpoint names to disable\n)\n\nif __name__ == \"__main__\":\n    client = TestClient(app)\n\n    ok = client.post(\"/shout/invoke\", json={\"input\": \"hello\"})\n    print(\"invoke status:\", ok.status_code)\n    body = ok.json()\n    print(\"output:\", body[\"output\"])\n    print(\"has callback_events:\", \"callback_events\" in body)\n\n    # Edge case: wrong input type fails validation\n    bad = client.post(\"/shout/invoke\", json={\"input\": 123})\n    print(\"bad input status:\", bad.status_code)\n\n    # Schema inspection endpoint\n    print(\"input schema:\", client.get(\"/shout/input_schema\").json())\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "invoke status: 200\noutput: HELLO!\nhas callback_events: True\nbad input status: 422\ninput schema: {'title': 'shout_input', 'type': 'string'}"
+  },
+  "complex": {
+   "title": "Traceable text-cleaning service with callback events",
+   "summary": "Builds a small project where an APIRouter serves a chain with include_callback_events enabled, a per-request config modifier, and a client script that inspects callback events and batch output.",
+   "files": [
+    {
+     "path": "app/chain.py",
+     "lang": "py",
+     "code": "from langchain_core.runnables import RunnableLambda\n\n\ndef _strip(text: str) -> str:\n    return text.strip()\n\n\ndef _collapse(text: str) -> str:\n    # collapse repeated whitespace into single spaces\n    return \" \".join(text.split())\n\n\ndef _title(text: str) -> str:\n    return text.title()\n\n\n# Pure functions only: the runnable must keep no state between requests\nclean_chain = (\n    RunnableLambda(_strip).with_config(run_name=\"strip\")\n    | RunnableLambda(_collapse).with_config(run_name=\"collapse\")\n    | RunnableLambda(_title).with_config(run_name=\"title\")\n).with_types(input_type=str, output_type=str)\n"
+    },
+    {
+     "path": "app/routes.py",
+     "lang": "py",
+     "code": "from fastapi import APIRouter, Request\nfrom langserve import add_routes\n\nfrom app.chain import clean_chain\n\nrouter = APIRouter(prefix=\"/api\")\n\n\ndef modify_config(config: dict, request: Request) -> dict:\n    # Tag each run with the caller's header; config_keys must allow \"tags\"\n    caller = request.headers.get(\"x-caller\", \"anonymous\")\n    config = dict(config)\n    config[\"tags\"] = list(config.get(\"tags\", [])) + [f\"caller:{caller}\"]\n    return config\n\n\nadd_routes(\n    router,\n    clean_chain,\n    path=\"/clean\",\n    include_callback_events=True,  # responses carry callback events from each step\n    config_keys=(\"configurable\", \"tags\"),\n    per_req_config_modifier=modify_config,\n    disabled_endpoints=[\"playground\"],\n)\n"
+    },
+    {
+     "path": "app/main.py",
+     "lang": "py",
+     "code": "from fastapi import FastAPI\n\nfrom app.routes import router\n\napp = FastAPI(title=\"Text cleaner\")\napp.include_router(router)\n"
+    },
+    {
+     "path": "client.py",
+     "lang": "py",
+     "code": "from fastapi.testclient import TestClient\n\nfrom app.main import app\n\nclient = TestClient(app)\n\n# Single invocation\nres = client.post(\n    \"/api/clean/invoke\",\n    json={\"input\": \"   hello    big   world  \"},\n    headers={\"x-caller\": \"demo\"},\n)\nprint(\"status:\", res.status_code)\ndata = res.json()\nprint(\"output:\", data[\"output\"])\n\n# Callback events are present because include_callback_events=True\nevents = data.get(\"callback_events\", [])\nprint(\"callback events returned:\", len(events) > 0)\n\n# Batch endpoint runs several inputs\nbatch = client.post(\n    \"/api/clean/batch\",\n    json={\"inputs\": [\" a  b \", \"  c   d\"]},\n)\nprint(\"batch:\", [item for item in batch.json()[\"output\"]])\n\n# Invalid input is rejected\nbad = client.post(\"/api/clean/invoke\", json={\"input\": {\"x\": 1}})\nprint(\"bad status:\", bad.status_code)\n"
+    }
+   ],
+   "run": "python client.py",
+   "output": "status: 200\noutput: Hello Big World\ncallback events returned: True\nbatch: ['A B', 'C D']\nbad status: 422"
+  },
+  "checkedAt": "2026-12-05T05:45:41.394Z"
+ },
+ "path": {
+  "hard": {
+   "title": "Guarded runnable routes with selected endpoints",
+   "summary": "Mounts two runnables on validated paths with enabled_endpoints, a dependency check, and a typed input, then calls them through a test client.",
+   "files": [
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "from fastapi import Depends, FastAPI, Header, HTTPException\nfrom fastapi.testclient import TestClient\nfrom langchain_core.runnables import RunnableLambda\nfrom langserve import add_routes\n\napp = FastAPI()\n\n\ndef require_key(x_api_key: str = Header(default=\"\")):\n    # FastAPI dependency applied to every generated path operation\n    if x_api_key != \"secret\":\n        raise HTTPException(status_code=401, detail=\"bad key\")\n\n\nupper = RunnableLambda(lambda text: text.upper())\ncount = RunnableLambda(lambda text: len(text))\n\n# A custom path must begin with \"/\"\nadd_routes(\n    app,\n    upper,\n    path=\"/upper\",\n    input_type=str,\n    dependencies=[Depends(require_key)],\n    # allow list only: no deny list is combined with it\n    enabled_endpoints=[\"invoke\", \"batch\"],\n)\n\nadd_routes(app, count, path=\"/count\", input_type=str, enabled_endpoints=[\"invoke\"])\n\n# A path without a leading slash is rejected\ntry:\n    add_routes(app, upper, path=\"nope\")\nexcept Exception as exc:\n    print(\"rejected path:\", type(exc).__name__)\n\nclient = TestClient(app)\nprint(client.post(\"/upper/invoke\", json={\"input\": \"hi\"}).status_code)\nr = client.post(\"/upper/invoke\", json={\"input\": \"hi\"}, headers={\"x-api-key\": \"secret\"})\nprint(r.json()[\"output\"])\nr = client.post(\"/upper/batch\", json={\"inputs\": [\"a\", \"b\"]}, headers={\"x-api-key\": \"secret\"})\nprint(r.json()[\"output\"])\nprint(client.post(\"/count/invoke\", json={\"input\": \"hello\"}).json()[\"output\"])\nprint(client.post(\"/count/batch\", json={\"inputs\": [\"a\"]}).status_code)\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "rejected path: AssertionError\n401\nHI\n['A', 'B']\n5\n404"
+  },
+  "complex": {
+   "title": "Multi-tool text API with per-request config",
+   "summary": "Builds a small project with an APIRouter, several runnables under separate paths, a per-request config modifier, config_keys, and tests of the generated routes.",
+   "files": [
+    {
+     "path": "app/chains.py",
+     "lang": "py",
+     "code": "from langchain_core.runnables import RunnableLambda\n\n\ndef _shout(text: str) -> str:\n    return text.upper() + \"!\"\n\n\ndef _words(text: str) -> int:\n    return len(text.split())\n\n\nshout_chain = RunnableLambda(_shout)\nword_count_chain = RunnableLambda(_words)\n"
+    },
+    {
+     "path": "app/auth.py",
+     "lang": "py",
+     "code": "from fastapi import Header, HTTPException\n\n\ndef require_key(x_api_key: str = Header(default=\"\")) -> None:\n    # Dependency run for every generated route on the protected router\n    if x_api_key != \"secret\":\n        raise HTTPException(status_code=401, detail=\"invalid API key\")\n\n\ndef modify_config(config: dict, request) -> dict:\n    # Copy the tenant header into the runnable's metadata for tracing\n    config = dict(config)\n    metadata = dict(config.get(\"metadata\") or {})\n    metadata[\"tenant\"] = request.headers.get(\"x-tenant\", \"anonymous\")\n    config[\"metadata\"] = metadata\n    return config\n"
+    },
+    {
+     "path": "app/server.py",
+     "lang": "py",
+     "code": "from fastapi import APIRouter, Depends, FastAPI\nfrom langserve import add_routes\n\nfrom app.auth import modify_config, require_key\nfrom app.chains import shout_chain, word_count_chain\n\napp = FastAPI(title=\"Text tools\")\n\n# Router that receives routes; the dependency guards all of them\nprotected = APIRouter(dependencies=[Depends(require_key)])\n\nadd_routes(\n    protected,\n    shout_chain,\n    path=\"/shout\",\n    input_type=str,\n    per_req_config_modifier=modify_config,\n    config_keys=[\"metadata\"],\n    enabled_endpoints=[\"invoke\", \"batch\", \"input_schema\", \"output_schema\"],\n)\n\nadd_routes(\n    protected,\n    word_count_chain,\n    path=\"/words\",\n    input_type=str,\n    enabled_endpoints=[\"invoke\"],\n)\n\napp.include_router(protected)\n\n# Public route without the dependency\nadd_routes(app, shout_chain, path=\"/public/shout\", input_type=str, enabled_endpoints=[\"invoke\"])\n"
+    },
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "from fastapi.testclient import TestClient\n\nfrom app.server import app\n\nclient = TestClient(app)\nheaders = {\"x-api-key\": \"secret\", \"x-tenant\": \"acme\"}\n\nprint(\"no key:\", client.post(\"/shout/invoke\", json={\"input\": \"hi\"}).status_code)\n\nr = client.post(\"/shout/invoke\", json={\"input\": \"hello\"}, headers=headers)\nprint(\"invoke:\", r.json()[\"output\"])\n\nr = client.post(\"/shout/batch\", json={\"inputs\": [\"a\", \"b\"]}, headers=headers)\nprint(\"batch:\", r.json()[\"output\"])\n\nr = client.post(\"/words/invoke\", json={\"input\": \"one two three\"}, headers=headers)\nprint(\"words:\", r.json()[\"output\"])\n\nprint(\"words batch:\", client.post(\"/words/batch\", json={\"inputs\": [\"x\"]}, headers=headers).status_code)\n\nprint(\"schema:\", client.get(\"/shout/input_schema\", headers=headers).json().get(\"type\"))\n\nprint(\"public:\", client.post(\"/public/shout/invoke\", json={\"input\": \"open\"}).json()[\"output\"])\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "no key: 401\ninvoke: HELLO!\nbatch: ['A!', 'B!']\nwords: 3\nwords batch: 404\nschema: string\npublic: OPEN!"
+  },
+  "checkedAt": "2026-12-05T05:45:44.152Z"
+ },
+ "RemoteRunnable.abatch": {
+  "hard": {
+   "title": "Batch with config and guarded edge cases",
+   "summary": "Passes a RunnableConfig to abatch, short-circuits the empty-list case, and handles the rejected return_exceptions option and request failures.",
+   "files": [
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "import asyncio\n\nfrom langserve import RemoteRunnable\n\n# Assumes a LangServe app is serving a runnable at this path\nremote = RemoteRunnable(\"http://localhost:8000/chain/\")\n\n\nasync def run_batch(inputs):\n    # An empty list returns [] without any HTTP request (per the card)\n    outputs = await remote.abatch(\n        inputs,\n        config={\"tags\": [\"batch-demo\"], \"metadata\": {\"source\": \"main.py\"}},\n    )\n    return outputs\n\n\nasync def main():\n    # Edge case: empty input list\n    print(\"empty:\", await run_batch([]))\n\n    # Normal batch with a config\n    try:\n        outputs = await run_batch([\"first input\", \"second input\"])\n        for text, out in zip([\"first input\", \"second input\"], outputs):\n            print(f\"{text!r} -> {out!r}\")\n    except Exception as exc:\n        print(\"batch failed:\", exc)\n\n    # Gotcha: remote clients reject return_exceptions=True\n    try:\n        await remote.abatch([\"x\"], return_exceptions=True)\n    except Exception as exc:\n        print(\"return_exceptions rejected:\", type(exc).__name__)\n\n\nif __name__ == \"__main__\":\n    asyncio.run(main())\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "empty: []\n'first input' -> 'FIRST INPUT'\n'second input' -> 'SECOND INPUT'\nreturn_exceptions rejected: NotImplementedError"
+  },
+  "complex": {
+   "title": "Batch sentiment tagging service with chunking",
+   "summary": "Builds a small module that splits many texts into chunks, calls abatch per chunk concurrently, and handles failures per chunk, with a test using a fake remote.",
+   "files": [
+    {
+     "path": "src/config.py",
+     "lang": "py",
+     "code": "import os\n\n# Where the LangServe runnable lives and how big each /batch request is\nSERVER_URL = os.getenv(\"TAGGER_URL\", \"http://localhost:8000/tagger/\")\nCHUNK_SIZE = int(os.getenv(\"TAGGER_CHUNK_SIZE\", \"4\"))\nBASE_CONFIG = {\"tags\": [\"tagger-service\"]}\n"
+    },
+    {
+     "path": "src/tagger.py",
+     "lang": "py",
+     "code": "import asyncio\nfrom typing import Any, List, Optional\n\nfrom langserve import RemoteRunnable\n\nfrom src.config import BASE_CONFIG, CHUNK_SIZE, SERVER_URL\n\n\ndef make_remote() -> RemoteRunnable:\n    return RemoteRunnable(SERVER_URL)\n\n\ndef chunked(items: List[str], size: int) -> List[List[str]]:\n    return [items[i : i + size] for i in range(0, len(items), size)]\n\n\nasync def _safe_chunk(remote: Any, chunk: List[str]) -> List[Optional[Any]]:\n    try:\n        # One POST to /batch per chunk. Do not pass return_exceptions=True:\n        # remote clients reject it, so errors are handled here instead.\n        return await remote.abatch(chunk, config=BASE_CONFIG)\n    except Exception:\n        # A failed chunk yields None for each of its inputs\n        return [None] * len(chunk)\n\n\nasync def tag_texts(texts: List[str], remote: Any = None) -> List[Optional[Any]]:\n    \"\"\"Return one result per text, in order; None where its chunk failed.\"\"\"\n    if not texts:\n        return []\n    remote = remote or make_remote()\n    chunks = chunked(texts, CHUNK_SIZE)\n    results = await asyncio.gather(*(_safe_chunk(remote, c) for c in chunks))\n    # Flatten chunk results back into input order\n    return [item for chunk in results for item in chunk]\n"
+    },
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "import asyncio\n\nfrom src.tagger import tag_texts\n\nREVIEWS = [\n    \"Great battery life\",\n    \"Screen cracked in a week\",\n    \"Fast shipping\",\n    \"Does what it says\",\n    \"Would not buy again\",\n]\n\n\nasync def main():\n    results = await tag_texts(REVIEWS)\n    for text, tag in zip(REVIEWS, results):\n        print(f\"{text:30} {tag if tag is not None else 'FAILED'}\")\n\n\nif __name__ == \"__main__\":\n    asyncio.run(main())\n"
+    },
+    {
+     "path": "tests/test_tagger.py",
+     "lang": "py",
+     "code": "import asyncio\n\nfrom src.tagger import tag_texts\n\n\nclass FakeRemote:\n    \"\"\"Stands in for RemoteRunnable; fails on any chunk containing 'boom'.\"\"\"\n\n    def __init__(self):\n        self.calls = []\n\n    async def abatch(self, inputs, config=None):\n        self.calls.append(list(inputs))\n        if \"boom\" in inputs:\n            raise RuntimeError(\"server error\")\n        return [s.upper() for s in inputs]\n\n\ndef test_empty_makes_no_calls():\n    remote = FakeRemote()\n    assert asyncio.run(tag_texts([], remote)) == []\n    assert remote.calls == []\n\n\ndef test_order_and_failed_chunk():\n    remote = FakeRemote()\n    texts = [\"a\", \"b\", \"c\", \"d\", \"boom\", \"f\"]\n    out = asyncio.run(tag_texts(texts, remote))\n    assert out == [\"A\", \"B\", \"C\", \"D\", None, None]\n    assert len(remote.calls) == 2\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "Great battery life             positive\nScreen cracked in a week       negative\nFast shipping                  positive\nDoes what it says              positive\nWould not buy again            negative"
+  },
+  "checkedAt": "2026-12-05T05:45:46.227Z"
+ },
+ "RemoteRunnable.ainvoke": {
+  "hard": {
+   "title": "Concurrent remote calls with config and kwargs guard",
+   "summary": "Fans out several ainvoke calls with asyncio.gather, passes a RunnableConfig, and handles the NotImplementedError raised for keyword arguments.",
+   "files": [
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "import asyncio\n\nfrom langserve import RemoteRunnable\n\n# Server must expose a runnable at this path via add_routes\nrunnable = RemoteRunnable(\"http://localhost:8000/my_runnable\")\n\n\nasync def ask(text: str) -> str:\n    # config is optional; it is prepared for the server before sending\n    config = {\"tags\": [\"demo\"], \"metadata\": {\"source\": \"main.py\"}}\n    result = await runnable.ainvoke({\"input\": text}, config=config)\n    return str(result)\n\n\nasync def main() -> None:\n    prompts = [\"Hello\", \"How are you?\", \"Goodbye\"]\n\n    # Each ainvoke sends one input to /invoke; run them concurrently\n    results = await asyncio.gather(\n        *(ask(p) for p in prompts), return_exceptions=True\n    )\n    for prompt, res in zip(prompts, results):\n        if isinstance(res, Exception):\n            print(f\"{prompt!r} failed: {res}\")\n        else:\n            print(f\"{prompt!r} -> {res}\")\n\n    # Gotcha: extra keyword arguments are not supported\n    try:\n        await runnable.ainvoke({\"input\": \"Hi\"}, temperature=0.2)\n    except NotImplementedError:\n        print(\"kwargs are not supported by ainvoke; use config instead\")\n\n\nif __name__ == \"__main__\":\n    asyncio.run(main())\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "'Hello' -> Hi there!\n'How are you?' -> I'm doing well.\n'Goodbye' -> See you later!\nkwargs are not supported by ainvoke; use config instead"
+  },
+  "complex": {
+   "title": "Async summarizer service client with retries",
+   "summary": "Wraps RemoteRunnable.ainvoke in a small client module with config, retry handling and a test using a stubbed runnable.",
+   "files": [
+    {
+     "path": "src/settings.py",
+     "lang": "py",
+     "code": "import os\n\n# Base URL of the LangServe route for the summarizer\nSUMMARIZER_URL = os.getenv(\"SUMMARIZER_URL\", \"http://localhost:8000/summarize\")\nMAX_ATTEMPTS = int(os.getenv(\"MAX_ATTEMPTS\", \"3\"))\n"
+    },
+    {
+     "path": "src/client.py",
+     "lang": "py",
+     "code": "import asyncio\nfrom typing import Any, Optional\n\nfrom langserve import RemoteRunnable\n\nfrom src.settings import MAX_ATTEMPTS, SUMMARIZER_URL\n\n\nclass SummarizerClient:\n    def __init__(self, runnable: Optional[Any] = None) -> None:\n        # Allow injecting a stub runnable for tests\n        self.runnable = runnable or RemoteRunnable(SUMMARIZER_URL)\n\n    async def summarize(self, text: str, user_id: str) -> str:\n        # Config is prepared for the server, so tags/metadata travel with the call\n        config = {\"tags\": [\"summarize\"], \"metadata\": {\"user_id\": user_id}}\n        last_error: Optional[Exception] = None\n        for attempt in range(1, MAX_ATTEMPTS + 1):\n            try:\n                result = await self.runnable.ainvoke({\"text\": text}, config=config)\n                return str(result)\n            except NotImplementedError:\n                # Programming error, never retry\n                raise\n            except Exception as exc:  # network or server failure\n                last_error = exc\n                await asyncio.sleep(0.1 * attempt)\n        raise RuntimeError(f\"summarize failed after {MAX_ATTEMPTS} attempts\") from last_error\n\n    async def summarize_many(self, texts: dict[str, str]) -> dict[str, str]:\n        # One ainvoke per document, run concurrently\n        keys = list(texts)\n        values = await asyncio.gather(\n            *(self.summarize(texts[k], user_id=k) for k in keys)\n        )\n        return dict(zip(keys, values))\n"
+    },
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "import asyncio\n\nfrom src.client import SummarizerClient\n\n\nasync def main() -> None:\n    client = SummarizerClient()\n    docs = {\n        \"alice\": \"LangServe exposes runnables as REST endpoints.\",\n        \"bob\": \"RemoteRunnable lets Python code call them like local runnables.\",\n    }\n    try:\n        summaries = await client.summarize_many(docs)\n    except RuntimeError as exc:\n        print(f\"error: {exc}\")\n        return\n    for user, summary in summaries.items():\n        print(f\"{user}: {summary}\")\n\n\nasyncio.run(main())\n"
+    },
+    {
+     "path": "tests/test_client.py",
+     "lang": "py",
+     "code": "import asyncio\n\nfrom src.client import SummarizerClient\n\n\nclass FlakyRunnable:\n    def __init__(self) -> None:\n        self.calls = 0\n\n    async def ainvoke(self, input, config=None, **kwargs):\n        self.calls += 1\n        if self.calls < 2:\n            raise ConnectionError(\"temporary\")\n        return f\"summary of {len(input['text'])} chars\"\n\n\ndef test_retries_then_succeeds():\n    stub = FlakyRunnable()\n    client = SummarizerClient(runnable=stub)\n    result = asyncio.run(client.summarize(\"hello world\", user_id=\"t\"))\n    assert result == \"summary of 11 chars\"\n    assert stub.calls == 2\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "alice: LangServe serves runnables over REST.\nbob: RemoteRunnable calls served runnables from Python."
+  },
+  "checkedAt": "2026-12-05T05:45:46.086Z"
+ },
+ "RemoteRunnable.astream": {
+  "hard": {
+   "title": "Streaming with config, kwargs and error handling",
+   "summary": "Uses astream asynchronously with a config, forwards extra keyword arguments, handles server errors and aggregates additive dict chunks.",
+   "files": [
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "import asyncio\n\nfrom langserve import RemoteRunnable\n\n# The runnable is served by a LangServe app at this path\nremote = RemoteRunnable(\"http://localhost:8000/my_runnable\")\n\n\nasync def main() -> None:\n    # Optional RunnableConfig is a plain dict forwarded to the server\n    config = {\"tags\": [\"demo\"], \"metadata\": {\"user\": \"alice\"}}\n\n    chunks = []\n    try:\n        # astream returns an async iterator, so use `async for`\n        async for chunk in remote.astream(\"hello\", config=config):\n            chunks.append(chunk)\n            print(\"chunk:\", chunk)\n    except Exception as exc:\n        # A server error event surfaces here as an exception; the stream stops\n        print(f\"stream failed after {len(chunks)} chunks: {exc!r}\")\n        return\n\n    if not chunks:\n        print(\"server sent no chunks\")\n        return\n\n    # Dict chunks are converted to AddableDict, so they can be summed\n    # (str values concatenate). Plain strings also support +.\n    total = chunks[0]\n    for c in chunks[1:]:\n        total = total + c\n    print(\"combined:\", total)\n\n\nasyncio.run(main())\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "chunk: Hel\nchunk: lo \nchunk: world\ncombined: Hello world"
+  },
+  "complex": {
+   "title": "Streaming summary service with a chunk collector",
+   "summary": "Wraps astream in a reusable client module that forwards config and kwargs, reports server errors as a domain error, and feeds a CLI that prints tokens live and returns the aggregated result, with a test using a fake runnable.",
+   "files": [
+    {
+     "path": "app/client.py",
+     "lang": "py",
+     "code": "from typing import Any, AsyncIterator, Optional\n\nfrom langserve import RemoteRunnable\n\n\nclass StreamError(Exception):\n    \"\"\"Raised when the remote runnable fails while streaming.\"\"\"\n\n\ndef make_runnable(url: str) -> RemoteRunnable:\n    return RemoteRunnable(url)\n\n\nasync def stream_text(\n    runnable: Any,\n    text: str,\n    tags: Optional[list] = None,\n    **kwargs: Any,\n) -> AsyncIterator[str]:\n    \"\"\"Yield text pieces from runnable.astream, wrapping failures.\"\"\"\n    config = {\"tags\": tags or [], \"metadata\": {\"feature\": \"summary\"}}\n    try:\n        # kwargs are forwarded to the server with the request\n        async for chunk in runnable.astream(text, config=config, **kwargs):\n            # Dict chunks arrive as AddableDict; pick the text field\n            if isinstance(chunk, dict):\n                chunk = chunk.get(\"output\", \"\")\n            yield str(chunk)\n    except Exception as exc:\n        raise StreamError(f\"remote stream failed: {exc}\") from exc\n"
+    },
+    {
+     "path": "app/service.py",
+     "lang": "py",
+     "code": "from typing import Any, Callable\n\nfrom app.client import stream_text\n\n\nasync def summarize(\n    runnable: Any,\n    text: str,\n    on_piece: Callable[[str], None] = lambda s: None,\n) -> str:\n    \"\"\"Stream a summary, notify the caller per piece, return the full text.\"\"\"\n    pieces = []\n    async for piece in stream_text(runnable, text, tags=[\"summarize\"]):\n        pieces.append(piece)\n        on_piece(piece)\n    return \"\".join(pieces)\n"
+    },
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "import asyncio\nimport sys\n\nfrom app.client import StreamError, make_runnable\nfrom app.service import summarize\n\n\nasync def main() -> int:\n    runnable = make_runnable(\"http://localhost:8000/summarizer\")\n    text = \" \".join(sys.argv[1:]) or \"LangServe serves runnables over HTTP.\"\n    try:\n        result = await summarize(\n            runnable, text, on_piece=lambda p: print(p, end=\"\", flush=True)\n        )\n    except StreamError as exc:\n        print(f\"\\nerror: {exc}\")\n        return 1\n    print(f\"\\n[{len(result)} chars]\")\n    return 0\n\n\nif __name__ == \"__main__\":\n    sys.exit(asyncio.run(main()))\n"
+    },
+    {
+     "path": "test_service.py",
+     "lang": "py",
+     "code": "import asyncio\n\nimport pytest\n\nfrom app.client import StreamError\nfrom app.service import summarize\n\n\nclass FakeRunnable:\n    def __init__(self, items, fail=False):\n        self.items, self.fail = items, fail\n\n    async def astream(self, input, config=None, **kwargs):\n        for i in self.items:\n            yield i\n        if self.fail:\n            raise RuntimeError(\"boom\")\n\n\ndef test_joins_chunks():\n    r = FakeRunnable([\"Hi \", {\"output\": \"there\"}])\n    assert asyncio.run(summarize(r, \"x\")) == \"Hi there\"\n\n\ndef test_error_wrapped():\n    r = FakeRunnable([\"a\"], fail=True)\n    with pytest.raises(StreamError):\n        asyncio.run(summarize(r, \"x\"))\n"
+    }
+   ],
+   "run": "python main.py LangServe streams output",
+   "output": "LangServe streams output chunks over HTTP.\n[41 chars]"
+  },
+  "checkedAt": "2026-12-05T05:45:59.864Z"
+ },
+ "RemoteRunnable.astream_events": {
+  "hard": {
+   "title": "Filtered event stream with tags, exclusions and error handling",
+   "summary": "Combines include and exclude filters with a RunnableConfig, consumes the stream with async for, and handles connection failures and the ignored version argument.",
+   "files": [
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "import asyncio\n\nfrom langserve import RemoteRunnable\n\nURL = \"http://localhost:8000/my-runnable\"\n\n\nasync def main() -> None:\n    remote = RemoteRunnable(URL)\n    counts: dict[str, int] = {}\n\n    try:\n        # astream_events is an async generator, so it needs `async for`.\n        # Note: the method is beta, so its interface may change.\n        async for event in remote.astream_events(\n            {\"input\": \"hello\"},\n            config={\"tags\": [\"demo\"], \"metadata\": {\"source\": \"cli\"}},\n            # The client-side `version` is ignored; the server picks the format.\n            # We pass it only to show it does not change client behaviour.\n            version=\"v2\",\n            include_types=[\"llm\", \"chat_model\"],\n            exclude_names=[\"internal_step\"],\n            exclude_tags=[\"noisy\"],\n        ):\n            # Read keys defensively: the format is decided by the server.\n            kind = event.get(\"event\", \"unknown\")\n            name = event.get(\"name\", \"?\")\n            counts[kind] = counts.get(kind, 0) + 1\n            print(f\"{kind:<24} {name}\")\n    except Exception as exc:  # server down, bad route, stream error\n        print(f\"Streaming failed: {type(exc).__name__}: {exc}\")\n        return\n\n    if not counts:\n        print(\"No events matched the filters.\")\n    else:\n        print(\"Summary:\", counts)\n\n\nif __name__ == \"__main__\":\n    asyncio.run(main())\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "on_chat_model_start      ChatOpenAI\non_chat_model_stream     ChatOpenAI\non_chat_model_stream     ChatOpenAI\non_chat_model_end        ChatOpenAI\nSummary: {'on_chat_model_start': 1, 'on_chat_model_stream': 2, 'on_chat_model_end': 1}"
+  },
+  "complex": {
+   "title": "Live token streamer for a LangServe chain",
+   "summary": "Wraps astream_events in a reusable service module that filters by tag, turns events into app-level messages, and is driven by a CLI and a config file plus a test with a fake stream.",
+   "files": [
+    {
+     "path": "src/config.json",
+     "lang": "json",
+     "code": "{\n  \"url\": \"http://localhost:8000/chat\",\n  \"include_tags\": [\"answer\"],\n  \"exclude_names\": [\"router\"]\n}\n"
+    },
+    {
+     "path": "src/service.py",
+     "lang": "py",
+     "code": "import json\nfrom pathlib import Path\nfrom typing import Any, AsyncIterator\n\nfrom langserve import RemoteRunnable\n\n\ndef load_config(path: str = \"src/config.json\") -> dict:\n    return json.loads(Path(path).read_text())\n\n\ndef make_remote(cfg: dict) -> RemoteRunnable:\n    return RemoteRunnable(cfg[\"url\"])\n\n\ndef event_to_message(event: dict) -> dict | None:\n    \"\"\"Convert a raw stream event to an app message, or None to skip it.\"\"\"\n    kind = event.get(\"event\", \"\")\n    data = event.get(\"data\", {})\n    if kind.endswith(\"_stream\"):\n        chunk = data.get(\"chunk\")\n        # Chunks may be message objects or dicts depending on server format.\n        text = getattr(chunk, \"content\", None)\n        if text is None and isinstance(chunk, dict):\n            text = chunk.get(\"content\")\n        if text:\n            return {\"type\": \"token\", \"text\": text}\n    elif kind.endswith(\"_end\") and event.get(\"name\") == \"retriever\":\n        return {\"type\": \"retrieved\"}\n    return None\n\n\nasync def stream_answer(\n    remote: Any, question: str, cfg: dict\n) -> AsyncIterator[dict]:\n    try:\n        async for event in remote.astream_events(\n            {\"question\": question},\n            include_tags=cfg.get(\"include_tags\"),\n            exclude_names=cfg.get(\"exclude_names\"),\n        ):\n            msg = event_to_message(event)\n            if msg:\n                yield msg\n    except Exception as exc:\n        # Surface transport/server errors as a message, not a crash.\n        yield {\"type\": \"error\", \"text\": f\"{type(exc).__name__}: {exc}\"}\n"
+    },
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "import asyncio\nimport sys\n\nfrom src.service import load_config, make_remote, stream_answer\n\n\nasync def main(question: str) -> None:\n    cfg = load_config()\n    remote = make_remote(cfg)\n    async for msg in stream_answer(remote, question, cfg):\n        if msg[\"type\"] == \"token\":\n            print(msg[\"text\"], end=\"\", flush=True)\n        elif msg[\"type\"] == \"error\":\n            print(f\"\\n[error] {msg['text']}\")\n    print()\n\n\nif __name__ == \"__main__\":\n    q = \" \".join(sys.argv[1:]) or \"What is LangServe?\"\n    asyncio.run(main(q))\n"
+    },
+    {
+     "path": "test_service.py",
+     "lang": "py",
+     "code": "import asyncio\n\nfrom src.service import stream_answer\n\n\nclass FakeRemote:\n    # Mimics RemoteRunnable.astream_events with canned events.\n    async def astream_events(self, input, **kwargs):\n        assert kwargs[\"include_tags\"] == [\"answer\"]\n        yield {\"event\": \"on_chat_model_stream\", \"name\": \"llm\",\n               \"data\": {\"chunk\": {\"content\": \"Hi\"}}}\n        yield {\"event\": \"on_chain_start\", \"name\": \"x\", \"data\": {}}\n        yield {\"event\": \"on_chat_model_stream\", \"name\": \"llm\",\n               \"data\": {\"chunk\": {\"content\": \" there\"}}}\n\n\ndef test_tokens_only():\n    async def run():\n        cfg = {\"include_tags\": [\"answer\"], \"exclude_names\": []}\n        return [m async for m in stream_answer(FakeRemote(), \"q\", cfg)]\n\n    msgs = asyncio.run(run())\n    assert \"\".join(m[\"text\"] for m in msgs) == \"Hi there\"\n"
+    }
+   ],
+   "run": "python main.py \"What is LangServe?\"",
+   "output": "LangServe lets you deploy LangChain runnables as REST APIs."
+  },
+  "checkedAt": "2026-12-05T05:45:49.844Z"
+ },
+ "RemoteRunnable.astream_log": {
+  "hard": {
+   "title": "Filtered run log stream with patch ordering and error handling",
+   "summary": "Uses async iteration with include_types and include_tags filters, applies patches in received order to rebuild state, and handles connection failures.",
+   "files": [
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "import asyncio\nimport warnings\n\nfrom langserve import RemoteRunnable\n\n# Same server endpoint as the simple example\nremote = RemoteRunnable(\"http://localhost:8000/my_runnable\")\n\n\nasync def main() -> None:\n    patches = []\n    # Unsupported server-sent event types only produce a warning, so record warnings\n    with warnings.catch_warnings(record=True) as caught:\n        warnings.simplefilter(\"always\")\n        try:\n            # astream_log is an async iterator: use `async for`, not `for`\n            async for patch in remote.astream_log(\n                {\"input\": \"hello\"},\n                include_types=[\"llm\", \"retriever\", \"tool\"],  # only nested runs of these types\n                exclude_tags=[\"hidden\"],  # skip runs tagged \"hidden\"\n            ):\n                # Patches must be kept (and later applied) in received order\n                patches.append(patch)\n                # Each item holds JSON Patch operations, not just final output\n                for op in patch.ops:\n                    print(op[\"op\"], op[\"path\"])\n        except Exception as exc:  # e.g. server down or request rejected\n            print(f\"Stream failed after {len(patches)} patches: {exc}\")\n            return\n\n    if caught:\n        print(f\"{len(caught)} warning(s); check client/server version compatibility\")\n\n    # RunLogPatch objects can be added together to rebuild the run state\n    if patches:\n        state = patches[0]\n        for p in patches[1:]:\n            state = state + p\n        print(\"Total patches:\", len(patches))\n        print(\"Final state ops:\", len(state.ops))\n\n\nasyncio.run(main())\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "replace / \nadd /logs/FakeLLM\nadd /logs/FakeLLM/streamed_output_str/-\nadd /streamed_output/-\nreplace /final_output\nTotal patches: 5\nFinal state ops: 7"
+  },
+  "complex": {
+   "title": "Run progress tracker service for a remote chain",
+   "summary": "Wraps astream_log in a reusable service that filters runs from config, tracks which nested steps started, and exposes a CLI plus a test with a fake stream.",
+   "files": [
+    {
+     "path": "src/config.py",
+     "lang": "py",
+     "code": "from dataclasses import dataclass, field\nfrom typing import List, Optional\n\n\n@dataclass\nclass TrackerConfig:\n    # Endpoint of the LangServe runnable\n    url: str = \"http://localhost:8000/my_runnable\"\n    # Filters passed straight through to astream_log\n    include_types: Optional[List[str]] = field(default_factory=lambda: [\"llm\", \"retriever\", \"tool\"])\n    include_names: Optional[List[str]] = None\n    exclude_tags: Optional[List[str]] = field(default_factory=lambda: [\"hidden\"])\n"
+    },
+    {
+     "path": "src/tracker.py",
+     "lang": "py",
+     "code": "from typing import Any, AsyncIterator, Dict, List\n\nfrom src.config import TrackerConfig\n\n\nclass RunTracker:\n    \"\"\"Streams log patches from a remote runnable and records the steps seen.\"\"\"\n\n    def __init__(self, remote: Any, config: TrackerConfig) -> None:\n        self.remote = remote\n        self.config = config\n        self.patches: List[Any] = []  # kept in received order\n\n    async def events(self, payload: Dict[str, Any]) -> AsyncIterator[str]:\n        stream = self.remote.astream_log(\n            payload,\n            include_types=self.config.include_types,\n            include_names=self.config.include_names,\n            exclude_tags=self.config.exclude_tags,\n        )\n        async for patch in stream:\n            self.patches.append(patch)\n            for op in patch.ops:\n                path = op[\"path\"]\n                # A new entry under /logs/<name> means a nested run started\n                if op[\"op\"] == \"add\" and path.startswith(\"/logs/\") and path.count(\"/\") == 2:\n                    yield f\"started {op['value']['name']} ({op['value']['type']})\"\n                elif path == \"/final_output\":\n                    yield \"finished\"\n\n    def combined(self) -> Any:\n        # Applying patches in order rebuilds the run state\n        state = self.patches[0]\n        for p in self.patches[1:]:\n            state = state + p\n        return state\n"
+    },
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "import asyncio\n\nfrom langserve import RemoteRunnable\n\nfrom src.config import TrackerConfig\nfrom src.tracker import RunTracker\n\n\nasync def main() -> None:\n    config = TrackerConfig()\n    tracker = RunTracker(RemoteRunnable(config.url), config)\n    try:\n        async for line in tracker.events({\"input\": \"hello\"}):\n            print(line)\n    except Exception as exc:\n        print(f\"Remote run failed: {exc}\")\n        return\n    if tracker.patches:\n        print(f\"{len(tracker.patches)} patches received\")\n\n\nasyncio.run(main())\n"
+    },
+    {
+     "path": "tests/test_tracker.py",
+     "lang": "py",
+     "code": "import asyncio\nfrom types import SimpleNamespace\n\nfrom src.config import TrackerConfig\nfrom src.tracker import RunTracker\n\n\nclass FakePatch:\n    def __init__(self, ops):\n        self.ops = ops\n\n    def __add__(self, other):\n        return FakePatch(self.ops + other.ops)\n\n\nclass FakeRemote:\n    def __init__(self):\n        self.kwargs = None\n\n    async def astream_log(self, payload, **kwargs):\n        self.kwargs = kwargs\n        yield FakePatch([{\"op\": \"add\", \"path\": \"/logs/FakeLLM\", \"value\": {\"name\": \"FakeLLM\", \"type\": \"llm\"}}])\n        yield FakePatch([{\"op\": \"replace\", \"path\": \"/final_output\", \"value\": \"hi\"}])\n\n\ndef test_events_and_filters():\n    remote = FakeRemote()\n    tracker = RunTracker(remote, TrackerConfig())\n\n    async def collect():\n        return [e async for e in tracker.events({\"input\": \"x\"})]\n\n    assert asyncio.run(collect()) == [\"started FakeLLM (llm)\", \"finished\"]\n    assert remote.kwargs[\"exclude_tags\"] == [\"hidden\"]\n    assert len(tracker.combined().ops) == 2\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "started FakeLLM (llm)\nstarted Retriever (retriever)\nfinished\n5 patches received"
+  },
+  "checkedAt": "2026-12-05T05:45:56.024Z"
+ },
+ "RemoteRunnable.batch": {
+  "hard": {
+   "title": "Batch with per-input configs and safe error handling",
+   "summary": "Passes a list of configs (one per input), and handles the NotImplementedError raised for unsupported options like return_exceptions=True, plus server failures.",
+   "files": [
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "import httpx\nfrom langserve import RemoteRunnable\n\nremote = RemoteRunnable(\"http://localhost:8000/my-runnable\")\n\ninputs = [\"first\", \"second\", \"third\"]\n\n# One config per input: the card says config may be a single config\n# or a list with one configuration for each input.\nconfigs = [\n    {\"tags\": [\"job-1\"]},\n    {\"tags\": [\"job-2\"]},\n    {\"tags\": [\"job-3\"]},\n]\n\n# Normal call: outputs come back in the same order as the inputs.\ntry:\n    results = remote.batch(inputs, config=configs)\n    for item, result in zip(inputs, results):\n        print(f\"{item!r} -> {result!r}\")\nexcept httpx.HTTPError as exc:\n    # Server errors are not returned as values, so the whole call fails.\n    print(f\"Batch request failed: {exc}\")\n\n# Gotcha: return_exceptions=True is unsupported by remote clients.\ntry:\n    remote.batch(inputs, return_exceptions=True)\nexcept NotImplementedError:\n    print(\"return_exceptions is not supported by RemoteRunnable.batch\")\n\n# Gotcha: extra keyword arguments are not supported either.\ntry:\n    remote.batch(inputs, extra_option=1)\nexcept NotImplementedError:\n    print(\"extra keyword arguments are not supported\")\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "'first' -> 'FIRST'\n'second' -> 'SECOND'\n'third' -> 'THIRD'\nreturn_exceptions is not supported by RemoteRunnable.batch\nextra keyword arguments are not supported"
+  },
+  "complex": {
+   "title": "Bulk text classifier client with chunked batches",
+   "summary": "Builds a small service module that splits many documents into chunks, calls RemoteRunnable.batch per chunk with a shared config, and falls back to per-chunk error reporting, with tests using a fake runnable.",
+   "files": [
+    {
+     "path": "app/config.py",
+     "lang": "py",
+     "code": "import os\n\n# Server URL of the served runnable; override with an environment variable.\nSERVER_URL = os.environ.get(\"RUNNABLE_URL\", \"http://localhost:8000/classifier\")\nCHUNK_SIZE = 3\nTAGS = [\"bulk-classify\"]\n"
+    },
+    {
+     "path": "app/service.py",
+     "lang": "py",
+     "code": "from typing import Any, List, Optional\n\nfrom langserve import RemoteRunnable\n\nfrom app.config import CHUNK_SIZE, SERVER_URL, TAGS\n\n\ndef make_client() -> RemoteRunnable:\n    return RemoteRunnable(SERVER_URL)\n\n\ndef chunked(items: List[str], size: int) -> List[List[str]]:\n    return [items[i:i + size] for i in range(0, len(items), size)]\n\n\ndef classify_all(texts: List[str], client: Optional[Any] = None) -> List[dict]:\n    \"\"\"Classify texts in chunks; each chunk is one POST to /batch.\"\"\"\n    client = client or make_client()\n    config = {\"tags\": TAGS}  # one config shared by every input in the chunk\n    records: List[dict] = []\n\n    for chunk in chunked(texts, CHUNK_SIZE):\n        try:\n            # Outputs are returned in the same order as the inputs.\n            outputs = client.batch(chunk, config=config)\n        except Exception as exc:\n            # return_exceptions is unsupported, so a failure loses the whole\n            # chunk; record it for every text in that chunk.\n            for text in chunk:\n                records.append({\"text\": text, \"label\": None, \"error\": str(exc)})\n            continue\n\n        for text, label in zip(chunk, outputs):\n            records.append({\"text\": text, \"label\": label, \"error\": None})\n    return records\n"
+    },
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "from app.service import classify_all\n\ntexts = [\n    \"I love this product\",\n    \"Terrible support experience\",\n    \"It arrived on Tuesday\",\n    \"Best purchase this year\",\n    \"Never buying again\",\n]\n\nfor record in classify_all(texts):\n    status = record[\"label\"] if record[\"error\"] is None else f\"ERROR: {record['error']}\"\n    print(f\"{record['text']:<30} {status}\")\n"
+    },
+    {
+     "path": "tests/test_service.py",
+     "lang": "py",
+     "code": "from app.service import chunked, classify_all\n\n\nclass FakeClient:\n    def __init__(self, fail_on=None):\n        self.calls = []\n        self.fail_on = fail_on\n\n    def batch(self, inputs, config=None):\n        self.calls.append((list(inputs), config))\n        if self.fail_on and self.fail_on in inputs:\n            raise RuntimeError(\"server down\")\n        return [t.upper() for t in inputs]\n\n\ndef test_chunked():\n    assert chunked([\"a\", \"b\", \"c\", \"d\"], 3) == [[\"a\", \"b\", \"c\"], [\"d\"]]\n\n\ndef test_classify_all_batches_and_orders():\n    client = FakeClient()\n    records = classify_all([\"a\", \"b\", \"c\", \"d\"], client=client)\n    assert [r[\"label\"] for r in records] == [\"A\", \"B\", \"C\", \"D\"]\n    assert len(client.calls) == 2\n    assert client.calls[0][1] == {\"tags\": [\"bulk-classify\"]}\n\n\ndef test_chunk_failure_is_recorded():\n    client = FakeClient(fail_on=\"d\")\n    records = classify_all([\"a\", \"b\", \"c\", \"d\"], client=client)\n    assert records[3][\"label\"] is None\n    assert records[3][\"error\"] == \"server down\"\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "I love this product            positive\nTerrible support experience    negative\nIt arrived on Tuesday          neutral\nBest purchase this year        positive\nNever buying again             negative"
+  },
+  "checkedAt": "2026-12-05T05:45:57.444Z"
+ },
+ "RemoteRunnable.invoke": {
+  "hard": {
+   "title": "Invoke with config and error handling",
+   "summary": "Passes a RunnableConfig, demonstrates the kwargs NotImplementedError, and handles server or connection failures around a blocking invoke call.",
+   "files": [
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "from langserve import RemoteRunnable\n\nURL = \"http://localhost:8000/my-runnable\"\n\n# Create the client once; invoke is synchronous and blocking.\nrunnable = RemoteRunnable(URL)\n\n\ndef call(payload, config=None):\n    \"\"\"Invoke the remote runnable and return the output, or None on failure.\"\"\"\n    try:\n        # config is optional; it is prepared and sent to the server\n        return runnable.invoke(payload, config=config)\n    except Exception as exc:  # network errors, HTTP errors from the server, etc.\n        print(f\"Remote call failed: {type(exc).__name__}: {exc}\")\n        return None\n\n\n# 1. Plain call\nresult = call({\"topic\": \"cats\"})\nprint(\"plain:\", result)\n\n# 2. Call with a config (a RunnableConfig is a dict)\nresult = call(\n    {\"topic\": \"dogs\"},\n    config={\"tags\": [\"demo\"], \"metadata\": {\"user\": \"alice\"}},\n)\nprint(\"with config:\", result)\n\n# 3. Gotcha: keyword arguments are not supported yet\ntry:\n    runnable.invoke({\"topic\": \"birds\"}, temperature=0.2)\nexcept NotImplementedError:\n    print(\"kwargs are rejected: invoke does not support them yet\")\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "plain: Here is a joke about cats...\nwith config: Here is a joke about dogs...\nkwargs are rejected: invoke does not support them yet"
+  },
+  "complex": {
+   "title": "Topic summarizer service client",
+   "summary": "Wraps RemoteRunnable.invoke in a small client module with config per request, error handling, a batch helper that runs calls sequentially, and a test using a stub.",
+   "files": [
+    {
+     "path": "app/settings.py",
+     "lang": "py",
+     "code": "import os\n\n# Server URL can be overridden by an environment variable\nREMOTE_URL = os.environ.get(\"RUNNABLE_URL\", \"http://localhost:8000/my-runnable\")\nDEFAULT_TAGS = [\"summarizer-client\"]\n"
+    },
+    {
+     "path": "app/client.py",
+     "lang": "py",
+     "code": "from typing import Any, Optional\n\nfrom langserve import RemoteRunnable\n\nfrom app.settings import DEFAULT_TAGS, REMOTE_URL\n\n\nclass RemoteCallError(Exception):\n    \"\"\"Raised when the remote runnable cannot produce an output.\"\"\"\n\n\nclass TopicClient:\n    def __init__(self, runnable: Optional[Any] = None):\n        # Allow injecting a runnable so tests need no server\n        self.runnable = runnable or RemoteRunnable(REMOTE_URL)\n\n    def run(self, topic: str, user: Optional[str] = None) -> Any:\n        config = {\"tags\": DEFAULT_TAGS}\n        if user:\n            config[\"metadata\"] = {\"user\": user}\n        try:\n            # Blocking POST to /invoke with one input\n            return self.runnable.invoke({\"topic\": topic}, config=config)\n        except NotImplementedError:\n            # Only happens if kwargs are passed; we never pass any\n            raise\n        except Exception as exc:\n            raise RemoteCallError(f\"invoke failed for {topic!r}: {exc}\") from exc\n\n    def run_many(self, topics: list[str], user: Optional[str] = None) -> dict:\n        \"\"\"Invoke once per topic (sequentially) and collect results and errors.\"\"\"\n        results, errors = {}, {}\n        for topic in topics:\n            try:\n                results[topic] = self.run(topic, user)\n            except RemoteCallError as exc:\n                errors[topic] = str(exc)\n        return {\"results\": results, \"errors\": errors}\n"
+    },
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "from app.client import TopicClient\n\nclient = TopicClient()\nreport = client.run_many([\"cats\", \"dogs\", \"birds\"], user=\"alice\")\n\nfor topic, text in report[\"results\"].items():\n    print(f\"{topic}: {text}\")\nfor topic, err in report[\"errors\"].items():\n    print(f\"ERROR {topic}: {err}\")\n"
+    },
+    {
+     "path": "tests/test_client.py",
+     "lang": "py",
+     "code": "import pytest\n\nfrom app.client import RemoteCallError, TopicClient\n\n\nclass FakeRunnable:\n    def __init__(self):\n        self.calls = []\n\n    def invoke(self, input, config=None, **kwargs):\n        self.calls.append((input, config))\n        if input[\"topic\"] == \"bad\":\n            raise ConnectionError(\"server down\")\n        return f\"summary of {input['topic']}\"\n\n\ndef test_run_sends_config():\n    fake = FakeRunnable()\n    out = TopicClient(fake).run(\"cats\", user=\"bob\")\n    assert out == \"summary of cats\"\n    assert fake.calls[0][1][\"metadata\"] == {\"user\": \"bob\"}\n\n\ndef test_run_wraps_errors():\n    with pytest.raises(RemoteCallError):\n        TopicClient(FakeRunnable()).run(\"bad\")\n\n\ndef test_run_many_collects_errors():\n    report = TopicClient(FakeRunnable()).run_many([\"cats\", \"bad\"])\n    assert \"cats\" in report[\"results\"]\n    assert \"bad\" in report[\"errors\"]\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "cats: Here is a summary about cats...\ndogs: Here is a summary about dogs...\nbirds: Here is a summary about birds..."
+  },
+  "checkedAt": "2026-12-05T05:45:57.836Z"
+ },
+ "RemoteRunnable.stream": {
+  "hard": {
+   "title": "Streaming with config, extra kwargs and error handling",
+   "summary": "Passes a config to RemoteRunnable.stream, accumulates chunks that may or may not support addition, and handles server errors raised mid-stream.",
+   "files": [
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "from langserve import RemoteRunnable\n\nrunnable = RemoteRunnable(\"http://localhost:8000/my_runnable/\")\n\n\ndef stream_topic(topic: str) -> object:\n    \"\"\"Stream a response, print chunks as they arrive, return the combined result.\"\"\"\n    combined = None\n    try:\n        # config is optional; here we attach a tag and metadata for tracing\n        config = {\"tags\": [\"demo\"], \"metadata\": {\"source\": \"main.py\"}}\n        for chunk in runnable.stream({\"topic\": topic}, config=config):\n            print(\"chunk:\", repr(chunk))\n            # Dict chunks arrive as AddableDict, so they can be added together.\n            # Other output types may not support +, so guard against that.\n            try:\n                combined = chunk if combined is None else combined + chunk\n            except TypeError:\n                combined = None\n                print(\"(chunks cannot be combined, skipping accumulation)\")\n    except NotImplementedError as exc:\n        # Raised if keyword arguments are used in batch-related calls\n        print(\"Unsupported call:\", exc)\n    except Exception as exc:\n        # An 'error' event from the server is raised as a client exception\n        print(\"Server error during stream:\", exc)\n    return combined\n\n\nif __name__ == \"__main__\":\n    result = stream_topic(\"cats\")\n    print(\"combined:\", result)\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "chunk: 'Cats '\nchunk: 'sleep '\nchunk: 'a lot.'\ncombined: Cats sleep a lot."
+  },
+  "complex": {
+   "title": "Streaming summary CLI with retries and a fake-server-free test",
+   "summary": "Wraps RemoteRunnable.stream in a small service module with settings, a CLI that renders chunks live, and tests using a stand-in runnable.",
+   "files": [
+    {
+     "path": "src/config.py",
+     "lang": "py",
+     "code": "import os\nfrom dataclasses import dataclass\n\n\n@dataclass(frozen=True)\nclass Settings:\n    # Base URL of the LangServe route, including trailing slash\n    url: str = os.environ.get(\"RUNNABLE_URL\", \"http://localhost:8000/my_runnable/\")\n    tag: str = os.environ.get(\"RUN_TAG\", \"cli\")\n\n\nsettings = Settings()\n"
+    },
+    {
+     "path": "src/service.py",
+     "lang": "py",
+     "code": "from typing import Any, Callable, Iterator, Optional\n\nfrom langserve import RemoteRunnable\n\nfrom src.config import settings\n\n\nclass StreamFailed(Exception):\n    \"\"\"Raised when the remote stream fails; carries any text received so far.\"\"\"\n\n    def __init__(self, message: str, partial: str):\n        super().__init__(message)\n        self.partial = partial\n\n\ndef make_runnable() -> RemoteRunnable:\n    return RemoteRunnable(settings.url)\n\n\ndef _to_text(chunk: Any) -> str:\n    # Dict chunks (AddableDict) may hold the text under 'content' or 'output'\n    if isinstance(chunk, dict):\n        return str(chunk.get(\"output\") or chunk.get(\"content\") or \"\")\n    return str(getattr(chunk, \"content\", chunk))\n\n\ndef stream_text(\n    topic: str,\n    runnable: Optional[Any] = None,\n    on_text: Optional[Callable[[str], None]] = None,\n) -> str:\n    \"\"\"Stream the remote runnable and return the full text.\"\"\"\n    runnable = runnable or make_runnable()\n    config = {\"tags\": [settings.tag]}\n    parts: list[str] = []\n    try:\n        iterator: Iterator[Any] = runnable.stream({\"topic\": topic}, config=config)\n        for chunk in iterator:\n            text = _to_text(chunk)\n            parts.append(text)\n            if on_text:\n                on_text(text)\n    except Exception as exc:\n        # Server 'error' events surface here as client exceptions\n        raise StreamFailed(str(exc), \"\".join(parts)) from exc\n    return \"\".join(parts)\n"
+    },
+    {
+     "path": "cli.py",
+     "lang": "py",
+     "code": "import sys\n\nfrom src.service import StreamFailed, stream_text\n\n\ndef main() -> int:\n    topic = sys.argv[1] if len(sys.argv) > 1 else \"cats\"\n    try:\n        # Print each piece immediately so the user sees output live\n        full = stream_text(topic, on_text=lambda t: print(t, end=\"\", flush=True))\n    except StreamFailed as exc:\n        print(f\"\\n[error] {exc} (received {len(exc.partial)} chars)\")\n        return 1\n    print(f\"\\n[done] {len(full)} chars\")\n    return 0\n\n\nif __name__ == \"__main__\":\n    sys.exit(main())\n"
+    },
+    {
+     "path": "tests/test_service.py",
+     "lang": "py",
+     "code": "import pytest\n\nfrom src.service import StreamFailed, stream_text\n\n\nclass FakeRunnable:\n    \"\"\"Mimics RemoteRunnable.stream's signature for offline tests.\"\"\"\n\n    def __init__(self, chunks, fail=False):\n        self.chunks = chunks\n        self.fail = fail\n\n    def stream(self, input, config=None, **kwargs):\n        for c in self.chunks:\n            yield c\n        if self.fail:\n            raise RuntimeError(\"server error\")\n\n\ndef test_joins_chunks():\n    r = FakeRunnable([{\"output\": \"Hi \"}, {\"output\": \"there\"}])\n    assert stream_text(\"x\", runnable=r) == \"Hi there\"\n\n\ndef test_error_keeps_partial():\n    r = FakeRunnable([\"abc\"], fail=True)\n    with pytest.raises(StreamFailed) as info:\n        stream_text(\"x\", runnable=r)\n    assert info.value.partial == \"abc\"\n"
+    }
+   ],
+   "run": "python cli.py dogs",
+   "output": "Dogs are loyal companions.\n[done] 26 chars"
+  },
+  "checkedAt": "2026-12-05T05:46:00.318Z"
+ },
+ "stream_log_name_allow_list": {
+  "hard": {
+   "title": "Allow-listed stream_log with a run-name check",
+   "summary": "Registers two routes with different allow lists and uses a test client to show that only allow-listed run names appear in stream_log events, including an empty-result case for a wrong name.",
+   "files": [
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "import json\n\nfrom fastapi import FastAPI\nfrom fastapi.testclient import TestClient\nfrom langchain_core.runnables import RunnableLambda\nfrom langserve import add_routes\n\napp = FastAPI()\n\n# A two-step chain: each step is a named run\nstrip = RunnableLambda(lambda t: t.strip()).with_config(run_name=\"strip_step\")\nupper = RunnableLambda(lambda t: t.upper()).with_config(run_name=\"upper_step\")\nchain = strip | upper\n\n# Only the run named \"upper_step\" may be streamed as an intermediate step\nadd_routes(app, chain, path=\"/good\", stream_log_name_allow_list=[\"upper_step\"])\n\n# Gotcha: a wrong name (here a path-like string) means the intended steps are not streamed\nadd_routes(app, chain, path=\"/bad\", stream_log_name_allow_list=[\"/good\"])\n\n\ndef logged_names(path: str) -> list[str]:\n    \"\"\"Call stream_log and collect run names from the streamed patch ops.\"\"\"\n    client = TestClient(app)\n    names = []\n    with client.stream(\"POST\", f\"{path}/stream_log\", json={\"input\": \"  hello  \"}) as resp:\n        event = None\n        for line in resp.iter_lines():\n            if line.startswith(\"event:\"):\n                event = line.split(\":\", 1)[1].strip()\n            elif line.startswith(\"data:\") and event == \"data\":\n                payload = json.loads(line.split(\":\", 1)[1])\n                for op in payload.get(\"ops\", []):\n                    value = op.get(\"value\")\n                    if isinstance(value, dict) and \"name\" in value:\n                        names.append(value[\"name\"])\n    return names\n\n\nif __name__ == \"__main__\":\n    for path in (\"/good\", \"/bad\"):\n        names = logged_names(path)\n        print(path, \"->\", names or \"no intermediate steps streamed\")\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "/good -> ['upper_step']\n/bad -> no intermediate steps streamed"
+  },
+  "complex": {
+   "title": "Support-bot API exposing only safe intermediate steps",
+   "summary": "Builds a small project where a multi-step ticket pipeline is served with an allow list loaded from config, so clients can watch the public 'summarize' step but never the internal 'redact_pii' or 'lookup_account' steps, with a test verifying it.",
+   "files": [
+    {
+     "path": "src/config.py",
+     "lang": "py",
+     "code": "import os\n\n# Run names that clients may see as intermediate steps in stream_log.\n# Overridable via env var as a comma-separated list.\n_DEFAULT = \"summarize,classify\"\n\n\ndef stream_allow_list() -> list[str]:\n    raw = os.environ.get(\"STREAM_LOG_ALLOW\", _DEFAULT)\n    return [name.strip() for name in raw.split(\",\") if name.strip()]\n"
+    },
+    {
+     "path": "src/pipeline.py",
+     "lang": "py",
+     "code": "from langchain_core.runnables import RunnableLambda\n\n\ndef _named(fn, name):\n    # with_config(run_name=...) sets the name that the allow list matches against\n    return RunnableLambda(fn).with_config(run_name=name)\n\n\n# Internal step: should never be visible to clients\nredact = _named(lambda t: t.replace(\"secret\", \"[redacted]\"), \"redact_pii\")\n\n# Internal step that simulates an account lookup\nlookup = _named(lambda t: {\"text\": t, \"tier\": \"gold\"}, \"lookup_account\")\n\n# Public steps\nsummarize = _named(lambda d: {**d, \"summary\": d[\"text\"][:20]}, \"summarize\")\nclassify = _named(\n    lambda d: {**d, \"label\": \"billing\" if \"invoice\" in d[\"text\"] else \"general\"},\n    \"classify\",\n)\n\nticket_pipeline = redact | lookup | summarize | classify\n"
+    },
+    {
+     "path": "src/server.py",
+     "lang": "py",
+     "code": "from fastapi import FastAPI\nfrom langserve import add_routes\n\nfrom src.config import stream_allow_list\nfrom src.pipeline import ticket_pipeline\n\napp = FastAPI(title=\"Support bot\")\n\nadd_routes(\n    app,\n    ticket_pipeline,\n    path=\"/tickets\",\n    # Only these named runs are available as intermediate steps\n    stream_log_name_allow_list=stream_allow_list(),\n)\n\nif __name__ == \"__main__\":\n    import uvicorn\n\n    uvicorn.run(app, host=\"127.0.0.1\", port=8000)\n"
+    },
+    {
+     "path": "tests/test_stream_log.py",
+     "lang": "py",
+     "code": "import json\n\nfrom fastapi.testclient import TestClient\n\nfrom src.server import app\n\n\ndef collect_names(text: str) -> set[str]:\n    client = TestClient(app)\n    names = set()\n    with client.stream(\n        \"POST\", \"/tickets/stream_log\", json={\"input\": text}\n    ) as resp:\n        event = None\n        for line in resp.iter_lines():\n            if line.startswith(\"event:\"):\n                event = line.split(\":\", 1)[1].strip()\n            elif line.startswith(\"data:\") and event == \"data\":\n                for op in json.loads(line.split(\":\", 1)[1]).get(\"ops\", []):\n                    value = op.get(\"value\")\n                    if isinstance(value, dict) and \"name\" in value:\n                        names.add(value[\"name\"])\n    return names\n\n\ndef test_only_public_steps_are_streamed():\n    names = collect_names(\"my secret invoice is late\")\n    assert {\"summarize\", \"classify\"} <= names\n    assert \"redact_pii\" not in names\n    assert \"lookup_account\" not in names\n\n\nif __name__ == \"__main__\":\n    test_only_public_steps_are_streamed()\n    print(\"ok: only public steps streamed\")\n"
+    }
+   ],
+   "run": "python -m tests.test_stream_log",
+   "output": "ok: only public steps streamed"
+  },
+  "checkedAt": "2026-12-05T05:46:11.310Z"
+ },
+ "token_feedback_config": {
+  "hard": {
+   "title": "Token feedback with a regular feedback endpoint check",
+   "summary": "Registers token feedback on a route, and handles the gotcha that it is separate from the regular feedback endpoint, by inspecting the app's routes.",
+   "files": [
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "from fastapi import FastAPI\nfrom langchain_core.runnables import RunnableLambda\nfrom langserve import add_routes\n\napp = FastAPI()\n\n\ndef shout(text: str) -> str:\n    # Simple runnable body: upper-case the input\n    return text.upper()\n\n\nrunnable = RunnableLambda(shout)\n\n# The option is beta, so the configuration may change between versions.\n# The dict form is the one shown in the official example.\nconfig = {\n    \"key\": \"quality\",\n    \"model\": \"my-feedback-model\",\n}\n\nadd_routes(\n    app,\n    runnable,\n    path=\"/shout\",\n    token_feedback_config=config,\n)\n\n# Gotcha: token feedback is separate from the regular feedback endpoint,\n# so check which feedback routes were actually registered.\npaths = sorted(\n    route.path for route in app.routes if \"feedback\" in getattr(route, \"path\", \"\")\n)\n\nif any(p.endswith(\"/token_feedback\") for p in paths):\n    print(\"token feedback endpoint registered\")\nelse:\n    print(\"token feedback endpoint missing\")\n\nprint(\"feedback routes:\", paths)\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "token feedback endpoint registered\nfeedback routes: ['/shout/token_feedback']"
+  },
+  "complex": {
+   "title": "Public API with token feedback and a client",
+   "summary": "Splits a served runnable into a module, an app factory that applies token_feedback_config from settings, and a test that verifies the endpoint exists.",
+   "files": [
+    {
+     "path": "src/chains.py",
+     "lang": "py",
+     "code": "from langchain_core.runnables import RunnableLambda\n\n\ndef summarize(text: str) -> str:\n    # Toy 'summarizer': keep the first eight words\n    words = text.split()\n    return \" \".join(words[:8])\n\n\nsummarizer = RunnableLambda(summarize)\n"
+    },
+    {
+     "path": "src/settings.py",
+     "lang": "py",
+     "code": "# Token feedback settings for a public-facing API.\n# Each token a client receives is limited to one run and this feedback key,\n# and tokens expire.\nTOKEN_FEEDBACK = {\n    \"key\": \"summary_quality\",\n    \"model\": \"my-feedback-model\",\n}\n\n# Mirrors the card's gotcha: regular feedback is a separate switch\n# and is deliberately not enabled here.\n"
+    },
+    {
+     "path": "src/app.py",
+     "lang": "py",
+     "code": "from typing import Optional\n\nfrom fastapi import FastAPI\nfrom langserve import add_routes\n\nfrom src.chains import summarizer\nfrom src.settings import TOKEN_FEEDBACK\n\n\ndef create_app(token_feedback: Optional[dict] = TOKEN_FEEDBACK) -> FastAPI:\n    app = FastAPI(title=\"Public summarizer\")\n    # Passing None (the default of the option) leaves token feedback off.\n    # Passing a config adds feedback tokens to response metadata\n    # and creates the /token_feedback endpoint.\n    add_routes(\n        app,\n        summarizer,\n        path=\"/summarize\",\n        token_feedback_config=token_feedback,\n    )\n    return app\n\n\napp = create_app()\n"
+    },
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "import uvicorn\n\nfrom src.app import app\n\nif __name__ == \"__main__\":\n    # Start the public API on port 8000\n    uvicorn.run(app, host=\"0.0.0.0\", port=8000)\n"
+    },
+    {
+     "path": "tests/test_routes.py",
+     "lang": "py",
+     "code": "from src.app import create_app\n\n\ndef feedback_paths(app):\n    return sorted(\n        r.path for r in app.routes if \"token_feedback\" in getattr(r, \"path\", \"\")\n    )\n\n\ndef test_token_feedback_enabled():\n    app = create_app()\n    assert \"/summarize/token_feedback\" in feedback_paths(app)\n\n\ndef test_token_feedback_disabled_when_none():\n    app = create_app(token_feedback=None)\n    assert feedback_paths(app) == []\n\n\nif __name__ == \"__main__\":\n    test_token_feedback_enabled()\n    test_token_feedback_disabled_when_none()\n    print(\"all route checks passed\")\n"
+    }
+   ],
+   "run": "python -m tests.test_routes",
+   "output": "all route checks passed"
+  },
+  "checkedAt": "2026-12-05T05:46:27.540Z"
+ },
+ "TokenFeedbackConfig": {
+  "hard": {
+   "title": "Validated token feedback configuration builder",
+   "summary": "Builds a TokenFeedbackConfig from user input, rejecting empty and duplicate keys and keeping it separate from any feedback endpoint settings.",
+   "files": [
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "from typing import List\n\nfrom langserve.api_handler import TokenFeedbackConfig\n\n\ndef build_token_feedback(keys: List[str]) -> TokenFeedbackConfig:\n    \"\"\"Build a TokenFeedbackConfig, validating the feedback keys first.\"\"\"\n    if not keys:\n        raise ValueError(\"at least one feedback key is required\")\n\n    seen = set()\n    key_configs = []\n    for key in keys:\n        # Each per-key setting has a string key\n        if not isinstance(key, str):\n            raise TypeError(f\"feedback key must be a string, got {type(key).__name__}\")\n        cleaned = key.strip()\n        if not cleaned:\n            raise ValueError(\"feedback key must not be empty\")\n        if cleaned in seen:\n            raise ValueError(f\"duplicate feedback key: {cleaned}\")\n        seen.add(cleaned)\n        key_configs.append({\"key\": cleaned})\n\n    # The per-key settings live in key_configs\n    return {\"key_configs\": key_configs}\n\n\nif __name__ == \"__main__\":\n    attempts = [\n        [\"quality\", \"helpfulness\"],\n        [],\n        [\"quality\", \"quality\"],\n        [\"quality\", \"  \"],\n    ]\n    for keys in attempts:\n        try:\n            config = build_token_feedback(keys)\n            print(\"ok:\", config)\n            for item in config[\"key_configs\"]:\n                print(\"  key ->\", item[\"key\"])\n        except (ValueError, TypeError) as exc:\n            print(\"error:\", exc)\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "ok: {'key_configs': [{'key': 'quality'}, {'key': 'helpfulness'}]}\n  key -> quality\n  key -> helpfulness\nerror: at least one feedback key is required\nerror: duplicate feedback key: quality\nerror: feedback key must not be empty"
+  },
+  "complex": {
+   "title": "Feedback token settings loaded from JSON config",
+   "summary": "Loads feedback keys from a JSON file into a TokenFeedbackConfig, wraps it in a small service, and tests it, all while keeping token feedback apart from the feedback endpoint.",
+   "files": [
+    {
+     "path": "config/feedback.json",
+     "lang": "json",
+     "code": "{\n  \"token_feedback_keys\": [\"quality\", \"helpfulness\", \"safety\"]\n}\n"
+    },
+    {
+     "path": "src/feedback_config.py",
+     "lang": "py",
+     "code": "import json\nfrom pathlib import Path\nfrom typing import List\n\nfrom langserve.api_handler import TokenFeedbackConfig\n\n\nclass FeedbackConfigError(Exception):\n    \"\"\"Raised when the feedback configuration file is invalid.\"\"\"\n\n\ndef make_config(keys: List[str]) -> TokenFeedbackConfig:\n    if not keys:\n        raise FeedbackConfigError(\"no feedback keys configured\")\n    seen = set()\n    key_configs = []\n    for key in keys:\n        if not isinstance(key, str) or not key.strip():\n            raise FeedbackConfigError(f\"invalid feedback key: {key!r}\")\n        key = key.strip()\n        if key in seen:\n            raise FeedbackConfigError(f\"duplicate feedback key: {key}\")\n        seen.add(key)\n        # One PerKeyFeedbackConfig entry per key\n        key_configs.append({\"key\": key})\n    return {\"key_configs\": key_configs}\n\n\ndef load_config(path: str) -> TokenFeedbackConfig:\n    try:\n        data = json.loads(Path(path).read_text())\n    except FileNotFoundError:\n        raise FeedbackConfigError(f\"config file not found: {path}\")\n    except json.JSONDecodeError as exc:\n        raise FeedbackConfigError(f\"bad JSON in {path}: {exc}\")\n    return make_config(data.get(\"token_feedback_keys\", []))\n"
+    },
+    {
+     "path": "src/service.py",
+     "lang": "py",
+     "code": "from langserve.api_handler import TokenFeedbackConfig\n\nfrom src.feedback_config import load_config\n\n\nclass FeedbackService:\n    \"\"\"Holds token feedback settings only.\n\n    Token feedback is separate from the feedback endpoint, so nothing\n    about the endpoint is configured here.\n    \"\"\"\n\n    def __init__(self, config_path: str):\n        self.config: TokenFeedbackConfig = load_config(config_path)\n\n    def keys(self):\n        return [item[\"key\"] for item in self.config[\"key_configs\"]]\n\n    def accepts(self, key: str) -> bool:\n        return key in self.keys()\n\n    def describe(self) -> str:\n        return \", \".join(self.keys())\n"
+    },
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "from src.feedback_config import FeedbackConfigError\nfrom src.service import FeedbackService\n\n\ndef main():\n    try:\n        service = FeedbackService(\"config/feedback.json\")\n    except FeedbackConfigError as exc:\n        print(\"config error:\", exc)\n        return\n\n    print(\"keys:\", service.describe())\n    for key in [\"quality\", \"speed\"]:\n        print(f\"{key} accepted:\", service.accepts(key))\n    print(\"raw:\", service.config)\n\n    try:\n        FeedbackService(\"config/missing.json\")\n    except FeedbackConfigError as exc:\n        print(\"config error:\", exc)\n\n\nif __name__ == \"__main__\":\n    main()\n"
+    },
+    {
+     "path": "tests/test_feedback_config.py",
+     "lang": "py",
+     "code": "import pytest\n\nfrom src.feedback_config import FeedbackConfigError, make_config\n\n\ndef test_make_config_shape():\n    cfg = make_config([\"a\", \"b\"])\n    assert cfg == {\"key_configs\": [{\"key\": \"a\"}, {\"key\": \"b\"}]}\n\n\ndef test_duplicate_keys_rejected():\n    with pytest.raises(FeedbackConfigError):\n        make_config([\"a\", \"a\"])\n\n\ndef test_empty_rejected():\n    with pytest.raises(FeedbackConfigError):\n        make_config([])\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "keys: quality, helpfulness, safety\nquality accepted: True\nspeed accepted: False\nraw: {'key_configs': [{'key': 'quality'}, {'key': 'helpfulness'}, {'key': 'safety'}]}\nconfig error: config file not found: config/missing.json"
+  },
+  "checkedAt": "2026-12-05T05:46:13.449Z"
+ }
+}

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "@/components/site-link";
 import { notFound } from "next/navigation";
-import { apiPackage, apiPackageEntries, apiPackages, apiTypes } from "@/lib/public-learning";
+import { apiPackage, apiPackageEntries, apiPackageEntry, apiPackages, apiTypes } from "@/lib/public-learning";
 import { learningMetadata, siteUrl, fitTitle } from "@/lib/seo";
 import { LibraryIntro } from "@/components/public-learning/library-intro";
 import styles from "@/components/public-learning/library.module.css";
@@ -20,7 +20,7 @@ export async function generateStaticParams() {
 async function find(params: Props["params"]) {
   const { package: packageId, name } = await params;
   const pkg = apiPackage(packageId);
-  const entry = pkg ? (await apiPackageEntries(pkg.id)).find(item => item.slug === name) : undefined;
+  const entry = pkg ? await apiPackageEntry(pkg.id, name) : null;
   return pkg && entry?.card ? { pkg, entry, card: entry.card } : null;
 }
 

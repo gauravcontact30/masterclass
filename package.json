@@ -24,6 +24,7 @@
     "official:search": "tsx --env-file-if-exists=.env scripts/generate-official-content.ts --set search",
     "official:api": "tsx --env-file-if-exists=.env scripts/generate-official-content.ts --set api",
     "official:examples": "tsx --env-file-if-exists=.env scripts/generate-api-examples.ts",
+    "exams:tet-papers": "tsx --env-file-if-exists=.env scripts/generate-tet-papers.ts",
     "official:status": "tsx scripts/generate-official-content.ts --set search --status",
     "images:workflow": "tsx --env-file-if-exists=.env scripts/generate-card-images.ts --set workflow",
     "images:docs": "tsx --env-file-if-exists=.env scripts/generate-card-images.ts --set docs",

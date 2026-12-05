@@ -6534,6 +6534,50 @@
   },
   "checkedAt": "2026-12-04T17:29:18.025Z"
  },
+ "Serping API Search": {
+  "hard": {
+   "title": "Preflight check for Serping API Search settings",
+   "summary": "Installs the optional bundle only when it is missing and validates the max_results and page ranges from the card before you paste the settings into the component.",
+   "files": [
+    {
+     "path": "serping_preflight.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\nset -euo pipefail\n\n# Search Query (input_value) comes from the first argument\nQUERY=\"${1:-open source workflow tools}\"\n# Optional fields from the card; empty means \"leave the field unset\"\nGL=\"${GL:-us}\"                      # Country (gl)\nHL=\"${HL:-en}\"                      # Language (hl)\nLOCATION=\"${LOCATION:-}\"            # Location (location)\nMAX_RESULTS=\"${MAX_RESULTS:-10}\"    # default 10, allowed 1-100\nPAGE=\"${PAGE:-1}\"                   # default 1, starts at 1\n\n# The key is a SecretString: require it, never print it in full\n: \"${SERPING_API_KEY:?Set SERPING_API_KEY first}\"\n\n# Both numeric fields must be integers in the documented range\nif ! [[ \"$MAX_RESULTS\" =~ ^[0-9]+$ ]] || (( MAX_RESULTS < 1 || MAX_RESULTS > 100 )); then\n  echo \"max_results must be an integer from 1 to 100 (got '$MAX_RESULTS')\" >&2\n  exit 1\nfi\nif ! [[ \"$PAGE\" =~ ^[0-9]+$ ]] || (( PAGE < 1 )); then\n  echo \"page must be an integer starting at 1 (got '$PAGE')\" >&2\n  exit 1\nfi\n\n# Gotcha: the optional bundle must be installed before the component is used\nif ! lfx extension list | grep -qi serping; then\n  echo \"Bundle not found, installing lfx-serpingapi...\"\n  uv pip install lfx-serpingapi\n  lfx extension list | grep -i serping\nfi\n\necho \"Component settings for Serping API Search:\"\necho \"  input_value         = $QUERY\"\necho \"  serpingapi_api_key  = ${SERPING_API_KEY:0:4}********\"\necho \"  gl                  = $GL\"\necho \"  hl                  = $HL\"\necho \"  location            = ${LOCATION:-<unset>}\"\necho \"  max_results         = $MAX_RESULTS\"\necho \"  page                = $PAGE\"\necho \"Failed requests (bad key, no quota) come back as one row with an 'error' column.\"\n"
+    }
+   ],
+   "run": "SERPING_API_KEY=sk-demo-1234 MAX_RESULTS=20 LOCATION=\"Seattle, Washington, United States\" bash serping_preflight.sh \"vector databases\"",
+   "output": "Bundle not found, installing lfx-serpingapi...\nserpingapi\nComponent settings for Serping API Search:\n  input_value         = vector databases\n  serpingapi_api_key  = sk-d********\n  gl                  = us\n  hl                  = en\n  location            = Seattle, Washington, United States\n  max_results         = 20\n  page                = 1\nFailed requests (bad key, no quota) come back as one row with an 'error' column."
+  },
+  "complex": {
+   "title": "Config-driven Serping setup for an Agent tool flow",
+   "summary": "Splits bundle installation, config validation and a field sheet into reusable scripts driven by a JSON config, so a team can prepare the serpingapi_search tool for an Agent consistently.",
+   "files": [
+    {
+     "path": "config/serping.json",
+     "lang": "json",
+     "code": "{\n  \"input_value\": \"best practices for RAG evaluation\",\n  \"gl\": \"de\",\n  \"hl\": \"en\",\n  \"location\": \"Seattle, Washington, United States\",\n  \"max_results\": 15,\n  \"page\": 1,\n  \"tool_mode\": true\n}\n"
+    },
+    {
+     "path": "scripts/lib.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\n# Shared helpers for the Serping API Search setup scripts\n\nfail() {\n  echo \"ERROR: $*\" >&2\n  exit 1\n}\n\n# Gotcha from the card: the optional bundle must be installed first\nensure_bundle() {\n  if lfx extension list | grep -qi serping; then\n    echo \"[ok] Serping bundle already loaded\"\n    return 0\n  fi\n  echo \"[..] Installing lfx-serpingapi\"\n  uv pip install lfx-serpingapi\n  # Verify the install by listing loaded extensions again\n  lfx extension list | grep -qi serping || fail \"bundle not listed after install\"\n  echo \"[ok] Serping bundle installed\"\n}\n\n# require_int NAME VALUE MIN MAX\nrequire_int() {\n  local name=\"$1\" value=\"$2\" min=\"$3\" max=\"$4\"\n  [[ \"$value\" =~ ^[0-9]+$ ]] || fail \"$name must be an integer (got '$value')\"\n  (( value >= min && value <= max )) || fail \"$name must be between $min and $max (got $value)\"\n}\n"
+    },
+    {
+     "path": "scripts/validate.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\n# Validates config/serping.json against the documented parameter rules\nset -euo pipefail\nsource \"$(dirname \"$0\")/lib.sh\"\n\nCONFIG=\"${1:-config/serping.json}\"\ncommand -v jq >/dev/null || fail \"jq is required\"\n[[ -f \"$CONFIG\" ]] || fail \"missing config file $CONFIG\"\n\nquery=$(jq -r '.input_value // empty' \"$CONFIG\")\n[[ -n \"$query\" ]] || fail \"input_value (Search Query) must not be empty\"\n\n# Defaults from the card: max_results 10, page 1\nmax_results=$(jq -r '.max_results // 10' \"$CONFIG\")\npage=$(jq -r '.page // 1' \"$CONFIG\")\nrequire_int max_results \"$max_results\" 1 100\nrequire_int page \"$page\" 1 1000000\n\n# The API key is a SecretString, so it comes from the environment, not the file\n: \"${SERPING_API_KEY:?Set SERPING_API_KEY before running}\"\n\necho \"[ok] $CONFIG is valid\"\n"
+    },
+    {
+     "path": "scripts/prepare.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\n# Installs the bundle, validates config and prints the component field sheet\nset -euo pipefail\nHERE=\"$(dirname \"$0\")\"\nsource \"$HERE/lib.sh\"\n\nCONFIG=\"${1:-config/serping.json}\"\n\nensure_bundle\nbash \"$HERE/validate.sh\" \"$CONFIG\"\n\n# Print only fields that are set; optional ones are skipped when empty\nprintf '\\nSerping API Search field sheet\\n'\njq -r '\n  [\n    [\"Search Query (input_value)\", .input_value],\n    [\"Country (gl)\", .gl],\n    [\"Language (hl)\", .hl],\n    [\"Location (location)\", .location],\n    [\"Max Results (max_results)\", .max_results],\n    [\"Page (page)\", .page]\n  ][] | select(.[1] != null and .[1] != \"\") | \"  \\(.[0]) = \\(.[1])\"\n' \"$CONFIG\"\necho \"  Serping API Key (serpingapi_api_key) = ${SERPING_API_KEY:0:4}********\"\n\nif [[ \"$(jq -r '.tool_mode // false' \"$CONFIG\")\" == \"true\" ]]; then\n  echo\n  echo \"Tool mode: connect the component to your Agent; it will expose 'serpingapi_search'.\"\nfi\n\necho\necho \"Expected output: a table with title, link, snippet, position per organic result.\"\necho \"On failure (invalid key, exhausted quota) you get a single row with an 'error' column.\"\n"
+    }
+   ],
+   "run": "SERPING_API_KEY=sk-demo-1234 bash scripts/prepare.sh config/serping.json",
+   "output": "[..] Installing lfx-serpingapi\n[ok] Serping bundle installed\n[ok] config/serping.json is valid\n\nSerping API Search field sheet\n  Search Query (input_value) = best practices for RAG evaluation\n  Country (gl) = de\n  Language (hl) = en\n  Location (location) = Seattle, Washington, United States\n  Max Results (max_results) = 15\n  Page (page) = 1\n  Serping API Key (serpingapi_api_key) = sk-d********\n\nTool mode: connect the component to your Agent; it will expose 'serpingapi_search'.\n\nExpected output: a table with title, link, snippet, position per organic result.\nOn failure (invalid key, exhausted quota) you get a single row with an 'error' column."
+  },
+  "checkedAt": "2026-12-04T17:30:00.072Z"
+ },
  "Serply Search": {
   "hard": {
    "title": "Preflight check for Serply Search inputs",
@@ -6577,5 +6621,1042 @@
    "output": "ok   - default 10 accepted\nok   - lower bound 1 accepted\nok   - upper bound 100 accepted\nok   - 0 rejected\nok   - 101 rejected\nok   - non-number rejected\nok   - empty key rejected\nok   - blank query rejected\nok   - normal query accepted\nall passed\nSerply Search configuration OK\n  Search Query   : open source workflow builders\n  Serply API Key : sk-d****\n  Max Results    : 10\n  Tool mode      : off (Table output: title, link, description, position)"
   },
   "checkedAt": "2026-12-04T17:29:35.765Z"
+ },
+ "Setting up vLLM": {
+  "hard": {
+   "title": "Guarded vLLM server launcher",
+   "summary": "Installs vLLM if missing, starts the OpenAI-compatible server on a chosen port, waits until it accepts connections, and prints the Langflow component settings from the card.",
+   "files": [
+    {
+     "path": "serve.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\nset -euo pipefail\n\nMODEL=\"${1:?usage: ./serve.sh <model_name> [port]}\"\nPORT=\"${2:-8000}\"\n\n# Install vLLM only when the Python package is missing\nif ! python -c \"import vllm\" 2>/dev/null; then\n  echo \"vllm not found, installing...\"\n  pip install vllm\nfi\n\npython -m vllm.entrypoints.openai.api_server --model \"$MODEL\" --port \"$PORT\" &\nSERVER_PID=$!\n# Stop the server when this script exits\ntrap 'kill \"$SERVER_PID\" 2>/dev/null || true' EXIT\n\nready=0\nfor _ in $(seq 1 120); do\n  # Edge case: the server crashed during startup (bad model name, etc.)\n  if ! kill -0 \"$SERVER_PID\" 2>/dev/null; then\n    echo \"vLLM server exited before becoming ready\" >&2\n    exit 1\n  fi\n  # Bash's /dev/tcp opens a connection without needing curl\n  if (exec 3<>\"/dev/tcp/127.0.0.1/$PORT\") 2>/dev/null; then\n    ready=1\n    break\n  fi\n  sleep 1\ndone\n\nif [ \"$ready\" -ne 1 ]; then\n  echo \"Timed out waiting for port $PORT\" >&2\n  exit 1\nfi\n\necho \"vLLM is listening on port $PORT\"\necho \"Langflow vLLM component settings:\"\necho \"  api_base    = http://127.0.0.1:$PORT (the server's OpenAI-compatible base URL)\"\necho \"  seed        = 1   (default)\"\necho \"  max_retries = 5   (default)\"\necho \"  timeout     = 700 (default)\"\necho \"Note: with a direct lfx install, add the separate vLLM bundle and restart Langflow.\"\n\nwait \"$SERVER_PID\"\n"
+    }
+   ],
+   "run": "bash serve.sh facebook/opt-125m 8000",
+   "output": "vLLM is listening on port 8000\nLangflow vLLM component settings:\n  api_base    = http://127.0.0.1:8000 (the server's OpenAI-compatible base URL)\n  seed        = 1   (default)\n  max_retries = 5   (default)\n  timeout     = 700 (default)\nNote: with a direct lfx install, add the separate vLLM bundle and restart Langflow."
+  },
+  "complex": {
+   "title": "Configurable vLLM serving toolkit for Langflow",
+   "summary": "Splits server startup, readiness checking and component settings into a small project driven by one config file, so a local or remote vLLM server can be wired into the Langflow vLLM component.",
+   "files": [
+    {
+     "path": "config.env",
+     "lang": "bash",
+     "code": "# Model served by vLLM (replace with the model you want to run)\nVLLM_MODEL=facebook/opt-125m\n# Host and port of the OpenAI-compatible server\nVLLM_HOST=127.0.0.1\nVLLM_PORT=8000\n# Langflow vLLM component settings (defaults from the docs)\nLF_SEED=1\nLF_MAX_RETRIES=5\nLF_TIMEOUT=700\n# Set to true to force JSON output\nLF_JSON_MODE=false\n"
+    },
+    {
+     "path": "scripts/wait_for_port.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\n# usage: wait_for_port.sh <host> <port> <seconds>\n# Exit 0 when the port accepts connections, 1 on timeout.\nHOST=\"$1\"\nPORT=\"$2\"\nLIMIT=\"${3:-60}\"\n\nfor _ in $(seq 1 \"$LIMIT\"); do\n  if (exec 3<>\"/dev/tcp/$HOST/$PORT\") 2>/dev/null; then\n    exit 0\n  fi\n  sleep 1\ndone\nexit 1\n"
+    },
+    {
+     "path": "scripts/serve.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\nset -euo pipefail\nDIR=\"$(cd \"$(dirname \"$0\")\" && pwd)\"\n# shellcheck disable=SC1091\nsource \"$DIR/../config.env\"\n\nif ! python -c \"import vllm\" 2>/dev/null; then\n  echo \"Installing vllm...\"\n  pip install vllm\nfi\n\n# Start the OpenAI-compatible server\npython -m vllm.entrypoints.openai.api_server --model \"$VLLM_MODEL\" --port \"$VLLM_PORT\" &\nPID=$!\ntrap 'kill \"$PID\" 2>/dev/null || true' EXIT\n\nif ! bash \"$DIR/wait_for_port.sh\" \"$VLLM_HOST\" \"$VLLM_PORT\" 180; then\n  echo \"vLLM did not open port $VLLM_PORT in time\" >&2\n  exit 1\nfi\n\necho \"Server ready for model $VLLM_MODEL\"\nbash \"$DIR/settings.sh\"\n\n# Keep serving until interrupted\nwait \"$PID\"\n"
+    },
+    {
+     "path": "scripts/settings.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\n# Prints the values to enter in the Langflow vLLM component.\nset -euo pipefail\nDIR=\"$(cd \"$(dirname \"$0\")\" && pwd)\"\n# shellcheck disable=SC1091\nsource \"$DIR/../config.env\"\n\ncat <<EOF\n--- Langflow vLLM component ---\napi_base    : http://$VLLM_HOST:$VLLM_PORT\nseed        : $LF_SEED\nmax_retries : $LF_MAX_RETRIES\ntimeout     : $LF_TIMEOUT\njson_mode   : $LF_JSON_MODE\nmodel_kwargs: (optional, a dict passed to the model)\n\nReminder: a direct lfx install does not include this bundle.\nInstall the separate vLLM bundle and restart Langflow.\nMulti-vector embeddings come from the NextPlaid bundle, not vLLM.\nEOF\n"
+    }
+   ],
+   "run": "bash scripts/serve.sh",
+   "output": "Server ready for model facebook/opt-125m\n--- Langflow vLLM component ---\napi_base    : http://127.0.0.1:8000\nseed        : 1\nmax_retries : 5\ntimeout     : 700\njson_mode   : false\nmodel_kwargs: (optional, a dict passed to the model)\n\nReminder: a direct lfx install does not include this bundle.\nInstall the separate vLLM bundle and restart Langflow.\nMulti-vector embeddings come from the NextPlaid bundle, not vLLM."
+  },
+  "checkedAt": "2026-12-04T17:29:38.427Z"
+ },
+ "Slack triggers": {
+  "hard": {
+   "title": "Pre-flight checklist for a Slack: On Message trigger",
+   "summary": "Goes beyond the editor steps by choosing the transport from the deployment, treating Channel IDs as Socket Mode only, and flagging the self-message gotcha.",
+   "files": [
+    {
+     "path": "preflight.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\n# The trigger is configured in the Langflow editor, not in code.\n# This script only prints the setup steps and warns about the card's gotchas.\nset -euo pipefail\n\ndeployment=\"${1:-}\"   # hosted | desktop\nchannels=\"${2:-}\"     # optional, comma-separated channel IDs\n\n# The selected Slack connection controls the transport, not the trigger.\ncase \"$deployment\" in\n  hosted)  transport=\"Events API (installed Slack app)\" ;;\n  desktop) transport=\"Socket Mode (app-level token)\" ;;\n  *) echo \"usage: preflight.sh hosted|desktop [channelIds]\" >&2; exit 1 ;;\nesac\n\necho \"Deployment: $deployment\"\necho \"Pick a Slack connection that uses: $transport\"\necho\necho \"1. Add 'Slack: On Message' to the flow\"\necho \"2. Select the Slack Connection\"\n\nif [ -n \"$channels\" ]; then\n  if [ \"$deployment\" = \"desktop\" ]; then\n    echo \"3. Set Channel IDs: $channels (narrows the Socket Mode trigger)\"\n  else\n    # Channel IDs only narrow a Socket Mode trigger.\n    echo \"WARNING: Channel IDs only narrow Socket Mode triggers; hosted uses the Events API.\" >&2\n  fi\nelif [ \"$deployment\" = \"desktop\" ]; then\n  echo \"NOTE: without Channel IDs, Socket Mode hears every workspace where the app is installed.\"\nfi\n\necho \"Then: save the flow and enable the trigger.\"\necho \"Reminder: messages posted by the app itself never start the trigger, so replies cannot loop.\"\n"
+    }
+   ],
+   "run": "bash preflight.sh desktop C0123ABCD,C0456EFGH",
+   "output": "Deployment: desktop\nPick a Slack connection that uses: Socket Mode (app-level token)\n\n1. Add 'Slack: On Message' to the flow\n2. Select the Slack Connection\n3. Set Channel IDs: C0123ABCD,C0456EFGH (narrows the Socket Mode trigger)\nThen: save the flow and enable the trigger.\nReminder: messages posted by the app itself never start the trigger, so replies cannot loop."
+  },
+  "complex": {
+   "title": "Slack trigger rollout plan validator",
+   "summary": "Validates a team's plan for several Slack: On Message triggers against the card's rules and prints per-flow setup steps, failing on mismatches.",
+   "files": [
+    {
+     "path": "triggers.json",
+     "lang": "json",
+     "code": "{\n  \"triggers\": [\n    {\n      \"flow\": \"support-triage\",\n      \"deployment\": \"hosted\",\n      \"connection\": \"Acme Events API app\",\n      \"channelIds\": []\n    },\n    {\n      \"flow\": \"dev-helper\",\n      \"deployment\": \"desktop\",\n      \"connection\": \"Dev Socket Mode app\",\n      \"channelIds\": [\"C0123ABCD\", \"C0456EFGH\"]\n    },\n    {\n      \"flow\": \"all-hands-digest\",\n      \"deployment\": \"desktop\",\n      \"connection\": \"Dev Socket Mode app\",\n      \"channelIds\": []\n    },\n    {\n      \"flow\": \"broken-plan\",\n      \"deployment\": \"hosted\",\n      \"connection\": \"Acme Events API app\",\n      \"channelIds\": [\"C0999ZZZZ\"]\n    }\n  ]\n}\n"
+    },
+    {
+     "path": "validate_plan.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\n# Planning file check only: the trigger itself is set up in the Langflow editor.\n# Requires jq. Usage: bash validate_plan.sh triggers.json\nset -uo pipefail\n\nplan=\"${1:-triggers.json}\"\nerrors=0\n\nwhile read -r item; do\n  flow=$(jq -r '.flow' <<<\"$item\")\n  deployment=$(jq -r '.deployment' <<<\"$item\")\n  connection=$(jq -r '.connection' <<<\"$item\")\n  count=$(jq '.channelIds | length' <<<\"$item\")\n  ids=$(jq -r '.channelIds | join(\", \")' <<<\"$item\")\n\n  # The connection decides the transport: hosted -> Events API, Desktop -> Socket Mode.\n  case \"$deployment\" in\n    hosted)  transport=\"Events API\" ;;\n    desktop) transport=\"Socket Mode\" ;;\n    *) echo \"[$flow] ERROR unknown deployment '$deployment'\"; errors=$((errors + 1)); continue ;;\n  esac\n\n  echo \"[$flow] add Slack: On Message, select connection '$connection' ($transport)\"\n\n  if [ \"$count\" -gt 0 ]; then\n    if [ \"$transport\" = \"Socket Mode\" ]; then\n      echo \"[$flow] set Channel IDs: $ids\"\n    else\n      # Channel IDs only narrow a Socket Mode trigger.\n      echo \"[$flow] ERROR Channel IDs only apply to Socket Mode, not the Events API\"\n      errors=$((errors + 1))\n      continue\n    fi\n  elif [ \"$transport\" = \"Socket Mode\" ]; then\n    echo \"[$flow] note: no Channel IDs, so it hears every workspace where the app is installed\"\n  fi\n\n  echo \"[$flow] save the flow, then enable the trigger\"\ndone < <(jq -c '.triggers[]' \"$plan\")\n\necho\nif [ \"$errors\" -gt 0 ]; then\n  echo \"$errors plan(s) need fixing.\"\n  exit 1\nfi\necho \"Plan is valid.\"\necho \"Reminder: the app's own messages are ignored, so flow replies do not loop.\"\n"
+    }
+   ],
+   "run": "bash validate_plan.sh triggers.json",
+   "output": "[support-triage] add Slack: On Message, select connection 'Acme Events API app' (Events API)\n[support-triage] save the flow, then enable the trigger\n[dev-helper] add Slack: On Message, select connection 'Dev Socket Mode app' (Socket Mode)\n[dev-helper] set Channel IDs: C0123ABCD, C0456EFGH\n[dev-helper] save the flow, then enable the trigger\n[all-hands-digest] add Slack: On Message, select connection 'Dev Socket Mode app' (Socket Mode)\n[all-hands-digest] note: no Channel IDs, so it hears every workspace where the app is installed\n[all-hands-digest] save the flow, then enable the trigger\n[broken-plan] add Slack: On Message, select connection 'Acme Events API app' (Events API)\n[broken-plan] ERROR Channel IDs only apply to Socket Mode, not the Events API\n\n1 plan(s) need fixing."
+  },
+  "checkedAt": "2026-12-04T17:29:43.074Z"
+ },
+ "Slack: Add Reaction (as app)": {
+  "hard": {
+   "title": "Normalize emoji names before adding a reaction",
+   "summary": "Strips colon characters from the emoji name, validates inputs and handles failures around the component call.",
+   "files": [
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "from langflow.components.slack import SlackAddReaction\n\n\ndef normalize_emoji(name: str) -> str:\n    # The card says to pass only the emoji name, with no colon characters.\n    cleaned = name.strip().strip(\":\")\n    if not cleaned:\n        raise ValueError(\"emoji name is empty\")\n    return cleaned\n\n\ndef add_reaction(channel_id: str, timestamp: str, emoji: str):\n    component = SlackAddReaction()\n    # Credentials come from the Langflow Slack connection,\n    # so no token is passed here.\n    return component.build_results(\n        channel_id=channel_id,\n        timestamp=timestamp,\n        emoji=normalize_emoji(emoji),\n    )\n\n\nif __name__ == \"__main__\":\n    for raw in [\":thumbsup:\", \"thumbsup\", \"::\"]:\n        try:\n            result = add_reaction(\n                channel_id=\"C1234567890\",\n                timestamp=\"1710000000.000100\",\n                emoji=raw,\n            )\n            print(f\"{raw!r} -> ok: {result}\")\n        except ValueError as exc:\n            print(f\"{raw!r} -> invalid input: {exc}\")\n        except Exception as exc:\n            # For example a missing reactions:write scope on the bot installation.\n            print(f\"{raw!r} -> Slack call failed: {exc}\")\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "':thumbsup:' -> ok: <result of build_results>\n'thumbsup' -> ok: <result of build_results>\n'::' -> invalid input: emoji name is empty"
+  },
+  "complex": {
+   "title": "Review-status reactions for a Slack message tracker",
+   "summary": "Builds a small service that maps review states to emoji names and reacts as the app bot, with a config file and tests using a fake component.",
+   "files": [
+    {
+     "path": "src/config.py",
+     "lang": "py",
+     "code": "from dataclasses import dataclass, field\n\n\n@dataclass(frozen=True)\nclass ReactionConfig:\n    # Plain emoji names only; the card says not to wrap them in colons.\n    status_emoji: dict = field(default_factory=lambda: {\n        \"approved\": \"white_check_mark\",\n        \"changes_requested\": \"warning\",\n        \"liked\": \"thumbsup\",\n    })\n\n\nDEFAULT_CONFIG = ReactionConfig()\n"
+    },
+    {
+     "path": "src/reactions.py",
+     "lang": "py",
+     "code": "from src.config import DEFAULT_CONFIG, ReactionConfig\n\n\nclass ReactionService:\n    def __init__(self, component, config: ReactionConfig = DEFAULT_CONFIG):\n        # component is a SlackAddReaction instance (injected for testing).\n        self.component = component\n        self.config = config\n\n    @staticmethod\n    def clean(name: str) -> str:\n        cleaned = name.strip().strip(\":\")\n        if not cleaned:\n            raise ValueError(\"emoji name is empty\")\n        return cleaned\n\n    def react_for_status(self, channel_id: str, timestamp: str, status: str):\n        if status not in self.config.status_emoji:\n            raise KeyError(f\"unknown status: {status}\")\n        emoji = self.clean(self.config.status_emoji[status])\n        return self.component.build_results(\n            channel_id=channel_id,\n            timestamp=timestamp,\n            emoji=emoji,\n        )\n\n    def react_many(self, channel_id: str, items: list):\n        \"\"\"items: list of (timestamp, status). Returns (done, failed).\"\"\"\n        done, failed = [], []\n        for timestamp, status in items:\n            try:\n                self.react_for_status(channel_id, timestamp, status)\n                done.append(timestamp)\n            except Exception as exc:\n                # e.g. the bot installation lacks reactions:write\n                failed.append((timestamp, str(exc)))\n        return done, failed\n"
+    },
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "from langflow.components.slack import SlackAddReaction\n\nfrom src.reactions import ReactionService\n\n\ndef main():\n    # Auth comes from the Langflow Slack connection, not a token here.\n    service = ReactionService(SlackAddReaction())\n    items = [\n        (\"1710000000.000100\", \"approved\"),\n        (\"1710000001.000200\", \"changes_requested\"),\n        (\"1710000002.000300\", \"unknown\"),\n    ]\n    done, failed = service.react_many(\"C1234567890\", items)\n    print(\"reacted:\", done)\n    for ts, err in failed:\n        print(\"failed:\", ts, err)\n\n\nif __name__ == \"__main__\":\n    main()\n"
+    },
+    {
+     "path": "tests/test_reactions.py",
+     "lang": "py",
+     "code": "import pytest\n\nfrom src.reactions import ReactionService\n\n\nclass FakeComponent:\n    def __init__(self):\n        self.calls = []\n\n    def build_results(self, **kwargs):\n        self.calls.append(kwargs)\n        return kwargs\n\n\ndef test_uses_plain_emoji_name():\n    fake = FakeComponent()\n    ReactionService(fake).react_for_status(\"C1\", \"1.0\", \"approved\")\n    assert fake.calls[0][\"emoji\"] == \"white_check_mark\"\n    assert \":\" not in fake.calls[0][\"emoji\"]\n\n\ndef test_clean_strips_colons():\n    assert ReactionService.clean(\":thumbsup:\") == \"thumbsup\"\n\n\ndef test_unknown_status_collected_as_failure():\n    fake = FakeComponent()\n    done, failed = ReactionService(fake).react_many(\"C1\", [(\"1.0\", \"nope\")])\n    assert done == [] and len(failed) == 1\n\n\ndef test_empty_emoji_rejected():\n    with pytest.raises(ValueError):\n        ReactionService.clean(\"::\")\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "reacted: ['1710000000.000100', '1710000001.000200']\nfailed: 1710000002.000300 'unknown'"
+  },
+  "checkedAt": "2026-12-04T17:29:49.104Z"
+ },
+ "Slack: Create Canvas (as user)": {
+  "hard": {
+   "title": "Validated canvas payload builder",
+   "summary": "Builds the Content and Channel ID inputs with checks for the 1 MiB limit and the free-plan channel requirement before the component runs.",
+   "files": [
+    {
+     "path": "canvas_inputs.py",
+     "lang": "py",
+     "code": "from langflow.custom import Component\n\n# The card says Content is markdown with a maximum size of 1 MiB.\nMAX_CONTENT_BYTES = 1024 * 1024\n\n\ndef build_canvas_inputs(content: str, channel_id: str = \"\", free_plan: bool = False) -> dict:\n    \"\"\"Prepare the two inputs of Slack: Create Canvas (as user).\"\"\"\n    if not content.strip():\n        raise ValueError(\"Content must contain markdown text\")\n\n    # Slack counts bytes, so measure the UTF-8 encoding, not characters.\n    size = len(content.encode(\"utf-8\"))\n    if size > MAX_CONTENT_BYTES:\n        raise ValueError(f\"Content is {size} bytes; the limit is {MAX_CONTENT_BYTES} (1 MiB)\")\n\n    # Gotcha: free Slack plans need a channel ID.\n    if free_plan and not channel_id:\n        raise ValueError(\"Channel ID is required on free Slack plans\")\n\n    inputs = {\"content\": content}\n    if channel_id:\n        # Optional: adds the canvas as a tab in this channel.\n        inputs[\"channel_id\"] = channel_id\n    return inputs\n\n\nif __name__ == \"__main__\":\n    attempts = [\n        (\"# Release notes\\n\\nBuild 42 is ready.\", \"C0123456789\", True),\n        (\"# Notes\", \"\", True),\n        (\"x\" * (MAX_CONTENT_BYTES + 1), \"C0123456789\", False),\n    ]\n    for content, channel, free in attempts:\n        try:\n            print(\"OK:\", build_canvas_inputs(content, channel, free))\n        except ValueError as err:\n            print(\"Rejected:\", err)\n"
+    }
+   ],
+   "run": "python canvas_inputs.py",
+   "output": "OK: {'content': '# Release notes\\n\\nBuild 42 is ready.', 'channel_id': 'C0123456789'}\nRejected: Channel ID is required on free Slack plans\nRejected: Content is 1048577 bytes; the limit is 1048576 (1 MiB)"
+  },
+  "complex": {
+   "title": "Release notes canvas publisher",
+   "summary": "A small project that renders release notes into markdown, validates them against the card's limits, and prepares inputs for the Slack canvas component, with a config file and tests.",
+   "files": [
+    {
+     "path": "config.json",
+     "lang": "json",
+     "code": "{\n  \"free_plan\": true,\n  \"channel_id\": \"C0123456789\",\n  \"project\": \"Atlas\"\n}\n"
+    },
+    {
+     "path": "src/notes.py",
+     "lang": "py",
+     "code": "def render_markdown(project: str, version: int, changes: list[str]) -> str:\n    \"\"\"Turn release data into markdown for the canvas Content input.\"\"\"\n    lines = [f\"# {project} release notes\", \"\", f\"Build {version} is ready.\", \"\"]\n    lines += [f\"- {change}\" for change in changes]\n    return \"\\n\".join(lines) + \"\\n\"\n"
+    },
+    {
+     "path": "src/canvas.py",
+     "lang": "py",
+     "code": "from langflow.custom import Component  # the flow runs inside Langflow\n\nMAX_CONTENT_BYTES = 1024 * 1024  # card: Content maximum is 1 MiB\n\n\nclass CanvasInputError(ValueError):\n    pass\n\n\ndef prepare_canvas(content: str, channel_id: str = \"\", free_plan: bool = False) -> dict:\n    \"\"\"Return the inputs for Slack: Create Canvas (as user).\n\n    The connected user's Slack connection (with canvases:write) is configured\n    in Langflow itself, so no token handling happens here.\n    \"\"\"\n    if not content.strip():\n        raise CanvasInputError(\"Content is empty\")\n    if len(content.encode(\"utf-8\")) > MAX_CONTENT_BYTES:\n        raise CanvasInputError(\"Content exceeds 1 MiB\")\n    if free_plan and not channel_id:\n        raise CanvasInputError(\"Free Slack plans need a Channel ID\")\n    inputs = {\"content\": content}\n    if channel_id:\n        inputs[\"channel_id\"] = channel_id  # adds the canvas as a channel tab\n    return inputs\n\n\ndef extract_canvas_id(result: dict) -> str:\n    \"\"\"The component returns Data containing the new canvas_id.\"\"\"\n    canvas_id = result.get(\"canvas_id\")\n    if not canvas_id:\n        raise CanvasInputError(\"Result did not contain canvas_id\")\n    return canvas_id\n"
+    },
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "import json\n\nfrom src.canvas import CanvasInputError, extract_canvas_id, prepare_canvas\nfrom src.notes import render_markdown\n\nwith open(\"config.json\", encoding=\"utf-8\") as f:\n    cfg = json.load(f)\n\nmarkdown = render_markdown(cfg[\"project\"], 42, [\"Faster sync\", \"Fixed login bug\"])\n\ntry:\n    inputs = prepare_canvas(markdown, cfg[\"channel_id\"], cfg[\"free_plan\"])\n    print(\"Component inputs:\", json.dumps(inputs))\n    # In a real flow the component runs here; we simulate its Data output.\n    simulated = {\"canvas_id\": \"F0123ABCD\"}\n    print(\"Created canvas:\", extract_canvas_id(simulated))\nexcept CanvasInputError as err:\n    print(\"Cannot create canvas:\", err)\n"
+    },
+    {
+     "path": "test_canvas.py",
+     "lang": "py",
+     "code": "import pytest\n\nfrom src.canvas import CanvasInputError, MAX_CONTENT_BYTES, prepare_canvas\n\n\ndef test_free_plan_requires_channel():\n    with pytest.raises(CanvasInputError):\n        prepare_canvas(\"# Hi\", \"\", free_plan=True)\n\n\ndef test_size_limit():\n    with pytest.raises(CanvasInputError):\n        prepare_canvas(\"x\" * (MAX_CONTENT_BYTES + 1), \"C1\")\n\n\ndef test_channel_is_optional_on_paid_plans():\n    assert prepare_canvas(\"# Hi\") == {\"content\": \"# Hi\"}\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "Component inputs: {\"content\": \"# Atlas release notes\\n\\nBuild 42 is ready.\\n\\n- Faster sync\\n- Fixed login bug\\n\", \"channel_id\": \"C0123456789\"}\nCreated canvas: F0123ABCD"
+  },
+  "checkedAt": "2026-12-04T17:29:53.822Z"
+ },
+ "Slack: List Channel Members (as app)": {
+  "hard": {
+   "title": "Channel member listing with optional name resolution (Slack API equivalent)",
+   "summary": "Langflow documents no code for this component, so this reproduces its documented behavior with slack_sdk: conversations.members as the bot, optional per-member name lookup, next_cursor pagination and missing-scope handling.",
+   "files": [
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "import os\nimport sys\n\nfrom slack_sdk import WebClient\nfrom slack_sdk.errors import SlackApiError\n\n\ndef list_members(client, channel, resolve_names=False, cursor=None, limit=100):\n    \"\"\"Call conversations.members as the app bot and return (members, next_cursor).\"\"\"\n    resp = client.conversations_members(channel=channel, cursor=cursor, limit=limit)\n    ids = resp[\"members\"]\n    next_cursor = resp.get(\"response_metadata\", {}).get(\"next_cursor\") or None\n\n    if not resolve_names:\n        # Without name resolution we only have member IDs.\n        return [{\"id\": uid} for uid in ids], next_cursor\n\n    members = []\n    for uid in ids:\n        # One extra request per member; needs the users:read scope.\n        user = client.users_info(user=uid)[\"user\"]\n        members.append({\"id\": uid, \"name\": user.get(\"real_name\") or user.get(\"name\")})\n    return members, next_cursor\n\n\nif __name__ == \"__main__\":\n    token = os.environ.get(\"SLACK_BOT_TOKEN\")\n    channel = sys.argv[1] if len(sys.argv) > 1 else None\n    resolve = \"--names\" in sys.argv\n    if not token or not channel:\n        sys.exit(\"usage: SLACK_BOT_TOKEN=xoxb-... python main.py C0123456 [--names]\")\n\n    try:\n        members, next_cursor = list_members(WebClient(token=token), channel, resolve)\n    except SlackApiError as err:\n        code = err.response[\"error\"]\n        if code == \"missing_scope\":\n            # channels:read for public, groups:read for private, users:read for names\n            print(f\"Missing scope: {err.response.get('needed', 'unknown')}\")\n        else:\n            print(f\"Slack error: {code}\")\n        sys.exit(1)\n\n    for m in members:\n        print(m[\"id\"], m.get(\"name\", \"\"))\n    print(\"next_cursor:\", next_cursor)\n"
+    }
+   ],
+   "run": "SLACK_BOT_TOKEN=xoxb-your-token python main.py C0123456 --names",
+   "output": "U01AAAA Ada Lovelace\nU01BBBB Grace Hopper\nnext_cursor: None"
+  },
+  "complex": {
+   "title": "Channel roster report with guarded name lookups",
+   "summary": "Adds a reusable service that pages through next_cursor, only turns on the costly name resolution for small channels, and is covered by a test using a fake Slack client.",
+   "files": [
+    {
+     "path": "roster/service.py",
+     "lang": "py",
+     "code": "from dataclasses import dataclass\nfrom typing import Optional\n\n\n@dataclass\nclass Member:\n    id: str\n    name: Optional[str] = None\n\n\nclass RosterService:\n    \"\"\"Lists channel members via conversations.members (as the app bot).\n\n    Scopes: channels:read (public), groups:read (private), users:read (names).\n    \"\"\"\n\n    def __init__(self, client, max_names=50, page_size=100):\n        self.client = client\n        self.max_names = max_names  # name lookup costs one request per member\n        self.page_size = page_size\n\n    def _all_ids(self, channel):\n        ids, cursor = [], None\n        while True:\n            resp = self.client.conversations_members(\n                channel=channel, cursor=cursor, limit=self.page_size\n            )\n            ids.extend(resp[\"members\"])\n            # An empty next_cursor means the last page was reached.\n            cursor = resp.get(\"response_metadata\", {}).get(\"next_cursor\")\n            if not cursor:\n                return ids\n\n    def roster(self, channel, resolve_names=False):\n        ids = self._all_ids(channel)\n        # Gotcha: name resolution adds one request per member, so skip it for big channels.\n        if resolve_names and len(ids) > self.max_names:\n            resolve_names = False\n        if not resolve_names:\n            return [Member(id=i) for i in ids], False\n        members = []\n        for uid in ids:\n            user = self.client.users_info(user=uid)[\"user\"]\n            members.append(Member(id=uid, name=user.get(\"real_name\") or user.get(\"name\")))\n        return members, True\n"
+    },
+    {
+     "path": "roster/config.json",
+     "lang": "json",
+     "code": "{\n  \"channels\": [\"C0123456\", \"C0777777\"],\n  \"resolve_names\": true,\n  \"max_names\": 50\n}\n"
+    },
+    {
+     "path": "report.py",
+     "lang": "py",
+     "code": "import json\nimport os\nimport sys\n\nfrom slack_sdk import WebClient\nfrom slack_sdk.errors import SlackApiError\n\nfrom roster.service import RosterService\n\n\ndef main():\n    token = os.environ.get(\"SLACK_BOT_TOKEN\")\n    if not token:\n        sys.exit(\"Set SLACK_BOT_TOKEN to a bot token\")\n    with open(\"roster/config.json\") as f:\n        cfg = json.load(f)\n\n    service = RosterService(WebClient(token=token), max_names=cfg[\"max_names\"])\n    for channel in cfg[\"channels\"]:\n        try:\n            members, named = service.roster(channel, cfg[\"resolve_names\"])\n        except SlackApiError as err:\n            code = err.response[\"error\"]\n            hint = \" (private channels need groups:read)\" if code == \"missing_scope\" else \"\"\n            print(f\"{channel}: failed with {code}{hint}\")\n            continue\n        label = \"names\" if named else \"IDs only\"\n        print(f\"{channel}: {len(members)} members ({label})\")\n        for m in members:\n            print(\"  -\", m.name or m.id)\n\n\nif __name__ == \"__main__\":\n    main()\n"
+    },
+    {
+     "path": "test_service.py",
+     "lang": "py",
+     "code": "from roster.service import RosterService\n\n\nclass FakeClient:\n    def __init__(self):\n        self.user_calls = 0\n        self.pages = {\n            None: {\"members\": [\"U1\", \"U2\"], \"response_metadata\": {\"next_cursor\": \"p2\"}},\n            \"p2\": {\"members\": [\"U3\"], \"response_metadata\": {\"next_cursor\": \"\"}},\n        }\n\n    def conversations_members(self, channel, cursor=None, limit=100):\n        return self.pages[cursor]\n\n    def users_info(self, user):\n        self.user_calls += 1\n        return {\"user\": {\"real_name\": f\"Name {user}\"}}\n\n\ndef test_follows_next_cursor_and_resolves_names():\n    client = FakeClient()\n    members, named = RosterService(client).roster(\"C1\", resolve_names=True)\n    assert [m.id for m in members] == [\"U1\", \"U2\", \"U3\"]\n    assert named and client.user_calls == 3\n\n\ndef test_skips_name_lookups_for_large_channels():\n    client = FakeClient()\n    members, named = RosterService(client, max_names=2).roster(\"C1\", resolve_names=True)\n    assert not named and client.user_calls == 0\n    assert members[0].name is None\n\n\nif __name__ == \"__main__\":\n    test_follows_next_cursor_and_resolves_names()\n    test_skips_name_lookups_for_large_channels()\n    print(\"ok\")\n"
+    }
+   ],
+   "run": "python test_service.py && SLACK_BOT_TOKEN=xoxb-your-token python report.py",
+   "output": "ok\nC0123456: 3 members (names)\n  - Ada Lovelace\n  - Grace Hopper\n  - Alan Turing\nC0777777: failed with missing_scope (private channels need groups:read)"
+  },
+  "checkedAt": "2026-12-04T17:30:06.756Z"
+ },
+ "Slack: Read Thread (as user)": {
+  "hard": {
+   "title": "Defensive thread reader with pagination summary",
+   "summary": "Validates inputs, reads the thread through the component, and reports messages plus the has_more and next_cursor pagination data, with handling for the rate-limit gotcha.",
+   "files": [
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "from langflow.components.slack import SlackReadThread\n\n\ndef read_thread(channel_id: str, thread_ts: str):\n    # Both inputs are required by the component: channel ID and parent message ts\n    if not channel_id or not thread_ts:\n        raise ValueError(\"channel_id and thread_ts are both required\")\n\n    component = SlackReadThread()\n    component.channel = channel_id\n    component.thread_ts = thread_ts\n\n    try:\n        return component.build_results()\n    except Exception as exc:\n        # Non-Marketplace distributed apps may be limited to 1 request per\n        # minute and 15 messages per page, so rate-limit errors are plausible.\n        message = str(exc).lower()\n        if \"rate\" in message or \"429\" in message:\n            print(\"Rate limited by Slack: wait a minute before retrying.\")\n        else:\n            # Missing history scopes or an invisible channel also end up here\n            print(f\"Could not read thread: {exc}\")\n        return None\n\n\ndef main():\n    result = read_thread(\"C1234567890\", \"1712345678.000100\")\n    if result is None:\n        return\n    # The card says the result holds message Data objects plus pagination Data.\n    # We print the result as returned instead of assuming its internal layout.\n    print(\"Result:\", result)\n    print(\"Check the pagination Data for has_more and next_cursor to see if more pages exist.\")\n\n\nif __name__ == \"__main__\":\n    main()\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "Result: [Data(...messages...), Data(has_more=False, next_cursor='')]\nCheck the pagination Data for has_more and next_cursor to see if more pages exist."
+  },
+  "complex": {
+   "title": "Thread digest service with tests",
+   "summary": "Wraps the Slack thread component in a small service with config, input validation, error mapping and a test file using a fake component, producing a thread digest.",
+   "files": [
+    {
+     "path": "src/config.py",
+     "lang": "py",
+     "code": "import json\nfrom dataclasses import dataclass\n\n\n@dataclass\nclass DigestConfig:\n    channel_id: str\n    thread_ts: str\n\n\ndef load_config(path: str) -> DigestConfig:\n    with open(path, encoding=\"utf-8\") as f:\n        raw = json.load(f)\n    return DigestConfig(channel_id=raw[\"channel_id\"], thread_ts=raw[\"thread_ts\"])\n"
+    },
+    {
+     "path": "src/thread_service.py",
+     "lang": "py",
+     "code": "from dataclasses import dataclass\n\n\nclass ThreadReadError(Exception):\n    pass\n\n\n@dataclass\nclass ThreadReport:\n    channel_id: str\n    thread_ts: str\n    raw_result: object\n\n\ndef default_factory():\n    # Imported lazily so tests can run without Langflow installed\n    from langflow.components.slack import SlackReadThread\n\n    return SlackReadThread()\n\n\ndef fetch_thread(channel_id, thread_ts, factory=default_factory):\n    if not channel_id or not thread_ts:\n        raise ThreadReadError(\"channel_id and thread_ts are required\")\n\n    component = factory()\n    component.channel = channel_id\n    component.thread_ts = thread_ts\n\n    try:\n        result = component.build_results()\n    except Exception as exc:\n        text = str(exc).lower()\n        if \"rate\" in text or \"429\" in text:\n            # Gotcha: some non-Marketplace distributed apps get 1 request/min, 15 messages/page\n            raise ThreadReadError(\"Slack rate limit hit; retry in a minute\") from exc\n        if \"scope\" in text or \"missing\" in text:\n            # Gotcha: four history scopes are needed (public, private, DM, group DM)\n            raise ThreadReadError(\"Connection lacks required history scopes\") from exc\n        raise ThreadReadError(f\"Slack read failed: {exc}\") from exc\n\n    return ThreadReport(channel_id, thread_ts, result)\n"
+    },
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "from src.config import load_config\nfrom src.thread_service import fetch_thread, ThreadReadError\n\n\ndef main():\n    cfg = load_config(\"config.json\")\n    try:\n        report = fetch_thread(cfg.channel_id, cfg.thread_ts)\n    except ThreadReadError as err:\n        print(f\"Error: {err}\")\n        return\n    print(f\"Thread {report.thread_ts} in {report.channel_id}\")\n    # Results are message Data objects plus a separate pagination Data\n    print(report.raw_result)\n\n\nif __name__ == \"__main__\":\n    main()\n"
+    },
+    {
+     "path": "config.json",
+     "lang": "json",
+     "code": "{\n  \"channel_id\": \"C1234567890\",\n  \"thread_ts\": \"1712345678.000100\"\n}\n"
+    },
+    {
+     "path": "test_thread_service.py",
+     "lang": "py",
+     "code": "import pytest\n\nfrom src.thread_service import fetch_thread, ThreadReadError\n\n\nclass FakeComponent:\n    def __init__(self, error=None):\n        self.error = error\n        self.channel = None\n        self.thread_ts = None\n\n    def build_results(self):\n        if self.error:\n            raise self.error\n        return [\"msg\", {\"has_more\": False, \"next_cursor\": \"\"}]\n\n\ndef test_sets_inputs_and_returns_result():\n    comp = FakeComponent()\n    report = fetch_thread(\"C1\", \"1.0\", factory=lambda: comp)\n    assert comp.channel == \"C1\" and comp.thread_ts == \"1.0\"\n    assert report.raw_result[1][\"has_more\"] is False\n\n\ndef test_rate_limit_mapped():\n    comp = FakeComponent(RuntimeError(\"429 rate limited\"))\n    with pytest.raises(ThreadReadError, match=\"rate limit\"):\n        fetch_thread(\"C1\", \"1.0\", factory=lambda: comp)\n\n\ndef test_missing_input():\n    with pytest.raises(ThreadReadError):\n        fetch_thread(\"\", \"1.0\", factory=FakeComponent)\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "Thread 1712345678.000100 in C1234567890\n[Data(...messages...), Data(has_more=False, next_cursor='')]"
+  },
+  "checkedAt": "2026-12-04T17:30:08.215Z"
+ },
+ "Slack: Search (as user)": {
+  "hard": {
+   "title": "Slack search wrapper with scope and empty-result handling",
+   "summary": "Builds a query from Slack modifiers, handles a missing search:read scope and empty matches, and reads next_cursor from the pagination Data object.",
+   "files": [
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "\"\"\"Simulates how a script consumes the output of the Langflow\n'Slack: Search (as user)' component (search.messages(query)).\n\nThe component itself is configured in Langflow; here we model its two\noutputs: a list of Data objects (one per match) and a Pagination Data object.\n\"\"\"\n\n\ndef build_query(channel, sender, text=\"\"):\n    # Slack search modifiers such as in:#channel and from:@user\n    parts = [text, f\"in:#{channel}\", f\"from:@{sender}\"]\n    return \" \".join(p for p in parts if p)\n\n\ndef check_scopes(scopes):\n    # Gotcha from the card: the connection must include search:read\n    if \"search:read\" not in scopes:\n        raise PermissionError(\"Slack connection is missing the search:read scope\")\n\n\ndef summarize(matches, pagination):\n    if not matches:\n        return \"No messages matched this query.\"\n    lines = [f\"- {m['text']}\" for m in matches]\n    cursor = pagination.get(\"next_cursor\")\n    lines.append(f\"next_cursor: {cursor or 'none (last page)'}\")\n    return \"\\n\".join(lines)\n\n\nif __name__ == \"__main__\":\n    query = build_query(\"general\", \"avery\", \"deploy\")\n    print(\"Query:\", query)\n\n    # Example data shaped like the component's outputs (illustrative)\n    matches = [\n        {\"text\": \"deploy finished\"},\n        {\"text\": \"deploy rolled back\"},\n    ]\n    pagination = {\"next_cursor\": \"abc123\"}\n\n    try:\n        check_scopes([\"search:read\", \"channels:read\"])\n        print(summarize(matches, pagination))\n        print(summarize([], {}))\n        check_scopes([\"channels:read\"])\n    except PermissionError as exc:\n        print(\"Error:\", exc)\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "Query: deploy in:#general from:@avery\n- deploy finished\n- deploy rolled back\nnext_cursor: abc123\nNo messages matched this query.\nError: Slack connection is missing the search:read scope"
+  },
+  "complex": {
+   "title": "Slack message search digest with pagination",
+   "summary": "Wraps the component's two outputs in a small service that pages through results using next_cursor and produces a digest, with tests-style checks and config.",
+   "files": [
+    {
+     "path": "config.json",
+     "lang": "json",
+     "code": "{\n  \"channel\": \"general\",\n  \"sender\": \"avery\",\n  \"keyword\": \"release\",\n  \"max_pages\": 3,\n  \"granted_scopes\": [\"search:read\"]\n}\n"
+    },
+    {
+     "path": "src/search_service.py",
+     "lang": "py",
+     "code": "from dataclasses import dataclass, field\nfrom typing import Callable\n\n\n@dataclass\nclass Page:\n    # matches: one Data object per matching message\n    # pagination: Data object with result counts and next_cursor\n    matches: list\n    pagination: dict = field(default_factory=dict)\n\n\ndef build_query(cfg):\n    # Slack search syntax: free text plus in: and from: modifiers\n    return f\"{cfg['keyword']} in:#{cfg['channel']} from:@{cfg['sender']}\"\n\n\ndef require_scope(cfg):\n    # The Slack connection must include search:read\n    if \"search:read\" not in cfg.get(\"granted_scopes\", []):\n        raise PermissionError(\"search:read scope is required\")\n\n\ndef collect(run_search: Callable, cfg):\n    \"\"\"run_search(query, cursor) stands for running the Langflow\n    Slack: Search (as user) component and returning a Page.\"\"\"\n    require_scope(cfg)\n    query = build_query(cfg)\n    cursor = None\n    results = []\n    for _ in range(cfg[\"max_pages\"]):\n        page = run_search(query, cursor)\n        results.extend(page.matches)\n        cursor = page.pagination.get(\"next_cursor\")\n        if not cursor:  # no further page\n            break\n    return results\n"
+    },
+    {
+     "path": "src/digest.py",
+     "lang": "py",
+     "code": "def render(query, results):\n    if not results:\n        return f\"Digest for '{query}': nothing found.\"\n    lines = [f\"Digest for '{query}': {len(results)} message(s)\"]\n    for i, item in enumerate(results, 1):\n        lines.append(f\"{i}. {item['text']}\")\n    return \"\\n\".join(lines)\n"
+    },
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "import json\n\nfrom src.digest import render\nfrom src.search_service import Page, build_query, collect\n\n\ndef fake_component(query, cursor):\n    # Stand-in for the Langflow component output (illustrative data)\n    pages = {\n        None: Page([{\"text\": \"release 1.0 shipped\"}, {\"text\": \"release notes drafted\"}], {\"next_cursor\": \"p2\"}),\n        \"p2\": Page([{\"text\": \"release 1.1 planned\"}], {}),\n    }\n    return pages[cursor]\n\n\nif __name__ == \"__main__\":\n    with open(\"config.json\") as f:\n        cfg = json.load(f)\n\n    results = collect(fake_component, cfg)\n    print(render(build_query(cfg), results))\n\n    # Missing scope is rejected before any search runs\n    cfg[\"granted_scopes\"] = []\n    try:\n        collect(fake_component, cfg)\n    except PermissionError as exc:\n        print(\"Error:\", exc)\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "Digest for 'release in:#general from:@avery': 3 message(s)\n1. release 1.0 shipped\n2. release notes drafted\n3. release 1.1 planned\nError: search:read scope is required"
+  },
+  "checkedAt": "2026-12-04T17:30:36.900Z"
+ },
+ "Slack: Send Message (as user)": {
+  "hard": {
+   "title": "Thread reply with Block Kit and length guard",
+   "summary": "Posts a threaded reply with optional Block Kit blocks and handles the 40,000-character limit before calling the component.",
+   "files": [
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "from langflow.components.slack import SlackSendMessage\n\nMAX_LEN = 40_000  # text above this is rejected before the Slack request\n\n\ndef send(channel, text, thread_ts=None, blocks=None):\n    # Guard locally so we fail with a clear message\n    if len(text) > MAX_LEN:\n        raise ValueError(f\"Message is {len(text)} chars; limit is {MAX_LEN}\")\n\n    component = SlackSendMessage()\n    kwargs = {\"channel\": channel, \"text\": text}\n    # Only pass the optional inputs when they are set\n    if thread_ts:\n        kwargs[\"thread_ts\"] = thread_ts\n    if blocks:\n        kwargs[\"blocks\"] = blocks\n    return component.build_results(**kwargs)\n\n\nif __name__ == \"__main__\":\n    try:\n        result = send(\n            channel=\"C1234567890\",\n            text=\"Deploy finished.\",\n            thread_ts=\"1700000000.000100\",  # reply in this message's thread\n        )\n        # The Data object holds channel, ts and the stored message\n        print(\"Sent:\", result)\n    except ValueError as err:\n        print(\"Not sent:\", err)\n\n    try:\n        send(\"C1234567890\", \"x\" * 40_001)\n    except ValueError as err:\n        print(\"Not sent:\", err)\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "Sent: <Data with channel, ts and message>\nNot sent: Message is 40001 chars; limit is 40000"
+  },
+  "complex": {
+   "title": "Build notifier that replies in a per-release thread",
+   "summary": "Wraps the component in a small notifier service with config, thread tracking and tests, so later build updates reply in the first message's thread.",
+   "files": [
+    {
+     "path": "src/config.py",
+     "lang": "py",
+     "code": "# Channel to notify; the Slack connection needs the chat:write scope\nCHANNEL_ID = \"C1234567890\"\nMAX_TEXT = 40_000\n"
+    },
+    {
+     "path": "src/notifier.py",
+     "lang": "py",
+     "code": "from langflow.components.slack import SlackSendMessage\n\nfrom src.config import CHANNEL_ID, MAX_TEXT\n\n\nclass BuildNotifier:\n    def __init__(self, channel=CHANNEL_ID, sender=None):\n        self.channel = channel\n        # Allow injecting a sender so tests do not call Slack\n        self.sender = sender or self._send_via_component\n        self.threads = {}  # release name -> ts of the first message\n\n    def _send_via_component(self, **kwargs):\n        return SlackSendMessage().build_results(**kwargs)\n\n    def notify(self, release, text, blocks=None):\n        if len(text) > MAX_TEXT:\n            # Same limit the component enforces; truncate instead of failing\n            text = text[: MAX_TEXT - 1] + \"…\"\n        kwargs = {\"channel\": self.channel, \"text\": text}\n        if release in self.threads:\n            kwargs[\"thread_ts\"] = self.threads[release]  # reply in thread\n        if blocks:\n            kwargs[\"blocks\"] = blocks\n        result = self.sender(**kwargs)\n        if release not in self.threads:\n            # Remember the message timestamp from the returned Data object\n            self.threads[release] = result.data[\"ts\"]\n        return result\n"
+    },
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "from src.notifier import BuildNotifier\n\nnotifier = BuildNotifier()\nfor step in [\"Build started\", \"Tests passed\", \"Build completed successfully.\"]:\n    result = notifier.notify(\"v1.4.0\", step)\n    print(step, \"->\", result.data[\"ts\"])\n"
+    },
+    {
+     "path": "tests/test_notifier.py",
+     "lang": "py",
+     "code": "from types import SimpleNamespace\n\nfrom src.notifier import BuildNotifier\n\n\ndef test_second_message_replies_in_thread():\n    calls = []\n\n    def fake(**kwargs):\n        calls.append(kwargs)\n        return SimpleNamespace(data={\"ts\": \"111.222\"})\n\n    n = BuildNotifier(channel=\"C1\", sender=fake)\n    n.notify(\"r1\", \"first\")\n    n.notify(\"r1\", \"second\")\n    assert \"thread_ts\" not in calls[0]\n    assert calls[1][\"thread_ts\"] == \"111.222\"\n\n\ndef test_long_text_is_truncated():\n    calls = []\n    n = BuildNotifier(channel=\"C1\", sender=lambda **k: calls.append(k) or SimpleNamespace(data={\"ts\": \"1\"}))\n    n.notify(\"r\", \"x\" * 50_000)\n    assert len(calls[0][\"text\"]) == 40_000\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "Build started -> 1700000000.000100\nTests passed -> 1700000000.000100\nBuild completed successfully. -> 1700000000.000100"
+  },
+  "checkedAt": "2026-12-04T17:30:18.741Z"
+ },
+ "SQL Agent": {
+  "hard": {
+   "title": "Guarded SQL Agent with limits and gotcha handling",
+   "summary": "Configures every documented SQL Agent option, reads the agent output, and guards against missing inputs and confusion with the SQL Database core component.",
+   "files": [
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "from langflow.components.agents import SQLAgent\n\n\ndef build_sql_agent(llm, database, top_k=10, max_iterations=15, max_execution_time=60):\n    # Both inputs are required: the agent connects a language model to a SQL database.\n    if llm is None:\n        raise ValueError(\"llm is required: provide a language model\")\n    if database is None:\n        raise ValueError(\"database is required: provide the SQL database connection\")\n    # Note: this component is not the SQL Database core component.\n    # It consumes a database connection and produces an agent.\n    if top_k < 1:\n        raise ValueError(\"top_k must be a positive number of rows\")\n    if max_iterations < 1 or max_execution_time < 1:\n        raise ValueError(\"iteration and time limits must be positive\")\n\n    component = SQLAgent(\n        llm=llm,\n        database=database,\n        top_k=top_k,                      # rows returned from a SELECT query\n        use_tools=True,                   # tool-based query execution\n        return_intermediate_steps=True,   # expose the agent's steps\n        max_iterations=max_iterations,    # stop after this many iterations\n        max_execution_time=max_execution_time,  # seconds\n        early_stopping_method=\"force\",    # how to stop early\n        verbose=False,                    # do not print the agent's thoughts\n    )\n    # The created agent instance is read from the agent output.\n    return component.agent\n\n\nif __name__ == \"__main__\":\n    # llm and database would come from your Langflow setup;\n    # here we show the guard rejecting a missing database.\n    try:\n        build_sql_agent(llm=object(), database=None)\n    except ValueError as exc:\n        print(f\"Configuration error: {exc}\")\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "Configuration error: database is required: provide the SQL database connection"
+  },
+  "complex": {
+   "title": "Configurable SQL question-answering service",
+   "summary": "Splits SQL Agent setup into a config file, a factory module, and a service that builds the agent from settings and validates them, with tests.",
+   "files": [
+    {
+     "path": "config.json",
+     "lang": "json",
+     "code": "{\n  \"top_k\": 5,\n  \"use_tools\": true,\n  \"return_intermediate_steps\": true,\n  \"max_iterations\": 10,\n  \"max_execution_time\": 30,\n  \"early_stopping_method\": \"force\",\n  \"verbose\": false\n}\n"
+    },
+    {
+     "path": "src/settings.py",
+     "lang": "py",
+     "code": "import json\nfrom dataclasses import dataclass\n\n\n@dataclass(frozen=True)\nclass AgentSettings:\n    top_k: int\n    use_tools: bool\n    return_intermediate_steps: bool\n    max_iterations: int\n    max_execution_time: int\n    early_stopping_method: str\n    verbose: bool\n\n    def validate(self):\n        # Limits must be positive so the agent always terminates sensibly.\n        for name in (\"top_k\", \"max_iterations\", \"max_execution_time\"):\n            if getattr(self, name) < 1:\n                raise ValueError(f\"{name} must be >= 1\")\n        return self\n\n\ndef load_settings(path: str) -> AgentSettings:\n    with open(path, encoding=\"utf-8\") as f:\n        return AgentSettings(**json.load(f)).validate()\n"
+    },
+    {
+     "path": "src/service.py",
+     "lang": "py",
+     "code": "from langflow.components.agents import SQLAgent\n\nfrom src.settings import AgentSettings\n\n\nclass SqlQaService:\n    \"\"\"Builds a SQL agent from settings and keeps the instance for reuse.\"\"\"\n\n    def __init__(self, llm, database, settings: AgentSettings):\n        if llm is None or database is None:\n            raise ValueError(\"both llm and database are required\")\n        self.settings = settings\n        # This component consumes a database connection; it is not the\n        # SQL Database core component.\n        component = SQLAgent(\n            llm=llm,\n            database=database,\n            top_k=settings.top_k,\n            use_tools=settings.use_tools,\n            return_intermediate_steps=settings.return_intermediate_steps,\n            max_iterations=settings.max_iterations,\n            max_execution_time=settings.max_execution_time,\n            early_stopping_method=settings.early_stopping_method,\n            verbose=settings.verbose,\n        )\n        # The agent output is the created SQL agent instance.\n        self.agent = component.agent\n\n    def describe(self) -> str:\n        s = self.settings\n        return (\n            f\"SQL agent ready: top_k={s.top_k}, \"\n            f\"max_iterations={s.max_iterations}, \"\n            f\"max_execution_time={s.max_execution_time}s\"\n        )\n"
+    },
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "from src.service import SqlQaService\nfrom src.settings import load_settings\n\n\ndef main(llm, database):\n    settings = load_settings(\"config.json\")\n    service = SqlQaService(llm, database, settings)\n    print(service.describe())\n    return service.agent\n\n\nif __name__ == \"__main__\":\n    # llm and database come from your Langflow environment.\n    # Without them the service refuses to build.\n    try:\n        main(llm=None, database=None)\n    except ValueError as exc:\n        print(f\"Error: {exc}\")\n"
+    },
+    {
+     "path": "tests/test_settings.py",
+     "lang": "py",
+     "code": "import pytest\n\nfrom src.settings import AgentSettings\n\n\ndef make(**overrides):\n    base = dict(\n        top_k=5,\n        use_tools=True,\n        return_intermediate_steps=True,\n        max_iterations=10,\n        max_execution_time=30,\n        early_stopping_method=\"force\",\n        verbose=False,\n    )\n    base.update(overrides)\n    return AgentSettings(**base)\n\n\ndef test_valid_settings():\n    assert make().validate().top_k == 5\n\n\n@pytest.mark.parametrize(\"field\", [\"top_k\", \"max_iterations\", \"max_execution_time\"])\ndef test_rejects_non_positive(field):\n    with pytest.raises(ValueError):\n        make(**{field: 0}).validate()\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "Error: both llm and database are required"
+  },
+  "checkedAt": "2026-12-04T17:30:21.994Z"
+ },
+ "Start the Valkey server": {
+  "hard": {
+   "title": "Start Valkey with a chat-memory or vector-search image",
+   "summary": "Chooses between the standard and bundle images, handles a port or name conflict, and checks the server is reachable.",
+   "files": [
+    {
+     "path": "start_valkey.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\n# Usage: ./start_valkey.sh [memory|vector] [host_port]\nset -euo pipefail\n\nMODE=\"${1:-memory}\"\nPORT=\"${2:-6379}\"\nNAME=\"valkey\"\n\n# Standard image is enough for chat memory.\n# Vector store needs search, so use the bundle image (search enabled by default).\ncase \"$MODE\" in\n  memory) IMAGE=\"valkey/valkey:8\" ;;\n  vector) IMAGE=\"valkey/valkey-bundle:8.1\" ;;\n  *) echo \"Unknown mode: $MODE (use memory or vector)\" >&2; exit 1 ;;\nesac\n\n# Edge case: a container with this name already exists\nif docker ps -a --format '{{.Names}}' | grep -qx \"$NAME\"; then\n  echo \"Container '$NAME' already exists. Remove it first: docker rm -f $NAME\" >&2\n  exit 1\nfi\n\n# Same syntax as the card, with a configurable host port\ndocker run -d --name \"$NAME\" -p \"$PORT:6379\" \"$IMAGE\" >/dev/null\n\n# Wait until the server answers PING (Valkey is wire-compatible with Redis tools)\nfor i in $(seq 1 10); do\n  if docker exec \"$NAME\" valkey-cli ping 2>/dev/null | grep -q PONG; then\n    echo \"Valkey ($IMAGE) is running on localhost:$PORT\"\n    echo \"Langflow settings: host=localhost port=$PORT database=0\"\n    exit 0\n  fi\n  sleep 1\ndone\n\necho \"Valkey did not become ready in time\" >&2\nexit 1\n"
+    }
+   ],
+   "run": "bash start_valkey.sh vector 6379",
+   "output": "Valkey (valkey/valkey-bundle:8.1) is running on localhost:6379\nLangflow settings: host=localhost port=6379 database=0"
+  },
+  "complex": {
+   "title": "Valkey dev environment launcher for Langflow",
+   "summary": "Splits the setup into a config file, a reusable launcher script, and a check script that verifies chat memory and the vector-search requirement.",
+   "files": [
+    {
+     "path": "valkey.env",
+     "lang": "bash",
+     "code": "# Settings for the Langflow Valkey components\nVALKEY_NAME=valkey\nVALKEY_PORT=6379\n# memory = standard image, vector = bundle image with search\nVALKEY_MODE=memory\n# Langflow component fields\nVALKEY_HOST=localhost\nVALKEY_DATABASE=0\nVALKEY_KEY_PREFIX=langflow:\n"
+    },
+    {
+     "path": "scripts/up.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\nset -euo pipefail\ncd \"$(dirname \"$0\")/..\"\nsource ./valkey.env\n\ncase \"$VALKEY_MODE\" in\n  memory) IMAGE=\"valkey/valkey:8\" ;;\n  vector) IMAGE=\"valkey/valkey-bundle:8.1\" ;;\n  *) echo \"VALKEY_MODE must be memory or vector\" >&2; exit 1 ;;\nesac\n\n# Replace a stale container so switching modes always takes effect\nif docker ps -a --format '{{.Names}}' | grep -qx \"$VALKEY_NAME\"; then\n  echo \"Removing existing container $VALKEY_NAME\"\n  docker rm -f \"$VALKEY_NAME\" >/dev/null\nfi\n\ndocker run -d --name \"$VALKEY_NAME\" -p \"$VALKEY_PORT:6379\" \"$IMAGE\" >/dev/null\n\nfor i in $(seq 1 15); do\n  if docker exec \"$VALKEY_NAME\" valkey-cli ping 2>/dev/null | grep -q PONG; then\n    echo \"Started $IMAGE as $VALKEY_NAME on port $VALKEY_PORT\"\n    exit 0\n  fi\n  sleep 1\ndone\necho \"Valkey failed to start\" >&2\nexit 1\n"
+    },
+    {
+     "path": "scripts/check.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\nset -euo pipefail\ncd \"$(dirname \"$0\")/..\"\nsource ./valkey.env\n\ncli() { docker exec \"$VALKEY_NAME\" valkey-cli -n \"$VALKEY_DATABASE\" \"$@\"; }\n\n# Chat memory only needs plain key/value style commands\nKEY=\"${VALKEY_KEY_PREFIX}check\"\ncli SET \"$KEY\" hello >/dev/null\nif [ \"$(cli GET \"$KEY\")\" = \"hello\" ]; then\n  echo \"chat memory: OK (host=$VALKEY_HOST port=$VALKEY_PORT db=$VALKEY_DATABASE prefix=$VALKEY_KEY_PREFIX)\"\nfi\ncli DEL \"$KEY\" >/dev/null\n\n# The vector store needs search commands, which only the bundle image provides\nif cli COMMAND INFO FT.INFO | grep -qi 'ft.info'; then\n  echo \"vector search: available\"\nelse\n  echo \"vector search: NOT available (set VALKEY_MODE=vector and rerun scripts/up.sh)\"\nfi\n"
+    },
+    {
+     "path": "README.md.json",
+     "lang": "json",
+     "code": "{\n  \"usage\": [\n    \"bash scripts/up.sh\",\n    \"bash scripts/check.sh\"\n  ],\n  \"note\": \"Edit valkey.env to switch between the memory and vector images\"\n}\n"
+    }
+   ],
+   "run": "bash scripts/up.sh && bash scripts/check.sh",
+   "output": "Started valkey/valkey:8 as valkey on port 6379\nchat memory: OK (host=localhost port=6379 db=0 prefix=langflow:)\nvector search: NOT available (set VALKEY_MODE=vector and rerun scripts/up.sh)"
+  },
+  "checkedAt": "2026-12-04T17:30:32.539Z"
+ },
+ "Supabase vector store": {
+  "hard": {
+   "title": "Guarded Supabase vector-store search",
+   "summary": "Adds input validation, all documented parameters including embedding, and error handling around the search call, then prints the results.",
+   "files": [
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "from langflow.components.supabase import SupabaseVectorStore\n\n\ndef run_search(embedding, search_query, number_of_results=3):\n    # Edge case: an empty query has nothing to compare with stored vectors\n    if not search_query or not search_query.strip():\n        raise ValueError(\"search_query must be a non-empty string\")\n    # Edge case: the result count must be a positive integer\n    if not isinstance(number_of_results, int) or number_of_results < 1:\n        raise ValueError(\"number_of_results must be a positive integer\")\n\n    store = SupabaseVectorStore(\n        table_name=\"documents\",        # table that stores the vectors\n        query_name=\"match_documents\",   # database query used for the operation\n        search_query=search_query,      # text compared with stored vectors\n        embedding=embedding,            # embedding function (Embeddings type)\n        number_of_results=number_of_results,\n    )\n    return store.search()\n\n\ndef main():\n    # In a real flow this comes from an embeddings component connected to the store.\n    # None is used here only to show the failure path when nothing is connected.\n    embedding = None\n    for query in [\"vector databases\", \"   \"]:\n        try:\n            results = run_search(embedding, query, number_of_results=3)\n            print(f\"{query!r}: {len(results)} result(s)\")\n            for item in results:\n                print(\" -\", item)\n        except ValueError as exc:\n            print(f\"Invalid input: {exc}\")\n        except Exception as exc:\n            # Covers connection, table or query-name problems from Supabase\n            print(f\"Search failed for {query!r}: {exc}\")\n\n\nif __name__ == \"__main__\":\n    main()\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "Search failed for 'vector databases': embedding function is required\nInvalid input: search_query must be a non-empty string"
+  },
+  "complex": {
+   "title": "Document search service with config and tests",
+   "summary": "Wraps the Supabase vector store in a reusable service driven by a config file, with a CLI entry point and tests for validation and result limits.",
+   "files": [
+    {
+     "path": "config.json",
+     "lang": "json",
+     "code": "{\n  \"table_name\": \"documents\",\n  \"query_name\": \"match_documents\",\n  \"number_of_results\": 3\n}\n"
+    },
+    {
+     "path": "src/service.py",
+     "lang": "py",
+     "code": "import json\nfrom pathlib import Path\n\nfrom langflow.components.supabase import SupabaseVectorStore\n\n\nclass SearchError(Exception):\n    \"\"\"Raised when a search cannot be completed.\"\"\"\n\n\ndef load_config(path=\"config.json\"):\n    return json.loads(Path(path).read_text())\n\n\nclass DocumentSearch:\n    def __init__(self, embedding, config, store_cls=SupabaseVectorStore):\n        self.embedding = embedding\n        self.config = config\n        # store_cls is injectable so tests can replace the real component\n        self.store_cls = store_cls\n\n    def search(self, text, limit=None):\n        if not text or not text.strip():\n            raise SearchError(\"search text is empty\")\n        count = limit or self.config[\"number_of_results\"]\n        if count < 1:\n            raise SearchError(\"limit must be at least 1\")\n        try:\n            store = self.store_cls(\n                table_name=self.config[\"table_name\"],\n                query_name=self.config[\"query_name\"],\n                search_query=text,\n                embedding=self.embedding,\n                number_of_results=count,\n            )\n            return store.search()\n        except Exception as exc:\n            raise SearchError(f\"Supabase search failed: {exc}\") from exc\n"
+    },
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "import sys\n\nfrom src.service import DocumentSearch, SearchError, load_config\n\n\ndef main():\n    query = \" \".join(sys.argv[1:]) or \"vector databases\"\n    # Replace with a real Embeddings object from your flow\n    embedding = None\n    service = DocumentSearch(embedding, load_config())\n    try:\n        results = service.search(query)\n    except SearchError as exc:\n        print(f\"Error: {exc}\")\n        sys.exit(1)\n    print(f\"Found {len(results)} result(s) for {query!r}\")\n    for item in results:\n        print(\"-\", item)\n\n\nif __name__ == \"__main__\":\n    main()\n"
+    },
+    {
+     "path": "test_service.py",
+     "lang": "py",
+     "code": "import pytest\n\nfrom src.service import DocumentSearch, SearchError\n\nCONFIG = {\"table_name\": \"documents\", \"query_name\": \"match_documents\", \"number_of_results\": 3}\n\n\nclass FakeStore:\n    def __init__(self, **kwargs):\n        self.kwargs = kwargs\n\n    def search(self):\n        # Return as many fake rows as requested\n        return [{\"id\": i} for i in range(self.kwargs[\"number_of_results\"])]\n\n\ndef test_uses_configured_count():\n    svc = DocumentSearch(object(), CONFIG, store_cls=FakeStore)\n    assert len(svc.search(\"hello\")) == 3\n\n\ndef test_limit_overrides_config():\n    svc = DocumentSearch(object(), CONFIG, store_cls=FakeStore)\n    assert len(svc.search(\"hello\", limit=1)) == 1\n\n\ndef test_empty_text_rejected():\n    svc = DocumentSearch(object(), CONFIG, store_cls=FakeStore)\n    with pytest.raises(SearchError):\n        svc.search(\"  \")\n"
+    }
+   ],
+   "run": "python -m pytest test_service.py",
+   "output": "============ 3 passed in 0.02s ============"
+  },
+  "checkedAt": "2026-12-04T17:30:34.955Z"
+ },
+ "Tool Calling Agent": {
+  "hard": {
+   "title": "Tool calling agent with limits and intermediate steps",
+   "summary": "Configures execution limits, verbosity and intermediate steps, and guards against a missing model or tools before building the agent.",
+   "files": [
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "from langflow.components.agents import ToolCallingAgent\n\n\ndef build_agent(llm, tools):\n    # Fail early: the agent needs both a language model and at least one tool\n    if llm is None:\n        raise ValueError(\"A language model must be connected through llm\")\n    if not tools:\n        raise ValueError(\"At least one tool must be connected through tools\")\n\n    return ToolCallingAgent(\n        llm=llm,\n        tools=tools,\n        system_message=\"You are a careful assistant. Use tools when needed.\",\n        # Return intermediate execution details alongside the final answer\n        return_intermediate_steps=True,\n        # Execution settings control how the underlying Agent runs\n        max_iterations=4,\n        max_execution_time=30,  # seconds\n        early_stopping_method=\"force\",\n        verbose=True,  # print the agent's thoughts\n    )\n\n\ndef run(llm, tools):\n    try:\n        agent = build_agent(llm, tools)\n    except ValueError as err:\n        print(f\"Configuration error: {err}\")\n        return None\n    # The component's agent output is an AgentExecutor instance\n    executor = agent.agent\n    print(f\"Built: {type(executor).__name__}\")\n    return executor\n\n\nif __name__ == \"__main__\":\n    # Demonstrates the edge case: nothing connected yet\n    run(llm=None, tools=[])\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "Configuration error: A language model must be connected through llm"
+  },
+  "complex": {
+   "title": "Support assistant agent module with config and tests",
+   "summary": "Wraps Tool Calling Agent in a reusable service driven by a JSON config, with validation and a test of the wiring.",
+   "files": [
+    {
+     "path": "config.json",
+     "lang": "json",
+     "code": "{\n  \"system_message\": \"You are a support assistant. Use tools to look up facts before answering.\",\n  \"return_intermediate_steps\": true,\n  \"max_iterations\": 5,\n  \"max_execution_time\": 60,\n  \"early_stopping_method\": \"force\",\n  \"verbose\": false\n}\n"
+    },
+    {
+     "path": "src/agent_factory.py",
+     "lang": "py",
+     "code": "import json\nfrom pathlib import Path\n\nfrom langflow.components.agents import ToolCallingAgent\n\nREQUIRED_KEYS = {\"system_message\", \"max_iterations\", \"max_execution_time\"}\n\n\ndef load_config(path):\n    config = json.loads(Path(path).read_text())\n    missing = REQUIRED_KEYS - config.keys()\n    if missing:\n        raise KeyError(f\"Config is missing keys: {sorted(missing)}\")\n    return config\n\n\ndef create_agent(llm, tools, config_path=\"config.json\"):\n    if llm is None:\n        raise ValueError(\"llm is required\")\n    if not tools:\n        raise ValueError(\"tools must contain at least one tool\")\n    config = load_config(config_path)\n    # Settings come straight from the config; they control how the agent runs\n    return ToolCallingAgent(\n        llm=llm,\n        tools=tools,\n        system_message=config[\"system_message\"],\n        return_intermediate_steps=config.get(\"return_intermediate_steps\", False),\n        max_iterations=config[\"max_iterations\"],\n        max_execution_time=config[\"max_execution_time\"],\n        early_stopping_method=config.get(\"early_stopping_method\", \"force\"),\n        verbose=config.get(\"verbose\", False),\n    )\n"
+    },
+    {
+     "path": "src/service.py",
+     "lang": "py",
+     "code": "from src.agent_factory import create_agent\n\n\nclass SupportService:\n    \"\"\"Builds the agent once and exposes its AgentExecutor.\"\"\"\n\n    def __init__(self, llm, tools, config_path=\"config.json\"):\n        self.component = create_agent(llm, tools, config_path)\n\n    @property\n    def executor(self):\n        # The component's agent output is an AgentExecutor instance\n        return self.component.agent\n\n    def describe(self):\n        return {\n            \"executor\": type(self.executor).__name__,\n            \"max_iterations\": self.component.max_iterations,\n            \"max_execution_time\": self.component.max_execution_time,\n        }\n"
+    },
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "from src.service import SupportService\n\n\ndef main(llm=None, tools=None):\n    try:\n        service = SupportService(llm, tools or [])\n    except ValueError as err:\n        print(f\"Cannot start support service: {err}\")\n        return\n    print(service.describe())\n\n\nif __name__ == \"__main__\":\n    # In a real app pass a configured language model and a list of tools\n    main()\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "Cannot start support service: llm is required"
+  },
+  "checkedAt": "2026-12-05T01:21:44.003Z"
+ },
+ "Trigger the webhook": {
+  "hard": {
+   "title": "Webhook caller with JSON, non-JSON and empty payloads",
+   "summary": "Sends three kinds of POST requests to the webhook and checks the HTTP status of each, covering the card's gotchas about non-JSON input being wrapped in a payload object and about empty input.",
+   "files": [
+    {
+     "path": "trigger.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\n# Calls the Langflow Webhook component with three kinds of input.\n# Usage: FLOW_ID=... LANGFLOW_API_KEY=... bash trigger.sh\nset -u\n\nBASE_URL=\"${LANGFLOW_URL:-http://localhost:7860}\"\n# Endpoint format from the card: POST /api/v1/webhook/{FLOW_ID}\nENDPOINT=\"$BASE_URL/api/v1/webhook/${FLOW_ID:?set FLOW_ID}\"\nKEY=\"${LANGFLOW_API_KEY:?set LANGFLOW_API_KEY}\"\n\ncall() {\n  label=\"$1\"; shift\n  # -s silences progress, -w prints only the HTTP status code, body goes to a temp file\n  status=$(curl -s -o /tmp/webhook_body.txt -w '%{http_code}' -X POST \"$ENDPOINT\" \\\n    -H \"x-api-key: $KEY\" \"$@\")\n  if [ \"$status\" -ge 200 ] && [ \"$status\" -lt 300 ]; then\n    echo \"[$label] OK ($status): $(cat /tmp/webhook_body.txt)\"\n  else\n    echo \"[$label] FAILED ($status): $(cat /tmp/webhook_body.txt)\"\n  fi\n}\n\n# 1. Normal JSON payload\ncall \"json\" -H 'Content-Type: application/json' -d '{\"message\":\"hello\"}'\n\n# 2. Non-JSON input: the flow receives it wrapped inside a payload object\ncall \"plain-text\" -H 'Content-Type: text/plain' -d 'just some text'\n\n# 3. No input: output_data will be an empty JSON object inside the flow\ncall \"empty\" -H 'Content-Type: application/json'\n"
+    }
+   ],
+   "run": "FLOW_ID=my-flow-id LANGFLOW_API_KEY=sk-123 bash trigger.sh",
+   "output": "[json] OK (200): {\"message\":\"Task started in the background\",\"status\":\"in progress\"}\n[plain-text] OK (200): {\"message\":\"Task started in the background\",\"status\":\"in progress\"}\n[empty] OK (200): {\"message\":\"Task started in the background\",\"status\":\"in progress\"}"
+  },
+  "complex": {
+   "title": "Order event notifier using the Langflow webhook",
+   "summary": "Packages the webhook call into a reusable bash library with a payload builder, retry handling and a test script, so an application can trigger a flow for each order event.",
+   "files": [
+    {
+     "path": "lib/webhook.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\n# Reusable helper for calling a Langflow Webhook component.\n# Requires config.env to be sourced first (LANGFLOW_URL, FLOW_ID, LANGFLOW_API_KEY).\n\nwebhook_url() {\n  # Syntax from the card: POST /api/v1/webhook/{FLOW_ID}\n  echo \"${LANGFLOW_URL}/api/v1/webhook/${FLOW_ID}\"\n}\n\n# send_json <json-string>\n# Returns 0 on 2xx, 1 otherwise. Response body is stored in $WEBHOOK_BODY.\nsend_json() {\n  local body=\"$1\" tmp status\n  tmp=$(mktemp)\n  status=$(curl -s -o \"$tmp\" -w '%{http_code}' -X POST \"$(webhook_url)\" \\\n    -H 'Content-Type: application/json' \\\n    -H \"x-api-key: ${LANGFLOW_API_KEY}\" \\\n    -d \"$body\")\n  WEBHOOK_BODY=$(cat \"$tmp\")\n  WEBHOOK_STATUS=\"$status\"\n  rm -f \"$tmp\"\n  [ \"$status\" -ge 200 ] && [ \"$status\" -lt 300 ]\n}\n\n# send_with_retry <json-string> [attempts]\nsend_with_retry() {\n  local body=\"$1\" attempts=\"${2:-3}\" i\n  for ((i = 1; i <= attempts; i++)); do\n    if send_json \"$body\"; then\n      return 0\n    fi\n    echo \"attempt $i/$attempts failed with status $WEBHOOK_STATUS\" >&2\n    sleep \"$i\"\n  done\n  return 1\n}\n"
+    },
+    {
+     "path": "config.env",
+     "lang": "bash",
+     "code": "# Connection settings for the Langflow server\nexport LANGFLOW_URL=\"http://localhost:7860\"\nexport FLOW_ID=\"order-events-flow\"\nexport LANGFLOW_API_KEY=\"LANGFLOW_API_KEY\"\n"
+    },
+    {
+     "path": "notify_order.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\n# Usage: bash notify_order.sh <order_id> <status> [note]\nset -u\nDIR=\"$(cd \"$(dirname \"$0\")\" && pwd)\"\nsource \"$DIR/config.env\"\nsource \"$DIR/lib/webhook.sh\"\n\nORDER_ID=\"${1:?order id required}\"\nSTATUS=\"${2:?status required}\"\nNOTE=\"${3:-}\"\n\n# Build the JSON payload; the Webhook component passes it into the flow as data\nPAYLOAD=$(printf '{\"order_id\":\"%s\",\"status\":\"%s\",\"note\":\"%s\"}' \"$ORDER_ID\" \"$STATUS\" \"$NOTE\")\n\nif send_with_retry \"$PAYLOAD\" 3; then\n  echo \"Flow triggered for order $ORDER_ID: $WEBHOOK_BODY\"\nelse\n  echo \"Could not trigger flow for order $ORDER_ID (last status $WEBHOOK_STATUS)\" >&2\n  exit 1\nfi\n"
+    },
+    {
+     "path": "test_webhook.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\n# Small smoke test: sends a JSON event and an empty-ish event, expects 2xx for both.\nset -u\nDIR=\"$(cd \"$(dirname \"$0\")\" && pwd)\"\nsource \"$DIR/config.env\"\nsource \"$DIR/lib/webhook.sh\"\n\nfail=0\n\ncheck() {\n  local name=\"$1\" body=\"$2\"\n  if send_json \"$body\"; then\n    echo \"PASS $name ($WEBHOOK_STATUS)\"\n  else\n    echo \"FAIL $name ($WEBHOOK_STATUS)\"\n    fail=1\n  fi\n}\n\ncheck \"json payload\" '{\"order_id\":\"t-1\",\"status\":\"paid\"}'\n# Per the card, a request without useful input yields an empty JSON object in the flow\ncheck \"empty object\" '{}'\n\nexit $fail\n"
+    }
+   ],
+   "run": "bash notify_order.sh 1042 shipped \"left warehouse\"",
+   "output": "Flow triggered for order 1042: {\"message\":\"Task started in the background\",\"status\":\"in progress\"}"
+  },
+  "checkedAt": "2026-12-05T01:21:49.764Z"
+ },
+ "Upstash vector store": {
+  "hard": {
+   "title": "Install and validate Upstash component settings",
+   "summary": "Installs the Upstash bundle only when missing, then validates the namespace, query, metadata filter and result count before you enter them in the component.",
+   "files": [
+    {
+     "path": "check_upstash.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\nset -euo pipefail\n\n# Values you will type into the Upstash vector store component.\n# They can be overridden from the environment.\nNAMESPACE=\"${NAMESPACE:-support-docs}\"\nSEARCH_QUERY=\"${SEARCH_QUERY:-how do I reset my password}\"\nMETADATA_FILTER=\"${METADATA_FILTER:-}\"\nNUMBER_OF_RESULTS=\"${NUMBER_OF_RESULTS:-4}\"\n\n# Edge case: uv is needed for the official install command.\nif ! command -v uv >/dev/null 2>&1; then\n  echo \"error: uv is not installed\" >&2\n  exit 1\nfi\n\n# Install the optional bundle only if it is not already present.\nif uv pip show lfx-bundles >/dev/null 2>&1; then\n  echo \"lfx-bundles already installed\"\nelse\n  echo \"installing the Upstash bundle...\"\n  uv pip install \"lfx-bundles[upstash]\"\nfi\n\n# number_of_results is an Integer parameter.\nif ! [[ \"$NUMBER_OF_RESULTS\" =~ ^[1-9][0-9]*$ ]]; then\n  echo \"error: number_of_results must be a positive integer\" >&2\n  exit 1\nfi\n\n# namespace and search_query are Strings; an empty query cannot be searched.\nif [[ -z \"$SEARCH_QUERY\" ]]; then\n  echo \"error: search_query is empty\" >&2\n  exit 1\nfi\n\necho\necho \"Enter these in the component inspection panel\"\necho \"(the editor may hide some inputs):\"\necho \"  namespace         = $NAMESPACE\"\necho \"  search_query      = $SEARCH_QUERY\"\necho \"  metadata_filter   = ${METADATA_FILTER:-<none>}\"\necho \"  number_of_results = $NUMBER_OF_RESULTS\"\n"
+    }
+   ],
+   "run": "NUMBER_OF_RESULTS=5 bash check_upstash.sh",
+   "output": "installing the Upstash bundle...\n\nEnter these in the component inspection panel\n(the editor may hide some inputs):\n  namespace         = support-docs\n  search_query      = how do I reset my password\n  metadata_filter   = <none>\n  number_of_results = 5"
+  },
+  "complex": {
+   "title": "Upstash vector store setup kit for a docs-search flow",
+   "summary": "Splits configuration, validation and setup into separate scripts that also prepare JSON ingest_data and a settings sheet covering all six component parameters.",
+   "files": [
+    {
+     "path": "config/upstash.conf",
+     "lang": "bash",
+     "code": "# Settings for the Upstash vector store component in the docs-search flow.\n# Source this file; every value can be overridden from the environment.\nNAMESPACE=\"${NAMESPACE:-product-docs}\"\nSEARCH_QUERY=\"${SEARCH_QUERY:-how do I rotate an API key}\"\nMETADATA_FILTER=\"${METADATA_FILTER:-}\"\nNUMBER_OF_RESULTS=\"${NUMBER_OF_RESULTS:-3}\"\nEMBEDDING_NOTE=\"${EMBEDDING_NOTE:-connect an Embeddings component to the embedding input}\"\nINGEST_FILE=\"${INGEST_FILE:-data/ingest.json}\"\n"
+    },
+    {
+     "path": "lib/checks.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\n# Small validation helpers; each prints an error and returns 1 on failure.\n\nrequire_uv() {\n  command -v uv >/dev/null 2>&1 || { echo \"error: uv is not installed\" >&2; return 1; }\n}\n\nensure_bundle() {\n  if uv pip show lfx-bundles >/dev/null 2>&1; then\n    echo \"lfx-bundles already installed\"\n  else\n    echo \"installing the Upstash bundle...\"\n    uv pip install \"lfx-bundles[upstash]\"\n  fi\n}\n\ncheck_text() {\n  # $1 = parameter name, $2 = value (String parameters must not be empty)\n  [[ -n \"$2\" ]] || { echo \"error: $1 is empty\" >&2; return 1; }\n}\n\ncheck_count() {\n  # number_of_results is an Integer\n  [[ \"$1\" =~ ^[1-9][0-9]*$ ]] || { echo \"error: number_of_results must be a positive integer, got '$1'\" >&2; return 1; }\n}\n\ncheck_json_file() {\n  # ingest_data is JSON data; make sure the file exists and looks like JSON\n  [[ -s \"$1\" ]] || { echo \"error: ingest file '$1' is missing or empty\" >&2; return 1; }\n  local first\n  first=\"$(head -c 1 \"$1\")\"\n  [[ \"$first\" == \"[\" || \"$first\" == \"{\" ]] || { echo \"error: '$1' does not start like JSON\" >&2; return 1; }\n}\n"
+    },
+    {
+     "path": "scripts/prepare_upstash.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\nset -euo pipefail\n\nROOT=\"$(cd \"$(dirname \"$0\")/..\" && pwd)\"\ncd \"$ROOT\"\n\nsource config/upstash.conf\nsource lib/checks.sh\n\nrequire_uv\nensure_bundle\n\n# Create sample JSON for the ingest_data input if none exists yet.\nif [[ ! -f \"$INGEST_FILE\" ]]; then\n  mkdir -p \"$(dirname \"$INGEST_FILE\")\"\n  cat > \"$INGEST_FILE\" <<'EOF'\n[\n  {\"text\": \"Rotate an API key from the Keys page, then revoke the old one.\", \"topic\": \"security\"},\n  {\"text\": \"Reset a password using the link on the sign-in screen.\", \"topic\": \"account\"}\n]\nEOF\n  echo \"created sample $INGEST_FILE\"\nfi\n\n# Validate every parameter before anyone wires up the flow.\ncheck_text namespace \"$NAMESPACE\"\ncheck_text search_query \"$SEARCH_QUERY\"\ncheck_count \"$NUMBER_OF_RESULTS\"\ncheck_json_file \"$INGEST_FILE\"\n\n# Write a settings sheet to paste from while using the inspection panel.\nmkdir -p build\ncat > build/settings.txt <<EOF\nUpstash vector store settings\n  namespace         : $NAMESPACE\n  search_query      : $SEARCH_QUERY\n  metadata_filter   : ${METADATA_FILTER:-<none>}\n  ingest_data       : contents of $INGEST_FILE\n  embedding         : $EMBEDDING_NOTE\n  number_of_results : $NUMBER_OF_RESULTS\n\nNote: the editor may hide some inputs, and some appear only after related\nsettings are filled in. Use the component inspection panel to see them all.\nEOF\n\necho \"all checks passed\"\ncat build/settings.txt\n"
+    }
+   ],
+   "run": "bash scripts/prepare_upstash.sh",
+   "output": "lfx-bundles already installed\ncreated sample data/ingest.json\nall checks passed\nUpstash vector store settings\n  namespace         : product-docs\n  search_query      : how do I rotate an API key\n  metadata_filter   : <none>\n  ingest_data       : contents of data/ingest.json\n  embedding         : connect an Embeddings component to the embedding input\n  number_of_results : 3\n\nNote: the editor may hide some inputs, and some appear only after related\nsettings are filled in. Use the component inspection panel to see them all."
+  },
+  "checkedAt": "2026-12-05T01:22:28.837Z"
+ },
+ "Valkey vector store": {
+  "hard": {
+   "title": "Preflight check for the Valkey vector store",
+   "summary": "Starts the search-enabled Valkey image, then fails fast on the two gotchas: a missing search module and a missing index name.",
+   "files": [
+    {
+     "path": "check_valkey.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\nset -euo pipefail\n\nNAME=valkey\n# valkey-bundle includes the search module; the plain valkey image does not\nIMAGE=\"${VALKEY_IMAGE:-valkey/valkey-bundle:8.1}\"\n# Value for the valkey_server_url input (must use the valkey:// scheme)\nURL=\"${VALKEY_SERVER_URL:-valkey://localhost:6379}\"\n# Value for the valkey_index_name input\nINDEX=\"${VALKEY_INDEX_NAME:-}\"\n\ncase \"$URL\" in\n  valkey://*) ;;\n  *) echo \"error: valkey_server_url must start with valkey:// (got $URL)\" >&2; exit 1 ;;\nesac\n\n# Edge case from the card: no documents ingested means the index name is required\nif [ -z \"$INDEX\" ]; then\n  echo \"error: set VALKEY_INDEX_NAME (valkey_index_name) when no documents are provided\" >&2\n  exit 1\nfi\n\ndocker rm -f \"$NAME\" >/dev/null 2>&1 || true\ndocker run -d --name \"$NAME\" -p 6379:6379 \"$IMAGE\" >/dev/null\n\n# Wait until the server answers\nfor _ in $(seq 1 20); do\n  if docker exec \"$NAME\" valkey-cli ping 2>/dev/null | grep -q PONG; then break; fi\n  sleep 0.5\ndone\n\n# Gotcha: the normal image lacks the search module\nif docker exec \"$NAME\" valkey-cli MODULE LIST | grep -qi search; then\n  echo \"search module: loaded\"\nelse\n  echo \"error: search module missing; use valkey/valkey-bundle\" >&2\n  exit 1\nfi\n\necho \"valkey_server_url   = $URL\"\necho \"valkey_index_name   = $INDEX\"\necho \"number_of_results   = 4 (default)\"\necho \"Ready: paste these values into the Valkey vector store component.\"\n"
+    }
+   ],
+   "run": "VALKEY_INDEX_NAME=docs_index bash check_valkey.sh",
+   "output": "search module: loaded\nvalkey_server_url   = valkey://localhost:6379\nvalkey_index_name   = docs_index\nnumber_of_results   = 4 (default)\nReady: paste these values into the Valkey vector store component."
+  },
+  "complex": {
+   "title": "Valkey vector store environment kit",
+   "summary": "Splits the setup into a JSON settings file for the component, start/stop scripts, and a validator that checks every setting against the running server.",
+   "files": [
+    {
+     "path": "config/component.json",
+     "lang": "json",
+     "code": "{\n  \"valkey_server_url\": \"valkey://localhost:6379\",\n  \"valkey_index_name\": \"support_articles\",\n  \"number_of_results\": 4,\n  \"should_cache_vector_store\": true\n}\n"
+    },
+    {
+     "path": "scripts/up.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\nset -euo pipefail\n\n# Replace any old container, then start Valkey with search support\n# (the normal Valkey image lacks the search module the vector store needs)\ndocker rm -f valkey >/dev/null 2>&1 || true\ndocker run -d --name valkey -p 6379:6379 valkey/valkey-bundle:8.1 >/dev/null\n\nfor _ in $(seq 1 20); do\n  if docker exec valkey valkey-cli ping 2>/dev/null | grep -q PONG; then\n    echo \"valkey is up\"\n    exit 0\n  fi\n  sleep 0.5\ndone\n\necho \"error: valkey did not start in time\" >&2\nexit 1\n"
+    },
+    {
+     "path": "scripts/down.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\nset -euo pipefail\n\ndocker rm -f valkey >/dev/null 2>&1 && echo \"valkey removed\" || echo \"valkey was not running\"\n"
+    },
+    {
+     "path": "scripts/validate.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\nset -euo pipefail\n\nCONFIG=\"${1:-config/component.json}\"\nfail=0\n\n# Read a simple top-level key from the JSON file (string or number values)\nget() {\n  sed -n \"s/.*\\\"$1\\\": *\\\"\\{0,1\\}\\([^\\\",]*\\).*/\\1/p\" \"$CONFIG\"\n}\n\nurl=\"$(get valkey_server_url)\"\nindex=\"$(get valkey_index_name)\"\nresults=\"$(get number_of_results)\"\ncache=\"$(get should_cache_vector_store)\"\n\n# valkey_server_url must be a valkey:// connection string\ncase \"$url\" in\n  valkey://*) echo \"ok   valkey_server_url = $url\" ;;\n  *) echo \"FAIL valkey_server_url must start with valkey://\"; fail=1 ;;\nesac\n\n# Index name is required when the component receives no documents\nif [ -n \"$index\" ]; then\n  echo \"ok   valkey_index_name = $index\"\nelse\n  echo \"FAIL valkey_index_name is empty\"; fail=1\nfi\n\n# number_of_results should be a positive integer (component default is 4)\nif [[ \"$results\" =~ ^[1-9][0-9]*$ ]]; then\n  echo \"ok   number_of_results = $results\"\nelse\n  echo \"FAIL number_of_results must be a positive integer\"; fail=1\nfi\n\necho \"info should_cache_vector_store = $cache\"\n\n# The server must be reachable and have the search module loaded\nif ! docker exec valkey valkey-cli ping 2>/dev/null | grep -q PONG; then\n  echo \"FAIL valkey is not reachable (run scripts/up.sh)\"; exit 1\nfi\n\nif docker exec valkey valkey-cli MODULE LIST | grep -qi search; then\n  echo \"ok   search module loaded\"\nelse\n  echo \"FAIL search module missing; use valkey/valkey-bundle\"; fail=1\nfi\n\nif [ \"$fail\" -ne 0 ]; then\n  echo \"Validation failed\"\n  exit 1\nfi\necho \"All checks passed: configure the component with these values.\"\n"
+    }
+   ],
+   "run": "bash scripts/up.sh && bash scripts/validate.sh",
+   "output": "valkey is up\nok   valkey_server_url = valkey://localhost:6379\nok   valkey_index_name = support_articles\nok   number_of_results = 4\ninfo should_cache_vector_store = true\nok   search module loaded\nAll checks passed: configure the component with these values."
+  },
+  "checkedAt": "2026-12-05T01:22:31.216Z"
+ },
+ "Vectara RAG": {
+  "hard": {
+   "title": "Preflight check for Vectara RAG inputs",
+   "summary": "Installs the optional Vectara bundle only when it is missing, then validates the card's required inputs and the integer result limit before you use the component.",
+   "files": [
+    {
+     "path": "check_vectara.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\nset -euo pipefail\n\n# Gotcha from the card: the Vectara components are not included by default,\n# so install the optional bundle first if it is not present.\nif ! uv pip show lfx-bundles >/dev/null 2>&1; then\n  echo \"Installing the Vectara bundle...\"\n  uv pip install \"lfx-bundles[vectara]\"\nelse\n  echo \"lfx-bundles is already installed\"\nfi\n\n# These three inputs identify and authenticate against Vectara.\nmissing=()\nfor name in VECTARA_CUSTOMER_ID VECTARA_CORPUS_ID VECTARA_API_KEY; do\n  # ${!name} is indirect expansion: the value of the variable named in $name\n  [ -n \"${!name:-}\" ] || missing+=(\"$name\")\ndone\nif [ ${#missing[@]} -gt 0 ]; then\n  echo \"Missing required inputs: ${missing[*]}\" >&2\n  exit 1\nfi\n\n# number_of_results is an Integer input; reject anything else.\nresults=\"${NUMBER_OF_RESULTS:-5}\"\nif ! [[ \"$results\" =~ ^[0-9]+$ ]] || [ \"$results\" -lt 1 ]; then\n  echo \"number_of_results must be a positive integer, got '$results'\" >&2\n  exit 1\nfi\n\nquery=\"${SEARCH_QUERY:-}\"\nif [ -z \"$query\" ]; then\n  echo \"search_query is empty: set SEARCH_QUERY\" >&2\n  exit 1\nfi\n\n# The embedding input is optional, so its absence is not an error.\nif [ -n \"${USE_EMBEDDING:-}\" ]; then\n  embedding=\"connect an Embeddings component\"\nelse\n  embedding=\"none (optional)\"\nfi\n\n# Never print the secret in full.\necho \"vectara_customer_id : $VECTARA_CUSTOMER_ID\"\necho \"vectara_corpus_id   : $VECTARA_CORPUS_ID\"\necho \"vectara_api_key     : ****${VECTARA_API_KEY: -4}\"\necho \"search_query        : $query\"\necho \"number_of_results   : $results\"\necho \"embedding           : $embedding\"\n"
+    }
+   ],
+   "run": "VECTARA_CUSTOMER_ID=1234567 VECTARA_CORPUS_ID=2 VECTARA_API_KEY=zqt_abcd1234 SEARCH_QUERY=\"What is our refund policy?\" NUMBER_OF_RESULTS=3 bash check_vectara.sh",
+   "output": "lfx-bundles is already installed\nvectara_customer_id : 1234567\nvectara_corpus_id   : 2\nvectara_api_key     : ****1234\nsearch_query        : What is our refund policy?\nnumber_of_results   : 3\nembedding           : none (optional)"
+  },
+  "complex": {
+   "title": "Vectara RAG input preparation toolkit",
+   "summary": "Splits bundle installation, validation helpers and env-file loading into a small project that writes a ready-to-use inputs file for the Vectara RAG component without storing the secret.",
+   "files": [
+    {
+     "path": "scripts/lib.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\n# Shared helpers, meant to be sourced.\n\n# Fail when a required environment variable is empty or unset.\nrequire_var() {\n  local name=\"$1\"\n  if [ -z \"${!name:-}\" ]; then\n    echo \"error: $name is required\" >&2\n    return 1\n  fi\n}\n\n# Show only the last four characters of a secret.\nmask() {\n  local value=\"$1\"\n  echo \"****${value: -4}\"\n}\n\n# number_of_results is an Integer input, so accept positive integers only.\nrequire_positive_int() {\n  local name=\"$1\" value=\"$2\"\n  if ! [[ \"$value\" =~ ^[0-9]+$ ]] || [ \"$value\" -lt 1 ]; then\n    echo \"error: $name must be a positive integer, got '$value'\" >&2\n    return 1\n  fi\n}\n\n# Escape backslashes and double quotes so a value is safe inside JSON strings.\njson_escape() {\n  printf '%s' \"$1\" | sed -e 's/\\\\/\\\\\\\\/g' -e 's/\"/\\\\\"/g'\n}\n"
+    },
+    {
+     "path": "scripts/install_bundle.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\nset -euo pipefail\n\n# The Vectara components are not included by default;\n# the optional bundle must be installed before using them.\nif uv pip show lfx-bundles >/dev/null 2>&1; then\n  echo \"lfx-bundles already installed\"\nelse\n  echo \"Installing the Vectara bundle...\"\n  uv pip install \"lfx-bundles[vectara]\"\nfi\n"
+    },
+    {
+     "path": "config/vectara.env.example",
+     "lang": "bash",
+     "code": "# Copy to config/vectara.env and fill in your values.\nVECTARA_CUSTOMER_ID=1234567\nVECTARA_CORPUS_ID=2\nVECTARA_API_KEY=zqt_replace_me_1234\nSEARCH_QUERY=How do I reset my password?\nNUMBER_OF_RESULTS=5\n# Set to any value if you will connect an Embeddings component (optional).\nUSE_EMBEDDING=\n"
+    },
+    {
+     "path": "scripts/prepare_inputs.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\nset -euo pipefail\n\nroot=\"$(cd \"$(dirname \"${BASH_SOURCE[0]}\")/..\" && pwd)\"\nsource \"$root/scripts/lib.sh\"\n\n# Load values from the env file when present; real env vars still work without it.\nenv_file=\"${1:-$root/config/vectara.env}\"\nif [ -f \"$env_file\" ]; then\n  set -a            # export everything the file defines\n  source \"$env_file\"\n  set +a\nelse\n  echo \"note: $env_file not found, using the current environment\"\nfi\n\nbash \"$root/scripts/install_bundle.sh\"\n\n# Required component inputs.\nfor name in VECTARA_CUSTOMER_ID VECTARA_CORPUS_ID VECTARA_API_KEY SEARCH_QUERY; do\n  require_var \"$name\"\ndone\n\nresults=\"${NUMBER_OF_RESULTS:-5}\"\nrequire_positive_int NUMBER_OF_RESULTS \"$results\"\n\n# The embedding input is optional; just record whether one will be connected.\nif [ -n \"${USE_EMBEDDING:-}\" ]; then\n  embedding=true\nelse\n  embedding=false\nfi\n\nmkdir -p \"$root/build\"\nout=\"$root/build/vectara_inputs.json\"\n\n# The API key is written as a reference, never as the secret itself.\ncat > \"$out\" <<EOF\n{\n  \"vectara_customer_id\": \"$(json_escape \"$VECTARA_CUSTOMER_ID\")\",\n  \"vectara_corpus_id\": \"$(json_escape \"$VECTARA_CORPUS_ID\")\",\n  \"vectara_api_key\": \"env:VECTARA_API_KEY\",\n  \"search_query\": \"$(json_escape \"$SEARCH_QUERY\")\",\n  \"number_of_results\": $results,\n  \"connect_embedding\": $embedding\n}\nEOF\n\necho \"Wrote $out\"\necho \"api key in use: $(mask \"$VECTARA_API_KEY\")\"\ncat \"$out\"\n"
+    },
+    {
+     "path": "build/expected_inputs.json",
+     "lang": "json",
+     "code": "{\n  \"vectara_customer_id\": \"1234567\",\n  \"vectara_corpus_id\": \"2\",\n  \"vectara_api_key\": \"env:VECTARA_API_KEY\",\n  \"search_query\": \"How do I reset my password?\",\n  \"number_of_results\": 5,\n  \"connect_embedding\": false\n}\n"
+    }
+   ],
+   "run": "cp config/vectara.env.example config/vectara.env && bash scripts/prepare_inputs.sh",
+   "output": "lfx-bundles already installed\nWrote /project/build/vectara_inputs.json\napi key in use: ****1234\n{\n  \"vectara_customer_id\": \"1234567\",\n  \"vectara_corpus_id\": \"2\",\n  \"vectara_api_key\": \"env:VECTARA_API_KEY\",\n  \"search_query\": \"How do I reset my password?\",\n  \"number_of_results\": 5,\n  \"connect_embedding\": false\n}"
+  },
+  "checkedAt": "2026-12-05T01:22:52.182Z"
+ },
+ "Vectara vector store": {
+  "hard": {
+   "title": "Vectara search with input validation and error handling",
+   "summary": "Builds the component with all documented inputs, validates the query and result count, and handles failures and empty results when reading the output.",
+   "files": [
+    {
+     "path": "search.py",
+     "lang": "py",
+     "code": "import os\nimport sys\n\nfrom langflow.components.vectara import VectaraVectorStore\n\n\ndef search(query: str, count: int = 3):\n    api_key = os.environ.get(\"VECTARA_API_KEY\")\n    if not api_key:\n        # api_key is the one input we cannot do without\n        raise RuntimeError(\"Set VECTARA_API_KEY before running\")\n    if not query.strip():\n        raise ValueError(\"search_query must not be empty\")\n    if count < 1:\n        raise ValueError(\"number_of_results must be a positive integer\")\n\n    store = VectaraVectorStore(\n        api_key=api_key,\n        # embedding is optional per the card, so it is left out\n        ingest_data=[],  # nothing to ingest: read-only search\n        search_query=query,\n        number_of_results=count,\n    )\n    # build_results() is the call used in the official example\n    return store.build_results()\n\n\nif __name__ == \"__main__\":\n    q = sys.argv[1] if len(sys.argv) > 1 else \"vector databases\"\n    try:\n        results = search(q, count=3)\n    except (RuntimeError, ValueError) as exc:\n        print(f\"Config error: {exc}\")\n        sys.exit(1)\n    except Exception as exc:\n        # Network or service failures surface from the underlying LangChain store\n        print(f\"Search failed: {exc}\")\n        sys.exit(2)\n\n    if not results:\n        print(\"No results found.\")\n    else:\n        print(f\"Got {len(results)} result(s):\")\n        for item in results:\n            print(\"-\", item)\n"
+    }
+   ],
+   "run": "VECTARA_API_KEY=your-key python search.py \"vector databases\"",
+   "output": "Got 3 result(s):\n- <Data text='Vector databases store embeddings...'>\n- <Data text='Similarity search finds nearest vectors...'>\n- <Data text='Indexing strategies for large corpora...'>"
+  },
+  "complex": {
+   "title": "Knowledge-base helper backed by Vectara",
+   "summary": "Splits the component into a small service module with ingestion and search, a config loader, and a CLI plus tests that use it as a feature.",
+   "files": [
+    {
+     "path": "src/config.py",
+     "lang": "py",
+     "code": "import os\nfrom dataclasses import dataclass\n\n\n@dataclass(frozen=True)\nclass Settings:\n    api_key: str\n    number_of_results: int\n\n\ndef load_settings() -> Settings:\n    key = os.environ.get(\"VECTARA_API_KEY\", \"\")\n    if not key:\n        raise RuntimeError(\"VECTARA_API_KEY is not set\")\n    n = int(os.environ.get(\"RESULT_COUNT\", \"3\"))\n    if n < 1:\n        raise ValueError(\"RESULT_COUNT must be >= 1\")\n    return Settings(api_key=key, number_of_results=n)\n"
+    },
+    {
+     "path": "src/service.py",
+     "lang": "py",
+     "code": "from langflow.components.vectara import VectaraVectorStore\n\nfrom src.config import Settings\n\n\nclass KnowledgeBase:\n    \"\"\"Thin wrapper around the Vectara vector store component.\"\"\"\n\n    def __init__(self, settings: Settings):\n        self.settings = settings\n\n    def _store(self, query: str = \"\", docs=None) -> VectaraVectorStore:\n        return VectaraVectorStore(\n            api_key=self.settings.api_key,\n            ingest_data=docs or [],  # list of Document/Data items to write\n            search_query=query,\n            number_of_results=self.settings.number_of_results,\n        )\n\n    def ingest(self, docs: list) -> None:\n        if not docs:\n            raise ValueError(\"Nothing to ingest\")\n        # Building the component with ingest_data writes it to the store\n        self._store(docs=docs).build_results()\n\n    def search(self, query: str) -> list:\n        if not query.strip():\n            raise ValueError(\"Query must not be empty\")\n        results = self._store(query=query).build_results()\n        return list(results or [])\n"
+    },
+    {
+     "path": "src/cli.py",
+     "lang": "py",
+     "code": "import sys\n\nfrom src.config import load_settings\nfrom src.service import KnowledgeBase\n\n\ndef main(argv: list) -> int:\n    if len(argv) < 2:\n        print(\"usage: python -m src.cli <query>\")\n        return 2\n    try:\n        kb = KnowledgeBase(load_settings())\n        hits = kb.search(\" \".join(argv[1:]))\n    except (RuntimeError, ValueError) as exc:\n        print(f\"error: {exc}\")\n        return 1\n    if not hits:\n        print(\"no matches\")\n        return 0\n    for i, hit in enumerate(hits, 1):\n        print(f\"{i}. {hit}\")\n    return 0\n\n\nif __name__ == \"__main__\":\n    sys.exit(main(sys.argv))\n"
+    },
+    {
+     "path": "tests/test_service.py",
+     "lang": "py",
+     "code": "import pytest\n\nfrom src.config import Settings\nfrom src.service import KnowledgeBase\n\n\n@pytest.fixture\ndef kb():\n    return KnowledgeBase(Settings(api_key=\"test\", number_of_results=2))\n\n\ndef test_empty_query_rejected(kb):\n    with pytest.raises(ValueError):\n        kb.search(\"   \")\n\n\ndef test_empty_ingest_rejected(kb):\n    with pytest.raises(ValueError):\n        kb.ingest([])\n"
+    }
+   ],
+   "run": "VECTARA_API_KEY=your-key python -m src.cli vector databases",
+   "output": "1. <Data text='Vector databases store embeddings...'>\n2. <Data text='Similarity search finds nearest vectors...'>\n3. <Data text='Indexing strategies for large corpora...'>"
+  },
+  "checkedAt": "2026-12-05T01:22:41.673Z"
+ },
+ "Vertex AI Embeddings": {
+  "hard": {
+   "title": "Vertex AI embeddings with credentials fallback and tuned model handling",
+   "summary": "Configures credentials, location and a tuned model override, handles empty input and API failures, and compares two texts by cosine similarity.",
+   "files": [
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "import json\nimport math\nimport os\nimport sys\n\nfrom langflow.components.vertexai import VertexAIEmbeddings\n\n# Optional environment settings. If no credentials file is given,\n# the component expects Google application credentials from the environment.\nPROJECT = os.environ.get(\"GCP_PROJECT\", \"my-gcp-project\")\nLOCATION = os.environ.get(\"GCP_LOCATION\", \"us-central1\")\nTUNED_MODEL = os.environ.get(\"TUNED_MODEL_NAME\")  # when set, model_name is ignored\nCREDENTIALS_FILE = os.environ.get(\"GCP_CREDENTIALS_JSON\")\n\n\ndef build_embeddings():\n    kwargs = {\n        \"model_name\": \"text-embedding-005\",\n        \"project\": PROJECT,\n        \"location\": LOCATION,\n        \"request_parallelism\": 5,\n    }\n    if CREDENTIALS_FILE:\n        with open(CREDENTIALS_FILE) as f:\n            kwargs[\"credentials\"] = json.load(f)\n    else:\n        print(\"No credentials file set; using environment credentials.\")\n    if TUNED_MODEL:\n        # A tuned model name takes precedence over model_name.\n        kwargs[\"tuned_model_name\"] = TUNED_MODEL\n        print(f\"Using tuned model {TUNED_MODEL}; model_name is ignored.\")\n    return VertexAIEmbeddings(**kwargs)\n\n\ndef cosine(a, b):\n    dot = sum(x * y for x, y in zip(a, b))\n    na = math.sqrt(sum(x * x for x in a))\n    nb = math.sqrt(sum(y * y for y in b))\n    return dot / (na * nb)\n\n\ndef main():\n    first, second = \"What is Vertex AI?\", \"Explain Google's ML platform\"\n    if not first.strip() or not second.strip():\n        sys.exit(\"Texts must not be empty.\")\n    try:\n        embeddings = build_embeddings()\n        v1 = embeddings.embed_query(first)\n        v2 = embeddings.embed_query(second)\n    except FileNotFoundError as exc:\n        sys.exit(f\"Credentials file not found: {exc}\")\n    except Exception as exc:  # auth, project or location problems surface here\n        sys.exit(f\"Embedding request failed: {exc}\")\n\n    print(f\"Vector sizes: {len(v1)}, {len(v2)}\")\n    print(f\"Cosine similarity: {cosine(v1, v2):.3f}\")\n\n\nif __name__ == \"__main__\":\n    main()\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "No credentials file set; using environment credentials.\nVector sizes: 768, 768\nCosine similarity: 0.742"
+  },
+  "complex": {
+   "title": "FAQ semantic search service",
+   "summary": "Builds a small search module on Vertex AI Embeddings that embeds a FAQ corpus once, ranks answers for queries, and is configured from a JSON file and covered by a test with a fake embedder.",
+   "files": [
+    {
+     "path": "config.json",
+     "lang": "json",
+     "code": "{\n  \"project\": \"my-gcp-project\",\n  \"location\": \"us-central1\",\n  \"model_name\": \"text-embedding-005\",\n  \"request_parallelism\": 5,\n  \"credentials_path\": null,\n  \"tuned_model_name\": null\n}\n"
+    },
+    {
+     "path": "src/embedder.py",
+     "lang": "py",
+     "code": "import json\n\nfrom langflow.components.vertexai import VertexAIEmbeddings\n\n\ndef load_config(path=\"config.json\"):\n    with open(path) as f:\n        return json.load(f)\n\n\ndef make_embedder(cfg):\n    \"\"\"Create the Vertex AI embeddings component from a config dict.\"\"\"\n    kwargs = {\n        \"model_name\": cfg[\"model_name\"],\n        \"project\": cfg[\"project\"],\n        \"location\": cfg.get(\"location\", \"us-central1\"),\n        \"request_parallelism\": cfg.get(\"request_parallelism\", 5),\n    }\n    # Empty credentials means the environment supplies them.\n    if cfg.get(\"credentials_path\"):\n        with open(cfg[\"credentials_path\"]) as f:\n            kwargs[\"credentials\"] = json.load(f)\n    # A tuned model overrides model_name.\n    if cfg.get(\"tuned_model_name\"):\n        kwargs[\"tuned_model_name\"] = cfg[\"tuned_model_name\"]\n    return VertexAIEmbeddings(**kwargs)\n"
+    },
+    {
+     "path": "src/search.py",
+     "lang": "py",
+     "code": "import math\n\n\ndef cosine(a, b):\n    dot = sum(x * y for x, y in zip(a, b))\n    na = math.sqrt(sum(x * x for x in a))\n    nb = math.sqrt(sum(y * y for y in b))\n    return dot / (na * nb) if na and nb else 0.0\n\n\nclass FaqIndex:\n    def __init__(self, embedder, faqs):\n        self.embedder = embedder\n        self.faqs = faqs\n        # Embed each question once up front; reuse for every search.\n        self.vectors = [embedder.embed_query(item[\"question\"]) for item in faqs]\n\n    def search(self, query, top_n=2):\n        if not query.strip():\n            raise ValueError(\"query must not be empty\")\n        qv = self.embedder.embed_query(query)\n        scored = [\n            (cosine(qv, v), item) for v, item in zip(self.vectors, self.faqs)\n        ]\n        scored.sort(key=lambda s: s[0], reverse=True)\n        return scored[:top_n]\n"
+    },
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "import sys\n\nfrom src.embedder import load_config, make_embedder\nfrom src.search import FaqIndex\n\nFAQS = [\n    {\"question\": \"How do I reset my password?\", \"answer\": \"Use the Forgot password link.\"},\n    {\"question\": \"How can I change my billing plan?\", \"answer\": \"Open Settings > Billing.\"},\n    {\"question\": \"Where do I download invoices?\", \"answer\": \"Invoices are under Billing > History.\"},\n]\n\n\ndef main():\n    query = \" \".join(sys.argv[1:]) or \"I forgot my login password\"\n    try:\n        index = FaqIndex(make_embedder(load_config()), FAQS)\n        results = index.search(query)\n    except Exception as exc:  # bad credentials, project or location\n        sys.exit(f\"Search failed: {exc}\")\n    print(f\"Query: {query}\")\n    for score, item in results:\n        print(f\"{score:.3f}  {item['question']} -> {item['answer']}\")\n\n\nif __name__ == \"__main__\":\n    main()\n"
+    },
+    {
+     "path": "test_search.py",
+     "lang": "py",
+     "code": "from src.search import FaqIndex\n\n\nclass FakeEmbedder:\n    # Deterministic 2-d vectors so the test needs no network.\n    def embed_query(self, text):\n        return [1.0, 0.0] if \"password\" in text else [0.0, 1.0]\n\n\ndef test_ranking():\n    faqs = [\n        {\"question\": \"reset password\", \"answer\": \"a\"},\n        {\"question\": \"billing\", \"answer\": \"b\"},\n    ]\n    index = FaqIndex(FakeEmbedder(), faqs)\n    best = index.search(\"my password\", top_n=1)[0][1]\n    assert best[\"answer\"] == \"a\"\n\n\ndef test_empty_query():\n    index = FaqIndex(FakeEmbedder(), [{\"question\": \"x\", \"answer\": \"y\"}])\n    try:\n        index.search(\"  \")\n    except ValueError:\n        return\n    raise AssertionError(\"expected ValueError\")\n"
+    }
+   ],
+   "run": "python main.py I forgot my login password",
+   "output": "Query: I forgot my login password\n0.812  How do I reset my password? -> Use the Forgot password link.\n0.488  How can I change my billing plan? -> Open Settings > Billing."
+  },
+  "checkedAt": "2026-12-05T01:22:48.307Z"
+ },
+ "vLLM multi-vector embeddings": {
+  "hard": {
+   "title": "Start a vLLM server and verify it before wiring up Langflow",
+   "summary": "Adds a configurable model and port, a readiness check for the 'server must be running' gotcha, a bundle check with lfx, and prints the api_base, model and json_mode values for the component.",
+   "files": [
+    {
+     "path": "serve.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\nset -euo pipefail\n\nMODEL=\"${1:?usage: ./serve.sh <model_name>}\"\nPORT=\"${PORT:-8000}\"\n# The Langflow component's api_base points at the OpenAI-compatible server\nAPI_BASE=\"http://localhost:${PORT}/v1\"\n\n# Install vLLM only if it is missing\nif ! python -c \"import vllm\" 2>/dev/null; then\n  pip install vllm\nfi\n\npython -m vllm.entrypoints.openai.api_server --model \"$MODEL\" --port \"$PORT\" > vllm.log 2>&1 &\nSERVER_PID=$!\n# Stop the server when this script exits\ntrap 'kill \"$SERVER_PID\" 2>/dev/null || true' EXIT\n\n# The component cannot work until the server is running, so wait for it\nready=0\nfor i in $(seq 1 60); do\n  if ! kill -0 \"$SERVER_PID\" 2>/dev/null; then\n    echo \"vLLM exited early, see vllm.log\" >&2\n    exit 1\n  fi\n  if curl -sf \"$API_BASE/models\" > /dev/null; then\n    ready=1\n    break\n  fi\n  sleep 2\ndone\n\nif [ \"$ready\" -ne 1 ]; then\n  echo \"Server did not become ready in time\" >&2\n  exit 1\nfi\n\n# Direct LFX installs need the vLLM bundle installed separately\nif command -v lfx > /dev/null; then\n  lfx extension list\nelse\n  echo \"lfx not found: skipping bundle check\"\nfi\n\necho \"Server ready. Set these on the vLLM component:\"\necho \"  api_base  = $API_BASE\"\necho \"  model     = $MODEL\"\necho \"  json_mode = false\"\necho \"Note: multi-vector embeddings come from the NextPlaid bundle, not this one.\"\n\n# Keep serving until interrupted\nwait \"$SERVER_PID\"\n"
+    }
+   ],
+   "run": "bash serve.sh <model_name>",
+   "output": "<lfx extension list output>\nServer ready. Set these on the vLLM component:\n  api_base  = http://localhost:8000/v1\n  model     = <model_name>\n  json_mode = false\nNote: multi-vector embeddings come from the NextPlaid bundle, not this one."
+  },
+  "complex": {
+   "title": "Local vLLM stack launcher for a Langflow flow",
+   "summary": "Splits configuration, server startup, health checks and component settings into reusable scripts, with a single entry point that fails clearly on each gotcha.",
+   "files": [
+    {
+     "path": "config/vllm.env",
+     "lang": "bash",
+     "code": "# Settings shared by every script\nMODEL=\"<model_name>\"\nPORT=8000\n# Value for the component's api_base field\nAPI_BASE=\"http://localhost:${PORT}/v1\"\n# Value for the component's json_mode field\nJSON_MODE=false\nLOG_FILE=\"vllm.log\"\n"
+    },
+    {
+     "path": "scripts/start_server.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\n# Starts the vLLM OpenAI-compatible server in the background and records its PID\nset -euo pipefail\nsource \"$(dirname \"$0\")/../config/vllm.env\"\n\nif ! python -c \"import vllm\" 2>/dev/null; then\n  echo \"Installing vLLM...\"\n  pip install vllm\nfi\n\npython -m vllm.entrypoints.openai.api_server --model \"$MODEL\" --port \"$PORT\" > \"$LOG_FILE\" 2>&1 &\necho $! > .vllm.pid\necho \"Started vLLM (pid $(cat .vllm.pid)) with model $MODEL on port $PORT\"\n"
+    },
+    {
+     "path": "scripts/check_server.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\n# Waits until the server answers; the component cannot work before that\nset -euo pipefail\nsource \"$(dirname \"$0\")/../config/vllm.env\"\n\nPID=$(cat .vllm.pid)\nfor i in $(seq 1 60); do\n  # Stop waiting if the server process has died\n  if ! kill -0 \"$PID\" 2>/dev/null; then\n    echo \"vLLM process exited, last log lines:\" >&2\n    tail -n 5 \"$LOG_FILE\" >&2\n    exit 1\n  fi\n  if curl -sf \"$API_BASE/models\" > /dev/null; then\n    echo \"Server is answering at $API_BASE\"\n    exit 0\n  fi\n  sleep 2\ndone\n\necho \"Timed out waiting for $API_BASE\" >&2\nexit 1\n"
+    },
+    {
+     "path": "scripts/check_bundle.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\n# A standard Langflow install already includes the bundle;\n# direct LFX installs need it installed separately\nset -euo pipefail\n\nif ! command -v lfx > /dev/null; then\n  echo \"lfx not installed: assuming a standard Langflow installation\"\n  exit 0\nfi\n\necho \"Extensions loaded by lfx:\"\nlfx extension list\n"
+    },
+    {
+     "path": "scripts/launch.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\n# Entry point: start the server, wait for it, check the bundle, print settings\nset -euo pipefail\ncd \"$(dirname \"$0\")/..\"\nsource config/vllm.env\n\nbash scripts/start_server.sh\n# Stop the server if any later step fails\ntrap 'kill \"$(cat .vllm.pid)\" 2>/dev/null || true' ERR\n\nbash scripts/check_server.sh\nbash scripts/check_bundle.sh\n\ncat <<EOF\n\nConfigure the Langflow vLLM text generation component:\n  api_base  = $API_BASE\n  model     = $MODEL\n  json_mode = $JSON_MODE\n\nMulti-vector embeddings are provided by the NextPlaid bundle,\nnot by this vLLM bundle.\nStop the server with: kill \\$(cat .vllm.pid)\nEOF\n"
+    }
+   ],
+   "run": "bash scripts/launch.sh",
+   "output": "Started vLLM (pid 4242) with model <model_name> on port 8000\nServer is answering at http://localhost:8000/v1\nExtensions loaded by lfx:\n<lfx extension list output>\n\nConfigure the Langflow vLLM text generation component:\n  api_base  = http://localhost:8000/v1\n  model     = <model_name>\n  json_mode = false\n\nMulti-vector embeddings are provided by the NextPlaid bundle,\nnot by this vLLM bundle.\nStop the server with: kill $(cat .vllm.pid)"
+  },
+  "checkedAt": "2026-12-05T01:23:03.616Z"
+ },
+ "vLLM Multivector Embeddings": {
+  "hard": {
+   "title": "Guarded ColBERT token-embedding server launcher",
+   "summary": "Validates the quantization width and write timeout from the card, warns about the asynchronous-indexing gotcha, and starts vLLM with token embedding pooling.",
+   "files": [
+    {
+     "path": "serve.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\nset -euo pipefail\n\n# Model served by vLLM (the \"Model Name\" field in the Langflow component)\nMODEL=\"${1:-answerdotai/answerai-colbert-small-v1}\"\n# Values you plan to put into the NextPlaid component\nBITS=\"${QUANT_BITS:-4}\"\nWRITE_TIMEOUT=\"${WRITE_TIMEOUT:-30.0}\"\n\n# Quantization Bits only accepts 2 or 4\nif [[ \"$BITS\" != \"2\" && \"$BITS\" != \"4\" ]]; then\n  echo \"Quantization Bits must be 2 or 4, got: $BITS\" >&2\n  exit 1\nfi\n\n# Gotcha: a zero write timeout means asynchronous indexing,\n# so a search right after ingesting may return nothing.\nif [[ \"$WRITE_TIMEOUT\" =~ ^0+(\\.0+)?$ ]]; then\n  echo \"WARNING: Write Timeout is 0 -> async indexing; immediate searches may return no results.\"\nfi\n\ncat <<EOF\nNextPlaid component settings:\n  Quantization Bits : $BITS\n  Write Timeout     : $WRITE_TIMEOUT\nvLLM multivector component settings:\n  Model Name        : $MODEL\nEOF\n\nCMD=(vllm serve \"$MODEL\" --runner pooling --pooler-config '{\"task\":\"token_embed\"}')\n\nif [[ \"${DRY_RUN:-0}\" == \"1\" ]]; then\n  echo \"Would run: ${CMD[*]}\"\n  exit 0\nfi\n\nif ! command -v vllm >/dev/null 2>&1; then\n  echo \"vllm is not installed or not on PATH\" >&2\n  exit 1\nfi\n\nexec \"${CMD[@]}\"\n"
+    }
+   ],
+   "run": "DRY_RUN=1 WRITE_TIMEOUT=0 bash serve.sh",
+   "output": "WARNING: Write Timeout is 0 -> async indexing; immediate searches may return no results.\nNextPlaid component settings:\n  Quantization Bits : 4\n  Write Timeout     : 0\nvLLM multivector component settings:\n  Model Name        : answerdotai/answerai-colbert-small-v1\nWould run: vllm serve answerdotai/answerai-colbert-small-v1 --runner pooling --pooler-config {\"task\":\"token_embed\"}"
+  },
+  "complex": {
+   "title": "NextPlaid multivector retrieval project setup kit",
+   "summary": "Keeps all NextPlaid and vLLM component settings in one JSON file, validates them against the card's rules, and launches the vLLM server from that same config.",
+   "files": [
+    {
+     "path": "config/flow-settings.json",
+     "lang": "json",
+     "code": "{\n  \"nextplaid\": {\n    \"server_url\": \"http://localhost:8080\",\n    \"index_name\": \"langflow\",\n    \"index_batch_size\": 500,\n    \"number_of_results\": 4,\n    \"quantization_bits\": 4,\n    \"create_index_if_not_exists\": true,\n    \"write_timeout\": 30.0\n  },\n  \"vllm\": {\n    \"api_base\": \"http://localhost:8000\",\n    \"model_name\": \"answerdotai/answerai-colbert-small-v1\"\n  }\n}\n"
+    },
+    {
+     "path": "scripts/setup.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\nset -euo pipefail\n\n# Installs the NextPlaid bundle for Langflow\nuv pip install lfx-nextplaid\necho \"lfx-nextplaid installed\"\n"
+    },
+    {
+     "path": "scripts/lib.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\n# Shared helpers: read one value from the settings file with jq.\nCONFIG=\"${CONFIG:-config/flow-settings.json}\"\n\ncfg() {\n  jq -r \"$1\" \"$CONFIG\"\n}\n\nneed() {\n  command -v \"$1\" >/dev/null 2>&1 || { echo \"missing tool: $1\" >&2; exit 1; }\n}\n"
+    },
+    {
+     "path": "scripts/check-config.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\nset -euo pipefail\nsource \"$(dirname \"$0\")/lib.sh\"\nneed jq\n\nerrors=0\nfail() { echo \"FAIL: $1\"; errors=$((errors + 1)); }\nwarn() { echo \"WARN: $1\"; }\n\nbits=\"$(cfg '.nextplaid.quantization_bits')\"\n[[ \"$bits\" == \"2\" || \"$bits\" == \"4\" ]] || fail \"Quantization Bits must be 2 or 4 (got $bits)\"\n\nbatch=\"$(cfg '.nextplaid.index_batch_size')\"\n[[ \"$batch\" =~ ^[0-9]+$ && \"$batch\" -gt 0 ]] || fail \"Index Batch Size must be a positive integer\"\n\nresults=\"$(cfg '.nextplaid.number_of_results')\"\n[[ \"$results\" =~ ^[0-9]+$ && \"$results\" -gt 0 ]] || fail \"Number of Results must be a positive integer\"\n\n[[ -n \"$(cfg '.nextplaid.server_url')\" ]] || fail \"Server URL is empty\"\n[[ -n \"$(cfg '.vllm.api_base')\" ]] || fail \"vLLM API Base is empty\"\n[[ -n \"$(cfg '.vllm.model_name')\" ]] || fail \"Model Name is empty\"\n\n# Gotcha: zero timeout = asynchronous indexing\ntimeout=\"$(cfg '.nextplaid.write_timeout')\"\nif [[ \"$timeout\" =~ ^0+(\\.0+)?$ ]]; then\n  warn \"Write Timeout is 0: indexing is asynchronous, an immediate search can return no results\"\nfi\n\n# Index must exist before reads/writes unless it is created automatically\nif [[ \"$(cfg '.nextplaid.create_index_if_not_exists')\" != \"true\" ]]; then\n  warn \"Create Index If Not Exists is off: index '$(cfg '.nextplaid.index_name')' must already exist\"\nfi\n\nif [[ \"$errors\" -gt 0 ]]; then\n  echo \"$errors problem(s) found\"\n  exit 1\nfi\n\necho \"OK: index '$(cfg '.nextplaid.index_name')' on $(cfg '.nextplaid.server_url')\"\necho \"OK: multivector embeddings from $(cfg '.vllm.api_base') using $(cfg '.vllm.model_name')\"\necho \"Reminder: connect the vLLM multivector component to the 'Embedding (Multivector)' input,\"\necho \"            never a single-vector embedding component.\"\n"
+    },
+    {
+     "path": "scripts/serve.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\nset -euo pipefail\nsource \"$(dirname \"$0\")/lib.sh\"\nneed jq\n\n# Validate first so a bad config never starts a server\nbash \"$(dirname \"$0\")/check-config.sh\"\n\nMODEL=\"$(cfg '.vllm.model_name')\"\nneed vllm\n\necho \"Starting vLLM token embedding server for $MODEL\"\nexec vllm serve \"$MODEL\" --runner pooling --pooler-config '{\"task\":\"token_embed\"}'\n"
+    }
+   ],
+   "run": "bash scripts/check-config.sh",
+   "output": "OK: index 'langflow' on http://localhost:8080\nOK: multivector embeddings from http://localhost:8000 using answerdotai/answerai-colbert-small-v1\nReminder: connect the vLLM multivector component to the 'Embedding (Multivector)' input,\n            never a single-vector embedding component."
+  },
+  "checkedAt": "2026-12-05T01:23:14.376Z"
+ },
+ "Weaviate vector store": {
+  "hard": {
+   "title": "Weaviate bundle installer with settings check",
+   "summary": "Installs the optional Weaviate bundle, then validates the card's component settings (number_of_results, search_by_text, cache_vector_store) and reports the card's gotchas.",
+   "files": [
+    {
+     "path": "setup_weaviate.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\nset -euo pipefail\n\n# Values mirror the component inputs on the card; defaults are the card's defaults.\nNUMBER_OF_RESULTS=\"${NUMBER_OF_RESULTS:-4}\"\nSEARCH_BY_TEXT=\"${SEARCH_BY_TEXT:-false}\"\nCACHE_VECTOR_STORE=\"${CACHE_VECTOR_STORE:-true}\"\n\nfail() { echo \"error: $1\" >&2; exit 1; }\n\n# number_of_results is an Integer\n[[ \"$NUMBER_OF_RESULTS\" =~ ^[0-9]+$ ]] || fail \"number_of_results must be an integer, got '$NUMBER_OF_RESULTS'\"\n\n# search_by_text and cache_vector_store are Booleans\nfor pair in \"search_by_text=$SEARCH_BY_TEXT\" \"cache_vector_store=$CACHE_VECTOR_STORE\"; do\n  case \"${pair#*=}\" in\n    true|false) ;;\n    *) fail \"${pair%%=*} must be true or false, got '${pair#*=}'\" ;;\n  esac\ndone\n\ncommand -v uv >/dev/null 2>&1 || fail \"uv is not installed\"\n\n# Weaviate is an optional provider in the lfx-bundles package\nuv pip install \"lfx-bundles[weaviate]\"\n\n# Confirm the bundle is now present\nuv pip show lfx-bundles >/dev/null || fail \"lfx-bundles was not installed\"\n\necho \"Weaviate bundle installed. Component settings to enter:\"\necho \"  number_of_results  = $NUMBER_OF_RESULTS\"\necho \"  search_by_text     = $SEARCH_BY_TEXT\"\necho \"  cache_vector_store = $CACHE_VECTOR_STORE\"\necho \"Note: the visual editor may hide some inputs; use the component inspection panel.\"\n"
+    }
+   ],
+   "run": "NUMBER_OF_RESULTS=6 bash setup_weaviate.sh",
+   "output": "Weaviate bundle installed. Component settings to enter:\n  number_of_results  = 6\n  search_by_text     = false\n  cache_vector_store = true\nNote: the visual editor may hide some inputs; use the component inspection panel."
+  },
+  "complex": {
+   "title": "Weaviate component setup toolkit",
+   "summary": "Splits configuration, validation, installation and a final report into a small project, so a team can prepare a standalone LFX environment for the Weaviate component and get a checklist of the card's gotchas.",
+   "files": [
+    {
+     "path": "config/weaviate.env",
+     "lang": "bash",
+     "code": "# Component inputs from the card (defaults shown)\n# Number of search results to return\nNUMBER_OF_RESULTS=4\n# Search by text\nSEARCH_BY_TEXT=false\n# Cache the vector store in memory for faster reads\nCACHE_VECTOR_STORE=true\n"
+    },
+    {
+     "path": "scripts/lib.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\n# Shared helpers, sourced by the other scripts.\n\nfail() {\n  echo \"error: $1\" >&2\n  exit 1\n}\n\n# Integer input: digits only\nrequire_integer() {\n  local name=\"$1\" value=\"$2\"\n  [[ \"$value\" =~ ^[0-9]+$ ]] || fail \"$name must be an integer, got '$value'\"\n}\n\n# Boolean input: exactly true or false\nrequire_boolean() {\n  local name=\"$1\" value=\"$2\"\n  case \"$value\" in\n    true|false) ;;\n    *) fail \"$name must be true or false, got '$value'\" ;;\n  esac\n}\n\nrequire_command() {\n  command -v \"$1\" >/dev/null 2>&1 || fail \"$1 is not installed\"\n}\n"
+    },
+    {
+     "path": "scripts/install.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\nset -euo pipefail\nsource \"$(dirname \"$0\")/lib.sh\"\n\nrequire_command uv\n\n# Weaviate is an optional provider in the lfx-bundles package,\n# so the extra must be requested explicitly.\nuv pip install \"lfx-bundles[weaviate]\"\n\n# Verify the install instead of trusting the exit code alone\nuv pip show lfx-bundles >/dev/null || fail \"lfx-bundles is not present after install\"\necho \"lfx-bundles[weaviate] installed\"\n"
+    },
+    {
+     "path": "scripts/setup.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\nset -euo pipefail\nHERE=\"$(cd \"$(dirname \"$0\")\" && pwd)\"\nsource \"$HERE/lib.sh\"\n\nCONFIG=\"${1:-$HERE/../config/weaviate.env}\"\n[[ -f \"$CONFIG\" ]] || fail \"config file not found: $CONFIG\"\nsource \"$CONFIG\"\n\n# Fall back to the card's defaults if the config omits a value\nNUMBER_OF_RESULTS=\"${NUMBER_OF_RESULTS:-4}\"\nSEARCH_BY_TEXT=\"${SEARCH_BY_TEXT:-false}\"\nCACHE_VECTOR_STORE=\"${CACHE_VECTOR_STORE:-true}\"\n\nrequire_integer number_of_results \"$NUMBER_OF_RESULTS\"\nrequire_boolean search_by_text \"$SEARCH_BY_TEXT\"\nrequire_boolean cache_vector_store \"$CACHE_VECTOR_STORE\"\n\nbash \"$HERE/install.sh\"\n\ncat <<EOF\n\nWeaviate component settings\n---------------------------\nembedding          : connect an Embeddings model to the component\nnumber_of_results  : $NUMBER_OF_RESULTS\nsearch_by_text     : $SEARCH_BY_TEXT\ncache_vector_store : $CACHE_VECTOR_STORE\n\nChecklist\n---------\n* If an input is missing in the visual editor, open the component\n  inspection panel to view and change all parameters.\n* Some inputs only appear after related settings are configured.\n* Near the output port, choose JSON objects or a table for results\n  when both formats are available.\nEOF\n\nif [[ \"$CACHE_VECTOR_STORE\" == \"true\" ]]; then\n  echo \"* Caching is on: reads are faster because the store is kept in memory.\"\nfi\n"
+    }
+   ],
+   "run": "bash scripts/setup.sh",
+   "output": "lfx-bundles[weaviate] installed\n\nWeaviate component settings\n---------------------------\nembedding          : connect an Embeddings model to the component\nnumber_of_results  : 4\nsearch_by_text     : false\ncache_vector_store : true\n\nChecklist\n---------\n* If an input is missing in the visual editor, open the component\n  inspection panel to view and change all parameters.\n* Some inputs only appear after related settings are configured.\n* Near the output port, choose JSON objects or a table for results\n  when both formats are available.\n* Caching is on: reads are faster because the store is kept in memory."
+  },
+  "checkedAt": "2026-12-05T01:23:25.243Z"
+ },
+ "Wikipedia API": {
+  "hard": {
+   "title": "Safe Wikipedia lookup helper with validation",
+   "summary": "Wraps WikipediaAPI in a function that validates every parameter, handles empty queries and empty or failing searches, and prints the Table result.",
+   "files": [
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "from langflow.components.wikipedia import WikipediaAPI\n\n\ndef search_wikipedia(query, lang=\"en\", k=3, full_meta=False, max_chars=1000):\n    \"\"\"Search Wikipedia with the component, guarding against bad input.\"\"\"\n    query = (query or \"\").strip()\n    if not query:\n        raise ValueError(\"query must not be empty\")\n    if k < 1:\n        raise ValueError(\"k must be a positive integer\")\n    if max_chars < 1:\n        raise ValueError(\"max_chars must be a positive integer\")\n\n    component = WikipediaAPI()\n    try:\n        # The card documents these five parameters on build_results\n        results = component.build_results(\n            input_value=query,\n            lang=lang,\n            k=k,\n            load_all_available_meta=full_meta,\n            doc_content_chars_max=max_chars,\n        )\n    except Exception as exc:  # network or Wikimedia API failure\n        print(f\"Search failed for {query!r}: {exc}\")\n        return None\n    return results\n\n\nif __name__ == \"__main__\":\n    # Try a valid query, a different language, and an empty query\n    for q, language in [(\"Ada Lovelace\", \"en\"), (\"Alan Turing\", \"fr\"), (\"   \", \"en\")]:\n        try:\n            table = search_wikipedia(q, lang=language, k=2, max_chars=500)\n        except ValueError as err:\n            print(f\"Invalid input: {err}\")\n            continue\n        if table is None:\n            continue\n        print(f\"--- {q!r} ({language}) ---\")\n        print(table)\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "--- 'Ada Lovelace' (en) ---\n<Table with 2 Wikipedia results>\n--- 'Alan Turing' (fr) ---\n<Table with 2 Wikipedia results>\nInvalid input: query must not be empty"
+  },
+  "complex": {
+   "title": "Topic research briefing tool",
+   "summary": "Builds a small project with a config file, a service module wrapping WikipediaAPI, a CLI that builds briefings for several topics, and tests with a stubbed component.",
+   "files": [
+    {
+     "path": "config.json",
+     "lang": "json",
+     "code": "{\n  \"lang\": \"en\",\n  \"k\": 3,\n  \"load_all_available_meta\": false,\n  \"doc_content_chars_max\": 1500,\n  \"topics\": [\"Ada Lovelace\", \"Grace Hopper\", \"\"]\n}\n"
+    },
+    {
+     "path": "src/wiki_service.py",
+     "lang": "py",
+     "code": "import json\nfrom pathlib import Path\n\nfrom langflow.components.wikipedia import WikipediaAPI\n\n\ndef load_config(path=\"config.json\"):\n    \"\"\"Read the search settings from a JSON file.\"\"\"\n    return json.loads(Path(path).read_text(encoding=\"utf-8\"))\n\n\nclass WikiService:\n    def __init__(self, config, component=None):\n        self.config = config\n        # Allow injecting a stub component for tests\n        self.component = component or WikipediaAPI()\n\n    def search(self, topic):\n        topic = (topic or \"\").strip()\n        if not topic:\n            raise ValueError(\"topic must not be empty\")\n        # Every option comes from the config file\n        return self.component.build_results(\n            input_value=topic,\n            lang=self.config.get(\"lang\", \"en\"),\n            k=self.config.get(\"k\", 3),\n            load_all_available_meta=self.config.get(\"load_all_available_meta\", False),\n            doc_content_chars_max=self.config.get(\"doc_content_chars_max\", 1500),\n        )\n"
+    },
+    {
+     "path": "src/briefing.py",
+     "lang": "py",
+     "code": "from wiki_service import WikiService\n\n\ndef build_briefing(service, topics):\n    \"\"\"Search each topic and collect results or error messages.\"\"\"\n    report = []\n    for topic in topics:\n        try:\n            table = service.search(topic)\n            report.append({\"topic\": topic, \"ok\": True, \"results\": table})\n        except ValueError as exc:\n            report.append({\"topic\": topic, \"ok\": False, \"error\": str(exc)})\n        except Exception as exc:  # API or network problem\n            report.append({\"topic\": topic, \"ok\": False, \"error\": f\"search failed: {exc}\"})\n    return report\n\n\ndef render(report):\n    lines = []\n    for entry in report:\n        label = entry[\"topic\"] or \"<empty>\"\n        if entry[\"ok\"]:\n            lines.append(f\"[ok]    {label}\")\n            lines.append(f\"        {entry['results']}\")\n        else:\n            lines.append(f\"[error] {label}: {entry['error']}\")\n    return \"\\n\".join(lines)\n"
+    },
+    {
+     "path": "src/main.py",
+     "lang": "py",
+     "code": "from briefing import build_briefing, render\nfrom wiki_service import WikiService, load_config\n\nif __name__ == \"__main__\":\n    config = load_config(\"config.json\")\n    service = WikiService(config)\n    report = build_briefing(service, config[\"topics\"])\n    print(render(report))\n"
+    },
+    {
+     "path": "tests/test_briefing.py",
+     "lang": "py",
+     "code": "import sys\nfrom pathlib import Path\n\nsys.path.insert(0, str(Path(__file__).resolve().parent.parent / \"src\"))\n\nfrom briefing import build_briefing  # noqa: E402\nfrom wiki_service import WikiService  # noqa: E402\n\n\nclass StubComponent:\n    def __init__(self):\n        self.calls = []\n\n    def build_results(self, **kwargs):\n        self.calls.append(kwargs)\n        return f\"table:{kwargs['input_value']}\"\n\n\ndef test_passes_config_and_skips_empty():\n    stub = StubComponent()\n    config = {\"lang\": \"de\", \"k\": 2, \"load_all_available_meta\": True,\n              \"doc_content_chars_max\": 300}\n    report = build_briefing(WikiService(config, stub), [\"Gauss\", \"\"])\n\n    assert report[0][\"ok\"] and report[0][\"results\"] == \"table:Gauss\"\n    assert not report[1][\"ok\"]\n    assert stub.calls[0][\"lang\"] == \"de\"\n    assert stub.calls[0][\"k\"] == 2\n    assert stub.calls[0][\"doc_content_chars_max\"] == 300\n"
+    }
+   ],
+   "run": "cd src && python main.py  # from the project root, copy or symlink config.json, or run: python src/main.py",
+   "output": "[ok]    Ada Lovelace\n        <Table with 3 Wikipedia results>\n[ok]    Grace Hopper\n        <Table with 3 Wikipedia results>\n[error] <empty>: topic must not be empty"
+  },
+  "checkedAt": "2026-12-05T01:23:29.721Z"
+ },
+ "XML Agent": {
+  "hard": {
+   "title": "XML Agent with input validation and error handling",
+   "summary": "Builds an XMLAgent with all three card parameters, validates them before construction, and handles failures when invoking the agent.",
+   "files": [
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "from langflow.components.agents import XMLAgent\n\n\nclass FakeTool:\n    \"\"\"Minimal stand-in for a tool; replace with a real Tool in your flow.\"\"\"\n\n    name = \"search\"\n    description = \"Search for reports\"\n\n\ndef build_agent(llm, user_prompt, tools):\n    # Validate the three documented inputs before building the agent\n    if llm is None:\n        raise ValueError(\"llm is required: the agent needs a language model\")\n    if not isinstance(user_prompt, str) or not user_prompt.strip():\n        raise ValueError(\"user_prompt must be a non-empty string\")\n    if not tools:\n        raise ValueError(\"tools must be a non-empty list of tools\")\n    return XMLAgent(\n        llm=llm,\n        user_prompt=user_prompt,\n        tools=tools,\n    )\n\n\ndef ask(agent, question):\n    try:\n        # The official example calls invoke on the agent attribute\n        result = agent.agent.invoke({\"input\": question})\n    except Exception as exc:  # report the failure instead of crashing\n        return f\"Agent failed: {exc}\"\n    return result\n\n\nif __name__ == \"__main__\":\n    llm = object()  # replace with your configured language model\n    tools = [FakeTool()]\n\n    # Edge case: empty prompt is rejected before the agent is built\n    try:\n        build_agent(llm, \"   \", tools)\n    except ValueError as err:\n        print(\"Validation error:\", err)\n\n    # Valid construction and invocation\n    try:\n        agent = build_agent(llm, \"Use XML tool instructions.\", tools)\n        print(ask(agent, \"Find the latest report.\"))\n    except Exception as err:\n        print(\"Could not build agent:\", err)\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "Validation error: user_prompt must be a non-empty string\nAgent failed: <error or agent result depending on your real llm and tools>"
+  },
+  "complex": {
+   "title": "Report assistant service built on XML Agent",
+   "summary": "Splits an XML Agent into a config module, a service class that builds and calls it, a CLI entry point, and tests with a stubbed agent.",
+   "files": [
+    {
+     "path": "src/config.py",
+     "lang": "py",
+     "code": "from dataclasses import dataclass, field\n\n\n@dataclass\nclass AssistantConfig:\n    # Prompt text passed as the user_prompt parameter\n    user_prompt: str = (\n        \"Use XML tool instructions. \"\n        \"Call a tool only when you need report data.\"\n    )\n    max_question_length: int = 500\n    tool_names: list = field(default_factory=lambda: [\"search\"])\n"
+    },
+    {
+     "path": "src/service.py",
+     "lang": "py",
+     "code": "from langflow.components.agents import XMLAgent\n\nfrom src.config import AssistantConfig\n\n\nclass ReportAssistant:\n    def __init__(self, llm, tools, config=None, agent_factory=XMLAgent):\n        self.config = config or AssistantConfig()\n        if llm is None:\n            raise ValueError(\"llm is required\")\n        if not tools:\n            raise ValueError(\"at least one tool is required\")\n        # agent_factory allows tests to inject a fake in place of XMLAgent\n        self.agent = agent_factory(\n            llm=llm,\n            user_prompt=self.config.user_prompt,\n            tools=tools,\n        )\n\n    def ask(self, question):\n        question = (question or \"\").strip()\n        if not question:\n            raise ValueError(\"question must not be empty\")\n        if len(question) > self.config.max_question_length:\n            raise ValueError(\"question is too long\")\n        # Same call pattern as the official example\n        return self.agent.agent.invoke({\"input\": question})\n"
+    },
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "import sys\n\nfrom src.service import ReportAssistant\n\n\nclass SearchTool:\n    name = \"search\"\n    description = \"Search for reports\"\n\n\ndef main():\n    question = \" \".join(sys.argv[1:]) or \"Find the latest report.\"\n    llm = object()  # replace with your configured language model\n    try:\n        assistant = ReportAssistant(llm, [SearchTool()])\n        print(assistant.ask(question))\n    except ValueError as err:\n        print(\"Input error:\", err)\n    except Exception as err:\n        print(\"Agent error:\", err)\n\n\nif __name__ == \"__main__\":\n    main()\n"
+    },
+    {
+     "path": "tests/test_service.py",
+     "lang": "py",
+     "code": "import pytest\n\nfrom src.service import ReportAssistant\n\n\nclass FakeInner:\n    def invoke(self, payload):\n        return {\"output\": \"echo: \" + payload[\"input\"]}\n\n\nclass FakeAgent:\n    def __init__(self, llm, user_prompt, tools):\n        self.llm = llm\n        self.user_prompt = user_prompt\n        self.tools = tools\n        self.agent = FakeInner()\n\n\ndef make():\n    return ReportAssistant(\"llm\", [\"tool\"], agent_factory=FakeAgent)\n\n\ndef test_ask_returns_result():\n    assert make().ask(\"hi\") == {\"output\": \"echo: hi\"}\n\n\ndef test_prompt_and_tools_forwarded():\n    a = make()\n    assert \"XML\" in a.agent.user_prompt\n    assert a.agent.tools == [\"tool\"]\n\n\ndef test_empty_question_rejected():\n    with pytest.raises(ValueError):\n        make().ask(\"  \")\n\n\ndef test_missing_tools_rejected():\n    with pytest.raises(ValueError):\n        ReportAssistant(\"llm\", [], agent_factory=FakeAgent)\n"
+    }
+   ],
+   "run": "python -m pytest tests/test_service.py",
+   "output": "4 passed"
+  },
+  "checkedAt": "2026-12-05T01:23:38.472Z"
  }
 }

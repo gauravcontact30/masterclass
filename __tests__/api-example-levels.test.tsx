@@ -49,6 +49,8 @@ test("until Hard and Complex are written, they show disabled and the page says s
 
 test("a generated draft is published only when each level uses the API and Complex is a real project", () => {
   expect(apiWord("page.getByRole")).toBe("getByRole");
+  expect(apiWord("ndarray.argmax")).toBe("argmax");
+  expect(apiWord("BaseModel.model_dump")).toBe("model_dump");
   expect(apiWord("POST /api/v1/run/{flow_id}")).toBe("flow_id");
   const draft: ApiExamplesDraft = { hard: { ...hard, files: [{ ...hard.files[0], code: hard.files[0].code.replace("safeParse", "safeparse") }] }, complex };
   expect(checkExamples("safeParse", { hard, complex })).toBeNull();

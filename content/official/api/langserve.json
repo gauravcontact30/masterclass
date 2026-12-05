@@ -1,0 +1,2849 @@
+{
+ "APIHandler.astream_events": {
+  "sourceUrl": "https://github.com/langchain-ai/langserve/blob/main/langserve/api_handler.py",
+  "sourceTitle": "langserve/langserve/api_handler.py at main · langchain-ai/langserve · GitHub",
+  "summary": "APIHandler creates the endpoint implementation for a LangChain runnable. It validates requests and supports options for types, configuration, streaming, feedback, tracing, and serialization.",
+  "explanation": "APIHandler wraps a runnable and provides the request and response implementations for its endpoints. It validates incoming requests, can use runnable input and output types, and supports options for configuration, streaming, feedback, tracing, serialization, and request-specific configuration.",
+  "syntax": "APIHandler(runnable, *, path=\"\", prefix=\"\", input_type=\"auto\", output_type=\"auto\", config_keys=(), include_callback_events=False, enable_feedback_endpoint=False, token_feedback_config=None, enable_public_trace_link_endpoint=False, per_req_config_modifier=None, stream_log_name_allow_list=None, playground_type=\"default\", astream_events_version=\"v2\", serializer=None)",
+  "parameters": [
+   {
+    "name": "runnable",
+    "type": "Runnable",
+    "description": "The runnable to serve."
+   },
+   {
+    "name": "path",
+    "type": "str",
+    "description": "Path where the runnable is served."
+   },
+   {
+    "name": "prefix",
+    "type": "str",
+    "description": "Prefix added to the path, such as a router prefix."
+   },
+   {
+    "name": "input_type",
+    "type": "Union[Type, Literal[\"auto\"]]",
+    "description": "Input validation type; `\"auto\"` uses the runnable input type."
+   },
+   {
+    "name": "output_type",
+    "type": "Union[Type, Literal[\"auto\"]]",
+    "description": "Output validation type; `\"auto\"` uses the runnable output type."
+   },
+   {
+    "name": "config_keys",
+    "type": "Sequence[str]",
+    "description": "Configuration keys accepted from requests."
+   },
+   {
+    "name": "include_callback_events",
+    "type": "bool",
+    "description": "Whether callback events appear in responses."
+   },
+   {
+    "name": "enable_feedback_endpoint",
+    "type": "bool",
+    "description": "Whether to enable the feedback endpoint."
+   },
+   {
+    "name": "enable_public_trace_link_endpoint",
+    "type": "bool",
+    "description": "Whether to enable the public trace-link endpoint."
+   },
+   {
+    "name": "per_req_config_modifier",
+    "type": "Optional[PerRequestConfigModifier]",
+    "description": "Function that modifies configuration for each request."
+   },
+   {
+    "name": "stream_log_name_allow_list",
+    "type": "Optional[Sequence[str]]",
+    "description": "Names of logs allowed for streaming."
+   },
+   {
+    "name": "astream_events_version",
+    "type": "Literal[\"v1\", \"v2\"]",
+    "description": "Stream-events API version."
+   }
+  ],
+  "returns": "None",
+  "example": {
+   "title": "Create an API handler",
+   "code": "from langserve import APIHandler\n\nhandler = APIHandler(runnable, path=\"/chain\")\n",
+   "language": "python",
+   "explanation": "This creates a handler for a runnable at the `/chain` path. The runnable and the handler are assumed to be defined by the application."
+  },
+  "useCases": [
+   {
+    "title": "Serve a runnable",
+    "scenario": "Expose a runnable through LangServe endpoint implementations."
+   },
+   {
+    "title": "Control request configuration",
+    "scenario": "Restrict which configuration values clients can change."
+   },
+   {
+    "title": "Support streaming",
+    "scenario": "Provide streamed events or logs from a runnable."
+   },
+   {
+    "title": "Enable observability features",
+    "scenario": "Add feedback or trace links to the API."
+   }
+  ],
+  "related": [
+   "PerRequestConfigModifier",
+   "TokenFeedbackConfig",
+   "Serializer",
+   "WellKnownLCSerializer",
+   "astream_events",
+   "stream_log",
+   "with_types"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "What does APIHandler do?",
+    "answer": "The handler serves a runnable under a path and implements the runnable's related endpoints. It also validates request objects before invoking the runnable.",
+    "followUp": "How can input and output validation types be selected? Use `input_type` and `output_type`, or preferably set them with `runnable.with_types(...)`."
+   },
+   {
+    "question": "How does configuration control work?",
+    "answer": "`config_keys` controls which configuration keys clients may provide. It is used when the runnable is configurable, and `run_name` cannot be configured.",
+    "followUp": "How can server-side request changes be added? Pass a `per_req_config_modifier`, which receives the request and the runnable configuration."
+   },
+   {
+    "question": "Which optional endpoint and streaming features are available?",
+    "answer": "The handler can enable callback events, feedback endpoints, public trace-link endpoints, and streaming options. It can also use a custom serializer and select the stream-events version.",
+    "followUp": "How can streamed logs be restricted? Provide `stream_log_name_allow_list`; without it, all logs are allowed."
+   }
+  ],
+  "keyPoints": [
+   "Pass a runnable to create a handler that implements its API endpoints.",
+   "With `input_type=\"auto\"`, input validation uses the runnable's input type.",
+   "With `output_type=\"auto\"`, output validation uses the runnable's output type.",
+   "Configurable runnables accept the `configurable` key by default when configuration is enabled.",
+   "An omitted stream log allow-list permits every log name to be streamed.",
+   "`astream_events_version` selects the stream-events endpoint version, with `v2` as the default."
+  ],
+  "gotchas": [
+   "The streaming endpoints require the `sse_starlette` package. Install it before using stream or stream_log.",
+   "Do not include `run_name` in `config_keys`; the handler sets the run name from its base URL.",
+   "Callback events are a beta feature and may change. Do not expose sensitive information in them.",
+   "When providing a path, begin it with `/`."
+  ],
+  "checkedAt": "2026-12-05"
+ },
+ "APIHandler.batch": {
+  "sourceUrl": "https://github.com/langchain-ai/langserve/blob/main/langserve/api_handler.py",
+  "sourceTitle": "langserve/langserve/api_handler.py at main · langchain-ai/langserve · GitHub",
+  "summary": "APIHandler.batch receives several inputs and runs the LangChain runnable with shared or per-input configuration. It validates the JSON body and returns the results as a batch response.",
+  "explanation": "APIHandler.batch handles a batch request for a runnable. It reads JSON, validates the request, checks that configurations match the inputs, merges configuration values, and returns the runnable results in a batch response.",
+  "syntax": "async def batch(self, request: Request, *, config_hash: str = \"\", server_config: Optional[RunnableConfig] = None) -> Response",
+  "parameters": [
+   {
+    "name": "request",
+    "type": "Request",
+    "description": "The incoming Starlette request containing the JSON batch body."
+   },
+   {
+    "name": "config_hash",
+    "type": "str",
+    "description": "A compressed client-side configuration representation."
+   },
+   {
+    "name": "server_config",
+    "type": "Optional[RunnableConfig]",
+    "description": "Optional server configuration merged with the request configuration and given final precedence."
+   }
+  ],
+  "returns": "A Starlette Response containing the batch result as JSON. Validation failures are raised as request or HTTP errors.",
+  "example": {
+   "title": "Expose a runnable with a batch route",
+   "code": "from langserve.api_handler import APIHandler\n\n# APIHandler.batch is called by the route created by LangServe.\n# A custom application normally exposes a Runnable through add_routes.\nfrom fastapi import FastAPI\nfrom langchain_core.runnables import RunnableLambda\nfrom langserve import add_routes\n\napp = FastAPI()\nrunnable = RunnableLambda(lambda text: text.upper())\nadd_routes(app, runnable, path=\"/upper\")",
+   "language": "python",
+   "explanation": "This exposes a runnable through LangServe. The generated batch route uses APIHandler.batch to process multiple inputs."
+  },
+  "useCases": [
+   {
+    "title": "Batch multiple inputs",
+    "scenario": "A REST client needs one request to process many inputs."
+   },
+   {
+    "title": "Use per-input configuration",
+    "scenario": "Different inputs need different runnable settings."
+   },
+   {
+    "title": "Apply server configuration",
+    "scenario": "The server must enforce fixed configuration values."
+   }
+  ],
+  "related": [
+   "APIHandler",
+   "APIHandler.invoke",
+   "APIHandler.stream",
+   "APIHandler.stream_log",
+   "APIHandler.stream_events",
+   "BatchRequestShallowValidator",
+   "create_batch_request_model",
+   "BatchBaseResponse"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "How does APIHandler.batch process a batch request?",
+    "answer": "The method first parses the request JSON and validates its basic batch shape. It then accepts one config object for all inputs or a config list with matching length, unpacks the configs, filters supported keys, and invokes the runnable in batch mode.",
+    "followUp": "What should happen when the config list length differs from the input list? The method raises an HTTP 422 error instead of invoking the runnable."
+   },
+   {
+    "question": "What forms can the config field take?",
+    "answer": "The request body contains inputs and an optional config. A dictionary config is shared, while a list supplies separate configurations; the list length must equal the number of inputs.",
+    "followUp": "Why check the lengths before invocation? The handler must be able to associate every input with exactly one configuration."
+   },
+   {
+    "question": "How are malformed batch requests reported?",
+    "answer": "The handler catches invalid JSON and raises a request validation error. Validation errors from the request model are translated into client-facing request errors, so malformed input does not appear as an internal server failure.",
+    "followUp": "What is the benefit of translating validation errors? Clients receive a clear request error and can correct the payload."
+   }
+  ],
+  "keyPoints": [
+   "The method is the batch endpoint for running a runnable with several inputs and their configuration.",
+   "It reads the request body asynchronously as JSON.",
+   "It performs shallow validation before processing the batch.",
+   "A list of configurations is supported for per-input settings.",
+   "A single configuration object is also supported.",
+   "An optional server configuration can be supplied to the method."
+  ],
+  "gotchas": [
+   "The config field must be an object or a list. Other values cause a validation error.",
+   "A config_hash comes from the client and must pass validation before use."
+  ],
+  "checkedAt": "2026-12-05"
+ },
+ "APIHandler.config_schema": {
+  "sourceUrl": "https://github.com/langchain-ai/langserve/blob/main/langserve/api_handler.py",
+  "sourceTitle": "langserve/langserve/api_handler.py at main · langchain-ai/langserve · GitHub",
+  "summary": "`APIHandler` builds Pydantic request and response models from a LangChain runnable. It exposes models for invoke, batch, and several streaming operations.",
+  "explanation": "`APIHandler` builds request and response models from a LangChain runnable. It uses the runnable's input, output, and configuration schemas, then exposes those models through properties such as `InvokeRequest`, `BatchRequest`, and `InvokeResponse`.",
+  "syntax": "APIHandler(runnable, *, model_namespace, config_keys=None, include_callback_events=False, playground_type=None)",
+  "parameters": [
+   {
+    "name": "runnable",
+    "type": "Runnable",
+    "description": "The runnable used to derive input, output, and configuration models."
+   },
+   {
+    "name": "model_namespace",
+    "type": "str",
+    "description": "Names the generated Pydantic models."
+   },
+   {
+    "name": "config_keys",
+    "type": "Optional[Sequence[str]]",
+    "description": "The configuration keys included in the generated configuration payload."
+   },
+   {
+    "name": "include_callback_events",
+    "type": "bool",
+    "description": "Controls whether callback events are included in response models."
+   },
+   {
+    "name": "playground_type",
+    "type": "Optional[str]",
+    "description": "Selects the playground type stored by the handler."
+   }
+  ],
+  "returns": "An APIHandler instance whose properties expose generated request and response Pydantic models.",
+  "example": {
+   "title": "Read generated API models",
+   "code": "from langserve import APIHandler\n\nhandler = APIHandler(runnable)\nrequest_model = handler.InvokeRequest\nresponse_model = handler.InvokeResponse",
+   "language": "python",
+   "explanation": "This creates an API handler and reads the generated request and response models."
+  },
+  "useCases": [
+   {
+    "title": "Invoke API validation",
+    "scenario": "Expose a runnable through an invoke endpoint with generated validation models."
+   },
+   {
+    "title": "Batch API models",
+    "scenario": "Support batch requests with a response schema based on the runnable output."
+   },
+   {
+    "title": "Streaming API models",
+    "scenario": "Describe request bodies for standard, log, or event streaming endpoints."
+   }
+  ],
+  "related": [
+   "APIHandler",
+   "InvokeRequest",
+   "BatchRequest",
+   "StreamRequest",
+   "StreamLogRequest",
+   "StreamEventsRequest",
+   "InvokeResponse",
+   "BatchResponse"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "What does `APIHandler` generate?",
+    "answer": "`APIHandler` creates models for invoke, batch, stream, stream-log, and stream-events requests. It also creates invoke and batch response models from the runnable's input and output types.",
+    "followUp": "How can the output schema be made explicit? Use the runnable's `with_types` method to provide the required type information."
+   },
+   {
+    "question": "How is the configuration schema used?",
+    "answer": "The handler gets the runnable configuration schema with selected configuration keys. It then adds a namespace and uses that schema when building request models.",
+    "followUp": "Why include only selected keys? Passing `config_keys` limits the configuration fields exposed by the API."
+   },
+   {
+    "question": "How are generated models accessed?",
+    "answer": "The generated models are stored internally and returned through properties. For example, `InvokeRequest` returns the invoke request model, while `InvokeResponse` returns the invoke response model.",
+    "followUp": "Which models are available for streaming? The handler exposes `StreamRequest`, `StreamLogRequest`, and `StreamEventsRequest`."
+   }
+  ],
+  "keyPoints": [
+   "The handler derives a configuration payload from the runnable's configuration schema and the selected configuration keys.",
+   "The invoke request model combines the runnable input type with the generated configuration payload.",
+   "A separate batch request model is generated for calls that process multiple inputs.",
+   "The handler creates a request model for normal streaming calls.",
+   "The handler also creates a request model for stream-log calls.",
+   "A stream-events request model is generated for event-based streaming.",
+   "The invoke response model is based on the runnable output type and callback-event setting.",
+   "The batch response model uses the runnable output type and callback-event setting."
+  ],
+  "gotchas": [
+   "Use Pydantic's current `BaseModel` instead of the Pydantic v1 model when defining compatible types.",
+   "If input or output schema resolution fails, set the runnable's output type explicitly with `with_types`."
+  ],
+  "checkedAt": "2026-12-05"
+ },
+ "APIHandler.input_schema": {
+  "sourceUrl": "https://github.com/langchain-ai/langserve/blob/main/langserve/api_handler.py",
+  "sourceTitle": "langserve/langserve/api_handler.py at main · langchain-ai/langserve · GitHub",
+  "summary": "`APIHandler` resolves and uses a Pydantic model for a runnable's input. It can infer the model or use an explicit type supplied with `with_types`.",
+  "explanation": "The handler resolves the runnable's input schema when it is created and stores it for later use. The schema may change for configurable runnables, so request handling can obtain the schema from the runnable after applying request configuration. Explicit input types can be supplied with the runnable's `with_types` method when automatic resolution fails.",
+  "syntax": "APIHandler(runnable, *, input_type=\"auto\", output_type=\"auto\", config_keys=(), ...)",
+  "parameters": [],
+  "returns": "A resolved Pydantic input model stored by the handler as `_InputType`; request handling uses the applicable runnable input schema to validate incoming input.",
+  "example": {
+   "title": "Read the input schema",
+   "code": "from langserve import APIHandler\n\nhandler = APIHandler(runnable)\ninput_schema = handler.input_schema\nprint(input_schema.model_json_schema())",
+   "language": "python",
+   "explanation": "This creates a handler and reads the runnable's resolved input schema."
+  },
+  "useCases": [
+   {
+    "title": "Automatic input validation",
+    "scenario": "Expose a runnable through LangServe and let the handler generate an input model from the runnable."
+   },
+   {
+    "title": "Explicit input typing",
+    "scenario": "The runnable has a custom or dynamic input type that automatic resolution cannot infer."
+   },
+   {
+    "title": "Configuration-aware request validation",
+    "scenario": "A configurable runnable changes its input schema based on request configuration."
+   }
+  ],
+  "related": [
+   "APIHandler",
+   "Runnable.get_input_schema",
+   "Runnable.with_types",
+   "Runnable.config_schema",
+   "RequestValidationError"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "How does APIHandler obtain the input schema?",
+    "answer": "`input_schema` is resolved from `runnable.get_input_schema()` and stored on the handler. The resolved model is used to describe and validate runnable input.",
+    "followUp": "How can a configurable runnable affect validation? The request path applies configuration first, then reads the configured runnable's `input_schema` before unpacking the input."
+   },
+   {
+    "question": "How can a caller override automatic input-type inference?",
+    "answer": "The handler accepts an explicit `input_type`. When it is not `auto`, that type is passed to `runnable.with_types`, which changes the schema used by the handler.",
+    "followUp": "Why use an explicit type? It avoids failures when automatic model resolution cannot infer a suitable input model."
+   },
+   {
+    "question": "What Pydantic model version should the input use?",
+    "answer": "The code rejects Pydantic v1 input models and asks users to use `pydantic.BaseModel`. This prevents the handler from accepting the unsupported v1 model type.",
+    "followUp": "What happens for another resolution error? The handler prints guidance to use `with_types` and then re-raises the original exception."
+   }
+  ],
+  "keyPoints": [
+   "An input type other than `auto` is applied explicitly to the runnable before the handler resolves its schema.",
+   "The handler resolves the input model from the runnable's input-schema method and gives the generated model an input label and namespace.",
+   "During request handling, the schema is read after configuration so configurable runnables can change the accepted input type.",
+   "The request input is validated with the selected Pydantic schema before it is unpacked for invocation.",
+   "Input validation failures are converted into the handler's request-validation error."
+  ],
+  "gotchas": [
+   "Use a Pydantic v2 `pydantic.BaseModel`, not `pydantic.v1.BaseModel`, for the runnable input model.",
+   "If automatic input-schema resolution fails, define the input type explicitly with the runnable's `with_types` method."
+  ],
+  "checkedAt": "2026-12-05"
+ },
+ "APIHandler.invoke": {
+  "sourceUrl": "https://github.com/langchain-ai/langserve/blob/main/langserve/api_handler.py",
+  "sourceTitle": "langserve/langserve/api_handler.py at main · langchain-ai/langserve · GitHub",
+  "summary": "`APIHandler.invoke` validates request input, runs a LangChain runnable asynchronously, and returns its result as a JSON HTTP response. It can also return callback events and a feedback token.",
+  "explanation": "`invoke` reads and validates the request input, builds the runnable configuration, adds an event callback, and calls the runnable asynchronously. It serializes the output into an HTTP JSON response and can include callback events and a feedback token when those features are enabled.",
+  "syntax": "async def invoke(self, request: Request, *, config_hash: str = \"\", server_config: Optional[RunnableConfig] = None) -> Response",
+  "parameters": [
+   {
+    "name": "request",
+    "type": "Request",
+    "description": "The incoming Starlette request containing the invoke payload."
+   },
+   {
+    "name": "config_hash",
+    "type": "str = \"\"",
+    "description": "An optional compressed, validated configuration string."
+   },
+   {
+    "name": "server_config",
+    "type": "Optional[RunnableConfig] = None",
+    "description": "Optional server configuration merged last and allowed to override other configuration."
+   }
+  ],
+  "returns": "A Starlette `Response` containing the serialized invoke result, and optionally callback events and a feedback token.",
+  "example": {
+   "title": "Invoke a runnable",
+   "code": "from langserve import APIHandler\n\nhandler = APIHandler(runnable=my_runnable)\nresponse = await handler.invoke(request)\n",
+   "language": "python",
+   "explanation": "This creates a handler for a runnable and invokes it with an HTTP request."
+  },
+  "useCases": [
+   {
+    "title": "Handle one request",
+    "scenario": "Expose a LangChain runnable through a FastAPI route."
+   },
+   {
+    "title": "Apply request configuration",
+    "scenario": "Pass per-request runnable settings from a client."
+   },
+   {
+    "title": "Return callback events",
+    "scenario": "Inspect execution callbacks in the response."
+   },
+   {
+    "title": "Create feedback tokens",
+    "scenario": "Collect user feedback for a run."
+   }
+  ],
+  "related": [
+   "APIHandler",
+   "_get_config_and_input",
+   "InvokeRequest",
+   "InvokeResponse",
+   "AsyncEventAggregatorCallback",
+   "_json_encode_response"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "How does `invoke` execute a request?",
+    "answer": "The method gets the input and configuration through `_get_config_and_input`. It then calls the runnable's asynchronous `ainvoke` method and returns a JSON response.",
+    "followUp": "How are callback events handled? An `AsyncEventAggregatorCallback` is added to the configuration, and collected events are included only when callback events are enabled."
+   },
+   {
+    "question": "How is request input validated?",
+    "answer": "The request input is validated against the runnable's input schema after configuration is applied. This supports runnables whose schema depends on configuration.",
+    "followUp": "Why can validation errors reach the client? Validation errors are converted into request-validation errors so the HTTP layer can return them as client-side errors."
+   },
+   {
+    "question": "How does `invoke` form its response?",
+    "answer": "The output is serialized with the handler's serializer before being placed in the invoke response model. `_json_encode_response` then encodes that model as a JSON response and removes a `root` wrapper when needed.",
+    "followUp": "What happens when feedback is enabled? The handler creates a presigned feedback token for the run and returns it with the response."
+   }
+  ],
+  "keyPoints": [
+   "`invoke` runs a configured runnable with request input.",
+   "The request can provide configuration as a compressed hash.",
+   "A configuration hash is validated before it is used.",
+   "The method adds an event aggregator callback to collect callback events.",
+   "The runnable is called asynchronously and the method waits for its result.",
+   "Collected callback events have exceptions scrubbed before they are returned."
+  ],
+  "gotchas": [
+   "The normal invoke request model is not used because configurable runnables can change their input schema.",
+   "A server configuration is applied last, so it overrides earlier configuration values."
+  ],
+  "checkedAt": "2026-12-05"
+ },
+ "APIHandler.output_schema": {
+  "sourceUrl": "https://github.com/langchain-ai/langserve/blob/main/langserve/api_handler.py",
+  "sourceTitle": "langserve/langserve/api_handler.py at main · langchain-ai/langserve · GitHub",
+  "summary": "`APIHandler.output_schema` returns the output model generated from a LangChain runnable's output schema. LangServe uses this model when building API response schemas.",
+  "explanation": "`output_schema` is exposed as a property on an `APIHandler` instance. The handler builds an output model from the runnable's output schema and stores it for later use by the API request and response models.",
+  "syntax": "APIHandler.output_schema",
+  "parameters": [],
+  "returns": "The generated output schema model for the runnable.",
+  "example": {
+   "title": "Read the output schema",
+   "code": "from langserve.api_handler import APIHandler\n\nhandler = APIHandler(runnable)\noutput_model = handler.output_schema\nprint(output_model)",
+   "language": "python",
+   "explanation": "This creates an API handler and reads the generated output schema model."
+  },
+  "useCases": [
+   {
+    "title": "Inspect API output types",
+    "scenario": "Inspect the schema that an API handler will expose for runnable results."
+   },
+   {
+    "title": "Understand response models",
+    "scenario": "Use the generated model when examining or documenting invoke and batch responses."
+   }
+  ],
+  "related": [
+   "APIHandler",
+   "get_output_schema",
+   "create_invoke_response_model",
+   "create_batch_response_model",
+   "with_types"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "What does `APIHandler.output_schema` return?",
+    "answer": "The property returns the output model generated from the runnable's output schema. That model is created while the handler is initialized and is stored internally.",
+    "followUp": "Why generate a model? It lets the serving layer describe and validate the runnable's output through the API schema."
+   },
+   {
+    "question": "How is the output model built?",
+    "answer": "The handler calls the runnable's `get_output_schema()` method and resolves the result into a model. It then uses that model when creating response models.",
+    "followUp": "What should you do when resolution fails? Set the runnable's input or output type explicitly with `with_types`."
+   },
+   {
+    "question": "What output-model limitation is documented?",
+    "answer": "The output schema cannot use a Pydantic v1 model. The code checks for that type and raises an error telling the user to use `pydantic.BaseModel`.",
+    "followUp": "Why is this a useful validation? It prevents incompatible schema models from entering the generated API definitions."
+   }
+  ],
+  "keyPoints": [
+   "The resolved output model is used to create the invoke response model.",
+   "The same output model is used to create the batch response model.",
+   "The handler creates separate request models for streaming operations while keeping the output model for generated responses."
+  ],
+  "gotchas": [
+   "The output type must be resolvable into a supported model. If schema resolution fails, the handler raises an error and suggests setting the runnable's type explicitly with `with_types`.",
+   "Pydantic v1 output models are rejected. Use `pydantic.BaseModel` instead of `pydantic.v1.BaseModel`."
+  ],
+  "checkedAt": "2026-12-05"
+ },
+ "APIHandler.playground": {
+  "sourceUrl": "https://github.com/langchain-ai/langserve/blob/main/langserve/api_handler.py",
+  "sourceTitle": "langserve/langserve/api_handler.py at main · langchain-ai/langserve · GitHub",
+  "summary": "APIHandler prepares the REST API behavior for a LangChain runnable. It validates requests, creates request and response models, and controls optional features such as streaming, tracing, feedback, and playground support.",
+  "explanation": "APIHandler wraps a runnable and prepares the request and response models used by its REST endpoints. It validates incoming JSON, combines request configuration with server settings, and can support invoke, batch, stream, log, event, feedback, and playground features.",
+  "syntax": "APIHandler(runnable, path, *, prefix=\"\", input_type=\"auto\", output_type=\"auto\", config_keys=(\"configurable\",), include_callback_events=False, enable_feedback_endpoint=False, token_feedback_config=None, enable_public_trace_link_endpoint=False, per_req_config_modifier=None, stream_log_name_allow_list=None, playground_type=\"default\", astream_events_version=\"v2\", serializer=None)",
+  "parameters": [
+   {
+    "name": "runnable",
+    "type": "Runnable",
+    "description": "Runnable to expose through the handler."
+   },
+   {
+    "name": "path",
+    "type": "str",
+    "description": "API path used for the runnable."
+   },
+   {
+    "name": "prefix",
+    "type": "str",
+    "description": "Optional router prefix added to the full URL."
+   },
+   {
+    "name": "input_type",
+    "type": "Any",
+    "description": "Input type used for request validation; auto uses the runnable input type."
+   },
+   {
+    "name": "output_type",
+    "type": "Any",
+    "description": "Output type used for response validation; auto uses the runnable output type."
+   },
+   {
+    "name": "config_keys",
+    "type": "Sequence[str]",
+    "description": "Configuration keys accepted from clients."
+   },
+   {
+    "name": "include_callback_events",
+    "type": "bool",
+    "description": "Whether callback events appear in responses."
+   },
+   {
+    "name": "enable_feedback_endpoint",
+    "type": "bool",
+    "description": "Whether to enable the feedback endpoint."
+   },
+   {
+    "name": "token_feedback_config",
+    "type": "Optional[TokenFeedbackConfig]",
+    "description": "Optional token-feedback settings."
+   },
+   {
+    "name": "enable_public_trace_link_endpoint",
+    "type": "bool",
+    "description": "Whether to enable the public trace-link endpoint."
+   },
+   {
+    "name": "per_req_config_modifier",
+    "type": "Optional[PerRequestConfigModifier]",
+    "description": "Function that can modify configuration per request."
+   },
+   {
+    "name": "stream_log_name_allow_list",
+    "type": "Optional[Sequence[str]]",
+    "description": "Allowed names for stream-log output."
+   }
+  ],
+  "returns": "None; the constructor initializes the handler and its generated request and response models.",
+  "example": {
+   "title": "Create an API handler",
+   "code": "from langserve import APIHandler\n\nhandler = APIHandler(runnable, path=\"/demo\")\n\n# The handler exposes request and response models.\nInvokeRequest = handler.InvokeRequest\nInvokeResponse = handler.InvokeResponse",
+   "language": "python",
+   "explanation": "Create an API handler around a runnable and access its generated validation models."
+  },
+  "useCases": [
+   {
+    "title": "Serve a runnable",
+    "scenario": "Expose a runnable through a FastAPI or Starlette application."
+   },
+   {
+    "title": "Validate API data",
+    "scenario": "Check or reuse the generated models for endpoint payloads."
+   },
+   {
+    "title": "Return callback events",
+    "scenario": "Allow clients to receive execution trace events."
+   },
+   {
+    "title": "Modify configuration per request",
+    "scenario": "Change configuration using request information before execution."
+   }
+  ],
+  "related": [
+   "Runnable",
+   "RunnableConfig",
+   "InvokeRequest",
+   "BatchRequest",
+   "StreamRequest",
+   "StreamLogRequest",
+   "StreamEventsRequest",
+   "InvokeResponse"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "What does APIHandler provide?",
+    "answer": "APIHandler creates the endpoint-related models for a runnable. Its properties expose models for invoke, batch, stream, stream-log, and stream-events requests, plus invoke and batch responses.",
+    "followUp": "How is request data validated? The handler reads JSON, validates the shallow request shape, unpacks configuration, and then combines it with defaults and server configuration."
+   },
+   {
+    "question": "What are the main constructor inputs?",
+    "answer": "The handler accepts a runnable, an API path, and optional type and configuration settings. It uses these values to build validation models and support the runnable's REST operations.",
+    "followUp": "Which type settings are preferred? The documentation favors runnable.with_types(input_type=..., output_type=...) over the handler's input_type and output_type arguments."
+   },
+   {
+    "question": "Which optional features affect responses or request handling?",
+    "answer": "The handler can include callback events in responses when include_callback_events is true. It also supports feedback, public trace links, per-request configuration modification, stream-log filtering, playground selection, event-stream versions, and a custom serializer.",
+    "followUp": "What security concern applies to callback events? Trace events may contain sensitive server data, so they must be reviewed before being returned to clients."
+   }
+  ],
+  "keyPoints": [
+   "The class is built around a runnable and provides the endpoint implementations associated with it.",
+   "Its endpoint methods use Starlette request and response objects, as used by FastAPI.",
+   "Incoming request objects are validated by the handler before the runnable is called.",
+   "With automatic input typing, the handler uses the runnable's declared InputType.",
+   "With automatic output typing, the handler uses the runnable's declared OutputType.",
+   "The InvokeRequest property returns the generated model for invoke requests."
+  ],
+  "gotchas": [
+   "The accepted configuration keys do not include run_name; the handler sets it from the API path.",
+   "Callback events can expose server-side trace details, so enable them only when those details are safe to send.",
+   "input_type and output_type are supported, but the documentation recommends setting types with runnable.with_types instead."
+  ],
+  "checkedAt": "2026-12-05"
+ },
+ "APIHandler.stream": {
+  "sourceUrl": "https://github.com/langchain-ai/langserve/blob/main/langserve/api_handler.py",
+  "sourceTitle": "langserve/langserve/api_handler.py at main · langchain-ai/langserve · GitHub",
+  "summary": "`APIHandler` builds the REST API machinery for a LangChain runnable. It validates requests and responses and supports invoke, batch, streaming, configuration, callbacks, feedback, and serialization settings.",
+  "explanation": "`APIHandler` wraps a runnable and prepares validation models for its input, output, configuration, and streaming requests. It also stores endpoint settings such as the URL path, accepted configuration keys, serializer, callback events, feedback, and per-request configuration changes.",
+  "syntax": "APIHandler(runnable, path=\"\", prefix=\"\", *, input_type=\"auto\", output_type=\"auto\", config_keys=(\"configurable\",), include_callback_events=False, enable_feedback_endpoint=False, token_feedback_config=None, enable_public_trace_link_endpoint=False, per_req_config_modifier=None, stream_log_name_allow_list=None, playground_type=\"default\", astream_events_version=\"v2\", serializer=None)",
+  "parameters": [
+   {
+    "name": "runnable",
+    "type": "Runnable",
+    "description": "The runnable to serve."
+   },
+   {
+    "name": "path",
+    "type": "str",
+    "description": "The URL path used to serve the runnable."
+   },
+   {
+    "name": "prefix",
+    "type": "str",
+    "description": "A prefix added before the path, such as a router prefix."
+   },
+   {
+    "name": "input_type",
+    "type": "Union[Type, Literal[\"auto\"]]",
+    "description": "Type used for input validation; `auto` uses the runnable input type."
+   },
+   {
+    "name": "output_type",
+    "type": "Union[Type, Literal[\"auto\"]]",
+    "description": "Type used for output validation; `auto` uses the runnable output type."
+   },
+   {
+    "name": "config_keys",
+    "type": "Sequence[str]",
+    "description": "Configuration keys accepted by the API."
+   },
+   {
+    "name": "include_callback_events",
+    "type": "bool",
+    "description": "Whether callback events are included in responses."
+   },
+   {
+    "name": "enable_feedback_endpoint",
+    "type": "bool",
+    "description": "Whether to enable the feedback endpoint."
+   },
+   {
+    "name": "token_feedback_config",
+    "type": "Optional[TokenFeedbackConfig]",
+    "description": "Configuration for token-based feedback."
+   },
+   {
+    "name": "enable_public_trace_link_endpoint",
+    "type": "bool",
+    "description": "Whether to enable the public trace-link endpoint."
+   },
+   {
+    "name": "per_req_config_modifier",
+    "type": "Optional[PerRequestConfigModifier]",
+    "description": "Function that modifies per-request runnable configuration."
+   },
+   {
+    "name": "stream_log_name_allow_list",
+    "type": "Optional[Sequence[str]]",
+    "description": "Names allowed in stream-log output."
+   }
+  ],
+  "returns": "None; the constructor initializes the API handler and its generated request and response models.",
+  "example": {
+   "title": "Create an API handler",
+   "code": "from langserve import APIHandler\n\nhandler = APIHandler(runnable, path=\"/run\")\n",
+   "language": "python",
+   "explanation": "This creates a handler for a runnable at the `/run` path. The handler provides request models and endpoint implementations for invoking, batching, and streaming."
+  },
+  "useCases": [
+   {
+    "title": "Serve a runnable as an API",
+    "scenario": "Expose a runnable through a FastAPI or Starlette-based service."
+   },
+   {
+    "title": "Limit client configuration",
+    "scenario": "Accept only selected runtime configuration values."
+   },
+   {
+    "title": "Modify configuration per request",
+    "scenario": "Read request data such as authentication headers and apply it to one run."
+   },
+   {
+    "title": "Stream results and events",
+    "scenario": "Provide streamed results and optional trace events to clients."
+   }
+  ],
+  "related": [
+   "Runnable",
+   "RunnableConfig",
+   "create_invoke_request_model",
+   "create_batch_request_model",
+   "create_stream_request_model",
+   "create_stream_log_request_model",
+   "create_stream_events_request_model",
+   "WellKnownLCSerializer"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "What does `APIHandler` do?",
+    "answer": "The handler accepts a runnable and creates request and response models from its input and output types. It also exposes endpoint implementations for operations such as invoke, batch, stream, and stream log.",
+    "followUp": "How can input and output types be selected? The handler can use the runnable's types automatically, or explicit types; the documentation favors `runnable.with_types(input_type=..., output_type=...)`."
+   },
+   {
+    "question": "How does configuration filtering work?",
+    "answer": "`config_keys` controls which configuration keys the API accepts. It defaults to the `configurable` key and is used when the runnable supports configuration.",
+    "followUp": "Can a client configure `run_name`? No. The handler rejects `run_name` in `config_keys` and assigns the run name from the API base path."
+   },
+   {
+    "question": "When would you use `per_req_config_modifier`?",
+    "answer": "A `per_req_config_modifier` can update the runnable configuration for one request. It receives the configuration dictionary and the raw request, which is useful for reading request headers such as credentials.",
+    "followUp": "What limits those changes? Only keys listed in `config_keys` can be modified by this function."
+   }
+  ],
+  "keyPoints": [
+   "Construct `APIHandler` with a runnable and its serving path.",
+   "Input validation uses the runnable's input type by default, or a supplied custom type.",
+   "Output validation uses the runnable's output type by default, or a supplied custom type.",
+   "Use `config_keys` to restrict which configuration keys clients may send.",
+   "The handler uses Starlette request and response objects, so it fits FastAPI-style applications.",
+   "The stream-events endpoint supports a selectable version, with `v2` as the default in this signature."
+  ],
+  "gotchas": [
+   "Do not include `run_name` in `config_keys`; the handler rejects it because the run name is set from the API path.",
+   "The streaming and stream-log endpoints require the `sse_starlette` package.",
+   "Callback events can expose server-side trace data, so avoid enabling them when those events contain sensitive information."
+  ],
+  "checkedAt": "2026-12-05"
+ },
+ "APIHandler.stream_log": {
+  "sourceUrl": "https://github.com/langchain-ai/langserve/blob/main/langserve/api_handler.py",
+  "sourceTitle": "langserve/langserve/api_handler.py at main · langchain-ai/langserve · GitHub",
+  "summary": "APIHandler creates the request and response models and endpoint implementations needed to serve a LangChain runnable. It validates requests and supports invoke, batch, streaming, configuration, serialization, feedback, and trace options.",
+  "explanation": "APIHandler builds request and response models for a runnable and validates incoming data. It provides implementations for invoke, batch, stream, stream-log, and stream-events operations, while selected configuration keys can be accepted and modified per request.",
+  "syntax": "APIHandler(runnable, path=\"\", prefix=\"\", *, input_type=\"auto\", output_type=\"auto\", config_keys=(\"configurable\",), include_callback_events=False, enable_feedback_endpoint=False, token_feedback_config=None, enable_public_trace_link_endpoint=False, per_req_config_modifier=None, stream_log_name_allow_list=None, playground_type=\"default\", astream_events_version=\"v2\", serializer=None)",
+  "parameters": [
+   {
+    "name": "runnable",
+    "type": "Runnable",
+    "description": "Runnable to serve."
+   },
+   {
+    "name": "path",
+    "type": "str",
+    "description": "Path used to serve the runnable."
+   },
+   {
+    "name": "prefix",
+    "type": "str",
+    "description": "Optional router prefix added to the path."
+   },
+   {
+    "name": "input_type",
+    "type": "Any",
+    "description": "Type used for input validation; defaults to auto."
+   },
+   {
+    "name": "output_type",
+    "type": "Any",
+    "description": "Type used for output validation; defaults to auto."
+   },
+   {
+    "name": "config_keys",
+    "type": "Sequence[str]",
+    "description": "Accepted runnable configuration keys."
+   },
+   {
+    "name": "include_callback_events",
+    "type": "bool",
+    "description": "Whether callback events are included in responses."
+   },
+   {
+    "name": "enable_feedback_endpoint",
+    "type": "bool",
+    "description": "Whether to enable the feedback endpoint."
+   },
+   {
+    "name": "token_feedback_config",
+    "type": "Optional[TokenFeedbackConfig]",
+    "description": "Optional token-feedback configuration."
+   },
+   {
+    "name": "enable_public_trace_link_endpoint",
+    "type": "bool",
+    "description": "Whether to enable the public trace-link endpoint."
+   },
+   {
+    "name": "per_req_config_modifier",
+    "type": "Optional[PerRequestConfigModifier]",
+    "description": "Function that modifies per-request runnable configuration."
+   },
+   {
+    "name": "stream_log_name_allow_list",
+    "type": "Optional[Sequence[str]]",
+    "description": "Names allowed in streamed logs."
+   }
+  ],
+  "returns": "An API handler object with request and response models and implementations for runnable endpoints.",
+  "example": {
+   "title": "Create an API handler",
+   "code": "from langserve import APIHandler\n\nhandler = APIHandler(runnable, path=\"/echo\")\n\nresponse = await handler.invoke(request)\n",
+   "language": "python",
+   "explanation": "Create an API handler for a runnable, then use its invoke implementation with a request."
+  },
+  "useCases": [
+   {
+    "title": "Serve a runnable",
+    "scenario": "Expose a runnable through a FastAPI or Starlette service."
+   },
+   {
+    "title": "Limit configuration",
+    "scenario": "Accept only selected configurable values from clients."
+   },
+   {
+    "title": "Modify configuration per request",
+    "scenario": "Add request-derived values such as credentials to a run."
+   },
+   {
+    "title": "Support streaming",
+    "scenario": "Return streamed output and run events."
+   }
+  ],
+  "related": [
+   "InvokeRequest",
+   "BatchRequest",
+   "StreamRequest",
+   "StreamLogRequest",
+   "StreamEventsRequest",
+   "InvokeResponse",
+   "BatchResponse",
+   "PerRequestConfigModifier"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "What does APIHandler provide?",
+    "answer": "APIHandler accepts a runnable and creates request and response models from its input and output types. It then validates request data before the runnable is called.",
+    "followUp": "How can custom validation types be supplied? Use runnable.with_types(input_type=..., output_type=...), which the documentation recommends over the handler's input_type and output_type parameters."
+   },
+   {
+    "question": "How is runnable configuration controlled?",
+    "answer": "config_keys limits which configuration fields clients may send. The default accepted key is configurable, and the handler also rejects run_name as a configurable key.",
+    "followUp": "How can request-specific configuration be changed? Pass per_req_config_modifier; it receives the configuration dictionary and request, but only keys allowed by config_keys can be modified."
+   },
+   {
+    "question": "What is required for streaming?",
+    "answer": "The handler supports streaming endpoints, including stream, stream_log, and stream_events. sse_starlette must be installed before creating the handler for these endpoints.",
+    "followUp": "How can streaming output be restricted? Use stream_log_name_allow_list to limit log names that stream_log and stream_events may expose."
+   }
+  ],
+  "keyPoints": [
+   "APIHandler connects a runnable to the endpoint implementations used by LangServe.",
+   "Input validation uses the runnable's inferred type by default, or a supplied custom type.",
+   "Output validation also uses the runnable's inferred type unless a custom type is provided.",
+   "Only configuration keys listed in config_keys are accepted when the runnable supports configuration.",
+   "A per-request configuration modifier receives the runnable configuration as a dictionary and can use request data.",
+   "A custom serializer can control output serialization; otherwise the default serializer is used."
+  ],
+  "gotchas": [
+   "The stream and stream-log endpoints require the sse-starlette package. Without it, handler creation raises ImportError.",
+   "Do not include run_name in config_keys. The handler sets this value from the API path.",
+   "A custom path must begin with a slash.",
+   "Callback events are a beta feature. Avoid exposing sensitive information in them."
+  ],
+  "checkedAt": "2026-12-05"
+ },
+ "astream_events_version": {
+  "sourceUrl": "https://github.com/langchain-ai/langserve/blob/main/langserve/server.py",
+  "sourceTitle": "langserve/langserve/server.py at main · langchain-ai/langserve · GitHub",
+  "summary": "`astream_events_version` chooses the version of the stream-events endpoint. It accepts `\"v1\"` or `\"v2\"` and defaults to `\"v2\"`.",
+  "explanation": "`astream_events_version` selects the event format used by LangServe's event-streaming endpoint. The accepted values are `\"v1\"` and `\"v2\"`; the function defaults to `\"v2\"` when no value is supplied.",
+  "syntax": "astream_events_version: Literal[\"v1\", \"v2\"] = \"v2\"",
+  "parameters": [
+   {
+    "name": "astream_events_version",
+    "type": "Literal[\"v1\", \"v2\"]",
+    "description": "The event-stream format to use. Allowed values are `\"v1\"` and `\"v2\"`; the default is `\"v2\"`."
+   }
+  ],
+  "returns": "No return value; the option configures routes registered by `add_routes`.",
+  "example": {
+   "title": "Add routes for a runnable",
+   "code": "from langserve import add_routes\nfrom langchain_core.runnables import RunnableLambda\nfrom fastapi import FastAPI\n\napp = FastAPI()\nrunnable = RunnableLambda(lambda text: text.upper())\nadd_routes(app, runnable, path=\"/upper\")",
+   "language": "python",
+   "explanation": "This adds LangServe routes for a runnable at the `/upper` path."
+  },
+  "useCases": [
+   {
+    "title": "Keep an older client working",
+    "scenario": "A client already parses the older event format."
+   },
+   {
+    "title": "Use the default event version",
+    "scenario": "A new client uses the current event format."
+   }
+  ],
+  "related": [
+   "add_routes",
+   "astream_events",
+   "Runnable",
+   "stream"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "What does `astream_events_version` control?",
+    "answer": "It chooses which version of the stream-events endpoint format LangServe uses. The documented choices are `v1` and `v2`, and `v2` is the default.",
+    "followUp": "Why keep the option typed as a literal set? It prevents unsupported version names from being passed through the function interface."
+   },
+   {
+    "question": "How do you select the event-stream version?",
+    "answer": "Set it to `\"v1\"` or `\"v2\"` when calling `add_routes`. Leaving it out uses `\"v2\"`.",
+    "followUp": "What should a client do when changing the value? It should parse the selected event format and test compatibility with the server."
+   },
+   {
+    "question": "Does this option change every LangServe route?",
+    "answer": "The option affects the stream-events endpoint, not the ordinary invoke, batch, or basic stream routes. The server adds event streaming only when the runnable and installed core version support it.",
+    "followUp": "What dependency concern exists? LangServe may be upgraded independently, but event streaming still needs a compatible recent `langchain-core`."
+   }
+  ],
+  "keyPoints": [
+   "The parameter accepts only `v1` or `v2`.",
+   "It selects the version used by the stream-events endpoint.",
+   "If omitted, the option uses `v2`.",
+   "The event-stream route relies on runnable support for streaming events."
+  ],
+  "gotchas": [
+   "The default is `v2`, so clients that expect the older event format must set `astream_events_version=\"v1\"` explicitly.",
+   "Event streaming depends on support from a recent `langchain-core` version."
+  ],
+  "checkedAt": "2026-12-05"
+ },
+ "CustomUserType": {
+  "sourceUrl": "https://github.com/langchain-ai/langserve/blob/main/langserve/schema.py",
+  "sourceTitle": "langserve/langserve/schema.py at main · langchain-ai/langserve · GitHub",
+  "summary": "`CustomUserType` is a Pydantic model base for custom server-side decoding in LangServe. It keeps decoded input as a model instead of a dictionary.",
+  "explanation": "`CustomUserType` is a Pydantic v1 model base for custom input types in LangServe. When a server receives a value using a subclass, it keeps the decoded value as a Pydantic model instead of changing it to a dictionary. A `type` field can help Pydantic select the right member of a union.",
+  "syntax": "class CustomUserType(BaseModelV1):",
+  "parameters": [],
+  "returns": "A subclass instance is retained as a Pydantic model during server-side decoding.",
+  "example": {
+   "title": "Create a custom user type",
+   "code": "from langserve.schema import CustomUserType\n\nclass User(CustomUserType):\n    type: str = \"user\"\n    name: str\n\nuser = User(name=\"Ada\")\nprint(user.name)",
+   "language": "python",
+   "explanation": "Define a Pydantic model that inherits from `CustomUserType`, then create and use it as a typed value."
+  },
+  "useCases": [
+   {
+    "title": "Typed request decoding",
+    "scenario": "A request payload should become a typed Pydantic model on the server."
+   },
+   {
+    "title": "Discriminated unions",
+    "scenario": "Several request shapes must be selected from one union."
+   }
+  ],
+  "related": [
+   "SharedResponseMetadata",
+   "FeedbackToken",
+   "InvokeResponseMetadata"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "What problem does `CustomUserType` solve?",
+    "answer": "A subclass tells LangServe to keep the decoded request value as a Pydantic model. Without this custom type, the equivalent decoded representation is a dictionary.",
+    "followUp": "Why add a `type` field? It gives Pydantic a discriminator that can distinguish members of a tagged union."
+   },
+   {
+    "question": "How should a custom type be declared?",
+    "answer": "The class inherits from Pydantic v1's `BaseModel`. Define the fields on a subclass, and optionally add a `type` field so Pydantic can discriminate union alternatives.",
+    "followUp": "What should be checked when a union still fails? Verify that each alternative has a distinct discriminator value and that the incoming data includes it."
+   },
+   {
+    "question": "What is a key limitation of this class?",
+    "answer": "The class is limited to server-side behavior. It specifies the desired decoding behavior and does not provide a general client-side representation.",
+    "followUp": "How should client code handle the value? Treat the API payload according to the request schema rather than assuming the client receives a Pydantic object."
+   }
+  ],
+  "keyPoints": [
+   "Create your own decoded input model by subclassing `CustomUserType`.",
+   "Its purpose is to deserialize data into a Pydantic model instead of the matching dictionary form.",
+   "Add a `type` attribute when the model may be one option in a discriminated union.",
+   "The type attribute gives Pydantic information for choosing the correct union member.",
+   "On the server, decoded input remains a Pydantic model instance."
+  ],
+  "gotchas": [
+   "This class controls server-side decoding only. It does not define a client-side type.",
+   "Use it to control how request data is decoded, not to change the output format."
+  ],
+  "checkedAt": "2026-12-05"
+ },
+ "dependencies": {
+  "sourceUrl": "https://github.com/langchain-ai/langserve/blob/main/langserve/server.py",
+  "sourceTitle": "langserve/langserve/server.py at main · langchain-ai/langserve · GitHub",
+  "summary": "`add_routes` exposes a stateless LangChain runnable through FastAPI routes. It can add invoke, batch, streaming, schema, playground, feedback, and trace-link endpoints.",
+  "explanation": "`add_routes` registers FastAPI routes for a stateless LangChain runnable. It can expose invocation, batch execution, streaming, schemas, a playground, and optional feedback or trace-link endpoints. Endpoint groups can be enabled or disabled, and dependencies can apply to each route.",
+  "syntax": "add_routes(app: Union[FastAPI, APIRouter], runnable: Runnable, *, path: str = \"\", input_type: Union[Type, Literal[\"auto\"]] = \"auto\", output_type: Union[Type, Literal[\"auto\"]] = \"auto\", config_keys: Optional[Sequence[str]] = None, include_callback_events: bool = False, per_req_config_modifier: Optional[PerRequestConfigModifier] = None, enable_feedback_endpoint: bool = _is_hosted(), token_feedback_config: Optional[TokenFeedbackConfig] = None, enable_public_trace_link_endpoint: bool = False, disabled_endpoints: Optional[Sequence[EndpointName]] = None, stream_log_name_allow_list: Optional[Sequence[str]] = None, enabled_endpoints: Optional[Sequence[EndpointName]] = None, dependencies: Optional[Sequence[Depends]] = None, playground_type: Literal[\"default\", \"chat\"] = \"default\", astream_events_version: Literal[\"v1\", \"v2\"] = \"v2\", serializer: Optional[Serializer] = None) -> None",
+  "parameters": [
+   {
+    "name": "app",
+    "type": "FastAPI | APIRouter",
+    "description": "FastAPI application or router that receives the generated routes."
+   },
+   {
+    "name": "runnable",
+    "type": "Runnable",
+    "description": "Stateless LangChain runnable to expose."
+   },
+   {
+    "name": "path",
+    "type": "str",
+    "description": "Prefix placed before every generated route."
+   },
+   {
+    "name": "input_type",
+    "type": "Any",
+    "description": "Input type used for request validation; `auto` uses the runnable type."
+   },
+   {
+    "name": "output_type",
+    "type": "Any",
+    "description": "Output type used for response validation; `auto` uses the runnable type."
+   },
+   {
+    "name": "config_keys",
+    "type": "Optional[Sequence[str]]",
+    "description": "Configuration keys accepted for configurable runnables."
+   },
+   {
+    "name": "include_callback_events",
+    "type": "bool",
+    "description": "Whether callback events are included in responses."
+   },
+   {
+    "name": "per_req_config_modifier",
+    "type": "Optional[PerRequestConfigModifier]",
+    "description": "Optional function for changing configuration per request."
+   },
+   {
+    "name": "enable_feedback_endpoint",
+    "type": "bool",
+    "description": "Whether to enable the feedback endpoint."
+   },
+   {
+    "name": "enable_public_trace_link_endpoint",
+    "type": "bool",
+    "description": "Whether to enable the public trace-link endpoint."
+   },
+   {
+    "name": "disabled_endpoints",
+    "type": "Optional[Sequence[EndpointName]]",
+    "description": "Endpoint groups to disable."
+   },
+   {
+    "name": "enabled_endpoints",
+    "type": "Optional[Sequence[EndpointName]]",
+    "description": "Endpoint groups to enable."
+   }
+  ],
+  "returns": "None. The function registers routes on the supplied FastAPI app or APIRouter.",
+  "example": {
+   "title": "Expose a runnable with FastAPI",
+   "code": "from fastapi import FastAPI\nfrom langchain_core.runnables import RunnableLambda\nfrom langserve import add_routes\n\napp = FastAPI()\nrunnable = RunnableLambda(lambda text: text.upper())\nadd_routes(app, runnable, path=\"/upper\")",
+   "language": "python",
+   "explanation": "This adds HTTP routes for a runnable under `/upper`."
+  },
+  "useCases": [
+   {
+    "title": "Serve a runnable",
+    "scenario": "Create an HTTP API for one LangChain runnable."
+   },
+   {
+    "title": "Run batches",
+    "scenario": "Support clients that submit several inputs in one request."
+   },
+   {
+    "title": "Stream results",
+    "scenario": "Show generated and intermediate output as it becomes available."
+   },
+   {
+    "title": "Publish schemas",
+    "scenario": "Let clients inspect accepted input, output, or configuration fields."
+   }
+  ],
+  "related": [
+   "Runnable",
+   "FastAPI",
+   "APIRouter",
+   "EndpointName",
+   "PerRequestConfigModifier",
+   "TokenFeedbackConfig",
+   "Serializer",
+   "sse_starlette"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "What does `add_routes` do?",
+    "answer": "`add_routes` takes a FastAPI app or router, a runnable, and an optional path. It registers routes such as `/invoke`, `/batch`, `/stream`, and schema endpoints under that path.",
+    "followUp": "How can route exposure be controlled? Use `enabled_endpoints` or `disabled_endpoints` to select endpoint groups."
+   },
+   {
+    "question": "How are input and output types selected?",
+    "answer": "The default input and output types come from the runnable. Custom types can be supplied, but the documentation recommends using `runnable.with_types(input_type=..., output_type=...)` instead.",
+    "followUp": "Why use `with_types`? It keeps type configuration on the runnable and avoids relying on parameters that may later be deprecated."
+   },
+   {
+    "question": "How does streaming work?",
+    "answer": "Streaming routes return server-sent events through `sse_starlette`. The `astream_events_version` option selects version `v1` or `v2`, with `v2` as the default.",
+    "followUp": "What dependency is required? `sse_starlette` must be installed before the stream and stream-log endpoints can be implemented."
+   }
+  ],
+  "keyPoints": [
+   "Routes can be added to either a FastAPI application or an APIRouter.",
+   "The invoke endpoint runs the runnable once with one input.",
+   "The batch endpoint runs the runnable for multiple inputs.",
+   "The stream endpoint sends output progressively instead of waiting for the complete result.",
+   "The stream-log endpoint can send intermediate runnable outputs.",
+   "The input-schema endpoint reports the runnable's accepted input shape."
+  ],
+  "gotchas": [
+   "Pass a stateless runnable. Stateful runnables are not supported.",
+   "The path must begin with `/` when it is not empty.",
+   "Install `sse_starlette` if streaming or stream-log routes are needed."
+  ],
+  "checkedAt": "2026-12-05"
+ },
+ "disabled_endpoints": {
+  "sourceUrl": "https://github.com/langchain-ai/langserve/blob/main/langserve/server.py",
+  "sourceTitle": "langserve/langserve/server.py at main · langchain-ai/langserve · GitHub",
+  "summary": "`disabled_endpoints` is a list or tuple of route names that `add_routes` should not register. If omitted, associated endpoints are enabled by default.",
+  "explanation": "`disabled_endpoints` controls which routes `add_routes` creates for a runnable. Pass a sequence of known endpoint names, such as `\"playground\"`; if you omit both endpoint-selection options, the associated endpoints are enabled by default.",
+  "syntax": "add_routes(app, runnable, *, disabled_endpoints=None)",
+  "parameters": [
+   {
+    "name": "disabled_endpoints",
+    "type": "Optional[Sequence[EndpointName]]",
+    "description": "The endpoint names to disable. The documentation lists invoke, batch, stream, stream_log, playground, input_schema, output_schema, config_schema, and config_hashes."
+   }
+  ],
+  "returns": "No return value is documented for this option; `add_routes` registers routes on the supplied FastAPI app or router.",
+  "example": {
+   "title": "Disable the playground endpoint",
+   "code": "from fastapi import FastAPI\nfrom langchain_core.runnables import RunnableLambda\nfrom langserve import add_routes\n\napp = FastAPI()\nrunnable = RunnableLambda(lambda text: text.upper())\nadd_routes(app, runnable, path=\"/upper\", disabled_endpoints=[\"playground\"])\n",
+   "language": "python",
+   "explanation": "This adds runnable API routes under `/upper` and disables the playground route."
+  },
+  "useCases": [
+   {
+    "title": "Hide the playground route",
+    "scenario": "Production API"
+   },
+   {
+    "title": "Turn off schema or streaming routes",
+    "scenario": "Reduced API surface"
+   }
+  ],
+  "related": [
+   "add_routes",
+   "enabled_endpoints",
+   "KNOWN_ENDPOINTS",
+   "EndpointName",
+   "playground"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "What does `disabled_endpoints` do?",
+    "answer": "`disabled_endpoints` is an optional sequence of endpoint names passed to `add_routes`. The selected routes are not registered, while other associated routes remain available.",
+    "followUp": "How can you allow only a small set of routes? Use `enabled_endpoints` instead, and do not pass `disabled_endpoints` at the same time."
+   },
+   {
+    "question": "How are endpoint names validated?",
+    "answer": "The implementation lowercases every supplied name and checks it against the known endpoint set. An unknown name raises `ValueError`.",
+    "followUp": "Why normalize case? It lets endpoint names such as `PLAYGROUND` match the internal lowercase name."
+   },
+   {
+    "question": "What happens when `disabled_endpoints` is omitted?",
+    "answer": "If neither endpoint option is supplied, the implementation enables the associated invoke, batch, stream, stream-log, stream-events, playground, schema, config-hash, and token-feedback routes according to its defaults. Supplying disabled names turns off only those named routes.",
+    "followUp": "What is excluded from the general endpoint list? Feedback and public trace-link behavior are controlled by their own flags."
+   }
+  ],
+  "keyPoints": [
+   "The option accepts an optional sequence of endpoint names.",
+   "Documented names include invoke, batch, stream, stream-log, and playground.",
+   "Schema routes and config-hash variants can also be disabled.",
+   "A typical use is disabling the playground while leaving other routes enabled."
+  ],
+  "gotchas": [
+   "Do not provide `enabled_endpoints` and `disabled_endpoints` together.",
+   "Names outside the documented endpoint set cause a validation error.",
+   "Pass a list or tuple, not a single endpoint string."
+  ],
+  "checkedAt": "2026-12-05"
+ },
+ "enable_feedback_endpoint": {
+  "sourceUrl": "https://github.com/langchain-ai/langserve/blob/main/langserve/server.py",
+  "sourceTitle": "langserve/langserve/server.py at main · langchain-ai/langserve · GitHub",
+  "summary": "enable_feedback_endpoint controls whether add_routes registers LangServe's regular feedback endpoint for a runnable. It defaults to the hosted-environment setting.",
+  "explanation": "Set this option to control whether LangServe creates the feedback endpoint for a runnable. The option is passed to add_routes, where it is used when the endpoint configuration is built. When disabled, requests to the feedback endpoint return a 400 error if the endpoint is not available or tracing is not enabled.",
+  "syntax": "add_routes(app, runnable, *, enable_feedback_endpoint: bool = _is_hosted(), ...)",
+  "parameters": [
+   {
+    "name": "enable_feedback_endpoint",
+    "type": "bool",
+    "description": "Whether to enable the endpoint used to log feedback to LangSmith. The default is _is_hosted()."
+   }
+  ],
+  "returns": "The option does not return a value. add_routes registers routes on the supplied FastAPI app or APIRouter.",
+  "example": {
+   "title": "Register a runnable",
+   "code": "from fastapi import FastAPI\nfrom langserve import add_routes\nfrom langchain_core.runnables import RunnableLambda\n\napp = FastAPI()\nrunnable = RunnableLambda(lambda text: text.upper())\nadd_routes(app, runnable, path=\"/upper\", enable_feedback_endpoint=False)",
+   "language": "python",
+   "explanation": "Adds HTTP routes for a runnable and disables the feedback route."
+  },
+  "useCases": [
+   {
+    "title": "Disable feedback routes",
+    "scenario": "A private service does not need feedback collection."
+   },
+   {
+    "title": "Enable LangSmith feedback",
+    "scenario": "A hosted LangServe application sends run feedback to LangSmith."
+   }
+  ],
+  "related": [
+   "add_routes",
+   "token_feedback_config",
+   "TokenFeedbackConfig",
+   "enable_public_trace_link_endpoint",
+   "LangSmith"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "What does enable_feedback_endpoint control?",
+    "answer": "The option is a boolean argument of add_routes. It controls whether LangServe registers an endpoint for sending feedback to LangSmith. The default comes from whether the service is running in the hosted environment.",
+    "followUp": "What happens if the option is false? The feedback route is not enabled, so requests to it can return HTTP 400."
+   },
+   {
+    "question": "Does enabling this option guarantee that feedback works?",
+    "answer": "The option enables feedback submission, but it does not by itself enable tracing. If tracing is not enabled for the runnable, the feedback endpoint still returns HTTP 400.",
+    "followUp": "How can feedback be scoped for a public API? Use token_feedback_config, which creates a token-based feedback endpoint tied to a run and key."
+   },
+   {
+    "question": "How is this option different from token feedback?",
+    "answer": "The option is separate from token_feedback_config. Token feedback adds feedback tokens to response metadata and creates a /token_feedback endpoint, while this option creates the regular /feedback endpoint.",
+    "followUp": "Why might token feedback be safer publicly? The documentation says its tokens scope feedback to a specific run and key and have an expiration time."
+   }
+  ],
+  "keyPoints": [
+   "This is a boolean add_routes option. Its default is based on whether LangServe is running in the hosted environment.",
+   "When enabled, LangServe adds an endpoint for recording feedback in LangSmith.",
+   "The option does not replace the requirement for LangSmith tracing.",
+   "The value is copied into the endpoint configuration used while routes are registered."
+  ],
+  "gotchas": [
+   "Disabling the option, or using a runnable without LangSmith tracing, causes feedback requests to fail with HTTP 400."
+  ],
+  "checkedAt": "2026-12-05"
+ },
+ "enable_public_trace_link_endpoint": {
+  "sourceUrl": "https://github.com/langchain-ai/langserve/blob/main/langserve/server.py",
+  "sourceTitle": "langserve/langserve/server.py at main · langchain-ai/langserve · GitHub",
+  "summary": "Enables an endpoint that creates public LangSmith trace links for runnable executions. It is disabled by default because the link can expose the run's internal state.",
+  "explanation": "When enabled, this option adds a route that lets end users create public LangSmith trace links for runnable executions. The link can expose the internal state of the run and chain, so it should be enabled only for data that is safe to make public.",
+  "syntax": "add_routes(app, runnable, *, enable_public_trace_link_endpoint=False, ...)",
+  "parameters": [
+   {
+    "name": "enable_public_trace_link_endpoint",
+    "type": "bool",
+    "description": "Set to true to register the public trace-link endpoint. It defaults to false."
+   }
+  ],
+  "returns": "None",
+  "example": {
+   "title": "Enable public trace links",
+   "code": "from fastapi import FastAPI\nfrom langserve import add_routes\nfrom langchain_core.runnables import RunnableLambda\n\napp = FastAPI()\nrunnable = RunnableLambda(lambda text: text.upper())\nadd_routes(app, runnable, path=\"/upper\", enable_public_trace_link_endpoint=True)",
+   "language": "python",
+   "explanation": "Adds a public trace-link route for runs of the runnable. Use this only when exposing the run state is acceptable."
+  },
+  "useCases": [
+   {
+    "title": "Share trace details",
+    "scenario": "A development service needs users to inspect a completed runnable execution."
+   },
+   {
+    "title": "Support debugging",
+    "scenario": "A support tool needs to give a user a viewable LangSmith run link."
+   }
+  ],
+  "related": [
+   "add_routes",
+   "enable_feedback_endpoint",
+   "create_public_trace_link",
+   "LangSmith traces"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "What does enable_public_trace_link_endpoint do?",
+    "answer": "The option is a boolean argument to add_routes. When true, LangServe registers a PUT route at the runnable path followed by /public_trace_link.",
+    "followUp": "What happens if tracing is unavailable? The endpoint responds with a 400 error when LangSmith tracing is not enabled."
+   },
+   {
+    "question": "What security concern does this option create?",
+    "answer": "It lets end users view a LangSmith trace through a public link. The route is separate from the normal feedback endpoint and is controlled by this option.",
+    "followUp": "How should it be used with sensitive inputs? Do not enable it unless the complete run state is safe for public access."
+   },
+   {
+    "question": "Is the endpoint enabled by default?",
+    "answer": "The argument defaults to false, so public trace links are not added unless the caller opts in. Enabling it causes add_routes to register the public-trace-link endpoint.",
+    "followUp": "Which HTTP method is used? The source registers the endpoint with app.put."
+   }
+  ],
+  "keyPoints": [
+   "The option is a boolean and is off by default.",
+   "It controls whether users can view LangSmith traces through a public endpoint.",
+   "When enabled, the route uses PUT and ends with /public_trace_link.",
+   "The route is registered only when the option is true."
+  ],
+  "gotchas": [
+   "A generated link can expose the runnable's internal run and chain state publicly.",
+   "The endpoint returns a 400 error if the option is disabled or LangSmith tracing is not enabled."
+  ],
+  "checkedAt": "2026-12-05"
+ },
+ "include_callback_events": {
+  "sourceUrl": "https://github.com/langchain-ai/langserve/blob/main/langserve/server.py",
+  "sourceTitle": "langserve/langserve/server.py at main · langchain-ai/langserve · GitHub",
+  "summary": "`add_routes` exposes a LangChain runnable through FastAPI routes. It adds endpoints for invocation, batching, streaming, and schema inspection.",
+  "explanation": "`add_routes` wraps a LangChain runnable in FastAPI or an APIRouter routes. It creates endpoints for invoking, batching, streaming, inspecting schemas, and other optional features. The path argument prefixes every route, while type and configuration options control validation and request behavior.",
+  "syntax": "def add_routes(app: Union[FastAPI, APIRouter], runnable: Runnable, *, path: str = \"\", input_type: Union[Type, Literal[\"auto\"], BaseModel] = \"auto\", output_type: Union[Type, Literal[\"auto\"], BaseModel] = \"auto\", config_keys: Sequence[str] = (\"configurable\",), include_callback_events: bool = False, per_req_config_modifier: Optional[PerRequestConfigModifier] = None, enable_feedback_endpoint: bool = _is_hosted(), token_feedback_config: Optional[TokenFeedbackConfig] = None, enable_public_trace_link_endpoint: bool = False, disabled_endpoints: Optional[Sequence[EndpointName]] = None, stream_log_name_allow_list: Optional[Sequence[str]] = None, enabled_endpoints: Optional[Sequence[EndpointName]] = None, dependencies: Optional[Sequence[Depends]] = None, playground_type: Literal[\"default\", \"chat\"] = \"default\", astream_events_version: Literal[\"v1\", \"v2\"] = \"v2\", serializer: Optional[Serializer] = None) -> None",
+  "parameters": [
+   {
+    "name": "app",
+    "type": "Union[FastAPI, APIRouter]",
+    "description": "FastAPI app or APIRouter receiving the routes."
+   },
+   {
+    "name": "runnable",
+    "type": "Runnable",
+    "description": "Runnable to expose. It must not be stateful."
+   },
+   {
+    "name": "path",
+    "type": "str = \"\"",
+    "description": "Prefix added to every generated route."
+   },
+   {
+    "name": "input_type",
+    "type": "Union[Type, Literal[\"auto\"], BaseModel] = \"auto\"",
+    "description": "Input validation type, or `auto` to use the runnable type."
+   },
+   {
+    "name": "output_type",
+    "type": "Union[Type, Literal[\"auto\"], BaseModel] = \"auto\"",
+    "description": "Output validation type, or `auto` to use the runnable type."
+   },
+   {
+    "name": "config_keys",
+    "type": "Sequence[str] = (\"configurable\",)",
+    "description": "Configuration keys accepted by requests."
+   },
+   {
+    "name": "include_callback_events",
+    "type": "bool = False",
+    "description": "Whether callback events are included."
+   },
+   {
+    "name": "per_req_config_modifier",
+    "type": "Optional[PerRequestConfigModifier] = None",
+    "description": "Function that modifies per-request configuration."
+   },
+   {
+    "name": "enable_feedback_endpoint",
+    "type": "bool = _is_hosted()",
+    "description": "Whether the feedback endpoint is enabled."
+   },
+   {
+    "name": "token_feedback_config",
+    "type": "Optional[TokenFeedbackConfig] = None",
+    "description": "Optional token feedback configuration."
+   },
+   {
+    "name": "enable_public_trace_link_endpoint",
+    "type": "bool = False",
+    "description": "Whether the public trace-link endpoint is enabled."
+   },
+   {
+    "name": "disabled_endpoints",
+    "type": "Optional[Sequence[EndpointName]] = None",
+    "description": "Endpoint names to disable."
+   }
+  ],
+  "returns": "None. The function registers routes on the supplied FastAPI app or APIRouter.",
+  "example": {
+   "title": "Register routes for a runnable",
+   "code": "from fastapi import FastAPI\nfrom langchain_core.runnables import RunnableLambda\nfrom langserve import add_routes\n\napp = FastAPI()\nrunnable = RunnableLambda(lambda text: text.upper())\nadd_routes(app, runnable, path=\"/upper\")",
+   "language": "python",
+   "explanation": "This adds LangServe routes for a runnable under the /upper path."
+  },
+  "useCases": [
+   {
+    "title": "Serve a runnable",
+    "scenario": "Expose a text or chat runnable as an HTTP API for clients."
+   },
+   {
+    "title": "Batch processing",
+    "scenario": "Let clients process several inputs through one API request."
+   },
+   {
+    "title": "Progressive streaming",
+    "scenario": "Show generated results while a long-running runnable is still executing."
+   },
+   {
+    "title": "Schema discovery",
+    "scenario": "Let clients discover request, response, and configuration formats."
+   }
+  ],
+  "related": [
+   "FastAPI",
+   "APIRouter",
+   "Runnable",
+   "Runnable.with_types",
+   "PerRequestConfigModifier",
+   "TokenFeedbackConfig",
+   "EndpointName",
+   "Serializer"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "What does `add_routes` do?",
+    "answer": "The function registers routes on a FastAPI app or APIRouter for a runnable. It adds invocation, batch, streaming, log-streaming, and schema endpoints.",
+    "followUp": "What does `path` change? It is prepended to every generated route, such as `/upper/invoke` when the path is `/upper`."
+   },
+   {
+    "question": "How are input and output types selected?",
+    "answer": "`input_type` and `output_type` control validation types. With `auto`, the function uses the runnable's input and output types.",
+    "followUp": "What is the recommended alternative? Configure the runnable with `with_types(input_type=..., output_type=...)`."
+   },
+   {
+    "question": "Which routes does the function add?",
+    "answer": "The function supports routes such as `/invoke`, `/batch`, `/stream`, `/stream_log`, `/input_schema`, `/output_schema`, and `/config_schema`. Optional arguments can enable feedback, public trace links, callback events, and other behavior.",
+    "followUp": "How can route exposure be controlled? Use endpoint enable or disable options when registering the routes."
+   }
+  ],
+  "keyPoints": [
+   "Pass a FastAPI app or APIRouter as the target where the generated routes are registered.",
+   "The invoke endpoint runs the runnable once with one input.",
+   "The batch endpoint runs the runnable for multiple inputs.",
+   "The stream endpoint returns output progressively instead of waiting for the complete result.",
+   "The stream-log endpoint can expose intermediate runnable outputs.",
+   "The input-schema endpoint returns the runnable's expected input schema.",
+   "The output-schema endpoint returns the runnable's output schema.",
+   "The config-schema endpoint returns the runnable's configuration schema."
+  ],
+  "gotchas": [
+   "The runnable must not keep mutable state between requests.",
+   "Prefer setting input and output types on the runnable with `with_types`; the direct parameters may be deprecated.",
+   "Feedback routes are enabled by default only when the service detects the hosted environment."
+  ],
+  "checkedAt": "2026-12-05"
+ },
+ "path": {
+  "sourceUrl": "https://github.com/langchain-ai/langserve/blob/main/langserve/server.py",
+  "sourceTitle": "langserve/langserve/server.py at main · langchain-ai/langserve · GitHub",
+  "summary": "`add_routes` exposes a LangChain runnable through FastAPI routes. It creates endpoints for invocation, batching, streaming, and schemas, with optional configuration and playground features.",
+  "explanation": "`add_routes` checks that the value is a LangChain `Runnable`, then adds FastAPI routes for it. The routes can invoke one input, process batches, stream output, return schemas, and optionally expose configuration, feedback, tracing, or playground features.",
+  "syntax": "add_routes(app, runnable, *, path=\"\", input_type=\"auto\", output_type=\"auto\", config_keys=None, include_callback_events=False, enable_feedback_endpoint=False, token_feedback_config=None, enable_public_trace_link_endpoint=False, per_req_config_modifier=None, stream_log_name_allow_list=None, enabled_endpoints=None, dependencies=None, playground_type=\"default\", astream_events_version=\"v2\", serializer=None)",
+  "parameters": [
+   {
+    "name": "app",
+    "type": "FastAPI | APIRouter",
+    "description": "FastAPI app or router that receives the generated routes."
+   },
+   {
+    "name": "runnable",
+    "type": "Runnable",
+    "description": "Runnable to expose. It must not be stateful."
+   },
+   {
+    "name": "path",
+    "type": "str | None",
+    "description": "Path prefix for all generated routes."
+   },
+   {
+    "name": "input_type",
+    "type": "Any",
+    "description": "Type used to validate input; defaults to the runnable input type."
+   },
+   {
+    "name": "output_type",
+    "type": "Any",
+    "description": "Type used to validate output; defaults to the runnable output type."
+   },
+   {
+    "name": "config_keys",
+    "type": "Sequence[str] | None",
+    "description": "Configuration keys accepted for configurable runnables."
+   },
+   {
+    "name": "include_callback_events",
+    "type": "bool",
+    "description": "Whether callback events appear in responses."
+   },
+   {
+    "name": "per_req_config_modifier",
+    "type": "Callable | None",
+    "description": "Function that updates the runnable configuration from the raw request."
+   },
+   {
+    "name": "stream_log_name_allow_list",
+    "type": "Sequence[str] | None",
+    "description": "Names allowed for intermediate stream-log output."
+   },
+   {
+    "name": "enabled_endpoints",
+    "type": "Sequence[EndpointName] | None",
+    "description": "Endpoints to enable. Cannot be combined with `disabled_endpoints`."
+   },
+   {
+    "name": "dependencies",
+    "type": "Sequence[Depends] | None",
+    "description": "FastAPI dependencies applied to generated path operations."
+   },
+   {
+    "name": "playground_type",
+    "type": "Literal['default', 'chat']",
+    "description": "Playground type: `default` or `chat`."
+   }
+  ],
+  "returns": "None. The function registers routes on the supplied FastAPI app or router.",
+  "example": {
+   "title": "Register a runnable",
+   "code": "from fastapi import FastAPI\nfrom langchain_core.runnables import RunnableLambda\nfrom langserve import add_routes\n\napp = FastAPI()\nchain = RunnableLambda(lambda text: text.upper())\nadd_routes(app, chain, path=\"/upper\")",
+   "language": "python",
+   "explanation": "This registers a runnable under the `/upper` path. Clients can call its generated endpoints, such as `/upper/invoke`."
+  },
+  "useCases": [
+   {
+    "title": "Serve a runnable",
+    "scenario": "Expose a chain as an HTTP API for another service or client."
+   },
+   {
+    "title": "Batch processing",
+    "scenario": "Let clients send several inputs in one request."
+   },
+   {
+    "title": "Stream results",
+    "scenario": "Show generated output while a long-running runnable executes."
+   },
+   {
+    "title": "Publish schemas",
+    "scenario": "Let clients inspect validation and configuration shapes."
+   }
+  ],
+  "related": [
+   "Runnable",
+   "RunnableConfig",
+   "APIHandler",
+   "FastAPI",
+   "APIRouter",
+   "astream_events",
+   "sse_starlette",
+   "add_routes"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "What does `add_routes` do?",
+    "answer": "`add_routes` accepts a FastAPI app or router, a LangChain `Runnable`, and a path. It creates HTTP routes for invoking, batching, streaming, and retrieving schemas.",
+    "followUp": "How can route exposure be restricted? Pass `enabled_endpoints` to allow selected endpoints, or `disabled_endpoints` to remove selected endpoints; do not pass both."
+   },
+   {
+    "question": "How are input and output types chosen?",
+    "answer": "The default input and output types come from the runnable. Custom types can be supplied, although the documentation favors using `runnable.with_types(input_type=..., output_type=...)`.",
+    "followUp": "Why use explicit types? They control validation and help describe the API schema for clients."
+   },
+   {
+    "question": "What is required for streaming routes?",
+    "answer": "The function can add `/stream` and `/stream_log` routes for output and intermediate-output streaming. These routes require the `sse_starlette` package.",
+    "followUp": "What should be considered when exposing callback events? Avoid sending sensitive information because clients can see server-side trace events."
+   }
+  ],
+  "keyPoints": [
+   "The invoke route runs the runnable once with one input.",
+   "The batch route runs the runnable for multiple inputs.",
+   "The stream route sends output progressively.",
+   "The stream-log route can send intermediate runnable outputs.",
+   "Schema routes let clients inspect the runnable's input, output, and configuration shapes.",
+   "`config_keys` controls which configuration keys clients may send for configurable runnables."
+  ],
+  "gotchas": [
+   "The runnable passed to `add_routes` must not be stateful.",
+   "A custom path must begin with `/`.",
+   "Choose either an allow list or a deny list for endpoints, not both.",
+   "Install `sse_starlette` when using streaming or stream-log routes."
+  ],
+  "checkedAt": "2026-12-05"
+ },
+ "RemoteRunnable.abatch": {
+  "sourceUrl": "https://github.com/langchain-ai/langserve/blob/main/langserve/client.py",
+  "sourceTitle": "langserve/langserve/client.py at main · langchain-ai/langserve",
+  "summary": "`RemoteRunnable.abatch` asynchronously sends multiple inputs to a LangServe endpoint and returns their outputs. It uses the `/batch` route and supports optional runnable configuration.",
+  "explanation": "`abatch` asynchronously sends multiple inputs to the remote runnable. It prepares the optional configuration, posts the serialized inputs to the server's `/batch` endpoint, decodes the returned outputs, and can process server callback events concurrently.",
+  "syntax": "async def abatch(self, inputs: List[Input], config: Optional[RunnableConfig] = None, *, return_exceptions: bool = False, **kwargs: Any) -> List[Output]",
+  "parameters": [
+   {
+    "name": "inputs",
+    "type": "List[Input]",
+    "description": "Inputs to send to the remote runnable as one batch."
+   },
+   {
+    "name": "config",
+    "type": "Optional[RunnableConfig]",
+    "description": "Optional runnable configuration. The internal method also supports a list of configurations."
+   },
+   {
+    "name": "return_exceptions",
+    "type": "bool",
+    "description": "Whether to return exceptions as output values; unsupported for remote clients."
+   },
+   {
+    "name": "**kwargs",
+    "type": "Any",
+    "description": "Additional keyword arguments; unsupported by this method."
+   }
+  ],
+  "returns": "A list of outputs produced for the input list.",
+  "example": {
+   "title": "Run several inputs asynchronously",
+   "code": "async def main():\n    outputs = await remote.abatch([\"first input\", \"second input\"])\n    print(outputs)",
+   "language": "python",
+   "explanation": "Sends several inputs to the remote runnable in one asynchronous request and returns their outputs."
+  },
+  "useCases": [
+   {
+    "title": "Process a group of inputs",
+    "scenario": "Several independent inputs must be evaluated through one remote runnable."
+   },
+   {
+    "title": "Use asynchronous application code",
+    "scenario": "An application already uses asyncio and needs non-blocking remote calls."
+   },
+   {
+    "title": "Send per-input configuration",
+    "scenario": "Each input needs its own runnable settings."
+   }
+  ],
+  "related": [
+   "RemoteRunnable._abatch",
+   "RemoteRunnable.batch",
+   "RemoteRunnable.stream",
+   "RunnableConfig"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "What does `RemoteRunnable.abatch` do?",
+    "answer": "`abatch` accepts a list of inputs and returns a list of outputs asynchronously. It delegates the work to `_abatch_with_config`, which invokes the internal asynchronous batch method.",
+    "followUp": "What happens when the request uses a list of configurations? The internal method prepares each configuration separately before sending the batch request."
+   },
+   {
+    "question": "How does the method communicate with the server?",
+    "answer": "The internal method sends a POST request to `/batch`. The request contains serialized inputs, prepared configuration, and keyword arguments, then the response is decoded into outputs.",
+    "followUp": "How are callback events handled? When enabled and returned by the server, one callback task is created per input and all tasks run concurrently."
+   },
+   {
+    "question": "Which options are unsupported?",
+    "answer": "The method raises `NotImplementedError` when keyword arguments are passed. It also raises `NotImplementedError` when `return_exceptions=True` is requested for the remote client.",
+    "followUp": "How does it handle no inputs? It returns an empty list immediately, before configuration preparation or network access."
+   }
+  ],
+  "keyPoints": [
+   "`abatch` is an asynchronous method that accepts a list of inputs.",
+   "It runs the internal asynchronous batch operation with the supplied configuration.",
+   "The remote request uses an asynchronous POST to the `/batch` endpoint.",
+   "Inputs are serialized before they are placed in the request body.",
+   "The response is decoded into outputs and corresponding callback events.",
+   "Returned callback events are handled concurrently with `asyncio.gather`."
+  ],
+  "gotchas": [
+   "Do not use `return_exceptions=True`; remote clients reject this option.",
+   "Additional keyword arguments are not supported by the public `abatch` method.",
+   "An empty input list returns an empty list without making a request."
+  ],
+  "checkedAt": "2026-12-05"
+ },
+ "RemoteRunnable.ainvoke": {
+  "sourceUrl": "https://github.com/langchain-ai/langserve/blob/main/langserve/client.py",
+  "sourceTitle": "langserve/langserve/client.py at main · langchain-ai/langserve · GitHub",
+  "summary": "`RemoteRunnable.ainvoke` asynchronously sends one input to a LangServe endpoint and returns its decoded output. It supports an optional runnable config, but keyword arguments are not implemented.",
+  "explanation": "`ainvoke` sends one input to the remote runnable's `/invoke` endpoint. It serializes the input, includes the prepared runnable configuration, waits for the response, decodes the returned output, and can pass server callback events to the async run manager when enabled.",
+  "syntax": "async def ainvoke(self, input: Input, config: Optional[RunnableConfig] = None, **kwargs: Any) -> Output",
+  "parameters": [
+   {
+    "name": "input",
+    "type": "Input",
+    "description": "The value sent to the remote runnable."
+   },
+   {
+    "name": "config",
+    "type": "Optional[RunnableConfig]",
+    "description": "Optional runnable configuration prepared for the server."
+   },
+   {
+    "name": "kwargs",
+    "type": "Any",
+    "description": "Additional keyword arguments; nonempty values are not supported."
+   }
+  ],
+  "returns": "The decoded output from the remote runnable, returned asynchronously.",
+  "example": {
+   "title": "Call a remote runnable asynchronously",
+   "code": "from langserve import RemoteRunnable\n\nrunnable = RemoteRunnable(\"http://localhost:8000/my_runnable\")\nresult = await runnable.ainvoke({\"input\": \"Hello\"})\nprint(result)",
+   "language": "python",
+   "explanation": "Creates a remote runnable and asynchronously sends one input to its server endpoint."
+  },
+  "useCases": [
+   {
+    "title": "Invoke a remote runnable without blocking",
+    "scenario": "Use an async application that needs one result from a runnable served over HTTP."
+   },
+   {
+    "title": "Send runnable configuration",
+    "scenario": "Pass tags, metadata, or other supported runnable settings to the remote server."
+   },
+   {
+    "title": "Handle remote callback events",
+    "scenario": "Use server-side callback events with an async callback manager."
+   }
+  ],
+  "related": [
+   "RemoteRunnable.invoke",
+   "RemoteRunnable.abatch",
+   "RemoteRunnable._ainvoke",
+   "RunnableConfig",
+   "_prepare_config_for_server"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "What does `RemoteRunnable.ainvoke` do?",
+    "answer": "`ainvoke` is the asynchronous form of invoking a remote runnable. It posts the serialized input to `/invoke`, includes the prepared config and keyword-argument field, then decodes and returns the output.",
+    "followUp": "How are callback events handled? If server callback events are enabled and returned, the method sends them to the async run manager before returning the output."
+   },
+   {
+    "question": "Which arguments can be passed to `ainvoke`?",
+    "answer": "The method accepts an input, an optional runnable config, and keyword arguments. It rejects nonempty keyword arguments because remote-client keyword arguments are not implemented.",
+    "followUp": "What happens when the input is a list? `ainvoke` still treats it as one input; batching is provided by the separate `abatch` path."
+   },
+   {
+    "question": "How does `ainvoke` decode the server response?",
+    "answer": "It uses the remote client's asynchronous HTTP client to post to `/invoke`. The request contains serialized `input`, server-prepared `config`, and `kwargs`. The response is decoded as a non-batch response.",
+    "followUp": "Why does the batch flag matter? Response decoding uses `is_batch=False`, so the returned value is handled as one runnable output rather than a list of batch outputs."
+   }
+  ],
+  "keyPoints": [
+   "`ainvoke` is an async method that takes one input, an optional runnable config, and optional keyword arguments.",
+   "It makes an asynchronous POST request to the remote runnable's `/invoke` endpoint.",
+   "The input is serialized before it is included in the request body.",
+   "The response is decoded as a single, non-batch result.",
+   "Returned server callback events are processed only when server callback event handling is enabled."
+  ],
+  "gotchas": [
+   "Passing keyword arguments to `ainvoke` is not supported and raises `NotImplementedError`.",
+   "The config is prepared for the server before transmission, so server-side configuration handling applies."
+  ],
+  "checkedAt": "2026-12-05"
+ },
+ "RemoteRunnable.astream": {
+  "sourceUrl": "https://github.com/langchain-ai/langserve/blob/main/langserve/client.py",
+  "sourceTitle": "langserve/langserve/client.py at main · langchain-ai/langserve",
+  "summary": "`RemoteRunnable.astream` asynchronously streams output chunks from a runnable served over LangServe. It sends input and configuration to the server and yields each data chunk as it arrives.",
+  "explanation": "`RemoteRunnable.astream` sends an input to the server and asynchronously yields streamed output chunks. It also forwards configuration and keyword arguments, reports callback errors, and tries to combine additive chunks for the final callback result.",
+  "syntax": "async def astream(self, input: Input, config: Optional[RunnableConfig] = None, **kwargs: Optional[Any]) -> AsyncIterator[Output]",
+  "parameters": [
+   {
+    "name": "input",
+    "type": "Input",
+    "description": "The value sent to the server runnable."
+   },
+   {
+    "name": "config",
+    "type": "Optional[RunnableConfig]",
+    "description": "Optional runnable configuration."
+   },
+   {
+    "name": "kwargs",
+    "type": "Optional[Any]",
+    "description": "Additional keyword arguments sent with the request."
+   }
+  ],
+  "returns": "An asynchronous iterator of output chunks.",
+  "example": {
+   "title": "Stream output from a remote runnable",
+   "code": "from langserve import RemoteRunnable\n\nremote = RemoteRunnable(\"http://localhost:8000/my_runnable\")\n\nfor chunk in remote.stream(\"hello\"):\n    print(chunk)",
+   "language": "python",
+   "explanation": "Creates a remote runnable and prints each value received from its stream."
+  },
+  "useCases": [
+   {
+    "title": "Progressive output",
+    "scenario": "Display partial output while a remote runnable is still running."
+   },
+   {
+    "title": "Async integration",
+    "scenario": "Consume server output inside asynchronous application code."
+   },
+   {
+    "title": "Event-level monitoring",
+    "scenario": "Observe detailed runs inside a remote runnable."
+   }
+  ],
+  "related": [
+   "RemoteRunnable.stream",
+   "RemoteRunnable.astream_events",
+   "RunnableConfig",
+   "AddableDict"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "What does `RemoteRunnable.astream` do?",
+    "answer": "`astream` is an asynchronous iterator for output chunks from the server runnable. It sends a POST request to the runnable's `stream` endpoint and yields data events as they arrive.",
+    "followUp": "What happens when a streamed chunk is a dictionary? It is converted to `AddableDict` before yielding, which enables best-effort addition for the final callback output."
+   },
+   {
+    "question": "What data can be passed to `astream`?",
+    "answer": "The method accepts an input, an optional runnable configuration, and additional keyword arguments. The configuration is prepared for the server before the request is sent.",
+    "followUp": "How are failures handled? Server error events are converted to exceptions, callback error handling runs, and the exception is raised again."
+   },
+   {
+    "question": "How does `astream_events` differ from `astream`?",
+    "answer": "`astream_events` streams events from the whole server-side runnable, including inner runs. Its include and exclude filters can select events by name, type, or tag.",
+    "followUp": "Does the client enforce the requested event version? No. The client ignores that value, and the server returns its configured event format."
+   }
+  ],
+  "keyPoints": [
+   "`astream` is asynchronous and accepts the input, optional configuration, and extra keyword arguments.",
+   "The client sends streaming requests to the remote runnable's `stream` endpoint.",
+   "The response is consumed as server-sent events, one event at a time.",
+   "A server error event is handled separately from normal data events.",
+   "An end event stops the asynchronous stream."
+  ],
+  "gotchas": [
+   "`astream_events` is different from `astream`: it can expose events from inner steps such as language models, retrievers, and tools.",
+   "The `version` argument does not control the event format on the client. The server decides the configured format.",
+   "Dictionary chunks are automatically converted to `AddableDict`, so streaming output should use compatible additive values if final aggregation is needed."
+  ],
+  "checkedAt": "2026-12-05"
+ },
+ "RemoteRunnable.astream_events": {
+  "sourceUrl": "https://github.com/langchain-ai/langserve/blob/main/langserve/client.py",
+  "sourceTitle": "langserve/langserve/client.py at main · langchain-ai/langserve · GitHub",
+  "summary": "`RemoteRunnable.astream_events` asynchronously streams events from a server-side runnable, including nested LLM, retriever, and tool runs. Filters can limit events by name, type, or tag.",
+  "explanation": "`RemoteRunnable.astream_events` sends an input to a runnable hosted by LangServe and yields events from its internal steps, such as language models, retrievers, and tools. Include and exclude filters reduce the event data returned. The client-side `version` argument is ignored; the server chooses the event format.",
+  "syntax": "async def astream_events(self, input: Any, config: Optional[RunnableConfig] = None, *, version: Literal[\"v1\", \"v2\", None] = None, include_names: Optional[Sequence[str]] = None, include_types: Optional[Sequence[str]] = None, include_tags: Optional[Sequence[str]] = None, exclude_names: Optional[Sequence[str]] = None, exclude_types: Optional[Sequence[str]] = None, exclude_tags: Optional[Sequence[str]] = None, **kwargs: Any) -> AsyncIterator[StreamEvent]",
+  "parameters": [
+   {
+    "name": "input",
+    "type": "Any",
+    "description": "Input sent to the server runnable."
+   },
+   {
+    "name": "config",
+    "type": "Optional[RunnableConfig]",
+    "description": "Runnable configuration."
+   },
+   {
+    "name": "version",
+    "type": "Literal[\"v1\", \"v2\", None]",
+    "description": "Client argument currently ignored; the server chooses the format."
+   },
+   {
+    "name": "include_names",
+    "type": "Optional[Sequence[str]]",
+    "description": "Event names to include."
+   },
+   {
+    "name": "include_types",
+    "type": "Optional[Sequence[str]]",
+    "description": "Event types to include."
+   },
+   {
+    "name": "include_tags",
+    "type": "Optional[Sequence[str]]",
+    "description": "Event tags to include."
+   },
+   {
+    "name": "exclude_names",
+    "type": "Optional[Sequence[str]]",
+    "description": "Event names to exclude."
+   },
+   {
+    "name": "exclude_types",
+    "type": "Optional[Sequence[str]]",
+    "description": "Event types to exclude."
+   },
+   {
+    "name": "exclude_tags",
+    "type": "Optional[Sequence[str]]",
+    "description": "Event tags to exclude."
+   },
+   {
+    "name": "kwargs",
+    "type": "Any",
+    "description": "Additional keyword arguments."
+   }
+  ],
+  "returns": "AsyncIterator[StreamEvent]",
+  "example": {
+   "title": "Filter streamed events",
+   "code": "from langserve import RemoteRunnable\n\nremote = RemoteRunnable(\"http://localhost:8000/my-runnable\")\n\nfor event in remote.astream_events(\n    {\"input\": \"hello\"},\n    include_types=[\"llm\"],\n):\n    print(event)",
+   "language": "python",
+   "explanation": "Creates a remote runnable and prints only events whose type matches the requested filter."
+  },
+  "useCases": [
+   {
+    "title": "Show nested execution events",
+    "scenario": "A UI needs live progress from a remote chain."
+   },
+   {
+    "title": "Reduce event traffic with filters",
+    "scenario": "A client receives too many events over the network."
+   },
+   {
+    "title": "Monitor specific event types",
+    "scenario": "An application needs to observe selected tools or models."
+   }
+  ],
+  "related": [
+   "RemoteRunnable",
+   "RunnableConfig",
+   "StreamEvent",
+   "astream_events",
+   "include_names",
+   "include_types",
+   "include_tags",
+   "exclude_names"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "What does `astream_events` return?",
+    "answer": "The method returns an asynchronous iterator of stream events. It can expose events from inner runs, including LLMs, retrievers, and tools, rather than only the outer runnable.",
+    "followUp": "How can you reduce response size? Use `include_names`, `include_types`, or `include_tags`, and avoid requesting data that is not needed."
+   },
+   {
+    "question": "How do its event filters work?",
+    "answer": "The filters select or remove events by name, type, or tag. Include filters request matching events, while exclude filters remove matching events.",
+    "followUp": "What if both include and exclude filters are provided? Treat exclusion as a further restriction and verify the server behavior for the deployed version."
+   },
+   {
+    "question": "Who controls the event format?",
+    "answer": "The client accepts a `version` value, but currently ignores it. The server returns the format configured in its route or API handler.",
+    "followUp": "How should a client handle format differences? Keep the client compatible with the server configuration and do not assume the requested client version controls the response."
+   }
+  ],
+  "keyPoints": [
+   "It can report events from any step inside the server-exposed runnable.",
+   "Event sources can include LLMs, retrievers, tools, and other nested runs.",
+   "Request only the event data required by the application.",
+   "`include_names` filters events by their names.",
+   "`include_types` filters events by their types.",
+   "`include_tags` filters events by tags."
+  ],
+  "gotchas": [
+   "The method is beta, so its behavior or interface may change.",
+   "Passing `version` does not select the format on the client.",
+   "The server configuration determines the returned event format."
+  ],
+  "checkedAt": "2026-12-05"
+ },
+ "RemoteRunnable.astream_log": {
+  "sourceUrl": "https://github.com/langchain-ai/langserve/blob/main/langserve/client.py",
+  "sourceTitle": "langserve/langserve/client.py at main · langchain-ai/langserve · GitHub",
+  "summary": "`RemoteRunnable.astream_log` asynchronously streams callback logs from a remote runnable. It yields JSON Patch updates that can be applied in order to rebuild the run state.",
+  "explanation": "`RemoteRunnable.astream_log` starts a remote run and asynchronously yields log updates. Each update contains JSON Patch operations that describe state changes; applying them in order reconstructs the run state, including the final state.",
+  "syntax": "async def astream_log(self, input: Input, config: Optional[RunnableConfig] = None, *, include_names: Optional[Sequence[str]] = None, include_types: Optional[Sequence[str]] = None, include_tags: Optional[Sequence[str]] = None, exclude_names: Optional[Sequence[str]] = None, exclude_types: Optional[Sequence[str]] = None, exclude_tags: Optional[Sequence[str]] = None, **kwargs: Optional[Any]) -> AsyncIterator[RunLogPatch]",
+  "parameters": [
+   {
+    "name": "input",
+    "type": "Input",
+    "description": "The input passed to the remote runnable."
+   },
+   {
+    "name": "config",
+    "type": "Optional[RunnableConfig]",
+    "description": "Optional runnable configuration."
+   },
+   {
+    "name": "include_names",
+    "type": "Optional[Sequence[str]]",
+    "description": "Run names to include."
+   },
+   {
+    "name": "include_types",
+    "type": "Optional[Sequence[str]]",
+    "description": "Run types to include."
+   },
+   {
+    "name": "include_tags",
+    "type": "Optional[Sequence[str]]",
+    "description": "Run tags to include."
+   },
+   {
+    "name": "exclude_names",
+    "type": "Optional[Sequence[str]]",
+    "description": "Run names to exclude."
+   },
+   {
+    "name": "exclude_types",
+    "type": "Optional[Sequence[str]]",
+    "description": "Run types to exclude."
+   },
+   {
+    "name": "exclude_tags",
+    "type": "Optional[Sequence[str]]",
+    "description": "Run tags to exclude."
+   },
+   {
+    "name": "kwargs",
+    "type": "Optional[Any]",
+    "description": "Additional keyword arguments sent to the server."
+   }
+  ],
+  "returns": "An asynchronous iterator of `RunLogPatch` objects.",
+  "example": {
+   "title": "Stream run log patches",
+   "code": "from langserve import RemoteRunnable\n\nremote = RemoteRunnable(\"http://localhost:8000/my_runnable\")\nfor patch in remote.astream_log({\"input\":\"hello\"}):\n    print(patch)",
+   "language": "python",
+   "explanation": "Creates a remote runnable and prints each log patch produced while the server runs."
+  },
+  "useCases": [
+   {
+    "title": "Live execution tracing",
+    "scenario": "Inspect a remote chain while it runs."
+   },
+   {
+    "title": "Filtered debugging",
+    "scenario": "Observe only selected nested components."
+   },
+   {
+    "title": "State reconstruction",
+    "scenario": "Rebuild execution state from incremental updates."
+   }
+  ],
+  "related": [
+   "RemoteRunnable",
+   "astream_events",
+   "stream_log",
+   "RunnableConfig",
+   "RunLogPatch"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "What does `astream_log` provide?",
+    "answer": "It streams output from the callback system for the runnable and its inner runs, such as models, retrievers, and tools. The method reports state changes as JSON Patch operations.",
+    "followUp": "Why is `diff` enabled? It requests incremental changes instead of repeatedly sending the complete run state, so patches can be applied in order to rebuild it."
+   },
+   {
+    "question": "How can streamed runs be filtered?",
+    "answer": "The method accepts filters for names, types, and tags. Include filters select matching runs, while exclude filters remove matching runs from the stream.",
+    "followUp": "How would you limit logs to a particular component? Provide its name through `include_names`, or use its type or tags when those are more stable."
+   },
+   {
+    "question": "How is the stream consumed and where does it connect?",
+    "answer": "It is an asynchronous iterator, so callers consume it with `async for`. The remote request is sent to the server's `stream_log` endpoint.",
+    "followUp": "What should a caller do with each patch? Apply the JSON Patch operations in sequence to maintain the current run state."
+   }
+  ],
+  "keyPoints": [
+   "The method streams callback output from the remote runnable.",
+   "The stream can include nested model, retriever, and tool runs.",
+   "Apply patches in their received order to reconstruct the run state.",
+   "Use `include_names` to include runs with selected names.",
+   "Use `include_types` to include runs with selected types.",
+   "Use `include_tags` to include runs with selected tags."
+  ],
+  "gotchas": [
+   "The method yields log objects with JSON Patch operations, not only the runnable's final output.",
+   "Unsupported server-sent event types are ignored and produce a warning, so the client and server should use compatible versions."
+  ],
+  "checkedAt": "2026-12-05"
+ },
+ "RemoteRunnable.batch": {
+  "sourceUrl": "https://github.com/langchain-ai/langserve/blob/main/langserve/client.py",
+  "sourceTitle": "langserve/langserve/client.py at main · langchain-ai/langserve",
+  "summary": "`RemoteRunnable.batch` sends multiple inputs to a LangServe endpoint and returns their outputs in order. It does not support returning exceptions as values or passing extra keyword arguments.",
+  "explanation": "`batch` sends several inputs to the remote runnable through the server's `/batch` endpoint. It serializes the inputs and configuration, decodes the returned outputs, and can process callback events for each input.",
+  "syntax": "batch(inputs: List[Input], config: Optional[RunnableConfig] = None, *, return_exceptions: bool = False, **kwargs: Any) -> List[Output]",
+  "parameters": [
+   {
+    "name": "inputs",
+    "type": "List[Input]",
+    "description": "Inputs to process remotely."
+   },
+   {
+    "name": "config",
+    "type": "Optional[RunnableConfig]",
+    "description": "One runnable configuration, or one configuration for each input."
+   },
+   {
+    "name": "return_exceptions",
+    "type": "bool",
+    "description": "Whether to return exceptions as output values; unsupported by remote clients."
+   },
+   {
+    "name": "**kwargs",
+    "type": "Any",
+    "description": "Additional keyword arguments; unsupported by this method."
+   }
+  ],
+  "returns": "List[Output]",
+  "example": {
+   "title": "Call a remote runnable in a batch",
+   "code": "from langserve import RemoteRunnable\n\nremote = RemoteRunnable(\"http://localhost:8000/my-runnable\")\nresult = remote.batch([\"first\", \"second\"])\nprint(result)",
+   "language": "python",
+   "explanation": "Creates a client for a served runnable and sends two inputs in one batch request."
+  },
+  "useCases": [
+   {
+    "title": "Bulk processing",
+    "scenario": "Send several independent inputs to a deployed runnable in one request."
+   },
+   {
+    "title": "Per-input configuration",
+    "scenario": "Provide different runnable settings for different inputs."
+   },
+   {
+    "title": "Remote execution",
+    "scenario": "Use the standard Runnable interface while the computation runs on another service."
+   }
+  ],
+  "related": [
+   "RemoteRunnable",
+   "RemoteRunnable.invoke",
+   "RemoteRunnable.ainvoke",
+   "RemoteRunnable.abatch",
+   "RunnableConfig"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "How does `RemoteRunnable.batch` send work to the server?",
+    "answer": "The method accepts a list of inputs and returns a list of outputs. It posts the serialized inputs to `/batch`, along with the prepared configuration.",
+    "followUp": "What happens when the input list is empty? The method returns an empty list without making a request."
+   },
+   {
+    "question": "How can configuration differ between batch items?",
+    "answer": "The `config` argument can be one configuration object or a list of configurations. A list lets each input have its own prepared server configuration.",
+    "followUp": "How are callback events handled? Returned events are matched to run managers in input order and then passed to the callback handlers."
+   },
+   {
+    "question": "What limitation applies to `return_exceptions`?",
+    "answer": "The method rejects `return_exceptions=True` by raising `NotImplementedError`. The remote client does not provide exception translation from the server.",
+    "followUp": "Why is this different from local runnable batching? A local implementation can return per-item exceptions directly, while this client does not define that translation."
+   }
+  ],
+  "keyPoints": [
+   "Call `batch` with a list of inputs and an optional runnable configuration.",
+   "The synchronous method sends one HTTP POST request to the server's `/batch` route.",
+   "The response is decoded into outputs and callback events.",
+   "A configuration list is prepared item by item before the request."
+  ],
+  "gotchas": [
+   "Do not use `return_exceptions=True`; remote clients do not translate server exceptions for this method.",
+   "Extra keyword arguments are not supported and cause `NotImplementedError`."
+  ],
+  "checkedAt": "2026-12-05"
+ },
+ "RemoteRunnable.invoke": {
+  "sourceUrl": "https://github.com/langchain-ai/langserve/blob/main/langserve/client.py",
+  "sourceTitle": "langserve/langserve/client.py at main · langchain-ai/langserve · GitHub",
+  "summary": "RemoteRunnable.invoke sends one input to a LangServe server and returns its output. It uses the server's /invoke endpoint.",
+  "explanation": "RemoteRunnable.invoke sends one input to the server's /invoke endpoint. It serializes the input, includes prepared configuration and keyword arguments, decodes the response, and can pass callback events to the local run manager when enabled.",
+  "syntax": "def invoke(self, input: Input, config: Optional[RunnableConfig] = None, **kwargs: Any) -> Output",
+  "parameters": [
+   {
+    "name": "input",
+    "type": "Input",
+    "description": "The value sent to the remote runnable."
+   },
+   {
+    "name": "config",
+    "type": "Optional[RunnableConfig]",
+    "description": "Optional runnable settings sent after preparation for the server."
+   },
+   {
+    "name": "kwargs",
+    "type": "Any",
+    "description": "Additional keyword arguments; currently rejected when supplied."
+   }
+  ],
+  "returns": "Output",
+  "example": {
+   "title": "Invoke a remote runnable",
+   "code": "from langserve import RemoteRunnable\n\nrunnable = RemoteRunnable(\"http://localhost:8000/my-runnable\")\nresult = runnable.invoke({\"topic\": \"cats\"})\nprint(result)",
+   "language": "python",
+   "explanation": "Create a remote runnable for the server URL, then send one input with invoke."
+  },
+  "useCases": [
+   {
+    "title": "Remote execution",
+    "scenario": "Call a runnable hosted by another process or service."
+   },
+   {
+    "title": "Single synchronous call",
+    "scenario": "Send one request and wait for its completed result."
+   },
+   {
+    "title": "Client-side integration",
+    "scenario": "Use a LangChain runnable interface while keeping the runnable on a server."
+   }
+  ],
+  "related": [
+   "RemoteRunnable.ainvoke",
+   "RemoteRunnable.batch",
+   "RemoteRunnable.stream",
+   "_prepare_config_for_server",
+   "_decode_response",
+   "WellKnownLCSerializer"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "How does RemoteRunnable.invoke communicate with the server?",
+    "answer": "It sends a POST request to the server's /invoke endpoint. The input is serialized, the runnable configuration is prepared for the server, and the response is decoded before the output is returned.",
+    "followUp": "How can server callback events reach the caller? Enable use_server_callback_events when creating the client; returned events are then passed to the run manager."
+   },
+   {
+    "question": "How are request inputs and responses encoded?",
+    "answer": "The input is converted with the client's serializer before it is placed in the request JSON. The response is decoded with the same serializer, which reconstructs the returned output.",
+    "followUp": "Why use a serializer instead of sending the input directly? It lets the client encode and decode LangChain-supported values consistently."
+   },
+   {
+    "question": "What limitations apply to invoke arguments?",
+    "answer": "invoke accepts input and an optional RunnableConfig. It also has **kwargs in its signature, but the implementation rejects any supplied kwargs with NotImplementedError.",
+    "followUp": "What should be used for asynchronous execution? Use ainvoke, which sends the request through the async HTTP client."
+   }
+  ],
+  "keyPoints": [
+   "The request is a synchronous POST to /invoke.",
+   "The supplied runnable configuration is converted into the server request format.",
+   "The response decoder returns the single output together with callback events.",
+   "Callback events are handled only when server callback event handling is enabled and events exist."
+  ],
+  "gotchas": [
+   "The public invoke method does not support keyword arguments yet. Calling it with kwargs raises NotImplementedError.",
+   "The method uses the synchronous HTTP client, so invoke is blocking. Use ainvoke for asynchronous calls."
+  ],
+  "checkedAt": "2026-12-05"
+ },
+ "RemoteRunnable.stream": {
+  "sourceUrl": "https://github.com/langchain-ai/langserve/blob/main/langserve/client.py",
+  "sourceTitle": "langserve/langserve/client.py at main · langchain-ai/langserve · GitHub",
+  "summary": "`RemoteRunnable.stream` runs a remote LangChain runnable and yields output chunks as server-sent events arrive. It also handles server errors and the end of the stream.",
+  "explanation": "`RemoteRunnable.stream` sends the input, configuration, and keyword arguments to the server's `stream` endpoint. It reads server-sent events, yields data chunks, stops at the end event, and raises server errors. Dictionary chunks are converted to additive dictionaries so compatible chunks can be combined.",
+  "syntax": "def stream(self, input: Input, config: Optional[RunnableConfig] = None, **kwargs: Optional[Any]) -> Iterator[Output]",
+  "parameters": [
+   {
+    "name": "input",
+    "type": "Input",
+    "description": "The value sent to the remote runnable."
+   },
+   {
+    "name": "config",
+    "type": "Optional[RunnableConfig]",
+    "description": "Optional runnable configuration."
+   },
+   {
+    "name": "kwargs",
+    "type": "Optional[Any]",
+    "description": "Additional keyword arguments sent with the request."
+   }
+  ],
+  "returns": "Iterator[Output]",
+  "example": {
+   "title": "Stream output from a remote runnable",
+   "code": "from langserve import RemoteRunnable\n\nrunnable = RemoteRunnable(\"http://localhost:8000/my_runnable/\")\n\nfor chunk in runnable.stream({\"topic\": \"cats\"}):\n    print(chunk)",
+   "language": "python",
+   "explanation": "Creates a remote runnable and prints each output chunk as the server sends it."
+  },
+  "useCases": [
+   {
+    "title": "Display streaming output",
+    "scenario": "Show partial model or chain output while a remote request is still running."
+   },
+   {
+    "title": "Handle incremental results",
+    "scenario": "Process each server result as soon as it arrives instead of waiting for one final value."
+   },
+   {
+    "title": "Call a remote runnable",
+    "scenario": "Use a LangChain runnable hosted behind a LangServe endpoint."
+   }
+  ],
+  "related": [
+   "RemoteRunnable.astream",
+   "RemoteRunnable.astream_log",
+   "RemoteRunnable.astream_events",
+   "connect_sse",
+   "aconnect_sse",
+   "AddableDict"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "How does `RemoteRunnable.stream` receive results?",
+    "answer": "It posts the serialized input and prepared configuration to the remote `stream` endpoint. It then reads server-sent events and yields chunks from `data` events until an `end` event arrives.",
+    "followUp": "What happens for a dictionary chunk? The client wraps it in `AddableDict`, which supports additive streaming behavior."
+   },
+   {
+    "question": "Which server-sent events does the method handle?",
+    "answer": "The client handles `data`, `error`, `metadata`, and `end` events. Metadata is ignored, errors are raised, and unsupported event types are logged and ignored.",
+    "followUp": "Why can unsupported events be risky? A newer server may send event types that an older client cannot process correctly."
+   },
+   {
+    "question": "How is the final streamed output built?",
+    "answer": "The client tries to aggregate chunks into a final output for the chain-end callback. This is best effort and works only when the chunks can be added together.",
+    "followUp": "What should code do if aggregation is not supported? It should use the yielded chunks directly instead of depending on the final aggregated value."
+   }
+  ],
+  "keyPoints": [
+   "The method returns an iterator that produces output pieces as the remote runnable streams them.",
+   "The request targets the remote runnable's `stream` endpoint.",
+   "Data events are deserialized and yielded to the caller.",
+   "Dictionary chunks are converted into `AddableDict` values before they are yielded.",
+   "Metadata events are received but ignored by the regular remote client.",
+   "The stream ends when the server sends an `end` event."
+  ],
+  "gotchas": [
+   "The method does not support keyword arguments in batch-related calls; passing them can raise `NotImplementedError`.",
+   "The client tries to combine streamed chunks for the final callback, but this may fail when the output type does not support addition.",
+   "An error event represents a server-side error and is raised as a client exception."
+  ],
+  "checkedAt": "2026-12-05"
+ },
+ "RemoteRunnable(cert)": {
+  "sourceUrl": "https://github.com/langchain-ai/langserve/blob/main/langserve/client.py",
+  "sourceTitle": "langserve/langserve/client.py at main · langchain-ai/langserve · GitHub",
+  "summary": "RemoteRunnable is a client for a runnable served by LangServe. It supports normal calls, async calls, batches, streaming, and run events.",
+  "explanation": "RemoteRunnable is a client-side wrapper for a runnable exposed by LangServe. It sends requests to the server and provides synchronous, asynchronous, batch, streaming, and event-based methods that match runnable-style usage.",
+  "syntax": "RemoteRunnable(url: str, *, config: Optional[RunnableConfig] = None, headers: Optional[Dict[str, str]] = None, cookies: Optional[Dict[str, str]] = None, timeout: Optional[float] = None, custom_client: Optional[httpx.Client] = None, custom_async_client: Optional[httpx.AsyncClient] = None)",
+  "parameters": [
+   {
+    "name": "url",
+    "type": "str",
+    "description": "The URL of the remote LangServe runnable."
+   },
+   {
+    "name": "config",
+    "type": "Optional[RunnableConfig]",
+    "description": "Optional request configuration, including headers, cookies, and other client settings."
+   },
+   {
+    "name": "sync_client",
+    "type": "Optional[httpx.Client]",
+    "description": "Optional synchronous HTTP client."
+   },
+   {
+    "name": "async_client",
+    "type": "Optional[httpx.AsyncClient]",
+    "description": "Optional asynchronous HTTP client."
+   }
+  ],
+  "returns": "A RemoteRunnable instance that calls the configured LangServe endpoint.",
+  "example": {
+   "title": "Invoke a remote runnable",
+   "code": "from langserve import RemoteRunnable\n\nrunnable = RemoteRunnable(\"http://localhost:8000/my_runnable/\")\nresult = runnable.invoke({\"input\": \"hello\"})\nprint(result)",
+   "language": "python",
+   "explanation": "This creates a client for a remote LangServe runnable and sends one input."
+  },
+  "useCases": [
+   {
+    "title": "Remote invocation",
+    "scenario": "Call a runnable hosted in another process or service."
+   },
+   {
+    "title": "Streaming output",
+    "scenario": "Process partial output while a remote run is still producing results."
+   },
+   {
+    "title": "Batch execution",
+    "scenario": "Submit several inputs through the runnable client interface."
+   }
+  ],
+  "related": [
+   "RunnableSerializable",
+   "RunnableConfig",
+   "httpx.Client",
+   "httpx.AsyncClient",
+   "RemoteIterator",
+   "RemoteAsyncIterator"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "What is RemoteRunnable?",
+    "answer": "RemoteRunnable represents a runnable hosted by a LangServe server. Its constructor takes the server URL and can also accept request configuration, headers, cookies, and HTTP clients.",
+    "followUp": "How can authentication be customized? Pass custom synchronous and asynchronous HTTP clients, or provide request-specific headers or cookies through the supported configuration."
+   },
+   {
+    "question": "How do you run a remote runnable?",
+    "answer": "`invoke` sends one input and returns one output. The class also exposes asynchronous and batch variants for other execution patterns.",
+    "followUp": "When would batching help? Use `batch` when several inputs should be submitted through the runnable interface instead of calling `invoke` repeatedly."
+   },
+   {
+    "question": "How does remote streaming work?",
+    "answer": "`stream` yields output chunks as an iterator, while event methods expose runnable events. These methods let clients process incremental results rather than waiting for one final value.",
+    "followUp": "What should an async consumer do? Use the asynchronous method and iterate over its async result, while preserving the event loop used by the application."
+   }
+  ],
+  "keyPoints": [
+   "The constructor accepts the remote endpoint and client configuration.",
+   "`invoke` runs one remote call and returns its result.",
+   "`batch` supports running multiple inputs through the remote runnable.",
+   "`stream` exposes incremental output from the remote endpoint.",
+   "The client also provides asynchronous event streaming for remote runs."
+  ],
+  "gotchas": [],
+  "checkedAt": "2026-12-05"
+ },
+ "RemoteRunnable(verify)": {
+  "sourceUrl": "https://github.com/langchain-ai/langserve/blob/main/langserve/client.py",
+  "sourceTitle": "langserve/langserve/client.py at main · langchain-ai/langserve",
+  "summary": "RemoteRunnable lets Python code call a LangServe runnable through HTTP. It supports calls, streaming, batching, async methods, and streamed events.",
+  "explanation": "RemoteRunnable is a client-side runnable that sends LangChain runnable operations to a LangServe server over HTTP. It supports synchronous and asynchronous calls, streaming, batching, event streaming, and configuration or metadata passed with a request.",
+  "syntax": "RemoteRunnable(url: str, *, config: Optional[RunnableConfig] = None, serializer: Optional[Serializer] = None, **kwargs: Any)",
+  "parameters": [
+   {
+    "name": "url",
+    "type": "str",
+    "description": "The base URL of the remote LangServe runnable."
+   },
+   {
+    "name": "serializer",
+    "type": "Optional[Serializer]",
+    "description": "Optional serializer used for request and response data."
+   },
+   {
+    "name": "kwargs",
+    "type": "Any",
+    "description": "Optional HTTP client configuration and request settings."
+   }
+  ],
+  "returns": "A RemoteRunnable instance that exposes runnable operations against the remote LangServe endpoint.",
+  "example": {
+   "title": "Call a remote runnable",
+   "code": "from langserve import RemoteRunnable\n\nchain = RemoteRunnable(\"http://localhost:8000/ my_chain\".replace(\" \", \"\"))\nresult = chain.invoke({\"topic\": \"cats\"})\nprint(result)",
+   "language": "python",
+   "explanation": "Creates a client for a remote LangServe runnable and sends one input with invoke."
+  },
+  "useCases": [
+   {
+    "title": "Remote chain calls",
+    "scenario": "Call a chain hosted by a separate LangServe process."
+   },
+   {
+    "title": "Streaming output",
+    "scenario": "Display generated output as it arrives."
+   },
+   {
+    "title": "Batch processing",
+    "scenario": "Send several inputs in one client operation."
+   }
+  ],
+  "related": [
+   "RemoteHttpConfig",
+   "CustomUserType",
+   "WellKnownPaths",
+   "Serializer",
+   "RunnableConfig"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "What is RemoteRunnable?",
+    "answer": "RemoteRunnable represents a remote LangChain runnable. Its methods call LangServe endpoints instead of running the runnable in the local process.",
+    "followUp": "How can a caller keep the asynchronous interface? Use the async methods such as ainvoke, astream, abatch, and astream_events."
+   },
+   {
+    "question": "How do invoke, batch, and stream differ?",
+    "answer": "invoke sends one input and returns one result. batch sends multiple inputs and returns results for them, while stream yields output chunks as they arrive.",
+    "followUp": "What if the server supports event-level tracing? Use astream_events to receive streamed runnable events."
+   },
+   {
+    "question": "How does RemoteRunnable control request encoding and run settings?",
+    "answer": "The client accepts a server URL and can use a serializer to encode and decode request data. It also supports request configuration, tags, metadata, and run identifiers through the config object.",
+    "followUp": "Why might a custom serializer be needed? The client and server must agree on how inputs and outputs are represented over HTTP."
+   }
+  ],
+  "keyPoints": [
+   "The constructor requires the URL of the LangServe endpoint.",
+   "You can provide a serializer when the remote service uses a format other than the default.",
+   "invoke runs one remote call and returns its output.",
+   "stream reads incremental output from the remote runnable.",
+   "batch sends a collection of inputs to the remote service."
+  ],
+  "gotchas": [],
+  "checkedAt": "2026-12-05"
+ },
+ "serializer": {
+  "sourceUrl": "https://github.com/langchain-ai/langserve/blob/main/langserve/server.py",
+  "sourceTitle": "langserve/langserve/server.py at main · langchain-ai/langserve · GitHub",
+  "summary": "`serializer` lets `add_routes` use a chosen `Serializer` for runnable outputs. If you do not provide one, LangServe uses its default serializer.",
+  "explanation": "`serializer` is an optional `Serializer` object passed to `add_routes`. LangServe uses it when serializing the runnable's output for its HTTP responses. If you omit it, LangServe uses its default serializer.",
+  "syntax": "add_routes(app, runnable, *, ..., serializer: Optional[Serializer] = None)",
+  "parameters": [
+   {
+    "name": "serializer",
+    "type": "Optional[Serializer]",
+    "description": "The serializer used to serialize the runnable's output. If omitted, LangServe uses the default serializer."
+   }
+  ],
+  "returns": "The page documents `serializer` as an `add_routes` option; it does not specify a separate return value for this option.",
+  "example": {
+   "title": "Register a runnable",
+   "code": "from fastapi import FastAPI\nfrom langchain_core.runnables import RunnableLambda\nfrom langserve import add_routes\n\napp = FastAPI()\nrunnable = RunnableLambda(lambda text: text.upper())\nadd_routes(app, runnable, path=\"/upper\")",
+   "language": "python",
+   "explanation": "This registers HTTP routes for a runnable, including an endpoint for invoking it."
+  },
+  "useCases": [
+   {
+    "title": "Custom output serialization",
+    "scenario": "A runnable returns values that need custom encoding before an HTTP response is sent."
+   },
+   {
+    "title": "Use the default serializer",
+    "scenario": "The runnable uses ordinary supported output values and needs no special encoding."
+   }
+  ],
+  "related": [
+   "add_routes",
+   "Serializer",
+   "Runnable",
+   "FastAPI"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "What does the `serializer` parameter do?",
+    "answer": "The parameter accepts an optional `Serializer` instance. It controls how the runnable's output is serialized in the routes added by `add_routes`.",
+    "followUp": "What happens when it is omitted? LangServe selects its default serializer."
+   },
+   {
+    "question": "How is a serializer supplied?",
+    "answer": "You pass the serializer as a keyword argument to `add_routes`, alongside the app, runnable, and path. The page describes it as the serializer used for serializing output.",
+    "followUp": "Why use a custom serializer? Use one when the default serialization format does not represent the runnable's output correctly."
+   },
+   {
+    "question": "Is a custom serializer required?",
+    "answer": "The parameter is optional, so basic route registration does not require a custom serializer. The example can therefore call `add_routes` without setting it.",
+    "followUp": "What should you verify before adding a custom serializer? Verify that it supports the output values produced by the runnable and matches the client's expected format."
+   }
+  ],
+  "keyPoints": [
+   "The parameter accepts an optional `Serializer` value, and its default is `None`.",
+   "It determines how route outputs are serialized.",
+   "Leaving it unset makes LangServe choose its default serializer."
+  ],
+  "gotchas": [
+   "Passing no serializer uses LangServe's default serialization behavior."
+  ],
+  "checkedAt": "2026-12-05"
+ },
+ "stream_log_name_allow_list": {
+  "sourceUrl": "https://github.com/langchain-ai/langserve/blob/main/langserve/server.py",
+  "sourceTitle": "langserve/langserve/server.py at main · langchain-ai/langserve",
+  "summary": "stream_log_name_allow_list limits which named runs a client can receive as intermediate steps from LangServe's stream_log endpoint. Pass a sequence of run names when calling add_routes.",
+  "explanation": "This option limits which named runs a client may receive as intermediate steps from the stream-log endpoint. Pass a sequence of run names when registering routes; names not in the sequence are not available through that endpoint.",
+  "syntax": "stream_log_name_allow_list: Optional[Sequence[str]] = None",
+  "parameters": [
+   {
+    "name": "stream_log_name_allow_list",
+    "type": "Optional[Sequence[str]]",
+    "description": "Optional sequence of run names that clients may stream as intermediate steps through stream_log."
+   }
+  ],
+  "returns": "",
+  "example": {
+   "title": "Allow one run name in stream logs",
+   "code": "from fastapi import FastAPI\nfrom langchain_core.runnables import RunnableLambda\nfrom langserve import add_routes\n\napp = FastAPI()\nrunnable = RunnableLambda(lambda text: text.upper())\nadd_routes(\n    app,\n    runnable,\n    path=\"/upper\",\n    stream_log_name_allow_list=[\"RunnableLambda\"],\n)",
+   "language": "python",
+   "explanation": "This registers a runnable API and permits intermediate stream-log events whose run name is RunnableLambda."
+  },
+  "useCases": [
+   {
+    "title": "Limit intermediate output",
+    "scenario": "Expose only selected intermediate stages from a multi-step runnable."
+   },
+   {
+    "title": "Control stream-log visibility",
+    "scenario": "Prevent clients from receiving unrelated run details."
+   }
+  ],
+  "related": [
+   "add_routes",
+   "stream_log",
+   "stream",
+   "invoke",
+   "Runnable"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "What does stream_log_name_allow_list control?",
+    "answer": "It is an optional sequence of strings passed to add_routes. Each string identifies a run name that a client may stream as an intermediate step through stream_log.",
+    "followUp": "How would you restrict streaming to a single stage? Pass a sequence containing only that stage's exact run name, then verify the runnable emits that name."
+   },
+   {
+    "question": "Does this option change invoke results?",
+    "answer": "It controls access to named intermediate runs for the stream_log endpoint. It does not choose the main output returned by invoke or stream.",
+    "followUp": "Which endpoint is relevant for intermediate output? Use stream_log, rather than invoke, because the option is described specifically for streamed intermediate steps."
+   },
+   {
+    "question": "What value can be passed to this parameter?",
+    "answer": "The option is optional and defaults to None in add_routes. When supplied, it should contain the run names that clients are allowed to stream.",
+    "followUp": "What should you check if no intermediate data appears? Check that the requested run name exactly matches a name in the allow list and that the client uses stream_log."
+   }
+  ],
+  "keyPoints": [
+   "The parameter accepts an optional sequence of strings and defaults to None.",
+   "The entries identify run names whose intermediate steps may be streamed to the client.",
+   "The related stream_log route is used for intermediate output, unlike the normal invoke route.",
+   "The allow list is configured when routes are registered for a runnable."
+  ],
+  "gotchas": [
+   "The values are run names, not endpoint paths or runnable types in general. An incorrect name can prevent the intended intermediate steps from being streamed."
+  ],
+  "checkedAt": "2026-12-05"
+ },
+ "token_feedback_config": {
+  "sourceUrl": "https://github.com/langchain-ai/langserve/blob/main/langserve/server.py",
+  "sourceTitle": "langserve/langserve/server.py at main · langchain-ai/langserve · GitHub",
+  "summary": "`token_feedback_config` enables token-based feedback for LangServe routes. It adds feedback tokens to response metadata and creates a `/token_feedback` endpoint.",
+  "explanation": "`token_feedback_config` enables token-based feedback for runs served by `add_routes`. The response metadata can contain feedback tokens, and LangServe adds a `/token_feedback` endpoint for submitting feedback with those tokens.",
+  "syntax": "token_feedback_config: Optional[TokenFeedbackConfig] = None",
+  "parameters": [
+   {
+    "name": "token_feedback_config",
+    "type": "Optional[TokenFeedbackConfig]",
+    "description": "Optional token-based feedback settings. Supplying it adds feedback tokens to response metadata and creates the token feedback endpoint."
+   }
+  ],
+  "returns": "Not applicable; this option configures `add_routes`, whose route-registration function returns `None`.",
+  "example": {
+   "title": "Enable token feedback routes",
+   "code": "from langserve import add_routes\nfrom fastapi import FastAPI\nfrom langchain_core.runnables import RunnableLambda\n\napp = FastAPI()\nrunnable = RunnableLambda(lambda text: text.upper())\n\nadd_routes(\n    app,\n    runnable,\n    token_feedback_config={\n        \"key\": \"quality\",\n        \"model\": \"my-feedback-model\",\n    },\n)",
+   "language": "python",
+   "explanation": "This registers token-based feedback support while adding the runnable's API routes."
+  },
+  "useCases": [
+   {
+    "title": "Collect scoped user feedback",
+    "scenario": "A public API needs users to rate or comment on a specific run without exposing broad run access."
+   },
+   {
+    "title": "Use expiring feedback permissions",
+    "scenario": "A client should submit feedback only for a limited time after receiving a response."
+   }
+  ],
+  "related": [
+   "add_routes",
+   "enable_feedback_endpoint",
+   "/token_feedback",
+   "TokenFeedbackConfig"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "What does `token_feedback_config` do?",
+    "answer": "`token_feedback_config` is an optional configuration passed to `add_routes`. When it is provided, LangServe includes feedback tokens in response metadata and creates a `/token_feedback` endpoint.",
+    "followUp": "Why can tokens be safer for public APIs? They limit feedback to a specific run and key and include an expiration time."
+   },
+   {
+    "question": "How does token feedback differ from the regular feedback endpoint?",
+    "answer": "It is different from `enable_feedback_endpoint`. The token configuration adds token-based feedback behavior, while the regular feedback endpoint is controlled by its own flag.",
+    "followUp": "What happens if the regular feedback endpoint is enabled without LangSmith tracing? The endpoint returns a 400 error when accessed."
+   },
+   {
+    "question": "Why might an API use token-based feedback?",
+    "answer": "Token feedback is intended for public-facing APIs because the token scopes the submitted feedback to one run and key. The token also has an expiration time.",
+    "followUp": "What additional route does this configuration create? LangServe creates `/token_feedback` for submitting feedback tokens."
+   }
+  ],
+  "keyPoints": [
+   "Providing this option makes feedback tokens available in response metadata.",
+   "Clients can use those tokens to submit feedback about the related run.",
+   "LangServe creates a token-based endpoint for sending feedback.",
+   "The option is designed for APIs that are exposed to public users.",
+   "Each token limits feedback to a particular run and feedback key.",
+   "Tokens expire, which limits how long they can be used."
+  ],
+  "gotchas": [
+   "The option is beta, so its behavior or configuration may change.",
+   "Setting this option is separate from enabling the regular feedback endpoint."
+  ],
+  "checkedAt": "2026-12-05"
+ },
+ "TokenFeedbackConfig": {
+  "sourceUrl": "https://github.com/langchain-ai/langserve/blob/main/langserve/api_handler.py",
+  "sourceTitle": "langserve/langserve/api_handler.py at main · langchain-ai/langserve · GitHub",
+  "summary": "TokenFeedbackConfig is a TypedDict for configuring token-based feedback. It contains per-key feedback settings.",
+  "explanation": "TokenFeedbackConfig describes the configuration for token-based feedback. It contains a list of per-key settings, and each setting names the feedback key to use.",
+  "syntax": "class TokenFeedbackConfig(TypedDict):\n    key_configs: List[PerKeyFeedbackConfig]",
+  "parameters": [
+   {
+    "name": "key_configs",
+    "type": "List[PerKeyFeedbackConfig]",
+    "description": "A list of per-key feedback configurations."
+   }
+  ],
+  "returns": "A TypedDict-shaped configuration object with key_configs containing per-key feedback settings.",
+  "example": {
+   "title": "Create a token feedback configuration",
+   "code": "from langserve.api_handler import TokenFeedbackConfig\n\nfeedback: TokenFeedbackConfig = {\n    \"key_configs\": [\n        {\"key\": \"quality\"},\n        {\"key\": \"helpfulness\"},\n    ]\n}\n\nprint(feedback)",
+   "language": "python",
+   "explanation": "This creates a token feedback configuration with two feedback keys."
+  },
+  "useCases": [
+   {
+    "title": "Configure multiple feedback keys",
+    "scenario": "Set up feedback tokens for more than one feedback key."
+   },
+   {
+    "title": "Configure an API handler",
+    "scenario": "Pass token feedback settings when constructing an API handler."
+   }
+  ],
+  "related": [
+   "PerKeyFeedbackConfig",
+   "APIHandler",
+   "token_feedback_config",
+   "enable_feedback_endpoint"
+  ],
+  "since": "",
+  "interview": [
+   {
+    "question": "What does TokenFeedbackConfig represent?",
+    "answer": "TokenFeedbackConfig is a TypedDict used to configure token feedback. Its key_configs field contains a list of PerKeyFeedbackConfig values.",
+    "followUp": "How does one per-key value identify feedback? Each PerKeyFeedbackConfig supplies a key string, such as a feedback name."
+   },
+   {
+    "question": "What is the shape of TokenFeedbackConfig?",
+    "answer": "The configuration has one field: key_configs. That field is a list of per-key feedback configurations.",
+    "followUp": "What must each list item contain? It must provide the key field defined by PerKeyFeedbackConfig."
+   },
+   {
+    "question": "How is token feedback connected to APIHandler?",
+    "answer": "Token feedback is configured separately from the feedback endpoint. The APIHandler constructor accepts token_feedback_config as an optional setting.",
+    "followUp": "Where is this setting passed? It is passed when creating APIHandler, using the token_feedback_config named argument."
+   }
+  ],
+  "keyPoints": [
+   "PerKeyFeedbackConfig is the type used for one feedback setting.",
+   "TokenFeedbackConfig configures feedback tokens.",
+   "The configuration stores its per-key settings in key_configs.",
+   "Each per-key setting has a string key."
+  ],
+  "gotchas": [
+   "Token feedback is separate from the feedback endpoint. Do not treat these two features as the same configuration."
+  ],
+  "checkedAt": "2026-12-05"
+ }
+}

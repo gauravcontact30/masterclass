@@ -2,13 +2,27 @@ import catalog from "./api-docs-catalog.json";
 import { AWS_CATEGORIES, AWS_PACKAGES } from "./api-docs-aws";
 import { AGENTIC_REFERENCE, LANGSERVE_PACKAGE } from "./api-docs-agentic";
 import PYTHON_REFERENCE from "./api-docs-python-reference.json";
+import MORE_REFERENCE from "./api-docs-more-reference.json";
 
 export type ApiEntry = { name: string; kind: string; status: string };
 export type ApiPackage = { id: string; name: string; icon: string; description: string; docs: string; accent: string; topics: string[]; entries: ApiEntry[] };
 /** The imported catalog, then the AWS technologies (lib/api-docs-aws.ts), which the import script does not own. */
 /** An agentic framework's authored rows, then the rest of its official reference (lib/api-docs-agentic.ts). */
-/** Likewise NumPy and Pydantic, from their official inventories (scripts/import-python-reference.mjs). */
-const REFERENCE_ROWS: Partial<Record<string, ApiEntry[]>> = { ...PYTHON_REFERENCE, ...AGENTIC_REFERENCE };
+/** Likewise NumPy and Pydantic, from their official inventories (scripts/import-python-reference.mjs), and twelve more
+ * technologies from their official sources (scripts/import-more-reference.ts): a technology listed by several joins them. */
+const REFERENCE_ROWS: Partial<Record<string, ApiEntry[]>> = {};
+for (const source of [PYTHON_REFERENCE, AGENTIC_REFERENCE, MORE_REFERENCE] as Partial<Record<string, ApiEntry[]>>[])
+  for (const [id, rows] of Object.entries(source)) if (rows?.length) REFERENCE_ROWS[id] = [...(REFERENCE_ROWS[id] ?? []), ...rows];
+/**
+ * DSA: the built-ins used for data structures and algorithms in Python and JavaScript (user request 2026-12-05). It has
+ * no catalog rows of its own; every entry comes from scripts/import-more-reference.ts, grouped by data structure.
+ */
+const DSA_PACKAGE: ApiPackage = {
+  id: "dsa", name: "DSA", icon: "🧮", accent: "#0B8A7E", docs: "https://docs.python.org/3/library/collections.html",
+  description: "data structures and algorithms with the built-ins of Python and JavaScript",
+  topics: ["Arrays and lists", "Hash maps and sets", "Stacks and queues", "Heaps", "Binary search", "Iteration and combinatorics", "Graphs"],
+  entries: [],
+};
 /** Catalog code P is a property everywhere but Angular, whose one "pipe" (AsyncPipe) is a class. */
 const withKinds = (pkg: ApiPackage): ApiPackage => pkg.id === "angular" ? { ...pkg, entries: pkg.entries.map(entry => entry.kind === "P" ? { ...entry, kind: "C" } : entry) } : pkg;
 const withReference = (pkg: ApiPackage): ApiPackage => {
@@ -16,7 +30,7 @@ const withReference = (pkg: ApiPackage): ApiPackage => {
   const known = new Set(pkg.entries.map(entry => entry.name));
   return { ...pkg, entries: [...pkg.entries, ...rows.filter(row => !known.has(row.name)).map(({ name, kind, status }) => ({ name, kind, status }))] };
 };
-export const API_PACKAGES: ApiPackage[] = [...catalog.packages.map(withKinds).map(withReference), withReference(LANGSERVE_PACKAGE), ...AWS_PACKAGES.map(({ category: _category, ...pkg }) => pkg)];
+export const API_PACKAGES: ApiPackage[] = [...catalog.packages.map(withKinds).map(withReference), withReference(LANGSERVE_PACKAGE), withReference(DSA_PACKAGE), ...AWS_PACKAGES.map(({ category: _category, ...pkg }) => pkg)];
 export const API_TYPES = catalog.types.map(type => type.k === "P" ? { ...type, label: "Property" } : type);
 export const API_STATUSES = [{ id: "s", label: "Stable" }, { id: "p", label: "Developer Preview" }, { id: "x", label: "Experimental" }, { id: "d", label: "Deprecated" }];
 
@@ -55,7 +69,7 @@ export function javascriptGroup(name: string) {
 export const API_CATEGORIES: { id: string; label: string; packages: string[] }[] = [
   { id: "agentic", label: "Agentic AI frameworks", packages: ["deepagents", "langchain", "langgraph", "integrations", "langsmith", "langserve", "langflow"] },
   { id: "ai", label: "AI, ML & data science", packages: ["ai", "aitools", "agents", "numpy", "pandas", "polars", "scipy", "sklearn", "tensorflow", "pytorch", "keras", "seaborn", "plotly"] },
-  { id: "languages", label: "Languages & runtimes", packages: ["javascript", "python", "typescript", "go", "rust", "node", "jspuzzles"] },
+  { id: "languages", label: "Languages & runtimes", packages: ["javascript", "python", "typescript", "dsa", "go", "rust", "node", "jspuzzles"] },
   { id: "frontend", label: "Frontend & state", packages: ["react", "nextjs", "vue", "angular", "flutter", "tanstack", "redux", "zustand", "t3"] },
   { id: "backend", label: "Backend, APIs & validation", packages: ["express", "fastapi", "nestjs", "graphql", "requests", "httpx", "scrapy", "pydantic", "zod", "conform"] },
   { id: "auth", label: "Auth & security", packages: ["authjs", "clerk", "kinde", "betterauth", "arcjet"] },

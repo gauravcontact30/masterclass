@@ -340,6 +340,99 @@ const CORE_GUIDES: FieldGuide[] = [
       "Do not set trace to on in config. Record traces on first retry and debug CI with the trace viewer.",
     ],
   },
+  // 2026-12-05: field guides for the technologies added to API Docs that had none (Python, TypeScript, NestJS, DSA).
+  {
+    id: "python", name: "Python", logo: "/images/tech/python.png", version: "3.15", install: "python -m venv .venv", source: "Source: Python documentation (docs.python.org)",
+    tagline: "A readable language with a large standard library.",
+    idea: "Python is a general-purpose language that reads almost like plain English. Its standard library covers files, data formats, networking, testing and concurrency, so many tasks need no extra packages.",
+    mentalModel: [
+      "Everything is an object, and a variable is a name bound to one.",
+      "Indentation marks code blocks. There are no braces.",
+      "Lists and dicts can change in place. Strings, numbers and tuples cannot.",
+      "A module is a file. Importing it runs it once and caches the result.",
+    ],
+    essentials: [
+      { name: "list", summary: "An ordered sequence that grows as you append to it.", signature: "items = [1, 2, 3]" },
+      { name: "dict", summary: "Maps keys to values with fast lookup.", signature: "ages = {\"ana\": 31}" },
+      { name: "enumerate", summary: "Loops over items together with their index.", signature: "for i, item in enumerate(items): ..." },
+      { name: "dataclass", summary: "Writes __init__, __repr__ and comparisons from annotated fields.", signature: "@dataclass\nclass Point:\n    x: int\n    y: int" },
+      { name: "asyncio", summary: "Runs many waiting tasks at once with async and await.", signature: "asyncio.run(main())" },
+    ],
+    pitfalls: [
+      "A mutable default argument such as def f(items=[]) is shared between calls. Default to None and create the list inside.",
+      "is compares identity, not value. Use == to compare values.",
+      "Changing a list while you loop over it skips items. Loop over a copy or build a new list.",
+    ],
+  },
+  {
+    id: "typescript", name: "TypeScript", logo: "/images/tech/typescript.png", version: "7.0", install: "npm install -D typescript", source: "Source: TypeScript documentation (typescriptlang.org)",
+    tagline: "JavaScript with types checked before your code runs.",
+    idea: "TypeScript adds static types to JavaScript. The compiler checks them and then removes them, so what runs is plain JavaScript.",
+    mentalModel: [
+      "Types are structural: two types with the same shape are compatible, whatever their names.",
+      "Types exist only while compiling. None of them is left at runtime.",
+      "Inference fills in most types. Annotate function boundaries and public APIs.",
+      "tsconfig.json decides how strict the checks are and what JavaScript comes out.",
+    ],
+    essentials: [
+      { name: "Partial", summary: "Makes every property of a type optional.", signature: "Partial<User>" },
+      { name: "Pick", summary: "Builds a type from chosen properties of another type.", signature: "Pick<User, \"id\" | \"name\">" },
+      { name: "keyof", summary: "Gives the union of a type's property names.", signature: "type Key = keyof User" },
+      { name: "satisfies", summary: "Checks a value against a type but keeps the value's own, narrower type.", signature: "const config = { port: 3000 } satisfies Config" },
+      { name: "strict", summary: "Turns on the whole family of strict type checks.", signature: "\"compilerOptions\": { \"strict\": true }" },
+    ],
+    pitfalls: [
+      "An as assertion is not checked at runtime. A wrong one hides real bugs.",
+      "any turns type checking off for that value and everything it reaches. Prefer unknown and narrow it.",
+      "Types do not validate data at runtime. Check outside input, such as API responses, with a schema library.",
+    ],
+  },
+  {
+    id: "nestjs", name: "NestJS", logo: "/images/tech/nestjs.png", version: "12", install: "npm i -g @nestjs/cli && nest new my-app", source: "Source: NestJS documentation (docs.nestjs.com)",
+    tagline: "Structured Node.js servers built from modules, controllers and providers.",
+    idea: "NestJS organises a Node.js back end into modules. Controllers handle requests, providers hold the logic, and dependency injection connects them.",
+    mentalModel: [
+      "A module groups related controllers and providers. The root module starts the app.",
+      "Classes marked @Injectable() are providers: the framework creates them and injects them where needed.",
+      "Decorators describe routes, parameters and metadata.",
+      "A request passes through middleware, guards, interceptors and pipes before the handler runs.",
+    ],
+    essentials: [
+      { name: "@Module", summary: "Declares a module's controllers, providers, imports and exports.", signature: "@Module({ controllers: [CatsController], providers: [CatsService] })" },
+      { name: "@Controller", summary: "Marks a class that handles requests under a route prefix.", signature: "@Controller(\"cats\")" },
+      { name: "@Injectable", summary: "Marks a class as a provider the injector can create.", signature: "@Injectable()\nexport class CatsService {}" },
+      { name: "ValidationPipe", summary: "Validates and transforms incoming data with class-validator rules.", signature: "app.useGlobalPipes(new ValidationPipe())" },
+      { name: "NestFactory", summary: "Creates the application from the root module.", signature: "const app = await NestFactory.create(AppModule)" },
+    ],
+    pitfalls: [
+      "A provider can only be injected where its module lists it, or imports a module that exports it.",
+      "Modules that import each other need forwardRef() on both sides.",
+      "Injecting @Res() means you must send the response yourself, unless you set passthrough: true.",
+    ],
+  },
+  {
+    id: "dsa", name: "DSA", logo: "/images/tech/dsa.svg", install: "Built in: Python 3 and JavaScript", source: "Source: Python documentation and MDN Web Docs",
+    tagline: "The built-in structures behind most algorithm problems.",
+    idea: "Most algorithm problems need only a few structures: arrays, hash maps, sets, queues and heaps. Python and JavaScript ship all of them, and knowing what each operation costs tells you how fast a solution will be.",
+    mentalModel: [
+      "Choose the structure by the operation you repeat most: lookup, insert, remove or ordered access.",
+      "Hash maps and sets look items up in O(1) on average. Sorted data allows O(log n) binary search.",
+      "A heap keeps the smallest item at the front, with O(log n) push and pop.",
+      "Big-O describes how cost grows with the input size, not the exact time.",
+    ],
+    essentials: [
+      { name: "deque", summary: "A double-ended queue with O(1) appends and pops at both ends.", signature: "q = deque(); q.append(x); q.popleft()" },
+      { name: "heapq.heappush", summary: "Pushes onto a min-heap kept in a plain list, in O(log n).", signature: "heapq.heappush(heap, item)" },
+      { name: "bisect.bisect_left", summary: "Binary-searches a sorted list for where a value belongs, in O(log n).", signature: "i = bisect.bisect_left(sorted_list, x)" },
+      { name: "Counter", summary: "Counts hashable items in a single pass.", signature: "Counter(\"banana\").most_common(1)" },
+      { name: "Map", summary: "A JavaScript key-value map that keeps insertion order and accepts any key type.", signature: "const seen = new Map(); seen.set(key, value)" },
+    ],
+    pitfalls: [
+      "list.pop(0) and list.insert(0, x) are O(n) in Python. Use collections.deque for a queue.",
+      "heapq is a min-heap. For a max-heap use its _max functions (Python 3.14 and later) or push negated values.",
+      "JavaScript's Array.prototype.sort compares items as strings by default. Pass a comparator: arr.sort((a, b) => a - b).",
+    ],
+  },
 ];
 
 /** The core guides, then the AWS technologies (lib/api-field-guides-aws.ts, 2026-12-02). */

@@ -76,7 +76,9 @@ export type ApiEntryPage = { name: string; kind: string; status: string; slug: s
  */
 function publicCard(pkgId: string, name: string): PublicApiCard | null {
   const official = officialApiCard(pkgId, name);
-  if (official) return official;
+  // Only the public fields: the full card also carries the member-only parameters and examples, and every cached
+  // entry list holds one per identifier (a package-wide list of whole cards broke the build, 2026-12-05).
+  if (official) return { summary: official.summary, syntax: official.syntax, since: official.since, related: official.related, sourceTitle: official.sourceTitle, sourceUrl: official.sourceUrl, checkedAt: official.checkedAt };
   if (!fieldGuide(pkgId)?.essentials.some(e => e.name === name)) return null;
   const detail = API_DETAILS[`${pkgId}:${name}`];
   if (!detail) return null;
@@ -87,20 +89,44 @@ function publicCard(pkgId: string, name: string): PublicApiCard | null {
  * exists. Only identifiers with a card get their own page; the rest are listed on the package page. Cached for a
  * day and tagged, so regenerated content can be published with revalidateTag("api-reference").
  */
+/** Each identifier's URL slug, unique within its package (the first keeps the plain slug, repeats get -2, -3, ...). */
+const slugLists = new Map<string, { name: string; kind: string; status: string; slug: string }[]>();
+function packageSlugs(packageId: string) {
+  const pkg = apiPackage(packageId);
+  if (!pkg) return [];
+  let list = slugLists.get(pkg.id);
+  if (!list) {
+    const used = new Set<string>();
+    list = pkg.entries.map(entry => {
+      const base = slugify(entry.name) || "entry";
+      let slug = base;
+      for (let n = 2; used.has(slug); n++) slug = `${base}-${n}`;
+      used.add(slug);
+      return { ...entry, slug };
+    });
+    slugLists.set(pkg.id, list);
+  }
+  return list;
+}
+
 export async function apiPackageEntries(packageId: string): Promise<ApiEntryPage[]> {
   "use cache";
   cacheLife("days");
   cacheTag("api-reference", `api-reference:${packageId}`);
-  const pkg = apiPackage(packageId);
-  if (!pkg) return [];
-  const used = new Set<string>();
-  return pkg.entries.map(entry => {
-    const base = slugify(entry.name) || "entry";
-    let slug = base;
-    for (let n = 2; used.has(slug); n++) slug = `${base}-${n}`;
-    used.add(slug);
-    return { ...entry, slug, card: publicCard(pkg.id, entry.name) };
-  });
+  return packageSlugs(packageId).map(entry => ({ ...entry, card: publicCard(packageId, entry.name) }));
+}
+
+/**
+ * One identifier's page data. The entry pages use this, not apiPackageEntries: with Cache Components every `use cache`
+ * result a page reads is serialized into the build output, and thousands of entry pages each holding a whole package's
+ * list grew past the largest string Node can build ("RangeError: Invalid string length", 2026-12-05).
+ */
+export async function apiPackageEntry(packageId: string, slug: string): Promise<ApiEntryPage | null> {
+  "use cache";
+  cacheLife("days");
+  cacheTag("api-reference", `api-reference:${packageId}`);
+  const entry = packageSlugs(packageId).find(item => item.slug === slug);
+  return entry ? { ...entry, card: publicCard(packageId, entry.name) } : null;
 }
 
 // ---------- Vocabulary ----------
