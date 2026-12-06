@@ -34,6 +34,11 @@ test("only an explicitly enabled HTTPS deployment is indexable", async () => {
   expect(new Set(urls).size).toBe(urls.length);
   // The API reference is indexed through its own sitemap, listed beside the main one.
   expect(robots().sitemap).toEqual(["https://learning.example.com/sitemap.xml", "https://learning.example.com/api-reference/sitemap.xml"]);
+  // AI answer engines are named and allowed, and kept out of the private paths like everyone else.
+  const rules = [robots().rules].flat();
+  const ai = rules.find(rule => [rule.userAgent].flat().includes("GPTBot"));
+  expect(ai).toMatchObject({ allow: "/", disallow: ["/api/", "/auth/"] });
+  expect([ai!.userAgent].flat()).toEqual(expect.arrayContaining(["ClaudeBot", "PerplexityBot", "OAI-SearchBot", "Google-Extended"]));
   expect(websiteSchema().url).toBe("https://learning.example.com/");
   process.env.APP_URL = "http://localhost:3000";
   expect(isIndexable()).toBe(false);

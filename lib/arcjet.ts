@@ -1,4 +1,4 @@
-import arcjet, { detectBot, shield, slidingWindow } from "@arcjet/next";
+import arcjet, { createRemoteClient, detectBot, shield, slidingWindow } from "@arcjet/next";
 import { env } from "./env";
 
 /**
@@ -8,6 +8,9 @@ import { env } from "./env";
 export const aj = env.ARCJET_KEY
   ? arcjet({
       key: env.ARCJET_KEY,
+      // The proxy awaits this decision before every guarded page and API request (the home page included). The SDK's
+      // default 2 s timeout let a slow Decide call stall the first byte that long; past 500 ms it fails open instead.
+      client: createRemoteClient({ timeout: 500 }),
       rules: [
         // Shield protects against common attacks like SQL injection and XSS
         shield({

@@ -16,7 +16,6 @@ import dynamic from "next/dynamic";
 import { loadPrices } from "./currency-picker";
 import type { Currency } from "@/lib/pricing";
 import { landingFont } from "./landing-fonts";
-import { LandingNews } from "./landing-news";
 import { LearningSlot } from "./learning-slot";
 import type { LandingProPreview } from "@/lib/landing-pro-preview";
 import type { LandingFresh } from "@/lib/landing-fresh-types";
@@ -26,10 +25,8 @@ import home from "./landing-home.module.css";
 import { LandingSlider } from "./landing-slider";
 import { LandingNavbar } from "./landing-navbar";
 import { WelcomeModal } from "./welcome-modal";
-import { SubjectRibbon } from "./subject-ribbon";
 import type { OfficialTechDocs } from "@/lib/tech-docs-official";
 import { LandingMembership } from "./landing-membership";
-import { LandingPathFinder } from "./landing-path-finder";
 import type { BlogTeaser } from "@/lib/coffee-and-code";
 import { ContentProvider } from "./content-editing";
 import type { ContentOverrides } from "@/lib/content-overrides";
@@ -37,14 +34,13 @@ import type { WorkflowPreview } from "@/lib/landing-workflows-preview";
 import type { LabSection } from "@/lib/exam-lab";
 import { useLanguage } from "./language-provider";
 import styles from "./learn-landing.module.css";
-import { LandingWorkflows } from "./landing-workflows";
-import { LandingComparisons } from "./landing-comparisons";
 import { LandingInterview } from "./landing-interview";
 import { LandingAiPulse } from "./landing-ai-pulse";
 import { CategoryBand } from "./landing-categories";
+import { Later } from "./landing-later";
 
-// Sections below the first screens are split into their own chunks. They still render on the server (the HTML and
-// what search engines read are unchanged); in the browser each hydrates on its own, so no single long task blocks input.
+// Sections below the first screens are split into their own chunks, and most render only as the visitor nears them
+// (Later, below); in the browser each hydrates on its own, so no single long task blocks input.
 // The interview, AI pulse and feature sections stay in the main chunk: the others share their carousel controls and
 // accordions, and a shared module imported only by split chunks is copied into each of them.
 const LandingVocabulary = dynamic(() => import("./landing-vocabulary").then(m => m.LandingVocabulary));
@@ -57,6 +53,13 @@ const LandingTechShowcase = dynamic(() => import("./landing-showcase").then(m =>
 const LandingBoardShowcase = dynamic(() => import("./landing-showcase-exams").then(m => m.LandingBoardShowcase));
 const LandingGovtShowcase = dynamic(() => import("./landing-showcase-exams").then(m => m.LandingGovtShowcase));
 const LandingLabs = dynamic(() => import("./landing-labs").then(m => m.LandingLabs));
+// Split too since 2026-12-06, when they began rendering only as the visitor nears them (components/landing-later.tsx):
+// a statically imported section's stylesheet blocks the first paint even while the section itself is not rendered.
+const LandingPathFinder = dynamic(() => import("./landing-path-finder").then(m => m.LandingPathFinder));
+const LandingWorkflows = dynamic(() => import("./landing-workflows").then(m => m.LandingWorkflows));
+const LandingComparisons = dynamic(() => import("./landing-comparisons").then(m => m.LandingComparisons));
+const LandingNews = dynamic(() => import("./landing-news").then(m => m.LandingNews));
+const SubjectRibbon = dynamic(() => import("./subject-ribbon").then(m => m.SubjectRibbon));
 /** Competitive Exams' labs, the widest audiences first: the government-exam overview, then SSC, UPSC, police, TET,
  *  medical and engineering entrance, Income Tax, and the higher-education labs. */
 const COMPETITIVE_LABS: LabSection["id"][] = ["govt", "ssc", "upsc", "police", "tet", "medical", "engineering", "income-tax", "higher", "management", "ca", "bcom", "mcom", "computer"];
@@ -115,25 +118,28 @@ export function LandingPage({ features, answers, certifications, techBuzz, workf
         5. Board Exams and Competitive Exams (India only): band, showcase, then the category's labs.
         6. What the dashboard adds, membership and the questions.
         The learning slots sit between the groups. */}
-    {pro && <LandingApiDocs data={pro.api} />}
+    {/* Later (2026-12-06): the heavy interactive sections render as the visitor nears them, not in the first HTML;
+        heights are each section's measured height at 390, 820 and 1280 px wide (2026-12-06). Tech Buzz, certifications,
+        the dashboard features, plans and the questions stay in the HTML for search engines. */}
+    {pro && <Later id="api-docs" height={[10216, 7937, 5700]} title="API Docs: official API reference with syntax and examples" href="/api-reference"><LandingApiDocs data={pro.api} /></Later>}
     <Part>{techBuzz}</Part>
-    <Part><LandingTechShowcase /></Part>
-    <Part><LandingPathFinder day={today} fresh={fresh?.goals} /></Part>
-    <Part><LandingStreams /></Part>
+    <Later id="showcase-tech" height={[2225, 1712, 1278]} title="Tech interview studio: interview questions with answers" href="/interview-questions"><Part><LandingTechShowcase /></Part></Later>
+    <Later id="path-finder" height={[2052, 1713, 1103]} title="Find your learning path: courses and learning paths" href="/courses"><Part><LandingPathFinder day={today} fresh={fresh?.goals} /></Part></Later>
+    <Later id="streams" height={[8985, 5568, 3530]} title="MCB Streams: 4K step-by-step video courses" href="/streams"><Part><LandingStreams /></Part></Later>
     <LearningSlot surface="landing" page="home" section="after-slider" className={styles.learningSlot} />
     <CategoryBand id="tech" india={india} />
-    <Part><LandingInterview preview day={today} fresh={fresh?.interview} /></Part>
-    <Part><LandingNews /></Part>
-    {daily && <Part><LandingAiPulse cards={daily.pulse} total={daily.totals?.pulse} day={daily.day} locked={daily.locked?.pulse} preview /></Part>}
-    {coffee && <LandingCoffee posts={coffee} />}
-    <Part><LandingWorkflows {...(workflows ?? {})} preview /></Part>
-    <Part><LandingComparisons preview official={techDocs} day={today} fresh={fresh?.difference} /></Part>
-    <Part><LandingLabs ids={["tech"]} label="Technologies Learning Lab" /></Part>
-    {library && <Part><SubjectRibbon entries={library.entries} /></Part>}
+    <Later id="interview-prep" height={[2294, 1475, 1487]} title="Interview prep: most-asked interview questions with answers" href="/interview-questions"><Part><LandingInterview preview day={today} fresh={fresh?.interview} /></Part></Later>
+    <Later id="fresh-in-tech" height={[4306, 3244, 1785]} title="Fresh in tech: this fortnight's tech news and blogs" href="/tech-buzz"><Part><LandingNews /></Part></Later>
+    {daily && <Later id="ai-pulse" height={[1565, 1381, 1558]} title="AI pulse: this week's AI terms explained" href="/library"><Part><LandingAiPulse cards={daily.pulse} total={daily.totals?.pulse} day={daily.day} locked={daily.locked?.pulse} preview /></Part></Later>}
+    {coffee && <Later id="coffee-and-code" height={[1792, 1317, 903]} title="Coffee & Code: short reads for developers" href="/library"><LandingCoffee posts={coffee} /></Later>}
+    <Later id="workflows" height={[5113, 3144, 2595]} title="System design and AI agent workflow blueprints" href="/workflows"><Part><LandingWorkflows {...(workflows ?? {})} preview /></Part></Later>
+    <Later id="tech-comparisons" height={[5497, 4595, 2788]} title="Technology comparisons: which to choose and why" href="/compare"><Part><LandingComparisons preview official={techDocs} day={today} fresh={fresh?.difference} /></Part></Later>
+    <Later height={[3868, 3079, 1851]} title="Technologies Learning Lab: practice papers with answers" href="/courses"><Part><LandingLabs ids={["tech"]} label="Technologies Learning Lab" /></Part></Later>
+    {library && <Later id="subject-ribbon" height={[59, 59, 59]} title="Free learning library" href="/library"><Part><SubjectRibbon entries={library.entries} /></Part></Later>}
     <Part>{certifications}</Part>
     <LearningSlot surface="landing" page="home" section="middle" className={styles.learningSlot} />
-    {daily && <LandingVocabulary words={daily.words} total={daily.totals?.words} day={daily.day} locked={daily.locked?.word} preview />}
-    <Part><LandingLabs ids={["ielts"]} label="IELTS Lab" /></Part>
+    {daily && <Later id="vocabulary" height={[1178, 1111, 1103]} title="Word power: English vocabulary with Hindi meanings" href="/vocabulary"><LandingVocabulary words={daily.words} total={daily.totals?.words} day={daily.day} locked={daily.locked?.word} preview /></Later>}
+    <Later height={[2570, 2467, 1417]} title="IELTS Lab: IELTS preparation and practice tests" href="/ielts-preparation"><Part><LandingLabs ids={["ielts"]} label="IELTS Lab" /></Part></Later>
     {/* Board and Competitive Exams are for visitors in India only (server geo decision via /api/geo). */}
     {india && <>
     <CategoryBand id="board" india={india} />

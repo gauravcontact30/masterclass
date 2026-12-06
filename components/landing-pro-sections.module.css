@@ -273,6 +273,7 @@
 .guideTabs::-webkit-scrollbar { display: none; }
 .guideTabs button { --tab-ink: #4d4c48; flex: 1 0 auto; display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 40px; padding: 0 14px; border: 0; border-radius: 9px; background: transparent; color: var(--nb-text); font-size: 14.5px; white-space: nowrap; cursor: pointer; transition: background-color .15s, color .15s, box-shadow .15s; }
 .guideTabs button[data-tab="start"] { --tab-ink: #1d4f86; }
+.guideTabs button[data-tab="dsa"] { --tab-ink: #8f3f23; }
 .guideTabs button[data-tab="how"] { --tab-ink: #1f5a37; }
 .guideTabs button[data-tab="watch"] { --tab-ink: #8f3f23; }
 .guideTabs button[data-tab="topics"] { --tab-ink: #5b4388; }

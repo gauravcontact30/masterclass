@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
+import dynamic from "next/dynamic";
 import Image from "@/components/responsive-image";
 import Link from "@/components/site-link";
 import { ArrowRight, ArrowUpRight, Braces, Check, ChevronLeft, ChevronRight, Code2, Copy, FileCode2, Layers, Lightbulb, Lock, Pause, Play, Puzzle, Search, ShieldCheck, Sparkles, Star, Tags, Terminal, TriangleAlert, Waypoints, X, type LucideIcon } from "lucide-react";
@@ -192,20 +193,29 @@ function ApiAnatomy({ kinds, total, typeOf }: Readonly<{ kinds: ApiKindCount[]; 
   </div>;
 }
 
-type GuideTabId = "start" | "how" | "watch" | "topics";
+/** The DSA topics in C++, Java and Python, fetched only when the DSA guide's tab for them opens. */
+const LandingDsaTopics = dynamic(() => import("./landing-dsa-topics").then(m => m.LandingDsaTopics), {
+  loading: () => <p className={styles.guideWait}>Loading the DSA topics…</p>,
+});
+const DSA_TOPIC_COUNT = 16;
+
+type GuideTabId = "dsa" | "start" | "how" | "watch" | "topics";
 /**
  * The free part of a technology, in four tabs: the five APIs to learn first, how to think about it, the mistakes its
- * own documentation warns about, and what its API library covers. Tabs without content are left out.
+ * own documentation warns about, and what its API library covers. Tabs without content are left out. DSA has a fifth,
+ * opened first: its core topics with programs in C++, Java and Python.
  */
 function GuideTabs({ guide, typeOf }: Readonly<{ guide: LandingApiGuide; typeOf: (k: string) => ApiType | undefined }>) {
   const base = useId();
+  const isDsa = guide.id === "dsa";
   const tabs = ([
+    { id: "dsa", label: "C++ · Java · Python", icon: Code2, n: isDsa ? DSA_TOPIC_COUNT : 0 },
     { id: "start", label: "Start here", icon: Sparkles, n: guide.free.length },
     { id: "how", label: "How it works", icon: Waypoints, n: guide.mentalModel?.length ?? 0 },
     { id: "watch", label: "Watch out", icon: TriangleAlert, n: guide.pitfalls?.length ?? 0 },
     { id: "topics", label: "Topics", icon: Tags, n: guide.topics?.length ?? 0 },
   ] as { id: GuideTabId; label: string; icon: LucideIcon; n: number }[]).filter(item => item.id === "start" || item.n > 0);
-  const [tab, setTab] = useState<GuideTabId>("start");
+  const [tab, setTab] = useState<GuideTabId>(isDsa ? "dsa" : "start");
   const refs = useRef<Record<string, HTMLButtonElement | null>>({});
   const move = (event: KeyboardEvent) => {
     const at = tabs.findIndex(item => item.id === tab);
@@ -223,7 +233,8 @@ function GuideTabs({ guide, typeOf }: Readonly<{ guide: LandingApiGuide; typeOf:
       </button>)}
     </div>
     <div key={tab} id={panel} role="tabpanel" aria-labelledby={`${base}-${tab}`} className={styles.guidePanel} tabIndex={0}>
-      {tab === "start" && (guide.free.length > 0
+      {tab === "dsa" && <LandingDsaTopics />}
+      {tab === "start" &&(guide.free.length > 0
         ? <><p className={styles.guideLabel}><Sparkles size={14} aria-hidden="true" />Start with {guide.free.length === 5 ? "these five" : "these"}, free to read</p>
           <ol className={styles.guideFree}>{guide.free.map((item, index) => { const type = typeOf(item.kind); return <li key={item.name}>
             <span className={styles.guideIndex} aria-hidden="true">{index + 1}</span>

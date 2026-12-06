@@ -30,7 +30,7 @@ async function main() {
   // IELTS: only the guidance (tips, explanations, meanings, plan); the English test material itself stays English.
   for (const text of ieltsGuidance()) { strings.add(text); place(text, "ielts"); translatable.add(text); }
   Object.values(en).forEach(value => { strings.add(value); place(value, "common"); });
-  for (const filename of ["components/board-exams.tsx", "components/competitive-exams.tsx", "components/quick-qa.tsx", "components/exams-shell.tsx", "components/landing-exams.tsx"]) {
+  for (const filename of ["components/board-exams.tsx", "components/competitive-exams.tsx", "components/quick-qa.tsx", "components/exams-shell.tsx"]) {
     const source = ts.createSourceFile(filename, await readFile(filename, "utf8"), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
     const visit = (node: ts.Node) => {
       if (ts.isJsxText(node) || ts.isStringLiteral(node)) {

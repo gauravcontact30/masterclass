@@ -111,6 +111,20 @@ export const siteKeywords = [
   "NIMCET preparation", "MCA entrance exam questions", "BCA entrance exam preparation",
   "Income Tax Inspector exam preparation", "IB ACIO questions", "LIC AAO questions", "EPFO SSA questions", "Coast Guard Navik questions", "ISRO exam questions",
   "IELTS practice test", "technology practice papers with answers",
+  // Broad searches the whole site answers (2026-12-06): the free library, the bilingual exam material, past papers on the
+  // board-exam pages, the free first sample paper of every learning lab, the API reference and Study Buddy on the home page.
+  "free online learning platform", "learn coding online free", "coding interview preparation", "tech interview preparation",
+  "previous year question papers with solutions", "free mock test online", "sarkari exam preparation", "government exam questions in Hindi",
+  "study material in English and Hindi", "API reference with code examples", "AI study assistant for students",
+];
+/**
+ * What the site is about, for the WebSite structured data (2026-12-06). It used to carry every keyword above, 200 terms,
+ * which reads as stuffing; the full list stays in the keywords meta tag, which Bing reads.
+ */
+export const siteTopics = [
+  "Agentic AI and AI agents", "Next.js and React", "TypeScript and JavaScript", "Python", "AWS, Docker and Kubernetes", "System design",
+  "Interview questions and answers", "Board exam preparation (UP Board, CBSE, ICSE)", "Competitive and government exam preparation",
+  "TET (CTET, UPTET)", "IELTS preparation", "English vocabulary with Hindi meanings",
 ];
 export const privateMetadata: Metadata = { robots: { index: false, follow: false } };
 
@@ -287,7 +301,7 @@ export function readableDate(date: string): string {
 
 export function websiteSchema() {
   const url = siteUrl().href;
-  return { "@context": "https://schema.org", "@type": "WebSite", "@id": `${url}#website`, url, name: siteName, alternateName: ["Master Class Buddy", "masterclassbuddy.com"], description: siteDescription, inLanguage: HINDI_ENABLED ? ["en", "hi"] : "en", keywords: siteKeywords.join(", "), publisher: { "@id": `${url}#organization` } };
+  return { "@context": "https://schema.org", "@type": "WebSite", "@id": `${url}#website`, url, name: siteName, alternateName: ["Master Class Buddy", "masterclassbuddy.com"], description: siteDescription, inLanguage: HINDI_ENABLED ? ["en", "hi"] : "en", keywords: siteTopics.join(", "), about: siteTopics.map(name => ({ "@type": "Thing", name })), publisher: { "@id": `${url}#organization` } };
 }
 
 export function organizationSchema(prices?: { monthly:number; yearly:number }) {

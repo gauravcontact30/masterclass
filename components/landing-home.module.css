@@ -651,7 +651,7 @@
 .ribbonSet li[data-tone="14"] { --chip-bg: #faedea; --chip-line: #efd1ca; --chip-ink: #93473b; }
 @keyframes ribbon { to { transform: translateX(-50%); } }
 
-/* ---------- Library band (the ledger itself is in landing-library.module.css) ---------- */
+/* ---------- Library band ---------- */
 .library { padding-block: clamp(56px, 6vw, 88px); color: var(--nb-graphite); border-block: 1px solid var(--nb-rule);
   background: #faf9f5; }
 .library .sectionHead p { color: var(--nb-text); }

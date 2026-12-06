@@ -15,7 +15,7 @@ import { isIndiaVisitor } from "@/lib/server/audience";
  */
 /** The same public data for every visitor, served from server-side caches: no session, no per-user state. Skipping the
  *  checks below spares each request three network round trips and lets the CDN keep the route's own Cache-Control. */
-const PUBLIC_DATA = new Set(["/api/landing/news", "/api/landing/library", "/api/landing/workflows", "/api/landing/search-index", "/api/landing/api-guides"]);
+const PUBLIC_DATA = new Set(["/api/landing/news", "/api/landing/library", "/api/landing/workflows", "/api/landing/api-guides"]);
 
 /** The routes this proxy guards (Arcjet, rate limit, session, headers). The matcher below is wider so AI crawler
  *  visits to every public page, robots.txt, llms.txt and sitemaps are tracked; those pass straight through. */
@@ -51,8 +51,13 @@ export default async function proxy(request: NextRequest, event: NextFetchEvent)
   // These remote checks are independent; authorization still follows both decisions.
   const needsRateLimit = pathname.startsWith("/api/") && pathname !== "/api/track";
   const clientIp = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "anonymous";
+  // Not on the home page (2026-12-06): it is the same prerendered page for everyone, like every other public page, which
+  // never passes through here. The bot rule only lets search engines through, so it answered AI answer engines (GPTBot,
+  // ClaudeBot, PerplexityBot, OAI-SearchBot) and link previews (WhatsApp, Slack, LinkedIn, X) with a 403 for the site's
+  // main URL, and its round trip (up to 500 ms) delayed the home page's first byte. "/" is guarded only for the sign-in
+  // redirects below.
   const [arcjetCheck, rl] = await Promise.all([
-    protectWithArcjet(request),
+    pathname === "/" ? Promise.resolve({ allowed: true } as Awaited<ReturnType<typeof protectWithArcjet>>) : protectWithArcjet(request),
     needsRateLimit ? checkRateLimit(clientIp, 60, 60) : Promise.resolve(null),
   ]);
   if (!arcjetCheck.allowed) {

@@ -30,8 +30,9 @@ const nextConfig: NextConfig = {
     removeConsole: process.env.NODE_ENV === "production" ? { exclude: ["error", "warn"] } : false,
   },
   serverExternalPackages: ["@electric-sql/pglite"],
-  // Official learning cards are read from disk at request time (lib/server/official-content.ts).
-  outputFileTracingIncludes: Object.fromEntries(["/learning/search", "/learning/api-docs/*", "/api/pro-learn/handbook", "/api/landing/api-reference/*"].map(route => [route, ["./content/official/**/*.json"]])),
+  // Official learning cards are read from disk at request time (lib/server/official-content.ts). /api-reference/**: most
+  // identifier pages render on their first visit instead of at build time (app/(site)/api-reference/[package]/[name]).
+  outputFileTracingIncludes: Object.fromEntries(["/learning/search", "/learning/api-docs/*", "/api/pro-learn/handbook", "/api/landing/api-reference/*", "/api-reference/**"].map(route => [route, ["./content/official/**/*.json"]])),
   // AVIF first (smallest), WebP as the fallback, for every next/image.
   // Supabase Storage holds the Tech Buzz daily covers (stored full size): served through the optimizer so a phone
   // gets a small AVIF instead of the original. Unsplash goes through its own CDN (lib/image-loaders.ts).

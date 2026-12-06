@@ -74,6 +74,9 @@
   .primary svg { display: none; }
   .actions { gap: 2px; }
 }
+/* The wordmark text goes below 560 px, not 480: measured 2026-12-06, at 481–554 px it pushed "Start learning" up to
+   70 px past the edge. The mark stays. */
+@media (max-width: 560px) { .brand :global(.brand-name) { display: none; } }
 /* The smallest phones (Galaxy Fold, 280px): the header stays inside the screen. Measured 2026-12-03: at 320px the
    "Start learning" button ended 11px past the edge, so the icon buttons shrink first, then the Write shortcut (an author
    tool, not a reading path) goes, then the brand mark (the menu drawer still carries it). */

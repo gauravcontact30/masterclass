@@ -1,5 +1,6 @@
 "use client";
 
+import { LATER_SHOWN } from "./landing-later";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import Link from "@/components/site-link";
 import { ArrowRight, BookOpen, Briefcase, ChevronRight, CodeXml, Compass, Crown, Flame, Globe2, GraduationCap, Landmark, Languages, LayoutDashboard, Layers, Library, LogIn, MapPin, Menu, NotebookPen, Palette, Sparkles, Terminal, Type, UserPlus, UserRound, X, type LucideIcon } from "lucide-react";
@@ -125,7 +126,14 @@ export function LandingNavbar({ links, prices = null, onCurrency }: { links: [st
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
 
-  // Scrollspy: the section nearest the top third of the viewport is "here".
+  // Scrollspy: the section nearest the top third of the viewport is "here". Sections below the first screens replace
+  // their placeholders as the visitor nears them (components/landing-later.tsx), so it looks them up again each time.
+  const [sectionsVersion, setSectionsVersion] = useState(0);
+  useEffect(() => {
+    const again = () => setSectionsVersion(version => version + 1);
+    window.addEventListener(LATER_SHOWN, again);
+    return () => window.removeEventListener(LATER_SHOWN, again);
+  }, []);
   useEffect(() => {
     if (typeof IntersectionObserver === "undefined") return;
     const sections = links.filter(([href]) => href.startsWith("#")).map(([href]) => document.getElementById(href.slice(1))).filter((node): node is HTMLElement => !!node);
@@ -135,7 +143,7 @@ export function LandingNavbar({ links, prices = null, onCurrency }: { links: [st
     }, { rootMargin: "-30% 0px -60% 0px" });
     sections.forEach(section => observer.observe(section));
     return () => observer.disconnect();
-  }, [links]);
+  }, [links, sectionsVersion]);
 
   const moveTo = useCallback((href: string | null) => {
     const link = href ? navRef.current?.querySelector<HTMLAnchorElement>(`a[data-section="${href.slice(1)}"]`) : null;

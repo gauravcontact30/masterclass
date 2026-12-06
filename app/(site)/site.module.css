@@ -4,7 +4,10 @@
 .skip { position: absolute; left: 16px; top: -48px; padding: 10px 14px; border-radius: 8px; background: #262624; color: #fff; z-index: 10; }
 .skip:focus { top: 12px; }
 .header { position: relative; z-index: 30; display: flex; align-items: center; gap: 24px; padding: 14px clamp(16px, 4vw, 48px); border-bottom: 1px solid #ebe7dd; background: linear-gradient(180deg, #fffdf8, #faf9f5); box-shadow: 0 8px 24px -22px rgba(31,30,28,.4); }
-.brand { display: inline-flex; flex-shrink: 0; text-decoration: none; }
+/* Last resort: when the row is still too wide (a longer translated label), the wordmark is clipped instead of the menu
+   button being pushed off-screen. The breakpoints below keep the English header from ever reaching this. */
+.brand { display: inline-flex; flex-shrink: 1; min-width: 0; overflow: clip; overflow-clip-margin: 8px; text-decoration: none; }
+.actions { flex-shrink: 0; }
 .nav { display: flex; gap: 6px; margin-right: auto; font-size: 14px; }
 .nav a { display: inline-flex; align-items: center; min-height: 36px; padding: 0 12px; border-radius: 999px; color: #5e5d59; text-decoration: none; transition: background .15s, color .15s; }
 .nav a:hover { background: #f3ede4; color: #c6613f; }
@@ -58,14 +61,16 @@
 
 /* Tablets: the section pill drops its subtitle. */
 @media (max-width: 960px) { .nav a { padding: 0 9px; } }
-/* Phones: one row of brand, pill and actions; the page links fold into the menu instead of a sideways strip. */
-@media (max-width: 720px) {
+/* Phones: one row of brand, pill and actions; the page links fold into the menu instead of a sideways strip.
+   760, not 720: measured 2026-12-06, at 721–729 px the full page links pushed the row 4 px past the edge. */
+@media (max-width: 760px) {
   .header { gap: 10px; padding-block: 10px; }
   .nav { display: none; }
   .menu { display: block; }
   .actions { margin-left: auto; gap: 8px; }
 }
-@media (max-width: 480px) {
+/* 520, not 480: measured 2026-12-06, at 481–519 px Sign in and the full-size button ran up to 33 px past the edge. */
+@media (max-width: 520px) {
   .header :global(.brand-name) { font-size: 20px; }
   .header :global(.brand-mark) { width: 32px; height: 32px; }
   .signIn { display: none; }
@@ -75,8 +80,9 @@
 /* Small phones: the pill keeps only its flame. */
 @media (max-width: 520px) {
 }
-/* 320–400 px: the brand keeps its mark and drops the wordmark text. */
-@media (max-width: 400px) {
+/* Up to 440 px the brand keeps its mark and drops the wordmark text: at 401–429 px it pushed the menu button up to
+   26 px past the edge (measured 2026-12-06). */
+@media (max-width: 440px) {
   .header :global(.brand-name) { display: none; }
 }
 /* Galaxy Fold and other 280–340 px screens (measured 2026-12-03): the menu button sat 3–23 px past the right edge.

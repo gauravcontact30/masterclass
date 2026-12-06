@@ -143,7 +143,9 @@ export async function checkRateLimit(
       const policy = `${limit}:${windowSeconds}`;
       let configured = limiters.get(policy);
       if (!configured) {
-        configured = new Ratelimit({ redis, limiter: Ratelimit.slidingWindow(limit, `${windowSeconds} s`), analytics: false, prefix: `masterclass:ratelimit:${policy}` });
+        // timeout: the proxy awaits this before every API request; past 500 ms the request is let through (the default
+        // was 5 s, capped only by the client's 1.5 s abort) rather than held behind a slow Redis.
+        configured = new Ratelimit({ redis, limiter: Ratelimit.slidingWindow(limit, `${windowSeconds} s`), analytics: false, timeout: 500, prefix: `masterclass:ratelimit:${policy}` });
         limiters.set(policy, configured);
       }
       const res = await configured.limit(identifier);

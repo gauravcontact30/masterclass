@@ -1,0 +1,6 @@
+/* The placeholder of a home-page section not rendered yet (components/landing-later.tsx): its measured height, empty. */
+.later { position: relative; min-height: var(--later-phone); scroll-margin-top: 72px; }
+@media (min-width: 640px) { .later { min-height: var(--later-tablet); } }
+@media (min-width: 1100px) { .later { min-height: var(--later-desktop); } }
+/* For crawlers and screen readers until the section arrives; the section itself replaces it moments before it is seen. */
+.link { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

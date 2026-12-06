@@ -1,4 +1,5 @@
 "use client";
+import { SECTION_NAMES } from "@/lib/track-sections";
 import { useEffect, useRef } from "react";
 import { usePathname } from "next/navigation";
 
@@ -29,6 +30,14 @@ const HEARTBEAT_MS = 45_000;
  * and coming back starts a new stretch (with a heartbeat, so the visitor shows as reading again at once).
  * Kept tiny and dependency-free because it rides in the root layout on every page.
  */
+/** A control's visible words with spaces between its parts, a badge's count in brackets: "Frontend (9)", not "Frontend9". */
+function controlLabel(control: HTMLElement): string {
+  const parts: string[] = [];
+  const walker = document.createTreeWalker(control, NodeFilter.SHOW_TEXT);
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) { const text = node.textContent?.trim(); if (text) parts.push(text); }
+  return parts.map((part, i) => i && /^\d+$/.test(part) ? `(${part})` : part).join(" ");
+}
+
 export function VisitTracker() {
   const pathname = usePathname();
   // The open page and when its current visible stretch began (null while the tab is hidden).
@@ -100,7 +109,7 @@ export function VisitTracker() {
       if (pathname !== "/" && !pathname.startsWith("/learning") && !pathname.startsWith("/tech-buzz")) return;
       const control = event.target instanceof Element ? event.target.closest<HTMLElement>("a,button,summary,[data-track-option]") : null;
       if (!control || control.closest('form,[contenteditable="true"],[data-track-ignore]')) return;
-      const option = (control.dataset.trackOption || control.getAttribute("aria-label") || control.textContent || "").trim().replace(/\s+/g, " ").slice(0, 100);
+      const option = (control.dataset.trackOption || control.getAttribute("aria-label") || controlLabel(control)).trim().replace(/\s+/g, " ").slice(0, 100);
       if (!option) return;
       let targetPath: string | null = null;
       if (control instanceof HTMLAnchorElement) {
@@ -108,7 +117,9 @@ export function VisitTracker() {
       }
       // A named section (data-track-topic) wins over a card's own <article> inside it.
       const container = control.closest("[data-track-topic]") ?? control.closest("article,section");
-      const topic = (container?.getAttribute("data-track-topic") || container?.querySelector("h2,h3,h1")?.textContent || container?.id || pathname.split("/").filter(Boolean).slice(1).join(" / ") || "General").trim().slice(0, 120);
+      // A home section is recorded by its name (lib/track-sections.ts), not its marketing headline.
+      const named = control.closest<HTMLElement>("section[id]");
+      const topic = (container?.getAttribute("data-track-topic") || (named && SECTION_NAMES[named.id]) || container?.querySelector("h2,h3,h1")?.textContent || container?.id || pathname.split("/").filter(Boolean).slice(1).join(" / ") || "General").trim().slice(0, 120);
       send({ type: "interaction", path: pathname, topic, option, target_path: targetPath });
     };
     document.addEventListener("visibilitychange", onVisibility);

@@ -411,7 +411,7 @@ const CORE_GUIDES: FieldGuide[] = [
     ],
   },
   {
-    id: "dsa", name: "DSA", logo: "/images/tech/dsa.svg", install: "Built in: Python 3 and JavaScript", source: "Source: Python documentation and MDN Web Docs",
+    id: "dsa", name: "DSA", logo: "/images/tech/dsa.svg", install: "Built in: C++ STL, Java (java.util), Python 3 and JavaScript", source: "Source: cppreference.com, the Java SE API docs, the Python documentation and MDN Web Docs",
     tagline: "The built-in structures behind most algorithm problems.",
     idea: "Most algorithm problems need only a few structures: arrays, hash maps, sets, queues and heaps. Python and JavaScript ship all of them, and knowing what each operation costs tells you how fast a solution will be.",
     mentalModel: [

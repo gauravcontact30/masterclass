@@ -25,7 +25,8 @@ test.each(["/", "/sign-in", "/sign-up", "/api/catalog"])("anonymous %s avoids re
   const response = await proxy(new NextRequest(`https://example.com${path}`));
   expect(response.status).toBe(200);
   expect(createServerClient).not.toHaveBeenCalled();
-  expect(protectWithArcjet).toHaveBeenCalled();
+  // The home page is public and prerendered: AI answer engines and link previews must reach it (proxy.ts).
+  if (path === "/") expect(protectWithArcjet).not.toHaveBeenCalled(); else expect(protectWithArcjet).toHaveBeenCalled();
 });
 test("anonymous dashboard navigation still redirects", async () => {
   const response = await proxy(new NextRequest("https://example.com/learning/techy"));

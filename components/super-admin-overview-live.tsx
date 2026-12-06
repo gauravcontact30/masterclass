@@ -25,6 +25,7 @@ import { Segmented } from "./super-admin-segmented";
 import { Button } from "./ui/button";
 import { Toggle } from "./ui/toggle";
 import { EngagedHero } from "./super-admin-engaged-hero";
+import { EngagedLeaders } from "./super-admin-engaged-leaders";
 import { engagedAudience, isQualifiedVisitor } from "@/lib/engaged-audience";
 import { BriefVisitors, CountryRanking, EngagingContent, LiveTracking, RouteTraffic } from "./super-admin-audience-insights";
 // Its charts (Recharts) load with this section only, not with the console's first paint.
@@ -810,6 +811,9 @@ export function OverviewLive({ snapshot, onRefreshSnapshot, visitorsOnly = false
           then who the visitors are, what they read and when they came. Only visitors with more than a minute on screen are
           counted anywhere below. Each figure appears once; the reporting window is on User activities. */}
       <div id="ov-engaged"><EngagedHero data={engagedToday} windowLabel="today" live loading={!stream && !streamFailed} /></div>
+      {/* Every engaged visitor today as a ranked card, with their learning pages and arrival and departure times (user
+          request 2026-12-06). */}
+      <div id="ov-leaders"><EngagedLeaders everyone={everyone} from={dayStart} ownHosts={ownHosts} ready={exact} /></div>
 
       <SectionHead id="ov-live" index={1} title="Right now" question="Which engaged visitors are on the site at this moment, for how long, and what they have been reading in the last 30 minutes." icon={Radio} tone="mint" live />
       <SuperAdminGlance {...glance} part="live" />

@@ -43,9 +43,7 @@ For Today, the current IST hour is highlighted with NOW and selected automatical
 
 ## IP-based visitor location
 
-User activities includes a Visitor locations section with Country, State / region, and City views for the selected 1/7/30/90-day reporting window. It shows unique browsers, page views, sessions, signed-in users, last activity in IST, and location coverage. Counts are deduplicated separately within each location; do not sum cities to get country visitor totals. Search, filters, pagination, and export use the shared admin table.
-
-The protected `/api/super-admin/activity/locations` endpoint reads existing non-bot page-view records, with a 20,000-row limit explicitly marked partial. It returns private, non-cacheable aggregates and requires Super Admin authorization before accessing the database. No migration is needed.
+The former Visitor locations and New-user locations tables, and their `/api/super-admin/activity/locations`, `/activity/new-users` and `/activity/week` endpoints, were removed on 2026-12-06: nothing in the console rendered or called them any more. Location labels still come from `lib/visitor-location.ts`.
 
 Promotional Tracking has a separate Daily visitor locations table (email, city, region, country, platform, page area, and time), keeping the existing four-column Daily visitor trace intact. Users and activity timelines show region where the underlying record provides it.
 

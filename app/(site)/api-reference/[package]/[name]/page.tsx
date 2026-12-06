@@ -11,9 +11,15 @@ export const instant = false;
 
 type Props = { params: Promise<{ package: string; name: string }> };
 
-/** One page per identifier that has a verified official card; the rest are listed on their package page. */
+/**
+ * One page per identifier that has a verified official card; the rest are listed on their package page.
+ * Only each package's first PRERENDERED identifiers are built ahead: all 11,269 took ~90% of `next build` (2.9 min) and
+ * 2.9 GB of output (measured 2026-12-06). Any other identifier renders on its first visit and is then served from the
+ * ISR cache (params are awaited outside Suspense, so the whole page is cached; the data is `use cache` for days).
+ */
+const PRERENDERED = 20;
 export async function generateStaticParams() {
-  const params = await Promise.all(apiPackages().map(async pkg => (await apiPackageEntries(pkg.id)).filter(entry => entry.card).map(entry => ({ package: pkg.id, name: entry.slug }))));
+  const params = await Promise.all(apiPackages().map(async pkg => (await apiPackageEntries(pkg.id)).filter(entry => entry.card).slice(0, PRERENDERED).map(entry => ({ package: pkg.id, name: entry.slug }))));
   return params.flat();
 }
 

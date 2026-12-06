@@ -106,6 +106,17 @@ export async function recordView(id: string) {
 
 /** Custom Learning Dashboard pages for the sidebar (visible only), or every page for the owner. */
 export async function learningPages(all = false): Promise<LearningPage[]> {
+  return all ? readPages(true) : visiblePages();
+}
+/** The sidebar asks for these on every Learning Dashboard load; the same list for everyone, so it is cached and expired
+ *  with the rest of the published content when the owner changes a page. */
+async function visiblePages(): Promise<LearningPage[]> {
+  "use cache";
+  cacheLife({ stale: 30, revalidate: 60, expire: 300 });
+  cacheTag(LEARNING_TAG);
+  return readPages(false);
+}
+async function readPages(all: boolean): Promise<LearningPage[]> {
   let query = db().from("learning_pages").select("*").order("position").order("title");
   if (!all) query = query.eq("visible", true);
   const result = await query;
@@ -234,7 +245,9 @@ export async function createPage(input: z.infer<typeof pageInput>) {
   if (!slug) throw new HttpError(400, "invalid_slug");
   const result = await db().from("learning_pages").insert({ slug, title: input.title, description: input.description ?? null, icon: input.icon, position: input.position, visible: input.visible }).select("*").single();
   if (result.error?.code === "23505") throw new HttpError(409, "slug_taken");
-  return toPage(rows(result) as PageRow);
+  const page = toPage(rows(result) as PageRow);
+  published();
+  return page;
 }
 export async function updatePage(id: string, input: Partial<z.infer<typeof pageInput>>) {
   const slug = input.slug ? slugify(input.slug) : undefined;
@@ -247,6 +260,7 @@ export async function updatePage(id: string, input: Partial<z.infer<typeof pageI
   if (!row) throw new HttpError(404, "not_found");
   // A new address carries the page's uploads with it.
   if (before && before.slug !== row.slug) rows(await db().from("learning_uploads").update({ page: `learn:${row.slug}` }).eq("surface", "dashboard").eq("page", `learn:${before.slug}`));
+  published();
   return toPage(row);
 }
 /** Deletes a page and the uploads placed on it, so nothing points at a page that no longer exists. */

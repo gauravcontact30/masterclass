@@ -26,3 +26,7 @@ export function shield(opts?: Record<string, unknown>) {
 export function slidingWindow(opts?: Record<string, unknown>) {
   return { type: "slidingWindow", ...(opts ?? {}) };
 }
+
+export function createRemoteClient(opts?: Record<string, unknown>) {
+  return { type: "remoteClient", ...(opts ?? {}) };
+}
