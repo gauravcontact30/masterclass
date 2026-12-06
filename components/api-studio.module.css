@@ -159,7 +159,7 @@
 .viewSwitch button { display: inline-flex; align-items: center; gap: 6px; min-height: 34px; padding: 0 14px; border: 0; border-radius: 9px; background: transparent; font: inherit; font-size: 13px; font-weight: 600; color: var(--read); cursor: pointer; }
 .viewSwitch button small { padding: 1px 7px; border-radius: 999px; background: rgba(0, 0, 0, .06); font-size: 11px; font-variant-numeric: tabular-nums; }
 .viewSwitch button[aria-pressed="true"] { background: var(--canvas); color: var(--ink); box-shadow: 0 1px 3px rgba(0, 0, 0, .12); }
-.viewSwitch button:focus-visible, .exKinds button:focus-visible, .exList ol li > button:focus-visible, .exMore:focus-visible, .related button:focus-visible { outline: 3px solid rgba(0, 113, 227, .45); outline-offset: 2px; }
+.viewSwitch button:focus-visible, .exList ol li > button:focus-visible, .exMore:focus-visible, .related button:focus-visible { outline: 3px solid rgba(0, 113, 227, .45); outline-offset: 2px; }
 .apiPicker button { display: inline-flex; align-items: center; gap: 6px; }
 .kind { --kc: var(--accent); }
 .exHead .kind { background: color-mix(in srgb, var(--kc) 14%, white); color: color-mix(in srgb, var(--kc) 75%, black); }
@@ -178,14 +178,6 @@
 .exSearch { display: flex; align-items: center; gap: 8px; padding: 0 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--soft); color: var(--muted); }
 .exSearch input { flex: 1; min-width: 0; min-height: 36px; border: 0; background: transparent; font: inherit; font-size: 13.5px; color: var(--ink); outline: none; }
 .exSearch:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
-.exKinds { display: flex; flex-wrap: wrap; gap: 5px; }
-.exKinds button { --kc: #8e8e93; display: inline-flex; align-items: center; gap: 5px; min-height: 28px; padding: 0 9px; border: 1px solid var(--line); border-radius: 999px; background: var(--canvas); font: inherit; font-size: 12px; color: var(--read); cursor: pointer; }
-.exKinds button i { width: 7px; height: 7px; border-radius: 50%; background: var(--kc); }
-.exKinds button small { color: var(--muted); font-variant-numeric: tabular-nums; }
-.exKinds button[aria-pressed="true"] { border-color: var(--ink); background: var(--ink); color: #fff; }
-.exKinds button[aria-pressed="true"] small { color: rgba(255, 255, 255, .75); }
-.exToggle { display: flex; align-items: center; gap: 7px; font-size: 12.5px; color: var(--read); cursor: pointer; }
-.exToggle input { accent-color: var(--accent); }
 .exList ol { display: grid; align-content: start; gap: 2px; margin: 0; padding: 0; overflow-y: auto; list-style: none; scrollbar-width: thin; }
 .exList ol li > button { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 32px; padding: 0 9px; border: 0; border-radius: 8px; background: transparent; font: inherit; text-align: left; color: var(--read); cursor: pointer; }
 .exList ol li > button i { flex: none; width: 7px; height: 7px; border-radius: 50%; }
@@ -327,21 +319,28 @@
 /* Phones and tablets: the list scrolls in a short box so the chosen API's page follows right after it. */
 @media (max-width: 900px) { .exList { max-height: 360px; } .studioHead .exStats { justify-content: flex-start; } }
 
-/* Kind filter pills (2026-12-02): an icon each, a light tint of the kind's colour and dark text of the same hue. */
-.exKinds button { --kc: #8e8e93; gap: 6px; min-height: 30px; padding: 0 10px; border-color: color-mix(in srgb, var(--kc) 28%, white); background: color-mix(in srgb, var(--kc) 10%, white); font-weight: 600; color: color-mix(in srgb, var(--kc) 72%, black); }
-.exKinds button svg { flex: none; color: color-mix(in srgb, var(--kc) 85%, black); }
-.exKinds button small { color: color-mix(in srgb, var(--kc) 55%, black); font-weight: 600; }
-.exKinds button:hover { background: color-mix(in srgb, var(--kc) 18%, white); }
-.exKinds button[aria-pressed="true"] { border-color: color-mix(in srgb, var(--kc) 70%, black); background: color-mix(in srgb, var(--kc) 80%, black); color: #fff; }
-.exKinds button[aria-pressed="true"] svg, .exKinds button[aria-pressed="true"] small { color: #fff; }
-.exKinds button[data-all] { --kc: #0071e3; }
-
-/* Compact, aligned kind pills: a two-column grid, icon left, label truncated, count right. */
-.exKinds { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; }
-.exKinds button { justify-content: flex-start; gap: 5px; min-height: 26px; padding: 0 8px; border-radius: 8px; font-size: 11.5px; line-height: 1; }
-.exKinds button span { flex: 1; min-width: 0; overflow: hidden; text-align: left; text-overflow: ellipsis; white-space: nowrap; }
-.exKinds button small { flex: none; margin-left: auto; font-size: 10.5px; font-variant-numeric: tabular-nums; }
-.exKinds button[data-all] { grid-column: 1 / -1; }
+/* The search with its kind filter beside it (user request 2026-12-06): an icon button that opens a shadcn dropdown of
+   every API kind, each with its icon in the kind's colour and its count. A dot on the button marks an active filter. */
+.exFind { display: flex; align-items: stretch; gap: 6px; }
+.exFind .exSearch { flex: 1; min-width: 0; }
+.exFilter { --kc: #0071e3; position: relative; flex: none; display: grid; place-items: center; width: 40px; border: 1px solid var(--line); border-radius: 10px; background: var(--soft); color: var(--read); cursor: pointer; transition: background-color .15s, border-color .15s, color .15s; }
+.exFilter:hover, .exFilter[data-popup-open] { border-color: color-mix(in srgb, var(--kc) 45%, white); background: color-mix(in srgb, var(--kc) 10%, white); color: color-mix(in srgb, var(--kc) 80%, black); }
+.exFilter:focus-visible { outline: 3px solid rgba(0, 113, 227, .45); outline-offset: 2px; }
+.exFilter[data-active] { border-color: color-mix(in srgb, var(--kc) 55%, white); background: color-mix(in srgb, var(--kc) 12%, white); color: color-mix(in srgb, var(--kc) 80%, black); }
+.exFilter i { position: absolute; top: 5px; right: 5px; width: 7px; height: 7px; border-radius: 50%; background: var(--kc); box-shadow: 0 0 0 2px #fff; }
+.exMenu [data-slot="dropdown-menu-radio-item"], .exMenu [data-slot="dropdown-menu-checkbox-item"] { --kc: #8e8e93; gap: 8px; min-height: 32px; }
+.exMenu .exMenuIcon { box-sizing: content-box; width: 15px; height: 15px; padding: 4px; border-radius: 7px; background: color-mix(in srgb, var(--kc) 14%, white); color: color-mix(in srgb, var(--kc) 85%, black); }
+.exMenu [data-slot] > span:not([data-slot]) { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.exMenu small { flex: none; min-width: 26px; padding: 1px 6px; border-radius: 999px; background: color-mix(in srgb, var(--kc) 12%, white); color: color-mix(in srgb, var(--kc) 70%, black); font-size: 11.5px; font-weight: 600; text-align: center; font-variant-numeric: tabular-nums; }
+.exMenu [data-checked] { font-weight: 600; }
+.exActive { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; margin: 0; font-size: 12px; color: var(--muted); }
+.exActive > span { margin-right: 2px; }
+.exActive b { color: var(--ink); font-variant-numeric: tabular-nums; }
+.exActive button { --kc: #8e8e93; display: inline-flex; align-items: center; gap: 4px; min-height: 24px; padding: 0 7px; border: 1px solid color-mix(in srgb, var(--kc) 30%, white); border-radius: 999px; background: color-mix(in srgb, var(--kc) 10%, white); color: color-mix(in srgb, var(--kc) 72%, black); font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
+.exActive button:hover { background: color-mix(in srgb, var(--kc) 18%, white); }
+.exActive button:focus-visible { outline: 3px solid rgba(0, 113, 227, .45); outline-offset: 1px; }
+.exActive button[data-clear] { margin-left: auto; border-color: transparent; background: transparent; color: var(--accent); }
+.exActive button[data-clear]:hover { text-decoration: underline; }
 
 /* The landing page sets `.page a { color: inherit }`, which outranks a single class and turned button text grey on
    dark; the doubled class wins in every state. */

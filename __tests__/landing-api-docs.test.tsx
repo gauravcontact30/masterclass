@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { LandingApiDocs } from "@/components/landing-pro-sections";
 import { apiKindMix, fieldGuideCard, landingProPreview } from "@/lib/landing-pro-preview";
 import { ApiStudio } from "@/components/api-studio";
@@ -203,7 +204,8 @@ test("the search suggests APIs as you type, opens one with Enter, and clears", a
   const onPickApi = jest.fn();
   render(<LandingApiSearch technologies={technologies} categories={[{ id: "frontend", label: "Frontend" }, { id: "backend", label: "Backend" }]} types={[{ k: "F", label: "Function", c: "#0FA678" }, { k: "H", label: "Hook", c: "#8B5CF6" }, { k: "C", label: "Class", c: "#6366F1" }]}
     total={6} suggestions={[]} onPickTech={jest.fn()} onPickApi={onPickApi} />);
-  expect(await screen.findByRole("button", { name: /Hook/ })).toBeInTheDocument();
+  const user = userEvent.setup({ pointerEventsCheck: 0 });
+  const typeMenu = await screen.findByRole("button", { name: "Filter by API type: all types" });
   const box = screen.getByRole("combobox", { name: "Search APIs" });
   fireEvent.focus(box);
   fireEvent.change(box, { target: { value: "dep" } });
@@ -212,8 +214,14 @@ test("the search suggests APIs as you type, opens one with Enter, and clears", a
   expect(onPickApi).toHaveBeenCalledWith("fastapi", "Depends", "F");
   fireEvent.click(screen.getByRole("button", { name: "Clear API search" }));
   expect(box).toHaveValue("");
-  // Filters respond at once: the live results grid shows the matches the moment a chip or tile is clicked.
-  fireEvent.click(screen.getByRole("button", { name: /Hook/ }));
+  // Every API type sits in one shadcn dropdown, each with its icon and count; ticking one filters at once.
+  await user.click(typeMenu);
+  const menu = await screen.findByRole("menu");
+  expect(within(menu).getAllByRole("menuitemcheckbox").map(item => [item.textContent, Boolean(item.querySelector("svg"))])).toEqual([["Hook3", true], ["Function2", true], ["Class1", true]]);
+  await user.click(within(menu).getByRole("menuitemcheckbox", { name: /Hook/ }));
+  expect(within(menu).getByRole("menuitemcheckbox", { name: /Hook/ })).toHaveAttribute("aria-checked", "true");
+  await user.keyboard("{Escape}");
+  expect(screen.getByRole("button", { name: "Filter by API type: Hook" })).toBeInTheDocument();
   const results = () => within(screen.getByRole("region", { name: "Matching APIs" })).getAllByRole("listitem");
   expect(results()).toHaveLength(3);
   fireEvent.click(screen.getByRole("button", { name: /^Filters/ }));
@@ -227,8 +235,10 @@ test("the search suggests APIs as you type, opens one with Enter, and clears", a
   expect(screen.getByRole("region", { name: "Refine APIs" })).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: /^useState, Hook in React/ }));
   expect(onPickApi).toHaveBeenLastCalledWith("react", "useState", "H");
-  // Backspace in the empty field removes the last token.
+  // Backspace in the empty field removes the last token: the status first, then the type.
+  fireEvent.keyDown(box, { key: "Backspace" });
+  expect(within(screen.getByRole("list", { name: "Applied filters" })).queryByText("Stable")).toBeNull();
+  expect(results()).toHaveLength(3);
   fireEvent.keyDown(box, { key: "Backspace" });
   expect(screen.queryByRole("list", { name: "Applied filters" })).toBeNull();
-  expect(results()).toHaveLength(3);
 });

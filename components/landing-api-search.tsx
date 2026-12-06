@@ -8,11 +8,11 @@ import type { LandingApiIndex } from "@/lib/landing-search-types";
 import { matchParts, NO_API_FILTERS, scoreApi, searchApis, type ApiHit, type ApiMatchMode, type ApiSearchFilters, type ApiTechMeta } from "@/lib/landing-api-search";
 import { API_KIND_ICON, API_STATUS_LOOK, API_TAB_LOOK } from "./api-tab-look";
 import { useNearViewport } from "./use-near-viewport";
+import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "./ui/dropdown-menu";
 import styles from "./landing-api-search.module.css";
 
 const API_RESULTS = 8;
 const TECH_RESULTS = 3;
-const KIND_CHIPS = 5;
 /** Live results shown at first, and added per "Show more". */
 const RESULT_PAGE = 12;
 const RECENT_KEY = "landing-api-docs:recent";
@@ -75,7 +75,6 @@ export function LandingApiSearch({ technologies, categories, types, total, sugge
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
   const [tray, setTray] = useState(false);
-  const [moreKinds, setMoreKinds] = useState(false);
   const [pane, setPane] = useState<Pane>("stack");
   const [recent, setRecent] = useState<Recent[]>([]);
   // Recents live in this browser only; read them the first time the field is used, never during render.
@@ -137,6 +136,8 @@ export function LandingApiSearch({ technologies, categories, types, total, sugge
   const optionId = (at: number) => `${base}-opt-${at}`;
   const showList = open && (options.length > 0 || trimmed !== "" || filtered);
 
+  /** The API type of a recent or suggested name, from the index ("" for a technology or before the index loads). */
+  const kindFor = (item: Recent) => index ? index.kinds[index.entries.find(([name, , p]) => name === item.name && index.packages[p] === item.tech)?.[1] ?? -1] ?? "" : "";
   const remember = (item: Recent) => {
     const next = [item, ...recent.filter(r => !(r.name === item.name && r.tech === item.tech))].slice(0, RECENT_MAX);
     setRecent(next); writeRecent(next);
@@ -146,10 +147,7 @@ export function LandingApiSearch({ technologies, categories, types, total, sugge
     if (option.kind === "tech") { onPickTech(option.tech.id); remember({ name: option.tech.name, tech: option.tech.id }); }
     else if (option.kind === "api") { onPickApi(option.hit.tech, option.hit.name, option.hit.kind); remember({ name: option.hit.name, tech: option.hit.tech }); }
     else if (option.recent.name === techById.get(option.recent.tech)?.name) { onPickTech(option.recent.tech); remember(option.recent); }
-    else {
-      const kind = index ? index.kinds[index.entries.find(([name, , p]) => name === option.recent.name && index.packages[p] === option.recent.tech)?.[1] ?? -1] ?? "" : "";
-      onPickApi(option.recent.tech, option.recent.name, kind); remember(option.recent);
-    }
+    else { onPickApi(option.recent.tech, option.recent.name, kindFor(option.recent)); remember(option.recent); }
     setOpen(false);
   };
   const clear = () => { setQuery(""); setActive(0); input.current?.focus(); };
@@ -174,6 +172,7 @@ export function LandingApiSearch({ technologies, categories, types, total, sugge
       if (filters.mode !== "smart") setFilters(value => ({ ...value, mode: "smart" }));
       else if (filters.statuses.length) toggle("statuses", filters.statuses.at(-1)!);
       else if (filters.categories.length) toggle("categories", filters.categories.at(-1)!);
+      else if (filters.kinds.length) toggle("kinds", filters.kinds.at(-1)!);
     } else if (event.key === "Home" && open && options.length && !query) { event.preventDefault(); setActive(0); }
     else if (event.key === "End" && open && options.length && !query) { event.preventDefault(); setActive(options.length - 1); }
   };
@@ -187,10 +186,6 @@ export function LandingApiSearch({ technologies, categories, types, total, sugge
   }, [current, showList]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const activeCount = filters.kinds.length + filters.statuses.length + filters.categories.length + (filters.mode === "smart" ? 0 : 1);
-  // Type chips: the most common few in one row; the rest sit in the "More" menu. A chosen type always stays in the row.
-  const kindsShown = kindCounts.slice(0, KIND_CHIPS);
-  const kindsMore = kindCounts.slice(KIND_CHIPS);
-  const chosenMore = kindsMore.filter(item => filters.kinds.includes(item.k));
   const categoryLabel = (id: string) => API_TAB_LOOK[id]?.short ?? categories.find(item => item.id === id)?.label ?? id;
   const count = (value: number) => value.toLocaleString("en-IN");
   const searching = Boolean(trimmed || filtered);
@@ -198,25 +193,22 @@ export function LandingApiSearch({ technologies, categories, types, total, sugge
   const [more, setMore] = useState({ signature: "", n: RESULT_PAGE });
   const limit = more.signature === signature ? more.n : RESULT_PAGE;
   const pickHit = (hit: ApiHit) => { onPickApi(hit.tech, hit.name, hit.kind); remember({ name: hit.name, tech: hit.tech }); setOpen(false); };
-  const kindChip = ({ k, n }: { k: string; n: number }) => {
-    const type = typeOf.get(k), Icon = API_KIND_ICON[k] ?? FileCode2;
-    return <button type="button" key={k} aria-pressed={filters.kinds.includes(k)} onClick={() => toggle("kinds", k)} title={`${type?.label ?? k}: ${count(n)} APIs`} style={{ "--kind": type?.c ?? "#87867f" } as CSSProperties}>
-      <Icon size={14} aria-hidden="true" />{type?.label ?? k}<small>{count(n)}</small>
-    </button>;
-  };
+  const kindLabel = (k: string) => typeOf.get(k)?.label ?? k;
+  const kindIcon = (k: string) => API_KIND_ICON[k] ?? FileCode2;
 
   const tokens = [
+    ...filters.kinds.map(k => ({ key: `k-${k}`, label: kindLabel(k), icon: kindIcon(k), tone: undefined as string | undefined, color: typeOf.get(k)?.c, remove: () => toggle("kinds", k) })),
     ...filters.categories.map(id => ({ key: `c-${id}`, label: categoryLabel(id), icon: API_TAB_LOOK[id]?.icon ?? Layers, tone: API_TAB_LOOK[id]?.tone, remove: () => toggle("categories", id) })),
     ...filters.statuses.map(id => ({ key: `s-${id}`, label: API_STATUS_LOOK[id]?.short ?? id, icon: API_STATUS_LOOK[id]?.icon ?? CircleCheck, tone: API_STATUS_LOOK[id]?.tone, remove: () => toggle("statuses", id) })),
     ...(filters.mode !== "smart" ? [{ key: "m", label: MODES.find(mode => mode.id === filters.mode)?.label ?? "", icon: MODES.find(mode => mode.id === filters.mode)?.icon ?? Sparkles, tone: "sand", remove: () => setFilters(value => ({ ...value, mode: "smart" as ApiMatchMode })) }] : []),
   ];
   const paneCount = (id: Pane) => id === "stack" ? filters.categories.length : id === "status" ? filters.statuses.length : filters.mode === "smart" ? 0 : 1;
 
-  return <div ref={root} className={styles.search} onBlur={event => { if (!root.current?.contains(event.relatedTarget as Node | null)) { setOpen(false); setMoreKinds(false); } }}>
+  return <div ref={root} className={styles.search} onBlur={event => { if (!root.current?.contains(event.relatedTarget as Node | null)) setOpen(false); }}>
     <div className={styles.field} data-open={showList || undefined}>
       <span className={styles.fieldIcon} aria-hidden="true"><Search size={17} /></span>
       {/* Applied stack, status and match filters, as removable tokens (Backspace in the empty field removes the last). */}
-      {tokens.length > 0 && <ul className={styles.tokens} aria-label="Applied filters">{tokens.map(token => { const Icon = token.icon; return <li key={token.key} data-tone={token.tone}>
+      {tokens.length > 0 && <ul className={styles.tokens} aria-label="Applied filters">{tokens.map(token => { const Icon = token.icon; return <li key={token.key} data-tone={token.tone} data-kind={"color" in token && token.color ? "" : undefined} style={"color" in token && token.color ? { "--kind": token.color } as CSSProperties : undefined}>
         <Icon size={12} aria-hidden="true" />{token.label}<button type="button" onClick={token.remove} aria-label={`Remove ${token.label} filter`}><X size={11} aria-hidden="true" /></button>
       </li>; })}</ul>}
       <input ref={input} type="search" role="combobox" aria-label="Search APIs" aria-expanded={showList} aria-controls={listId} aria-autocomplete="list"
@@ -253,13 +245,17 @@ export function LandingApiSearch({ technologies, categories, types, total, sugge
                   <span className={styles.optGo} aria-hidden="true">{selected ? <CornerDownLeft size={14} /> : <ArrowUpRight size={14} />}</span>
                 </div>;
               })()}
-              {(option.kind === "recent" || option.kind === "suggest") && <div {...props} aria-label={`${option.recent.name}, ${techById.get(option.recent.tech)?.name ?? option.recent.tech}`} className={styles.option}>
-                <span className={styles.optIcon}><TechLogo tech={techById.get(option.recent.tech)} /></span>
-                <span className={styles.optText}><strong><code>{option.recent.name}</code></strong><small>{techById.get(option.recent.tech)?.name ?? option.recent.tech}</small></span>
+              {(option.kind === "recent" || option.kind === "suggest") && (() => {
+                // Recent and "Try" names carry their API type's icon and colour (user request 2026-12-06), like the matches do.
+                const tech = techById.get(option.recent.tech), k = kindFor(option.recent), type = typeOf.get(k), Icon = k ? API_KIND_ICON[k] ?? FileCode2 : undefined;
+                return <div {...props} aria-label={`${option.recent.name}, ${type ? `${type.label} in ` : ""}${tech?.name ?? option.recent.tech}`} className={styles.option}>
+                {Icon ? <span className={styles.optKind} style={{ "--kind": type?.c ?? "#87867f" } as CSSProperties} title={type?.label}><Icon size={15} aria-hidden="true" /></span>
+                  : <span className={styles.optIcon}><TechLogo tech={tech} /></span>}
+                <span className={styles.optText}><strong><code>{option.recent.name}</code></strong><small>{Icon && <TechLogo tech={tech} size={14} />}{tech?.name ?? option.recent.tech}{type && <> · {type.label}</>}</small></span>
                 {option.kind === "recent"
                   ? <button type="button" tabIndex={-1} className={styles.optRemove} aria-label={`Remove ${option.recent.name} from recent searches`} onMouseDown={event => event.preventDefault()} onClick={event => { event.stopPropagation(); forget(option.recent); }}><X size={13} aria-hidden="true" /></button>
                   : <span className={styles.optGo} aria-hidden="true"><ArrowUpRight size={14} /></span>}
-              </div>}
+              </div>; })()}
             </li>;
           })}
         </ul>
@@ -274,16 +270,32 @@ export function LandingApiSearch({ technologies, categories, types, total, sugge
 
     {/* One row: type chips (the rest in "More"), then what the search found and a way to clear it. */}
     <div className={styles.typeRow}>
-      {kindCounts.length > 0 && <div className={styles.kinds} role="group" aria-label="Filter by API type">
-        <button type="button" aria-pressed={!filters.kinds.length} onClick={() => setFilters(value => ({ ...value, kinds: [] }))}><ListFilter size={14} aria-hidden="true" />All</button>
-        {[...kindsShown, ...chosenMore].map(kindChip)}
-        {kindsMore.length > 0 && <div className={styles.moreWrap}>
-          <button type="button" className={styles.moreChip} aria-expanded={moreKinds} aria-controls={`${base}-more`} onClick={() => setMoreKinds(value => !value)}>More<ChevronDown size={14} aria-hidden="true" /></button>
-          {moreKinds && <div id={`${base}-more`} className={styles.moreMenu} role="group" aria-label="More API types" onKeyDown={event => { if (event.key === "Escape") { event.stopPropagation(); setMoreKinds(false); } }}>
-            {kindsMore.map(kindChip)}
-          </div>}
-        </div>}
-      </div>}
+      {/* Every API type in one shadcn dropdown (user request 2026-12-06): its icon in the type's colour, its name and count.
+          Several can be ticked; the menu stays open while ticking, and each chosen type also shows as a token in the field. */}
+      {kindCounts.length > 0 && <DropdownMenu>
+        <DropdownMenuTrigger className={styles.kindMenu} data-active={filters.kinds.length ? "" : undefined}
+          aria-label={`Filter by API type: ${filters.kinds.length ? filters.kinds.map(kindLabel).join(", ") : "all types"}`}>
+          {filters.kinds.length ? <span className={styles.kindStack} aria-hidden="true">{filters.kinds.slice(0, 3).map(k => { const Icon = kindIcon(k); return <i key={k} style={{ "--kind": typeOf.get(k)?.c ?? "#87867f" } as CSSProperties}><Icon size={12} /></i>; })}</span>
+            : <ListFilter size={15} aria-hidden="true" />}
+          <span>{filters.kinds.length === 1 ? kindLabel(filters.kinds[0]) : filters.kinds.length ? `${filters.kinds.length} API types` : "All API types"}</span>
+          <small>{count(kindCounts.length)}</small><ChevronDown size={14} aria-hidden="true" />
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="start" className={`w-72 ${styles.kindList}`}>
+          <DropdownMenuGroup>
+            <DropdownMenuLabel>API types</DropdownMenuLabel>
+            <DropdownMenuItem closeOnClick data-all="" data-checked={!filters.kinds.length || undefined} onClick={() => setFilters(value => ({ ...value, kinds: [] }))} style={{ "--kind": "#1d4f86" } as CSSProperties}>
+              <Layers className={styles.kindIcon} aria-hidden="true" /><span>All API types</span><small>{count(index?.entries.length ?? total)}</small>{!filters.kinds.length && <Check className={styles.kindCheck} aria-hidden="true" />}
+            </DropdownMenuItem>
+          </DropdownMenuGroup>
+          <DropdownMenuSeparator />
+          <DropdownMenuGroup>
+            {kindCounts.map(({ k, n }) => { const Icon = kindIcon(k); return <DropdownMenuCheckboxItem key={k} checked={filters.kinds.includes(k)} onCheckedChange={() => toggle("kinds", k)}
+              style={{ "--kind": typeOf.get(k)?.c ?? "#87867f" } as CSSProperties}>
+              <Icon className={styles.kindIcon} aria-hidden="true" /><span>{kindLabel(k)}</span><small>{count(n)}</small>
+            </DropdownMenuCheckboxItem>; })}
+          </DropdownMenuGroup>
+        </DropdownMenuContent>
+      </DropdownMenu>}
       <p className={styles.summary} role="status" aria-live="polite">
         {failed ? "Index unavailable" : !result ? "Loading…" : searching
           ? <><b>{count(result.hits.length)}</b> {result.hits.length === 1 ? "API" : "APIs"} · {result.ms < 1 ? "<1" : result.ms.toFixed(1)} ms</>

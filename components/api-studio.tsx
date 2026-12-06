@@ -1,6 +1,6 @@
 "use client";
 import { createElement, useCallback, useEffect, useMemo, useState, type CSSProperties, type ReactNode } from "react";
-import { Anchor, AtSign, BadgeCheck, BookOpen, Box, Braces, Check, ChevronRight, CodeXml, Component, Copy, CornerDownLeft, FileCode2, FlaskConical, Folder, Gauge, Globe, Layers, Lightbulb, Lock, Package, Play, Quote, Rocket, Search, ShieldCheck, SlidersHorizontal, Sparkles, SquareFunction, SquareTerminal, Target, TriangleAlert, Unlock, Workflow, type LucideIcon } from "lucide-react";
+import { Anchor, AtSign, BadgeCheck, BookOpen, Box, Braces, Check, ChevronRight, CodeXml, Component, Copy, CornerDownLeft, FileCode2, FlaskConical, Folder, Gauge, Globe, Layers, ListFilter, Lightbulb, Lock, Package, Play, Quote, Rocket, Search, ShieldCheck, SlidersHorizontal, Sparkles, SquareFunction, SquareTerminal, Target, TriangleAlert, Unlock, Workflow, X, type LucideIcon } from "lucide-react";
 import Link from "@/components/site-link";
 import { STUDIO_APIS, loadStudio, type StudioResponse } from "@/lib/api-studio";
 import { highlight } from "@/lib/api-studio/highlight";
@@ -9,7 +9,8 @@ import { entryFile, fileOutput } from "@/lib/api-studio/file-output";
 import { studioLang, type ExplorerEntry, type ExplorerPayload } from "@/lib/api-studio/explorer";
 import { ApiModuleGroups, ApiNameInfo, byModule } from "./api-module-groups";
 import { SmartSearch } from "./smart-search";
-import { KindCodeIcon } from "./api-kind-icon";
+import { KIND_CODE_ICON, KindCodeIcon } from "./api-kind-icon";
+import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuGroup, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger } from "./ui/dropdown-menu";
 import styles from "./api-studio.module.css";
 
 /*
@@ -413,6 +414,7 @@ export function ApiStudio({ id, name, kinds = [], count }: { id: string; name: s
   const terms = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
   const listed = entries.filter(e => (kind === "all" || e.kind === kind) && (!onlyFree || !e.locked) && terms.every(t => `${e.name} ${e.summary ?? ""}`.toLowerCase().includes(t)));
   const locked = entries.filter(e => e.locked).length;
+  const kindLabel = kind === "all" ? "All APIs" : kindOf(kind)?.label ?? kind;
   const reason = payload?.reason ?? loaded?.reason ?? null;
   const member = payload?.member ?? loaded?.member ?? false;
 
@@ -424,7 +426,8 @@ export function ApiStudio({ id, name, kinds = [], count }: { id: string; name: s
   const groups = byModule(listed, e => e.module ?? "More APIs", payload?.modules);
   const filtering = terms.length > 0 || kind !== "all" || onlyFree;
   // Suggestions for the search box: every API with the module it sits under (smart-search.tsx).
-  const suggestions = useMemo(() => entries.map(e => ({ value: e.name, detail: [e.module, kindOf(e.kind)?.label].filter(Boolean).join(" · ") })), [entries, kindOf]);
+  // Each with its kind's icon and colour (user request 2026-12-06), in "Try searching", recent searches and matches alike.
+  const suggestions = useMemo(() => entries.map(e => ({ value: e.name, detail: [e.module, kindOf(e.kind)?.label].filter(Boolean).join(" · "), icon: KIND_CODE_ICON[e.kind] ?? CodeXml, color: kindOf(e.kind)?.c ?? "#8e8e93" })), [entries, kindOf]);
 
   return <section className={styles.studio} aria-label={`${name} API Studio`}>
     <header className={styles.studioHead}>
@@ -457,13 +460,36 @@ export function ApiStudio({ id, name, kinds = [], count }: { id: string; name: s
         {payload === undefined ? <div className={styles.loading} role="status"><span /><span /><span />Loading every {name} API…</div>
           : !payload ? <p className={styles.exEmpty} role="status">The {name} reference could not load. Choose the technology again to retry.</p>
           : <>
-            <label className={styles.exSearch}><Search size={14} aria-hidden="true" /><SmartSearch value={query} onValueChange={setQuery} placeholder={`Search ${entries.length} ${name} APIs`} aria-label={`Search ${name} APIs`} historyKey={`api-studio:${id}`}
-              suggestions={suggestions} onPick={pick => { const found = entries.find(e => e.name === pick.value); if (found) setChoice({ deep: false, name: found.name }); }} /></label>
-            <div className={styles.exKinds} role="group" aria-label="Kinds">
-              <button type="button" aria-pressed={kind === "all"} data-all="" onClick={() => setKind("all")}><KindCodeIcon code="all" size={12} /><span>All APIs</span><small>{entries.length}</small></button>
-              {kindCounts.map(([k, n]) => <button key={k} type="button" aria-pressed={kind === k} onClick={() => setKind(k)} style={{ "--kc": kindOf(k)?.c ?? "#8e8e93" } as CSSProperties} title={`${kindOf(k)?.label ?? k}: ${n}`}><KindCodeIcon code={k} size={12} /><span>{kindOf(k)?.label ?? k}</span><small>{n}</small></button>)}
+            {/* The search and, beside it, a filter button whose shadcn dropdown holds every API kind (user request 2026-12-06). */}
+            <div className={styles.exFind}>
+              <label className={styles.exSearch}><Search size={14} aria-hidden="true" /><SmartSearch value={query} onValueChange={setQuery} placeholder={`Search ${entries.length} APIs`} aria-label={`Search ${name} APIs`} historyKey={`api-studio:${id}`}
+                suggestions={suggestions} onPick={pick => { const found = entries.find(e => e.name === pick.value); if (found) setChoice({ deep: false, name: found.name }); }} /></label>
+              <DropdownMenu>
+                <DropdownMenuTrigger className={styles.exFilter} data-active={kind !== "all" || onlyFree ? "" : undefined} style={{ "--kc": kind === "all" ? "#0071e3" : kindOf(kind)?.c ?? "#8e8e93" } as CSSProperties}
+                  aria-label={`Filter ${name} APIs by kind: ${kindLabel}${onlyFree ? ", free only" : ""}`} title="Filter by kind">
+                  {kind === "all" ? <ListFilter size={15} aria-hidden="true" /> : <KindCodeIcon code={kind} size={15} />}
+                  {(kind !== "all" || onlyFree) && <i aria-hidden="true" />}
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className={`w-60 ${styles.exMenu}`}>
+                  <DropdownMenuGroup>
+                    <DropdownMenuLabel>API kinds</DropdownMenuLabel>
+                    <DropdownMenuRadioGroup value={kind} onValueChange={value => setKind(String(value))}>
+                      <DropdownMenuRadioItem closeOnClick value="all" style={{ "--kc": "#0071e3" } as CSSProperties}><KindCodeIcon code="all" size={15} className={styles.exMenuIcon} /><span>All APIs</span><small>{entries.length}</small></DropdownMenuRadioItem>
+                      {kindCounts.map(([k, n]) => <DropdownMenuRadioItem closeOnClick key={k} value={k} style={{ "--kc": kindOf(k)?.c ?? "#8e8e93" } as CSSProperties}>
+                        <KindCodeIcon code={k} size={15} className={styles.exMenuIcon} /><span>{kindOf(k)?.label ?? k}</span><small>{n}</small>
+                      </DropdownMenuRadioItem>)}
+                    </DropdownMenuRadioGroup>
+                  </DropdownMenuGroup>
+                  {!member && <><DropdownMenuSeparator /><DropdownMenuCheckboxItem checked={onlyFree} onCheckedChange={checked => setOnlyFree(Boolean(checked))}><Unlock size={15} className={styles.exMenuIcon} aria-hidden="true" /><span>Only the free APIs</span></DropdownMenuCheckboxItem></>}
+                </DropdownMenuContent>
+              </DropdownMenu>
             </div>
-            {!member && <label className={styles.exToggle}><input type="checkbox" checked={onlyFree} onChange={e => setOnlyFree(e.target.checked)} />Only the free APIs</label>}
+            {(kind !== "all" || onlyFree || terms.length > 0) && <p className={styles.exActive} aria-live="polite">
+              <span><b>{listed.length}</b> of {entries.length}</span>
+              {kind !== "all" && <button type="button" style={{ "--kc": kindOf(kind)?.c ?? "#8e8e93" } as CSSProperties} onClick={() => setKind("all")} aria-label={`Remove the ${kindLabel} filter`}><KindCodeIcon code={kind} size={12} />{kindLabel}<X size={12} aria-hidden="true" /></button>}
+              {onlyFree && <button type="button" onClick={() => setOnlyFree(false)} aria-label="Remove the free-only filter"><Unlock size={12} aria-hidden="true" />Free<X size={12} aria-hidden="true" /></button>}
+              <button type="button" data-clear="" onClick={() => { setQuery(""); setKind("all"); setOnlyFree(false); }}>Clear all</button>
+            </p>}
             <div className={styles.exGroups}><ApiModuleGroups key={id} ordered label={`${name} APIs by module`} technology={name} technologyId={id} lang={payload.lang} category={payload.category} expandAll={filtering}
               initial={[(entry?.module ?? groups[0]?.name) || ""]} groups={groups.map(group => ({ name: group.name, path: payload.headingPaths?.[group.name], count: group.items.length, rows: group.items.map(e => <li key={e.name} className={styles.exRow}><button type="button" aria-pressed={Boolean(current && !current.deep && current.name === e.name)} data-origin={e.origin} onClick={() => setChoice({ deep: false, name: e.name })}>
               <i aria-hidden="true" style={{ background: kindOf(e.kind)?.c ?? "#8e8e93" }} /><code>{e.name}</code>{e.locked ? <Lock size={12} aria-label="Subscribers only" /> : e.origin === "official" ? <ShieldCheck size={12} aria-label="Official" /> : null}</button><span className={styles.exInfo}><ApiNameInfo name={e.name} kind={e.kind} lang={payload.lang} technology={name} module={group.name} path={e.path} /></span></li>) }))} /></div>

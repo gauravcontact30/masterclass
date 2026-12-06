@@ -14,7 +14,8 @@ import styles from "./smart-search.module.css";
  *   - arrow keys, Enter and Escape on the list (an ARIA combobox), and a clear button.
  * `filters` adds a row of icon chips under the box (SearchFilterChips), for pages whose filters are a few toggles.
  */
-export type SearchSuggestion = { value: string; label?: string; detail?: string; group?: string; icon?: LucideIcon };
+/** `icon` and `color` mark what the suggestion is (an API kind, say): the icon is drawn in a chip tinted with the colour. */
+export type SearchSuggestion = { value: string; label?: string; detail?: string; group?: string; icon?: LucideIcon; color?: string };
 
 type Props = Omit<InputHTMLAttributes<HTMLInputElement>, "value" | "onChange" | "type"> & {
   /** "search" by default; "text" where the page's box was a plain text field. */
@@ -92,7 +93,11 @@ export function SmartSearch({ value, onChange, onValueChange, suggestions = [], 
 
   const options = useMemo<(SearchSuggestion & { recent?: boolean })[]>(() => query.trim()
     ? rankSuggestions(suggestions, query, max)
-    : [...history.map(item => ({ value: item, recent: true, icon: Clock3, group: "Recent searches" })),
+    : [...history.map(item => {
+      // A recent search keeps the icon of the item it names, so "useState" still reads as a hook.
+      const known = suggestions.find(entry => typeof entry !== "string" && entry.value === item) as SearchSuggestion | undefined;
+      return { value: item, recent: true, icon: known?.icon ?? Clock3, color: known?.color, detail: known?.detail, group: "Recent searches" };
+    }),
       // Nothing typed yet: a few of the page's own items to start from.
       ...suggestions.slice(0, Math.max(0, 5 - history.length)).map(item => ({ ...(typeof item === "string" ? { value: item } : item), group: "Try searching" }))], [suggestions, query, history, max]);
   const shown = open && options.length > 0;
@@ -145,9 +150,9 @@ export function SmartSearch({ value, onChange, onValueChange, suggestions = [], 
           const Icon = option.icon ?? (option.recent ? Clock3 : query ? Search : Sparkles);
           const header = option.group && option.group !== options[index - 1]?.group ? option.group : undefined;
           return <div key={`${option.recent ? "r" : "s"}-${option.value}`}>
-            {header && <p className={styles.group} aria-hidden="true">{header}</p>}
+            {header && <p className={styles.group} aria-hidden="true">{option.recent ? <Clock3 size={12} /> : query ? <Search size={12} /> : <Sparkles size={12} />}{header}</p>}
             <div id={`${id}-${index}`} role="option" aria-selected={index === active} className={styles.option} onMouseEnter={() => setActive(index)} onClick={() => pick(option)}>
-              <Icon size={14} aria-hidden="true" />
+              <span className={styles.optIcon} data-tint={option.color ? "" : undefined} style={option.color ? { "--tint": option.color } as CSSProperties : undefined}><Icon size={14} aria-hidden="true" /></span>
               <span className={styles.text}><Marked text={option.label ?? option.value} query={query} />{option.detail && <small>{option.detail}</small>}</span>
               {index === active && <CornerDownLeft size={12} className={styles.enter} aria-hidden="true" />}
             </div>
