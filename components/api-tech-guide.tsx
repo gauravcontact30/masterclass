@@ -61,7 +61,7 @@ export function ApiTechGuide({ pkg, guide, free, rows, member, modules, headingP
       <ApiGuideMap packageId={pkg.id} name={pkg.name} rows={rows} member={member} modules={modules} headingPaths={headingPaths} lang={lang} category={category} />
     </section>
 
-    <p className={styles.source}>{guide ? `${guide.source}. Checked ${readableDate(CHECKED_AT)}.` : "Written from the official documentation."} Behaviour can change between versions, so confirm against the version you have installed.</p>
+    <p className={styles.source}>{guide ? `Written by MCB – Master Class Buddy. Checked ${readableDate(CHECKED_AT)}.` : "Written by MCB – Master Class Buddy."} Behaviour can change between versions, so confirm against the version you have installed.</p>
   </div>;
 }
 

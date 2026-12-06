@@ -2,7 +2,7 @@
    playlist (streams-player.tsx). The course explorer has its own sheet (streams-explorer.module.css). */
 .landing, .dashboard, .tokens { --s-ink: #141413; --s-read: #3d3d3a; --s-muted: #5e5d59; --s-line: #e6e2d6; --s-soft: #f5f4ed; --s-paper: #fffdf8; --s-clay: #c96442; --s-clay-deep: #a94f31; --s-sage: #45592a;
   min-width: 0; color: var(--s-ink); }
-.landing { display: grid; gap: 18px; padding-inline: clamp(16px, 4vw, 56px); max-width: 1280px; margin-inline: auto; box-sizing: border-box; width: 100%; }
+.landing { display: grid; gap: 18px; padding-inline: clamp(16px, 4vw, 56px); padding-bottom: clamp(36px, 5vw, 64px); max-width: 1280px; margin-inline: auto; box-sizing: border-box; width: 100%; }
 .dashboard { display: grid; gap: 16px; max-width: 1180px; margin: 0 auto; padding-bottom: 32px; }
 
 .head, .dashHead { display: grid; gap: 10px; }
@@ -178,3 +178,44 @@
 /* A category's learning labs, placed outside MCB Streams (components/landing-labs.tsx, 2026-12-03). */
 .labsBlock { padding-block: clamp(28px, 4vw, 52px); }
 .labsBlock:empty { display: none; }
+
+/* Landing head (2026-12-06, light restyle the same day): the heading and its actions on the left, the library's numbers
+   on the right as four tinted tiles (lavender, mint, sky, and a sunrise tile for 4K); stacked below 1024px. Indigo is
+   the head's one strong colour: the badge, the highlighted words and the main button. */
+.headGrid { --h-indigo: #4338ca; --h-indigo-2: #6d5ce8; --h-ink: #1b1d2a; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); align-items: center; gap: 20px clamp(20px, 4vw, 48px); }
+.headText { display: grid; gap: 12px; min-width: 0; }
+.headGrid h2 em { color: var(--h-indigo-2); }
+.headKicker { padding: 5px 12px 5px 8px; border-color: #dcd9fb; background: #f3f2ff; font-size: 13px; font-weight: 650; letter-spacing: 0; text-transform: none; color: var(--h-indigo); }
+.headKicker svg { color: var(--h-indigo-2); }
+.headActions { align-items: stretch; gap: 12px; }
+.headCta { display: inline-flex; align-items: center; gap: 12px; min-height: 50px; padding: 0 8px 0 20px; border-radius: 14px; background: linear-gradient(135deg, var(--h-indigo), var(--h-indigo-2)); font-size: 15px; font-weight: 650; color: #fff; text-decoration: none; white-space: nowrap;
+  box-shadow: 0 14px 28px -16px rgba(67, 56, 202, .75), inset 0 1px 0 rgba(255, 255, 255, .22); transition: box-shadow .2s, transform .2s; }
+.headCta:hover { transform: translateY(-1px); box-shadow: 0 18px 32px -16px rgba(67, 56, 202, .85), inset 0 1px 0 rgba(255, 255, 255, .22); }
+.headCtaArrow { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 10px; background: rgba(255, 255, 255, .18); transition: transform .2s; }
+.headCta:hover .headCtaArrow { transform: translateX(2px); }
+.headCta:focus-visible, .continue:focus-visible { outline: 3px solid #a5b4fc; outline-offset: 2px; }
+
+.statBoard { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 0; padding: 10px; border: 1px solid #e7e5f4; border-radius: 24px; background: #fff; box-shadow: 0 28px 56px -44px rgba(48, 40, 140, .55); }
+.statBoard div { --tone: #f3f2ff; --tone-ink: #3e36a8; display: grid; gap: 8px; padding: 16px 18px; border-radius: 16px; background: var(--tone); }
+.statBoard div[data-tone="mint"] { --tone: #e8f7f0; --tone-ink: #16704e; }
+.statBoard div[data-tone="sky"] { --tone: #e7f2fc; --tone-ink: #1b5e96; }
+.statBoard div[data-tone="sunrise"] { --tone: linear-gradient(135deg, #fff3d9, #ffe4ea); --tone-ink: #9a470b; }
+.statBoard dt { order: 2; display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 550; color: color-mix(in srgb, var(--tone-ink) 80%, #555); }
+.statIcon { display: grid; place-items: center; flex: none; width: 26px; height: 26px; border-radius: 8px; background: #fff; color: var(--tone-ink); box-shadow: 0 1px 2px rgba(20, 20, 60, .08); }
+.statBoard dd { order: 1; margin: 0; font-size: clamp(28px, 3vw, 36px); font-weight: 750; line-height: 1; letter-spacing: -.025em; font-variant-numeric: tabular-nums; color: var(--tone-ink); }
+
+/* "Continue where you left off": a white card with the lesson, its course as a tag, and a play face in the course's colour. */
+.continue { --accent: var(--h-indigo); display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; min-height: 50px; max-width: 100%; padding: 7px 14px 7px 7px; border: 1px solid #e4e2f3; border-radius: 14px; background: #fff;
+  color: var(--h-ink); text-decoration: none; box-sizing: border-box; box-shadow: 0 10px 24px -20px rgba(30, 30, 80, .6); transition: border-color .2s, box-shadow .2s; }
+.continue:hover { border-color: color-mix(in srgb, var(--accent) 45%, #fff); box-shadow: 0 14px 28px -20px color-mix(in srgb, var(--accent) 70%, #000); }
+.continueIcon { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 10px; background: color-mix(in srgb, var(--accent) 14%, #fff); color: var(--accent); }
+.continueIcon svg { margin-left: 2px; }
+.continueText { display: grid; gap: 1px; min-width: 0; }
+.continueText small { display: flex; align-items: center; gap: 6px; min-width: 0; font-size: 12px; font-weight: 500; color: #6b6d7c; }
+.continueText i { overflow: hidden; padding: 0 6px; border-radius: 5px; background: color-mix(in srgb, var(--accent) 10%, #fff); font-style: normal; font-weight: 650; white-space: nowrap; text-overflow: ellipsis; color: color-mix(in srgb, var(--accent) 80%, #000); }
+.continueText b { overflow: hidden; font-size: 14px; font-weight: 650; white-space: nowrap; text-overflow: ellipsis; }
+.continueArrow { color: color-mix(in srgb, var(--accent) 70%, #888); transition: transform .2s; }
+.continue:hover .continueArrow { transform: translateX(2px); }
+@media (max-width: 1024px) { .headGrid { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 420px) { .statBoard { padding: 8px; gap: 8px; } .statBoard div { padding: 14px; } .headCta { justify-content: space-between; } .headCta, .continue { width: 100%; } }
+@media (prefers-reduced-motion: reduce) { .headCta, .headCtaArrow, .continue, .continueArrow { transition: none; } .headCta:hover, .headCta:hover .headCtaArrow, .continue:hover .continueArrow { transform: none; } }

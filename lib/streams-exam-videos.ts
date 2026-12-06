@@ -4,6 +4,9 @@ import type { StreamVideoId } from "./streams-videos";
  * GENERATED 2026-11-26: the video for each exam topic, by "<playlist>#<topic index>" (lib/streams-exams.ts). For every topic
  * we searched the topic, measured the most-viewed results (public, embeddable, top resolution from the watch page) and kept
  * the most-viewed one of 1080p or more, using no video twice. A topic missing here had no verified video yet and is left out.
+ * Added 2026-12-06 (IIT JEE, NEET UG, CPMT and medical entrance, UP Super TET, the new exam chapters and board-topic gaps):
+ * the same checks plus a title that names the topic, at least 4 minutes, a strong like rate, and 4K and 1440p weighted
+ * above Full HD so Ultra HD wins when it is close.
  */
 export const EXAM_VIDEO: Partial<Record<string, StreamVideoId>> = {
   "bankpo#0": "mcb51_EDUdeLI",

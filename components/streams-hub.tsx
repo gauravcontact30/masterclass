@@ -1,7 +1,7 @@
 "use client";
 import { useDeferredValue, useEffect, useId, useMemo, useState, type CSSProperties } from "react";
 import Link from "@/components/site-link";
-import { ArrowLeft, ArrowRight, BookOpenText, CheckCircle2, ChevronLeft, ChevronRight, Circle, CirclePlay, Clock, LayoutGrid, Layers, ListVideo, MonitorPlay, Search, SkipBack, SkipForward, Sparkles, TriangleAlert, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, BookOpenText, CheckCircle2, ChevronLeft, ChevronRight, Circle, Clock, Gauge, LayoutGrid, Layers, ListVideo, MonitorPlay, Play, Search, SkipBack, SkipForward, Sparkles, TriangleAlert, X } from "lucide-react";
 import { useIndiaAccess } from "./audience-provider";
 import { pageWindow, QualityBadge } from "./streams-explorer";
 import { McbCover } from "./streams-cover";
@@ -16,7 +16,7 @@ import { PointList } from "@/components/point-list";
 
 /*
  * MCB Streams (/streams, user request 2026-11-26): every Master Class Buddy playlist on one public page, category by
- * category (Tech, Board Exams, Government Exams, IELTS; the exam categories only with exam access), each in its own
+ * category (Tech, Board Exams, Competitive Exams, IELTS; the exam categories only with exam access), each in its own
  * light colour and split into sub-groups. Opening a course (?playlist=<id>&step=<id>) plays any of its steps here, with
  * previous/next, "mark as watched", an up-next list and every step by chapter in numbered pages.
  */
@@ -26,9 +26,9 @@ const GROUP_COPY: Record<StreamGroup, { lede: string; parts?: { title: string; i
       { title: "Web development", ids: ["nextjs", "react", "typescript", "modernjs", "tanstack", "zustand"] },
       { title: "Testing", ids: ["testing", "playwright"] },
       { title: "Python and backend", ids: ["python", "fastapi", "nestjs"] },
-      { title: "AI agents", ids: ["langchain", "langgraph", "langsmith", "langflow", "langserve", "n8n"] },
-      { title: "Cloud and DevOps", ids: ["aws", "devops-aws", "devops"] },
-      { title: "Problem solving and architecture", ids: ["dsa", "sysdesign"] },
+      { title: "AI agents and RAG", ids: ["rag", "langchain", "langgraph", "langsmith", "langflow", "langserve", "n8n"] },
+      { title: "Cloud and DevOps", ids: ["aws", "aws-services", "devops-aws", "devops"] },
+      { title: "Problem solving and architecture", ids: ["dsa", "dsa-cpp", "sysdesign"] },
     ] },
   board: { lede: "For UP Board, CBSE, ICSE and ISC Class 10 and 12 board exam students: Maths, Physics, Organic and Inorganic Chemistry and English, topic by topic.",
     parts: [
@@ -39,16 +39,23 @@ const GROUP_COPY: Record<StreamGroup, { lede: string; parts?: { title: string; i
       { title: "ICSE Class 10", ids: ["icse10-maths", "icse10-physics", "icse10-chemistry", "icse10-english"] },
       { title: "ISC Class 12", ids: ["isc12-maths", "isc12-physics", "isc12-chemistry", "isc12-english"] },
     ] },
-  exams: { lede: "For government and professional exam aspirants: civil services, SSC, defence, banking, railways, police, teaching and CA.",
+  exams: { lede: "For competitive exam aspirants: IIT JEE, UPCET, GATE (M.Tech), NEET and medical entrance, civil services, defence, banking, railways, SSC, police, teaching and CA.",
     parts: [
+      { title: "Engineering and medical entrance", ids: ["jee", "upcet", "gate", "neet", "medical"] },
       { title: "Civil services", ids: ["upsc", "ias", "pcs"] },
-      { title: "SSC, police and investigation", ids: ["ssc", "police", "cbi", "incometax"] },
       { title: "Defence", ids: ["nda", "defence"] },
       { title: "Banking and railways", ids: ["bankpo", "railways"] },
-      { title: "Teaching and professional", ids: ["ctet", "ca"] },
+      { title: "SSC, police and investigation", ids: ["ssc", "police", "cbi", "incometax"] },
+      { title: "Teaching", ids: ["supertet", "ctet"] },
+      { title: "Professional", ids: ["ca"] },
     ] },
   ielts: { lede: "For study and work abroad: all four IELTS skills, with tips for a higher band." },
 };
+/** Playlists added in the latest content release (lib/streams.ts STREAMS_UPDATED): their cards say "New". */
+const NEW_PLAYLISTS = new Set<StreamTech>(["jee", "neet", "medical", "supertet", "upcet", "gate", "dsa-cpp", "rag", "aws-services"]);
+/** The hero's shortcuts to the most-sought playlists; only those the visitor can see are shown. */
+const POPULAR: StreamTech[] = ["jee", "neet", "upsc", "gate", "nda", "supertet", "bankpo", "rag", "dsa-cpp", "nextjs", "react", "ielts"];
+const partId = (g: StreamGroup, title: string) => `${g}-${title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")}`;
 
 export function StreamsHub() {
   const india = useIndiaAccess(); const groups = visibleGroups(india); const techs = techsIn(groups);
@@ -83,16 +90,24 @@ export function StreamsHub() {
     {open ? <PlaylistView tech={open} stepId={stepId} playing={playing} done={progress.done} onBack={() => openPlaylist(null)} onPick={pickStep} onPlay={() => setPlaying(true)} onToggleDone={toggleDone} onFinish={markDone} />
     : <>
       <section className={styles.hero} aria-labelledby="streams-hub-title">
-        <p className={styles.kicker}><MonitorPlay size={15} aria-hidden="true" />MCB Streams</p>
-        <h1 id="streams-hub-title">Learn step by step, <em>in Ultra HD.</em></h1>
-        <p className={styles.lede}>Video playlists that take you from the first lesson to exam-ready, one step at a time. Every step plays in Full HD or better, with study notes beside it. The first step of every course is free. Members watch every step, with notes and their place remembered.</p>
-        <ul className={styles.stats}>
-          <li><b>{totals.playlists}</b>playlists</li><li><b>{totals.lessons}</b>steps</li><li><b>{courseTime(totals.seconds).replace(/ \d+ min$/, "")}</b>of learning</li><li><b>{totals.uhd}</b>in 4K Ultra HD</li>
-        </ul>
-        <HubSearch techs={techs} onPlaylist={id => openPlaylist(id)} onStep={pickStep} />
+        <div className={styles.heroCopy}>
+          <p className={styles.kicker}><span className={styles.live} aria-hidden="true" /><MonitorPlay size={15} aria-hidden="true" />MCB Streams</p>
+          <h1 id="streams-hub-title">Learn step by step, in Ultra HD.</h1>
+          <p className={styles.lede}>Video playlists that take you from the first lesson to exam-ready, one step at a time. Every step plays in Full HD or better, with study notes beside it. The first step of every course is free; members watch them all and pick up where they left off.</p>
+          <HubSearch techs={techs} onPlaylist={id => openPlaylist(id)} onStep={pickStep} />
+          <div className={styles.popular} role="group" aria-label="Popular playlists">
+            <span>Popular</span>
+            {POPULAR.filter(id => techs.includes(id)).slice(0, 7).map(id => { const Icon = TECH_ICON[id];
+              return <button key={id} type="button" onClick={() => openPlaylist(id)} style={{ "--accent": techInfo(id).color } as CSSProperties}><Icon size={14} aria-hidden="true" />{techInfo(id).name}</button>; })}
+          </div>
+          <ul className={styles.stats}>
+            <li><b>{totals.playlists}</b>playlists</li><li><b>{totals.lessons.toLocaleString("en-IN")}</b>steps</li><li><b>{courseTime(totals.seconds).replace(/ \d+ min$/, "")}</b>of learning</li><li><b>{totals.uhd}</b>in 4K Ultra HD</li>
+          </ul>
+        </div>
+        <VideoWall techs={techs} />
         <nav className={styles.jump} aria-label="Categories">
           {groups.map(g => { const info = STREAM_GROUPS.find(x => x.id === g)!; const Icon = GROUP_ICON[g]; const n = techs.filter(t => techInfo(t).group === g).length;
-            return <a key={g} href={`#${g}`} data-group={g}><span><Icon size={16} aria-hidden="true" /></span>{info.name}<small>{n}</small></a>; })}
+            return <a key={g} href={`#${g}`} data-group={g}><span><Icon size={16} aria-hidden="true" /></span>{info.name}<small>{n} {n === 1 ? "playlist" : "playlists"}</small></a>; })}
         </nav>
       </section>
 
@@ -105,32 +120,93 @@ export function StreamsHub() {
         return <section key={g} id={g} className={styles.category} data-group={g} aria-labelledby={`streams-cat-${g}`}>
           <header className={styles.categoryHead}>
             <span className={styles.categoryIcon}><Icon size={22} aria-hidden="true" /></span>
-            <div><h2 id={`streams-cat-${g}`}>{info.name}</h2><p>{copy.lede}</p></div>
-            <span className={styles.categoryCount}>{inGroup.length} playlists · {streamTotals(inGroup).lessons} steps</span>
+            <h2 id={`streams-cat-${g}`}>{info.name}</h2>
+            <p>{copy.lede}</p>
+            <dl className={styles.categoryCount}>
+              <div><dt>Playlists</dt><dd>{inGroup.length}</dd></div>
+              <div><dt>Steps</dt><dd>{streamTotals(inGroup).lessons.toLocaleString("en-IN")}</dd></div>
+            </dl>
+            {parts.length > 1 && <nav className={styles.partIndex} aria-label={`${info.name} sections`}>
+              {parts.map(part => <a key={part.title} href={`#${partId(g, part.title)}`}>{part.title}<small>{part.ids.length}</small></a>)}
+            </nav>}
           </header>
-          {parts.map(part => <div key={part.title || g} className={styles.part}>
-            {part.title && <h3>{part.title}</h3>}
-            <ul className={styles.playlists}>
-              {part.ids.map(id => <li key={id}><PlaylistCard tech={id} done={progress.done} onOpen={() => openPlaylist(id)} /></li>)}
-            </ul>
-          </div>)}
+          <div className={styles.categoryBody}>
+            {parts.map(part => <div key={part.title || g} id={part.title ? partId(g, part.title) : undefined} className={styles.part}>
+              {part.title && <h3>{part.title}<small>{part.ids.length}</small></h3>}
+              <ul className={styles.playlists}>
+                {part.ids.map(id => <li key={id}><PlaylistCard tech={id} done={progress.done} onOpen={() => openPlaylist(id)} /></li>)}
+              </ul>
+            </div>)}
+          </div>
         </section>; })}
     </>}
   </div>;
 }
 
+/** "CBSE Class 10 Maths: every chapter" → a title and a short subtitle ("Every chapter"). */
+const splitTitle = (playlistName: string) => { const i = playlistName.indexOf(": "); if (i < 0) return { main: playlistName, sub: "" };
+  const sub = playlistName.slice(i + 2); return { main: playlistName.slice(0, i), sub: sub[0].toUpperCase() + sub.slice(1) }; };
+const LEVEL_ORDER = ["Beginner", "Intermediate", "Advanced"] as const;
+/** "Beginner to Advanced", "Intermediate", or "All levels", from the playlist's chapters. */
+const levelRange = (levels: string[]) => { const found = LEVEL_ORDER.filter(l => levels.includes(l));
+  return found.length === 0 ? "All levels" : found.length === 1 ? found[0] : `${found[0]} to ${found.at(-1)}`; };
+const SYLLABUS_PEEK = 3;
+
+/**
+ * A playlist card: the cover, the title, the first chapters as a peek at the syllabus, and a play strip that names the
+ * exact step you will start with (the free first step) or resume (the first step not yet watched).
+ */
 function PlaylistCard({ tech, done, onOpen }: { tech: StreamTech; done: Record<string, true>; onOpen: () => void }) {
-  const p = playlist(tech); const Icon = TECH_ICON[tech]; const watched = p.steps.filter(s => done[s.id]).length; const uhd = p.steps.filter(s => quality(s.id) === "4K").length;
+  const p = playlist(tech); const { main, sub } = splitTitle(p.info.playlist);
+  const watched = p.steps.filter(s => done[s.id]).length; const uhd = p.steps.filter(s => quality(s.id) === "4K").length;
+  const next = watched ? p.steps.find(s => !done[s.id]) : p.steps[0]; const finished = !next;
+  const more = p.chapters.length - SYLLABUS_PEEK;
   return <button type="button" className={styles.card} onClick={onOpen} style={{ "--accent": p.info.color } as CSSProperties} aria-label={`${p.info.playlist}: ${p.steps.length} steps`}>
     <McbCover tech={tech} />
     <span className={styles.cardBody}>
-      <span className={styles.cardTech}><Icon size={13} aria-hidden="true" />{p.info.name}</span>
-      <b>{p.info.playlist}</b>
-      <span className={styles.cardMeta}><span><Layers size={12} aria-hidden="true" />{p.chapters.length} chapters</span><span><ListVideo size={12} aria-hidden="true" />{p.steps.length} steps</span><span>{courseTime(p.seconds)}</span>{uhd > 0 && <span className={styles.uhd}><Sparkles size={12} aria-hidden="true" />{uhd} in 4K</span>}</span>
-      {watched > 0 && <span className={styles.bar} role="img" aria-label={`${watched} of ${p.steps.length} steps watched`}><span style={{ width: `${(watched / p.steps.length) * 100}%` }} /></span>}
-      <span className={styles.cardCta}><CirclePlay size={15} aria-hidden="true" />{watched ? "Continue the course" : "Start with the free first step"}</span>
+      <span className={styles.cardHead}>
+        <b>{main}{NEW_PLAYLISTS.has(tech) && <em className={styles.new}>New</em>}</b>
+        {sub && <span>{sub}</span>}
+      </span>
+      <span className={styles.cardFacts}><span><ListVideo size={13} aria-hidden="true" />{p.steps.length} steps</span><span><Clock size={13} aria-hidden="true" />{courseTime(p.seconds)}</span><span><Gauge size={13} aria-hidden="true" />{levelRange(p.chapters.map(c => c.level))}</span>{uhd > 0 && <span className={styles.uhd}><Sparkles size={13} aria-hidden="true" />{uhd} in 4K</span>}</span>
+      <span className={styles.syllabus}>
+        {p.chapters.slice(0, SYLLABUS_PEEK).map((c, i) => <span key={c.id}><i>{i + 1}</i><span>{c.title}</span></span>)}
+        {more > 0 && <small>+ {more} more {more === 1 ? "chapter" : "chapters"}</small>}
+      </span>
+      <span className={styles.courseMap}>
+        <span className={styles.mapBar} role="img" aria-label={`${p.chapters.length} chapters; ${watched} of ${p.steps.length} steps watched`}>
+          {p.chapters.map((c, i) => { const steps = p.steps.filter(s => s.chapterNo === i + 1); const seen = steps.filter(s => done[s.id]).length;
+            return <span key={c.id} style={{ flexGrow: steps.length, "--fill": `${steps.length ? (seen / steps.length) * 100 : 0}%` } as CSSProperties} />; })}
+        </span>
+        <small>{p.chapters.length} {p.chapters.length === 1 ? "chapter" : "chapters"}{watched > 0 && <b>{Math.round((watched / p.steps.length) * 100)}% watched</b>}</small>
+      </span>
+      <span className={styles.cardCta} data-state={finished ? "done" : watched ? "resume" : "start"}>
+        <span className={styles.ctaIcon}>{finished ? <CheckCircle2 size={16} aria-hidden="true" /> : <Play size={14} fill="currentColor" aria-hidden="true" />}</span>
+        <span className={styles.ctaText}>
+          <small>{finished ? "Course complete" : watched ? `Resume at step ${next.step}` : "Free first step"}</small>
+          <b>{finished ? "Watch any step again" : next.title}</b>
+        </span>
+        {next && <time>{clockTime(next.seconds)}</time>}
+      </span>
     </span>
   </button>;
+}
+
+/**
+ * The hero's video wall: three columns of real course covers drifting past, like a wall of studio monitors. Purely
+ * decorative (hidden from assistive tech); each column repeats its covers once so the loop is seamless, and it holds
+ * still for reduced motion.
+ */
+function VideoWall({ techs }: { techs: StreamTech[] }) {
+  const tiles = techs.slice(0, 18);
+  const columns = [0, 1, 2].map(c => tiles.filter((_, i) => i % 3 === c)).filter(col => col.length);
+  return <div className={styles.wall} aria-hidden="true">
+    {columns.map((col, c) => <div key={c} className={styles.wallCol}>
+      <div className={styles.wallTrack} data-dir={c % 2 ? "down" : "up"} style={{ "--dur": `${48 + c * 9}s` } as CSSProperties}>
+        {[...col, ...col].map((id, i) => <span key={`${id}-${i}`} className={styles.wallTile}><McbCover tech={id} /></span>)}
+      </div>
+    </div>)}
+  </div>;
 }
 
 const STEPS_PER_PAGE = 8;
@@ -153,7 +229,7 @@ function PlaylistView({ tech, stepId, playing, done, onBack, onPick, onPlay, onT
     <header className={styles.viewHead}>
       <span className={styles.viewIcon}><Icon size={28} aria-hidden="true" /></span>
       <div>
-        <p className={styles.viewGroup}>{group.name} · Complete course</p>
+        <p className={styles.viewGroup}>{group.name} course</p>
         <h1>{p.info.playlist}</h1>
         <p>{p.info.tagline}</p>
         <p className={styles.viewMeta}><span><Layers size={12} aria-hidden="true" />{p.chapters.length} chapters</span><span><ListVideo size={12} aria-hidden="true" />{p.steps.length} steps</span><span>{courseTime(p.seconds)}</span><span>{watched}/{p.steps.length} watched</span></p>

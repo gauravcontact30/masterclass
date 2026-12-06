@@ -3,7 +3,8 @@ import type { ExamChapter } from "./streams-exams";
 /*
  * Streams' topic-led tech playlists (2026-11-27): TypeScript, Jest and React Testing Library, TanStack, Zustand,
  * Playwright, FastAPI, Python, NestJS, modern JavaScript and TypeScript, and DevOps on AWS, plus further System Design
- * chapters. Shown to everyone (the Tech category).
+ * chapters. Added 2026-12-06: DSA with C++, RAG, MCP and vector databases, AWS services by category, and new chapters for
+ * TanStack, Zustand and System Design (always appended, so topic keys never shift). Shown to everyone (the Tech category).
  *
  * Each topic is one step. Its video is chosen in lib/streams-topic-videos.ts (generated: a public, embeddable video of
  * 1080p or more for that topic, 4K preferred), by the key "<playlist>#<topic index>". Titles and study notes are ours,
@@ -77,6 +78,12 @@ export const TECH_TOPIC_PLAYLISTS = [
         ["TanStack Table tutorial", ["Headless tables explained", "Column definitions", "Sorting, filtering and pagination"]],
         ["TanStack Form", ["useForm and fields", "Validation with a schema", "Async validation and submission"]],
       ] },
+      { title: "TanStack in practice", level: "Advanced", summary: "Using TanStack in real apps: Next.js, very long lists and a full-stack build.", topics: [
+        ["TanStack Query with Next.js App Router", ["Prefetching on the server and hydrating", "Query clients per request", "Mixing Server Components and queries"]],
+        ["TanStack Virtual for long lists", ["Virtualising rows and columns", "Dynamic row heights", "Infinite scroll with a virtual list"]],
+        ["TanStack Store", ["A framework-agnostic store", "Derived state", "Where it fits beside Query"]],
+        ["TanStack Start full-stack project", ["Routes, loaders and server functions together", "Auth and data in one app", "Deploying the finished app"]],
+      ] },
     ] },
 
   /* ---------- Zustand ---------- */
@@ -94,6 +101,12 @@ export const TECH_TOPIC_PLAYLISTS = [
         ["Zustand slices pattern", ["Splitting a store into slices", "Sharing state across slices", "Keeping stores maintainable"]],
         ["Zustand with Next.js", ["Stores and server rendering", "A store per request", "Hydration pitfalls"]],
         ["Zustand vs Redux vs Context", ["What each one is good at", "Boilerplate and performance", "Choosing for your app"]],
+      ] },
+      { title: "Zustand in practice", level: "Advanced", summary: "Middleware, server data and a complete feature built with Zustand.", topics: [
+        ["Zustand devtools and immer middleware", ["Inspecting state in Redux DevTools", "Immutable updates with immer", "Stacking middleware"]],
+        ["Zustand with React Query", ["Client state versus server state", "Which store owns what", "Using both in one app"]],
+        ["Build a shopping cart with Zustand", ["Cart state and actions", "Persisting the cart", "Totals with derived selectors"]],
+        ["Testing Zustand stores", ["Resetting stores between tests", "Testing actions directly", "Testing components that use a store"]],
       ] },
     ] },
 
@@ -268,6 +281,114 @@ export const TECH_TOPIC_PLAYLISTS = [
       ] },
     ] },
 
+  /* ---------- DSA in C++ ---------- */
+  { id: "dsa-cpp", group: "tech", name: "DSA in C++", playlist: "DSA with C++: STL to interview patterns", color: "#00599c",
+    tagline: "Data structures and algorithms in C++: the STL, every core structure and the patterns coding rounds and contests ask for.",
+    chapters: [
+      { title: "C++ for DSA", level: "Beginner", summary: "The language and the Standard Template Library you will use in every solution.", topics: [
+        ["C++ basics for DSA", ["Input, output and fast I/O", "Functions, references and pointers", "Time limits and complexity in C++"]],
+        ["C++ STL vectors, pairs and iterators", ["vector and its operations", "pair and tuple", "Iterators and algorithms like sort"]],
+        ["C++ STL maps, sets and unordered maps", ["Ordered versus hashed containers", "Counting and lookup problems", "multiset and multimap"]],
+        ["Strings in C++", ["std::string operations", "Character arrays", "String problems for interviews"]],
+      ] },
+      { title: "Core data structures in C++", level: "Intermediate", summary: "Every structure implemented and used in C++.", topics: [
+        ["Arrays and two pointers in C++", ["Prefix sums", "Two pointers", "Sliding window"]],
+        ["Linked list in C++", ["Nodes and pointers", "Reversal and cycle detection", "Merging lists"]],
+        ["Stack and queue in C++", ["std::stack and std::queue", "Monotonic stack problems", "Deque and sliding-window maximum"]],
+        ["Binary trees in C++", ["Building a tree", "Recursive and iterative traversals", "Diameter, height and views"]],
+        ["Binary search tree in C++", ["Insert, delete and search", "Inorder successor", "Validating a BST"]],
+        ["Heap and priority_queue in C++", ["Min-heaps and max-heaps", "Custom comparators", "K-th largest and merging K lists"]],
+      ] },
+      { title: "Algorithms in C++", level: "Advanced", summary: "Recursion to graphs and dynamic programming, in C++.", topics: [
+        ["Recursion and backtracking in C++", ["Recursion trees", "Subsets and permutations", "N-Queens and Sudoku"]],
+        ["Binary search in C++", ["lower_bound and upper_bound", "Binary search on answer", "Rotated arrays"]],
+        ["Graphs BFS and DFS in C++", ["Adjacency lists with vectors", "BFS and DFS", "Cycle detection"]],
+        ["Dijkstra's algorithm in C++", ["priority_queue implementation", "Shortest paths", "Bellman-Ford comparison"]],
+        ["Dynamic programming in C++", ["Memoisation and tabulation", "1D and 2D DP", "Knapsack and LIS"]],
+        ["Segment tree in C++", ["Range queries", "Point updates", "Lazy propagation"]],
+        ["Bit manipulation in C++", ["Bitwise operators", "Bitmasks", "Common bit tricks"]],
+      ] },
+    ] },
+
+  /* ---------- RAG, MCP and vector databases ---------- */
+  { id: "rag", group: "tech", name: "RAG, MCP & Vector DB", playlist: "RAG, MCP and vector databases: grounded AI apps", color: "#0d7c66",
+    tagline: "Retrieval-augmented generation from embeddings to agentic RAG, the vector databases behind it, and the Model Context Protocol.",
+    chapters: [
+      { title: "RAG foundations", level: "Beginner", summary: "What RAG is and the pieces every pipeline has.", topics: [
+        ["What is retrieval augmented generation (RAG)", ["Why models need your data", "Retrieve, augment, generate", "RAG versus fine-tuning"]],
+        ["Embeddings explained", ["Text as vectors", "Similarity and distance", "Choosing an embedding model"]],
+        ["Chunking strategies for RAG", ["Fixed, recursive and semantic chunking", "Chunk size and overlap", "Metadata for better retrieval"]],
+        ["Build a RAG app with LangChain", ["Loading and splitting documents", "A retriever over a vector store", "Answering with sources"]],
+      ] },
+      { title: "Vector databases", level: "Intermediate", summary: "Where embeddings live and how they are searched.", topics: [
+        ["Vector databases explained", ["What a vector database stores", "Approximate nearest-neighbour search", "HNSW and IVF indexes"]],
+        ["Pinecone vector database", ["Indexes and namespaces", "Upserting and querying", "Metadata filtering"]],
+        ["ChromaDB tutorial", ["A local vector store", "Collections and queries", "Using it in a RAG app"]],
+        ["pgvector with PostgreSQL", ["Vectors in Postgres", "Indexing with pgvector", "SQL plus similarity search"]],
+        ["Qdrant vector database", ["Collections and payloads", "Filtering and hybrid search", "Running Qdrant yourself"]],
+      ] },
+      { title: "Advanced RAG", level: "Advanced", summary: "Making retrieval accurate and measuring it.", topics: [
+        ["Hybrid search and reranking", ["Keyword plus vector search", "Cross-encoder rerankers", "Reciprocal rank fusion"]],
+        ["Agentic RAG", ["Retrieval as a tool", "Query rewriting and routing", "Self-correcting retrieval"]],
+        ["GraphRAG and knowledge graphs", ["Entities and relations", "Graph-based retrieval", "When GraphRAG beats vectors"]],
+        ["Evaluating RAG with RAGAS", ["Faithfulness and answer relevance", "Context precision and recall", "Building an evaluation set"]],
+      ] },
+      { title: "Model Context Protocol (MCP)", level: "Intermediate", summary: "Connecting models to tools and data through one standard.", topics: [
+        ["Model Context Protocol explained", ["Hosts, clients and servers", "Tools, resources and prompts", "Why MCP became the standard"]],
+        ["Build an MCP server in Python", ["The Python SDK", "Defining tools", "Testing with the inspector"]],
+        ["Build an MCP server in TypeScript", ["The TypeScript SDK", "Tools with schemas", "Running over stdio and HTTP"]],
+        ["Using MCP servers with Claude", ["Adding servers to Claude Desktop and Claude Code", "Popular MCP servers", "Security and permissions"]],
+      ] },
+    ] },
+
+  /* ---------- AWS services by category ---------- */
+  { id: "aws-services", group: "tech", name: "AWS Services", playlist: "AWS services by category: compute to AI", color: "#ff9900",
+    tagline: "Every major AWS service, grouped the way the console groups them: compute, storage, databases, networking, security, integration, analytics, AI and operations.",
+    chapters: [
+      { title: "Compute", level: "Beginner", summary: "Running code on AWS, from servers to serverless.", topics: [
+        ["Amazon EC2 tutorial", ["Instances, AMIs and instance types", "Security groups and key pairs", "Auto Scaling groups"]],
+        ["AWS Lambda tutorial", ["Functions and triggers", "Runtimes and layers", "Pricing and limits"]],
+        ["Amazon ECS and Fargate", ["Containers on AWS", "Task definitions and services", "Fargate versus EC2 launch type"]],
+        ["AWS Elastic Beanstalk", ["Deploying an app without managing servers", "Environments and versions", "When to choose it"]],
+      ] },
+      { title: "Storage", level: "Beginner", summary: "Object, block and file storage.", topics: [
+        ["Amazon S3 tutorial", ["Buckets, objects and storage classes", "Permissions and bucket policies", "Static website hosting"]],
+        ["Amazon EBS and EFS", ["Block storage for EC2", "Shared file storage", "Snapshots and performance"]],
+        ["S3 Glacier and lifecycle policies", ["Archive storage classes", "Lifecycle rules", "Retrieval options"]],
+      ] },
+      { title: "Databases", level: "Intermediate", summary: "Relational, NoSQL, in-memory and warehouse databases.", topics: [
+        ["Amazon RDS tutorial", ["Managed relational databases", "Multi-AZ and read replicas", "Backups and snapshots"]],
+        ["Amazon Aurora", ["Aurora architecture", "Aurora Serverless", "Global databases"]],
+        ["Amazon DynamoDB", ["Keys and indexes", "Capacity and pricing", "Streams and global tables"]],
+        ["Amazon ElastiCache", ["Redis and Memcached on AWS", "Caching patterns", "Cluster modes"]],
+        ["Amazon Redshift", ["The data warehouse", "Columnar storage", "Querying with SQL"]],
+      ] },
+      { title: "Networking and content delivery", level: "Intermediate", summary: "How traffic reaches your applications.", topics: [
+        ["Amazon VPC tutorial", ["Subnets, route tables and gateways", "Public and private subnets", "NAT and VPC endpoints"]],
+        ["Amazon Route 53", ["DNS on AWS", "Routing policies", "Health checks"]],
+        ["Amazon CloudFront", ["The CDN", "Origins and behaviours", "Caching and security"]],
+        ["Elastic Load Balancing", ["Application, Network and Gateway load balancers", "Target groups", "Health checks"]],
+      ] },
+      { title: "Security, identity and compliance", level: "Intermediate", summary: "Who can do what, and keeping data safe.", topics: [
+        ["AWS IAM tutorial", ["Users, groups and roles", "Policies", "Least privilege"]],
+        ["AWS KMS and Secrets Manager", ["Encryption keys", "Storing secrets", "Rotation"]],
+        ["AWS WAF and Shield", ["Web application firewall rules", "DDoS protection", "Protecting CloudFront and ALB"]],
+      ] },
+      { title: "Application integration and analytics", level: "Advanced", summary: "Connecting services and making sense of data.", topics: [
+        ["Amazon SQS, SNS and EventBridge", ["Queues, topics and event buses", "Decoupling services", "Choosing between them"]],
+        ["Amazon Kinesis", ["Data streams", "Firehose", "Real-time analytics"]],
+        ["AWS Glue and Amazon Athena", ["Data catalogue and ETL", "Querying S3 with SQL", "Building a data lake"]],
+      ] },
+      { title: "AI, machine learning and operations", level: "Advanced", summary: "AI services and running AWS well.", topics: [
+        ["Amazon SageMaker", ["Training and deploying models", "Notebooks and pipelines", "SageMaker Studio"]],
+        ["Amazon Bedrock", ["Foundation models", "Knowledge bases", "Agents and guardrails"]],
+        ["Amazon CloudWatch", ["Metrics, logs and alarms", "Dashboards", "Log Insights"]],
+        ["AWS CloudFormation", ["Infrastructure as code", "Stacks and templates", "Change sets"]],
+        ["AWS CloudTrail and Config", ["Auditing API calls", "Resource configuration history", "Compliance rules"]],
+        ["AWS cost management", ["Cost Explorer and budgets", "Savings Plans and Reserved Instances", "Cost optimisation"]],
+      ] },
+    ] },
+
   /* ---------- DevOps tools ---------- */
   { id: "devops", group: "tech", name: "DevOps tools", playlist: "DevOps: the popular tools", color: "#2b6c8f",
     tagline: "The tools DevOps teams use every day: Linux, Git, Docker, Kubernetes, Terraform, Ansible, CI/CD, GitOps and monitoring.",
@@ -387,6 +508,17 @@ export const EXTRA_TOPIC_CHAPTERS = {
       ["Design a notification system", ["Push, email and SMS channels", "Queues and retries", "User preferences and rate limits"]],
       ["Design a collaborative editor like Google Docs", ["Operational transforms and CRDTs", "Real-time sync", "Conflict resolution"]],
       ["Design a distributed cache", ["Partitioning and replication", "Eviction policies", "Consistency with the database"]],
+    ] },
+    { title: "Even more case studies and low-level design", level: "Advanced", summary: "More interview designs, and the object-oriented design round.", topics: [
+      ["Design an e-commerce system like Amazon", ["Catalogue, cart and checkout", "Inventory and orders", "Scaling for sales"]],
+      ["Design a payment system", ["Idempotency and double charges", "Ledgers and reconciliation", "Payment service providers"]],
+      ["Design a web crawler", ["URL frontier and politeness", "Deduplication", "Distributed crawling"]],
+      ["Design search autocomplete", ["Tries and top-k", "Data collection", "Serving at low latency"]],
+      ["Design Dropbox or Google Drive", ["Chunked uploads", "Sync and conflicts", "Metadata and storage"]],
+      ["Design a ticket booking system like BookMyShow", ["Seat locking", "Concurrency and payments", "Handling peak demand"]],
+      ["SOLID principles", ["Single responsibility to dependency inversion", "Examples in code", "Interview questions"]],
+      ["Design patterns for low-level design", ["Creational, structural and behavioural patterns", "Singleton, factory, strategy and observer", "When to use each"]],
+      ["Design a parking lot (low-level design)", ["Classes and relationships", "Handling different vehicle types", "Extending the design"]],
     ] },
   ],
 } as const satisfies Record<string, readonly ExamChapter[]>;

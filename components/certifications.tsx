@@ -212,7 +212,7 @@ function TrackDetail({ track, done, onToggle }: { track: CertTrack; done: Set<nu
     {material.status === "pending" && <p className={styles.notice}><BookOpen size={15} aria-hidden="true" />The full lessons and question bank for this path are being prepared. The steps below already show what to learn, build and check.</p>}
     {material.status === "locked" && <p className={styles.notice}>Lessons, question banks and mock exams are part of the membership. <Link href="/learning/plans">See plans</Link></p>}
     {material.status === "error" && <p className={styles.notice} role="alert">The study material could not be loaded. Refresh the page to try again.</p>}
-    {content?.source && <p className={styles.sourceTag}>{content.source}</p>}
+    {content?.source && <p className={styles.sourceTag}>Written and checked by MCB – Master Class Buddy</p>}
     <ol className={styles.steps}>
       {track.steps.map((step, at) => { const finished = done.has(at); return <li key={step.title} id={`cert-step-${at + 1}`} className={styles.step} data-done={finished || undefined} data-next={at === next || undefined}>
         <details open={open.has(at)} onToggle={event => setStepOpen(at, event.currentTarget.open)}>

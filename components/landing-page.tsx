@@ -56,6 +56,8 @@ const LandingLabs = dynamic(() => import("./landing-labs").then(m => m.LandingLa
 // Split too since 2026-12-06, when they began rendering only as the visitor nears them (components/landing-later.tsx):
 // a statically imported section's stylesheet blocks the first paint even while the section itself is not rendered.
 const LandingPathFinder = dynamic(() => import("./landing-path-finder").then(m => m.LandingPathFinder));
+// Exam and career tracks (2026-12-06): right after the route planner, a tab per track linking each exam to its Streams playlist.
+const LandingExamTracks = dynamic(() => import("./landing-exam-tracks").then(m => m.LandingExamTracks));
 const LandingWorkflows = dynamic(() => import("./landing-workflows").then(m => m.LandingWorkflows));
 const LandingComparisons = dynamic(() => import("./landing-comparisons").then(m => m.LandingComparisons));
 const LandingNews = dynamic(() => import("./landing-news").then(m => m.LandingNews));
@@ -110,7 +112,8 @@ export function LandingPage({ features, answers, certifications, techBuzz, workf
     {/* Order (user requests 2026-12-03: arrange the page so visitors stay and engage longer; then API Docs, Tech Buzz
         and the Tech Interview studio straight under the slider, in that order). Each category keeps its labs:
         1. Under the slider: API Docs, Tech Buzz and the Interview studio showcase.
-        2. Hook: the route planner (pick a goal, get a route), then MCB Streams, where a free first step plays here.
+        2. Hook: the route planner (pick a goal, get a route), the exam and career tracks (each exam to its playlist),
+           then MCB Streams, where a free first step plays here.
         3. Tech (band): interview prep (practice), this fortnight's news, the weekly AI pulse and Coffee & Code (fresh
            reading that brings people back), workflow blueprints and comparisons (deep reference), the Technologies
            lab, the library and certification paths.
@@ -125,6 +128,7 @@ export function LandingPage({ features, answers, certifications, techBuzz, workf
     <Part>{techBuzz}</Part>
     <Later id="showcase-tech" height={[2225, 1712, 1278]} title="Tech interview studio: interview questions with answers" href="/interview-questions"><Part><LandingTechShowcase /></Part></Later>
     <Later id="path-finder" height={[2052, 1713, 1103]} title="Find your learning path: courses and learning paths" href="/courses"><Part><LandingPathFinder day={today} fresh={fresh?.goals} /></Part></Later>
+    <Later id="exam-tracks" height={[1560, 1180, 780]} title="Exam and career tracks: JEE, NEET, UPSC, NDA, GATE and tech careers" href="/streams"><Part><LandingExamTracks /></Part></Later>
     <Later id="streams" height={[8985, 5568, 3530]} title="MCB Streams: 4K step-by-step video courses" href="/streams"><Part><LandingStreams /></Part></Later>
     <LearningSlot surface="landing" page="home" section="after-slider" className={styles.learningSlot} />
     <CategoryBand id="tech" india={india} />

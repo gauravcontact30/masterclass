@@ -7,7 +7,7 @@ import { stayText } from "@/lib/time-on-site";
 import { GROUP_LABEL } from "@/lib/visitor-report";
 import { countryName } from "./super-admin-audience";
 import { CountryFlag } from "./country-flag";
-import { PillPager } from "./pill-pager";
+import { Pager } from "./super-admin-pager";
 import styles from "./super-admin-stay-sections.module.css";
 import { SmartSearch } from "./smart-search";
 
@@ -45,15 +45,15 @@ export function StaySections({ everyone, from, ownHosts, ready }: Readonly<{ eve
 
 function Section({ section, total }: Readonly<{ section: StaySection; total: number }>) {
   const [query, setQuery] = useState("");
-  const [page, setPage] = useState(0);
+  const [page, setPage] = useState(1);
   const Icon = ICONS[section.id];
   const terms = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
   const shown = terms.length ? section.rows.filter(row => {
     const text = [row.who, row.email, row.city, row.region, row.country && countryName(row.country), row.country, row.device, row.browser, row.os, row.source, row.topPage, row.entry, row.exit, row.currentPage].filter(Boolean).join(" ").toLowerCase();
     return terms.every(term => text.includes(term));
   }) : section.rows;
-  const pages = Math.max(1, Math.ceil(shown.length / PER_PAGE)), at = Math.min(page, pages - 1);
-  const rows = shown.slice(at * PER_PAGE, (at + 1) * PER_PAGE);
+  const pages = Math.max(1, Math.ceil(shown.length / PER_PAGE)), at = Math.min(page, pages);
+  const rows = shown.slice((at - 1) * PER_PAGE, at * PER_PAGE);
   const listId = `stay-${section.id}-list`;
   const stats: [string, string, LucideIcon][] = [
     ["Share of today's visitors", section.share == null ? "—" : `${section.share}%`, Users],
@@ -76,7 +76,7 @@ function Section({ section, total }: Readonly<{ section: StaySection; total: num
     </header>
     <dl className={styles.stats}>{stats.map(([label, value, StatIcon]) => <div key={label}><dt><StatIcon size={12} aria-hidden="true" />{label}</dt><dd>{value}</dd></div>)}</dl>
     {section.rows.length ? <>
-      <label className={styles.search}><Search size={14} aria-hidden="true" /><SmartSearch value={query} onChange={e => { setQuery(e.target.value); setPage(0); }} placeholder="Search visitor, page, place, device or source" aria-label={`Search ${section.label.toLowerCase()}`} /></label>
+      <label className={styles.search}><Search size={14} aria-hidden="true" /><SmartSearch value={query} onChange={e => { setQuery(e.target.value); setPage(1); }} placeholder="Search visitor, page, place, device or source" aria-label={`Search ${section.label.toLowerCase()}`} /></label>
       {rows.length ? <div className={styles.tableWrap}><table className={styles.table} id={listId}>
         <thead><tr><th scope="col">Visitor</th><th scope="col">Time on site</th><th scope="col">Visit length</th><th scope="col">Visits · pages</th><th scope="col">First came · last seen (IST)</th><th scope="col">Pages</th><th scope="col">Came from</th><th scope="col">Location</th><th scope="col">Device</th></tr></thead>
         <tbody>{rows.map(row => <tr key={row.key} data-live={row.live || undefined}>
@@ -100,7 +100,7 @@ function Section({ section, total }: Readonly<{ section: StaySection; total: num
           <td data-label="Device">{row.device}<small>{[row.browser, row.os].filter(Boolean).join(" · ") || "—"}</small></td>
         </tr>)}</tbody>
       </table></div> : <p className={styles.empty}>No visitor in this section matches &ldquo;{query}&rdquo;.</p>}
-      {pages > 1 && <PillPager className={styles.pager} page={at} pages={pages} total={shown.length} perPage={PER_PAGE} onPage={setPage} label={section.label} noun="visitors" controls={listId} />}
+      {rows.length > 0 && <Pager page={at} pages={pages} total={shown.length} size={PER_PAGE} onPage={setPage} />}
     </> : <p className={styles.empty}>No visitor {section.id === "under1m" ? "has left within a minute" : section.id === "15m" ? "has stayed 15 minutes or more" : `has stayed ${section.short}`} today yet.</p>}
   </section>;
 }

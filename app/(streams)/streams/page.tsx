@@ -1,23 +1,18 @@
 import { JsonLd } from "@/components/json-ld";
-import { PageAnswers } from "@/components/page-answers";
 import { StreamsHub } from "@/components/streams-hub";
-import { HUB_ANSWERS } from "@/lib/page-answers";
 import { pageMetadata, siteName, siteUrl } from "@/lib/seo";
-import styles from "./page.module.css";
-import { QUALITY_NAME, playlist, playlistQuality, streamTotals, techInfo, techNames, techsIn } from "@/lib/streams";
+import { QUALITY_NAME, playlist, playlistQuality, techInfo, techNames, techsIn } from "@/lib/streams";
 
 export const metadata = pageMetadata("/streams");
 
 /** MCB Streams (user request 2026-11-26): every step-by-step playlist, by category. Static: the playlist a link names
- *  (?playlist=) opens in the browser, and exam categories appear only with exam access (components/streams-hub.tsx). */
+ *  (?playlist=) opens in the browser, and exam categories appear only with exam access (components/streams-hub.tsx).
+ *  The questions-and-answers section was removed from this page at the user's request (2026-12-06). */
 export default function StreamsPage() {
   const origin = siteUrl().href; const url = new URL("/streams", origin).href;
-  // Structured data and answers name only the playlists shown to everyone that have steps today (exam playlists are
-  // shown by region, so they are left out here), so search and answer engines never read about an empty playlist.
+  // Structured data names only the playlists shown to everyone that have steps today (exam playlists are shown by
+  // region, so they are left out here), so search and answer engines never read about an empty playlist.
   const shared = techsIn(["tech", "ielts"]);
-  const totals = streamTotals(shared);
-  const answers = { ...HUB_ANSWERS["/streams"], faqs: HUB_ANSWERS["/streams"].faqs.map(item => item.question.startsWith("Which technologies")
-    ? { ...item, answer: `There are ${shared.length} playlists with ${totals.lessons} steps: ${techNames("and", shared)}. New steps are added as each one is checked.` } : item) };
   const provider = { "@type": "Organization", name: siteName, url: origin };
   return <div data-full-width="true">
     <JsonLd data={[
@@ -31,6 +26,5 @@ export default function StreamsPage() {
         } }; }) },
     ]} />
     <StreamsHub />
-    <div className={styles.answers}><PageAnswers answers={answers} /></div>
   </div>;
 }

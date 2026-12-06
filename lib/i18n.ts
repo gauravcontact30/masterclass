@@ -355,6 +355,8 @@ export const en = {
   "siteHeadline": "MasterClass Buddy: read, code and learn Agentic AI, LangChain, LangGraph, n8n and Next.js with courses, Tech Buzz, system design and interview questions",
   "techBuzzFloatingAria": "Master Class Buddy - Tech Buzz — Read popular technology blogs with star ratings",
   "techBuzzBadge": "Master Class Buddy - Tech Buzz",
+  "streamsFloatingAria": "MCB Streams: step-by-step video courses in Full HD and 4K Ultra HD",
+  "streamsBadge": "MCB Streams",
   "techBuzzTag": "4.9★",
   "campusSlideTitle": "Your campus for the skills companies hire for.",
   "campusSlideBody": "Turn technical knowledge into working software. Build AI agents, design cloud systems and ship full-stack projects with guided practice that sharpens your skills for interviews and everyday engineering.",

@@ -9,7 +9,6 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/compone
 import { Pager } from "./pager";
 import { VocabularyWordIcon } from "./vocabulary-word-icon";
 import { TopicCover } from "./topic-media";
-import { LearningResources } from "./learning-resources";
 import { EnglishWordSearch } from "./english-word-search";
 import styles from "./catalog-browser.module.css";
 import type { VocabularyWord } from "@/lib/pro-learn/aws-highlights";
@@ -803,7 +802,6 @@ export function CatalogBrowser({
       </TabsPanel>
     </Tabs>
 
-    <LearningResources key={title} technology={title} />
     <WordDialog item={opened} onClose={() => setOpened(null)} />
   </section>;
 }

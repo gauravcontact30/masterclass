@@ -1,0 +1,115 @@
+/* Exam and career tracks (landing-exam-tracks.tsx): a light sheet under the dark route planner. Tabs pick a track; the
+   panel features one playlist, its colour carried by the cover, and lists the rest as rows. One column below 900px. */
+.section { --ink: #17181c; --read: #3d3f46; --muted: #5d6068; --line: #e4e2da; --sheet: #ffffff; --wash: #f6f5f0; --signal: #e5484d;
+  padding-block: 40px; scroll-margin-top: 80px; color: var(--ink); }
+.inner { width: 100%; max-width: 1240px; margin: 0 auto; padding-inline: clamp(16px, 3vw, 24px); box-sizing: border-box; display: grid; gap: 20px; }
+.section h2, .section h3, .section p, .section li { text-align: left; -webkit-hyphens: manual; hyphens: manual; }
+
+.head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 14px 24px; }
+.head > div { display: grid; gap: 8px; max-width: 64ch; }
+.head h2 { margin: 0; font-size: clamp(26px, 3.4vw, 40px); font-weight: 700; line-height: 1.1; letter-spacing: -.025em; text-wrap: balance; }
+.head p { margin: 0; font-size: 15.5px; line-height: 1.6; color: var(--read); }
+.all { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 18px; border: 1px solid var(--ink); border-radius: 12px; font-size: 14.5px; font-weight: 650; color: var(--ink); text-decoration: none; white-space: nowrap; transition: background .15s, color .15s; }
+.all:hover { background: var(--ink); color: #fff; }
+
+/* Track tiles: one per track, icon, name and size. They share the row on wide screens and scroll sideways on phones. */
+.tabs { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; }
+.tabs button { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 12px; min-height: 64px; padding: 10px 14px 10px 10px; border: 1px solid var(--line); border-radius: 16px; background: var(--sheet); font: inherit; text-align: left; color: var(--read); cursor: pointer; transition: border-color .15s, background .15s, box-shadow .2s, transform .2s; }
+.tabs button:hover { border-color: var(--ink); transform: translateY(-1px); }
+.tabs button[aria-selected="true"] { border-color: var(--ink); background: var(--ink); color: #fff; box-shadow: 0 18px 32px -22px rgba(23, 24, 28, .9); }
+.tabs button:focus-visible { outline: 2px solid var(--signal); outline-offset: 2px; }
+.tabIcon { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 12px; background: var(--wash); color: var(--ink); }
+.tabs button[aria-selected="true"] .tabIcon { background: var(--signal); color: #fff; }
+.tabText { display: grid; gap: 1px; min-width: 0; }
+.tabText b { overflow: hidden; font-size: 15px; font-weight: 650; white-space: nowrap; text-overflow: ellipsis; color: inherit; }
+.tabText small { font-size: 12.5px; color: var(--muted); }
+.tabs button[aria-selected="true"] .tabText small { color: rgba(255, 255, 255, .7); }
+
+.panel { display: grid; gap: 16px; padding: clamp(16px, 2.6vw, 28px); border: 1px solid var(--line); border-radius: 24px; background: var(--wash); }
+.panelHead { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 24px; }
+.blurb { flex: 1 1 320px; margin: 0; font-size: 15.5px; line-height: 1.55; color: var(--read); }
+.totals { display: flex; margin: 0; }
+.totals div { display: grid; padding: 0 18px; border-left: 1px solid var(--line); }
+.totals div:first-child { padding-left: 0; border-left: 0; }
+.totals dt { order: 2; font-size: 12px; color: var(--muted); }
+.totals dd { order: 1; margin: 0; font-size: 22px; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; color: var(--ink); }
+
+/* The featured playlist across the panel: cover, the course and its free step, then its chapters as a route. */
+.featured { --accent: #3d3f46; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr) minmax(0, .95fr); gap: clamp(16px, 2vw, 26px); align-items: start; padding: 14px; border-radius: 20px; background: var(--sheet); box-shadow: 0 1px 0 var(--line), 0 24px 48px -36px rgba(20, 20, 30, .45); }
+.featuredCover { display: block; overflow: hidden; border-radius: 14px; }
+.featuredBody { display: grid; align-content: start; gap: 10px; min-width: 0; padding-top: 2px; }
+.featuredTech { display: inline-flex; align-items: center; gap: 6px; margin: 0; font-size: 13px; font-weight: 650; color: var(--accent); }
+.featured h3 { margin: 0; font-size: clamp(19px, 2vw, 23px); font-weight: 700; line-height: 1.2; letter-spacing: -.015em; }
+.featured h3 a { color: inherit; text-decoration: none; }
+.featured h3 a:hover { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+.tagline { margin: 0; font-size: 14.5px; line-height: 1.55; color: var(--read); }
+.facts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin: 0; font-size: 13px; color: var(--muted); }
+.facts > span { display: inline-flex; align-items: center; gap: 5px; }
+.quality { padding: 2px 8px; border-radius: 999px; background: var(--wash); font-size: 12px; font-weight: 700; color: var(--ink); }
+.quality[data-q="4K"] { background: linear-gradient(135deg, #ffd36b, #f08a3c); color: #2a1503; }
+.play { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px; margin-top: 4px; padding: 10px 12px 10px 10px; border-radius: 14px; background: color-mix(in srgb, var(--accent) 8%, #fff); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 22%, transparent); color: var(--ink); text-decoration: none; transition: background .2s, box-shadow .2s; }
+.play:hover { background: color-mix(in srgb, var(--accent) 14%, #fff); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 45%, transparent); }
+.playIcon { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 50%; background: var(--signal); color: #fff; box-shadow: 0 8px 16px -8px var(--signal); transition: transform .2s; }
+.playIcon svg { margin-left: 2px; }
+.play:hover .playIcon { transform: scale(1.08); }
+.playText { display: grid; min-width: 0; }
+.playText small { font-size: 12px; font-weight: 600; color: color-mix(in srgb, var(--accent) 75%, var(--ink)); }
+.playText b { overflow: hidden; font-size: 14px; font-weight: 650; white-space: nowrap; text-overflow: ellipsis; }
+.play time { padding: 2px 7px; border-radius: 6px; background: #fff; font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--muted); }
+/* The route: numbered chapters joined by a line, like stops. */
+.route { display: grid; gap: 10px; align-content: start; min-width: 0; padding: 14px 16px; border-radius: 16px; background: color-mix(in srgb, var(--accent) 5%, var(--wash)); }
+.route > p { margin: 0; font-size: 13px; font-weight: 650; color: color-mix(in srgb, var(--accent) 75%, var(--ink)); }
+.route ol { position: relative; display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
+.route ol::before { content: ""; position: absolute; left: 11px; top: 12px; bottom: 12px; width: 2px; border-radius: 2px; background: color-mix(in srgb, var(--accent) 25%, #fff); }
+.route li { position: relative; display: grid; grid-template-columns: 24px minmax(0, 1fr); align-items: start; gap: 10px; }
+.route i { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: #fff; box-shadow: inset 0 0 0 2px var(--accent); font-size: 11.5px; font-style: normal; font-weight: 700; color: color-mix(in srgb, var(--accent) 85%, #000); }
+.route li:first-child i { background: var(--accent); color: #fff; }
+.route li > span { display: grid; gap: 1px; min-width: 0; }
+.route b { overflow: hidden; font-size: 13.5px; font-weight: 600; white-space: nowrap; text-overflow: ellipsis; color: var(--ink); }
+.route small { font-size: 12px; color: var(--muted); }
+.route .more { display: block; padding-left: 34px; font-size: 12.5px; color: var(--muted); }
+
+.alsoHead { margin: 4px 0 -4px; font-size: 14px; font-weight: 650; color: var(--ink); }
+/* The rest of the track: compact cards side by side, each one link. */
+.list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
+.row { --accent: #3d3f46; display: grid; grid-template-columns: 112px minmax(0, 1fr) auto; align-items: center; gap: 14px; height: 100%; padding: 10px 14px 10px 10px; border-radius: 16px; background: var(--sheet); box-shadow: 0 1px 0 var(--line); color: var(--ink); text-decoration: none; box-sizing: border-box; transition: box-shadow .2s; }
+.row:hover { box-shadow: 0 0 0 2px var(--accent), 0 16px 32px -24px color-mix(in srgb, var(--accent) 70%, #000); }
+.rowCover { display: block; overflow: hidden; border-radius: 10px; }
+.rowText { display: grid; gap: 2px; min-width: 0; }
+.rowText b { font-size: 15.5px; font-weight: 700; }
+.rowText > span { overflow: hidden; font-size: 13.5px; color: var(--read); white-space: nowrap; text-overflow: ellipsis; }
+.rowText small { font-size: 12.5px; color: var(--muted); }
+.rowArrow { color: var(--accent); transition: transform .2s; }
+.row:hover .rowArrow { transform: translateX(3px); }
+.all:focus-visible, .play:focus-visible, .row:focus-visible, .featured h3 a:focus-visible { outline: 2px solid var(--signal); outline-offset: 3px; }
+
+@media (max-width: 1100px) {
+  .featured { grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr); }
+  .route { grid-column: 1 / -1; }
+  .route ol { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
+  .route ol::before { display: none; }
+}
+@media (max-width: 760px) {
+  .tabs { display: flex; margin: 0 calc(-1 * clamp(16px, 3vw, 24px)); padding: 2px clamp(16px, 3vw, 24px) 6px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
+  .tabs::-webkit-scrollbar { display: none; }
+  .tabs button { flex: none; width: 210px; }
+  .featured { grid-template-columns: minmax(0, 1fr); padding: 10px; }
+  .route ol { grid-template-columns: minmax(0, 1fr); }
+  .route ol::before { display: block; }
+}
+@media (max-width: 640px) {
+  .panel { padding: 12px; border-radius: 20px; }
+  .row { grid-template-columns: 84px minmax(0, 1fr) auto; gap: 10px; }
+  .all { width: 100%; justify-content: center; }
+  .totals { width: 100%; }
+  .route b, .playText b { white-space: normal; text-overflow: clip; }
+}
+@media (max-width: 380px) {
+  .row { grid-template-columns: minmax(0, 1fr) auto; }
+  .rowCover { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .all, .tabs button, .play, .playIcon, .row, .rowArrow { transition: none; }
+  .tabs button:hover { transform: none; }
+  .play:hover .playIcon, .row:hover .rowArrow { transform: none; }
+}

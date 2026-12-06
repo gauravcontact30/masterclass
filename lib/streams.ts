@@ -24,7 +24,7 @@ export type StreamCourse = { id: string; tech: StreamTech; title: string; summar
 /** Streams' categories: technology and IELTS playlists for everyone; Board and government exams only where exam content is offered. */
 export type StreamGroup = "tech" | "board" | "exams" | "ielts";
 export const STREAM_GROUPS: { id: StreamGroup; name: string; hi: string }[] = [
-  { id: "tech", name: "Tech", hi: "टेक" }, { id: "board", name: "Board Exams", hi: "बोर्ड परीक्षा" }, { id: "exams", name: "Government Exams", hi: "सरकारी परीक्षा" }, { id: "ielts", name: "IELTS", hi: "IELTS" },
+  { id: "tech", name: "Tech", hi: "टेक" }, { id: "board", name: "Board Exams", hi: "बोर्ड परीक्षा" }, { id: "exams", name: "Competitive Exams", hi: "प्रतियोगी परीक्षा" }, { id: "ielts", name: "IELTS", hi: "IELTS" },
 ];
 /** Categories a visitor may see: exam categories only with India access (components/audience-provider.tsx). */
 export const visibleGroups = (india: boolean): StreamGroup[] => india ? ["tech", "board", "exams", "ielts"] : ["tech", "ielts"];
@@ -556,7 +556,7 @@ export const isTech = (value: unknown): value is StreamTech => typeof value === 
 /** The first step of every course is free to watch; the rest need a membership (enforced by /api/streams/play,
  *  lib/server/streams-access.ts). The landing page previews the first SAMPLE_STEPS steps of a course. */
 /** When the playlists' content last changed (steps, chapters or playlists added): /streams' lastmod in the sitemap. Bump it with each content release. */
-export const STREAMS_UPDATED = "2026-11-28";
+export const STREAMS_UPDATED = "2026-12-06";
 export const FREE_STEPS = 1;
 /**
  * Chemistry playlists that teach organic and inorganic chemistry together. The Board Exam Lab on the landing page

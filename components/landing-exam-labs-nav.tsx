@@ -18,8 +18,8 @@ export function ExamLabsNav({ tr, india }: { tr: (en: string, hi: string) => str
     <ul className={styles.navList}>
       {sections.map((s, i) => { const Icon = SECTION_ICONS[s.id];
         return <li key={s.id}><a href={`#lab-${s.id}`} style={{ "--dot": s.accent } as CSSProperties}>
-          <span className={styles.navIcon} aria-hidden="true"><Icon size={15} strokeWidth={1.7} /></span>
-          <span className={styles.navNo} aria-hidden="true">{String(i + 1).padStart(2, "0")}</span>{tr(...s.short)}<ArrowDown size={13} aria-hidden="true" className={styles.navArrow} />
+          <span className={styles.navIcon} aria-hidden="true"><Icon size={18} strokeWidth={1.7} /></span>
+          <span className={styles.navName}><span className={styles.navNo} aria-hidden="true">{String(i + 1).padStart(2, "0")}</span><b>{tr(...s.short)}</b><small>{tr("Jump to the lab", "लैब पर जाएँ")}</small></span><ArrowDown size={15} aria-hidden="true" className={styles.navArrow} />
         </a></li>; })}
     </ul>
   </nav>;

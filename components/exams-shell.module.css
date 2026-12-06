@@ -8,6 +8,8 @@
 .primary, .ghost { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 36px; padding: 0 13px; border-radius: 9px; font: inherit; font-size: 13px; font-weight: 600; text-decoration: none; white-space: nowrap; cursor: pointer; }
 .primary { border: 1px solid var(--accent); background: var(--accent); color: #fff; }
 .primary:hover { background: #8f4228; }
+/* Phones: the join button reads "Join" (full name in its label) so the header fits at 320px. */
+@media (max-width: 420px) { .joinName { display: none; } }
 .primary:disabled, .ghost:disabled { opacity: .6; cursor: default; }
 .ghost { border: 1px solid var(--line); background: var(--sheet); color: var(--ink); }
 .ghost:hover { border-color: var(--ink); }

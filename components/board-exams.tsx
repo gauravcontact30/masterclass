@@ -7,11 +7,11 @@ import { LanguageSwitch } from "./language-switch";
 import { RouteH1 } from "@/components/route-heading";
 import { Pager } from "@/components/pager";
 import { useDeferredValue, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
-import { ArrowDownWideNarrow, Atom, ListOrdered, BookOpenCheck, CalendarClock, CalendarDays, Check, CircleCheck, ClipboardList, Clock, Copy, ExternalLink, FileText, FlaskConical, GraduationCap, History, Languages, LayoutGrid, Lightbulb, ListChecks, PencilLine, ScrollText, RotateCcw, Sigma, Star, Timer, Trophy, X, Zap } from "lucide-react";
+import { ArrowDownWideNarrow, Atom, ListOrdered, BookOpenCheck, CalendarClock, CalendarDays, Check, CircleCheck, ClipboardList, Clock, Copy, FileText, FlaskConical, GraduationCap, History, Languages, LayoutGrid, Lightbulb, ListChecks, PencilLine, ScrollText, RotateCcw, Sigma, Star, Timer, Trophy, X, Zap } from "lucide-react";
 import { QuickQa } from "@/components/quick-qa";
 import type { QuickItem } from "@/lib/quick-qa";
 import { BOARDS, CLASSES, SUBJECTS, buildTests, loadPack, loadQuick, packOf, patternOf, type Test } from "@/lib/board-exams/boards";
-import { OFFICIAL, PAST_YEARS, UPCOMING_WINDOW, archiveNote, askedBand, upcomingFor } from "@/lib/board-exams/papers";
+import { PAST_YEARS, UPCOMING_WINDOW, archiveNote, askedBand, upcomingFor } from "@/lib/board-exams/papers";
 import { boardChapterImage } from "@/lib/exam-images";
 import { useExamAnswers } from "@/lib/use-exam-answers";
 import { mostImportant, rankAll, type Ranked } from "@/lib/board-exams/importance";
@@ -518,14 +518,12 @@ export function BoardExams({ initial, context = "exams" }: { initial?: { board?:
           art={name => <ChapterArt src={boardChapterImage(cls, subject, english(name))} icon={SUBJECT_ICON[subject]} />} />}
 
         {view === "papers" && <>
-          <p className={styles.note}><History size={14} aria-hidden="true" />Question papers belong to {board.name}, so we link to the board&apos;s own archive instead of copying them. Recent years are usually online; for older years, ask your school or the board&apos;s regional office.</p>
-          <ul className={styles.officialLinks}>{OFFICIAL[boardId].links.map(link => <ExamContent key={link.label}><li><a href={link.href} target="_blank" rel="noopener noreferrer"><strong>{link.label}<ExternalLink size={13} aria-hidden="true" /></strong><small>{link.note}</small></a></li></ExamContent>)}</ul>
+          <p className={styles.note}><History size={14} aria-hidden="true" />Question papers belong to {board.name}, so they are not copied here. Recent years are usually online; for older years, ask your school or the board&apos;s regional office.</p>
           <div className={styles.yearsWrap}><table className={styles.years}>
             <caption>{board.exams[cls].name} · {PACK_NAMES[packOf(subject)]}: the last 20 years</caption>
-            <thead><tr><th scope="col">Year</th><th scope="col">Paper</th><th scope="col">Where to find it</th><th scope="col"><span className={styles.srOnly}>Link</span></th></tr></thead>
+            <thead><tr><th scope="col">Year</th><th scope="col">Paper</th><th scope="col">Where to find it</th></tr></thead>
             <tbody>{PAST_YEARS.map(year => <ExamContent key={year}><tr>
               <th scope="row">{year}</th><td>{board.code} {board.exams[cls].short} {PACK_NAMES[packOf(subject)]}</td><td>{archiveNote(boardId, year)}</td>
-              <td><a href={OFFICIAL[boardId].links[0].href} target="_blank" rel="noopener noreferrer" aria-label={`Open the ${board.name} archive for ${year}`}>Open <ExternalLink size={12} aria-hidden="true" /></a></td>
             </tr></ExamContent>)}</tbody>
           </table></div>
         </>}
@@ -534,7 +532,6 @@ export function BoardExams({ initial, context = "exams" }: { initial?: { board?:
           <div className={styles.window} data-status={UPCOMING_WINDOW[boardId].status}>
             <CalendarClock size={22} aria-hidden="true" />
             <div><strong>{UPCOMING_WINDOW[boardId].title}: {UPCOMING_WINDOW[boardId].window}</strong><small>{UPCOMING_WINDOW[boardId].source}</small></div>
-            <a href={OFFICIAL[boardId].site} target="_blank" rel="noopener noreferrer">Official site <ExternalLink size={12} aria-hidden="true" /></a>
           </div>
           <ul className={styles.upcoming}>{(["math", "physics", "chemistry", "english"] as const).map(pack => { const next = upcomingFor(boardId, cls, pack); const days = next.date ? daysUntil(next.date) : null;
             return <ExamContent key={pack}><li data-current={packOf(subject) === pack || undefined} data-status={next.status}>
@@ -546,7 +543,7 @@ export function BoardExams({ initial, context = "exams" }: { initial?: { board?:
         </>}
         {view === "samples" && paperSet && <ExamSamplePapers key={`${boardId}-${key}`} set={paperSet} boardName={board.name}
           title={`${board.name} · ${board.exams[cls].short} · ${SUBJECTS.find(s => s.id === subject)!.name}`}
-          officialHref={OFFICIAL[boardId].links[0].href} archiveNote={year => archiveNote(boardId, year)} officialYears={realYears} loadOfficial={loadReal} />}
+          archiveNote={year => archiveNote(boardId, year)} officialYears={realYears} loadOfficial={loadReal} />}
         {view === "objective" && <p className={styles.note}><ListChecks size={14} aria-hidden="true" />Choose an option to see at once whether it is right and why. Many numerical questions are generated from hand-checked formulas with fresh values, so each answer is computed exactly.</p>}
         {view === "objective" && <ObjectiveList key={`${boardId}-${key}-${safeChapter}-${terms.join(" ")}`} items={mcqRows} terms={terms} scope={`${boardId}-${key}`} stars={starMap} emptyReset={() => { setQuery(""); setChapter(""); }} />}
         {view === "important" && <ImportantList key={`${boardId}-${key}-${kind}-${minStars}-${safeChapter}-${terms.join(" ")}`} rows={importantRows} prose={prose} terms={terms} scope={`${boardId}-${key}`} emptyReset={clearFilters} />}

@@ -6,7 +6,7 @@ import { getImageProps } from "next/image";
 import Image from "@/components/responsive-image";
 import { localImage, losslessImageLoader } from "@/lib/responsive-image-loader";
 import Link from "@/components/site-link";
-import { Bell, ChevronLeft, ChevronRight, Flame, Pause, Play } from "lucide-react";
+import { Bell, ChevronLeft, ChevronRight, Flame, MonitorPlay, Pause, Play } from "lucide-react";
 import { useLanguage } from "./language-provider";
 import { useIndiaAccess } from "./audience-provider";
 import styles from "./landing-home.module.css";
@@ -608,6 +608,53 @@ const TechBuzzDock = memo(function TechBuzzDock({ running }: { running: boolean 
   );
 });
 
+/** Streams' own two-tone pointer (studio navy chip, signal-red to gold swirl), the identity of the /streams page. */
+const STREAMS_POINTER = { from: "#ffd36b", to: "#ff6b6f", chip: "linear-gradient(135deg, #13203a, #2b3f6b)" };
+
+/**
+ * The floating MCB Streams dock, under the Tech Buzz one and built the same way (lib: the buzz* styles): a circle that
+ * expands leftwards into its label on hover or focus, and a dashed "MCB STREAMS - VIDEOS" swirl that flies in and lands
+ * pointing at it. Its colours are the /streams page's: a studio-navy button and a red "on air" play face. Its pointer
+ * runs half a round after Tech Buzz's, so the two arrows take turns instead of arriving together.
+ */
+const StreamsDock = memo(function StreamsDock() {
+  const { t } = useLanguage();
+  const pointerId = useId();
+  return (
+    <div className={`${styles.buzzDock} ${styles.streamsDock}`}>
+      <span className={styles.buzzPointer} aria-hidden="true">
+        <span className={styles.buzzPointerText} style={{ color: STREAMS_POINTER.from, "--chip": STREAMS_POINTER.chip } as React.CSSProperties}>MCB STREAMS - VIDEOS</span>
+        <svg className={styles.buzzPointerArrow} width="160" height="48" viewBox="0 0 160 48" fill="none">
+          <defs>
+            <linearGradient id={`${pointerId}g`} x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0" style={{ stopColor: STREAMS_POINTER.from }} />
+              <stop offset="1" style={{ stopColor: STREAMS_POINTER.to }} />
+            </linearGradient>
+            <mask id={`${pointerId}m`} maskUnits="userSpaceOnUse">
+              <path className={styles.buzzPointerReveal} d={SWIRL} pathLength={1} stroke="#fff" strokeWidth="5" />
+            </mask>
+          </defs>
+          <g stroke={`url(#${pointerId}g)`}>
+            <path className={styles.buzzPointerDash} d={SWIRL} mask={`url(#${pointerId}m)`} />
+            <path className={styles.buzzPointerHead} d="M144 16 153 24 144 32" />
+          </g>
+        </svg>
+      </span>
+      <Link href="/streams" className={`${styles.floatingTechBuzz} ${styles.floatingStreams}`} aria-label={t("streamsFloatingAria") || "MCB Streams: step-by-step video courses in Full HD and 4K Ultra HD"}>
+        <span className={styles.buzzLabel}>
+          <span>{t("streamsBadge") || "MCB Streams"}</span>
+          <span className={styles.streamsOnAir}><span aria-hidden="true" />Video courses</span>
+          <span className={styles.streams4k}>4K</span>
+        </span>
+        <span className={`${styles.buzzFace} ${styles.streamsFace}`}>
+          <MonitorPlay size={18} aria-hidden="true" />
+          <span className={styles.bellRingingDot} />
+        </span>
+      </Link>
+    </div>
+  );
+});
+
 export function LandingSlider({ technologies }: { technologies?: number }) {
   const { language, t } = useLanguage();
   const pick = (record: MultiLang) => record[language] ?? record.en;
@@ -670,6 +717,7 @@ export function LandingSlider({ technologies }: { technologies?: number }) {
       go(end < start ? index + 1 : index - 1);
     }}>
     <TechBuzzDock running={running} />
+    <StreamsDock />
     <div className={styles.heroStage} aria-live={running ? "off" : "polite"}>
       {slides.map((slide, position) => {
         const current = position === index;

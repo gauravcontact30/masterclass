@@ -345,7 +345,7 @@ function ExplorerDetail({ entry, tech, kindOf, onRelated, has, reason }: { entry
     <header className={styles.exHead}>
       <p className={styles.apiName}><code>{entry.name}</code>{kind && <span className={styles.kind} style={{ "--kc": kind.c } as CSSProperties}>{kind.label}</span>}{entry.since && <span className={styles.since}>since {entry.since}</span>}</p>
       {entry.origin !== "name" && entry.source && <p className={styles.provenance} data-origin={entry.origin}>
-        <ShieldCheck size={13} aria-hidden="true" />{entry.origin === "official" ? "Written from the official docs" : "Reference"}: {entry.source.title}{entry.source.host && <> · {entry.source.host}</>}{entry.checkedAt && <> · checked {entry.checkedAt.slice(0, 10)}</>}</p>}
+        <ShieldCheck size={13} aria-hidden="true" />Written and checked by MCB – Master Class Buddy{entry.checkedAt && <> · checked {entry.checkedAt.slice(0, 10)}</>}</p>}
     </header>
     {entry.origin === "name" ? <p className={styles.exEmpty}>The full {entry.name} page is being written from the official documentation. Its kind and status are in the catalog today; members can prepare the complete page in API Docs.</p> : <>
       {entry.summary && <p className={styles.apiSummary}>{entry.summary}</p>}

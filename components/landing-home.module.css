@@ -560,8 +560,19 @@
   85%, 100% { transform: translateX(130%); }
 }
 
+/* The MCB Streams dock: the Tech Buzz dock's twin, one row lower, in the /streams page's studio navy and signal red. */
+.streamsDock { top: 150px; animation-delay: 2s; }
+.streamsDock .buzzPointer, .streamsDock .buzzPointerText, .streamsDock .buzzPointerText::after, .streamsDock .buzzPointerReveal, .streamsDock .buzzPointerHead { animation-delay: 3.5s; }
+.floatingStreams { border-color: rgba(255, 107, 111, .7); background: rgba(19, 32, 58, .94); color: #eef2fb; box-shadow: 0 8px 24px -4px rgba(0, 0, 0, .35), 0 0 16px -2px rgba(229, 72, 77, .45); }
+.streamsFace { background: linear-gradient(135deg, #e5484d, #ff7a59); color: #fff; box-shadow: 0 2px 10px rgba(229, 72, 77, .45); }
+.streamsFace .bellRingingDot { background: #ffd36b; }
+.streamsOnAir { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: #b9c3d9; }
+.streamsOnAir span { width: 7px; height: 7px; border-radius: 50%; background: #e5484d; box-shadow: 0 0 0 3px rgba(229, 72, 77, .25); }
+.streams4k { padding: 1px 7px; border-radius: 999px; background: linear-gradient(135deg, #ffd36b, #f08a3c); font-size: 11px; font-weight: 800; letter-spacing: .03em; color: #2a1503; }
+
 @media (max-width: 768px) {
   .buzzDock { top: 76px; right: 16px; }
+  .streamsDock { top: 128px; }
   .buzzPointer { font-size: 13px; }
   .buzzPointerArrow { width: 100px; height: 30px; }
   /* The label never fits beside a phone-width hero: touch goes straight to /tech-buzz. */
@@ -584,6 +595,7 @@
 @media (max-width: 640px) {
   /* The words stack above the swirl, right-aligned, so its tip still meets the circle. */
   .buzzDock { top: 80px; }
+  .streamsDock { top: 140px; }
   .buzzPointer { flex-direction: column; align-items: flex-end; gap: 0; font-size: 11px; letter-spacing: 0.03em; }
   .buzzPointerText { padding: 3px 9px; }
   .heroKicker { max-width: calc(100% - 216px); }

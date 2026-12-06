@@ -108,7 +108,7 @@ export function ExamsFrame({ portal, active, email, children }: { portal: Scoped
           <HeaderLanguageSwitch classes={{ root: styles.lang, thumb: styles.langThumb, glyph: styles.langGlyph }} />
           <span className="topbar-divider" />
           {email ? <Identity email={email} nav={nav} portal={portal} signInTo={info?.signIn ?? "/exams"} />
-            : info ? <><Link href={info.signIn} className="signin-link">Sign in<ArrowUpRight size={15} aria-hidden="true" /></Link><Link href={info.signUp} className={styles.primary}>Join {info.name}</Link></> : null}
+            : info ? <><Link href={info.signIn} className="signin-link">Sign in<ArrowUpRight size={15} aria-hidden="true" /></Link><Link href={info.signUp} className={styles.primary} aria-label={`Join ${info.name}`}>Join<span className={styles.joinName}> {info.name}</span></Link></> : null}
         </div>
       </header>
       <main id="main-content" className="workspace">{children}</main>

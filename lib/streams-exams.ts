@@ -1,7 +1,9 @@
 /*
  * Streams' study playlists (2026-11-26): Board Exams (UP Board, CBSE Class 10 and 12, ICSE Class 10 and ISC Class 12: Maths, Physics, Chemistry and English), government and
- * professional exams (UPSC, IAS, State PCS, SSC, NDA, Defence, Bank PO, Railways, Police, CBI, Income Tax, CTET/TET and CA)
- * and IELTS. Board and government-exam playlists are
+ * professional exams (UPSC, IAS, State PCS, SSC, NDA, Defence, Bank PO, Railways, Police, CBI, Income Tax, CTET/TET and CA),
+ * engineering and medical entrance (IIT JEE, UPCET, GATE for M.Tech, NEET UG, CPMT and medical entrance; added 2026-12-06 with UP Super TET and
+ * new chapters for CTET/TET, NDA, Defence, Bank PO, Railways, UPSC and CA) and IELTS. New topics are appended after a
+ * playlist's existing ones so the generated "<playlist>#<topic index>" keys never shift. Board and government-exam playlists are
  * shown only where exam content is offered (useIndiaAccess); IELTS is for everyone.
  *
  * Each topic is one step. Its video is chosen in lib/streams-exam-videos.ts (generated: the most-viewed public, embeddable
@@ -591,6 +593,13 @@ export const EXAM_PLAYLISTS = [
         ["History and Polity for NDA", ["Indian national movement", "The Constitution and Parliament", "Fast revision of high-yield facts"]],
       ] },
       { title: "After the written exam", level: "All levels", summary: "The SSB interview.", topics: [["SSB Interview Preparation", ["The five-day SSB process", "Psychology tests and group tasks", "The personal interview"]]] },
+      { title: "More maths and GAT", level: "Advanced", summary: "The rest of the high-scoring syllabus, and past papers.", topics: [
+        ["Algebra for NDA", ["Sets, relations and functions", "Complex numbers and quadratic equations", "Binomial theorem and sequences"]],
+        ["Probability and Statistics for NDA", ["Classical probability and conditional probability", "Mean, median, mode and variance", "Quick MCQ methods"]],
+        ["Chemistry for NDA", ["Physical and chemical changes", "Acids, bases and salts", "Elements, compounds and mixtures"]],
+        ["Geography for NDA", ["The earth, its motion and the atmosphere", "Indian physical geography", "Resources and climate"]],
+        ["NDA Previous Year Questions", ["Solving real NDA questions", "Topics that repeat", "Time management in both papers"]],
+      ] },
     ] },
   { id: "ctet", group: "exams", name: "CTET / TET", playlist: "CTET and TET: pedagogy to strategy", color: "#c96442", tagline: "Teacher eligibility tests: child development and pedagogy, subject pedagogy and exam strategy.",
     chapters: [
@@ -606,6 +615,12 @@ export const EXAM_PLAYLISTS = [
         ["English Pedagogy", ["Language acquisition and learning", "Teaching the four skills", "Remedial teaching and assessment"]],
       ] },
       { title: "Strategy", level: "All levels", summary: "Plan the last months well.", topics: [["CTET Exam Strategy", ["Paper I and Paper II", "Previous-year question patterns", "Time management in the exam"]]] },
+      { title: "UPTET and state TETs", level: "Intermediate", summary: "State teacher eligibility tests and past papers.", topics: [
+        ["UPTET Exam Pattern and Syllabus", ["Paper I for Classes 1–5 and Paper II for Classes 6–8", "Subjects, marks and the qualifying score", "How UPTET leads to Super TET"]],
+        ["REET Preparation", ["REET Level 1 and Level 2", "Rajasthan-specific topics", "A study plan"]],
+        ["CTET Previous Year Questions", ["Solving real CTET questions", "Patterns that repeat every year", "Eliminating wrong options"]],
+        ["Environmental Studies Content for TET", ["Family, food, shelter and water", "Plants, animals and travel", "Questions from the EVS content section"]],
+      ] },
     ] },
   { id: "defence", group: "exams", name: "Defence (CDS, AFCAT)", playlist: "Defence exams: CDS, AFCAT and Agniveer", color: "#2f4f6f", tagline: "Combined Defence Services, AFCAT and Agniveer: syllabus, subjects and strategy.",
     chapters: [
@@ -620,6 +635,13 @@ export const EXAM_PLAYLISTS = [
         ["AFCAT Reasoning and Military Aptitude", ["Verbal and non-verbal reasoning", "Spatial ability", "Practice with timed sets"]],
         ["AFCAT Numerical Ability", ["Percentages, ratios and averages", "Time, speed and distance", "Shortcut calculations"]],
         ["Agniveer Exam Strategy", ["Eligibility and selection stages", "Subjects in the written test", "Physical test preparation"]],
+      ] },
+      { title: "More defence entries", level: "Intermediate", summary: "The other popular routes into the armed and paramilitary forces.", topics: [
+        ["CAPF Assistant Commandant", ["BSF, CRPF, CISF, ITBP and SSB officer posts", "Paper 1, Paper 2 and the physical test", "A preparation plan"]],
+        ["Indian Navy Agniveer (SSR and MR)", ["Senior Secondary and Matric Recruit entries", "The written test and its subjects", "Physical fitness standards"]],
+        ["Air Force Agniveer Vayu", ["Science and other-than-science groups", "The online test and adaptability test", "Physical fitness test"]],
+        ["Indian Coast Guard Navik", ["General Duty and Domestic Branch", "Sections of the written exam", "Selection stages"]],
+        ["Territorial Army Officer", ["Who can join and how", "The written exam and interview", "Serving alongside a civilian career"]],
       ] },
     ] },
   { id: "bankpo", group: "exams", name: "Bank PO", playlist: "Bank PO: SBI PO and IBPS PO", color: "#1f6f5c", tagline: "Quantitative aptitude, reasoning, English and banking awareness for SBI PO and IBPS PO.",
@@ -638,6 +660,14 @@ export const EXAM_PLAYLISTS = [
         ["Banking Awareness", ["RBI and monetary policy", "Types of banks and accounts", "Recent banking terms"]],
         ["Bank PO Interview Preparation", ["Common interview questions", "Talking about banking and current affairs", "Body language and confidence"]],
       ] },
+      { title: "Mains and more bank exams", level: "Advanced", summary: "The question types that decide the mains, and the other bank exams.", topics: [
+        ["Quadratic Equations for Bank Exams", ["Comparing the roots of two equations", "Sign method and shortcuts", "New-pattern questions"]],
+        ["Number Series", ["Missing and wrong number series", "Difference, product and mixed patterns", "Spotting the pattern fast"]],
+        ["Inequality", ["Direct and coded inequalities", "Either-or conclusions", "Speed methods"]],
+        ["Arithmetic Word Problems", ["Profit and loss, interest and partnership", "Time, speed and distance", "Mixtures and allegations"]],
+        ["Descriptive Writing: Essay and Letter", ["The descriptive paper in SBI PO", "Essay structure and ideas", "Formal letter format"]],
+        ["IBPS Clerk and RRB PO", ["How the clerk and regional rural bank exams differ", "Patterns and cut-offs", "Preparing for several bank exams at once"]],
+      ] },
     ] },
   { id: "railways", group: "exams", name: "Railways (RRB)", playlist: "Railways: RRB NTPC and Group D", color: "#8a3b2a", tagline: "RRB NTPC and Group D: maths, reasoning, general science and general awareness.",
     chapters: [
@@ -654,6 +684,13 @@ export const EXAM_PLAYLISTS = [
       ] },
       { title: "Practice", level: "Advanced", summary: "Real past papers.", topics: [
         ["Previous-Year Maths Questions", ["Solving real past questions", "Spotting repeated patterns", "Time-saving methods"]],
+      ] },
+      { title: "More RRB exams", level: "Intermediate", summary: "Technical posts and the topics every RRB paper repeats.", topics: [
+        ["RRB ALP (Assistant Loco Pilot)", ["CBT 1, CBT 2 and the aptitude test", "Basic science and engineering", "A study plan"]],
+        ["RRB JE (Junior Engineer)", ["Posts and eligibility", "CBT 1 and CBT 2 syllabus", "Technical subject preparation"]],
+        ["Average and Ratio for Railway Exams", ["Average basics and shortcuts", "Ratio, proportion and partnership", "Previous-year questions"]],
+        ["Puzzles and Syllogism for RRB", ["Seating and ordering puzzles", "Syllogism with Venn diagrams", "Quick methods"]],
+        ["Current Affairs for Railway Exams", ["National and international news", "Sports, awards and appointments", "Monthly revision"]],
       ] },
     ] },
   { id: "cbi", group: "exams", name: "CBI (SSC CGL)", playlist: "CBI Sub-Inspector through SSC CGL", color: "#4a3b8a", tagline: "Sub-Inspector posts in the CBI are filled through SSC CGL: the job, the exam and the subjects.",
@@ -702,6 +739,20 @@ export const EXAM_PLAYLISTS = [
         ["Current Affairs Strategy", ["Reading the newspaper for UPSC", "Linking news to the syllabus", "Monthly revision"]],
         ["CSAT Paper II", ["Comprehension", "Quantitative aptitude and reasoning", "Clearing the qualifying cut-off"]],
       ] },
+      { title: "More General Studies", level: "Advanced", summary: "The rest of the syllabus toppers revise most.", topics: [
+        ["Ancient Indian History", ["The Harappan civilisation and the Vedic age", "Mauryas, Guptas and the kingdoms of the south", "Buddhism and Jainism"]],
+        ["Medieval Indian History", ["The Delhi Sultanate", "The Mughal empire", "The Bhakti and Sufi movements"]],
+        ["Indian Art and Culture", ["Architecture and sculpture", "Painting, music and dance forms", "Heritage questions in Prelims"]],
+        ["Science and Technology for UPSC", ["Space, defence and biotechnology", "Emerging technologies", "Linking science news to the syllabus"]],
+        ["International Relations", ["India and its neighbours", "Groupings and agreements", "India's foreign policy"]],
+        ["Internal Security", ["Challenges to internal security", "Border management and cyber security", "Agencies and their mandates"]],
+      ] },
+      { title: "Prelims and Mains practice", level: "Advanced", summary: "Past papers and the four GS papers of Mains.", topics: [
+        ["UPSC Prelims Previous Year Questions", ["Solving real Prelims questions", "Elimination techniques", "Subject-wise trends"]],
+        ["UPSC Mains GS Paper 1", ["History, culture, society and geography", "Answer structure", "Previous questions"]],
+        ["UPSC Mains GS Paper 2", ["Polity, governance and international relations", "Using reports and cases", "Previous questions"]],
+        ["UPSC Mains GS Paper 3", ["Economy, environment, science and security", "Data and diagrams", "Previous questions"]],
+      ] },
     ] },
   { id: "ias", group: "exams", name: "IAS", playlist: "IAS: mains, essay, ethics and interview", color: "#6b2f5a", tagline: "Becoming an IAS officer: the role, Mains answer writing, the Essay and Ethics papers, the optional and the interview.",
     chapters: [
@@ -718,6 +769,13 @@ export const EXAM_PLAYLISTS = [
         ["The Personality Test (Interview)", ["The Detailed Application Form", "What the board looks for", "Mock interviews"]],
         ["Toppers' Strategy", ["Daily routines that worked", "Revision and test series", "Staying consistent"]],
       ] },
+      { title: "More for IAS aspirants", level: "Intermediate", summary: "Starting right and choosing an optional.", topics: [
+        ["IAS Preparation for Beginners", ["Where to start", "A first-year plan", "Common mistakes"]],
+        ["How to Read the Newspaper for IAS", ["What to read and skip", "Making notes", "Linking news to GS"]],
+        ["Public Administration Optional", ["Syllabus and overlap with GS", "Thinkers and theories", "Answer writing"]],
+        ["Geography Optional", ["Physical and human geography", "Maps and diagrams", "Answer writing"]],
+        ["Sociology Optional", ["Thinkers and concepts", "Indian society", "Answer writing"]],
+      ] },
     ] },
   { id: "pcs", group: "exams", name: "State PCS", playlist: "State PCS: UPPSC, BPSC, MPPSC and RAS", color: "#5a4b2a", tagline: "State civil services exams: what a PCS officer does, the major state exams and how to prepare.",
     chapters: [
@@ -733,6 +791,12 @@ export const EXAM_PLAYLISTS = [
       { title: "Preparation", level: "Advanced", summary: "State GK and mains writing.", topics: [
         ["State-Specific General Knowledge", ["History and culture of your state", "Geography and economy of your state", "Schemes and current affairs"]],
         ["PCS Mains Answer Writing", ["Answer structure", "Using state examples", "Practice and evaluation"]],
+      ] },
+      { title: "State exam practice", level: "Advanced", summary: "State GK, Mains and the interview.", topics: [
+        ["UPPSC Mains Strategy", ["The GS and Hindi papers", "UP-specific papers", "Answer writing"]],
+        ["Uttar Pradesh GK", ["History and culture of UP", "Geography and economy of UP", "Schemes"]],
+        ["Bihar GK for BPSC", ["History and culture of Bihar", "Geography and economy of Bihar", "Schemes"]],
+        ["PCS Interview Preparation", ["The board and its questions", "State issues", "Mock interviews"]],
       ] },
     ] },
   { id: "ssc", group: "exams", name: "SSC", playlist: "SSC: CGL, CHSL, MTS and GD", color: "#2a5a8a", tagline: "Staff Selection Commission exams: the major exams and the four subjects they share.",
@@ -781,6 +845,182 @@ export const EXAM_PLAYLISTS = [
         ["CA Intermediate Strategy", ["Group 1 and Group 2 papers", "Study plan and revision", "Mock test practice"]],
         ["CA Final Strategy", ["The Final papers", "Self-study and revision", "Exam-day approach"]],
         ["Articleship Guide", ["Choosing a firm", "What you learn", "Balancing articleship and study"]],
+      ] },
+      { title: "CA Intermediate subjects", level: "Advanced", summary: "The papers that decide whether you qualify Intermediate.", topics: [
+        ["GST for CA Intermediate", ["Supply, levy and collection", "Input tax credit", "Registration, returns and invoices"]],
+        ["Income Tax for CA Intermediate", ["Residential status and heads of income", "Deductions under Chapter VI-A", "Computing total income"]],
+        ["Cost and Management Accounting", ["Material, labour and overheads", "Marginal and standard costing", "Budgetary control"]],
+        ["Auditing and Ethics", ["Standards on Auditing", "Audit planning and evidence", "The Code of Ethics"]],
+        ["Corporate Laws: the Companies Act", ["Incorporation and the memorandum", "Share capital and directors", "Meetings and resolutions"]],
+        ["Financial Management", ["Time value of money and capital budgeting", "Cost of capital and leverage", "Working capital management"]],
+      ] },
+    ] },
+
+  /* ---------- Engineering and medical entrance ---------- */
+  { id: "jee", group: "exams", name: "IIT JEE", playlist: "IIT JEE Main and Advanced: Physics, Chemistry, Maths", color: "#27408b", tagline: "JEE Main and Advanced for IITs, NITs and IIITs: the highest-weightage chapters of Physics, Chemistry and Mathematics.",
+    chapters: [
+      { title: "Start here", level: "Beginner", summary: "The two exams and how ranks work.", topics: [
+        ["JEE Main and Advanced Exam Pattern", ["JEE Main sessions, NTA scores and percentiles", "Who qualifies for JEE Advanced", "IIT, NIT and IIIT admissions through JoSAA"]],
+      ] },
+      { title: "Physics", level: "Intermediate", summary: "Mechanics, electricity and modern physics.", topics: [
+        ["Kinematics", ["Motion in one and two dimensions", "Projectile and relative motion", "Graphs of motion"]],
+        ["Laws of Motion", ["Newton's laws and free-body diagrams", "Friction and pulleys", "Circular motion dynamics"]],
+        ["Work, Energy and Power", ["The work-energy theorem", "Conservative forces and potential energy", "Collisions"]],
+        ["Rotational Motion", ["Moment of inertia and torque", "Angular momentum and its conservation", "Rolling motion"]],
+        ["Electrostatics", ["Coulomb's law and electric field", "Gauss's law and potential", "Capacitors"]],
+        ["Current Electricity", ["Kirchhoff's laws", "Wheatstone bridge and potentiometer", "Circuit problems"]],
+        ["Magnetic Effects of Current", ["Biot-Savart and Ampère's laws", "Force on charges and conductors", "Moving-coil galvanometer"]],
+        ["Modern Physics", ["Photoelectric effect and de Broglie waves", "Bohr's model and spectra", "Nuclei and radioactivity"]],
+      ] },
+      { title: "Chemistry", level: "Intermediate", summary: "Physical, organic and inorganic chemistry.", topics: [
+        ["Mole Concept", ["Moles, molar mass and stoichiometry", "Limiting reagent", "Concentration terms"]],
+        ["Chemical Bonding", ["VSEPR theory and hybridisation", "Molecular orbital theory", "Bond parameters and polarity"]],
+        ["Thermodynamics", ["The first law, enthalpy and Hess's law", "Entropy and the second law", "Gibbs energy and spontaneity"]],
+        ["Chemical Equilibrium", ["Kp, Kc and Le Chatelier's principle", "Ionic equilibrium and pH", "Buffers and solubility product"]],
+        ["General Organic Chemistry", ["Inductive, resonance and hyperconjugation effects", "Carbocations, carbanions and free radicals", "Acidity and basicity"]],
+        ["Hydrocarbons", ["Alkanes, alkenes and alkynes", "Reaction mechanisms", "Aromatic compounds"]],
+        ["Coordination Compounds", ["Werner's theory and nomenclature", "Isomerism", "Crystal field theory"]],
+      ] },
+      { title: "Mathematics", level: "Advanced", summary: "Algebra, calculus and coordinate geometry.", topics: [
+        ["Quadratic Equations", ["Nature of roots and the discriminant", "Relations between roots and coefficients", "Location of roots"]],
+        ["Sequences and Series", ["AP, GP and HP", "Sum of special series", "AM-GM inequality"]],
+        ["Limits, Continuity and Differentiability", ["Standard limits and L'Hôpital's rule", "Continuity of functions", "Differentiability"]],
+        ["Definite Integration", ["Properties of definite integrals", "Area under curves", "Advanced-level problems"]],
+        ["Straight Lines and Circles", ["Forms of a line and angle between lines", "Equations of a circle", "Tangents and chords"]],
+        ["Conic Sections", ["Parabola", "Ellipse", "Hyperbola"]],
+        ["Vectors and 3D Geometry", ["Dot and cross products", "Lines and planes in space", "Shortest distance problems"]],
+        ["Probability", ["Conditional probability and Bayes' theorem", "Binomial distribution", "Previous-year problems"]],
+      ] },
+      { title: "Strategy", level: "All levels", summary: "Planning two years, or the last months.", topics: [
+        ["JEE Preparation Strategy", ["Balancing school and JEE", "Mock tests and error analysis", "The final months before the exam"]],
+      ] },
+      { title: "Main and Advanced practice", level: "Advanced", summary: "Previous-year questions and the Advanced paper.", topics: [
+        ["JEE Main Physics Previous Year Questions", ["Chapter-wise PYQs", "Patterns that repeat", "Solving under time"]],
+        ["JEE Main Chemistry Previous Year Questions", ["Physical, organic and inorganic PYQs", "NCERT-based questions", "Quick elimination"]],
+        ["JEE Main Maths Previous Year Questions", ["Algebra and calculus PYQs", "Coordinate geometry PYQs", "Shortcut methods"]],
+        ["JEE Advanced Paper Analysis and Strategy", ["Paper 1 and Paper 2 formats", "Multi-correct and integer questions", "Attempt strategy"]],
+      ] },
+    ] },
+  { id: "upcet", group: "exams", name: "UPCET (UPTU)", playlist: "UPCET for AKTU: B.Tech entrance (formerly UPSEE/UPTU)", color: "#7c2d12", tagline: "Uttar Pradesh's engineering entrance for AKTU colleges, earlier UPTU and UPSEE: pattern, Physics, Chemistry, Maths and counselling.",
+    chapters: [
+      { title: "Start here", level: "Beginner", summary: "The exam and the admissions.", topics: [
+        ["UPCET Exam Pattern and Syllabus", ["From UPTU and UPSEE to UPCET", "Papers, marks and timing", "Eligibility"]],
+        ["AKTU Counselling and Colleges", ["Rank to seat", "Choice filling", "Top AKTU colleges and branches"]],
+      ] },
+      { title: "Subjects", level: "Intermediate", summary: "Physics, Chemistry and Maths for UPCET.", topics: [
+        ["Physics for UPCET", ["Mechanics", "Electricity and magnetism", "Modern physics"]],
+        ["Chemistry for UPCET", ["Physical chemistry", "Organic chemistry", "Inorganic chemistry"]],
+        ["Mathematics for UPCET", ["Algebra", "Calculus", "Coordinate geometry"]],
+        ["UPCET Previous Year Questions", ["Solving real questions", "Topics that repeat", "Time management"]],
+      ] },
+    ] },
+  { id: "gate", group: "exams", name: "GATE (M.Tech)", playlist: "GATE and M.Tech entrance: CSE to admission", color: "#4338ca", tagline: "GATE for M.Tech at IITs, NITs and IIITs, with PSU jobs: aptitude, engineering maths, the full CSE syllabus and COAP admissions.",
+    chapters: [
+      { title: "Start here", level: "Beginner", summary: "How M.Tech admission works.", topics: [
+        ["GATE Exam Pattern and Syllabus", ["Papers, marks and negative marking", "GATE score and validity", "M.Tech, PSU and PhD routes"]],
+        ["M.Tech Admission through COAP and CCMT", ["IIT admissions through COAP", "NIT and IIIT admissions through CCMT", "Cut-offs and rounds"]],
+        ["Other M.Tech Entrance Exams", ["State PGCETs", "University entrance tests", "Sponsored and part-time M.Tech"]],
+      ] },
+      { title: "Common papers", level: "Intermediate", summary: "Aptitude and engineering mathematics, in every GATE paper.", topics: [
+        ["General Aptitude for GATE", ["Verbal ability", "Quantitative aptitude", "Analytical and spatial reasoning"]],
+        ["Engineering Mathematics for GATE", ["Linear algebra", "Calculus and probability", "Discrete mathematics"]],
+      ] },
+      { title: "Computer Science (CSE)", level: "Advanced", summary: "The GATE CSE syllabus, subject by subject.", topics: [
+        ["Data Structures for GATE", ["Arrays, stacks, queues and lists", "Trees and heaps", "Hashing"]],
+        ["Algorithms for GATE", ["Asymptotic analysis", "Divide and conquer, greedy and DP", "Graph algorithms"]],
+        ["Operating Systems for GATE", ["Processes, threads and scheduling", "Synchronisation and deadlocks", "Memory management"]],
+        ["DBMS for GATE", ["ER model and relational algebra", "SQL and normalisation", "Transactions and concurrency"]],
+        ["Computer Networks for GATE", ["Layers and protocols", "IP addressing and routing", "TCP, UDP and congestion control"]],
+        ["Theory of Computation for GATE", ["Finite automata and regular languages", "Context-free grammars and PDAs", "Turing machines and decidability"]],
+        ["Compiler Design for GATE", ["Lexical analysis and parsing", "Syntax-directed translation", "Intermediate code and optimisation"]],
+        ["Computer Organization and Architecture for GATE", ["Instruction formats and addressing", "Pipelining", "Cache and memory"]],
+        ["Digital Logic for GATE", ["Boolean algebra and K-maps", "Combinational circuits", "Sequential circuits"]],
+      ] },
+      { title: "Practice", level: "All levels", summary: "Past papers and the plan.", topics: [
+        ["GATE Previous Year Questions", ["Solving real GATE questions", "Subject-wise trends", "Using the virtual calculator"]],
+        ["GATE Preparation Strategy", ["A one-year plan", "Test series and revision", "The last month"]],
+      ] },
+    ] },
+  { id: "neet", group: "exams", name: "NEET UG", playlist: "NEET UG: Physics, Chemistry, Botany, Zoology", color: "#1f6a3f", tagline: "NEET UG for MBBS, BDS and AYUSH seats: the NCERT chapters that carry the most marks in Physics, Chemistry and Biology.",
+    chapters: [
+      { title: "Start here", level: "Beginner", summary: "The exam, the marks and the seats.", topics: [
+        ["NEET UG Exam Pattern and Syllabus", ["180 questions, 720 marks and negative marking", "Physics, Chemistry and Biology weightage", "From score to MBBS seat"]],
+      ] },
+      { title: "Physics", level: "Intermediate", summary: "The chapters NEET asks most.", topics: [
+        ["Units and Measurements", ["SI units and dimensions", "Dimensional analysis", "Errors in measurement"]],
+        ["Laws of Motion for NEET", ["Newton's laws", "Friction", "Circular motion"]],
+        ["Ray Optics", ["Mirrors and lenses", "Refraction and prisms", "Optical instruments"]],
+        ["Current Electricity for NEET", ["Ohm's law and resistivity", "Kirchhoff's laws", "Meter bridge and potentiometer"]],
+        ["Semiconductor Electronics", ["p-n junction and diodes", "Rectifiers", "Logic gates"]],
+      ] },
+      { title: "Chemistry", level: "Intermediate", summary: "Physical, organic and inorganic chemistry for NEET.", topics: [
+        ["Some Basic Concepts of Chemistry", ["The mole and molar mass", "Empirical and molecular formulae", "Stoichiometry"]],
+        ["Chemical Bonding for NEET", ["Ionic and covalent bonds", "Hybridisation and shapes", "Hydrogen bonding"]],
+        ["Organic Chemistry: Some Basic Principles", ["IUPAC naming", "Isomerism", "Electronic effects and reaction intermediates"]],
+        ["Chemical Kinetics", ["Rate of reaction and rate laws", "Order and molecularity", "Arrhenius equation"]],
+        ["Biomolecules", ["Carbohydrates and proteins", "Enzymes and vitamins", "Nucleic acids"]],
+      ] },
+      { title: "Botany", level: "Intermediate", summary: "Plant and cell biology.", topics: [
+        ["Cell: The Unit of Life", ["Prokaryotic and eukaryotic cells", "Cell organelles and their functions", "The cell membrane"]],
+        ["Cell Cycle and Cell Division", ["Phases of the cell cycle", "Mitosis", "Meiosis"]],
+        ["Principles of Inheritance and Variation", ["Mendel's laws", "Linkage and sex determination", "Genetic disorders"]],
+        ["Molecular Basis of Inheritance", ["DNA structure and replication", "Transcription and translation", "The lac operon and the Human Genome Project"]],
+        ["Photosynthesis in Higher Plants", ["Light reactions", "The Calvin cycle", "C4 pathway and photorespiration"]],
+        ["Ecosystem", ["Structure and productivity", "Energy flow and pyramids", "Ecological succession"]],
+      ] },
+      { title: "Zoology", level: "Advanced", summary: "Human physiology and applied biology.", topics: [
+        ["Human Reproduction", ["Male and female reproductive systems", "Gametogenesis and the menstrual cycle", "Fertilisation and development"]],
+        ["Breathing and Exchange of Gases", ["The respiratory system", "Transport of gases", "Regulation and disorders"]],
+        ["Body Fluids and Circulation", ["Blood and lymph", "The human heart and cardiac cycle", "ECG and circulatory disorders"]],
+        ["Neural Control and Coordination", ["The neuron and nerve impulse", "The brain and reflex action", "Sense organs"]],
+        ["Biotechnology: Principles and Processes", ["Restriction enzymes and vectors", "PCR and gel electrophoresis", "Recombinant DNA technology"]],
+        ["Human Health and Disease", ["Common diseases and their pathogens", "Immunity and vaccines", "Drugs and alcohol abuse"]],
+      ] },
+      { title: "Strategy", level: "All levels", summary: "Studying NCERT the NEET way.", topics: [
+        ["NEET Preparation Strategy", ["Reading NCERT line by line", "Mock tests and revision cycles", "The final months before the exam"]],
+      ] },
+    ] },
+  { id: "medical", group: "exams", name: "CPMT and Medical Entrance", playlist: "CPMT and medical entrance: NEET counselling, nursing, paramedical", color: "#0e7490", tagline: "State CPMT tests now admit through NEET: counselling, AIIMS nursing, paramedical and AYUSH entrance, and fast biology revision.",
+    chapters: [
+      { title: "Start here", level: "Beginner", summary: "How medical admission works today.", topics: [
+        ["From CPMT to NEET", ["What state CPMT exams were", "Why MBBS and BDS admission moved to NEET", "Which medical entrance exams still run separately"]],
+        ["NEET Counselling: MCC and State Quota", ["All-India quota and state quota seats", "Registration, choice filling and rounds", "Documents and fees"]],
+      ] },
+      { title: "Other medical entrance exams", level: "Intermediate", summary: "Nursing, paramedical and AYUSH routes.", topics: [
+        ["AIIMS BSc Nursing Entrance", ["Eligibility and exam pattern", "Physics, Chemistry and Biology sections", "A preparation plan"]],
+        ["Paramedical Entrance (ABVMU CPET)", ["Courses and eligibility in Uttar Pradesh", "The CPET exam pattern", "Counselling and seats"]],
+        ["BAMS, BHMS and AYUSH Admissions", ["AYUSH courses and careers", "Admission through NEET and AACCC", "State AYUSH counselling"]],
+      ] },
+      { title: "Fast revision", level: "Advanced", summary: "High-yield revision for any medical entrance.", topics: [
+        ["Plant Kingdom and Animal Kingdom", ["Classification of plants", "Animal phyla and their features", "Examples examiners ask"]],
+        ["Human Physiology One Shot", ["Digestion, respiration and circulation", "Excretion and locomotion", "Neural and chemical coordination"]],
+        ["Physics Formula Revision for Medical Entrance", ["Mechanics formulae", "Electricity and optics formulae", "Modern physics formulae"]],
+      ] },
+    ] },
+  { id: "supertet", group: "exams", name: "UP Super TET", playlist: "UP Super TET: every paper subject", color: "#be185d", tagline: "Assistant teacher recruitment in Uttar Pradesh: child psychology, teaching aptitude and every subject of the Super TET paper.",
+    chapters: [
+      { title: "Start here", level: "Beginner", summary: "The exam and its subjects.", topics: [
+        ["Super TET Exam Pattern and Syllabus", ["150 questions and the subjects they cover", "Eligibility after UPTET or CTET", "Cut-offs and merit"]],
+      ] },
+      { title: "Teaching", level: "Intermediate", summary: "Psychology and pedagogy.", topics: [
+        ["Child Psychology (Bal Manovigyan)", ["Growth and development", "Learning theories", "Intelligence and personality"]],
+        ["Teaching Methods and Pedagogy", ["Teaching methods and aids", "Evaluation and assessment", "Classroom management"]],
+        ["Teaching Aptitude", ["Qualities of a good teacher", "Learners and the learning environment", "Practice questions"]],
+      ] },
+      { title: "Paper subjects", level: "Intermediate", summary: "Every subject on the paper.", topics: [
+        ["Mathematics for Super TET", ["Number system and simplification", "Percentage, profit and interest", "Mensuration"]],
+        ["Reasoning for Super TET", ["Series and analogy", "Coding-decoding and directions", "Blood relations"]],
+        ["Hindi Grammar (Hindi Vyakaran)", ["Sandhi and samas", "Synonyms, antonyms and idioms", "Hindi literature questions"]],
+        ["English Grammar for Super TET", ["Parts of speech and tenses", "Voice and narration", "Vocabulary"]],
+        ["Science for Super TET", ["Physics basics", "Chemistry basics", "Biology and the human body"]],
+        ["Indian History for Super TET", ["Ancient and medieval India", "The freedom struggle", "Important dates and facts"]],
+        ["Geography for Super TET", ["The earth and the solar system", "Physical geography of India", "Uttar Pradesh geography"]],
+        ["Indian Polity for Super TET", ["The Constitution and its articles", "Parliament and state government", "Panchayati Raj"]],
+        ["Current Affairs and General Knowledge", ["National and state news", "Schemes and appointments", "Static GK"]],
+      ] },
+      { title: "Practice", level: "Advanced", summary: "Past papers and the plan.", topics: [
+        ["Super TET Previous Year Questions", ["Solving real Super TET questions", "Topics that repeat", "Eliminating options"]],
+        ["Super TET Preparation Strategy", ["A study timetable", "Mock tests", "The last month"]],
       ] },
     ] },
 

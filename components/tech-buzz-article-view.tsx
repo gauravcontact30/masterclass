@@ -433,7 +433,7 @@ export function TechBuzzArticleView({ article, related, prevStory, nextStory, to
         <div ref={storyBody} className={styles.articleBodyInner}>
           <ReviewPanel review={article.review} />
           {article.credit && <p className={styles.inspiredBy}>
-            Inspired by &ldquo;{article.credit.title}&rdquo; by {article.credit.author} on {article.credit.platform}. Rewritten and expanded by MCB Editorial.
+            Inspired by an article by {article.credit.author}. Rewritten and expanded by MCB – Master Class Buddy.
           </p>}
           {narration.length > 0 && <TechBuzzListen lectureId={lectureId} title={article.title} parts={narrationParts} preview={!memberContent} onStart={startNarration} />}
 

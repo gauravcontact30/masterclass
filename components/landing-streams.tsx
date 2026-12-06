@@ -1,7 +1,7 @@
 "use client";
 import { useState, type CSSProperties } from "react";
 import Link from "@/components/site-link";
-import { ArrowRight, BookmarkCheck, CirclePlay, Crown, Gift, GraduationCap, Library, ListChecks, Lock, MonitorPlay, NotebookPen, SkipForward, TriangleAlert } from "lucide-react";
+import { ArrowRight, BookmarkCheck, Clock, Crown, Gift, GraduationCap, Library, ListChecks, Lock, MonitorPlay, NotebookPen, Play, SkipForward, Sparkles, TriangleAlert } from "lucide-react";
 import { useLanguage } from "./language-provider";
 import { useIndiaAccess } from "./audience-provider";
 import { StepList, StreamPlayer, useStreamProgress } from "./streams-player";
@@ -9,7 +9,7 @@ import { QualityBadge } from "./streams-explorer";
 import { StreamsShelf } from "./streams-shelf";
 import { StreamsRails } from "./streams-rails";
 import { ExamLabsNav } from "./landing-exam-labs-nav";
-import { activeGroups, clockTime, courseTime, findStep, isSample, landingTechs, playlist, quality, SAMPLE_STEPS, streamsHref, streamTotals, techInfo, techsIn, type StreamGroup, type StreamStep, type StreamTech } from "@/lib/streams";
+import { activeGroups, clockTime, findStep, isSample, landingTechs, playlist, quality, SAMPLE_STEPS, streamsHref, streamTotals, techInfo, techsIn, type StreamGroup, type StreamStep, type StreamTech } from "@/lib/streams";
 import styles from "./streams.module.css";
 import { PointList } from "@/components/point-list";
 
@@ -50,19 +50,27 @@ export function LandingStreams() {
   const pick = (next: StreamStep) => { if (!isSample(next)) return; setFocus(next.tech); setStepId(next.id); setPlaying(true); scrollTo("streams-stage", "center"); };
 
   return <section id="streams" className={styles.landing} aria-labelledby="streams-title">
-    <div className={styles.head}>
-      <p className={styles.kicker}><MonitorPlay size={15} aria-hidden="true" />{tr("MCB Streams · by Master Class Buddy", "MCB Streams · Master Class Buddy द्वारा")}</p>
-      <h2 id="streams-title" data-h2="">{tr("Complete courses, ", "पूरे कोर्स, ")}<em>{tr("step by step.", "चरण दर चरण।")}</em></h2>
-      <p className={styles.lede}>{tr("Study one step at a time, from the first lesson to exam-ready, with notes beside every video. Every step plays in Full HD or better.",
-        "पहले पाठ से परीक्षा की तैयारी तक, एक-एक चरण पढ़ें, हर वीडियो के साथ नोट्स। हर चरण फ़ुल HD या बेहतर में।")}</p>
-      <ul className={styles.stats}>
-        <li><b>{totals.playlists}</b>{tr("complete courses", "पूरे कोर्स")}</li><li><b>{totals.lessons}</b>{tr("steps", "चरण")}</li>
-        <li><b>{courseTime(totals.seconds).replace(/ \d+ min$/, "")}</b>{tr("of learning", "की पढ़ाई")}</li><li><b>{totals.uhd}</b>{tr("in 4K Ultra HD", "4K अल्ट्रा HD में")}</li>
-      </ul>
-      <div className={styles.headActions}>
-        <Link className={styles.cta} href="/streams">{tr("Explore every MCB course", "MCB के सभी कोर्स देखें")}<ArrowRight size={16} aria-hidden="true" /></Link>
-        {last && techs.includes(last.tech) && <Link className={styles.ghost} href={streamsHref(last.tech, last.id)}><CirclePlay size={16} aria-hidden="true" />{tr("Continue: ", "जारी रखें: ")}{last.title}</Link>}
+    <div className={`${styles.head} ${styles.headGrid}`}>
+      <div className={styles.headText}>
+        <p className={`${styles.kicker} ${styles.headKicker}`}><MonitorPlay size={15} aria-hidden="true" />{tr("MCB Streams · by Master Class Buddy", "MCB Streams · Master Class Buddy द्वारा")}</p>
+        <h2 id="streams-title" data-h2="">{tr("Complete courses, ", "पूरे कोर्स, ")}<em>{tr("step by step.", "चरण दर चरण।")}</em></h2>
+        <p className={styles.lede}>{tr("Study one step at a time, from the first lesson to exam-ready, with notes beside every video. Every step plays in Full HD or better.",
+          "पहले पाठ से परीक्षा की तैयारी तक, एक-एक चरण पढ़ें, हर वीडियो के साथ नोट्स। हर चरण फ़ुल HD या बेहतर में।")}</p>
+        <div className={styles.headActions}>
+          <Link className={styles.headCta} href="/streams">{tr("Explore every MCB course", "MCB के सभी कोर्स देखें")}<span className={styles.headCtaArrow}><ArrowRight size={16} aria-hidden="true" /></span></Link>
+          {last && techs.includes(last.tech) && <Link className={styles.continue} href={streamsHref(last.tech, last.id)} style={{ "--accent": techInfo(last.tech).color } as CSSProperties}>
+            <span className={styles.continueIcon}><Play size={15} fill="currentColor" aria-hidden="true" /></span>
+            <span className={styles.continueText}><small>{tr("Continue where you left off", "जहाँ छोड़ा था वहीं से जारी रखें")}<i>{techInfo(last.tech).name}</i></small><b>{last.title}</b></span>
+            <ArrowRight className={styles.continueArrow} size={16} aria-hidden="true" />
+          </Link>}
+        </div>
       </div>
+      <dl className={styles.statBoard}>
+        <div data-tone="lavender"><dt><span className={styles.statIcon}><Library size={15} aria-hidden="true" /></span>{tr("Complete courses", "पूरे कोर्स")}</dt><dd>{totals.playlists}</dd></div>
+        <div data-tone="mint"><dt><span className={styles.statIcon}><ListChecks size={15} aria-hidden="true" /></span>{tr("Steps", "चरण")}</dt><dd>{totals.lessons.toLocaleString("en-IN")}</dd></div>
+        <div data-tone="sky"><dt><span className={styles.statIcon}><Clock size={15} aria-hidden="true" /></span>{tr("Hours of learning", "घंटे की पढ़ाई")}</dt><dd>{Math.round(totals.seconds / 3600)}</dd></div>
+        <div data-tone="sunrise"><dt><span className={styles.statIcon}><Sparkles size={15} aria-hidden="true" /></span>{tr("Steps in 4K Ultra HD", "4K अल्ट्रा HD में चरण")}</dt><dd>{totals.uhd}</dd></div>
+      </dl>
     </div>
 
     {/* Links to every learning lab on the page. Since 2026-12-03 the labs sit in their own categories further down

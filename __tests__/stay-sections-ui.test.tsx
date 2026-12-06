@@ -41,3 +41,18 @@ test("nothing is shown until the stream holds the whole day", () => {
   expect(screen.getByRole("status").textContent).toMatch(/Loading today/);
   expect(screen.queryByRole("region")).toBeNull();
 });
+
+test("a band pages its visitors ten rows at a time", () => {
+  const many = streamVisitors(indexVisits(Array.from({ length: 23 }, (_, i) => read(`quick${String(i).padStart(4, "0")}`, `q${i}`, NOW - 3600_000 - i * 60_000, 20)).flat(), []), NOW);
+  render(<StaySections everyone={many} from={FROM} ownHosts={[]} ready />);
+  const band = within(screen.getByRole("region", { name: "Visitors who stayed under 1 minute" }));
+  const bodyRows = () => band.getAllByRole("row").length - 1;
+  expect(bodyRows()).toBe(10);
+  expect(band.getByText("Showing 1–10 of 23")).toBeTruthy();
+  fireEvent.click(band.getByRole("button", { name: "Next page" }));
+  expect(band.getByText("Showing 11–20 of 23")).toBeTruthy();
+  fireEvent.click(band.getByRole("button", { name: "3" }));
+  expect(band.getByText("Showing 21–23 of 23")).toBeTruthy();
+  expect(bodyRows()).toBe(3);
+  expect((band.getByRole("button", { name: "Next page" }) as HTMLButtonElement).disabled).toBe(true);
+});

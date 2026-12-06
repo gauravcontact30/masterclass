@@ -33,20 +33,36 @@
 .entryCheck { position: absolute; top: 11px; right: 10px; color: color-mix(in srgb, var(--lab-accent) 80%, #fff); }
 
 /* The jump list to every lab, under the Board Exam Lab. */
-.nav { display: grid; gap: 12px; padding: 16px clamp(14px, 2vw, 20px); border: 1px solid var(--s-line); border-radius: 20px; background: #fff; }
-.navHead { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: 8px; row-gap: 2px; margin: 0; }
+/* Learning labs nav (landing Streams): the heading beside a grid of lab tiles, each a jump to its lab further down. */
+.nav { display: grid; grid-template-columns: minmax(200px, .8fr) minmax(0, 2.2fr); align-items: center; gap: 16px 28px; padding: clamp(16px, 2.4vw, 24px); border: 1px solid var(--s-line); border-radius: 22px;
+  background: linear-gradient(135deg, #fff, color-mix(in srgb, var(--s-clay) 5%, #fff)); }
+.navHead { display: grid; grid-template-columns: auto minmax(0, 1fr); align-self: start; align-items: center; column-gap: 10px; row-gap: 4px; margin: 0; }
 .navHead svg { color: var(--s-clay); }
-.navHead b { font-size: 15px; color: var(--s-ink); }
-.navHead small { grid-column: 1 / -1; font-size: 13px; color: var(--s-muted); }
-.navList { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
-.navList a { --dot: var(--s-clay); display: inline-flex; align-items: center; gap: 8px; max-width: 100%; padding: 6px 12px 6px 6px; border: 1px solid var(--s-line); border-radius: 999px;
-  background: var(--s-paper, #fff); font-size: 13.5px; font-weight: 600; color: var(--s-read); text-decoration: none; transition: border-color .15s, color .15s; }
-.navList a:hover { border-color: var(--dot); color: var(--s-ink); }
+.navHead b { font-size: 17px; font-weight: 700; color: var(--s-ink); }
+.navHead small { grid-column: 1 / -1; text-align: left; font-size: 13.5px; line-height: 1.5; color: var(--s-muted); }
+.navList { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(200px, 100%), 1fr)); gap: 10px; margin: 0; padding: 0; list-style: none; }
+.navList a { --dot: var(--s-clay); display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; height: 100%; padding: 10px 14px 10px 10px; border: 1px solid var(--s-line); border-radius: 16px;
+  background: #fff; color: var(--s-read); text-decoration: none; box-sizing: border-box; transition: border-color .15s, box-shadow .2s, transform .2s; }
+.navList a:hover { border-color: var(--dot); box-shadow: 0 14px 28px -22px color-mix(in srgb, var(--dot) 80%, #000); transform: translateY(-1px); }
 .navList a:focus-visible { outline: 3px solid var(--s-clay); outline-offset: 2px; }
-.navIcon { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 999px; flex: none;
-  background: color-mix(in srgb, var(--dot) 10%, #fff); border: 1px solid color-mix(in srgb, var(--dot) 16%, #fff); color: color-mix(in srgb, var(--dot) 80%, #fff); }
-.navNo { font-size: 11px; font-weight: 700; color: color-mix(in srgb, var(--dot) 55%, #8a8a8a); font-variant-numeric: tabular-nums; }
-.navArrow { color: var(--s-muted); flex: none; }
+.navIcon { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; flex: none;
+  background: color-mix(in srgb, var(--dot) 12%, #fff); color: color-mix(in srgb, var(--dot) 85%, #000); }
+.navName { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: baseline; column-gap: 6px; min-width: 0; }
+.navName b { overflow: hidden; font-size: 14.5px; font-weight: 650; white-space: nowrap; text-overflow: ellipsis; color: var(--s-ink); }
+.navName small { grid-column: 1 / -1; font-size: 12px; color: var(--s-muted); }
+.navNo { font-size: 11.5px; font-weight: 700; color: color-mix(in srgb, var(--dot) 70%, #6a6a6a); font-variant-numeric: tabular-nums; }
+.navArrow { color: var(--dot); flex: none; transition: transform .2s; }
+.navList a:hover .navArrow { transform: translateY(2px); }
+@media (max-width: 900px) { .nav { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 640px) {
+  .navList { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .navList a { grid-template-columns: auto minmax(0, 1fr); gap: 8px; padding: 8px; border-radius: 14px; }
+  .navIcon { width: 32px; height: 32px; border-radius: 10px; }
+  .navName b { font-size: 13.5px; white-space: normal; line-height: 1.25; }
+  .navName small, .navArrow, .navNo { display: none; }
+}
+@media (max-width: 380px) { .navList a { grid-template-columns: minmax(0, 1fr); min-height: 44px; padding: 8px 10px; } .navIcon { display: none; } }
+@media (prefers-reduced-motion: reduce) { .navList a, .navArrow { transition: none; } .navList a:hover, .navList a:hover .navArrow { transform: none; } }
 
 /* Medium switch of a Hindi-first lab (TET, user request 2026-12-01): the switch, then one line on what it changes. */
 .medium { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 10px 12px; border: 1px solid color-mix(in srgb, var(--lab-accent) 22%, var(--s-line)); border-radius: 14px; background: linear-gradient(135deg, var(--lab-soft) 0%, #fff 75%); }

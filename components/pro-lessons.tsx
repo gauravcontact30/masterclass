@@ -13,7 +13,6 @@ import { CodeBlock } from "./pro-markdown";
 import { dayIndex, ProHero, readList, TrackSelect, useProLevel, useProTrack, writeList } from "./pro-learn-shared";
 import styles from "./pro-learn.module.css";
 import { BrandOrGlyph } from "./topic-media";
-import { LearningResources } from "./learning-resources";
 import { LearningPath, RecallDeck, StatStrip } from "./learning-studio";
 import { TechnologySections } from "./technology-sections";
 import { DeepCourseTopics } from "./deep-course-topics";
@@ -57,7 +56,6 @@ function Reader({ lesson, track, siblings, done, builtIn, onToggleDone, onBack, 
       <div className={styles.articleMeta}><span className={styles.level} data-level={lesson.level}>{lesson.level}</span><span className={styles.cat}>{lesson.minutes} min read</span></div>
       <p className={styles.lead}>{lesson.lead || lesson.summary}</p>
       {lesson.sections.map(section => <Section key={section.h} section={section}/>)}
-      <LearningResources key={track.id} technology={track.name} />
       {!!lesson.takeaways.length && <div className={styles.takeaways}><h3>Key takeaways</h3><ul>{lesson.takeaways.map(item => <li key={item}>{item}</li>)}</ul></div>}
       {(previous || next) && <nav className={styles.articleNav} aria-label="Lesson navigation">
         {previous ? <button onClick={() => onOpen(previous)}><small>← Previous</small><b>{previous.title}</b></button> : <span/>}

@@ -61,7 +61,6 @@
 .pages small { display: inline; margin: 0; }
 .place { display: inline-flex; align-items: center; gap: 6px; }
 .empty { margin: 0; padding: 14px; border: 1px dashed var(--c-line); border-radius: 12px; background: #fff; font-size: 13.5px; color: #6b6a64; }
-.pager { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 
 .note { display: flex; gap: 8px; margin: 0; padding: 12px 14px; border: 1px solid #e8e4da; border-radius: 14px; background: #faf8f3; font-size: 12.5px; line-height: 1.55; color: #5e5d59; }
 .note svg { flex: none; margin-top: 2px; color: #2f6b55; }
