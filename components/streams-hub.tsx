@@ -1,7 +1,7 @@
 "use client";
-import { useDeferredValue, useEffect, useId, useMemo, useState, type CSSProperties } from "react";
+import { useDeferredValue, useEffect, useId, useMemo, useRef, useState, type CSSProperties } from "react";
 import Link from "@/components/site-link";
-import { ArrowLeft, ArrowRight, BookOpenText, CheckCircle2, ChevronLeft, ChevronRight, Circle, Clock, Gauge, LayoutGrid, Layers, ListVideo, MonitorPlay, Play, Search, SkipBack, SkipForward, Sparkles, TriangleAlert, X } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowRight, BookOpenText, CheckCircle2, ChevronLeft, ChevronRight, Circle, Clock, CornerDownLeft, Gauge, LayoutGrid, Layers, Lightbulb, ListVideo, MonitorPlay, Play, Search, SkipBack, SkipForward, Sparkles, TriangleAlert, X, type LucideIcon } from "lucide-react";
 import { useIndiaAccess } from "./audience-provider";
 import { pageWindow, QualityBadge } from "./streams-explorer";
 import { McbCover } from "./streams-cover";
@@ -10,7 +10,6 @@ import { StepList, StreamPlayer, useStreamProgress } from "./streams-player";
 import { GROUP_ICON, TECH_ICON } from "./streams-icons";
 import { clockTime, courseTime, findStep, isTech, playlist, quality, STREAM_GROUPS, streamsHref, streamTotals, suggest, techInfo, techsIn, visibleGroups, type StreamGroup, type StreamStep, type StreamTech, type Suggestion } from "@/lib/streams";
 import styles from "./streams-hub.module.css";
-import search from "./streams-explorer.module.css";
 import player from "./streams.module.css";
 import { PointList } from "@/components/point-list";
 
@@ -94,20 +93,25 @@ export function StreamsHub() {
           <p className={styles.kicker}><span className={styles.live} aria-hidden="true" /><MonitorPlay size={15} aria-hidden="true" />MCB Streams</p>
           <h1 id="streams-hub-title">Learn step by step, in Ultra HD.</h1>
           <p className={styles.lede}>Video playlists that take you from the first lesson to exam-ready, one step at a time. Every step plays in Full HD or better, with study notes beside it. The first step of every course is free; members watch them all and pick up where they left off.</p>
+          <div className={styles.finder}>
           <HubSearch techs={techs} onPlaylist={id => openPlaylist(id)} onStep={pickStep} />
           <div className={styles.popular} role="group" aria-label="Popular playlists">
             <span>Popular</span>
             {POPULAR.filter(id => techs.includes(id)).slice(0, 7).map(id => { const Icon = TECH_ICON[id];
               return <button key={id} type="button" onClick={() => openPlaylist(id)} style={{ "--accent": techInfo(id).color } as CSSProperties}><Icon size={14} aria-hidden="true" />{techInfo(id).name}</button>; })}
           </div>
+          </div>
           <ul className={styles.stats}>
-            <li><b>{totals.playlists}</b>playlists</li><li><b>{totals.lessons.toLocaleString("en-IN")}</b>steps</li><li><b>{courseTime(totals.seconds).replace(/ \d+ min$/, "")}</b>of learning</li><li><b>{totals.uhd}</b>in 4K Ultra HD</li>
+            <li data-stat="playlists"><span className={styles.statIcon}><Layers size={16} aria-hidden="true" /></span><b>{totals.playlists}</b><small>playlists</small></li>
+            <li data-stat="steps"><span className={styles.statIcon}><ListVideo size={16} aria-hidden="true" /></span><b>{totals.lessons.toLocaleString("en-IN")}</b><small>steps</small></li>
+            <li data-stat="hours"><span className={styles.statIcon}><Clock size={16} aria-hidden="true" /></span><b>{courseTime(totals.seconds).replace(/ \d+ min$/, "")}</b><small>of learning</small></li>
+            <li data-stat="uhd"><span className={styles.statIcon}><Sparkles size={16} aria-hidden="true" /></span><b>{totals.uhd}</b><small>in 4K Ultra HD</small></li>
           </ul>
         </div>
-        <VideoWall techs={techs} />
+        <div className={styles.wallClip}><VideoWall techs={techs} /></div>
         <nav className={styles.jump} aria-label="Categories">
           {groups.map(g => { const info = STREAM_GROUPS.find(x => x.id === g)!; const Icon = GROUP_ICON[g]; const n = techs.filter(t => techInfo(t).group === g).length;
-            return <a key={g} href={`#${g}`} data-group={g}><span><Icon size={16} aria-hidden="true" /></span>{info.name}<small>{n} {n === 1 ? "playlist" : "playlists"}</small></a>; })}
+            return <a key={g} href={`#${g}`} data-group={g}><span className={styles.jumpIcon}><Icon size={18} aria-hidden="true" /></span><b>{info.name}</b><small>{n} {n === 1 ? "playlist" : "playlists"}</small><ArrowDown className={styles.jumpArrow} size={16} aria-hidden="true" /></a>; })}
         </nav>
       </section>
 
@@ -291,29 +295,96 @@ function PlaylistView({ tech, stepId, playing, done, onBack, onPick, onPlay, onT
   </div>;
 }
 
-/** Search every visible playlist: picking a playlist opens it, picking a step plays it (or opens it in the dashboard). */
+const KINDS: { id: Suggestion["kind"] | "all"; name: string; group: string; icon: LucideIcon }[] = [
+  { id: "all", name: "All", group: "All", icon: LayoutGrid },
+  { id: "playlist", name: "Playlists", group: "Playlists", icon: Layers },
+  { id: "chapter", name: "Chapters", group: "Chapters", icon: BookOpenText },
+  { id: "lesson", name: "Steps", group: "Steps", icon: Play },
+  { id: "topic", name: "Topics", group: "Topics inside steps", icon: Lightbulb },
+];
+const KIND_ICON = Object.fromEntries(KINDS.map(k => [k.id, k.icon])) as Record<Suggestion["kind"], LucideIcon>;
+const KIND_ACTION: Record<Suggestion["kind"], string> = { playlist: "Open", chapter: "Play", lesson: "Play", topic: "Play" };
+
+/** The label with every searched word marked, so a visitor sees why it matched. */
+function Marked({ text, query }: { text: string; query: string }) {
+  const terms = query.trim().toLowerCase().split(/\s+/).filter(Boolean).map(t => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+  if (!terms.length) return <>{text}</>;
+  const parts = text.split(new RegExp(`(${terms.join("|")})`, "gi"));
+  return <>{parts.map((part, i) => i % 2 ? <mark key={i}>{part}</mark> : part)}</>;
+}
+
+/**
+ * Search every visible playlist (redesigned 2026-12-06): one field with a clear button and a "/" shortcut, and a panel of
+ * suggestions grouped by kind, with icon filters (all, playlists, chapters, steps, topics) and keyboard hints.
+ * Picking a playlist opens it; picking a chapter, step or topic plays that step.
+ */
 function HubSearch({ techs, onPlaylist, onStep }: { techs: StreamTech[]; onPlaylist: (id: StreamTech) => void; onStep: (step: StreamStep) => void }) {
-  const [query, setQuery] = useState(""); const deferred = useDeferredValue(query); const [highlighted, setHighlighted] = useState(-1); const listId = useId();
-  const results = useMemo(() => suggest(deferred, techs, 8), [deferred, techs]);
-  const choose = (s: Suggestion) => { setQuery(""); setHighlighted(-1); const step = findStep(s.lesson); if (s.kind === "playlist" || !step) onPlaylist(s.tech); else onStep(step); };
-  return <div className={`${search.search} ${styles.search}`}>
-    <Search size={17} aria-hidden="true" className={search.searchIcon} />
-    <input type="text" role="combobox" aria-expanded={results.length > 0} aria-controls={listId} aria-autocomplete="list" aria-activedescendant={highlighted >= 0 ? `${listId}-${highlighted}` : undefined}
-      aria-label="Search playlists, steps and topics" placeholder="Search a subject, exam or topic… e.g. “trigonometry”, “UPSC”, “React”" value={query}
-      onChange={e => { setQuery(e.target.value); setHighlighted(-1); }}
-      onKeyDown={e => {
-        if (e.key === "ArrowDown") { e.preventDefault(); setHighlighted(h => Math.min(results.length - 1, h + 1)); }
-        else if (e.key === "ArrowUp") { e.preventDefault(); setHighlighted(h => Math.max(-1, h - 1)); }
-        else if (e.key === "Enter" && highlighted >= 0 && results[highlighted]) { e.preventDefault(); choose(results[highlighted]); }
-        else if (e.key === "Escape") setQuery("");
-      }} />
-    {query && <button type="button" className={search.clearSearch} onClick={() => setQuery("")} aria-label="Clear search"><X size={15} aria-hidden="true" /></button>}
-    {results.length > 0 && <ul id={listId} role="listbox" className={search.suggestions} aria-label="Suggestions">
-      {results.map((s, i) => { const Icon = TECH_ICON[s.tech]; return <li key={`${s.kind}-${s.label}-${s.lesson ?? ""}`} id={`${listId}-${i}`} role="option" aria-selected={i === highlighted}
-        onPointerDown={e => { e.preventDefault(); choose(s); }} onPointerEnter={() => setHighlighted(i)} style={{ "--accent": techInfo(s.tech).color } as CSSProperties}>
-        <span className={search.sugIcon}><Icon size={15} aria-hidden="true" /></span>
-        <span className={search.sugText}><b>{s.label}</b><small>{s.kind === "playlist" ? "Playlist" : s.kind === "chapter" ? "Chapter" : s.kind === "lesson" ? "Step" : "Topic"} · {s.detail}</small></span>
-      </li>; })}
-    </ul>}
+  const [query, setQuery] = useState(""); const deferred = useDeferredValue(query); const [highlighted, setHighlighted] = useState(-1);
+  const [kind, setKind] = useState<Suggestion["kind"] | "all">("all"); const [focused, setFocused] = useState(false);
+  const listId = useId(); const input = useRef<HTMLInputElement>(null);
+  const all = useMemo(() => suggest(deferred, techs, 60), [deferred, techs]);
+  const counts = useMemo(() => { const c: Record<string, number> = { all: all.length }; for (const s of all) c[s.kind] = (c[s.kind] ?? 0) + 1; return c; }, [all]);
+  const results = useMemo(() => (kind === "all" ? all : all.filter(s => s.kind === kind)).slice(0, 12), [all, kind]);
+  const groups = KINDS.slice(1).map(k => ({ ...k, items: results.map((s, i) => ({ s, i })).filter(r => r.s.kind === k.id) })).filter(g => g.items.length);
+  const open = focused && query.trim().length > 0;
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement | null;
+      if (e.key !== "/" || e.ctrlKey || e.metaKey || e.altKey || t?.closest("input, textarea, select, [contenteditable='true']")) return;
+      e.preventDefault(); input.current?.focus();
+    };
+    window.addEventListener("keydown", onKey); return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  const clear = () => { setQuery(""); setHighlighted(-1); setKind("all"); input.current?.focus(); };
+  const choose = (s: Suggestion) => { setQuery(""); setHighlighted(-1); setKind("all"); input.current?.blur(); const step = findStep(s.lesson); if (s.kind === "playlist" || !step) onPlaylist(s.tech); else onStep(step); };
+  const keep = (e: { preventDefault(): void }) => e.preventDefault();
+
+  return <div className={styles.search} data-open={open || undefined}>
+    <div className={styles.sxField}>
+      <Search size={18} aria-hidden="true" className={styles.sxIcon} />
+      <input ref={input} type="text" role="combobox" aria-expanded={open && results.length > 0} aria-controls={listId} aria-autocomplete="list" aria-activedescendant={open && highlighted >= 0 ? `${listId}-${highlighted}` : undefined}
+        aria-label="Search playlists, steps and topics" placeholder="Search a subject, exam or topic…" value={query} enterKeyHint="search" autoComplete="off" spellCheck={false}
+        onFocus={() => setFocused(true)} onBlur={() => setFocused(false)}
+        onChange={e => { setQuery(e.target.value); setHighlighted(-1); }}
+        onKeyDown={e => {
+          if (e.key === "ArrowDown") { e.preventDefault(); setHighlighted(h => Math.min(results.length - 1, h + 1)); }
+          else if (e.key === "ArrowUp") { e.preventDefault(); setHighlighted(h => Math.max(-1, h - 1)); }
+          else if (e.key === "Enter" && results.length) { e.preventDefault(); choose(results[Math.max(0, highlighted)]); }
+          else if (e.key === "Escape") { if (query) { e.preventDefault(); setQuery(""); setHighlighted(-1); } else input.current?.blur(); }
+        }} />
+      {query ? <button type="button" className={styles.sxClear} onPointerDown={keep} onClick={clear} aria-label="Clear search"><X size={14} aria-hidden="true" />Clear</button>
+        : <kbd className={styles.sxKey} aria-hidden="true">/</kbd>}
+    </div>
+    {open && <div className={styles.sxPanel} onPointerDown={keep}>
+      <div className={styles.sxFilters} role="group" aria-label="Show">
+        {KINDS.map(k => { const Icon = k.icon; const n = counts[k.id] ?? 0;
+          return <button key={k.id} type="button" aria-pressed={kind === k.id} disabled={k.id !== "all" && !n} onClick={() => { setKind(k.id); setHighlighted(-1); }}>
+            <Icon size={14} aria-hidden="true" />{k.name}<span>{n > 59 ? "60+" : n}</span></button>; })}
+      </div>
+      {results.length ? <ul id={listId} role="listbox" className={styles.sxList} aria-label="Suggestions">
+        {groups.map(g => <li key={g.id} role="presentation">
+          <span className={styles.sxGroup} id={`${listId}-g-${g.id}`}>{g.group}</span>
+          <ul role="group" aria-labelledby={`${listId}-g-${g.id}`}>
+            {g.items.map(({ s, i }) => { const Icon = TECH_ICON[s.tech]; const Kind = KIND_ICON[s.kind];
+              return <li key={`${s.kind}-${s.label}-${s.lesson ?? ""}`} id={`${listId}-${i}`} role="option" aria-selected={i === highlighted}
+                onClick={() => choose(s)} onPointerEnter={() => setHighlighted(i)} style={{ "--accent": techInfo(s.tech).color } as CSSProperties}>
+                <span className={styles.sxTech}><Icon size={16} aria-hidden="true" /><i><Kind size={10} aria-hidden="true" /></i></span>
+                <span className={styles.sxText}><b><Marked text={s.label} query={deferred} /></b><small>{s.detail}</small></span>
+                <span className={styles.sxGo} aria-hidden="true">{KIND_ACTION[s.kind]}<CornerDownLeft size={13} /></span>
+              </li>; })}
+          </ul>
+        </li>)}
+      </ul>
+      : <div className={styles.sxEmpty} role="status">
+          <b>No matches for “{query.trim()}”</b>
+          <span>Try a subject, an exam or a skill, such as “algebra”, “NEET” or “Docker”.</span>
+        </div>}
+      <p className={styles.sxFoot} aria-hidden="true">
+        <span><kbd>↑</kbd><kbd>↓</kbd>move</span><span><kbd>↵</kbd>open</span><span><kbd>esc</kbd>clear</span>
+        <em>{all.length > 59 ? "60+" : all.length} {all.length === 1 ? "match" : "matches"}</em>
+      </p>
+    </div>}
   </div>;
 }
