@@ -415,7 +415,7 @@ export function LandingApiDocs({ data, member: known }: Readonly<{ data: Landing
     <article ref={sheet} className={styles.guide} aria-label="API Docs preview">
       <div className={styles.guideRail} role="group" aria-label="Technologies" onPointerEnter={warm} onFocus={warm}>
         {rail.map(item => <button type="button" key={item.id} aria-pressed={item.id === guideId} onClick={() => choose(item.id)}>
-          {item.logo ? <Image src={item.logo} alt="" width={22} height={22} loading="lazy" unoptimized={item.logo.endsWith(".svg")} /> : <em aria-hidden="true">{item.icon}</em>}<span>{item.name}</span><small>{count(item.count)}</small>
+          {item.logo ? <Image src={item.logo} alt={`${item.name} logo`} aria-hidden="true" width={22} height={22} loading="lazy" unoptimized={item.logo.endsWith(".svg")} /> : <em aria-hidden="true">{item.icon}</em>}<span>{item.name}</span><small>{count(item.count)}</small>
         </button>)}
       </div>
       <div className={styles.guideSheet}>
@@ -424,7 +424,7 @@ export function LandingApiDocs({ data, member: known }: Readonly<{ data: Landing
           <div className={styles.guideTop} key={`top-${guide.id}`}>
             <div className={styles.guideHead}>
               <div className={styles.guideTitle}>
-                {guide.logo && <span className={styles.guideLogo}><Image src={guide.logo} alt="" width={34} height={34} loading="lazy" unoptimized={guide.logo.endsWith(".svg")} /></span>}
+                {guide.logo && <span className={styles.guideLogo}><Image src={guide.logo} alt={`${guide.name} logo`} width={34} height={34} loading="lazy" unoptimized={guide.logo.endsWith(".svg")} /></span>}
                 <div className={styles.guideName}>{guide.name}{guide.version && <small>{guide.version}</small>}</div>
                 {guide.id === data.guides[0]?.id && <span className={styles.guidePick}><Star size={12} aria-hidden="true" />This week&apos;s pick</span>}
               </div>
@@ -436,7 +436,8 @@ export function LandingApiDocs({ data, member: known }: Readonly<{ data: Landing
           </div>
           {found?.tech === guide.id && <FoundApi key={`found-${found.name}`} found={found} guide={guide} type={typeOf(found.kind)} member={member} href={entryHref(found.name)} onClose={() => setFound(null)} />}
           <GuideTabs key={`tabs-${guide.id}`} guide={guide} typeOf={typeOf} />
-          {seen && <ApiStudio key={`studio-${guide.id}`} id={guide.id} name={guide.name} kinds={data.types} count={guide.count} />}
+          {/* In the first HTML (its heading and frame, for crawlers); it loads its APIs once the section has been seen. */}
+          <ApiStudio key={`studio-${guide.id}`} id={guide.id} name={guide.name} kinds={data.types} count={guide.count} active={seen} />
           {member
             ? <>
               <p className={styles.guideLabel}><Sparkles size={14} aria-hidden="true" />All {count(guide.count)} {guide.name} APIs are open to you</p>

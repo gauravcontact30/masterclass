@@ -22,7 +22,7 @@ export function LandingAnswers({ monthly, yearly, updated }: Readonly<{ monthly:
         <p className={styles.updated}>Last updated <time dateTime={updated}>{readableDate(updated)}</time>. New content arrives every Monday at 00:00 IST.</p>
       </div>
       <div className={styles.landing}><AnswerList answers={landingAnswers({ monthly, yearly })} closing={<div className={styles.item}>
-        <Image className={styles.icon} src="/images/landing/answers/ask.png" alt="" width={96} height={96} loading="lazy" />
+        <Image className={styles.icon} src="/images/landing/answers/ask.png" alt="Ask support a question" width={96} height={96} loading="lazy" />
         <div className={styles.askTitle}>Still have a question?</div>
         <p>Write, call or message us on Instagram. The Contact page lists every way to reach support.</p>
         <Link className={styles.askLink} href="/contact" prefetch={false}>Contact support<ArrowRight size={15} aria-hidden="true" /></Link>

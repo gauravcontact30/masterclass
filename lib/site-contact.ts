@@ -1,6 +1,6 @@
 /*
  * The business's own contact details, address and social profiles, supplied by the owner on 31 Oct 2026. One source
- * for the footers, the Contact page, the Organization / LocalBusiness structured data (lib/seo.ts) and /llms.txt, so
+ * for the footers, the Contact page, the Organization / OnlineBusiness structured data (lib/seo.ts) and /llms.txt, so
  * they never disagree.
  */
 export const SUPPORT = {

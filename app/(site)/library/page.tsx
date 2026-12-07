@@ -65,7 +65,7 @@ export default async function LibraryHub() {
         const Icon = section.icon;
         return <li key={section.href} style={tone(index)}><Link href={section.href} className={styles.card}>
           <span className={styles.cover}>{/* The first row is on screen at load (the first cover is the LCP element): no lazy loading there. */}
-          <Image src={section.image} alt="" fill sizes="(max-width: 600px) calc(100vw - 32px), (max-width: 920px) calc(50vw - 40px), 290px" className={styles.coverImage}
+          <Image src={section.image} alt={section.title} fill sizes="(max-width: 600px) calc(100vw - 32px), (max-width: 920px) calc(50vw - 40px), 290px" className={styles.coverImage}
             loading={index < 3 ? "eager" : undefined} fetchPriority={index === 0 ? "high" : undefined} /></span>
           <span className={styles.icon} aria-hidden="true"><Icon size={20} strokeWidth={1.9} /></span>
           <b>{section.title}</b>
@@ -81,7 +81,7 @@ export default async function LibraryHub() {
       <ul className={styles.picks}>{picks.map((item, index) => {
         const Icon = item.icon;
         return <li key={item.href} style={tone(index + 3)}><Link href={item.href} className={styles.pick}>
-          <span className={styles.pickIcon} aria-hidden="true">{item.image ? <Image src={item.image} alt="" width={28} height={28} /> : <Icon size={18} strokeWidth={1.9} />}</span>
+          <span className={styles.pickIcon} aria-hidden="true">{item.image ? <Image src={item.image} alt={item.title} width={28} height={28} /> : <Icon size={18} strokeWidth={1.9} />}</span>
           <span className={styles.pickText}><small>{item.kind}</small><b>{item.title}</b><span>{item.body}</span></span>
         </Link></li>;
       })}</ul>

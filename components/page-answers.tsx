@@ -11,9 +11,9 @@ export function AnswerList({ answers, closing }: Readonly<{ answers: Answers; cl
     <JsonLd data={[faqSchema(answers.faqs), ...(answers.howTo ? [howToSchema(answers.howTo.name, answers.howTo.steps)] : [])]} />
     {answers.howTo && <div className={styles.how}>
       <h3>{answers.howTo.name}</h3>
-      <ol>{answers.howTo.steps.map((step, at) => { const icon = answers.howTo?.icons?.[at]; return <li key={step}>{icon && <Image className={styles.icon} src={icon} alt="" width={96} height={96} loading="lazy" />}<span>{step}</span></li>; })}</ol>
+      <ol>{answers.howTo.steps.map((step, at) => { const icon = answers.howTo?.icons?.[at]; return <li key={step}>{icon && <Image className={styles.icon} src={icon} alt={step} width={96} height={96} loading="lazy" />}<span>{step}</span></li>; })}</ol>
     </div>}
-    <div className={styles.list}>{answers.faqs.map(item => <article key={item.question} className={styles.item}>{item.icon && <Image className={styles.icon} src={item.icon} alt="" width={96} height={96} loading="lazy" />}<h3>{item.question}</h3><p>{item.answer}</p></article>)}{closing}</div>
+    <div className={styles.list}>{answers.faqs.map(item => <article key={item.question} className={styles.item}>{item.icon && <Image className={styles.icon} src={item.icon} alt={item.question} width={96} height={96} loading="lazy" />}<h3>{item.question}</h3><p>{item.answer}</p></article>)}{closing}</div>
   </>;
 }
 

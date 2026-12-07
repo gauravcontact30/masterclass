@@ -204,7 +204,7 @@ function Strip({ news, index, show, running, hi, onPick }: { news: LandingNewsDa
       return <li key={meta.id}>
         <button type="button" aria-current={at === index || undefined} onClick={() => onPick(at)} data-state={at < index ? "done" : at === index ? "now" : undefined}>
           <span className={styles.stripPicture}>
-            {show && <Image src={thumb ?? `/images/news/${meta.id}.webp`} unoptimized={Boolean(thumb)} alt="" fill sizes="(max-width: 1199px) 160px, 140px" loading="lazy" style={{ objectFit: "cover" }} />}
+            {show && <Image src={thumb ?? `/images/news/${meta.id}.webp`} unoptimized={Boolean(thumb)} alt={meta.title} fill sizes="(max-width: 1199px) 160px, 140px" loading="lazy" style={{ objectFit: "cover" }} />}
             <span className={styles.stripNumber} aria-hidden="true">{two(at + 1)}</span>
             <span className={styles.stripName}><Icon size={13} aria-hidden="true" /><span>{meta.short}</span></span>
           </span>

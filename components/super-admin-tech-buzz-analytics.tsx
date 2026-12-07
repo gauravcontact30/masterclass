@@ -29,7 +29,7 @@ const dayLabel = (date: string) => DAY.format(Date.parse(`${date}T00:00:00Z`));
 /** The track's real technology logos (public/images/tech), shown after its name. */
 function TrackLogos({ track, size = 18 }: { track: string; size?: number }) {
   const logos = dailyTrackTechIds(track).map(id => techLogo(id)).filter((src): src is string => !!src);
-  return logos.length ? <span className={styles.trackLogos} aria-hidden="true">{logos.map(src => <Image key={src} src={src} alt="" width={size} height={size} />)}</span> : null;
+  return logos.length ? <span className={styles.trackLogos} aria-hidden="true">{logos.map(src => <Image key={src} src={src} alt={`${track} technology logo`} width={size} height={size} />)}</span> : null;
 }
 
 function StatCard({ tone, icon, label, value, note }: { tone: string; icon: ReactNode; label: string; value: ReactNode; note: string }) {

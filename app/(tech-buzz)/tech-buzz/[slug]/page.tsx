@@ -1,7 +1,7 @@
 import { JsonLd } from "@/components/json-ld";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
-import { siteName, siteUrl, BRAND_SUFFIX, TITLE_MAX } from "@/lib/seo";
+import { fullDescription, seoTitle, siteName, siteUrl, BRAND_SUFFIX, TITLE_MAX } from "@/lib/seo";
 import { getPublishedTechBuzzArticle, listPublishedTechBuzzArticles, withUnsplashCovers } from "@/lib/server/tech-buzz-storage";
 import { TechBuzzArticleView } from "@/components/tech-buzz-article-view";
 import { isTechnologyStory, techIdOf, toCard, toPreview } from "@/lib/tech-buzz-public";
@@ -36,12 +36,19 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   }
 
   const canonicalUrl = `/tech-buzz/${article.slug}`;
+  // Search results show about 60 characters of a title and 120–160 of a description: a long headline is cut at its
+  // natural break, and a short standfirst gets what the story is (its technology, category and length).
+  const headline = seoTitle(article.title);
+  const description = fullDescription(article.subtitle,
+    `A ${article.readTimeMinutes}-minute ${article.technology} story on Tech Buzz by ${siteName}.`,
+    `A ${article.readTimeMinutes}-minute ${article.technology} story on Tech Buzz.`,
+    "Written for working developers.");
 
   return {
     // The root template appends "| MasterClass Buddy"; a "| Tech Buzz" here too pushed most titles past 70 characters.
     // A headline too long to share the line with the brand goes alone (search results show about 60 characters).
-    title: article.title.length + BRAND_SUFFIX.length <= TITLE_MAX ? article.title : { absolute: article.title },
-    description: article.subtitle,
+    title: headline.length + BRAND_SUFFIX.length <= TITLE_MAX ? headline : { absolute: headline },
+    description,
     keywords: [
       article.technology,
       article.category,
@@ -64,8 +71,8 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
       type: "article",
       url: canonicalUrl,
       siteName,
-      title: `${article.title} | Tech Buzz`,
-      description: article.subtitle,
+      title: `${headline} | Tech Buzz`,
+      description,
       publishedTime: article.publishedAt,
       authors: [article.author.name],
       tags: article.tags,
@@ -74,8 +81,8 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     },
     twitter: {
       card: "summary_large_image",
-      title: `${article.title} | Tech Buzz`,
-      description: article.subtitle
+      title: `${headline} | Tech Buzz`,
+      description
     }
   };
 }

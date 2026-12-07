@@ -249,7 +249,7 @@ export function TechBuzzWrite({ initial, stories: initialStories, authorName }: 
         {preview ? <StoryPreview story={current} authorName={authorName} technology={tech.label} words={words} /> : <>
           <div className={styles.cover}>
             {meta.coverImage
-              ? <span className={styles.coverImage}><Image src={meta.coverImage} alt="" fill sizes="(max-width: 800px) 100vw, 720px" /><button type="button" onClick={() => editMeta({ coverImage: "" })} aria-label="Remove cover"><X size={15} /></button></span>
+              ? <span className={styles.coverImage}><Image src={meta.coverImage} alt="Story cover" fill sizes="(max-width: 800px) 100vw, 720px" /><button type="button" onClick={() => editMeta({ coverImage: "" })} aria-label="Remove cover"><X size={15} /></button></span>
               : <label className={styles.coverPick}>
                   {uploading === "cover" ? <Loader2 size={18} className={styles.spin} aria-hidden="true" /> : <ImagePlus size={18} aria-hidden="true" />}
                   {uploading === "cover" ? "Uploading…" : "Add a cover picture"}
@@ -352,7 +352,7 @@ function Part({ title, icon, onRemove, children }: { title: string; icon: ReactN
 /** How the story will read once published. */
 function StoryPreview({ story, authorName, technology, words }: { story: InkStory; authorName: string; technology: string; words: number }) {
   return <article className={styles.preview}>
-    {story.coverImage && <span className={styles.coverImage}><Image src={story.coverImage} alt="" fill sizes="(max-width: 800px) 100vw, 720px" /></span>}
+    {story.coverImage && <span className={styles.coverImage}><Image src={story.coverImage} alt={story.title || "Story cover"} fill sizes="(max-width: 800px) 100vw, 720px" /></span>}
     <p className={styles.previewMeta}>{technology} · {Math.max(1, Math.round(words / 220))} min read · by {authorName}</p>
     <RouteH1>{story.title || "Untitled story"}</RouteH1>
     {story.subtitle && <p className={styles.previewSubtitle}>{story.subtitle}</p>}

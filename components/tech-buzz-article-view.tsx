@@ -344,10 +344,10 @@ export function TechBuzzArticleView({ article, related, prevStory, nextStory, to
           <div className={styles.storyMast}>
             {logoOf(article) && (article.techId
               ? <Link href={`/tech-buzz?topic=${encodeURIComponent(article.techId)}`} className={styles.mastLogo} aria-label={`${trackCount} ${trackCount === 1 ? "story" : "stories"} on ${techLabel}`} title={`${trackCount} ${trackCount === 1 ? "story" : "stories"} on ${techLabel}`}>
-                <Image src={logoOf(article)!} alt="" width={26} height={26} />
+                <Image src={logoOf(article)!} alt={`${techLabel} logo`} aria-hidden="true" width={26} height={26} />
                 {trackCount > 1 && <small aria-hidden="true">{trackCount}</small>}
               </Link>
-              : <span className={styles.mastLogo}><Image src={logoOf(article)!} alt="" width={26} height={26} /></span>)}
+              : <span className={styles.mastLogo}><Image src={logoOf(article)!} alt={`${techLabel} logo`} aria-hidden="true" width={26} height={26} /></span>)}
             <div className={styles.mastRows}>
               <nav aria-label="Breadcrumb" className={styles.breadcrumbs}>
                 <ol>
@@ -371,7 +371,7 @@ export function TechBuzzArticleView({ article, related, prevStory, nextStory, to
             <div className={styles.authorLeft}>
               <Image
                 src={article.author.avatar}
-                alt=""
+                alt={article.author.name}
                 width={52}
                 height={52}
                 className={styles.authorAvatar}
@@ -416,7 +416,7 @@ export function TechBuzzArticleView({ article, related, prevStory, nextStory, to
         <figure className={styles.coverImageWrapper}>
           <Image
             src={article.coverImage}
-            alt=""
+            alt={article.title}
             fill
             className={styles.coverImage}
             preload
@@ -694,7 +694,7 @@ export function TechBuzzArticleView({ article, related, prevStory, nextStory, to
                       <article className={styles.comment} aria-label={`Comment by ${c.author.name}`}>
                         <header className={styles.commentHead}>
                           {c.author.avatar
-                            ? <Image src={c.author.avatar} alt="" width={32} height={32} className={styles.commentAvatar} unoptimized />
+                            ? <Image src={c.author.avatar} alt={c.author.name} width={32} height={32} className={styles.commentAvatar} unoptimized />
                             : <span className={styles.commentInitial} aria-hidden="true">{c.author.name.charAt(0).toUpperCase()}</span>}
                           <p className={styles.commentWho}>
                             <b>{c.author.name}</b>
@@ -738,7 +738,7 @@ export function TechBuzzArticleView({ article, related, prevStory, nextStory, to
           <footer className={styles.authorBottomCard}>
             <Image
               src={article.author.avatar}
-              alt=""
+              alt={article.author.name}
               width={64}
               height={64}
               className={styles.authorBioAvatar}
@@ -771,7 +771,7 @@ export function TechBuzzArticleView({ article, related, prevStory, nextStory, to
                 </span>
                 <span className={styles.storyNavTitle}>{prevStory.title}</span>
                 <span className={styles.storyNavMeta}>
-                  {logoOf(prevStory) && <Image src={logoOf(prevStory)!} alt="" width={15} height={15} />}
+                  {logoOf(prevStory) && <Image src={logoOf(prevStory)!} alt={`${prevStory.technology} logo`} aria-hidden="true" width={15} height={15} />}
                   <span>{shortTech(prevStory.technology)}</span>
                   <span aria-hidden="true">·</span>
                   <span>{prevStory.readTimeMinutes} min read</span>
@@ -787,7 +787,7 @@ export function TechBuzzArticleView({ article, related, prevStory, nextStory, to
                 </span>
                 <span className={styles.storyNavTitle}>{nextStory.title}</span>
                 <span className={styles.storyNavMeta}>
-                  {logoOf(nextStory) && <Image src={logoOf(nextStory)!} alt="" width={15} height={15} />}
+                  {logoOf(nextStory) && <Image src={logoOf(nextStory)!} alt={`${nextStory.technology} logo`} aria-hidden="true" width={15} height={15} />}
                   <span>{shortTech(nextStory.technology)}</span>
                   <span aria-hidden="true">·</span>
                   <span>{nextStory.readTimeMinutes} min read</span>
@@ -818,7 +818,7 @@ export function TechBuzzArticleView({ article, related, prevStory, nextStory, to
                   <span className={styles.moreBlogCardCover}>
                     <Image
                       src={rel.coverImage}
-                      alt=""
+                      alt={rel.title}
                       fill
                       className={styles.moreBlogCoverImg}
                       sizes="(max-width: 640px) 100vw, 33vw"
@@ -826,7 +826,7 @@ export function TechBuzzArticleView({ article, related, prevStory, nextStory, to
                     />
                     {logoOf(rel) && (
                       <span className={styles.moreBlogLogo}>
-                        <Image src={logoOf(rel)!} alt="" width={18} height={18} />
+                        <Image src={logoOf(rel)!} alt={`${rel.technology} logo`} aria-hidden="true" width={18} height={18} />
                       </span>
                     )}
                   </span>

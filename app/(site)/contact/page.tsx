@@ -40,7 +40,7 @@ export default function ContactPage() {
       <p>Find MasterClass Buddy on Instagram.</p>
       <SiteContactLinks socialOnly labelled />
       <h2>Frequently asked questions</h2>
-      <div className={styles.faq}>{FAQ.map(item => <details key={item.question}><AccordionSummary>{item.question}</AccordionSummary><p>{item.answer}</p></details>)}</div>
+      <div className={styles.faq}>{FAQ.map(item => <details key={item.question}><AccordionSummary><h3>{item.question}</h3></AccordionSummary><p>{item.answer}</p></details>)}</div>
     </div>
   </>;
 }

@@ -48,7 +48,7 @@ export function LearningCards({ blocks }: { blocks: CardBlock[] }) {
 function Thumbnail({ block, className }: { block: CardBlock; className: string }) {
   const [failed, setFailed] = useState(false);
   const tone = TONES.find(t => t.value === block.tone) ?? TONES[0];
-  if (block.thumbnailUrl && !failed) return <div className={className}><ContentImage src={block.thumbnailUrl} alt="" width={1200} height={800} loading="lazy" decoding="async" onError={() => setFailed(true)} /></div>;
+  if (block.thumbnailUrl && !failed) return <div className={className}><ContentImage src={block.thumbnailUrl} alt={block.title} width={1200} height={800} loading="lazy" decoding="async" onError={() => setFailed(true)} /></div>;
   // No picture yet (or it failed): the upload's tone, so the card still has a cover.
   return <div className={className} data-empty style={{ "--thumb-fill": tone.fill, "--thumb-edge": tone.edge } as CSSProperties} aria-hidden="true"><BookOpen size={34} /></div>;
 }

@@ -143,7 +143,7 @@ function CodeCarousel({ logoOf, showcase, member, reason }: { logoOf: Record<str
       <div key={slide.id} className={styles.slide} data-dir={dir > 0 ? "next" : "prev"} aria-live={running ? "off" : "polite"}>
         <div className={styles.specimenHead}>
           <p className={styles.apiName}>
-            {slide.logos.map(id => logo(id) ? <span key={id} className={styles.apiLogo}><Image src={logo(id)!} alt="" width={20} height={20} unoptimized={logo(id)!.endsWith(".svg")} /></span> : null)}
+            {slide.logos.map(id => logo(id) ? <span key={id} className={styles.apiLogo}><Image src={logo(id)!} alt={`${id} logo`} aria-hidden="true" width={20} height={20} unoptimized={logo(id)!.endsWith(".svg")} /></span> : null)}
             <code>{slide.api}</code><span className={styles.kind}>{slide.kind}</span><span className={styles.pkg}>{slide.pkg}</span>
           </p>
           <p className={styles.syntax}><code>{slide.syntax}</code></p>
@@ -166,7 +166,7 @@ function CodeCarousel({ logoOf, showcase, member, reason }: { logoOf: Record<str
         return <li key={item.id} style={{ "--edge": item.accent } as CSSProperties}>
           <button type="button" data-state={state} aria-current={i === index ? "step" : undefined} aria-label={`${item.label}${i === index ? " (showing)" : ""}`} onClick={() => go(i)}>
             <span className={styles.stepTop}>
-              <span className={styles.stepLogo}>{src ? <Image src={src} alt="" width={16} height={16} loading="lazy" unoptimized={src.endsWith(".svg")} /> : <b>{item.short[0]}</b>}</span>
+              <span className={styles.stepLogo}>{src ? <Image src={src} alt={`${item.label} logo`} aria-hidden="true" width={16} height={16} loading="lazy" unoptimized={src.endsWith(".svg")} /> : <b>{item.short[0]}</b>}</span>
               <span className={styles.stepLabel}>{item.short}</span>
               <span className={styles.stepNum} aria-hidden="true">{pad(i + 1)}</span>
             </span>

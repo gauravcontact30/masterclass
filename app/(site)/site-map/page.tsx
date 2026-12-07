@@ -40,7 +40,7 @@ function technologies(): Technology[] {
 
 function Logo({ src, name, size = 32 }: Readonly<{ src: string | null; name: string; size?: number }>) {
   if (!src) return <span className={styles.initial} aria-hidden="true">{name[0]}</span>;
-  return <Image src={src} alt="" width={size} height={size} unoptimized={src.endsWith(".svg")} className={PALE_LOGOS.test(src) ? `${styles.logo} ${styles.plate}` : styles.logo} />;
+  return <Image src={src} alt={`${name} logo`} aria-hidden="true" width={size} height={size} unoptimized={src.endsWith(".svg")} className={PALE_LOGOS.test(src) ? `${styles.logo} ${styles.plate}` : styles.logo} />;
 }
 
 function LinkList({ links }: Readonly<{ links: { href: string; label: string }[] }>) {

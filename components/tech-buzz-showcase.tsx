@@ -108,8 +108,8 @@ function CardClap({ card, tone }: { card: TechBuzzCard; tone: "light" | "dark" }
 function Cover({ card, className, sizes, eager = false }: { card: TechBuzzCard; className?: string; sizes: string; eager?: boolean }) {
   const logo = logoOf(card);
   return <span className={`${styles.cover} ${className ?? ""}`} style={{ "--tone": card.color } as CSSProperties}>
-    {card.coverImage ? <Image src={card.coverImage} alt="" fill sizes={sizes} quality={75} loading={eager ? "eager" : undefined} fetchPriority={eager ? "high" : undefined} loader={isUnsplash(card.coverImage) ? unsplashLoader : undefined} unoptimized={unoptimizedRemote(card.coverImage)} /> : null}
-    {logo && <span className={styles.coverLogo}><Image src={logo} alt="" width={20} height={20} /></span>}
+    {card.coverImage ? <Image src={card.coverImage} alt={card.title} fill sizes={sizes} quality={75} loading={eager ? "eager" : undefined} fetchPriority={eager ? "high" : undefined} loader={isUnsplash(card.coverImage) ? unsplashLoader : undefined} unoptimized={unoptimizedRemote(card.coverImage)} /> : null}
+    {logo && <span className={styles.coverLogo}><Image src={logo} alt={`${card.technology} logo`} aria-hidden="true" width={20} height={20} /></span>}
   </span>;
 }
 
@@ -128,7 +128,7 @@ const newestFirst = (a: TechBuzzCard, b: TechBuzzCard) => b.publishedAt.localeCo
 
 function TrackLogos({ track }: { track: string }) {
   const logos = dailyTrackTechIds(track).map(id => techLogo(id)).filter((src): src is string => !!src);
-  return logos.length ? <span className={styles.trackLogos} aria-hidden="true">{logos.map(src => <Image key={src} src={src} alt="" width={16} height={16} />)}</span> : null;
+  return logos.length ? <span className={styles.trackLogos} aria-hidden="true">{logos.map(src => <Image key={src} src={src} alt={`${track} technology logo`} width={16} height={16} />)}</span> : null;
 }
 
 function DailyEdition({ cards }: { cards: TechBuzzCard[] }) {
@@ -491,7 +491,7 @@ function CommunityFavourites({ cards }: { cards: TechBuzzCard[] }) {
       <div className={styles.favTabs} role="tablist" aria-label="Favourite topics">
         {shownTabs.map(tab => { const index = tabs.indexOf(tab); return <button key={tab.id} id={`tb-fav-tab-${tab.id}`} type="button" role="tab" aria-selected={tab.id === active.id} aria-controls="tb-fav-panel"
           tabIndex={tab.id === active.id || (!shownTabs.some(item => item.id === active.id) && tab === shownTabs[0]) ? 0 : -1} style={{ "--tone": tab.color } as CSSProperties} onClick={() => pick(tab.id)} onKeyDown={event => onKey(event, index)}>
-          {tab.logo ? <Image src={tab.logo} alt="" width={16} height={16} /> : <i aria-hidden="true" />}{tab.label}<span>{tab.items.length}</span>
+          {tab.logo ? <Image src={tab.logo} alt={`${tab.label} logo`} aria-hidden="true" width={16} height={16} /> : <i aria-hidden="true" />}{tab.label}<span>{tab.items.length}</span>
         </button>; })}
       </div>
       {tabPages > 1 && <button type="button" className={styles.favTabArrow} onClick={() => setTabPage(shownPage + 1)} disabled={shownPage >= tabPages - 1} aria-label="More topics"><ChevronRight size={16} aria-hidden="true" /></button>}
@@ -584,7 +584,7 @@ function TechnologySections({ cards }: { cards: TechBuzzCard[] }) {
     <div className={styles.groupTabs} role="tablist" aria-label="Technologies">
       {tabs.map((item, index) => Math.floor(index / TECH_TABS_PER_PAGE) !== tabPage ? null : <button key={item.id} id={`tb-tab-${item.id}`} type="button" role="tab" aria-selected={tab === item.id} aria-controls="tb-tabpanel" tabIndex={tab === item.id ? 0 : -1}
         style={{ "--tone": item.color, "--tint": item.tint } as CSSProperties} onClick={() => setTab(item.id)} onKeyDown={event => onKey(event, index)}>
-        {item.logo && <Image src={item.logo} alt="" width={16} height={16} />}{item.label}<span>{item.count}</span>
+        {item.logo && <Image src={item.logo} alt={`${item.label} logo`} aria-hidden="true" width={16} height={16} />}{item.label}<span>{item.count}</span>
       </button>)}
     </div>
     {tabPages > 1 && <nav className={styles.tabPager} aria-label="Technology tab pages">

@@ -77,7 +77,7 @@ export function TechnologyModal({
             <div className={styles.iconBadge}>
               <Image
                 src={`/images/tech/${tech.icon}.png`}
-                alt=""
+                alt={`${tech.name} logo`}
                 width={26}
                 height={26}
                 priority

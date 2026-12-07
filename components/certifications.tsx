@@ -114,7 +114,7 @@ export function Certifications({ initialTrack }: { initialTrack?: string }) {
           <nav aria-label={`${name} certification tracks`}><ul className={styles.tracks}>
             {group.map(item => { const count = Math.min(done[item.id]?.length ?? 0, item.steps.length); return <li key={item.id}>
               <button type="button" className={styles.track} aria-pressed={item.id === track.id} onClick={() => choose(item.id, true)}>
-                <span className={styles.trackCover}><Image src={`/images/landing/certifications/${item.id}.webp`} alt="" fill sizes="(max-width: 640px) 90vw, 260px" /></span>
+                <span className={styles.trackCover}><Image src={`/images/landing/certifications/${item.id}.webp`} alt={`${item.title} certification path`} fill sizes="(max-width: 640px) 90vw, 260px" /></span>
                 <span className={styles.trackName}>{item.title}</span>
                 {item.isNew && <span className={styles.newMark}>New</span>}
                 <span className={styles.trackMeta}>{count ? `${count} of ${item.steps.length} steps done` : `${item.steps.length} steps · ${item.certificates.length} ${item.certificates.length === 1 ? "certificate" : "certificates"}`}</span>
@@ -170,7 +170,7 @@ function TrackDetail({ track, done, onToggle }: { track: CertTrack; done: Set<nu
         </dl>
       </div>
       <div className={styles.side}>
-      <span className={styles.overviewCover}><Image src={`/images/landing/certifications/${track.id}.webp`} alt="" fill sizes="(max-width: 760px) 100vw, 300px" /></span>
+      <span className={styles.overviewCover}><Image src={`/images/landing/certifications/${track.id}.webp`} alt={`${track.title} certification path`} fill sizes="(max-width: 760px) 100vw, 300px" /></span>
       <div className={styles.progress}>
         <p><b>{percent}%</b> complete</p>
         <div className={styles.bar} role="progressbar" aria-label={`${track.title} progress`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent}><span style={{ width: `${percent}%` }} /></div>

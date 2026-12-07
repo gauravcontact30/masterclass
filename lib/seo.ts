@@ -100,6 +100,10 @@ export const siteKeywords = [
   "MCB Streams", "4K programming video courses", "step-by-step coding video playlists", "Next.js 16 video course", "React 19 video course",
   "system design video course", "LangGraph video course", "n8n automation video course", "DSA video course", "Python video course",
   "DevOps tools video course", "AWS services video course",
+  // MCB Streams playlists added since (2026-12-07, the live playlists on /streams): testing, backends and the AI stack
+  "TypeScript video course", "TanStack Query video course", "Zustand video course", "Jest and React Testing Library course",
+  "Playwright end-to-end testing course", "FastAPI video course", "NestJS video course", "advanced JavaScript and TypeScript course",
+  "LangChain video course", "LangSmith tutorial video", "Langflow tutorial video", "DevOps on AWS course", "IELTS video lessons",
   // Learning labs in MCB Streams on the home page (2026-11-28): sample papers, test series, questions with answers and
   // chapter-wise syllabus for each lab. The first sample paper of every exam is free there.
   "free sample papers with answers", "online test series", "mock test with answers", "chapter wise questions and answers",
@@ -122,7 +126,8 @@ export const siteKeywords = [
  * which reads as stuffing; the full list stays in the keywords meta tag, which Bing reads.
  */
 export const siteTopics = [
-  "Agentic AI and AI agents", "Next.js and React", "TypeScript and JavaScript", "Python", "AWS, Docker and Kubernetes", "System design",
+  "Agentic AI and AI agents", "Next.js and React", "TypeScript and JavaScript", "Python, FastAPI and NestJS backends", "Testing with Jest and Playwright",
+  "AWS, DevOps, Docker and Kubernetes", "System design", "Data structures and algorithms", "Step-by-step video courses in 4K",
   "Interview questions and answers", "Board exam preparation (UP Board, CBSE, ICSE)", "Competitive and government exam preparation",
   "TET (CTET, UPTET)", "IELTS preparation", "English vocabulary with Hindi meanings",
 ];
@@ -141,7 +146,7 @@ export const PUBLIC_PAGES: readonly PublicPage[] = [
   { path: "/contact", title: "Contact & support", label: "Contact", description: "Get help with your MasterClass account, membership, billing or study content, and find answers to common questions.", changeFrequency: "yearly", priority: 0.5 },
   { path: "/privacy", title: "Privacy policy", label: "Privacy", description: "How MasterClass collects, uses and protects your account, payment and learning data, and what stays only in your browser.", changeFrequency: "yearly", priority: 0.3 },
   { path: "/terms", title: "Terms & conditions", label: "Terms", description: "The terms that apply when you create a MasterClass account, buy a membership and use study content and AI-assisted answers.", changeFrequency: "yearly", priority: 0.3 },
-  { path: "/streams", title: "MCB Streams: 4K Step-by-Step Videos", label: "MCB Streams", description: "Step-by-step video playlists in Full HD and 4K: Next.js, React, TypeScript, Python, DSA, AI agents, n8n, AWS, DevOps, system design and IELTS.", changeFrequency: "weekly", priority: 0.9 },
+  { path: "/streams", title: "MCB Streams: 4K Step-by-Step Videos", label: "MCB Streams", description: "Step-by-step video playlists in Full HD and 4K: Next.js, React, TypeScript, testing, Python, DSA, AI agents, n8n, AWS, DevOps, system design and IELTS.", changeFrequency: "weekly", priority: 0.9 },
   { path: "/tech-buzz", title: "Tech Buzz: Developer-Rated Tech Blogs", label: "Tech Buzz", description: "Five new tech blogs every Monday, one per track: Agentic AI, System Design, AWS & DevOps, Kubernetes & Docker, and Next.js & React. Rated by developers.", changeFrequency: "weekly", priority: 0.95 },
   { path: "/board-exams", title: "UP Board, CBSE & ICSE Class 10–12 Prep", label: "Board Exams", description: "Class 10 and 12 prep for UP Board, CBSE and ICSE: chapter-wise questions with worked answers, MCQs and past papers, in English and Hindi.", changeFrequency: "weekly", priority: 0.9 },
   { path: "/competitive-exams", title: "SSC, Bank, Railway, NDA & UPSC Questions", label: "Competitive Exams", description: "Government exam prep for SSC, banks, railways, NDA, UPSC, state PSC and police: 400+ questions per exam with explanations and model answers.", changeFrequency: "weekly", priority: 0.9 },
@@ -193,12 +198,16 @@ const PAGE_KEYWORDS: Partial<Record<PublicPage["path"], string[]>> = {
   ],
   "/about": ["about MasterClass Buddy", "MasterClass Buddy"],
   "/contact": ["contact MasterClass Buddy", "MasterClass Buddy support"],
+  // The playlists the page shows everyone today (2026-12-07): tech and IELTS, each with steps. Exam playlists are shown by
+  // region and empty playlists are hidden, so neither is named here.
   "/streams": [
-    "MCB Streams", "video playlists", "4K video courses", "Full HD coding tutorials", "video course with notes", "Next.js 16 video course", "Next.js video course", "TypeScript video course", "Playwright tutorial", "FastAPI course", "NestJS course", "DSA video course", "DevOps tools course", "n8n video course", "ICSE class 10 video", "ISC class 12 video", "React 19 video course", "class 10 maths video", "class 12 physics video",
-    "UPSC video lectures", "SSC preparation videos", "bank PO video classes", "IELTS video lessons",
-    "system design video course", "LangChain video course", "LangGraph video course", "LangSmith tutorial video", "Langflow tutorial video",
-    "Python video course", "Zustand tutorial video", "TanStack Query video course", "AWS services video course", "Docker and Kubernetes video course",
-    "data structures and algorithms videos", "Jest and React Testing Library course"
+    "MCB Streams", "step-by-step video playlists", "4K video courses", "Full HD coding tutorials", "free coding video course",
+    "Next.js 16 video course", "React 19 video course", "TypeScript video course", "advanced JavaScript and TypeScript course",
+    "TanStack Query video course", "TanStack Router tutorial", "Zustand tutorial video", "Jest and React Testing Library course", "Playwright end-to-end testing tutorial",
+    "Python video course", "FastAPI course", "NestJS course",
+    "LangChain video course", "LangGraph video course", "LangSmith tutorial video", "Langflow tutorial video", "LangServe migration", "n8n video course",
+    "AWS video course", "DevOps on AWS course", "DevOps tools course", "Docker and Kubernetes video course",
+    "system design video course", "DSA video course", "data structures and algorithms videos", "IELTS video lessons"
   ],
   "/tech-buzz": [
     "Tech Buzz", "weekly tech blogs", "Agentic AI blog", "LangChain blog", "LangGraph blog", "n8n automation blog",
@@ -209,7 +218,8 @@ const PAGE_KEYWORDS: Partial<Record<PublicPage["path"], string[]>> = {
 const NO_KEYWORDS = new Set<PublicPage["path"]>(["/privacy", "/terms", "/refund-policy"]);
 
 export function pageMetadata(path: PublicPage["path"]): Metadata {
-  const { title, description } = publicPage(path);
+  const { title, description: text } = publicPage(path);
+  const description = fullDescription(text, `Start free on ${siteName}, with worked examples and answers.`, `Start free on ${siteName}.`);
   const home = path === "/";
   const keywords = PAGE_KEYWORDS[path] ?? (home ? siteKeywords : undefined);
   return {
@@ -227,6 +237,41 @@ export function pageMetadata(path: PublicPage["path"]): Metadata {
 /** Characters of a title search results show before cutting it off, and what the root layout's title template adds. */
 export const TITLE_MAX = 60;
 export const BRAND_SUFFIX = ` | ${siteName}`;
+/** Shortest description search engines and SEO checkers treat as complete (120–160 is the recommended range). */
+export const DESCRIPTION_MIN = 120;
+/** Longest description search results show whole. */
+const DESCRIPTION_MAX = 158;
+
+/**
+ * A title that fits the 60 characters search results show (2026-12-07: SEO checkers flagged 70–82 character headlines).
+ * A long headline is cut at its natural break ("Langflow: Prototyping AI Workflows…" keeps "Langflow: Prototyping AI
+ * Workflows Visually"), else at the last whole word, never mid-word and never ending on a joining word.
+ */
+export function seoTitle(title: string, max = TITLE_MAX): string {
+  const clean = title.replace(/\s+/g, " ").trim();
+  if (clean.length <= max) return clean;
+  // The headline up to its first natural break that leaves 25–60 characters: the clause after "then", a dash or a question
+  // mark, then the subtitle after a colon, and last a comma (which may split a list, so it comes after the colon).
+  for (const breaker of [/,?\s+then\s+/i, /\s+[—–]\s+|\s+-\s+/, /(?<=\?)\s+/, /:\s+/, /,\s+/]) {
+    const head = clean.split(breaker)[0].replace(/[\s,;:–—-]+$/, "");
+    if (head.length >= 25 && head.length <= max) return head;
+  }
+  const cut = clean.slice(0, max + 1);
+  return cut.slice(0, cut.lastIndexOf(" ")).replace(/\s+(and|or|the|a|an|of|to|for|with|in|on|from|by|then|as)$/i, "").replace(/[\s,;:–—-]+$/, "");
+}
+
+/** A description of at least DESCRIPTION_MIN characters: a short one gets true context sentences until it is long enough. */
+export function fullDescription(text: string, ...extras: string[]): string {
+  let out = text.replace(/\s+/g, " ").trim();
+  for (const extra of extras) {
+    if (out.length >= DESCRIPTION_MIN) break;
+    const next = `${out}${/[.!?…]$/.test(out) ? "" : "."} ${extra}`;
+    // Only whole sentences: one that would run past what search results show is skipped for a shorter one.
+    if (next.length <= DESCRIPTION_MAX) out = next;
+  }
+  return snippet(out);
+}
+
 /** The most descriptive of several titles, longest first, that search results show whole; the last one if none fits. */
 export function fitTitle(...candidates: [string, ...string[]]): string {
   return candidates.find(candidate => candidate.length <= TITLE_MAX) ?? candidates[candidates.length - 1];
@@ -237,8 +282,9 @@ export function fitTitle(...candidates: [string, ...string[]]): string {
  * handbooks), which is not in PUBLIC_PAGES: canonical URL, Open Graph and Twitter cards, all from one title and
  * description.
  */
-export function learningMetadata({ path, title, description: full, keywords }: { path: `/${string}`; title: string; description: string; keywords?: string[] }): Metadata {
-  const description = snippet(full);
+export function learningMetadata({ path, title: headline, description: text, keywords }: { path: `/${string}`; title: string; description: string; keywords?: string[] }): Metadata {
+  const title = seoTitle(headline);
+  const description = fullDescription(text, `Free to read on ${siteName}, with examples.`, `Free on ${siteName}.`);
   return {
     // Search results show about 60 characters of a title. When "| MasterClass Buddy" would push a generated title past
     // that, the title goes alone: the page's own words stay visible, and the brand is still in og:site_name and the
@@ -261,7 +307,7 @@ export const EXAM_PORTAL_COPY = {
   competitive: { title: "Competitive Exams · NDA, Defence, Banks, Railways, SSC, UPSC, CBI and Income Tax", description: "Government exam prep for NDA, defence, banks, railways, SSC, UPSC, TET and more: most-asked questions, model answers and mock tests, in English and Hindi." },
 } as const;
 export function examMetadata({ title, description, path }: { title: string; description: string; path: `/${string}` }): Metadata {
-  const full = `${title} · MasterClass Exams`, text = snippet(description);
+  const full = `${title} · MasterClass Exams`, text = fullDescription(description, "Chapter-wise questions with answers, mock tests and past papers, in English and Hindi.");
   return {
     title, description: text,
     openGraph: { type: "website", url: path, siteName, title: full, description: text, locale: "en_IN", images: [ogImage] },
@@ -312,12 +358,14 @@ export function organizationSchema(prices?: { monthly:number; yearly:number }) {
     priceSpecification: { "@type": "UnitPriceSpecification", price: String(price), priceCurrency: "INR", unitCode: unit, referenceQuantity: { "@type": "QuantitativeValue", value: 1, unitCode: unit } },
   });
   return {
-    "@context": "https://schema.org", "@type": ["Organization", "EducationalOrganization", "LocalBusiness"], "@id": `${url}#organization`, name: siteName, alternateName: ["Master Class Buddy", "masterclassbuddy.com"], url,
+    "@context": "https://schema.org", "@type": ["Organization", "EducationalOrganization", "OnlineBusiness"], "@id": `${url}#organization`, name: siteName, alternateName: ["Master Class Buddy", "masterclassbuddy.com"], url,
     // A raster logo (Google's logo guidance asks for a crawlable image of at least 112×112); the SVG stays the favicon.
     logo: { "@type": "ImageObject", url: new URL("/brand/masterclass-mark-512.png", url).href, width: 512, height: 512 },
     image: new URL(ogImagePath, url).href,
     description: siteDescription, slogan: "Your buddy for tech careers, board exams and competitive exams.", areaServed: "IN", knowsLanguage: HINDI_ENABLED ? ["en", "hi"] : ["en"],
-    // Support contact, postal address and social profiles (lib/site-contact.ts); the address makes it a LocalBusiness.
+    // Support contact, postal address and social profiles (lib/site-contact.ts). OnlineBusiness, not LocalBusiness (2026-12-07):
+    // learning happens online and nobody visits the address, so there are no opening hours to declare, and SEO checkers
+    // flagged a LocalBusiness without openingHoursSpecification on every page.
     // No email: it would put a plaintext address in every page's HTML for harvesters (and SEO checkers' plaintext-email
     // test); the Contact page URL stands in, and components/email-link.tsx shows the address there.
     telephone: SUPPORT.phone, address: { "@type": "PostalAddress", ...ADDRESS },
@@ -327,7 +375,7 @@ export function organizationSchema(prices?: { monthly:number; yearly:number }) {
       "React 19", "Next.js 16", "TypeScript", "JavaScript", "Python 3.12", "Node.js", "System design",
       "Agentic AI", "AI agents", "Model Context Protocol MCP", "Claude Code", "LangChain", "LangGraph", "LangSmith", "LangFlow", "n8n", "TanStack Start",
       "AWS", "Docker", "Kubernetes", "Linux", "Git", "PostgreSQL", "Redis", "FastAPI", "Go", "Rust", "Zustand", "TanStack Query",
-      "Vitest", "Playwright", "Tech interview preparation", "English vocabulary with Hindi meanings",
+      "Vitest", "Playwright", "Jest", "React Testing Library", "NestJS", "LangServe", "Data structures and algorithms", "DevOps", "Tech interview preparation", "English vocabulary with Hindi meanings",
       "Board exam preparation", "UP Board", "CBSE", "ICSE", "Class 10 and Class 12 Mathematics, Physics, Chemistry and English",
       "Competitive exam preparation", "NDA", "Defence exams", "Teacher Eligibility Test (CTET, UPTET)", "SSC", "Banking exams", "Railway exams", "UPSC Civil Services", "State PSC exams", "IELTS preparation"
     ],

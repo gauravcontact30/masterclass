@@ -40,7 +40,7 @@ export default async function Page() {
       <ul className={styles.cards}>
         {CARDS.map(card => { const info = PORTALS[card.portal]; const open = held.has(card.portal); return <li key={card.portal}>
           <div className={styles.card} data-portal-card={card.portal}>
-            <Image src={card.image} alt="" width={48} height={48} unoptimized />
+            <Image src={card.image} alt={info.name} width={48} height={48} unoptimized />
             <h2>{card.heading}</h2><p>{card.body}</p>
             <PointList points={card.points} variant="checks" />
             <div style={{ display: "flex", flexWrap: "wrap", gap: 10, marginTop: "auto" }}>

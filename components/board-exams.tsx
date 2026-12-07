@@ -55,10 +55,10 @@ const longDate = (iso: string) => new Intl.DateTimeFormat("en-IN", { weekday: "l
 const daysUntil = (iso: string) => Math.ceil((new Date(`${iso}T00:00:00+05:30`).getTime() - Date.now()) / 86400000);
 
 /** A chapter's picture, painted through the Vercel AI Gateway (npm run images:boards). Until it exists, the subject icon shows. */
-function ChapterArt({ src, icon: Icon }: { src: string | null; icon: typeof FileText }) {
+function ChapterArt({ src, icon: Icon, label }: { src: string | null; icon: typeof FileText; label: string }) {
   const [failed, setFailed] = useState(false);
   return <span className={styles.chapterArt} aria-hidden="true">
-    {src && !failed ? <Image src={src} alt="" width={320} height={213} sizes="(max-width: 640px) 50vw, 320px" onError={() => setFailed(true)} /> : <Icon size={30} />}
+    {src && !failed ? <Image src={src} alt={label} width={320} height={213} sizes="(max-width: 640px) 50vw, 320px" onError={() => setFailed(true)} /> : <Icon size={30} />}
   </span>;
 }
 const PER_PAGE = 6;
@@ -515,7 +515,7 @@ export function BoardExams({ initial, context = "exams" }: { initial?: { board?:
         {view === "important" && <p className={styles.note}><Star size={14} aria-hidden="true" />The {ranked.length} most important questions of this subject, subjective and objective together, highest rated first. Stars and the year band are our editorial rating of how regularly this type of question has appeared in board papers from 2001 to 2025, based on each chapter&apos;s weight in the board&apos;s blueprint: five stars means prepare it first. They are a study guide, not an official count from the board; open Past Papers to see the board&apos;s own papers.</p>}
 
         {view === "chapters" && <ChapterGrid cards={chapterCards} texts={chapterTexts} boardName={board.name} onOpen={openChapter}
-          art={name => <ChapterArt src={boardChapterImage(cls, subject, english(name))} icon={SUBJECT_ICON[subject]} />} />}
+          art={name => <ChapterArt src={boardChapterImage(cls, subject, english(name))} icon={SUBJECT_ICON[subject]} label={english(name)} />} />}
 
         {view === "papers" && <>
           <p className={styles.note}><History size={14} aria-hidden="true" />Question papers belong to {board.name}, so they are not copied here. Recent years are usually online; for older years, ask your school or the board&apos;s regional office.</p>

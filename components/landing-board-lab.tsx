@@ -161,7 +161,7 @@ export function LandingBoardLab({ tr, hi }: { tr: Tr; hi: boolean }) {
     <div className={styles.pickers}>
       <div className={styles.boards} role="group" aria-label={tr("Board", "बोर्ड")}>
         {BOARD_TABS.map(b => <button key={b.id} type="button" aria-pressed={b.id === board} onClick={() => choose({ board: b.id })} style={{ "--b": b.accent, "--b-soft": b.soft } as CSSProperties}>
-          <span className={styles.boardLogo}><Image src={b.logo} alt="" width={40} height={40} unoptimized /></span>
+          <span className={styles.boardLogo}><Image src={b.logo} alt={`${b.en} logo`} aria-hidden="true" width={40} height={40} unoptimized /></span>
           <span className={styles.boardText}><b>{tr(b.en, b.hi)}</b><small>{tr(...b.sub)}</small></span>
           {b.id === board && <CheckCircle2 size={18} className={styles.boardCheck} aria-hidden="true" />}
         </button>)}

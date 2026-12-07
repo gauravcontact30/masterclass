@@ -148,7 +148,8 @@ export function KeyTakeaways({ takeaways, editorScore, basedOn, classes }: {
   if (!takeaways.length && !basedOn?.length) return null;
   return <section className={classes.box} aria-label="Key takeaways">
     <div className={classes.heading}>
-      <span>What you will learn</span>
+      {/* A question heading (2026-12-07): search and answer engines read the takeaways below as its direct answer. */}
+      <h2 style={{ margin: 0, font: "inherit", letterSpacing: "inherit", color: "inherit" }}>What will you learn from this story?</h2>
       {editorScore ? <span className={classes.score} title="Score from the editor's review before publishing; stories need 4 out of 5 to go live">
         <span aria-hidden="true">{"★".repeat(Math.round(editorScore))}{"☆".repeat(5 - Math.round(editorScore))}</span> {editorScore.toFixed(1)}/5 editor review
       </span> : null}

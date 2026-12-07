@@ -67,7 +67,7 @@ export function AuthCarousel({ slides, labels, intervalMs = 5000 }: { slides: Au
       <div className={styles.slides} aria-live={rotating ? "off" : "polite"}>
         {slides.map((slide, i) => (
           <div key={slide.id} role="group" aria-roledescription="slide" aria-label={labels.position(i + 1, slides.length)} hidden={i !== index} data-animate={(moved && i === index) || undefined} className={styles.slide}>
-            <div className={styles.art} aria-hidden="true"><div className={styles.photo}>{/* The current photograph and the next, so a slide never opens on an empty frame. */}{(i === index || i === (index + 1) % slides.length) && <Image src={slide.image} alt="" fill sizes="(max-width: 899px) 100vw, 460px" priority={i === 0} unoptimized={!localImage(slide.image)} />}</div></div>
+            <div className={styles.art} aria-hidden="true"><div className={styles.photo}>{/* The current photograph and the next, so a slide never opens on an empty frame. */}{(i === index || i === (index + 1) % slides.length) && <Image src={slide.image} alt={slide.title} fill sizes="(max-width: 899px) 100vw, 460px" priority={i === 0} unoptimized={!localImage(slide.image)} />}</div></div>
             <h2 className={styles.slideTitle}>{slide.title}</h2>
             <p className={styles.slideBody}>{slide.body}</p>
           </div>

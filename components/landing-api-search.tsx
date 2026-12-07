@@ -43,7 +43,7 @@ function Highlight({ text, query }: Readonly<{ text: string; query: string }>): 
 }
 
 function TechLogo({ tech, size = 18 }: Readonly<{ tech?: LandingApiTech; size?: number }>) {
-  if (tech?.logo) return <Image src={tech.logo} alt="" width={size} height={size} loading="lazy" unoptimized={tech.logo.endsWith(".svg")} />;
+  if (tech?.logo) return <Image src={tech.logo} alt={`${tech.name} logo`} aria-hidden="true" width={size} height={size} loading="lazy" unoptimized={tech.logo.endsWith(".svg")} />;
   return <em className={styles.techGlyph} aria-hidden="true">{tech?.icon ?? <FileCode2 size={size - 4} />}</em>;
 }
 

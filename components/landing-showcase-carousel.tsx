@@ -57,7 +57,7 @@ export function ShowcaseCarousel({ slides, label, index, seen, go, playing, setP
           {seen.has(i) && <Image key={src} src={src} alt={slide.alt} fill sizes="(max-width: 960px) 100vw, 46vw" className={styles.frameImage} style={{ objectPosition: slide.focus ?? "50% 50%" }} loading="lazy"
             onError={() => setFailed(previous => previous.has(slide.id) ? previous : new Set([...previous, slide.id]))} />}
           <figcaption className={styles.caption}>
-            <p className={styles.captionKicker}>{slide.logo && <Image src={slide.logo} alt="" width={22} height={22} unoptimized />}{slide.kicker}</p>
+            <p className={styles.captionKicker}>{slide.logo && <Image src={slide.logo} alt={`${slide.kicker} logo`} aria-hidden="true" width={22} height={22} unoptimized />}{slide.kicker}</p>
             <h3 className={styles.captionTitle}>{slide.title}</h3>
             <p className={styles.captionText}>{slide.text}</p>
             <ul className={styles.captionFacts}>{slide.facts.map(fact => <li key={fact}>{fact}</li>)}</ul>
@@ -100,7 +100,7 @@ export function ShowcasePicker({ items, index, onPick, label, perPage = 3 }: Rea
       <button type="button" className={styles.pagerStep} onClick={() => onPick((index - 1 + items.length) % items.length)} aria-label={`Previous ${label.toLowerCase()}`}><ChevronLeft size={17} /></button>
       <div className={styles.pills} style={{ "--per": perPage } as React.CSSProperties}>
         {shown.map((item, k) => { const i = page * perPage + k; return <button key={item.id} type="button" className={styles.pill} aria-pressed={i === index} onClick={() => onPick(i)}>
-          {item.logo ? <Image src={item.logo} alt="" width={22} height={22} unoptimized /> : <span className={styles.pillNumber} aria-hidden="true">{String(i + 1).padStart(2, "0")}</span>}
+          {item.logo ? <Image src={item.logo} alt={`${item.label} logo`} aria-hidden="true" width={22} height={22} unoptimized /> : <span className={styles.pillNumber} aria-hidden="true">{String(i + 1).padStart(2, "0")}</span>}
           <span className={styles.pillText}><b>{item.label}</b>{item.sub && <small>{item.sub}</small>}</span>
         </button>; })}
       </div>

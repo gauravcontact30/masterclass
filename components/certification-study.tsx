@@ -113,7 +113,7 @@ function QuestionSnippet({ code }: { code?: QuestionCode }) {
 function Lesson({ step, number }: { step: StepContent; number: number }) {
   return <div className={styles.lesson}>
     <div className={styles.lead} data-picture={step.image ? "" : undefined}>
-      {step.image && <div className={styles.picture}><Image src={step.image} alt="" fill sizes="(max-width: 760px) 92vw, 420px" /></div>}
+      {step.image && <div className={styles.picture}><Image src={step.image} alt={`Step ${number}: ${step.workflow.title}`} fill sizes="(max-width: 760px) 92vw, 420px" /></div>}
       <div>
         <p className={styles.overview}>{step.overview}</p>
         <h5 className={styles.label}><Target size={14} aria-hidden="true" />By the end of step {number} you can</h5>

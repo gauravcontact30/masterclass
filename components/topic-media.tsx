@@ -25,7 +25,7 @@ export function BrandMark({ label, size = 16, className }: { label: string; size
   const isVector = asset.src.endsWith(".svg");
   return <Image
     className={className ? `${styles.mark} ${className}` : styles.mark}
-    src={asset.src} alt="" aria-hidden width={size} height={size}
+    src={asset.src} alt={`${label} logo`} aria-hidden width={size} height={size}
     unoptimized={isVector}
   />;
 }
@@ -70,7 +70,7 @@ export function TopicCover({ label, className }: { label: string; className?: st
   if (asset) {
     const credit = creditLine(asset);
     return <div className={wrapper}>
-      <Image src={asset.src} alt="" aria-hidden width={44} height={44}
+      <Image src={asset.src} alt={`${label} logo`} aria-hidden width={44} height={44}
         className={styles.coverMark} unoptimized={asset.src.endsWith(".svg")} />
       {credit && <small className={styles.credit}>{credit}</small>}
     </div>;

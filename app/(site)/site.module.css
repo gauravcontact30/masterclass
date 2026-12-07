@@ -57,6 +57,8 @@
 .banner p { margin: 0; font-family: Georgia, serif; font-size: 22px; }
 .faq details { padding: 16px 0; border-bottom: 1px solid #e8e6dc; }
 .faq summary { cursor: pointer; font-weight: 600; }
+/* The question is a heading inside the summary (question-style headings for search and answer engines). */
+.faq summary h3 { display: inline; margin: 0; font: inherit; color: inherit; }
 .faq details p { margin: 10px 0 0; }
 
 /* Tablets: the section pill drops its subtitle. */

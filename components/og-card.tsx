@@ -112,7 +112,7 @@ export function HomeOgCard({ wall, footer }: { wall: readonly (readonly OgTechno
       {row.map((tech, t) => { const [background, ink] = WALL_TONES[(r * 2 + t) % WALL_TONES.length]; return <div key={tech.name} style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", flex: 1, height: 82, marginLeft: t ? 7 : 0, borderRadius: 14, background }}>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "center", width: 38, height: 38, borderRadius: 10, background: "#ffffff" }}>
           {/* eslint-disable-next-line @next/next/no-img-element -- Satori renders plain <img> */}
-          <img src={tech.logo} width={28} height={28} alt="" />
+          <img src={tech.logo} width={28} height={28} alt={`${tech.name} logo`} />
         </div>
         <span style={{ marginTop: 5, fontSize: tech.name.length > 10 ? 11 : 12.5, fontWeight: 500, color: ink, whiteSpace: "nowrap" }}>{tech.name}</span>
       </div>; })}

@@ -20,7 +20,7 @@ export function BlogCover({ post, className }: Readonly<{ post: BlogPost; classN
   return <div className={`${styles.cover} ${className ?? ""}`} data-empty={!src || failed}>
     {src && !failed
       /* eslint-disable-next-line @next/next/no-img-element -- pre-sized WebP cover, as on the other learning cards. */
-      ? <img src={src} alt="" loading="lazy" decoding="async" onError={() => setFailed(true)} />
+      ? <img src={src} alt={post.title} loading="lazy" decoding="async" onError={() => setFailed(true)} />
       : <Coffee size={40} strokeWidth={1.4} aria-hidden="true" />}
   </div>;
 }

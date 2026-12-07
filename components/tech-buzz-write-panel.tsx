@@ -102,7 +102,7 @@ export function WritePanel({ meta, story, words, status, stateLine, activeId, st
               {WRITE_TECHNOLOGIES.map(item => <SelectItem key={item.id} value={item.id}>{item.label}</SelectItem>)}
             </SelectContent>
           </Select>
-          <p className={styles.hint}><Image src={`/images/tech/${tech.id}.png`} alt="" width={16} height={16} />Files under {tech.category}</p>
+          <p className={styles.hint}><Image src={`/images/tech/${tech.id}.png`} alt={`${tech.label} logo`} aria-hidden="true" width={16} height={16} />Files under {tech.category}</p>
         </div>
 
         <div className={styles.field}>

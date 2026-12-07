@@ -30,7 +30,7 @@ function LearningResourceShelf({ technology }: { technology: string }) {
     <header className={styles.header}><h3><Images size={16} aria-hidden="true" />Visual learning shelf</h3><span>{resources.length + links.length} resources</span></header>
     <div className={styles.grid}>{visibleLinks.map((resource, index) => <article key={`${resource.page}-${start + index}`} className={`${styles.card} ${learningCard.card}`}>
       <div className={`${styles.preview} ${styles.brandPreview}`}>
-        <Image src={resource.src} alt="" width={240} height={160} sizes="112px" />
+        <Image src={resource.src} alt={resource.title} width={240} height={160} sizes="112px" />
       </div>
       <div className={styles.caption}><small>{resource.kind}</small><h4>{resource.title}</h4>
         <span className={styles.credit}>{resource.credit}</span>

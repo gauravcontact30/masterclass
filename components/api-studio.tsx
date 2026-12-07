@@ -383,7 +383,9 @@ type Choice = { deep: true; name: string } | { deep: false; name: string };
  * /api/landing/api-reference/[pkg] and the deep dives from /api/landing/api-studio/[id]; both send locked APIs as names
  * only to non-members. `kinds` are the catalog's identifier types (labels and colours).
  */
-export function ApiStudio({ id, name, kinds = [], count }: { id: string; name: string; kinds?: KindLook[]; count?: number }) {
+/** `active`: whether to load the APIs yet. The home page renders the studio (its heading and frame) in the first HTML for
+ *  crawlers, and starts loading only once a visitor reaches it. */
+export function ApiStudio({ id, name, kinds = [], count, active = true }: { id: string; name: string; kinds?: KindLook[]; count?: number; active?: boolean }) {
   const names = STUDIO_APIS[id];
   const [state, setState] = useState<{ id: string; data: StudioResponse | null } | null>(null);
   const [data, setData] = useState<{ id: string; payload: ExplorerPayload | null } | null>(null);
@@ -392,18 +394,19 @@ export function ApiStudio({ id, name, kinds = [], count }: { id: string; name: s
   const [kind, setKind] = useState("all");
   const [onlyFree, setOnlyFree] = useState(false);
   useEffect(() => {
-    if (!names) return;
+    if (!names || !active) return;
     let live = true;
     loadStudio(id).then(result => { if (live) setState({ id, data: result }); }, () => { if (live) setState({ id, data: null }); });
     return () => { live = false; };
-  }, [id, names]);
+  }, [id, names, active]);
   useEffect(() => {
+    if (!active) return;
     let live = true;
     // Started inside a promise, so a missing or failing fetch shows the retry message instead of throwing.
     Promise.resolve().then(() => fetch(`/api/landing/api-reference/${encodeURIComponent(id)}`)).then(r => r.ok ? r.json() as Promise<ExplorerPayload> : Promise.reject(new Error(String(r.status))))
       .then(payload => { if (live) setData({ id, payload }); }, () => { if (live) setData({ id, payload: null }); });
     return () => { live = false; };
-  }, [id]);
+  }, [id, active]);
 
   const loaded = state?.id === id ? state.data : undefined;
   const tech: StudioTech | null | undefined = !names ? null : loaded === undefined ? undefined : loaded?.tech ?? null;

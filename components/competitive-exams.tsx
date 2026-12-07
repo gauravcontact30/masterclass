@@ -46,16 +46,16 @@ type Kind = "topics" | "papers" | "objective" | "subjective" | "quick" | "calend
 /** An exam's picture (npm run images:competitive); until it exists, the exam's code shows. */
 function ExamArt({ id, code }: { id: string; code: string }) {
   const [failed, setFailed] = useState(false); const src = competitiveExamImage(id);
-  return src && !failed ? <Image className={styles.examArt} src={src} alt="" aria-hidden="true" width={52} height={52} sizes="52px" onError={() => setFailed(true)} />
+  return src && !failed ? <Image className={styles.examArt} src={src} alt={`${code} exam`} aria-hidden="true" width={52} height={52} sizes="52px" onError={() => setFailed(true)} />
     : <span className={styles.examCode} aria-hidden="true">{code}</span>;
 }
 const PER_PAGE = 5;
 
 /** A subject's picture, painted through the Vercel AI Gateway (npm run images:competitive-subjects); until it exists, an icon shows. */
-function SubjectArt({ src }: { src: string | null }) {
+function SubjectArt({ src, label }: { src: string | null; label: string }) {
   const [failed, setFailed] = useState(false);
   return <span className={shared.chapterArt} aria-hidden="true">
-    {src && !failed ? <Image src={src} alt="" width={320} height={213} sizes="(max-width: 640px) 50vw, 320px" onError={() => setFailed(true)} /> : <BookOpen size={30} />}
+    {src && !failed ? <Image src={src} alt={label} width={320} height={213} sizes="(max-width: 640px) 50vw, 320px" onError={() => setFailed(true)} /> : <BookOpen size={30} />}
   </span>;
 }
 type SubjectCard = { name: string; objective: number; subjective: number; popular: number; top: string | null };
@@ -362,7 +362,7 @@ export function CompetitiveExams({ initial, context = "exams", paid = false }: {
         </table></div>
       </> : kind === "topics" ? (!source ? <div className={shared.skeleton} aria-busy="true" aria-label="Loading subjects"><span /><span /><span /></div> : <>
         <div className={shared.panelHead}><h2>{exam.name}{tr(" · Subjects & Topics", " · विषय और टॉपिक")}</h2><p aria-live="polite">{tr(`${subjectCards.length} subjects`, `${subjectCards.length} विषय`)}</p></div>
-        <SubjectGrid key={examId} cards={subjectCards} texts={subjectTexts} examName={exam.name} onOpen={openSubject} art={name => <SubjectArt key={name} src={competitiveSubjectImage(english(name))} />} />
+        <SubjectGrid key={examId} cards={subjectCards} texts={subjectTexts} examName={exam.name} onOpen={openSubject} art={name => <SubjectArt key={name} src={competitiveSubjectImage(english(name))} label={english(name)} />} />
       </>) : kind === "papers" ? (!paperSet ? <div className={shared.skeleton} aria-busy="true" aria-label="Loading papers"><span /><span /><span /></div> : <>
         <div className={shared.panelHead}><h2>{exam.name}{tr(" · Sample Papers", " · सैंपल पेपर")}</h2><p>{tr(`${paperSet.unique}+ questions with answers`, `उत्तर सहित ${paperSet.unique}+ प्रश्न`)}</p></div>
         <ExamSamplePapers key={examId} set={paperSet} boardName={exam.name} title={exam.name}

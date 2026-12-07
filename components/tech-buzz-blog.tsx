@@ -179,7 +179,7 @@ function Stars({ rating }: { rating: TechBuzzCard["rating"] }) {
 function Thumb({ card, size }: { card: TechBuzzCard; size: "list" | "grid" | "hero" }) {
   const logo = logoOf(card);
   return <span className={styles.thumb} data-size={size} style={{ "--tone": toneOf(card.technology) } as CSSProperties} title={card.photoCredit}>
-    <Image src={card.coverImage} loader={loaderFor(card.coverImage)} alt="" fill sizes={size === "hero" ? "(max-width: 1140px) 94vw, 80vw" : size === "grid" ? "(max-width: 640px) 100vw, 360px" : "140px"}
+    <Image src={card.coverImage} loader={loaderFor(card.coverImage)} alt={card.title} fill sizes={size === "hero" ? "(max-width: 1140px) 94vw, 80vw" : size === "grid" ? "(max-width: 640px) 100vw, 360px" : "140px"}
       unoptimized={remote(card.coverImage)} className={styles.thumbImage}
       // The featured cover is the page's LCP element: lazy-loading it delayed LCP (Next.js console warning, 2026-11-06).
       {...(size === "hero" ? { loading: "eager" as const, fetchPriority: "high" as const } : {})}/>
@@ -592,7 +592,7 @@ export function TechBuzzBlog({ cards, groups, showcase = false }: { cards: TechB
               onClick={() => selectTrack(track.techId)}
               title={`${track.label} — ${track.tagline}`}
             >
-              {logo && <Image src={logo} alt="" width={22} height={22} className={styles.trackPillLogo} />}
+              {logo && <Image src={logo} alt={`${track.label} logo`} aria-hidden="true" width={22} height={22} className={styles.trackPillLogo} />}
               <span className={styles.trackPillLabel}>{track.label}</span>
               {track.badge && !isSelected && <span className={styles.trackPillBadge}>{track.badge}</span>}
               {count > 0 && <span className={styles.trackPillCount}>{count}</span>}
@@ -811,7 +811,7 @@ export function TechBuzzBlog({ cards, groups, showcase = false }: { cards: TechB
                         aria-pressed={topic === item.id}
                         onClick={() => resetTo(() => { setActiveRoadmapId(null); setTopic(topic === item.id ? null : item.id); })}
                       >
-                        {techLogo(item.id) ? <Image src={techLogo(item.id)!} alt="" width={18} height={18} /> : <span className={styles.dot} aria-hidden="true" />}
+                        {techLogo(item.id) ? <Image src={techLogo(item.id)!} alt={`${item.label} logo`} aria-hidden="true" width={18} height={18} /> : <span className={styles.dot} aria-hidden="true" />}
                         <span>{item.label}</span>
                         <small>{item.count}</small>
                       </button>
@@ -872,7 +872,7 @@ export function TechBuzzBlog({ cards, groups, showcase = false }: { cards: TechB
                   <div className={styles.byline}>
                     <Image
                       src={hero.author.avatar}
-                      alt=""
+                      alt={hero.author.name}
                       width={28}
                       height={28}
                       loader={loaderFor(hero.author.avatar)}
@@ -979,7 +979,7 @@ export function TechBuzzBlog({ cards, groups, showcase = false }: { cards: TechB
                       <div className={styles.categoryTabCover}>
                         <Image
                           src={group.cover.coverImage}
-                          alt=""
+                          alt={group.cover.title}
                           fill
                           sizes="(max-width: 640px) 100vw, (max-width: 1140px) 50vw, 320px"
                           loader={loaderFor(group.cover.coverImage)}
@@ -1031,7 +1031,7 @@ export function TechBuzzBlog({ cards, groups, showcase = false }: { cards: TechB
                         <span className={styles.byline}>
                           <Image
                             src={card.author.avatar}
-                            alt=""
+                            alt={card.author.name}
                             width={22}
                             height={22}
                             loader={loaderFor(card.author.avatar)}
@@ -1113,7 +1113,7 @@ export function TechBuzzBlog({ cards, groups, showcase = false }: { cards: TechB
                 >
                   <Image
                     src={card.author.avatar}
-                    alt=""
+                    alt={card.author.name}
                     width={24}
                     height={24}
                     loader={loaderFor(card.author.avatar)}
@@ -1183,7 +1183,7 @@ export function TechBuzzBlog({ cards, groups, showcase = false }: { cards: TechB
                     <li key={card.id}>
                       <Link href={`/tech-buzz/${card.slug}`}>
                         <span className={styles.byline}>
-                          <Image src={card.author.avatar} alt="" width={18} height={18} loader={loaderFor(card.author.avatar)} unoptimized={remote(card.author.avatar)} style={{ width: "auto", height: "auto" }} />
+                          <Image src={card.author.avatar} alt={card.author.name} width={18} height={18} loader={loaderFor(card.author.avatar)} unoptimized={remote(card.author.avatar)} style={{ width: "auto", height: "auto" }} />
                           {card.author.name}
                         </span>
                         <b>{card.title}</b>

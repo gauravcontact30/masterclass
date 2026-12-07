@@ -471,7 +471,7 @@ function ResultCard({
   const [editedQuestion, setEditedQuestion] = useState(card.question);
 
   return <Card role="article" className={`${styles.card} ${learningCard.card}`} style={toneStyle(tone)} data-status={card.status} aria-current={selected || undefined} aria-label={card.question}>
-    <LearningPicture variant="card" className={styles.cardPicture} src={guideImage(card)} alt="" />
+    <LearningPicture variant="card" className={styles.cardPicture} src={guideImage(card)} alt={card.question} />
     <CardHeader className={styles.cardHead}>
       <div className={styles.cardTop}>
         <Badge className={styles.toneBadge}>{guide?.category ?? (card.status === "loading" ? "Preparing" : "Unanswered")}</Badge>

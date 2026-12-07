@@ -97,7 +97,7 @@ export function ProLessons({ lessons, aiReady }: { lessons: ProLesson[]; aiReady
   function lessonCard(lesson: ProLesson) {
     const isDone = done.has(`${track.id}:${lesson.id}`);
     return <button key={lesson.id} className={`${styles.lessonCard} ${learningCard.card}`} data-done={isDone} onClick={() => openLesson(lesson)} aria-label={`${lesson.title}${isDone ? ", completed" : ""}`}>
-      <LearningPicture variant="card" className={styles.lessonPicture} src={learningImageUrl("lessons", [lesson.track, lesson.id])} alt="" />
+      <LearningPicture variant="card" className={styles.lessonPicture} src={learningImageUrl("lessons", [lesson.track, lesson.id])} alt={lesson.title} />
       <span className={styles.cardNumber}>LESSON {String(trackLessons.indexOf(lesson) + 1).padStart(2, "0")}</span>
       <span className={styles.doneMark} aria-hidden="true"><Check size={13}/></span>
       <span className={styles.lessonTag}>{lesson.tag}</span><h3>{lesson.title}</h3><p>{lesson.summary}</p>

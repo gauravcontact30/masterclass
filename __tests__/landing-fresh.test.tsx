@@ -25,7 +25,8 @@ describe("daily landing additions", () => {
     // The first page of six goals on the line.
     expect(labels).toEqual(expect.arrayContaining(["LangChain", "LangGraph", "LangSmith", "Langflow", "n8n"]));
     expect(labels).not.toContain("Next.js");
-    expect(pills()[0].querySelector("img")).toHaveAttribute("alt", "");
+    // The icon has alt text for crawlers (SEO image-alt check, 2026-12-07) but is hidden from assistive tech: the pill names it.
+    expect(pills()[0].querySelector("img")).toHaveAttribute("aria-hidden", "true");
     // Lines page six at a time; Interviews is on the second page.
     fireEvent.click(screen.getByRole("button", { name: "Next lines" }));
     fireEvent.click(screen.getByRole("button", { name: /^Interviews/ }));

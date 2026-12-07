@@ -76,7 +76,7 @@ export function LandingBoardHighlights() {
     <ul className={styles.features}>{BOARD_FEATURES.map(({ icon: Icon, title, text }) => <li key={title}><span aria-hidden="true"><Icon size={18} /></span><h3>{title}</h3><p>{text}</p></li>)}</ul>
     <div className={styles.split}>
       <ul className={styles.boards} aria-label="Boards">{BOARD_CARDS.map(board => <li key={board.id} data-board={board.id}>
-        <Image className={styles.boardLogo} src={`/images/exams/board-${board.id}.png`} alt="" width={44} height={44} loading="lazy" unoptimized />
+        <Image className={styles.boardLogo} src={`/images/exams/board-${board.id}.png`} alt={`${board.name} logo`} aria-hidden="true" width={44} height={44} loading="lazy" unoptimized />
         <div><h3>{board.name}</h3><small>{board.full}</small><p>{board.line}</p>
           {board.id === "up" && <p className={styles.window}><CalendarClock size={13} aria-hidden="true" />{UPCOMING_WINDOW.up.title}: {UPCOMING_WINDOW.up.window}</p>}
         </div>
@@ -123,7 +123,7 @@ export function LandingCompetitiveHighlights() {
       </div>
     </header>
     <ul className={styles.spotlight}>{SPOTLIGHT.map(exam => <li key={exam.id}>
-      <div className={styles.spotHead}><Image className={styles.boardLogo} src={`/images/exams/${exam.id === "nda" ? "defence" : exam.id}.png`} alt="" width={44} height={44} loading="lazy" unoptimized />
+      <div className={styles.spotHead}><Image className={styles.boardLogo} src={`/images/exams/${exam.id === "nda" ? "defence" : exam.id}.png`} alt={`${exam.name} logo`} aria-hidden="true" width={44} height={44} loading="lazy" unoptimized />
         <div><h3>{exam.name}</h3><small>{exam.line}</small></div></div>
       <p className={styles.spotPattern}>{exam.pattern}</p>
       <ul className={styles.spotTopics}>{exam.topics.map(topic => <li key={topic}><BookOpenCheck size={14} aria-hidden="true" />{topic}</li>)}</ul>

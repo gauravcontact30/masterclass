@@ -45,7 +45,7 @@ export function LandingBoardShowcase() {
         <ShowcasePicker items={BOARD_SLIDES.map(b => ({ id: b.id, label: b.name, logo: b.logo, sub: "Class 10 · 12" }))} index={index} onPick={go} label="Board" />
         <article className={styles.card} aria-label={`${board.name} Class ${cls} ${subjectName} sample paper`}>
           <header className={styles.cardHead}>
-            {board.logo && <Image src={board.logo} alt="" width={44} height={44} unoptimized />}
+            {board.logo && <Image src={board.logo} alt={`${board.name} logo`} aria-hidden="true" width={44} height={44} unoptimized />}
             <div><p>{board.kicker}</p><h3>{board.name} · {board.exam[cls]}</h3></div>
             <span className={styles.stamp}><BadgeCheck size={14} aria-hidden="true" />Board pattern</span>
           </header>
@@ -119,7 +119,7 @@ export function LandingGovtShowcase() {
         <ShowcasePicker items={GOVT_EXAMS.map(e => ({ id: e.id, label: e.name.replace("UPSC Civil Services", "UPSC CSE"), logo: e.logo, sub: e.facts[1] }))} index={index} onPick={go} label="Exam" />
         <article className={styles.card} aria-label={`${exam.name} preparation`}>
           <header className={styles.cardHead}>
-            {exam.logo && <Image src={exam.logo} alt="" width={44} height={44} unoptimized />}
+            {exam.logo && <Image src={exam.logo} alt={`${exam.name} logo`} aria-hidden="true" width={44} height={44} unoptimized />}
             <div><p>{exam.body}</p><h3>{exam.name}</h3></div>
             <span className={styles.stamp}><BadgeCheck size={14} aria-hidden="true" />Top ranked</span>
           </header>

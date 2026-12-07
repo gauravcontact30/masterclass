@@ -460,7 +460,7 @@ const ApiEntryRow = memo(function ApiEntryRow({ packageId, entry, pathname, summ
   // services on Search: the illustration across the top, then the name.
   if (locked === undefined && AGENTIC_FRAMEWORK_IDS.has(packageId)) return (
     <li className={`${ref.entry} ${ref.entryCard}`} key={entry.name} data-guide={summary ? "" : undefined}>
-      <LearningPicture variant="card" className={ref.entryPicture} src={learningImageUrl("api", [packageId, entry.name])} alt="" fallback={<EntryArt entry={entry} packageLabel={packageLabel} glyph={glyph} />} />
+      <LearningPicture variant="card" className={ref.entryPicture} src={learningImageUrl("api", [packageId, entry.name])} alt={`${entry.name}, ${packageLabel} API`} fallback={<EntryArt entry={entry} packageLabel={packageLabel} glyph={glyph} />} />
       <div className={ref.entryCardBody}>
         <Badge kind={entry.kind} />
         <div className={ref.entryText}>
@@ -495,7 +495,7 @@ function GuideShelf({ guides, pathname }: { guides: ApiGuideCard[]; pathname: st
         {guides.map((guide) => (
           <li key={guide.id}>
             <Link prefetch={false} href={`${pathname}/${guide.id}`}>
-              <Image src={guide.logo} alt="" width={28} height={28} unoptimized={guide.logo.endsWith(".svg")} />
+              <Image src={guide.logo} alt={`${guide.name} logo`} aria-hidden="true" width={28} height={28} unoptimized={guide.logo.endsWith(".svg")} />
               <span className={guideStyles.shelfName}>{guide.name}{guide.version && <small>{guide.version}</small>}</span>
               <span className={guideStyles.shelfLine}>{guide.tagline}</span>
               <span className={guideStyles.shelfCount}>{guide.count} APIs</span>

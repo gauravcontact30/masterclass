@@ -124,7 +124,10 @@ export function LandingPage({ features, answers, certifications, techBuzz, workf
     {/* Later (2026-12-06): the heavy interactive sections render as the visitor nears them, not in the first HTML;
         heights are each section's measured height at 390, 820 and 1280 px wide (2026-12-06). Tech Buzz, certifications,
         the dashboard features, plans and the questions stay in the HTML for search engines. */}
-    {pro && <Later id="api-docs" height={[10216, 7937, 5700]} title="API Docs: official API reference with syntax and examples" href="/api-reference"><LandingApiDocs data={pro.api} /></Later>}
+    {/* API Docs is in the first HTML again (2026-12-07): it sits straight under the slider, inside the distance at which
+        Later mounts a section, so it rendered on load anyway; deferring it only hid its headings and ~3,000 words from
+        crawlers that run no scripts (an SEO check: "AI crawlers get 49% of the text you see"). */}
+    {pro && <Part><LandingApiDocs data={pro.api} /></Part>}
     <Part>{techBuzz}</Part>
     <Later id="showcase-tech" height={[2225, 1712, 1278]} title="Tech interview studio: interview questions with answers" href="/interview-questions"><Part><LandingTechShowcase /></Part></Later>
     <Later id="path-finder" height={[2052, 1713, 1103]} title="Find your learning path: courses and learning paths" href="/courses"><Part><LandingPathFinder day={today} fresh={fresh?.goals} /></Part></Later>

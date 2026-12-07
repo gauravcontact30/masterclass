@@ -106,10 +106,10 @@ export function LandingTechBuzz({ stories = [], topics = [], week, hi = false }:
         <button type="button" data-at={at} aria-controls={`${idBase}-${at}`} aria-current={at === 0 || undefined}>
           {/* Same picture and sizes as the story's cover above, so this reuses that download. */}
           <span className={styles.cardPicture}>
-            <RemoteCoverImage src={story.cover!} alt="" fill style={{ objectFit: "cover" }} sizes={COVER_SIZES} loading="lazy" />
+            <RemoteCoverImage src={story.cover!} alt={story.title} fill style={{ objectFit: "cover" }} sizes={COVER_SIZES} loading="lazy" />
             {slides.length > 1 && <i className={styles.progress} style={{ animationDuration: `${INTERVAL}ms` }} aria-hidden="true" />}
           </span>
-          <span className={styles.cardLogo} aria-hidden="true">{story.logo ? <Image src={story.logo} alt="" width={20} height={20} /> : <Newspaper size={16} />}</span>
+          <span className={styles.cardLogo} aria-hidden="true">{story.logo ? <Image src={story.logo} alt={`${story.technology} logo`} width={20} height={20} /> : <Newspaper size={16} />}</span>
           <span className={styles.cardBody}>
             <span className={styles.cardTopic}>{story.topic}</span>
             <span className={styles.cardTitle}>{story.title}</span>
@@ -142,7 +142,7 @@ export function LandingTechBuzz({ stories = [], topics = [], week, hi = false }:
     <h2 id={`${feature.id}-title`} className={styles.headline}>{title}</h2>
     <p className={styles.standfirst}>{pick(feature.lede)}</p>
     <div className={styles.byline}>
-      <Image className={styles.avatar} src="/images/brand/mcb-avatar.svg" alt="" width={44} height={44} />
+      <Image className={styles.avatar} src="/images/brand/mcb-avatar.svg" alt="MasterClass Buddy editorial team" width={44} height={44} />
       <div className={styles.bylineText}>
         <div className={styles.author}>MCB Editorial<CheckCircle2 size={14} role="img" aria-label="Verified author" /></div>
         <p>{readMinutes} min read{latest && <> · {hi ? "ताज़ा कहानी" : "Latest story"} <time dateTime={latest}>{shortDate(latest)}</time></>}</p>
@@ -164,7 +164,7 @@ export function LandingTechBuzz({ stories = [], topics = [], week, hi = false }:
     </div>
     {topics.length > 0 && <BuzzTopics count={topicSets.length} label={hi ? "इन तकनीकों पर कहानियाँ" : "Technologies we write about"} hi={hi}>
       {topicSets.map((set, at) => <ul key={at} className={styles.topicSet} data-active={at === 0 || undefined}>
-        {set.map(item => <li key={topics[item].name} className={styles[`tone${item % PILL_TONES}`]} title={`${topics[item].stories} ${topics[item].stories === 1 ? "story" : "stories"} on ${topics[item].name}`}><Image src={topics[item].logo} alt="" width={16} height={16} /><span>{topics[item].name}</span></li>)}
+        {set.map(item => <li key={topics[item].name} className={styles[`tone${item % PILL_TONES}`]} title={`${topics[item].stories} ${topics[item].stories === 1 ? "story" : "stories"} on ${topics[item].name}`}><Image src={topics[item].logo} alt={`${topics[item].name} logo`} aria-hidden="true" width={16} height={16} /><span>{topics[item].name}</span></li>)}
       </ul>)}
     </BuzzTopics>}
     <div className={styles.closing}>
