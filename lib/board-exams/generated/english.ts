@@ -606,7 +606,7 @@ Scarcely had he left than it rained.|Scarcely had he left when it rained.|"Scarc
 `);
 
 export function generateEnglish(cls: ClassId): Generated {
-  const r = rng(cls === "10" ? 5010 : 5212);
+  const r = rng({ "9": 5009, "10": 5010, "11": 5211, "12": 5212 }[cls]);
   const b = new Bank(`g${cls}-english`, r);
   const words = (list: string[][], col: number) => list.map(row => row[col]);
   for (const [word, syn] of shuffle(r, SYNONYMS)) b.mcq("Vocabulary: Synonyms", `Choose the word closest in meaning to "${word}".`, syn, others(SYNONYMS, 1, syn, r), `"${word}" means ${syn}.`);

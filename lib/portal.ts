@@ -32,7 +32,7 @@ export const PORTALS: Record<Portal, PortalInfo> = {
     home: "/learning", signIn: "/sign-in", signUp: "/sign-up", blog: "/tech-buzz", blogName: "Tech Buzz", plans: "/learning/plans",
   },
   boards: {
-    name: "Board Scholars", audience: "Class 10 and 12 students: UP Board, CBSE and ICSE / ISC", tagline: "Board Exams for Class 10 and 12 · UP Board, CBSE, ICSE",
+    name: "Board Scholars", audience: "Class 9 to 12 students: UP Board, CBSE and ICSE / ISC", tagline: "Board Exams for Class 9 to 12 · UP Board, CBSE, ICSE",
     home: "/exams/board-exams", signIn: "/exams/board-exams/sign-in", signUp: "/exams/board-exams/sign-up", blog: "/exams/board-exams/blog", blogName: "Scholars Journal", plans: "/exams/board-exams/plans",
   },
   competitive: {

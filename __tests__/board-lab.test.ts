@@ -32,9 +32,9 @@ test("every subject's first video is free and the rest are not", () => {
 });
 
 test("organic and inorganic halves of a mixed chemistry playlist cover every step once", () => {
-  for (const board of ["cbse", "icse"] as const) for (const cls of LAB_CLASSES) {
+  for (const board of ["cbse", "icse"] as const) for (const cls of LAB_CLASSES.filter(c => labPlaylist(board, c, "organic"))) {
     const organic = labSteps(board, cls, "organic").map(s => s.id), inorganic = labSteps(board, cls, "inorganic").map(s => s.id);
-    expect([...organic, ...inorganic].sort()).toEqual(playlist(labPlaylist(board, cls, "organic")).steps.map(s => s.id).sort());
+    expect([...organic, ...inorganic].sort()).toEqual(playlist(labPlaylist(board, cls, "organic")!).steps.map(s => s.id).sort());
   }
 });
 
@@ -106,7 +106,7 @@ test("the syllabus lists every topic, with a video wherever one exists, and chem
     expect(topics.filter(t => t.step).map(t => t.step!.id)).toEqual(labSteps(board, cls, subject).map(s => s.id));
     expect(topics.map(t => t.no)).toEqual(topics.map((_, i) => i + 1));
   }
-  for (const board of ["cbse", "icse"] as const) for (const cls of LAB_CLASSES) {
+  for (const board of ["cbse", "icse"] as const) for (const cls of LAB_CLASSES.filter(c => labPlaylist(board, c, "organic"))) {
     const both = labSyllabus(board, cls, "organic").flatMap(c => c.topics).length + labSyllabus(board, cls, "inorganic").flatMap(c => c.topics).length;
     const playlistTopics = EXAM_PLAYLISTS.find(p => p.id === labPlaylist(board, cls, "organic"))!.chapters.reduce((n, c) => n + c.topics.length, 0);
     expect(both).toBe(playlistTopics);

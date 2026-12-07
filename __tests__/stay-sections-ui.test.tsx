@@ -46,7 +46,8 @@ test("a band pages its visitors ten rows at a time", () => {
   const many = streamVisitors(indexVisits(Array.from({ length: 23 }, (_, i) => read(`quick${String(i).padStart(4, "0")}`, `q${i}`, NOW - 3600_000 - i * 60_000, 20)).flat(), []), NOW);
   render(<StaySections everyone={many} from={FROM} ownHosts={[]} ready />);
   const band = within(screen.getByRole("region", { name: "Visitors who stayed under 1 minute" }));
-  const bodyRows = () => band.getAllByRole("row").length - 1;
+  // Visitor rows only: not the column header or the hour headings (user request 2026-12-07).
+  const bodyRows = () => band.getAllByRole("row").filter(row => !row.querySelector("th")).length;
   expect(bodyRows()).toBe(10);
   expect(band.getByText("Showing 1–10 of 23")).toBeTruthy();
   fireEvent.click(band.getByRole("button", { name: "Next page" }));
@@ -55,4 +56,17 @@ test("a band pages its visitors ten rows at a time", () => {
   expect(band.getByText("Showing 21–23 of 23")).toBeTruthy();
   expect(bodyRows()).toBe(3);
   expect((band.getByRole("button", { name: "Next page" }) as HTMLButtonElement).disabled).toBe(true);
+});
+
+test("a band lists its visitors by hour of the day, latest hour first, under hour headings", () => {
+  // Two visitors two hours ago, one an hour ago: the later hour comes first.
+  const visits = [read("early0001", "e1", NOW - 2 * 3600_000 - 60_000, 20), read("early0002", "e2", NOW - 2 * 3600_000 - 120_000, 20), read("later0001", "l1", NOW - 3600_000 - 60_000, 20)].flat();
+  render(<StaySections everyone={streamVisitors(indexVisits(visits, []), NOW)} from={FROM} ownHosts={[]} ready />);
+  const band = within(screen.getByRole("region", { name: "Visitors who stayed under 1 minute" }));
+  const headings = band.getAllByRole("rowheader").map(cell => cell.textContent ?? "");
+  expect(headings).toHaveLength(2);
+  expect(headings[0]).toMatch(/1 visitor$/);
+  expect(headings[1]).toMatch(/2 visitors$/);
+  fireEvent.click(band.getByRole("button", { name: "Longest stay" }));
+  expect(band.queryAllByRole("rowheader")).toHaveLength(0);
 });

@@ -26,7 +26,7 @@ test("India sees all three audiences after the server decision", async () => {
   mount();
   expect(await screen.findByRole("heading", { name: "Board exam aspirants" })).toBeVisible();
   expect(screen.getByRole("heading", { name: "Indian government job seekers" })).toBeVisible();
-  expect(screen.getByText(/UP Board, CBSE and ICSE/)).toHaveTextContent("Class 10 and 12");
+  expect(screen.getByText(/UP Board, CBSE and ICSE/)).toHaveTextContent("Class 9 to 12");
 });
 test.each([false, undefined])("overseas and unknown responses hide India paths (%s)", async indiaAccess => {
   jest.mocked(fetch).mockResolvedValue({ ok: true, json: async () => ({ indiaAccess }) } as Response);

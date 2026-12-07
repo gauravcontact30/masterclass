@@ -22,7 +22,7 @@ export function useAudienceGroups(): AudienceGroup[] {
     {
       id: "boards", scope: "india",
       title: hi ? "बोर्ड परीक्षा के विद्यार्थी" : "Board exam aspirants",
-      note: hi ? "भारत में कक्षा 10 और 12 के लिए UP Board, CBSE और ICSE / ISC" : "UP Board, CBSE and ICSE / ISC for Class 10 and 12 in India",
+      note: hi ? "कक्षा 9 से 12 के लिए UP Board, CBSE और ICSE / ISC" : "UP Board, CBSE and ICSE / ISC for Class 9 to 12",
       links: [{ href: "/exams/board-exams", label: hi ? "बोर्ड परीक्षाओं की तैयारी" : "Prepare for board exams", hint: hi ? "अध्यायवार नोट्स और अभ्यास" : "Chapter-wise notes and practice", prefetch: false }],
     },
     {

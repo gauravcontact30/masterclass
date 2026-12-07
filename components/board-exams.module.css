@@ -365,6 +365,8 @@
 .highlights { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0 0; padding: 0; list-style: none; }
 .highlights li { display: inline-flex; align-items: center; gap: 6px; padding: 6px 11px; border: 1px solid #eadfcf; border-radius: 999px; background: rgba(255, 255, 255, .86); font-size: 12.5px; font-weight: 600; color: var(--read); box-shadow: 0 6px 14px -12px rgba(38, 38, 36, .5); }
 .highlights svg { color: var(--clay-deep); }
+.notesLink { display: inline-flex; align-items: center; gap: 8px; margin-top: 14px; min-height: 40px; padding: 0 16px; border-radius: 10px; background: var(--ink); color: #fff; font-size: 14px; font-weight: 600; text-decoration: none; }
+.notesLink:hover { background: var(--clay-deep); }
 .stats div { position: relative; overflow: hidden; padding: 14px 14px 12px; border-radius: 16px; background: #fff; box-shadow: 0 12px 24px -20px rgba(38, 38, 36, .55); }
 .stats div::before { content: ""; position: absolute; inset: 0 0 auto; height: 3px; background: var(--clay); }
 .stats div:nth-child(2)::before { background: #5b4fcf; }

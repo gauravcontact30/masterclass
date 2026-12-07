@@ -1,4 +1,5 @@
 import type { ClassId } from "../types";
+import { mathNine, mathEleven } from "./math-ix-xi";
 import { Bank, frac, gcd, int, lcm, neg, num, pick, rng, term, type Generated } from "./util";
 
 /* Generated Math practice: every answer is computed from the question's own numbers. */
@@ -222,9 +223,9 @@ function classTwelve(b: Bank, r: () => number) {
 }
 
 export function generateMath(cls: ClassId): Generated {
-  const r = rng(cls === "10" ? 1010 : 1212);
+  const r = rng({ "9": 1009, "10": 1010, "11": 1211, "12": 1212 }[cls]);
   const b = new Bank(`g${cls}-math`, r);
-  if (cls === "10") classTen(b, r); else classTwelve(b, r);
+  if (cls === "9") mathNine(b, r); else if (cls === "10") classTen(b, r); else if (cls === "11") mathEleven(b, r); else classTwelve(b, r);
   return { items: b.items, mcqs: b.mcqs };
 }
 void num;

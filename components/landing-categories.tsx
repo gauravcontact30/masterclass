@@ -6,6 +6,7 @@ import { ArrowRight, BookOpenCheck, Briefcase, CalendarClock, ChevronDown, Clipb
 import { BOARD_FAQ, CATEGORIES, COMPETITIVE_FAQ, EXAM_COUNT, type Category, type Faq } from "@/lib/landing-categories";
 import { UPCOMING_WINDOW } from "@/lib/board-exams/papers";
 import { MARKING } from "@/lib/competitive-exams/marking";
+import { useLanguage } from "./language-provider";
 import home from "./landing-home.module.css";
 import frame from "./landing-section.module.css";
 import styles from "./landing-categories.module.css";
@@ -19,15 +20,23 @@ import styles from "./landing-categories.module.css";
 const ICON: Record<Category["id"], LucideIcon> = { tech: Briefcase, board: GraduationCap, competitive: Landmark };
 const Stars = ({ count }: { count: number }) => <span className={styles.stars} role="img" aria-label={`${count} out of 5 stars`}>{[1, 2, 3, 4, 5].map(n => <i key={n} aria-hidden="true" data-on={n <= count || undefined}>★</i>)}</span>;
 
+/** The bands in Hindi (user request 2026-12-07: Board Exams in Hindi everywhere; the other two bands follow so a band never mixes languages). */
+const BAND_HI: Record<Category["id"], { title: string; audience: string }> = {
+  tech: { title: "टेक", audience: "टेक प्रोफ़ेशनल, कॉलेज के छात्र और IT कर्मचारी · दुनिया भर में" },
+  board: { title: "बोर्ड परीक्षाएँ", audience: "कक्षा 9 से 12 के छात्र · यूपी बोर्ड, सीबीएसई, आईसीएसई / आईएससी" },
+  competitive: { title: "प्रतियोगी परीक्षाएँ", audience: "सरकारी और प्रतियोगी परीक्षाओं के अभ्यर्थी" },
+};
+
 /** Opens one category: its number, name and audience, then the category's sections follow. */
 export function CategoryBand({ id }: { id: Category["id"]; india?: boolean }) {
   const category = CATEGORIES.find(c => c.id === id)!; const Icon = ICON[id];
+  const { language } = useLanguage(); const hi = language === "hi";
   return <div id={category.anchor} className={styles.band} data-category={id} role="region" aria-labelledby={`${category.anchor}-title`}><div className={`${home.inner} ${styles.bandInner}`}>
     <span className={styles.bandNumber} aria-hidden="true">{category.number}</span>
     <div className={styles.bandText}>
-      <p className={styles.bandKicker}><Icon size={14} aria-hidden="true" />Category {category.number}</p>
-      <h2 id={`${category.anchor}-title`} className={styles.bandTitle}>{category.title}</h2>
-      <p className={styles.bandAudience}>{category.audience}</p>
+      <p className={styles.bandKicker}><Icon size={14} aria-hidden="true" />{hi ? `श्रेणी ${category.number}` : `Category ${category.number}`}</p>
+      <h2 id={`${category.anchor}-title`} className={styles.bandTitle}>{hi ? BAND_HI[id].title : category.title}</h2>
+      <p className={styles.bandAudience}>{hi ? BAND_HI[id].audience : category.audience}</p>
     </div>
   </div></div>;
 }

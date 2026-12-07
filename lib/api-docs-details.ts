@@ -2,10 +2,13 @@ import type { CodeLanguage } from "./code-highlight";
 import { LANGFLOW_DETAILS } from "./api-docs-langflow";
 import { AGENTIC_DETAILS } from "./api-docs-agentic";
 import { AWS_DETAILS } from "./api-docs-aws-details";
+import { MORE_AUTHORED_DETAILS } from "./api-docs-more-details";
 
 export type ApiDetail = { packageName: string; description: string; signature: string; parameters: { name: string; type: string; description: string }[]; returns: string; notes: string[]; useCases: string[]; code: string; language: CodeLanguage; source: string; related: string[] };
 
 export const API_DETAILS: Record<string, ApiDetail> = {
+  // Authored 2026-12-07 for sixteen technologies; first, so every page below it wins on a clash.
+  ...MORE_AUTHORED_DETAILS,
   "nextjs:usePathname": {
     packageName: "next/navigation",
     description: "Read the current URL pathname in a Client Component and update the UI when navigation changes it.",

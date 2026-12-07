@@ -17,6 +17,8 @@ import styles from "./landing-home.module.css";
 
 /** The typography picker lives in the account menu, which opens on click: its popover (Base UI), font list and the
  *  Google Fonts loader download then, not with the landing page. */
+/** The MCB Wallet for a signed-in visitor (user request 2026-12-07); its own chunk, checked once the page is idle, and nothing for guests. */
+const WalletChip = dynamic(() => import("./wallet-chip").then(module => module.WalletChip), { ssr: false });
 const FontFamilyDropdown = dynamic(() => import("./font-family-dropdown").then(module => module.FontFamilyDropdown), { ssr: false, loading: () => <span className={styles.accountTypographyLoading} aria-hidden="true" /> });
 import type { Currency } from "@/lib/pricing";
 import type { PlansMenuPrices } from "./landing-plans-menu";
@@ -199,6 +201,7 @@ export function LandingNavbar({ links, prices = null, onCurrency }: { links: [st
       </nav>
       <div className={styles.navActions}>
         <HeaderLanguageSwitch classes={{ root: styles.langSwitch, thumb: styles.langThumb, glyph: styles.langGlyph }} /><span className={styles.headerSuggestion}><SuggestionBox label={t("suggestionBox")} iconOnly /></span>
+        <WalletChip defer />
         <LandingPlansMenu prices={prices} open={plans} onOpenChange={openPlans} onCurrency={onCurrency} />
         <div ref={accountRef} className={styles.account}>
           <button type="button" className={styles.accountButton} aria-label={text("Account", "खाता")} aria-expanded={account} aria-controls="landing-account-menu" onClick={() => { if (!account) setAccountTab("account"); setAccount(value => !value); setMenu(false); setPlans(false); }}>

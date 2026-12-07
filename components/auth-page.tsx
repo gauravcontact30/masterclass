@@ -291,7 +291,7 @@ export function AuthPage({ mode, enabled, initialEmail = "", redirectTo, linkErr
                   <span className={styles.scope}><Globe2 size={12} strokeWidth={2.2} aria-hidden="true" />{exam ? (hi ? "परीक्षा तैयारी" : "Exam prep") : (hi ? "दुनिया भर" : "Worldwide")}</span>
                 </div>
                 <AuthAudiencePicker mode={mode} portal={portal} destination={destination} onDestination={setSelectedDestination} />
-                <p className={styles.introFoot}><Sparkles size={13} strokeWidth={2.2} aria-hidden="true" /><span>{hi ? "शामिल: " : "Includes "}<b>{here.tagline.split(" · ")[0]}</b></span></p>
+                <p className={styles.introFoot}><Sparkles size={13} strokeWidth={2.2} aria-hidden="true" /><span>{hi ? "शामिल: " : "Includes "}<b>{hi && portal === "boards" ? "कक्षा 9 से 12 की बोर्ड परीक्षाएँ" : here.tagline.split(" · ")[0]}</b></span></p>
               </div>
               <RouteH1 className={styles.title}><ExpandedText text={t(mode === "signin" ? "signinTitle" : "signupTitle")} /></RouteH1>
               <p className={styles.lead}><ExpandedText text={portal === "boards" ? (mode === "signin" ? (hi ? "अपनी बोर्ड परीक्षा की तैयारी जारी रखने के लिए साइन इन करें।" : "Sign in to continue your Class 10 or 12 board preparation.") : (hi ? "अपना बोर्ड और कक्षा चुनें, फिर Board Scholars खाता बनाएँ।" : "Choose your board and class, then create your Board Scholars account."))

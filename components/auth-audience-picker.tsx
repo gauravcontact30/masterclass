@@ -46,15 +46,15 @@ export function AuthAudiencePicker({ mode, portal, destination, onDestination }:
     <nav aria-label="Portals">
       {door("tech", <Option tone="tech" icon={<Briefcase size={16} strokeWidth={2} />} title="Tech Pro" note={hi ? "टेक पेशेवर, कॉलेज विद्यार्थी और IT कर्मचारी · दुनिया भर" : "Tech professionals, college students & IT employees · Worldwide"} />)}
       {(india || portal !== "tech") && <>
-        {door("boards", <Option tone="boards" icon={<GraduationCap size={16} strokeWidth={2} />} title="Board Scholars" note={hi ? "कक्षा 10 और 12 · UP Board / CBSE / ICSE" : "Class 10 & 12 · UP Board / CBSE / ICSE / ISC"} />)}
+        {door("boards", <Option tone="boards" icon={<GraduationCap size={16} strokeWidth={2} />} title="Board Scholars" note={hi ? "कक्षा 9 से 12 · यूपी बोर्ड / सीबीएसई / आईसीएसई" : "Class 9 to 12 · UP Board / CBSE / ICSE / ISC"} />)}
         {door("competitive", <Option tone="government" icon={<Landmark size={16} strokeWidth={2} />} title="Exam Aspirants" note={`${hi ? "सरकारी और प्रतियोगी परीक्षाएँ" : "Govt. & competitive exams"} · ${TARGET_NAMES.join(", ")}`} />)}
       </>}
       {/* IELTS Achievers is worldwide, so it is offered everywhere (2026-11-24). */}
       {door("ielts", <Option tone="ielts" icon={<Languages size={16} strokeWidth={2} />} title="IELTS Achievers" note={hi ? "IELTS Academic और General Training · दुनिया भर" : "IELTS Academic & General Training · Worldwide"} />)}
     </nav>
     {portal === "boards" && <div className={styles.options}>
-      <Choice id="auth-board" label={hi ? "आपका बोर्ड" : "Your board"} value={query.get("board") ?? "up"} items={[["up", "UP Board"], ["cbse", "CBSE"], ["icse", "ICSE / ISC"]]} onChange={value => change("board", value)} />
-      <Choice id="auth-class" label={hi ? "आपकी कक्षा" : "Your class"} value={query.get("class") ?? "10"} items={[["10", hi ? "कक्षा 10" : "Class 10"], ["12", hi ? "कक्षा 12" : "Class 12"]]} onChange={value => change("class", value)} />
+      <Choice id="auth-board" label={hi ? "आपका बोर्ड" : "Your board"} value={query.get("board") ?? "up"} items={[["up", hi ? "यूपी बोर्ड" : "UP Board"], ["cbse", hi ? "सीबीएसई" : "CBSE"], ["icse", hi ? "आईसीएसई / आईएससी" : "ICSE / ISC"]]} onChange={value => change("board", value)} />
+      <Choice id="auth-class" label={hi ? "आपकी कक्षा" : "Your class"} value={query.get("class") ?? "10"} items={(["9", "10", "11", "12"] as const).map(id => [id, hi ? `कक्षा ${id}` : `Class ${id}`])} onChange={value => change("class", value)} />
     </div>}
     {portal === "competitive" && <div className={styles.options}>
       {/* Every exam the dashboard holds, grouped, Super TET included; Super TET opens the TET tab (user request 2026-12-04). */}

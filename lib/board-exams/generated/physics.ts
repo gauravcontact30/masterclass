@@ -1,4 +1,5 @@
 import type { ClassId } from "../types";
+import { physicsNine, physicsEleven } from "./physics-ix-xi";
 import { Bank, int, num, pick, rng, sci, type Generated, type Rand } from "./util";
 
 /*
@@ -166,8 +167,8 @@ function classTwelve(b: Bank, r: Rand) {
 }
 
 export function generatePhysics(cls: ClassId): Generated {
-  const r = rng(cls === "10" ? 2010 : 2212);
+  const r = rng({ "9": 2009, "10": 2010, "11": 2211, "12": 2212 }[cls]);
   const b = new Bank(`g${cls}-physics`, r);
-  if (cls === "10") classTen(b, r); else classTwelve(b, r);
+  if (cls === "9") physicsNine(b, r); else if (cls === "10") classTen(b, r); else if (cls === "11") physicsEleven(b, r); else classTwelve(b, r);
   return { items: b.items, mcqs: b.mcqs };
 }

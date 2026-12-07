@@ -13,8 +13,8 @@ export const metadata = { title: "Choose your exam portal" };
 const CARDS: { portal: ExamPortal; image: string; heading: string; body: string; points: string[] }[] = [
   {
     portal: "boards", image: "/images/exams/board-cbse.png", heading: "Board Scholars",
-    body: "For Class 10 and 12 students on UP Board, CBSE and ICSE / ISC.",
-    points: ["Maths, Physics, Chemistry and English, chapter and topic wise", "Most asked questions with year asked and star ratings", "Official past papers for 20 years and upcoming exam dates"],
+    body: "For Class 9 to 12 students on UP Board, CBSE and ICSE / ISC.",
+    points: ["Maths, Physics, Chemistry, English and Commerce, chapter and topic wise", "Most asked questions with year asked and star ratings", "Official past papers for 20 years and upcoming exam dates"],
   },
   {
     portal: "competitive", image: "/images/exams/upsc.png", heading: "Exam Aspirants",

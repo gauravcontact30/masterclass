@@ -18,16 +18,20 @@ import { Atom, BadgeCheck, BookA, BookOpen, BookOpenCheck, Bot, Braces, Briefcas
   Eye, Flame, FlaskConical, GraduationCap, HardDrive, History as HistoryIcon, Landmark, Laptop, Layers, Lightbulb, Link2, LogIn, Network, PenLine, Receipt, RotateCcw, Scale, School, Server, Share2, Shield,
   Sigma, Smartphone, Stethoscope, Tag, TestTubes, Timer, TrainFront, Users, Wrench, X, type LucideIcon } from "lucide-react";
 import { useIndiaAccess } from "./audience-provider";
+import { useLanguage } from "./language-provider";
+import { boardHi } from "@/lib/board-exams/hindi";
 import { TechIcon } from "./tech-icon";
 import { useStudyBuddyAccess, type StudyBuddyAccessState } from "@/lib/study-buddy-access";
 import { nextWeekStart, weekStartDate } from "@/lib/ist-week";
-import { PREP_CATEGORIES, PREP_FREE, PREP_PAGE_SIZE, PREP_PER_WEEK, PREP_TRACKS, prepDate, prepHistoryWeeks, type PrepCategory, type PrepQuestion, type PrepTrack, type PrepWeek } from "@/lib/test-prep";
+import { boardSubjectOf, PREP_BOARDS, PREP_CATEGORIES, PREP_CLASSES, PREP_FREE, PREP_PAGE_SIZE, PREP_PER_WEEK, PREP_TRACKS, prepDate, prepHistoryWeeks, type PrepBoard, type PrepCategory, type PrepClass, type PrepQuestion, type PrepTrack, type PrepWeek } from "@/lib/test-prep";
 import { clearLocal, localProgress, prepStreak, saveLocal, type PrepProgress, type PrepTallies } from "@/lib/test-prep-progress";
 import frame from "./landing-section.module.css";
 import home from "./landing-home.module.css";
 import styles from "./landing-test-prep.module.css";
 
 const LETTERS = ["A", "B", "C", "D", "E", "F"];
+/** Subject chips per page in Board exams: all six subjects of a board at once. */
+const PREP_BOARD_PAGE_SIZE = 6;
 
 /*
  * Every tab, chip and button has its own light tone (user request 2026-12-07); the tones are defined once in the
@@ -42,14 +46,14 @@ const CATEGORY_LOOK: Record<PrepCategory, { icon: LucideIcon; tone: (typeof TONE
 const TRACK_ICON: Record<string, LucideIcon> = {
   "agentic-ai": Bot, aws: Cloud, nextjs: Layers, "flutter-dart": Smartphone, "ts-js": Braces, react: Atom, python: Code2, nodejs: Server,
   langchain: Link2, "system-design": Network, "board-math": Sigma, "board-physics": Atom, "board-organic": FlaskConical,
-  "board-inorganic": TestTubes, "board-english": BookA, nda: Shield, "bank-po": Landmark, ca: Calculator, "ias-pcs": Scale,
+  "board-inorganic": TestTubes, "board-english": BookA, "board-commerce": Briefcase, nda: Shield, "bank-po": Landmark, ca: Calculator, "ias-pcs": Scale,
   railways: TrainFront, tet: GraduationCap, "income-tax": Receipt, mba: Briefcase, ssc: PenLine, jee: Cog, neet: Stethoscope,
   gate: Wrench, "ugc-net": BookOpenCheck, police: BadgeCheck,
 };
 /** A chip's tone: its place in the whole catalogue, so a set keeps its colour on every page and in every week. */
 const trackTone = (id: string) => toneAt(PREP_TRACKS.findIndex(track => track.id === id));
 function TrackMark({ id, name, techId }: { id: string; name: string; techId?: string }) {
-  const Icon = TRACK_ICON[id] ?? BookOpen;
+  const Icon = TRACK_ICON[id] ?? TRACK_ICON[`board-${boardSubjectOf(id)}`] ?? BookOpen;
   // The logo where the catalogue has one (it is decorative: the chip's text names the set), else the subject's symbol.
   return techId && id !== "agentic-ai" && id !== "system-design" ? <TechIcon item={{ techId, technology: name }} size={16} /> : <Icon size={15} aria-hidden="true" className={styles.chipIcon} />;
 }
@@ -238,7 +242,20 @@ const seconds = (ms: number) => { const s = Math.round(ms / 1000); return s < 60
 /* ---------- One track's seven questions and its answer sheet ---------- */
 type QuizProps = { track: PrepTrack; week: number; uid: string; chosen: Record<string, number>; progress: PrepProgress;
   onAnswer: (item: PrepQuestion, chosen: number) => Promise<Answered>; onClear: () => void; access: StudyBuddyAccessState };
+/** The explanation without a leading sentence that only restates the answer ("Answer: X."); null when nothing is left. */
+const plain = (text: string) => text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
+const same = (a: string, b: string) => { const x = plain(a); return x !== "" && x === plain(b); };
+function reasonOf(why: string | undefined, answer: string) {
+  if (!why) return null;
+  const rest = why.trim().replace(/^(?:correct\s+)?answer\s*(?:is)?\s*[:\-–]\s*/i, "");
+  if (same(rest, answer)) return null;
+  // "Answer: <the option>. Because …" keeps only "Because …".
+  const first = /^([\s\S]+?[.!?])\s+([\s\S]*)$/.exec(rest);
+  if (first && same(first[1], answer)) return first[2].trim() || null;
+  return rest === why.trim() ? why : rest.charAt(0).toUpperCase() + rest.slice(1);
+}
 function PrepQuiz({ track, week, uid, chosen, progress, onAnswer, onClear, access }: QuizProps) {
+  const { b } = useBoardWords();
   const [reveal, setReveal] = useState(false);
   const [tallies, setTallies] = useState<PrepTallies | null>(null);
   const [started, setStarted] = useState<number | null>(null);
@@ -330,7 +347,6 @@ function PrepQuiz({ track, week, uid, chosen, progress, onAnswer, onClear, acces
               <div className={styles.qHead}><h4 id={head}>{item.q}</h4></div>
               <span className={styles.lockTag}><Lock size={12} aria-hidden="true" />Members</span>
             </div>
-            <div className={styles.ghostOptions} aria-hidden="true">{LETTERS.slice(0, 4).map(letter => <span key={letter}><kbd>{letter}</kbd><i /></span>)}</div>
           </li>,
         ];
         const mine = chosen[item.id];
@@ -342,7 +358,7 @@ function PrepQuiz({ track, week, uid, chosen, progress, onAnswer, onClear, acces
             <span className={styles.qNo} aria-hidden="true">Q{n + 1}</span>
             <div className={styles.qHead}>
               <h4 id={head}>{item.q}</h4>
-              {item.topic && item.topic !== track.name && <span className={styles.qTopic}><Tag size={12} aria-hidden="true" />{item.topic}</span>}
+              {item.topic && item.topic !== track.name && <span className={styles.qTopic}><Tag size={12} aria-hidden="true" />{b(item.topic)}</span>}
             </div>
             <div className={styles.qActions}>
               <IconAction icon={Copy} label="Copy question" tone="sky" onClick={() => void copy(item)} />
@@ -369,7 +385,16 @@ function PrepQuiz({ track, week, uid, chosen, progress, onAnswer, onClear, acces
           {/* In the HTML for readers and search engines; opens with the answer, and a reader can open it to check without answering. */}
           <details key={shown ? "open" : "shut"} open={shown} className={styles.answer}>
             <summary><Lightbulb size={16} aria-hidden="true" />{mine === undefined ? (shown ? `The answer is ${LETTERS[item.correct]}` : "Show the answer and why") : mine === item.correct ? "Correct, and here is why" : `Not quite: the answer is ${LETTERS[item.correct]}`}</summary>
-            <p><b>{LETTERS[item.correct]}. {item.options[item.correct]}</b>{item.why ? <> {item.why}</> : null}</p>
+            <div className={styles.answerBody}>
+              <div className={styles.answerKey}>
+                <span className={styles.answerLabel}>Correct answer</span>
+                <p><kbd aria-hidden="true">{LETTERS[item.correct]}</kbd><span><span className={styles.srOnly}>Option {LETTERS[item.correct]}: </span>{item.options[item.correct]}</span><Check size={18} aria-hidden="true" /></p>
+              </div>
+              {reasonOf(item.why, item.options[item.correct]) && <div className={styles.answerWhy}>
+                <span className={styles.answerLabel}><Lightbulb size={13} aria-hidden="true" />Why</span>
+                <p>{reasonOf(item.why, item.options[item.correct])}</p>
+              </div>}
+            </div>
           </details>
         </li>;
       })}
@@ -377,14 +402,14 @@ function PrepQuiz({ track, week, uid, chosen, progress, onAnswer, onClear, acces
     <Pager className={styles.quizPager} page={page} pages={pages} total={count} onPage={turnPage} label="Questions" noun="questions" controls={`${uid}-questions`} />
     </div>
 
-    <aside className={styles.sheet} aria-label={`${track.name} answer sheet`}>
+    <aside className={styles.sheet} aria-label={`${b(track.name)} answer sheet`}>
       <div className={styles.sheetHead}>
         <span className={styles.omr}>OMR</span>
         <div>
           <strong>Answer sheet</strong>
           <span>Week of {prepDate(week).slice(4)}</span>
         </div>
-        <span className={styles.sheetTrack} data-tone={trackTone(track.id)}><TrackMark id={track.id} name={track.name} techId={track.techId} /><span>{track.name}</span></span>
+        <span className={styles.sheetTrack} data-tone={trackTone(track.id)}><TrackMark id={track.id} name={track.name} techId={track.techId} /><span>{b(track.name)}</span></span>
       </div>
       <ol className={styles.grid} aria-hidden="true">
         {track.questions.map((item, n) => {
@@ -427,6 +452,14 @@ function PrepQuiz({ track, week, uid, chosen, progress, onAnswer, onClear, acces
   </div>;
 }
 
+/** Board Exams names in the reader's language (user request 2026-12-07): boards, classes, subjects and chapter tags,
+ *  and the category tabs beside them. A topic tag ("Class 10 · Triangles") is translated part by part. */
+const CATEGORY_HI: Record<string, string> = { "Tech interviews": "टेक इंटरव्यू", "Top govt. exams": "प्रमुख सरकारी परीक्षाएँ" };
+function useBoardWords() {
+  const { language } = useLanguage(); const hi = language === "hi";
+  return { hi, b: (text: string) => hi ? CATEGORY_HI[text] ?? boardHi(text, true).split(" · ").map(part => boardHi(part, true)).join(" · ") : text };
+}
+
 /* ---------- Categories, tracks and the chosen set ---------- */
 type BrowserProps = { week: number; sets: Record<string, Entry>; load: (week: number, category: PrepCategory) => void; retry: (week: number, category: PrepCategory) => void; uid: string;
   enabled?: boolean; progress: PrepProgress; onAnswer: (track: string, item: PrepQuestion, chosen: number) => Promise<Answered>; onClear: (track: string) => void;
@@ -434,18 +467,26 @@ type BrowserProps = { week: number; sets: Record<string, Entry>; load: (week: nu
   access: StudyBuddyAccessState };
 function PrepBrowser({ week, sets, load, retry, uid, enabled = true, progress, onAnswer, onClear, access }: BrowserProps) {
   const india = useIndiaAccess();
+  const { hi, b } = useBoardWords();
   const categories = PREP_CATEGORIES.filter(item => india || !item.india);
   const [picked, setPicked] = useState<PrepCategory>("tech");
   const category = categories.some(item => item.id === picked) ? picked : "tech";
-  const [trackOf, setTrackOf] = useState<Partial<Record<PrepCategory, string>>>({});
+  // Board exams has a tab per board (UP, CBSE, ICSE), then a tab per class (9 to 12), each with its own subject sets
+  // (user requests 2026-12-07); the chosen set and page are remembered per category and, in Board exams, per board and class.
+  const [boardPick, setBoardPick] = useState<PrepBoard>("up");
+  const [classPick, setClassPick] = useState<PrepClass>("10");
+  const scope = category === "board" ? `board:${boardPick}:${classPick}` : category;
+  const [trackOf, setTrackOf] = useState<Partial<Record<string, string>>>({});
   useEffect(() => { if (enabled) load(week, category); }, [enabled, week, category, load]);
   const entry = sets[`${week}:${category}`];
-  const tracks = Array.isArray(entry) ? entry : [];
-  const listed = PREP_TRACKS.filter(item => item.category === category);
-  const trackId = trackOf[category] ?? listed[0]?.id;
-  const [pageOf, setPageOf] = useState<Partial<Record<PrepCategory, number>>>({});
-  const trackPages = Math.ceil(listed.length / PREP_PAGE_SIZE);
-  const trackPage = Math.min(pageOf[category] ?? 0, Math.max(0, trackPages - 1));
+  const listed = PREP_TRACKS.filter(item => item.category === category && (category !== "board" || (item.board === boardPick && item.cls === classPick)));
+  const tracks = Array.isArray(entry) ? entry.filter(item => listed.some(row => row.id === item.id)) : [];
+  const trackId = trackOf[scope] ?? listed[0]?.id;
+  const [pageOf, setPageOf] = useState<Partial<Record<string, number>>>({});
+  // Board exams shows its six subjects on one page (user request 2026-12-07); the other categories page by PREP_PAGE_SIZE.
+  const pageSize = category === "board" ? PREP_BOARD_PAGE_SIZE : PREP_PAGE_SIZE;
+  const trackPages = Math.ceil(listed.length / pageSize);
+  const trackPage = Math.min(pageOf[scope] ?? 0, Math.max(0, trackPages - 1));
   const trackRow = `${uid}-tracks`;
   const track = tracks.find(item => item.id === trackId) ?? tracks[0];
   const panel = `${uid}-panel`;
@@ -456,36 +497,26 @@ function PrepBrowser({ week, sets, load, retry, uid, enabled = true, progress, o
   const turn = (to: number, focusLast = false) => {
     if (to < 0 || to >= trackPages) return;
     setDir(to > trackPage ? 1 : -1);
-    setPageOf(current => ({ ...current, [category]: to }));
-    const page = listed.slice(to * PREP_PAGE_SIZE, (to + 1) * PREP_PAGE_SIZE);
-    setTrackOf(current => ({ ...current, [category]: (focusLast ? page[page.length - 1] : page[0]).id }));
+    setPageOf(current => ({ ...current, [scope]: to }));
+    const page = listed.slice(to * pageSize, (to + 1) * pageSize);
+    setTrackOf(current => ({ ...current, [scope]: (focusLast ? page[page.length - 1] : page[0]).id }));
     if (focusLast || document.activeElement?.closest(`#${trackRow}`)) requestAnimationFrame(() => {
       const buttons = document.querySelectorAll<HTMLButtonElement>(`#${trackRow} button`);
       buttons[focusLast ? buttons.length - 1 : 0]?.focus();
     });
   };
   const tabId = (id: PrepCategory) => `${uid}-tab-${id}`;
-  return <div className={styles.browser}>
-    {categories.length > 1 && <div className={styles.categories} role="tablist" aria-label="Category" onKeyDown={event => rove(event)}>
-      {categories.map(item => {
-        const look = CATEGORY_LOOK[item.id]; const selected = item.id === category; const count = PREP_TRACKS.filter(track => track.category === item.id).length; const begun = started(item.id);
-        return <button type="button" role="tab" id={tabId(item.id)} key={item.id} data-tone={look.tone} aria-selected={selected} tabIndex={selected ? 0 : -1} aria-controls={panel} onClick={() => setPicked(item.id)}>
-          <span className={styles.tabIcon} aria-hidden="true"><look.icon size={19} /></span>
-          <span className={styles.tabName}>{item.name}</span>
-          <span className={styles.tabMeta}>{count} sets{begun ? ` · ${begun} started` : ""}</span>
-        </button>;
-      })}
-    </div>}
-    <div className={styles.railWrap}>
+  const railLabel = `${category === "board" ? `${b(PREP_BOARDS.find(item => item.id === boardPick)?.name ?? "")} ${b(`Class ${classPick}`)}` : categories.find(item => item.id === category)?.name} sets`;
+  const rail = <div className={styles.railWrap}>
     <div className={styles.rail}>
       <Step className={styles.railStep} dir="prev" disabled={trackPage === 0} onClick={() => turn(trackPage - 1)} noun="sets" controls={trackRow} />
-      <div id={trackRow} key={`${category}:${trackPage}`} data-dir={dir} className={styles.tracks} role="group" aria-label={`${categories.find(item => item.id === category)?.name} sets`}
+      <div id={trackRow} key={`${scope}:${trackPage}`} data-dir={dir} className={styles.tracks} role="group" aria-label={railLabel}
         onKeyDown={event => rove(event, step => turn(trackPage + step, step < 0))}>
-        {listed.slice(trackPage * PREP_PAGE_SIZE, (trackPage + 1) * PREP_PAGE_SIZE).map(item => {
+        {listed.slice(trackPage * pageSize, (trackPage + 1) * pageSize).map(item => {
           const selected = item.id === (track?.id ?? trackId);
-          return <button type="button" key={item.id} data-tone={trackTone(item.id)} aria-pressed={selected} tabIndex={selected ? 0 : -1} aria-controls={panel} onClick={() => setTrackOf(current => ({ ...current, [category]: item.id }))}>
+          return <button type="button" key={item.id} data-tone={trackTone(item.id)} aria-pressed={selected} tabIndex={selected ? 0 : -1} aria-controls={panel} onClick={() => setTrackOf(current => ({ ...current, [scope]: item.id }))}>
             <span className={styles.chipWell}><TrackMark id={item.id} name={item.name} techId={item.techId} /></span>
-            <span className={styles.chipName}>{item.name}</span>
+            <span className={styles.chipName}>{category === "board" ? b(item.name) : item.name}</span>
             <SetProgress done={Object.keys(progress.answers[item.id] ?? {}).length} total={access === "member" ? PREP_PER_WEEK : PREP_FREE} />
           </button>;
         })}
@@ -493,7 +524,55 @@ function PrepBrowser({ week, sets, load, retry, uid, enabled = true, progress, o
       <Step className={styles.railStep} dir="next" disabled={trackPage >= trackPages - 1} onClick={() => turn(trackPage + 1)} noun="sets" controls={trackRow} />
     </div>
     <Pager className={styles.railPager} page={trackPage} pages={trackPages} total={listed.length} label="Sets" noun="sets" controls={trackRow} onPage={to => turn(to)} />
-    </div>
+    </div>;
+  return <div className={styles.browser}>
+    {categories.length > 1 && <div className={styles.categories} role="tablist" aria-label="Category" onKeyDown={event => rove(event)}>
+      {categories.map(item => {
+        const look = CATEGORY_LOOK[item.id]; const selected = item.id === category; const count = PREP_TRACKS.filter(track => track.category === item.id).length; const begun = started(item.id);
+        return <button type="button" role="tab" id={tabId(item.id)} key={item.id} data-tone={look.tone} aria-selected={selected} tabIndex={selected ? 0 : -1} aria-controls={panel} onClick={() => setPicked(item.id)}>
+          <span className={styles.tabIcon} aria-hidden="true"><look.icon size={19} /></span>
+          <span className={styles.tabName}>{b(item.name)}</span>
+          <span className={styles.tabMeta}>{hi ? `${count} सेट${begun ? ` · ${begun} शुरू` : ""}` : `${count} sets${begun ? ` · ${begun} started` : ""}`}</span>
+        </button>;
+      })}
+    </div>}
+    {category === "board" ? <div className={styles.picker}>
+      {/* Board exams, compact (user requests 2026-12-07): board and class side by side as two segmented controls with
+          the week's set spelled out at the end of the row, then the subjects. */}
+      <div className={styles.pickTop}>
+        <div className={styles.pickGroup}>
+          <span className={styles.pickLabel} aria-hidden="true">{b("Board")}</span>
+          <div className={styles.boards} role="group" aria-label={b("Board")} onKeyDown={event => rove(event)}>
+            {PREP_BOARDS.map((item, index) => {
+              const selected = item.id === boardPick; const begun = PREP_TRACKS.filter(track => track.board === item.id && Object.keys(progress.answers[track.id] ?? {}).length).length;
+              const sets = PREP_TRACKS.filter(track => track.board === item.id).length;
+              const label = hi ? `${b(item.name)}, ${sets} सेट${begun ? `, ${begun} शुरू` : ""}` : `${item.name}, ${sets} sets${begun ? `, ${begun} started` : ""}`;
+              return <button type="button" key={item.id} data-tone={toneAt(index + 1)} aria-pressed={selected} tabIndex={selected ? 0 : -1} aria-controls={panel} aria-label={label} title={label} onClick={() => setBoardPick(item.id)}>
+                <span className={styles.boardBadge} aria-hidden="true">{item.name.replace(" Board", "")}</span>
+                <span className={styles.boardName} aria-hidden="true">{b(item.name)}</span>
+                {begun > 0 && <i aria-hidden="true">{begun}</i>}
+              </button>;
+            })}
+          </div>
+        </div>
+        <div className={styles.pickGroup}>
+          <span className={styles.pickLabel} aria-hidden="true">{b("Class")}</span>
+          <div className={styles.classes} role="group" aria-label={b("Class")} onKeyDown={event => rove(event)}>
+            {PREP_CLASSES.map(item => {
+              const selected = item.id === classPick; const begun = PREP_TRACKS.filter(track => track.board === boardPick && track.cls === item.id && Object.keys(progress.answers[track.id] ?? {}).length).length;
+              return <button type="button" key={item.id} aria-pressed={selected} tabIndex={selected ? 0 : -1} aria-controls={panel} aria-label={hi ? `${b(item.name)}${begun ? `, ${begun} शुरू` : ""}` : `${item.name}${begun ? `, ${begun} started` : ""}`} onClick={() => setClassPick(item.id)}>
+                {item.id}{begun > 0 && <i aria-hidden="true" />}
+              </button>;
+            })}
+          </div>
+        </div>
+        <p className={styles.pickSummary}><b>{hi ? `इस हफ़्ते ${PREP_PER_WEEK} प्रश्न` : `${PREP_PER_WEEK} questions this week`}</b><small>{b(PREP_BOARDS.find(item => item.id === boardPick)?.name ?? "")}, {b(`Class ${classPick}`)}, {b((track && listed.some(item => item.id === track.id) ? track : listed[0])?.name ?? "")}</small></p>
+      </div>
+      <div className={styles.pickSubjects}>
+        <span className={styles.pickLabel} aria-hidden="true">{b("Subject")}</span>
+        {rail}
+      </div>
+    </div> : rail}
     <div id={panel} className={styles.panel} role={categories.length > 1 ? "tabpanel" : undefined} aria-labelledby={categories.length > 1 ? tabId(category) : undefined} aria-live="polite" aria-busy={!entry}>
       {entry === "error" ? <div className={styles.note}><p>These questions did not load. Check your connection and try again.</p><button type="button" onClick={() => retry(week, category)}><RotateCcw size={15} aria-hidden="true" />Load the questions</button></div>
         : !track ? <div className={styles.skeleton} aria-label="Loading questions">{Array.from({ length: 3 }, (_, i) => <span key={i} />)}</div>
@@ -591,7 +670,7 @@ export function LandingTestPrep({ week, initial, member, embedded = false }: Rea
         {!embedded && <p className={styles.kicker}><ClipboardCheck size={14} aria-hidden="true" />Weekly quiz<span>{total} sets · {(total * PREP_PER_WEEK).toLocaleString("en-IN")} questions</span></p>}
         <Title data-h2="" id={`${uid}-title`}>{embedded ? `This week's sets` : "Test your preparation"}</Title>
         {embedded ? <p className={styles.headLede}>{total} sets of {PREP_PER_WEEK} objective questions, opened on <b>{prepDate(week)}</b>. Answer on the sheet, then read why each answer is right.</p>
-        : <p className={styles.headLede}>Every Monday at 00:00 IST, seven new objective questions for each {india ? "technology and exam" : "technology"}, with the right answer, why it is right and how other learners answered. The first {PREP_FREE} of every set are free; members get all {PREP_PER_WEEK}. This week&rsquo;s sets opened on <b>{prepDate(week)}</b>.</p>}
+        : <p className={styles.headLede}>{PREP_PER_WEEK} new questions for each {india ? "technology and exam" : "technology"} every Monday at 00:00 IST, with the answer, why it is right and how others answered. The first {PREP_FREE} are free; members get all {PREP_PER_WEEK}. This week opened <b>{prepDate(week)}</b>.</p>}
         <ol className={styles.howTo} aria-label="How it works">
           <li data-tone="sky"><MousePointerClick size={14} aria-hidden="true" />Pick a set</li>
           <li data-tone="mint"><PenLine size={14} aria-hidden="true" />Fill in the sheet</li>

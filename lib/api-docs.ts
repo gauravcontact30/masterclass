@@ -3,15 +3,17 @@ import { AWS_CATEGORIES, AWS_PACKAGES } from "./api-docs-aws";
 import { AGENTIC_REFERENCE, LANGSERVE_PACKAGE } from "./api-docs-agentic";
 import PYTHON_REFERENCE from "./api-docs-python-reference.json";
 import MORE_REFERENCE from "./api-docs-more-reference.json";
+import { MORE_AUTHORED_ROWS } from "./api-docs-more-details";
 
 export type ApiEntry = { name: string; kind: string; status: string };
 export type ApiPackage = { id: string; name: string; icon: string; description: string; docs: string; accent: string; topics: string[]; entries: ApiEntry[] };
 /** The imported catalog, then the AWS technologies (lib/api-docs-aws.ts), which the import script does not own. */
 /** An agentic framework's authored rows, then the rest of its official reference (lib/api-docs-agentic.ts). */
 /** Likewise NumPy and Pydantic, from their official inventories (scripts/import-python-reference.mjs), and twelve more
- * technologies from their official sources (scripts/import-more-reference.ts): a technology listed by several joins them. */
+ * technologies from their official sources (scripts/import-more-reference.ts), and the members authored with their pages in
+ * lib/api-docs-more-details.ts (2026-12-07): a technology listed by several joins them. */
 const REFERENCE_ROWS: Partial<Record<string, ApiEntry[]>> = {};
-for (const source of [PYTHON_REFERENCE, AGENTIC_REFERENCE, MORE_REFERENCE] as Partial<Record<string, ApiEntry[]>>[])
+for (const source of [PYTHON_REFERENCE, AGENTIC_REFERENCE, MORE_REFERENCE, MORE_AUTHORED_ROWS] as Partial<Record<string, ApiEntry[]>>[])
   for (const [id, rows] of Object.entries(source)) if (rows?.length) REFERENCE_ROWS[id] = [...(REFERENCE_ROWS[id] ?? []), ...rows];
 /**
  * DSA: the built-ins used for data structures and algorithms in Python and JavaScript (user request 2026-12-05). It has

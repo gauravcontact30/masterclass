@@ -1,5 +1,6 @@
 import type { ClassId } from "../types";
 import { ANIONS, CATIONS, ELEMENTS, MASS, SYMBOLS, atoms, compound, configuration, massSteps, molarMass, periodGroup, shells, sub, valency } from "./chem-data";
+import { inorganicNine, inorganicEleven } from "./chem-ix-xi";
 import { Bank, int, num, pick, rng, sci, shuffle, type Generated, type Rand } from "./util";
 
 /* Generated Inorganic (and Physical) Chemistry: formulae, moles, configurations, solutions, kinetics, cells, all computed. */
@@ -154,8 +155,8 @@ function classTwelve(b: Bank, r: Rand) {
 }
 
 export function generateInorganic(cls: ClassId): Generated {
-  const r = rng(cls === "10" ? 4010 : 4212);
+  const r = rng({ "9": 4009, "10": 4010, "11": 4211, "12": 4212 }[cls]);
   const b = new Bank(`g${cls}-inorganic`, r);
-  if (cls === "10") classTen(b, r); else classTwelve(b, r);
+  if (cls === "9") inorganicNine(b, r); else if (cls === "10") classTen(b, r); else if (cls === "11") inorganicEleven(b, r); else classTwelve(b, r);
   return { items: b.items, mcqs: b.mcqs };
 }

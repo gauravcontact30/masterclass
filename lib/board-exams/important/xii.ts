@@ -66,4 +66,4 @@ const english: Draft[] = [
   imp("Writing: Article", 4, "How should an article be organised?", "Title, writer's name, introduction, body paragraphs with reasons and examples, and a conclusion with suggestions.", ["Catchy title and 'by' line", "Introduction that states the issue", "Two or three body paragraphs: causes, effects and examples", "Suggestions or solutions", "A strong conclusion; about 120–150 words"], 5),
   imp("Grammar: Narration", 4, "Change into indirect speech: He said to me, \"Where are you going?\"", "He asked me where I was going.", ["'said to' changes to 'asked' for a question", "The question becomes a statement: no question mark and no inverted order", "'you' changes to 'I' (the person spoken to)", "Present continuous 'are going' changes to past continuous 'was going'", "Answer: He asked me where I was going."], 2),
 ];
-export const IMPORTANT_XII: Record<PackSubject, Draft[]> = { math, physics, chemistry, english };
+export const IMPORTANT_XII: Partial<Record<PackSubject, Draft[]>> = { math, physics, chemistry, english };

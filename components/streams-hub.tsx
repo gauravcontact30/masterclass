@@ -8,6 +8,8 @@ import { McbCover } from "./streams-cover";
 import { canWatch, useStreamAccess } from "./streams-access";
 import { StepList, StreamPlayer, useStreamProgress } from "./streams-player";
 import { GROUP_ICON, TECH_ICON } from "./streams-icons";
+import { useLanguage } from "./language-provider";
+import { boardHi } from "@/lib/board-exams/hindi";
 import { clockTime, courseTime, findStep, isTech, playlist, quality, STREAM_GROUPS, streamsHref, streamTotals, suggest, techInfo, techsIn, visibleGroups, type StreamGroup, type StreamStep, type StreamTech, type Suggestion } from "@/lib/streams";
 import styles from "./streams-hub.module.css";
 import player from "./streams.module.css";
@@ -29,7 +31,7 @@ const GROUP_COPY: Record<StreamGroup, { lede: string; parts?: { title: string; i
       { title: "Cloud and DevOps", ids: ["aws", "aws-services", "devops-aws", "devops"] },
       { title: "Problem solving and architecture", ids: ["dsa", "dsa-cpp", "sysdesign"] },
     ] },
-  board: { lede: "For UP Board, CBSE, ICSE and ISC Class 10 and 12 board exam students: Maths, Physics, Organic and Inorganic Chemistry and English, topic by topic.",
+  board: { lede: "For UP Board, CBSE, ICSE and ISC students in Class 9 to 12: Maths, Physics, Organic and Inorganic Chemistry, English and Commerce, topic by topic.",
     parts: [
       { title: "UP Board · Class 10th (High School)", ids: ["up10-maths", "up10-physics", "up10-inorganic", "up10-organic", "up10-english"] },
       { title: "UP Board · Class 12th (Intermediate)", ids: ["up12-maths", "up12-physics", "up12-inorganic", "up12-organic", "up12-english"] },
@@ -54,9 +56,18 @@ const GROUP_COPY: Record<StreamGroup, { lede: string; parts?: { title: string; i
 const NEW_PLAYLISTS = new Set<StreamTech>(["jee", "neet", "medical", "supertet", "upcet", "gate", "dsa-cpp", "rag", "aws-services"]);
 /** The hero's shortcuts to the most-sought playlists; only those the visitor can see are shown. */
 const POPULAR: StreamTech[] = ["jee", "neet", "upsc", "gate", "nda", "supertet", "bankpo", "rag", "dsa-cpp", "nextjs", "react", "ielts"];
+/** The Board Exams group in Hindi (user request 2026-12-07); anchors keep the English titles, so links stay stable. */
+const BOARD_PART_HI: Record<string, string> = {
+  "UP Board · Class 10th (High School)": "यूपी बोर्ड · कक्षा 10 (हाई स्कूल)", "UP Board · Class 12th (Intermediate)": "यूपी बोर्ड · कक्षा 12 (इंटरमीडिएट)",
+  "CBSE Class 10": "सीबीएसई कक्षा 10", "CBSE Class 12": "सीबीएसई कक्षा 12", "ICSE Class 10": "आईसीएसई कक्षा 10", "ISC Class 12": "आईएससी कक्षा 12",
+};
+const BOARD_LEDE_HI = "यूपी बोर्ड, सीबीएसई, आईसीएसई और आईएससी के कक्षा 9 से 12 के छात्रों के लिए: गणित, भौतिकी, कार्बनिक और अकार्बनिक रसायन, अंग्रेज़ी और वाणिज्य, टॉपिक के अनुसार।";
 const partId = (g: StreamGroup, title: string) => `${g}-${title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")}`;
 
 export function StreamsHub() {
+  const { language } = useLanguage(); const hi = language === "hi";
+  const partName = (g: StreamGroup, title: string) => hi && g === "board" ? BOARD_PART_HI[title] ?? title : title;
+  const groupName = (g: StreamGroup, name: string) => hi && g === "board" ? boardHi(name, true) : name;
   const india = useIndiaAccess(); const groups = visibleGroups(india); const techs = techsIn(groups);
   const [openId, setOpenId] = useState<StreamTech | null>(null);
   const [stepId, setStepId] = useState<string | null>(null);
@@ -111,7 +122,7 @@ export function StreamsHub() {
         <div className={styles.wallClip}><VideoWall techs={techs} /></div>
         <nav className={styles.jump} aria-label="Categories">
           {groups.map(g => { const info = STREAM_GROUPS.find(x => x.id === g)!; const Icon = GROUP_ICON[g]; const n = techs.filter(t => techInfo(t).group === g).length;
-            return <a key={g} href={`#${g}`} data-group={g}><span className={styles.jumpIcon}><Icon size={18} aria-hidden="true" /></span><b>{info.name}</b><small>{n} {n === 1 ? "playlist" : "playlists"}</small><ArrowDown className={styles.jumpArrow} size={16} aria-hidden="true" /></a>; })}
+            return <a key={g} href={`#${g}`} data-group={g}><span className={styles.jumpIcon}><Icon size={18} aria-hidden="true" /></span><b>{groupName(g, info.name)}</b><small>{n} {n === 1 ? "playlist" : "playlists"}</small><ArrowDown className={styles.jumpArrow} size={16} aria-hidden="true" /></a>; })}
         </nav>
       </section>
 
@@ -124,19 +135,19 @@ export function StreamsHub() {
         return <section key={g} id={g} className={styles.category} data-group={g} aria-labelledby={`streams-cat-${g}`}>
           <header className={styles.categoryHead}>
             <span className={styles.categoryIcon}><Icon size={22} aria-hidden="true" /></span>
-            <h2 id={`streams-cat-${g}`}>{info.name}</h2>
-            <p>{copy.lede}</p>
+            <h2 id={`streams-cat-${g}`}>{groupName(g, info.name)}</h2>
+            <p>{hi && g === "board" ? BOARD_LEDE_HI : copy.lede}</p>
             <dl className={styles.categoryCount}>
               <div><dt>Playlists</dt><dd>{inGroup.length}</dd></div>
               <div><dt>Steps</dt><dd>{streamTotals(inGroup).lessons.toLocaleString("en-IN")}</dd></div>
             </dl>
-            {parts.length > 1 && <nav className={styles.partIndex} aria-label={`${info.name} sections`}>
-              {parts.map(part => <a key={part.title} href={`#${partId(g, part.title)}`}>{part.title}<small>{part.ids.length}</small></a>)}
+            {parts.length > 1 && <nav className={styles.partIndex} aria-label={`${groupName(g, info.name)} sections`}>
+              {parts.map(part => <a key={part.title} href={`#${partId(g, part.title)}`}>{partName(g, part.title)}<small>{part.ids.length}</small></a>)}
             </nav>}
           </header>
           <div className={styles.categoryBody}>
             {parts.map(part => <div key={part.title || g} id={part.title ? partId(g, part.title) : undefined} className={styles.part}>
-              {part.title && <h3>{part.title}<small>{part.ids.length}</small></h3>}
+              {part.title && <h3>{partName(g, part.title)}<small>{part.ids.length}</small></h3>}
               <ul className={styles.playlists}>
                 {part.ids.map(id => <li key={id}><PlaylistCard tech={id} done={progress.done} onOpen={() => openPlaylist(id)} /></li>)}
               </ul>

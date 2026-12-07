@@ -5,7 +5,8 @@ import { useIndiaAccess } from "./audience-provider";
 import type { LabSection } from "@/lib/exam-lab";
 import styles from "./streams.module.css";
 
-const LandingBoardLab = dynamic(() => import("./landing-board-lab").then(m => m.LandingBoardLab), { loading: () => <div style={{ minHeight: 640 }} aria-busy="true" /> });
+// The placeholder carries the lab's anchor, so "Board Exams" in the labs row (landing-exam-labs-nav.tsx) lands before the code loads.
+const LandingBoardLab = dynamic(() => import("./landing-board-lab").then(m => m.LandingBoardLab), { loading: () => <div id="board-lab" style={{ minHeight: 640, scrollMarginTop: 90 }} aria-busy="true" /> });
 const LandingExamLabs = dynamic(() => import("./landing-exam-lab").then(m => m.LandingExamLabs), { loading: () => <div style={{ minHeight: 640 }} aria-busy="true" /> });
 
 /**

@@ -1,7 +1,7 @@
 "use client";
 import { startTransition, useEffect, useState, type ReactNode } from "react";
 import Link from "@/components/site-link";
-import { ArrowLeftRight, ArrowUpRight, ChevronRight, ClipboardCheck, GraduationCap, SpellCheck, Languages, Laptop, Newspaper, PanelLeftClose, PanelLeftOpen, School, Trophy, Wallet, type LucideIcon } from "lucide-react";
+import { ArrowLeftRight, ArrowUpRight, ChevronRight, ClipboardCheck, GraduationCap, SpellCheck, Languages, Laptop, Newspaper, PanelLeftClose, PanelLeftOpen, School, Trophy, Wallet, type LucideIcon, NotebookPen } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "./ui/popover";
 import { Wordmark } from "./brand-mark";
 import { AppFootline } from "./app-footline";
@@ -9,6 +9,7 @@ import { ExamsSignOut } from "./exams-sign-out";
 import { HeaderLanguageSwitch } from "./language-switch";
 import { useMobileNav } from "./mobile-nav";
 import { SidebarTooltips } from "./sidebar-tooltips";
+import { WalletChip } from "./wallet-chip";
 import { PORTALS, type ScopedPortal } from "@/lib/portal";
 import styles from "./exams-shell.module.css";
 
@@ -18,7 +19,7 @@ import styles from "./exams-shell.module.css";
  * classes in globals.css. Only the destinations differ: each portal's own home, blog and plans, and the switch.
  */
 const COLLAPSE_KEY = "masterclass:sidebar-collapsed";
-export type ExamsTab = "home" | "tet" | "quiz" | "english" | "blog" | "plans" | "choose";
+export type ExamsTab = "home" | "tet" | "notes" | "quiz" | "english" | "blog" | "plans" | "choose";
 type Item = { id: ExamsTab | "boards" | "competitive"; href: string; label: string; icon: LucideIcon };
 
 const HOME: Record<ScopedPortal, { label: string; icon: LucideIcon }> = { boards: { label: "Board Exams", icon: GraduationCap }, competitive: { label: "Competitive Exams", icon: Trophy }, ielts: { label: "IELTS Dashboard", icon: Languages } };
@@ -28,6 +29,8 @@ const portalNav = (portal: ScopedPortal): Item[] => [
   { id: "home", href: PORTALS[portal].home, label: HOME[portal].label, icon: HOME[portal].icon },
   // TET lives inside Competitive Exams; this opens it straight on its Subjects & Topics grid.
   ...(portal === "competitive" ? [{ id: "tet" as const, href: `${PORTALS.competitive.home}?exam=tet&type=topics`, label: "TET Exams", icon: School }] : []),
+  // Chapter-by-chapter study notes for every board, class and subject (components/subject-notes.tsx, user request 2026-12-07).
+  ...(portal === "boards" ? [{ id: "notes" as const, href: "/exams/board-exams/notes", label: "Subject Notes", icon: NotebookPen }] : []),
   // Timed objective tests with a score board and answer review (components/test-quiz.tsx, user request 2026-12-01).
   { id: "quiz", href: QUIZ_PATH[portal], label: "Test Quiz", icon: ClipboardCheck },
   // Vocabulary, idioms, tenses, reading and the AI English coach (components/improve-english.tsx, user request 2026-12-01).
@@ -106,6 +109,8 @@ export function ExamsFrame({ portal, active, email, children }: { portal: Scoped
         <div className="breadcrumb"><span>{info ? info.name : "MasterClass Exams"}</span><ChevronRight size={14} aria-hidden="true" /><span>{current}</span></div>
         <div className="topbar-actions">
           <HeaderLanguageSwitch classes={{ root: styles.lang, thumb: styles.langThumb, glyph: styles.langGlyph }} />
+          {/* The MCB Wallet with its balance, in every signed-in portal (the same chip as the Tech dashboard). */}
+          {email && <WalletChip />}
           <span className="topbar-divider" />
           {email ? <Identity email={email} nav={nav} portal={portal} signInTo={info?.signIn ?? "/exams"} />
             : info ? <><Link href={info.signIn} className="signin-link">Sign in<ArrowUpRight size={15} aria-hidden="true" /></Link><Link href={info.signUp} className={styles.primary} aria-label={`Join ${info.name}`}>Join<span className={styles.joinName}> {info.name}</span></Link></> : null}

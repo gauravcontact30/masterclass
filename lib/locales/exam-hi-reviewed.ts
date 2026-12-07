@@ -6,7 +6,11 @@
  *  - TET's marking and calendar lines, and dashboard labels the shards translate badly.
  * Used by both the client (components/exam-locale.tsx) and the Exam Labs' server (lib/server/exam-lab.ts).
  */
+import { BOARD_EXAM_HI } from "../board-exams/hindi";
+
 export const EXAM_HINDI_REVIEWED: Record<string, string> = {
+  // Board Exams names, chapters and dashboard copy (lib/board-exams/hindi.ts); the entries below win where both have one.
+  ...BOARD_EXAM_HI,
   // Subjects and chapters
   "Polity": "राजव्यवस्था",
   "Reasoning": "तर्कशक्ति",

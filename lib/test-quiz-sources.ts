@@ -12,7 +12,7 @@ import { arrangeOptions } from "./interview-questions";
  * The question banks each dashboard's Test Quiz offers (lib/test-quiz.ts, user request 2026-12-01), each turned into
  * the quiz's own question shape when it is chosen (every bank loads as its own chunk, so the page ships none of them):
  *  - tech:   the interview banks of every technology, one by one or a whole kind at once (Frontend, Backend, ...);
- *  - boards: UP Board, CBSE and ICSE, Class 10 and 12, one subject or all five;
+ *  - boards: UP Board, CBSE and ICSE, Class 9 to 12, one subject or all six;
  *  - exams:  every government exam of the Competitive Exams dashboard with its own marking (negative marks too),
  *            and the CA papers (Foundation, Intermediate, Final);
  *  - ielts:  the IELTS objective bank, all skills or one skill.
@@ -50,10 +50,10 @@ function techSources(): QuizSource[] {
 }
 
 /* ---------- Board exams: UP Board, CBSE, ICSE ---------- */
-const SUBJECTS: [SubjectId, string][] = [["math", "Maths"], ["physics", "Physics"], ["organic", "Organic Chemistry"], ["inorganic", "Inorganic Chemistry"], ["english", "English"]];
+const SUBJECTS: [SubjectId, string][] = [["math", "Maths"], ["physics", "Physics"], ["organic", "Organic Chemistry"], ["inorganic", "Inorganic Chemistry"], ["english", "English"], ["commerce", "Commerce"]];
 /** The boards as the dashboards name them. */
 const BOARD_NAME: Record<BoardId, string> = { up: "UP Board", cbse: "CBSE Board", icse: "ICSE Board" };
-const PACK_SHARD: Record<SubjectId, string> = { math: "math", physics: "physics", organic: "organic", inorganic: "inorganic", english: "english" };
+const PACK_SHARD: Record<SubjectId, string> = { math: "math", physics: "physics", organic: "organic", inorganic: "inorganic", english: "english", commerce: "commerce" };
 async function boardQuestions(board: BoardId, cls: ClassId, subject: SubjectId, area: (chapter: string) => string): Promise<QuizQuestion[]> {
   const pack = await loadPack(cls, subject);
   const short = BOARDS.find(b => b.id === board)!.code;
@@ -62,7 +62,7 @@ async function boardQuestions(board: BoardId, cls: ClassId, subject: SubjectId, 
     stars: row.stars, asked: row.asked ? `${short} board papers · ${row.asked}` : undefined }]);
 }
 function boardSources(): QuizSource[] {
-  return BOARDS.flatMap(board => (["10", "12"] as ClassId[]).flatMap(cls => {
+  return BOARDS.flatMap(board => (["9", "10", "11", "12"] as ClassId[]).flatMap(cls => {
     const group = `${BOARD_NAME[board.id]} · Class ${cls}`;
     const shards = (subjects: SubjectId[]) => ["common", ...subjects.map(s => `board-${cls}-${PACK_SHARD[s]}`)];
     return [

@@ -3,12 +3,14 @@ import { EXAM_PLAYLISTS } from "./streams-exams";
 import { EXAM_VIDEO } from "./streams-exam-videos";
 import { TOPIC_VIDEO } from "./streams-topic-videos";
 import type { BoardId, ClassId, Stars, SubjectId } from "./board-exams/types";
+import { packOf, sideOf } from "./board-exams/boards";
+import { syllabusFor } from "./board-exams/syllabus";
 import type { Paper } from "./board-exams/sample-papers";
 
 /*
  * Board Exam Lab (user request 2026-11-28), a section of MCB Streams on the landing page (components/landing-board-lab.tsx):
- * for UP Board (Hindi medium), CBSE and ICSE / ISC, Class 10 and 12, and Maths, Physics, Organic Chemistry, Inorganic
- * Chemistry and English: video lessons, 20 years of sample papers, subjective and objective questions with answers, a
+ * for UP Board (Hindi medium), CBSE and ICSE / ISC, Class 9 to 12 (9 and 11 since 2026-12-07), and Maths, Physics,
+ * Organic Chemistry, Inorganic Chemistry, English and Commerce (since 2026-12-07): video lessons, 20 years of sample papers, subjective and objective questions with answers, a
  * quiz with answers, and the most asked questions; since 2026-11-28 also the full syllabus with our topic notes (every
  * topic, with or without a video yet), Quick Q&A, revision notes and formula sheets, and the exam pattern and dates.
  *
@@ -20,14 +22,15 @@ import type { Paper } from "./board-exams/sample-papers";
 export const LAB_KINDS = ["papers", "subjective", "objective", "quiz", "asked", "quick", "notes"] as const;
 export type LabKind = (typeof LAB_KINDS)[number];
 export const LAB_BOARDS: BoardId[] = ["up", "cbse", "icse"];
-export const LAB_CLASSES: ClassId[] = ["10", "12"];
-export const LAB_SUBJECTS: SubjectId[] = ["math", "physics", "organic", "inorganic", "english"];
+export const LAB_CLASSES: ClassId[] = ["9", "10", "11", "12"];
+export const LAB_SUBJECTS: SubjectId[] = ["math", "physics", "organic", "inorganic", "english", "commerce"];
 /** Questions per page in the subjective, objective and most-asked lists. */
 export const LAB_PAGE = 8;
 /** A quiz: this many objective and subjective questions, drawn afresh for each quiz number. */
 export const QUIZ_MCQS = 10, QUIZ_WRITTEN = 4, QUIZ_SETS = 20;
 
-const PLAYLIST: Record<BoardId, Record<ClassId, Record<SubjectId, StreamTech>>> = {
+/** Checked video playlists exist for Classes 10 and 12 (not Commerce); other combinations teach from the syllabus alone. */
+const PLAYLIST: Record<BoardId, Partial<Record<ClassId, Partial<Record<SubjectId, StreamTech>>>>> = {
   up: {
     "10": { math: "up10-maths", physics: "up10-physics", organic: "up10-organic", inorganic: "up10-inorganic", english: "up10-english" },
     "12": { math: "up12-maths", physics: "up12-physics", organic: "up12-organic", inorganic: "up12-inorganic", english: "up12-english" },
@@ -41,10 +44,11 @@ const PLAYLIST: Record<BoardId, Record<ClassId, Record<SubjectId, StreamTech>>> 
     "12": { math: "isc12-maths", physics: "isc12-physics", organic: "isc12-chemistry", inorganic: "isc12-chemistry", english: "isc12-english" },
   },
 };
-export const labPlaylist = (board: BoardId, cls: ClassId, subject: SubjectId) => PLAYLIST[board][cls][subject];
+export const labPlaylist = (board: BoardId, cls: ClassId, subject: SubjectId): StreamTech | null => PLAYLIST[board][cls]?.[subject] ?? null;
 /** The video lessons of a board, class and subject, in playlist order; mixed chemistry playlists give their organic or inorganic half. */
 export function labSteps(board: BoardId, cls: ClassId, subject: SubjectId): StreamStep[] {
   const tech = labPlaylist(board, cls, subject);
+  if (!tech) return [];
   const steps = playlist(tech).steps;
   return MIXED_CHEMISTRY.includes(tech) && (subject === "organic" || subject === "inorganic") ? steps.filter(s => chemistrySide(s) === subject) : steps;
 }
@@ -58,8 +62,8 @@ export type SyllabusChapter = { title: string; level: string; summary: string; t
  */
 export function labSyllabus(board: BoardId, cls: ClassId, subject: SubjectId): SyllabusChapter[] {
   const tech = labPlaylist(board, cls, subject);
-  const source = EXAM_PLAYLISTS.find(p => p.id === tech);
-  if (!source) return [];
+  const source = tech && EXAM_PLAYLISTS.find(p => p.id === tech);
+  if (!tech || !source) return syllabusOnly(board, cls, subject);
   const mixed = MIXED_CHEMISTRY.includes(tech) && (subject === "organic" || subject === "inorganic");
   let index = 0, no = 0;
   return source.chapters.map(chapter => ({ title: chapter.title, level: chapter.level, summary: chapter.summary,
@@ -70,6 +74,15 @@ export function labSyllabus(board: BoardId, cls: ClassId, subject: SubjectId): S
       const id = EXAM_VIDEO[key] ?? TOPIC_VIDEO[key];
       return [{ no: ++no, title, points, step: (id && findStep(id)) || null }];
     }) })).filter(chapter => chapter.topics.length > 0);
+}
+
+/** The syllabus of a class and subject with no playlist yet (lib/board-exams/syllabus.ts): every chapter, with no video. */
+function syllabusOnly(board: BoardId, cls: ClassId, subject: SubjectId): SyllabusChapter[] {
+  const chemistry = packOf(subject) === "chemistry";
+  let no = 0;
+  return syllabusFor(cls, packOf(subject), board).map(unit => ({ title: unit.title, level: unit.level, summary: unit.summary,
+    topics: unit.chapters.filter(([chapter]) => !chemistry || sideOf(chapter) === subject).map(([title, points]) => ({ no: ++no, title, points, step: null })) }))
+    .filter(chapter => chapter.topics.length > 0);
 }
 
 export const isBoard = (v: unknown): v is BoardId => LAB_BOARDS.includes(v as BoardId);
@@ -108,7 +121,7 @@ export type LabSheet = { title: string; lines: string[] };
 /** The board's paper for this class and subject, its next examination date and where its official papers are. */
 export type LabExam = { exam: string; paper: string; marks: number; minutes: number; sections: string;
   next: { date: string | null; shift: string | null; paper: string; status: "official" | "awaiting" };
-  window: { title: string; window: string; status: "official" | "awaiting"; source: string };
+  window: { title: string; window: string; status: "official" | "awaiting" | "school"; source: string };
   site: string; links: { label: string; href: string; note: string }[] };
 /** `year` is 0 for a paper that belongs to no year (Exam Labs); `kind` tells sample papers, the test series (mock, subject and chapter tests) and year-wise papers apart there. */
 export type LabPaperInfo = { index: number; title: string; year: number; marks: number; minutes: number; questions: number; free: boolean; kind?: "sample" | "mock" | "year"; series?: string };

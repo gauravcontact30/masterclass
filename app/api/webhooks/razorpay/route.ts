@@ -3,7 +3,8 @@ import { createHash } from "node:crypto";
 import { api,HttpError } from "@/lib/server/http";
 import { verifyHmac } from "@/lib/server/secrets";
 import { required } from "@/lib/server/config";
-import { reconcileSubscription,reconcileDownloadCredit } from "@/lib/server/billing";
+import { razorpay,reconcileSubscription,reconcileDownloadCredit } from "@/lib/server/billing";
+import { cancelForRefund } from "@/lib/server/wallet";
 import { fulfilGuestCheckout } from "@/lib/server/guest-billing";
 import { db,check } from "@/lib/server/db";
 export async function POST(request:Request){return api(async()=>{
@@ -24,6 +25,17 @@ export async function POST(request:Request){return api(async()=>{
     invoice:z.object({entity:z.object({subscription_id:z.string().nullable().optional()})}).optional(),
     payment:z.object({entity:z.object({order_id:z.string().nullable().optional(),notes:z.union([z.object({kind:z.string().optional()}).passthrough(),z.array(z.unknown()),z.null()]).optional()})}).optional(),
   })}).parse(parsed);
+  // MCB Wallet: a refunded subscription payment cancels the welcome reward still in the wallet (lib/server/wallet.ts).
+  if(event.event==="refund.created"||event.event==="refund.processed"||event.event==="payment.refunded"){
+    const refunded=z.object({refund:z.object({entity:z.object({payment_id:z.string()})}).optional(),payment:z.object({entity:z.object({id:z.string(),invoice_id:z.string().nullable().optional()})}).optional()}).parse(signed.payload);
+    const paymentId=refunded.refund?.entity.payment_id??refunded.payment?.entity.id;
+    if(paymentId){
+      const invoiceId=refunded.payment?.entity.invoice_id??z.object({invoice_id:z.string().nullable().optional()}).passthrough().parse(await razorpay(`payments/${encodeURIComponent(paymentId)}`)).invoice_id;
+      const subscriptionRef=invoiceId?z.object({subscription_id:z.string().nullable().optional()}).passthrough().parse(await razorpay(`invoices/${encodeURIComponent(invoiceId)}`)).subscription_id:null;
+      if(subscriptionRef)await cancelForRefund(subscriptionRef);
+    }
+    return Response.json({ok:true});
+  }
   const subscriptionEvent=event.event.startsWith("subscription.")&&event.payload.subscription;
   const notes=event.payload.payment?.entity.notes;
   const downloadCreditPayment=event.event==="payment.captured"&&notes&&!Array.isArray(notes)&&notes.kind==="download_credit"&&event.payload.payment;

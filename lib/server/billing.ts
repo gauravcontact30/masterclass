@@ -3,6 +3,7 @@ import { z } from "zod";
 import { required,razorpayConfigured,subscriptionPrice } from "./config";
 import { HttpError } from "./http";
 import { db,check } from "./db";
+import { grantWelcomeReward } from "./wallet";
 export const billingSubscription=z.object({id:z.string(),plan_id:z.string(),status:z.string(),paid_count:z.number().int().nonnegative().optional(),current_end:z.number().nullable().optional(),short_url:z.string().url().optional(),notes:z.object({user_id:z.string().optional()}).passthrough().optional(),has_scheduled_changes:z.boolean().optional()}).passthrough();
 export async function razorpay(path:string,body?:unknown) {
   // Disabling new checkouts must not disable renewals, cancellations or webhooks.
@@ -54,6 +55,8 @@ export async function reconcileSubscription(ref:string,eventId:string) {
   const end = remote.paid_count === 0 ? carried : remote.current_end ? new Date(remote.current_end*1000).toISOString() :
     ["cancelled", "completed", "pending", "halted", "paused"].includes(remote.status) ? local?.current_period_end ?? null : null;
   check(await db().rpc("apply_subscription",{p_event:eventId,p_user:owner,p_ref:remote.id,p_tier:tier,p_status:remote.status,p_end:end,p_synced:syncedAt,p_cancel:remote.status === "cancelled" || (local?.cancel_at_cycle_end??false)}));
+  // MCB Wallet: the first captured payment credits the welcome reward, once per account (lib/server/wallet.ts).
+  if((remote.paid_count??0)>=1)await grantWelcomeReward(owner,remote.id);
   return remote;
 }
 

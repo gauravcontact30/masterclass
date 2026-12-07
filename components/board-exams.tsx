@@ -2,15 +2,16 @@
 import { ResultReport } from "./result-report";
 import Image from "@/components/responsive-image";
 import { ExamContent } from "./exam-locale";
+import Link from "@/components/site-link";
 import { useExamLocale, useExamShard } from "./exam-locale";
 import { LanguageSwitch } from "./language-switch";
 import { RouteH1 } from "@/components/route-heading";
 import { Pager } from "@/components/pager";
 import { useDeferredValue, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
-import { ArrowDownWideNarrow, Atom, ListOrdered, BookOpenCheck, CalendarClock, CalendarDays, Check, CircleCheck, ClipboardList, Clock, Copy, FileText, FlaskConical, GraduationCap, History, Languages, LayoutGrid, Lightbulb, ListChecks, PencilLine, ScrollText, RotateCcw, Sigma, Star, Timer, Trophy, X, Zap } from "lucide-react";
+import { ArrowDownWideNarrow, Atom, Briefcase, ListOrdered, BookOpenCheck, CalendarClock, CalendarDays, Check, CircleCheck, ClipboardList, Clock, Copy, FileText, FlaskConical, GraduationCap, History, Languages, LayoutGrid, Lightbulb, ListChecks, PencilLine, ScrollText, RotateCcw, Sigma, Star, Timer, Trophy, X, Zap, NotebookPen, ArrowRight } from "lucide-react";
 import { QuickQa } from "@/components/quick-qa";
 import type { QuickItem } from "@/lib/quick-qa";
-import { BOARDS, CLASSES, SUBJECTS, buildTests, loadPack, loadQuick, packOf, patternOf, type Test } from "@/lib/board-exams/boards";
+import { BOARDS, CLASSES, SUBJECTS, buildTests, isBoardYear, loadPack, loadQuick, packOf, patternOf, type Test } from "@/lib/board-exams/boards";
 import { PAST_YEARS, UPCOMING_WINDOW, archiveNote, askedBand, upcomingFor } from "@/lib/board-exams/papers";
 import { boardChapterImage } from "@/lib/exam-images";
 import { useExamAnswers } from "@/lib/use-exam-answers";
@@ -49,8 +50,10 @@ const VIEWS: { id: View; label: string; hint: string; icon: typeof FileText }[] 
   { id: "sheets", label: "Formula Sheet", hint: "Quick revision", icon: Sigma },
   { id: "quick", label: "Quick Q&A", hint: "200+ short answers", icon: Zap },
 ];
-const SUBJECT_ICON: Record<SubjectId, typeof FileText> = { math: Sigma, physics: Atom, organic: FlaskConical, inorganic: FlaskConical, english: Languages };
-const PACK_NAMES: Record<PackSubject, string> = { math: "Mathematics", physics: "Physics", chemistry: "Chemistry", english: "English" };
+const SUBJECT_ICON: Record<SubjectId, typeof FileText> = { math: Sigma, physics: Atom, organic: FlaskConical, inorganic: FlaskConical, english: Languages, commerce: Briefcase };
+/** The papers listed under Upcoming Exams. */
+const UPCOMING_PACKS: PackSubject[] = ["math", "physics", "chemistry", "english", "commerce"];
+const PACK_NAMES: Record<PackSubject, string> = { math: "Mathematics", physics: "Physics", chemistry: "Chemistry", english: "English", commerce: "Commerce" };
 const longDate = (iso: string) => new Intl.DateTimeFormat("en-IN", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "Asia/Kolkata" }).format(new Date(`${iso}T00:00:00+05:30`));
 const daysUntil = (iso: string) => Math.ceil((new Date(`${iso}T00:00:00+05:30`).getTime() - Date.now()) / 86400000);
 
@@ -330,7 +333,7 @@ function TestRunner({ test, prose, onExit }: { test: Test; prose: boolean; onExi
 export function BoardExams({ initial, context = "exams" }: { initial?: { board?: string; cls?: string; subject?: string; view?: string }; context?: "exams" | "learning" }) {
   const { localize, english } = useExamLocale();
   const [boardId, setBoardId] = useState<BoardId>(BOARDS.find(b => b.id === initial?.board)?.id ?? "up");
-  const [cls, setCls] = useState<ClassId>(initial?.cls === "12" ? "12" : "10");
+  const [cls, setCls] = useState<ClassId>(CLASSES.find(c => c.id === initial?.cls)?.id ?? "10");
   // Old links used subject=chemistry, which is now split: they open Inorganic Chemistry.
   const [subject, setSubject] = useState<SubjectId>(SUBJECTS.find(s => s.id === (initial?.subject === "chemistry" ? "inorganic" : initial?.subject))?.id ?? "math");
   useExamShard(`board-${cls}-${subject}`);
@@ -405,7 +408,7 @@ export function BoardExams({ initial, context = "exams" }: { initial?: { board?:
   const counts: Record<View, number> = {
     bank: items.filter(i => i.kind === "bank").length, objective: mcqs.length, important: ranked.length,
     practice: items.filter(i => i.kind === "solved" || i.kind === "unsolved").length, tests: tests.length, sheets: source?.sheets.length ?? 0, quick: quickItems?.length ?? 0,
-    chapters: chapterCards.length, papers: PAST_YEARS.length, upcoming: 4, samples: paperSet ? paperSet.sample.length + paperSet.mock.length + paperSet.years.length : 32,
+    chapters: chapterCards.length, papers: isBoardYear(cls) ? PAST_YEARS.length : 0, upcoming: isBoardYear(cls) ? UPCOMING_PACKS.length : 0, samples: paperSet ? paperSet.sample.length + paperSet.mock.length + paperSet.years.length : 32,
   };
   const activeTest = tests.find(test => test.id === testId) ?? null;
 
@@ -435,7 +438,7 @@ export function BoardExams({ initial, context = "exams" }: { initial?: { board?:
         <p className={styles.eyebrow}><GraduationCap size={14} aria-hidden="true" />{context === "learning" ? "Learning Dashboard · Board Exams" : "Board Scholars · Board Exams"}</p>
         {context === "learning" && <LanguageSwitch />}
         <RouteH1>Board exam preparation, <em>step by step</em></RouteH1>
-        <p>UP Board, CBSE and ICSE / ISC for Class 10 and 12: Maths, Physics, Chemistry and English, chapter and topic wise. Every subject has 500+ questions with answers, 500+ objective questions with instant marking, the most asked questions with star ratings, worked solutions, timed tests, official past papers for 20 years and the upcoming exam dates.</p>
+        <p>UP Board, CBSE and ICSE / ISC for Class 9, 10, 11 and 12: Maths, Physics, Chemistry (organic and inorganic), English and Commerce, chapter and topic wise. Every subject has 500+ questions with answers, 500+ objective questions with instant marking, the most asked questions with star ratings, worked solutions, timed tests, official past papers for 20 years and the upcoming exam dates.</p>
         <ul className={styles.highlights} aria-label="What you get">
           <li><GraduationCap size={14} aria-hidden="true" />UP Board · CBSE · ICSE / ISC</li>
           <li><Languages size={14} aria-hidden="true" />English and हिन्दी</li>
@@ -443,6 +446,10 @@ export function BoardExams({ initial, context = "exams" }: { initial?: { board?:
           <li><Timer size={14} aria-hidden="true" />Timed mock tests</li>
           <li><Star size={14} aria-hidden="true" />Most asked, rated</li>
         </ul>
+        {/* Subject Notes (user request 2026-12-07): the same board, class and subject, as chapter-by-chapter study notes. */}
+        <Link className={styles.notesLink} href={`${context === "learning" ? "/learning/board-exams/notes" : "/exams/board-exams/notes"}?board=${boardId}&class=${cls}&subject=${subject === "organic" || subject === "inorganic" ? "chemistry" : subject}`}>
+          <NotebookPen size={16} aria-hidden="true" />Open Subject Notes<ArrowRight size={15} aria-hidden="true" />
+        </Link>
       </div>
       <dl className={styles.stats}>
         <div><dt>Boards</dt><dd>{BOARDS.length}</dd></div>
@@ -517,7 +524,8 @@ export function BoardExams({ initial, context = "exams" }: { initial?: { board?:
         {view === "chapters" && <ChapterGrid cards={chapterCards} texts={chapterTexts} boardName={board.name} onOpen={openChapter}
           art={name => <ChapterArt src={boardChapterImage(cls, subject, english(name))} icon={SUBJECT_ICON[subject]} label={english(name)} />} />}
 
-        {view === "papers" && <>
+        {view === "papers" && !isBoardYear(cls) && <p className={styles.note}><History size={14} aria-hidden="true" />Class {cls} papers are set by your school on the {board.name} pattern, so there is no board archive for this year. Practise with the sample papers and timed tests here, and ask your school for its previous papers.</p>}
+        {view === "papers" && isBoardYear(cls) && <>
           <p className={styles.note}><History size={14} aria-hidden="true" />Question papers belong to {board.name}, so they are not copied here. Recent years are usually online; for older years, ask your school or the board&apos;s regional office.</p>
           <div className={styles.yearsWrap}><table className={styles.years}>
             <caption>{board.exams[cls].name} · {PACK_NAMES[packOf(subject)]}: the last 20 years</caption>
@@ -528,12 +536,13 @@ export function BoardExams({ initial, context = "exams" }: { initial?: { board?:
           </table></div>
         </>}
 
-        {view === "upcoming" && <>
+        {view === "upcoming" && !isBoardYear(cls) && <p className={styles.note}><CalendarDays size={14} aria-hidden="true" />Class {cls} examinations are held by your school, not by {board.name}. Most schools hold the annual examination between February and March; your school publishes the exact dates.</p>}
+        {view === "upcoming" && isBoardYear(cls) && <>
           <div className={styles.window} data-status={UPCOMING_WINDOW[boardId].status}>
             <CalendarClock size={22} aria-hidden="true" />
             <div><strong>{UPCOMING_WINDOW[boardId].title}: {UPCOMING_WINDOW[boardId].window}</strong><small>{UPCOMING_WINDOW[boardId].source}</small></div>
           </div>
-          <ul className={styles.upcoming}>{(["math", "physics", "chemistry", "english"] as const).map(pack => { const next = upcomingFor(boardId, cls, pack); const days = next.date ? daysUntil(next.date) : null;
+          <ul className={styles.upcoming}>{UPCOMING_PACKS.map(pack => { const next = upcomingFor(boardId, cls, pack); const days = next.date ? daysUntil(next.date) : null;
             return <ExamContent key={pack}><li data-current={packOf(subject) === pack || undefined} data-status={next.status}>
               <span className={styles.upcomingDay} aria-hidden="true">{next.date ? new Date(`${next.date}T00:00:00+05:30`).getDate() : "–"}<small>{next.date ? "Feb" : "TBA"}</small></span>
               <div><h3>{PACK_NAMES[pack]}</h3><p>{next.date ? <>{longDate(next.date)} · {next.shift}<br /><small>{next.paper}</small></> : <>Awaiting the official {board.name} date sheet.</>}</p></div>

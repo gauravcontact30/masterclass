@@ -46,7 +46,7 @@ export const archiveNote = (board: BoardId, year: number) =>
 export type Upcoming = { date: string | null; shift: string | null; paper: string; status: "official" | "awaiting" };
 const MORNING = "8:30 am – 11:45 am", EVENING = "2:00 pm – 5:15 pm";
 /** UP Board 2027, from the board's notice of 12 October 2026: the whole examination runs 5 to 24 February 2027. */
-const UP_2027: Record<ClassId, Record<PackSubject, Upcoming>> = {
+const UP_2027: Partial<Record<ClassId, Partial<Record<PackSubject, Upcoming>>>> = {
   "10": {
     math: { date: "2027-02-13", shift: MORNING, paper: "Mathematics (गणित)", status: "official" },
     physics: { date: "2027-02-17", shift: MORNING, paper: "Science (विज्ञान), including Physics", status: "official" },
@@ -65,8 +65,13 @@ export const UPCOMING_WINDOW: Record<BoardId, { title: string; window: string; s
   cbse: { title: "CBSE 2027", window: "Main examinations have begun in mid-February in recent years", status: "awaiting", source: "Check the CBSE date sheet when it is released" },
   icse: { title: "ICSE / ISC 2027", window: "Examinations have run from mid-February to early April in recent years", status: "awaiting", source: "Check the CISCE time table when it is released" },
 };
+/** Class 9 and 11: the school sets the annual examination on the board's pattern, so there is no board date sheet. */
+export const schoolWindow = (board: BoardId, cls: ClassId): { title: string; window: string; status: "school"; source: string } => ({
+  title: `Class ${cls} annual examination`, window: "Most schools hold it between February and March", status: "school",
+  source: `Set by your school on the ${board === "up" ? "UP Board" : board === "cbse" ? "CBSE" : cls === "11" ? "ISC" : "ICSE"} pattern; your school publishes the dates`,
+});
 export const upcomingFor = (board: BoardId, cls: ClassId, subject: PackSubject): Upcoming =>
-  board === "up" ? UP_2027[cls][subject] : { date: null, shift: null, paper: "", status: "awaiting" };
+  (board === "up" ? UP_2027[cls]?.[subject] : undefined) ?? { date: null, shift: null, paper: "", status: "awaiting" };
 
 /**
  * How often a question of this type has come up in board papers, as a band. It follows the editorial star rating

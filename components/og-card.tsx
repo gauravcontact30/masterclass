@@ -88,7 +88,7 @@ export type OgTechnology = { name: string; logo: string };
 /** The home card's five pillars, in order: what each is and what it covers (titles as the user named them, 2026-11-28). */
 export const HOME_OG_PILLARS = [
   ["Learning Technologies & AI", "Agentic AI, Next.js, React, Python, AWS, DSA · MCB Streams in 4K"],
-  ["Board Exams", "UP Board, CBSE Board & ICSE Board · Class 10 and 12"],
+  ["Board Exams", "UP Board, CBSE Board & ICSE Board · Class 9 to 12"],
   ["Top Rank Govt. Exams & Interview Q&A", "NDA, SSC, banks, railways, UPSC · most asked questions with answers"],
   ["TET Qualifying", "CTET, UPTET & state TETs · child development and pedagogy"],
   ["IELTS Preparation", "Writing, Speaking, Reading & Listening · band score calculator"],

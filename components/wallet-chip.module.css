@@ -1,0 +1,45 @@
+/* MCB Wallet chip and panel (wallet-chip.tsx). Money is the one green on the page: a light mint card, deep green figures. */
+.chip { display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 12px 0 10px; border: 1px solid #cfe6da; border-radius: 999px; background: #f2faf6; color: #1d5c3f; font-size: 13.5px; font-weight: 650; font-variant-numeric: tabular-nums; cursor: pointer; white-space: nowrap; }
+.chip:hover { border-color: #7fbf9e; background: #e8f6ee; }
+.chip:focus-visible { outline: 3px solid #2a7a4e; outline-offset: 2px; }
+.chip[data-ready] { border-color: #7fbf9e; background: #e3f4ea; }
+
+.panel { width: min(380px, calc(100vw - 24px)) !important; max-height: min(640px, 80vh); padding: 14px !important; overflow-y: auto; border-radius: 16px !important; display: grid; gap: 12px; }
+.panel p { margin: 0; }
+
+.card { position: relative; display: grid; gap: 2px; padding: 16px 18px; border: 1px solid #cfe6da; border-radius: 14px; overflow: hidden; color: #12422d;
+  background: radial-gradient(120% 90% at 100% 0%, #d6efe2 0%, transparent 60%), linear-gradient(160deg, #f4fbf7, #e6f5ec); }
+.card::after { content: ""; position: absolute; right: -28px; bottom: -40px; width: 120px; height: 120px; border-radius: 50%; border: 18px solid rgba(42, 122, 78, .07); }
+.cardName { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 650; color: #2a7a4e; }
+.balance { font-size: 34px; font-weight: 700; line-height: 1.1; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.cardNote { font-size: 12.5px; color: #3f6b55; }
+.locked { display: inline-flex; align-items: center; gap: 6px; margin-top: 8px !important; justify-self: start; padding: 4px 10px; border-radius: 999px; background: #fff; border: 1px solid #cfe6da; font-size: 12px; font-weight: 600; color: #1d5c3f; }
+
+.empty { display: grid; justify-items: start; gap: 10px; padding: 14px; border: 1px dashed #cfe6da; border-radius: 12px; color: #2a7a4e; }
+.empty p { font-size: 13px; line-height: 1.5; color: #3d3d3a; }
+
+.form { display: grid; gap: 10px; }
+.methods { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; border-radius: 10px; background: #f0eee6; }
+.methods button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 34px; border: 0; border-radius: 8px; background: transparent; color: #5e5d59; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.methods button[aria-pressed="true"] { background: #fff; color: #141413; box-shadow: 0 0 0 1px #dedcd1; }
+.form label { display: grid; gap: 4px; font-size: 12.5px; font-weight: 600; color: #3d3d3a; }
+.form input { height: 38px; padding: 0 10px; border: 1px solid #dedcd1; border-radius: 9px; background: #fff; font: inherit; font-size: 14px; color: #141413; }
+.form input:focus-visible { outline: 2px solid #2a7a4e; outline-offset: 1px; border-color: transparent; }
+.primary { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 40px; padding: 0 16px; border: 0; border-radius: 10px; background: #1f6b45; color: #fff; font: inherit; font-size: 14px; font-weight: 650; text-decoration: none; cursor: pointer; }
+.primary:hover { background: #185837; }
+.primary:disabled { opacity: .6; cursor: progress; }
+.fine { font-size: 11.5px; color: #73726c; }
+.error { padding: 8px 10px; border-radius: 8px; background: #fdf2f4; color: #9c2f4c; font-size: 12.5px; }
+.notice { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-radius: 10px; background: #faf9f5; font-size: 12.5px; color: #5e5d59; }
+
+.history { margin: 0; padding: 0; list-style: none; border-top: 1px solid #f0eee6; }
+.history li { display: flex; align-items: center; gap: 10px; padding: 10px 2px; border-bottom: 1px solid #f0eee6; }
+.icon { display: grid; place-items: center; flex-shrink: 0; width: 28px; height: 28px; border-radius: 8px; background: #eff9f3; color: #2a7a4e; }
+.icon[data-kind="out"] { background: #f1f7fe; color: #2f6fb5; }
+.icon[data-kind="cancelled"] { background: #f0eee6; color: #87867f; }
+.text { display: grid; gap: 1px; flex: 1; min-width: 0; }
+.text b { font-size: 12.5px; font-weight: 650; color: #141413; overflow-wrap: anywhere; }
+.text small { font-size: 11.5px; color: #5e5d59; }
+.amount { font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; color: #1f6b45; }
+.amount[data-kind="out"] { color: #3d3d3a; }
+.amount[data-kind="cancelled"] { color: #87867f; text-decoration: line-through; }

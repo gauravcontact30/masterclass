@@ -4,12 +4,12 @@ import { databaseConfigured } from "@/lib/server/config";
 import { db } from "@/lib/server/db";
 import { istWeek } from "@/lib/ist-week";
 import { loadPack } from "@/lib/board-exams/boards";
-import type { SubjectId } from "@/lib/board-exams/types";
+import { forBoard, type BoardId, type ClassId, type SubjectId } from "@/lib/board-exams/types";
 import { loadExam, type ExamId } from "@/lib/competitive-exams/exams";
 import { INTERVIEW_TECHS, loadInterviewBank } from "@/lib/interview-bank";
 import { arrangeOptions } from "@/lib/interview-questions";
 import { FLUTTER_DART } from "@/lib/test-prep/flutter-dart";
-import { PREP_FREE, PREP_PER_WEEK, PREP_TRACKS, prepDate, type PrepCategory, type PrepQuestion, type PrepTrack, type PrepWeek } from "@/lib/test-prep";
+import { boardSubjectOf, PREP_FREE, PREP_PER_WEEK, PREP_TRACKS, prepDate, type PrepCategory, type PrepQuestion, type PrepTrack, type PrepWeek } from "@/lib/test-prep";
 
 /*
  * The weekly "Test your preparation" sets (lib/test-prep.ts explains the feature). Each track's pool is its banks'
@@ -42,10 +42,10 @@ async function interview(banks: string[]): Promise<PrepQuestion[]> {
   }))).flat();
 }
 
-/** Class 10 and Class 12 together, so the set covers both board years. */
-async function board(subject: SubjectId): Promise<PrepQuestion[]> {
-  return (await Promise.all((["10", "12"] as const).map(async cls => (await loadPack(cls, subject)).mcqs.map(m =>
-    ({ id: m.id, q: m.q, options: m.options, correct: m.correct, why: m.why, topic: `Class ${cls} · ${m.ch}` }))))).flat();
+/** One board's questions for one class (user request 2026-12-07: a set per board, class and subject). */
+async function board(subject: SubjectId, boardId: BoardId, cls: ClassId): Promise<PrepQuestion[]> {
+  return forBoard((await loadPack(cls, subject)).mcqs, boardId).map(m =>
+    ({ id: m.id, q: m.q, options: m.options, correct: m.correct, why: m.why, topic: `Class ${cls} · ${m.ch}` }));
 }
 
 async function exams(ids: ExamId[]): Promise<PrepQuestion[]> {
@@ -60,7 +60,12 @@ async function ca(): Promise<PrepQuestion[]> {
     ({ id: `${subject.id}-o${i + 1}`, q: q.q, options: q.options, correct: q.correct, why: q.why, topic: subject.name, asked: "ICAI pattern practice question" })));
 }
 
+/** Board exams: a pool per board, class and subject (board-up-10-math …), from lib/test-prep.ts's catalogue. */
+const BOARD_POOLS: Record<string, () => Promise<PrepQuestion[]>> = Object.fromEntries(PREP_TRACKS.filter(track => track.board).map(track =>
+  [track.id, () => board(boardSubjectOf(track.id) as SubjectId, track.board as BoardId, track.cls as ClassId)]));
+
 const POOLS: Record<string, () => Promise<PrepQuestion[]>> = {
+  ...BOARD_POOLS,
   "agentic-ai": () => interview(["agentic-ai"]),
   aws: () => interview(["aws"]),
   nextjs: () => interview(["nextjs"]),
@@ -71,11 +76,6 @@ const POOLS: Record<string, () => Promise<PrepQuestion[]>> = {
   nodejs: () => interview(["nodejs"]),
   langchain: () => interview(["langchain", "langgraph"]),
   "system-design": () => interview(["system-design"]),
-  "board-math": () => board("math"),
-  "board-physics": () => board("physics"),
-  "board-organic": () => board("organic"),
-  "board-inorganic": () => board("inorganic"),
-  "board-english": () => board("english"),
   nda: () => exams(["nda"]),
   "bank-po": () => exams(["banks"]),
   ca,

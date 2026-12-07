@@ -1,14 +1,14 @@
 /*
- * Board Exams (Learning Dashboard): the shapes shared by the page and by the eight subject packs
- * (class 10 and class 12 × Math, Physics, Chemistry, English). Packs are hand-authored and load as their own
- * chunks; nothing here is generated on a visit.
+ * Board Exams (Learning Dashboard): the shapes shared by the page and by the subject packs (Class 9, 10, 11 and
+ * 12 × Math, Physics, Chemistry, English and Commerce; Class 9, 11 and Commerce since 2026-12-07). Packs are
+ * hand-authored and load as their own chunks; nothing here is generated on a visit.
  */
 export type BoardId = "up" | "cbse" | "icse";
-export type ClassId = "10" | "12";
+export type ClassId = "9" | "10" | "11" | "12";
 /** A hand-authored subject pack (one file per class). Chemistry is one pack, shown as two subjects below. */
-export type PackSubject = "math" | "physics" | "chemistry" | "english";
+export type PackSubject = "math" | "physics" | "chemistry" | "english" | "commerce";
 /** A subject as the page shows it: Chemistry is split into Organic and Inorganic (with Physical) Chemistry. */
-export type SubjectId = "math" | "physics" | "organic" | "inorganic" | "english";
+export type SubjectId = "math" | "physics" | "organic" | "inorganic" | "english" | "commerce";
 export type Kind = "bank" | "important" | "solved" | "unsolved";
 export type Stars = 3 | 4 | 5;
 

@@ -15,7 +15,10 @@ import { istWeek, weekStartDate } from "./ist-week";
 export type PrepCategory = "tech" | "board" | "govt";
 /** `locked`: a members' question as a non-member receives it: the question only, no options, answer or explanation. */
 export type PrepQuestion = { id: string; q: string; code?: string; options: string[]; correct: number; why?: string; topic?: string; asked?: string; locked?: true };
-export type PrepTrack = { id: string; name: string; category: PrepCategory; href: string; techId?: string; questions: PrepQuestion[]; pool: number };
+/** `board`, `cls`: a Board exams set's board and class; the sections show them as tabs above the subject chips. */
+export type PrepBoard = "up" | "cbse" | "icse";
+export type PrepClass = "9" | "10" | "11" | "12";
+export type PrepTrack = { id: string; name: string; category: PrepCategory; href: string; techId?: string; board?: PrepBoard; cls?: PrepClass; questions: PrepQuestion[]; pool: number };
 export type PrepWeek = { week: number; date: string; tracks: PrepTrack[] };
 
 export const PREP_PER_WEEK = 7;
@@ -36,6 +39,24 @@ export const PREP_CATEGORIES: { id: PrepCategory; name: string; india: boolean }
   { id: "govt", name: "Top govt. exams", india: true },
 ];
 
+/** The Board exams boards, in tab order (user request 2026-12-07): each has its own sets, Class 9 to 12. */
+export const PREP_BOARDS: { id: PrepBoard; name: string }[] = [
+  { id: "up", name: "UP Board" }, { id: "cbse", name: "CBSE Board" }, { id: "icse", name: "ICSE Board" },
+];
+/** The Board exams classes, in tab order (user request 2026-12-07): each class has its own sets. */
+export const PREP_CLASSES: { id: PrepClass; name: string }[] = [
+  { id: "9", name: "Class 9" }, { id: "10", name: "Class 10" }, { id: "11", name: "Class 11" }, { id: "12", name: "Class 12" },
+];
+/** The Board exams subjects; a set's id is `board-<board>-<class>-<subject>`, e.g. board-cbse-10-math. */
+export const PREP_BOARD_SUBJECTS = [
+  { id: "math", name: "Maths" }, { id: "physics", name: "Physics" }, { id: "organic", name: "Organic Chemistry" },
+  { id: "inorganic", name: "Inorganic Chemistry" }, { id: "english", name: "English" }, { id: "commerce", name: "Commerce" },
+] as const;
+const BOARD_TRACKS: Omit<PrepTrack, "questions" | "pool">[] = PREP_BOARDS.flatMap(board => PREP_CLASSES.flatMap(cls => PREP_BOARD_SUBJECTS.map(subject =>
+  ({ id: `board-${board.id}-${cls.id}-${subject.id}`, name: subject.name, category: "board" as const, href: "/board-exams", board: board.id, cls: cls.id }))));
+/** A Board exams set's subject, from its id. */
+export const boardSubjectOf = (trackId: string) => /^board-(?:up|cbse|icse)-(?:9|10|11|12)-(\w+)$/.exec(trackId)?.[1];
+
 /** The tracks, in the order their chips appear; `techId` picks the logo. */
 export const PREP_TRACKS: Omit<PrepTrack, "questions" | "pool">[] = [
   { id: "agentic-ai", name: "Agentic AI", category: "tech", href: "/interview-questions/agentic-ai", techId: "agentic-ai" },
@@ -48,11 +69,7 @@ export const PREP_TRACKS: Omit<PrepTrack, "questions" | "pool">[] = [
   { id: "nodejs", name: "Node.js", category: "tech", href: "/interview-questions/nodejs", techId: "nodejs" },
   { id: "langchain", name: "LangChain & LangGraph", category: "tech", href: "/interview-questions/langchain", techId: "langchain" },
   { id: "system-design", name: "System Design", category: "tech", href: "/interview-questions/system-design" },
-  { id: "board-math", name: "Maths", category: "board", href: "/board-exams" },
-  { id: "board-physics", name: "Physics", category: "board", href: "/board-exams" },
-  { id: "board-organic", name: "Organic Chemistry", category: "board", href: "/board-exams" },
-  { id: "board-inorganic", name: "Inorganic Chemistry", category: "board", href: "/board-exams" },
-  { id: "board-english", name: "English", category: "board", href: "/board-exams" },
+  ...BOARD_TRACKS,
   { id: "nda", name: "NDA", category: "govt", href: "/competitive-exams" },
   { id: "bank-po", name: "Bank PO", category: "govt", href: "/competitive-exams" },
   { id: "ca", name: "CA", category: "govt", href: "/competitive-exams" },

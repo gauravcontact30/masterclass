@@ -9,7 +9,7 @@ import { StepList, StreamPlayer, useStreamProgress } from "./streams-player";
 import { canWatch, useStreamAccess } from "./streams-access";
 import { QualityBadge } from "./streams-explorer";
 import { clockTime, isFree, quality, type StreamStep } from "@/lib/streams";
-import { filterQuery, type LabPaperInfo, LAB_PAGE, labSteps, labSyllabus, QUICK_PAGE, sheetName, type LabExam, type LabQuick, type LabSheet, type SyllabusChapter, MARKS_BANDS, matchesTerms, searchTerms, type LabContent, type LabFilters, type LabKind, type LabQuestion, type LabSummary, type MarksBand } from "@/lib/board-lab";
+import { filterQuery, LAB_CLASSES, type LabPaperInfo, LAB_PAGE, labSteps, labSyllabus, QUICK_PAGE, sheetName, type LabExam, type LabQuick, type LabSheet, type SyllabusChapter, MARKS_BANDS, matchesTerms, searchTerms, type LabContent, type LabFilters, type LabKind, type LabQuestion, type LabSummary, type MarksBand } from "@/lib/board-lab";
 import type { BoardId, ClassId, SubjectId } from "@/lib/board-exams/types";
 import type { Paper } from "@/lib/board-exams/sample-papers";
 import { signInFor } from "@/lib/safe-redirect";
@@ -18,7 +18,8 @@ import { PointList } from "@/components/point-list";
 
 /*
  * The Board Exam Lab inside MCB Streams on the landing page (user requests 2026-11-28; lib/board-lab.ts): UP Board
- * (Hindi medium), CBSE and ICSE / ISC; Class 10 and 12; Maths, Physics, Organic and Inorganic Chemistry and English.
+ * (Hindi medium), CBSE and ICSE / ISC; Class 9 to 12; Maths, Physics, Organic and Inorganic Chemistry, English and
+ * Commerce (Class 9, 11 and Commerce since 2026-12-07: syllabus, questions and notes, with videos where checked ones exist).
  * Ten tabs in four groups: Learn (video lessons, the full syllabus with topic notes), Practise (20 years of sample
  * papers, subjective and objective questions, quizzes), Revise (most asked questions, Quick Q&A, revision notes) and
  * Plan (exam pattern, dates and official links). The first video and the first sample paper are free, the syllabus
@@ -42,14 +43,14 @@ const BOARD_TABS: { id: BoardId; en: string; hi: string; sub: [string, string]; 
   { id: "icse", en: "ICSE Board", hi: "आईसीएसई बोर्ड", sub: ["ICSE · ISC (CISCE)", "ICSE · ISC (CISCE)"], logo: "/images/exams/board-icse.png", accent: "#2f6b4f", soft: "#e6f2ec" },
 ];
 const CLASS_NAME: Record<BoardId, Record<ClassId, [string, string]>> = {
-  up: { "10": ["High School · Class 10", "हाईस्कूल · कक्षा 10"], "12": ["Intermediate · Class 12", "इंटरमीडिएट · कक्षा 12"] },
-  cbse: { "10": ["Class 10", "कक्षा 10"], "12": ["Class 12", "कक्षा 12"] },
-  icse: { "10": ["ICSE · Class 10", "ICSE · कक्षा 10"], "12": ["ISC · Class 12", "ISC · कक्षा 12"] },
+  up: { "9": ["Class 9", "कक्षा 9"], "10": ["High School · Class 10", "हाईस्कूल · कक्षा 10"], "11": ["Class 11", "कक्षा 11"], "12": ["Intermediate · Class 12", "इंटरमीडिएट · कक्षा 12"] },
+  cbse: { "9": ["Class 9", "कक्षा 9"], "10": ["Class 10", "कक्षा 10"], "11": ["Class 11", "कक्षा 11"], "12": ["Class 12", "कक्षा 12"] },
+  icse: { "9": ["ICSE · Class 9", "ICSE · कक्षा 9"], "10": ["ICSE · Class 10", "ICSE · कक्षा 10"], "11": ["ISC · Class 11", "ISC · कक्षा 11"], "12": ["ISC · Class 12", "ISC · कक्षा 12"] },
 };
 const SUBJECT_TABS: { id: SubjectId; en: string; hi: string; mark: string }[] = [
   { id: "math", en: "Maths", hi: "गणित", mark: "∑" }, { id: "physics", en: "Physics", hi: "भौतिक विज्ञान", mark: "Φ" },
   { id: "organic", en: "Organic Chemistry", hi: "कार्बनिक रसायन", mark: "⌬" }, { id: "inorganic", en: "Inorganic Chemistry", hi: "अकार्बनिक रसायन", mark: "⚗" },
-  { id: "english", en: "English", hi: "अंग्रेज़ी", mark: "Aa" },
+  { id: "english", en: "English", hi: "अंग्रेज़ी", mark: "Aa" }, { id: "commerce", en: "Commerce", hi: "वाणिज्य", mark: "₹" },
 ];
 /** `en`/`hi` is the full name (tooltip and screen readers); `short` is what the chip shows, so no chip wraps. */
 export type TabInfo = { id: Tab; en: string; hi: string; short: [string, string]; icon: typeof MonitorPlay };
@@ -142,9 +143,9 @@ export function LandingBoardLab({ tr, hi }: { tr: Tr; hi: boolean }) {
     <header className={styles.hero}>
       <div className={styles.heroText}>
         <p className={styles.kicker}><GraduationCap size={15} aria-hidden="true" />{tr("Board Exam Lab · MCB Streams", "बोर्ड परीक्षा लैब · MCB Streams")}</p>
-        <h3 id="board-lab-title">{tr("Score higher in your ", "अपनी ")}<em>{tr("Class 10 and 12 board exams.", "कक्षा 10 व 12 की बोर्ड परीक्षा में ज़्यादा अंक लाएँ।")}</em></h3>
-        <p className={styles.lede}>{tr("UP Board, CBSE and ICSE in one place: video lessons, the full syllabus with topic notes, 20 years of sample papers, subjective and objective questions with answers, quizzes, most asked questions, quick Q&A, revision notes and your exam dates. UP Board comes in Hindi medium.",
-          "यूपी बोर्ड, सीबीएसई और आईसीएसई एक ही जगह: वीडियो पाठ, टॉपिक नोट्स सहित पूरा पाठ्यक्रम, 20 वर्षों के सैंपल पेपर, उत्तर सहित विषयनिष्ठ व वस्तुनिष्ठ प्रश्न, क्विज़, सबसे ज़्यादा पूछे गए प्रश्न, त्वरित प्रश्नोत्तर, रिवीज़न नोट्स और परीक्षा तिथियाँ। यूपी बोर्ड हिन्दी माध्यम में।")}</p>
+        <h3 id="board-lab-title">{tr("Score higher in your ", "अपनी ")}<em>{tr("Class 9 to 12 exams.", "कक्षा 9 से 12 की परीक्षाओं में ज़्यादा अंक लाएँ।")}</em></h3>
+        <p className={styles.lede}>{tr("UP Board, CBSE and ICSE in one place, for Maths, Physics, Chemistry, English and Commerce: video lessons, the full syllabus with topic notes, 20 years of sample papers, subjective and objective questions with answers, quizzes, most asked questions, quick Q&A, revision notes and your exam dates. UP Board comes in Hindi medium.",
+          "यूपी बोर्ड, सीबीएसई और आईसीएसई एक ही जगह, गणित, भौतिकी, रसायन, अंग्रेज़ी और वाणिज्य के लिए: वीडियो पाठ, टॉपिक नोट्स सहित पूरा पाठ्यक्रम, 20 वर्षों के सैंपल पेपर, उत्तर सहित विषयनिष्ठ व वस्तुनिष्ठ प्रश्न, क्विज़, सबसे ज़्यादा पूछे गए प्रश्न, त्वरित प्रश्नोत्तर, रिवीज़न नोट्स और परीक्षा तिथियाँ। यूपी बोर्ड हिन्दी माध्यम में।")}</p>
         <ul className={styles.perks}>
           <li><Gift size={14} aria-hidden="true" />{tr("First video free", "पहला वीडियो मुफ़्त")}</li>
           <li><Gift size={14} aria-hidden="true" />{tr("First sample paper free", "पहला सैंपल पेपर मुफ़्त")}</li>
@@ -168,7 +169,7 @@ export function LandingBoardLab({ tr, hi }: { tr: Tr; hi: boolean }) {
       </div>
       <div className={styles.row}>
         <div className={styles.segment} role="group" aria-label={tr("Class", "कक्षा")}>
-          {(["10", "12"] as ClassId[]).map(c => <button key={c} type="button" aria-pressed={c === cls} onClick={() => choose({ cls: c })}>{tr(...CLASS_NAME[board][c])}</button>)}
+          {LAB_CLASSES.map(c => <button key={c} type="button" aria-pressed={c === cls} onClick={() => choose({ cls: c })}>{tr(...CLASS_NAME[board][c])}</button>)}
         </div>
         <div className={styles.segment} role="group" aria-label={tr("Medium", "माध्यम")}>
           <Languages size={15} aria-hidden="true" className={styles.segmentIcon} />
@@ -187,7 +188,9 @@ export function LandingBoardLab({ tr, hi }: { tr: Tr; hi: boolean }) {
       count={count} locked={id => Boolean(summary.data && !summary.data.member && !OPEN_TABS.has(id))} />
 
     <section id="board-lab-panel" role="tabpanel" aria-labelledby={`board-lab-tab-${tab}`} className={styles.panel}>
-      {tab === "videos" ? <Videos key={`${board}-${cls}-${subject}-${jump ?? ""}`} steps={steps} initial={jump} topics={topics} tr={tr}
+      {tab === "videos" && !videos ? <><p className={styles.hint}>{tr("Video lessons for this class and subject are being prepared. Until then, study chapter by chapter from the syllabus below; questions, quizzes and notes are ready.", "इस कक्षा और विषय के वीडियो पाठ तैयार हो रहे हैं। तब तक नीचे दिए पाठ्यक्रम से अध्याय-दर-अध्याय पढ़ें; प्रश्न, क्विज़ और नोट्स तैयार हैं।")}</p>
+          <Syllabus key={`${board}-${cls}-${subject}`} chapters={syllabus} tr={tr} onWatch={() => undefined} /></>
+        : tab === "videos" ? <Videos key={`${board}-${cls}-${subject}-${jump ?? ""}`} steps={steps} initial={jump} topics={topics} tr={tr}
           onSyllabus={() => setTab("syllabus")} onPapers={() => setTab("papers")} />
         : tab === "syllabus" ? <Syllabus key={`${board}-${cls}-${subject}`} chapters={syllabus} tr={tr} onWatch={id => { setJump(id); setTab("videos"); document.getElementById("board-lab")?.scrollIntoView({ behavior: "smooth", block: "start" }); }} />
         : summary.error ? <Problem code={summary.error} tr={tr} />
@@ -817,7 +820,7 @@ function ExamPlan({ exam, board, tr }: { exam: LabExam; board: BoardId; tr: Tr }
         {days != null && days > 0 && <p className={styles.countdown}><Clock size={14} aria-hidden="true" />{tr(`${days} days to go`, `${days} दिन शेष`)}</p>}
         <small className={styles.examSource}><CheckCircle2 size={13} aria-hidden="true" />{exam.window.source}</small>
       </> : <>
-        <b className={styles.examBig}>{tr("Date sheet awaited", "डेट शीट की प्रतीक्षा")}</b>
+        <b className={styles.examBig}>{exam.window.status === "school" ? tr("Set by your school", "विद्यालय द्वारा निर्धारित") : tr("Date sheet awaited", "डेट शीट की प्रतीक्षा")}</b>
         <p>{exam.window.window}</p>
         <small className={styles.examSource}>{exam.window.source}</small>
       </>}

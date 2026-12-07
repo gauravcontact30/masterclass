@@ -97,3 +97,23 @@ export class Bank {
   }
 }
 export type Generated = { items: Item[]; mcqs: Mcq[] };
+
+/** One computed problem, asked both as an MCQ and as a worked (solved) question (Class 9, 11 and Commerce banks). */
+export type Problem = { ch: string; q: string; a: string; steps: string[]; wrong: string[]; why: string; marks?: number };
+/**
+ * Adds `count` MCQs and three-quarters as many written questions from `make` (which may return null to skip): two in
+ * three are worked (Solved), every third is left for practice (Unsolved) with the method line as its hint.
+ */
+export function twice(b: Bank, count: number, make: () => Problem | null) {
+  b.repeat(count, () => { const p = make(); return !!p && b.mcq(p.ch, p.q, p.a, p.wrong, p.why); });
+  let n = 0;
+  b.repeat(Math.ceil(count * 0.75), () => {
+    const p = make(); if (!p) return false;
+    const hint = p.steps.find(step => step.startsWith("// "))?.slice(3);
+    const made = n % 3 === 2 && hint ? b.unsolved(p.ch, p.q, p.a, hint, p.marks ?? 3) : b.solved(p.ch, p.q, p.a, p.steps, p.marks ?? 3);
+    if (made) n++;
+    return made;
+  });
+}
+/** Indian digit grouping for rupee amounts: 125000 → "1,25,000". */
+export const inr = (x: number) => `₹${Math.round(x).toLocaleString("en-IN")}`;

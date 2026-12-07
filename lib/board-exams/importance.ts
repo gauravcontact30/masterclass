@@ -19,6 +19,19 @@ const HIGH: Record<`${ClassId}-${string}`, RegExp> = {
   "12-physics": /electric charges|capacitance|current electricity|moving charges|induction|alternating|ray optics|wave optics|dual nature|semiconductors|atoms|nuclei/i,
   "12-chemistry": /solutions|electrochemistry|kinetics|coordination|haloalkanes|alcohols|aldehydes|amines|biomolecules/i,
   "12-english": /literature|writing|narration/i,
+  // Classes 9 and 11 and Commerce (2026-12-07): the chapters with the most marks in the NCERT, UP and CISCE blueprints.
+  "9-math": /polynomials|linear equations|triangles|quadrilaterals|circles|heron|surface areas|statistics/i,
+  "9-physics": /motion|force|gravitation|work|sound/i,
+  "9-chemistry": /atoms and molecules|structure of the atom|matter|gas laws|periodic/i,
+  "9-english": /literature|writing/i,
+  "9-commerce": /journal|accounting equation|ledger/i,
+  "10-commerce": /final accounts|depreciation|bank reconciliation|cash book/i,
+  "11-math": /trigonometric|sequences|straight lines|conic|limits|permutations|binomial|complex/i,
+  "11-physics": /laws of motion|work, energy|rotational|gravitation|thermodynamics|oscillations|waves|motion in a plane/i,
+  "11-chemistry": /basic concepts|structure of atom|bonding|thermodynamics|equilibrium|organic chemistry|hydrocarbons/i,
+  "11-english": /literature|writing/i,
+  "11-commerce": /journal|ledger|bank reconciliation|depreciation|financial statements|bills|forms of business/i,
+  "12-commerce": /partnership|goodwill|admission|retirement|share capital|debentures|ratios|cash flow|principles of management|marketing/i,
 };
 const MID: Record<`${ClassId}-${string}`, RegExp> = {
   "10-math": /coordinate|pair of linear|real numbers|polynomials|areas related|probability/i,
@@ -29,6 +42,18 @@ const MID: Record<`${ClassId}-${string}`, RegExp> = {
   "12-physics": /electromagnetic waves|optical/i,
   "12-chemistry": /d- and f|solid state|hydrocarbons|structure/i,
   "12-english": /grammar|vocabulary|transformation/i,
+  "9-math": /number systems|coordinate|lines and angles|compound interest|indices|trigonometry/i,
+  "9-physics": /fluids|light|heat|current|measurements/i,
+  "9-chemistry": /pure|language|chemical changes|water|hydrogen|pollution/i,
+  "9-english": /grammar|reading/i,
+  "9-commerce": /trade|book-keeping|communication/i,
+  "10-commerce": /trial balance|capital and revenue|banking|insurance|consumer|marketing/i,
+  "11-math": /sets|relations|inequalities|statistics|probability|three-dimensional/i,
+  "11-physics": /units|straight line|solids|fluids|thermal|kinetic/i,
+  "11-chemistry": /redox|periodicity|states of matter|s-block|p-block|hydrogen/i,
+  "11-english": /grammar|reading/i,
+  "11-commerce": /theory base|introduction|business services|sources of business finance|trade|social responsibility/i,
+  "12-commerce": /dissolution|analysis|business environment|planning|staffing|financial management/i,
 };
 
 /** The question kinds that recur as whole questions in papers. */

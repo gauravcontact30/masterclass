@@ -7,7 +7,7 @@ import { examMetadata } from "@/lib/seo";
 // Learning Dashboard's frame (components/exams-frame.tsx), and without these the top bar stacks and the sidebar covers the page.
 import "@/app/dashboard.css";
 
-const portal = examMetadata({ title: "Exams portal", path: "/exams", description: "Class 10 and 12 board exam and government exam preparation for India, in English and Hindi: most-asked questions, worked answers and mock tests." });
+const portal = examMetadata({ title: "Exams portal", path: "/exams", description: "Class 9 to 12 board exam and government exam preparation for India, in English and Hindi: most-asked questions, worked answers and mock tests." });
 export const metadata = { ...portal, title: { default: "Exams portal", template: "%s · MasterClass Exams" }, robots: { index: false, follow: false } };
 async function IndiaOnly({ children }: { children: React.ReactNode }) {
   if (!await indiaAccess()) redirect("/");

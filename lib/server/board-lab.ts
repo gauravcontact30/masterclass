@@ -2,8 +2,8 @@ import "server-only";
 import { indiaAccess } from "./audience";
 import { HttpError } from "./http-error";
 import { streamAccess } from "./streams-access";
-import { BOARDS, loadPack, loadQuick, packOf, patternOf } from "@/lib/board-exams/boards";
-import { OFFICIAL, UPCOMING_WINDOW, upcomingFor } from "@/lib/board-exams/papers";
+import { BOARDS, isBoardYear, loadPack, loadQuick, packOf, patternOf } from "@/lib/board-exams/boards";
+import { OFFICIAL, UPCOMING_WINDOW, schoolWindow, upcomingFor } from "@/lib/board-exams/papers";
 import type { QuickItem } from "@/lib/quick-qa";
 import { forBoard, type BoardId, type ClassId, type Item, type Mcq, type Sheet, type SubjectId } from "@/lib/board-exams/types";
 import { mostImportant, rankAll, type Ranked } from "@/lib/board-exams/importance";
@@ -44,7 +44,7 @@ async function build(board: BoardId, cls: ClassId, subject: SubjectId, hindi: bo
     marks => Math.max(15, Math.ceil((marks * pattern.minutes) / pattern.marks / 5) * 5), prefix, pattern.marks, asked);
   const next = upcomingFor(board, cls, packOf(subject));
   const exam: LabExam = { exam: info.exams[cls].name, paper: pattern.paper, marks: pattern.marks, minutes: pattern.minutes, sections: pattern.sections,
-    next: { date: next.date, shift: next.shift, paper: next.paper, status: next.status }, window: UPCOMING_WINDOW[board], site: OFFICIAL[board].site, links: OFFICIAL[board].links };
+    next: { date: next.date, shift: next.shift, paper: next.paper, status: next.status }, window: isBoardYear(cls) ? UPCOMING_WINDOW[board] : schoolWindow(board, cls), site: OFFICIAL[board].site, links: OFFICIAL[board].links };
   return { items, mcqs, asked, papers: set.years, quick, sheets: pack.sheets, exam };
 }
 const material = (board: BoardId, cls: ClassId, subject: SubjectId, hindi: boolean) => {

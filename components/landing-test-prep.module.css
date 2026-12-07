@@ -34,11 +34,62 @@
    A tray holding the three categories; the selected one rises as a white card with its tone's underline. Each tab
    carries its icon in a tinted well, its name, and how many sets it has and how many the learner has started. */
 .browser { display: grid; gap: 18px; }
-.categories { display: inline-grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); justify-self: start; gap: 4px; padding: 5px; border-radius: 18px; background: rgba(20, 20, 19, .045); box-shadow: inset 0 0 0 1px var(--nb-rule); }
-.categories [role="tab"] { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 1px 12px; min-width: 210px; padding: 9px 20px 9px 9px; border: 0; border-radius: 14px; background: transparent; text-align: start; cursor: pointer; transition: background-color .2s ease, box-shadow .2s ease; }
+/* The category tabs, the set rail and its pager share one column (user request 2026-12-07): the tabs split it into
+   equal parts, the arrows sit at its two edges with the chips centred between them, and the pager is centred below. */
+.categories { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); justify-self: stretch; gap: 4px; padding: 5px; border-radius: 18px; background: rgba(20, 20, 19, .045); box-shadow: inset 0 0 0 1px var(--nb-rule); }
+.categories [role="tab"] { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 1px 12px; min-width: 0; padding: 9px 20px 9px 9px; border: 0; border-radius: 14px; background: transparent; text-align: start; cursor: pointer; transition: background-color .2s ease, box-shadow .2s ease; }
 .categories [role="tab"]:hover { background: rgba(255, 255, 255, .6); }
 .categories [role="tab"][aria-selected="true"] { background: #fff; box-shadow: 0 1px 2px rgba(20, 20, 19, .06), 0 10px 24px -16px rgba(20, 20, 19, .35); }
 .categories [role="tab"][aria-selected="true"]::after { content: ""; position: absolute; left: 20px; right: 20px; bottom: 0; height: 3px; border-radius: 3px 3px 0 0; background: var(--t-ink); }
+/* Board exams picker, compact (user requests 2026-12-07): one white bar. Its first row holds board and class as two
+   segmented controls, and the week's set spelled out at the end; its second row holds the subjects. */
+.picker { display: grid; border: 1px solid var(--nb-rule-2); border-radius: 18px; background: #fff; box-shadow: 0 24px 48px -40px rgba(20, 20, 19, .35); overflow: hidden; }
+.pickTop { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 28px; padding: 12px 16px; border-bottom: 1px solid var(--nb-rule); background: var(--nb-wash, #f7f6f1); }
+.pickGroup { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.pickSubjects { display: flex; align-items: center; gap: 10px 14px; padding: 12px 16px; }
+.pickLabel { flex: none; font-size: 13px; font-weight: 650; color: var(--nb-muted); }
+.picker .railWrap { flex: 1; min-width: 0; }
+.picker .rail > .tracks { justify-content: flex-start; }
+
+/* Segmented controls: a recessed track; the chosen option is raised. */
+.boards, .classes { display: inline-flex; gap: 3px; padding: 3px; border-radius: 13px; background: rgba(20, 20, 19, .055); box-shadow: inset 0 0 0 1px var(--nb-rule); }
+.boards button, .classes button { position: relative; display: inline-flex; align-items: center; gap: 8px; height: 38px; border: 0; border-radius: 10px; background: transparent; color: var(--nb-text); font: inherit; cursor: pointer; transition: background-color .2s ease, box-shadow .2s ease, color .2s ease; }
+.boards button { padding: 0 12px 0 4px; }
+.boardBadge { display: grid; place-items: center; min-width: 30px; height: 30px; padding: 0 5px; border-radius: 8px; background: var(--t-bg); color: var(--t-ink); font-size: 10.5px; font-weight: 800; letter-spacing: .02em; box-shadow: inset 0 0 0 1px var(--t-edge); }
+.boardName { font-size: 14.5px; font-weight: 600; white-space: nowrap; }
+.boards button i { display: grid; place-items: center; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px; background: #23704a; color: #fff; font-size: 11px; font-style: normal; font-weight: 700; }
+.boards button:hover, .classes button:hover { background: rgba(255, 255, 255, .7); }
+.boards button[aria-pressed="true"] { background: #fff; color: var(--t-ink); box-shadow: 0 1px 2px rgba(20, 20, 19, .08), 0 0 0 1.5px var(--t-ink); }
+.boards button[aria-pressed="true"] .boardBadge { background: var(--t-ink); color: #fff; box-shadow: none; }
+.classes button { justify-content: center; min-width: 46px; padding: 0 12px; font-size: 17px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.classes button i { position: absolute; top: 5px; right: 6px; width: 6px; height: 6px; border-radius: 50%; background: #23704a; }
+.classes button[aria-pressed="true"] { background: var(--nb-graphite); color: #fff; box-shadow: 0 6px 14px -8px rgba(20, 20, 19, .6); }
+.classes button[aria-pressed="true"] i { background: #9fe0bb; }
+.boards button:focus-visible, .classes button:focus-visible { outline: 3px solid var(--nb-graphite); outline-offset: 2px; }
+
+.pickSummary { display: grid; gap: 0; margin: 0 0 0 auto; text-align: end !important; }
+.pickSummary b { font-size: 14px; font-weight: 650; color: var(--nb-graphite); }
+.pickSummary small { font-size: 12.5px; color: var(--nb-muted); }
+
+/* The subjects in the bar are a size smaller than the other categories' chips. */
+.picker .tracks { gap: 6px; }
+.picker .tracks button { min-height: 38px; padding-right: 14px; font-size: 14px; }
+.picker .chipWell { width: 28px; height: 28px; }
+
+@media (max-width: 760px) {
+  .pickTop { gap: 10px; padding: 12px; }
+  .pickGroup { width: 100%; }
+  .boards, .classes { flex: 1; }
+  .boards button, .classes button { flex: 1; justify-content: center; }
+  .boards button { padding: 0 6px; gap: 6px; }
+  .boardName { display: none; }
+  .pickSummary { margin: 0; text-align: start !important; }
+  .pickSubjects { flex-direction: column; align-items: stretch; padding: 12px; }
+  .pickLabel { min-width: 44px; }
+  .picker .tracks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .picker .tracks button { min-width: 0; padding-right: 10px; }
+  .picker .chipName { white-space: normal; line-height: 1.2; text-align: start; }
+}
 .tabIcon { grid-row: span 2; display: grid; place-items: center; width: 42px; height: 42px; border-radius: 12px; background: var(--t-bg); color: var(--t-ink); box-shadow: inset 0 0 0 1px var(--t-edge); transition: transform .2s ease; }
 .categories [role="tab"][aria-selected="true"] .tabIcon { background: var(--t-edge); }
 .tabName { font-size: 15.5px; font-weight: 600; line-height: 1.2; color: var(--nb-graphite); }
@@ -46,8 +97,9 @@
 
 /* ---------- Set chips, between the arrows that page through them ----------
    The rail and its dots share one fitted box, so the dots sit centred under the chips they page. */
-.railWrap { display: grid; justify-self: start; gap: 10px; max-width: 100%; }
-.rail { display: grid; grid-template-columns: auto minmax(0, max-content) auto; justify-content: start; align-items: center; gap: 12px; }
+.railWrap { display: grid; justify-self: stretch; gap: 10px; min-width: 0; }
+.rail { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; }
+.rail > .tracks { justify-content: center; }
 .rail:has(.railStep:first-child:disabled):has(.railStep:last-child:disabled) { grid-template-columns: minmax(0, 1fr); }
 .rail:has(.railStep:first-child:disabled):has(.railStep:last-child:disabled) .railStep { display: none; }
 .tracks { display: flex; flex-wrap: wrap; gap: 8px; animation: chipsIn .28s ease both; }
@@ -99,11 +151,11 @@
 /* ---------- The paper ---------- */
 .quiz { display: grid; grid-template-columns: minmax(0, 1fr) 312px; gap: 24px; align-items: start; }
 .paper { display: grid; gap: 14px; min-width: 0; }
-.questions { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; animation: pageIn .3s cubic-bezier(.2, .8, .2, 1); }
+.questions { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; animation: pageIn .3s cubic-bezier(.2, .8, .2, 1); }
 @keyframes pageIn { from { opacity: 0; transform: translateY(6px); } }
 .questions > [hidden] { display: none; }
 .quizPager { justify-content: center; padding: 10px 14px; border: 1px solid var(--nb-rule); border-radius: 14px; background: var(--nb-sheet); }
-.question { position: relative; display: grid; gap: 12px; padding: 16px 18px 16px 30px; border: 1px solid var(--nb-rule); border-radius: 14px; background: var(--nb-sheet); box-shadow: 0 1px 0 var(--nb-rule); overflow: hidden; }
+.question { position: relative; display: grid; gap: 10px; padding: 14px 16px 14px 30px; border: 1px solid var(--nb-rule); border-radius: 14px; background: var(--nb-sheet); box-shadow: 0 1px 0 var(--nb-rule); overflow: hidden; }
 /* The exercise book's double red margin rule down the card's left edge; it turns green or red once answered. */
 .question::before { content: ""; position: absolute; inset: 0 auto 0 12px; width: 5px; border-inline: 1.5px solid #e6a49c; }
 .question[data-result="right"]::before { border-color: var(--right); }
@@ -115,12 +167,12 @@
 .qTopic svg { flex: none; color: var(--nb-ink); }
 .qActions { display: flex; gap: 6px; margin-left: auto; }
 .qActions .iconAction { width: 34px; height: 34px; border-radius: 10px; }
-.question h4 { margin: 0; font-size: 17px; font-weight: 600; line-height: 1.4; color: var(--nb-graphite); text-wrap: pretty; }
+.question h4 { margin: 0; font-size: 16px; font-weight: 600; line-height: 1.4; color: var(--nb-graphite); text-wrap: pretty; }
 .question .asked { margin-top: -8px; font-size: 13px; line-height: 1.4; color: var(--nb-muted); text-align: start; }
 .code { margin: 0; padding: 14px 16px; overflow-x: auto; border-radius: 10px; background: #262624; color: #f5f4ed; font: 13.5px/1.55 ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace; }
 
 .options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-.options button { position: relative; isolation: isolate; display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: 10px; min-height: 44px; padding: 6px 12px 6px 8px; overflow: hidden; border: 1px solid var(--t-edge); border-radius: 12px; background: var(--t-bg); color: var(--nb-text); font-size: 15px; line-height: 1.4; text-align: start; cursor: pointer; transition: border-color .15s ease, background-color .15s ease, transform .15s ease; }
+.options button { position: relative; isolation: isolate; display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: 10px; min-height: 40px; padding: 5px 12px 5px 8px; overflow: hidden; border: 1px solid var(--t-edge); border-radius: 12px; background: var(--t-bg); color: var(--nb-text); font-size: 15px; line-height: 1.4; text-align: start; cursor: pointer; transition: border-color .15s ease, background-color .15s ease, transform .15s ease; }
 .options button:not(:disabled):hover { border-color: var(--nb-graphite); background: #fff; transform: translateY(-1px); }
 .options button:not(:disabled):hover .bubble { border-color: var(--nb-graphite); color: var(--nb-graphite); }
 .options button:disabled { cursor: default; }
@@ -153,8 +205,16 @@
 .answer summary::-webkit-details-marker { display: none; }
 .question[data-result="right"] .answer summary { color: var(--right); }
 .question[data-result="wrong"] .answer summary { color: var(--wrong); }
-.question .answer p { margin: 0; padding: 0 14px 12px 38px; font-size: 15px; line-height: 1.6; color: var(--nb-text); text-align: start; }
-.question .answer p b { font-weight: 600; color: var(--nb-graphite); }
+/* The answer, opened: the correct option on its own line, then the reason, each under a small label. */
+.answerBody { display: grid; gap: 10px; padding: 2px 12px 12px; }
+.answerLabel { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 650; color: var(--nb-muted); }
+.answerKey, .answerWhy { display: grid; gap: 6px; }
+.question .answerKey p { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; margin: 0; padding: 10px 14px 10px 10px; border: 1px solid #bfdcbc; border-radius: 10px; background: #fff; font-size: 15.5px; font-weight: 600; line-height: 1.4; color: var(--nb-graphite); text-align: start; }
+.answerKey kbd { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--right); color: #fff; font: inherit; font-size: 13px; font-weight: 700; }
+.answerKey svg { color: var(--right); }
+.answerWhy { padding: 2px 4px 0 6px; border-left: 3px solid #f0dfb5; padding-left: 12px; }
+.answerWhy .answerLabel svg { color: var(--nb-ink); }
+.question .answerWhy p { margin: 0; font-size: 15px; line-height: 1.6; color: var(--nb-text); text-align: start; text-wrap: pretty; }
 
 /* ---------- The OMR answer sheet ---------- */
 .sheet { position: sticky; top: 96px; display: grid; gap: 16px; padding: 18px 18px 16px 30px; border: 1.5px solid var(--omr); border-radius: 8px; background: var(--omr-soft);
@@ -199,16 +259,16 @@
 .sheet .notice:empty { display: none; }
 
 /* ---------- Section header: copy on the left, a panel of the week's numbers on the right ---------- */
-.head { display: grid; grid-template-columns: minmax(0, 1fr) minmax(320px, 400px); align-items: end; gap: 28px 64px; margin-bottom: clamp(32px, 4vw, 44px); }
+.head { display: grid; grid-template-columns: minmax(0, 1fr) minmax(320px, 400px); align-items: end; gap: 28px 64px; margin-bottom: clamp(22px, 3vw, 32px); }
 .headCopy { display: grid; justify-items: start; gap: 0; min-width: 0; }
-.head .headCopy :where([data-h2]) { margin: 0; font-weight: 600; font-size: clamp(32px, 3.8vw, 52px); line-height: 1.06; letter-spacing: -0.02em; text-wrap: balance; }
-.head .headLede { max-width: 58ch; margin: 16px 0 0; font-size: 17px; line-height: 1.6; color: var(--nb-text); text-align: start; text-wrap: pretty; }
+.head .headCopy :where([data-h2]) { margin: 0; font-weight: 600; font-size: clamp(30px, 3.2vw, 44px); line-height: 1.06; letter-spacing: -0.02em; text-wrap: balance; }
+.head .headLede { max-width: 58ch; margin: 12px 0 0; font-size: 17px; line-height: 1.6; color: var(--nb-text); text-align: start; text-wrap: pretty; }
 .headLede b { font-weight: 600; color: var(--nb-graphite); white-space: nowrap; }
-.head .howTo { display: flex; flex-wrap: wrap; gap: 8px; margin: 18px 0 0; padding: 0; list-style: none; }
+.head .howTo { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 0; padding: 0; list-style: none; }
 .howTo li { display: inline-flex; align-items: center; gap: 7px; min-height: 32px; padding: 0 12px 0 10px; border: 1px solid var(--t-edge); border-radius: 999px; background: var(--t-bg); color: var(--nb-graphite); font-size: 13.5px; font-weight: 600; }
 .howTo li svg { color: var(--t-ink); }
 
-.glance { position: relative; display: grid; gap: 14px; padding: 18px 18px 16px; border: 1px solid var(--nb-rule-2); border-radius: 18px; background: #fff; box-shadow: 0 1px 0 rgba(255, 255, 255, .9) inset, 0 18px 40px -30px rgba(20, 20, 19, .35); }
+.glance { position: relative; display: grid; gap: 12px; padding: 14px 16px 14px; border: 1px solid var(--nb-rule-2); border-radius: 18px; background: #fff; box-shadow: 0 1px 0 rgba(255, 255, 255, .9) inset, 0 18px 40px -30px rgba(20, 20, 19, .35); }
 .glance::before { content: ""; position: absolute; inset: -1px -1px auto; height: 4px; border-radius: 18px 18px 0 0; background: linear-gradient(90deg, #bcdaf3, #b7e2c8 50%, #f4cfb1); }
 .panelTop { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 2px 12px; }
 .panelIcon { grid-row: span 2; display: grid; place-items: center; width: 44px; height: 44px; border: 1px solid var(--t-edge); border-radius: 12px; background: var(--t-bg); color: var(--t-ink); }
@@ -268,15 +328,12 @@
 .unlock a.unlockCta, .unlock a.unlockCta:visited { display: inline-flex; align-items: center; gap: 7px; min-height: 40px; padding: 0 16px; border-radius: 10px; background: var(--nb-button); color: #fff; font-size: 14px; font-weight: 600; text-decoration: none; white-space: nowrap; transition: background-color .2s ease; }
 .unlock a.unlockCta:hover { background: var(--nb-graphite); }
 .unlock a.unlockLink, .unlock a.unlockLink:visited { font-size: 12.5px; font-weight: 600; color: #6d3fc0; white-space: nowrap; }
-.question[data-locked] { gap: 10px; background: var(--nb-paper, #faf9f5); }
+.question[data-locked] { gap: 0; padding-block: 10px; background: var(--nb-paper, #faf9f5); }
+.question[data-locked] .qTop { align-items: center; }
+.question[data-locked] .qNo { min-width: 36px; height: 24px; background: var(--nb-muted); }
 .question[data-locked]::before { border-color: var(--nb-rule-2); }
-.question[data-locked] h4 { color: var(--nb-text); }
+.question[data-locked] h4 { font-size: 15px; font-weight: 500; color: var(--nb-text); }
 .lockTag { display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px; border: 1px solid #e2d8fb; border-radius: 999px; background: #f5f1fe; color: #6d3fc0; font-size: 12px; font-weight: 600; white-space: nowrap; }
-.ghostOptions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-.ghostOptions span { display: flex; align-items: center; gap: 10px; height: 40px; padding: 0 12px 0 8px; border: 1px dashed var(--nb-rule-2); border-radius: 12px; }
-.ghostOptions kbd { display: grid; place-items: center; width: 24px; height: 24px; border: 1px solid var(--nb-rule-2); border-radius: 50%; font: inherit; font-size: 11px; font-weight: 700; color: var(--nb-muted); }
-.ghostOptions i { flex: 1; max-width: 60%; height: 8px; border-radius: 99px; background: linear-gradient(90deg, var(--nb-rule), var(--nb-wash, #f1efe8)); }
-.ghostOptions span:nth-child(2) i { max-width: 45%; } .ghostOptions span:nth-child(3) i { max-width: 70%; } .ghostOptions span:nth-child(4) i { max-width: 38%; }
 .gridLock { display: inline-flex; align-items: center; gap: 6px; flex: 1; height: 26px; padding: 0 10px; border: 1px dashed #d3c8f4; border-radius: 999px; color: #6d3fc0; font-size: 12px; font-weight: 600; }
 
 /* ---------- Loading and errors ---------- */
@@ -341,9 +398,7 @@
 @media (max-width: 640px) {
   .unlock { grid-template-columns: auto minmax(0, 1fr); }
   .unlockActions { grid-column: 1 / -1; justify-items: start; }
-  .ghostOptions { grid-template-columns: minmax(0, 1fr); }
-  .ghostOptions span:nth-child(n + 3) { display: none; }
-  .panelTop b { font-size: 24px; }
+      .panelTop b { font-size: 24px; }
   .glance { gap: 12px; padding: 16px 14px 14px; }
   .qTop { grid-template-columns: auto minmax(0, 1fr); }
   .qHead { grid-column: 1 / -1; grid-row: 2; }

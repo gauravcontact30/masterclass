@@ -92,7 +92,7 @@ export function landingProPreview(day = 0): LandingProPreview {
       starters: featuredGuideIds(day).filter(id => !id.startsWith("aws-")).slice(0, 6).flatMap(id => { const name = fieldGuideCard(id, day)?.free[0]?.name; return name ? [{ name, tech: id }] : []; }),
       technologies: API_CATEGORIES.flatMap(category => category.packages.flatMap(id => {
         const pkg = API_PACKAGES.find(item => item.id === id);
-        return pkg ? [{ id, name: pkg.name, logo: fieldGuide(id)?.logo ?? brandAssetFor(pkg.name)?.src ?? null, icon: pkg.icon, count: pkg.entries.length, category: category.id }] : [];
+        return pkg ? [{ id, name: pkg.name, logo: fieldGuide(id)?.logo || brandAssetFor(pkg.name)?.src || null, icon: pkg.icon, count: pkg.entries.length, category: category.id }] : [];
       })),
       categories: API_CATEGORIES.map(({ id, label }) => ({ id, label })),
       identifierCount: API_PACKAGES.reduce((sum, pkg) => sum + pkg.entries.length, 0),

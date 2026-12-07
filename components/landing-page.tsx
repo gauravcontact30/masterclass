@@ -39,6 +39,7 @@ import { LandingInterview } from "./landing-interview";
 import { LandingAiPulse } from "./landing-ai-pulse";
 import { CategoryBand } from "./landing-categories";
 import { Later } from "./landing-later";
+import { LandingRewards } from "./landing-rewards";
 
 // Sections below the first screens are split into their own chunks, and most render only as the visitor nears them
 // (Later, below); in the browser each hydrates on its own, so no single long task blocks input.
@@ -103,6 +104,7 @@ export function LandingPage({ features, answers, certifications, techBuzz, workf
     ["#interview-prep", t("interviewPrep") || "Interview prep", "/interview-questions"],
     ["#workflows", t("workflows") || "Workflows", "/workflows"],
     ...(pro ? [["#api-docs", "API Docs", "/api-reference"]] : []),
+    ["#rewards", hi ? "उपहार" : "Rewards", "/#rewards"],
     ["#pricing", t("membership") || "Membership", "/subscribe"]
   ];
   const font = landingFont(hi);
@@ -132,6 +134,8 @@ export function LandingPage({ features, answers, certifications, techBuzz, workf
     {/* API Docs is in the first HTML again (2026-12-07): it sits straight under the slider, inside the distance at which
         Later mounts a section, so it rendered on load anyway; deferring it only hid its headings and ~3,000 words from
         crawlers that run no scripts (an SEO check: "AI crawlers get 49% of the text you see"). */}
+    {/* Welcome rewards (user request 2026-12-07): first under the slider, so every visitor meets it. */}
+    <Part><LandingRewards /></Part>
     {pro && <Part><LandingApiDocs data={pro.api} /></Part>}
     {/* Test your preparation and its history (2026-12-07), in the first HTML: this week's Tech interview questions and
         answers are crawlable; the history holds only its date list until a visitor nears it. */}

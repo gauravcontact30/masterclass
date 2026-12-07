@@ -47,13 +47,14 @@ const NAMED: [string, string, string, string[]][] = [
 ];
 
 export function generateOrganic(cls: ClassId): Generated {
-  const r = rng(cls === "10" ? 3010 : 3212);
+  const r = rng({ "9": 3009, "10": 3010, "11": 3211, "12": 3212 }[cls]);
   const b = new Bank(`g${cls}-organic`, r);
   const series = SERIES.filter(s => s.className === "both" || s.className === cls);
   const list: Compound[] = series.flatMap(s => Array.from({ length: 10 - s.min + 1 }, (_, k) => s.min + k).map(n => {
     const formula = clean(s.formula(n)); return { s, n, name: s.name_(n), formula, condensed: clean(s.condensed(n)), mass: molarMass(formula) };
   }));
-  const ch = (c: Compound) => cls === "10" ? "Carbon and its Compounds" : c.s.id === "haloalkane" ? "Haloalkanes and Haloarenes" : c.s.id === "amine" ? "Amines" : c.s.id === "alcohol" ? "Alcohols, Phenols and Ethers" : ["aldehyde", "ketone", "acid"].includes(c.s.id) ? "Aldehydes, Ketones and Carboxylic Acids" : "Hydrocarbons (revision)";
+  const hydro = (c: Compound) => ["alkane", "alkene", "alkyne"].includes(c.s.id);
+  const ch = (c: Compound) => cls === "9" ? (hydro(c) ? "Hydrocarbons: A First Look" : "Organic Chemistry: A Head Start") : cls === "11" ? (hydro(c) ? "Hydrocarbons" : "Organic Chemistry: Some Basic Principles") : cls === "10" ? "Carbon and its Compounds" : c.s.id === "haloalkane" ? "Haloalkanes and Haloarenes" : c.s.id === "amine" ? "Amines" : c.s.id === "alcohol" ? "Alcohols, Phenols and Ethers" : ["aldehyde", "ketone", "acid"].includes(c.s.id) ? "Aldehydes, Ketones and Carboxylic Acids" : "Hydrocarbons (revision)";
   const sameN = (c: Compound) => list.filter(o => o.n === c.n && o !== c);
   const near = (c: Compound) => list.filter(o => o.s === c.s && Math.abs(o.n - c.n) === 1);
   const others = (c: Compound) => shuffle(r, [...sameN(c), ...near(c)]);
@@ -99,7 +100,7 @@ export function generateOrganic(cls: ClassId): Generated {
     }
     if (c.s.id === "alkene") { const alkane = list.find(o => o.s.id === "alkane" && o.n === c.n)!; b.bank(ch(c), `Write the hydrogenation reaction of ${c.name}.`, `${f} + H₂ → ${sub(alkane.formula)} (${alkane.name}), in the presence of a nickel or palladium catalyst. This is how vegetable oils are hardened.`, 2); }
   }
-  for (let n = 4; n <= 10; n++) b.mcq(cls === "10" ? "Carbon and its Compounds" : "Hydrocarbons (revision)", `How many structural (chain) isomers does ${ROOTS[n - 1]}ane, ${sub(`C${n}H${2 * n + 2}`)}, have?`, String(ALKANE_ISOMERS[n]), [ALKANE_ISOMERS[n] + 1, ALKANE_ISOMERS[n - 1], ALKANE_ISOMERS[n] * 2, n].map(String), `${ROOTS[n - 1]}ane has ${ALKANE_ISOMERS[n]} structural isomers.`);
+  for (let n = 4; n <= 10; n++) b.mcq(({ "9": "Hydrocarbons: A First Look", "10": "Carbon and its Compounds", "11": "Hydrocarbons", "12": "Hydrocarbons (revision)" } as const)[cls], `How many structural (chain) isomers does ${ROOTS[n - 1]}ane, ${sub(`C${n}H${2 * n + 2}`)}, have?`, String(ALKANE_ISOMERS[n]), [ALKANE_ISOMERS[n] + 1, ALKANE_ISOMERS[n - 1], ALKANE_ISOMERS[n] * 2, n].map(String), `${ROOTS[n - 1]}ane has ${ALKANE_ISOMERS[n]} structural isomers.`);
   for (const s of series) b.mcq(cls === "10" ? "Carbon and its Compounds" : ch({ s, n: 2 } as Compound), `What is the general formula of the ${s.name.toLowerCase()}?`, s.general, SERIES.filter(o => o !== s).map(o => o.general), `${s.name}: ${s.general}.`);
   if (cls === "12") for (const [chapter, q, a, wrong] of NAMED) { b.mcq(chapter, q, a, wrong, `${a}.`); b.bank(chapter, q.endsWith("?") ? q : `${q} …?`, a, 1); }
   return { items: b.items, mcqs: b.mcqs };
