@@ -15,7 +15,10 @@ import { isIndiaVisitor } from "@/lib/server/audience";
  */
 /** The same public data for every visitor, served from server-side caches: no session, no per-user state. Skipping the
  *  checks below spares each request three network round trips and lets the CDN keep the route's own Cache-Control. */
-const PUBLIC_DATA = new Set(["/api/landing/news", "/api/landing/library", "/api/landing/workflows", "/api/landing/api-guides"]);
+// Tech Buzz's story list and search index joined them on 2026-12-07 (API speed review): cards and free previews only,
+// cached per server; the proxy's three round trips made the search box's first focus wait 0.8–1.9 s on a new instance,
+// and its private, no-store replaced the routes' own CDN headers.
+const PUBLIC_DATA = new Set(["/api/landing/news", "/api/landing/library", "/api/landing/workflows", "/api/landing/api-guides", "/api/tech-buzz", "/api/tech-buzz/search-index"]);
 
 /** The routes this proxy guards (Arcjet, rate limit, session, headers). The matcher below is wider so AI crawler
  *  visits to every public page, robots.txt, llms.txt and sitemaps are tracked; those pass straight through. */

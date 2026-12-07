@@ -91,7 +91,7 @@ export function SmartSearch({ value, onChange, onValueChange, suggestions = [], 
   const key = historyKey ?? String(input["aria-label"] ?? input.placeholder ?? "");
   const query = value ?? "";
 
-  const options = useMemo<(SearchSuggestion & { recent?: boolean })[]>(() => query.trim()
+  const ranked = useMemo<(SearchSuggestion & { recent?: boolean })[]>(() => query.trim()
     ? rankSuggestions(suggestions, query, max)
     : [...history.map(item => {
       // A recent search keeps the icon of the item it names, so "useState" still reads as a hook.
@@ -100,6 +100,8 @@ export function SmartSearch({ value, onChange, onValueChange, suggestions = [], 
     }),
       // Nothing typed yet: a few of the page's own items to start from.
       ...suggestions.slice(0, Math.max(0, 5 - history.length)).map(item => ({ ...(typeof item === "string" ? { value: item } : item), group: "Try searching" }))], [suggestions, query, history, max]);
+  // A suggestion is listed once, even when a page offers the same text twice (a question both solved and most important).
+  const options = useMemo(() => ranked.filter((option, i) => ranked.findIndex(other => other.value === option.value && !other.recent === !option.recent) === i), [ranked]);
   const shown = open && options.length > 0;
 
   const set = (next: string) => {

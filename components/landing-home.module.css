@@ -269,7 +269,11 @@
 .navbar[data-solid] .navMenu { border-color: var(--nb-rule-2); background: var(--nb-sheet); }
 
 /* ---------- Hero slider ---------- */
-.heroSlider { position: relative; height: min(100svh, 900px); min-height: 620px; overflow: hidden; background: var(--nb-ink-deep); color: #fff; isolation: isolate; }
+/* One pixel short of the screen (Core Web Vitals, 2026-12-07): Chrome does not count an image that covers the whole
+   viewport as the Largest Contentful Paint, taking it for a background. A full-screen hero photo was skipped, so the
+   LCP fell on the small Streams chip that arrives 3.5 s later (6.5 s on a mid-range phone). The photo is the page's
+   real first view, and one pixel short of the viewport it is measured as such (4.4 s there, 0.5 s on desktop). */
+.heroSlider { position: relative; height: min(calc(100svh - 1px), 900px); min-height: 620px; overflow: hidden; background: var(--nb-ink-deep); color: #fff; isolation: isolate; }
 .heroStage { position: absolute; inset: 0; }
 .heroSlide { position: absolute; inset: 0; margin: 0; opacity: 0; visibility: hidden; transition: opacity 1s var(--ease-out), visibility 0s linear 1s; }
 .heroSlide[data-active] { opacity: 1; visibility: visible; transition: opacity 1s var(--ease-out), visibility 0s; }
@@ -707,7 +711,7 @@
   .home { --nav-h: 64px; }
   .inner { width: calc(100% - 32px); }
   .navbarInner { width: calc(100% - 24px); gap: 8px; }
-  .heroSlider { height: 100svh; min-height: 640px; }
+  .heroSlider { height: calc(100svh - 1px); min-height: 640px; }
   .heroShade { background: linear-gradient(180deg, rgba(40, 22, 12, .6) 0%, rgba(40, 22, 12, 0) 20%), linear-gradient(0deg, rgba(40, 22, 12, .92) 0%, rgba(40, 22, 12, .58) 45%, rgba(40, 22, 12, 0) 72%); }
   /* Phones: four headline lines reserved (the longest titles wrap to four), 14px gaps, and two rows of 50px buttons
      (a long second label wraps under "Start learning"). */

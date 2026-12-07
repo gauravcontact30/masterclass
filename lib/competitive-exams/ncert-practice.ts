@@ -15,10 +15,9 @@ const SOURCES: Partial<Record<string, [subject: string, packs: SubjectId[]][]>> 
 };
 
 export async function ncertPractice(exam: string): Promise<Objective[]> {
-  // Server only: the Competitive Exams dashboard also calls loadExam in the browser, where pulling the Class 12 board
-  // banks into the page would cost several hundred KB; the Exam Labs read them through /api/streams/exam-lab.
-  const sources = SOURCES[exam]; if (!sources || typeof window !== "undefined") return [];
-  const [{ loadPack }, { forBoard }] = await Promise.all([import("@/lib/board-exams/boards"), import("@/lib/board-exams/types")]);
+  // Server only (loadExam runs in lib/competitive-exams/bank.ts, served by app/api/exams/bank).
+  const sources = SOURCES[exam]; if (!sources) return [];
+  const [{ loadPack }, { forBoard }] = await Promise.all([import("@/lib/board-exams/bank"), import("@/lib/board-exams/types")]);
   const out: Objective[] = [];
   for (const [subject, packs] of sources) {
     const rows = (await Promise.all(packs.map(id => loadPack("12", id)))).flatMap(pack => forBoard(pack.mcqs, "cbse"));

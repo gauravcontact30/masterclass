@@ -11,59 +11,15 @@
  * Accountancy or Business Studies, English chapters Literature or Grammar & Writing.
  */
 import { labSyllabus } from "../board-lab";
-import { loadPack, loadQuick } from "./boards";
+import { loadPack, loadQuick } from "./bank";
 import type { QuickItem } from "../quick-qa";
 import { LIT_10, LIT_UNITS, type LitChapter } from "./notes-literature";
+import { authoredBook } from "./notes-authored";
 import { ICSE_LIT_UNITS, ISC_LIT_UNITS, LIT_ICSE_10, LIT_ISC_12 } from "./notes-literature-cisce";
-import { forBoard, type BoardId, type ClassId, type Item, type Mcq, type Sheet, type SubjectId } from "./types";
-
-export type NotesSubject = "math" | "physics" | "chemistry" | "english" | "commerce";
-export const NOTES_SUBJECTS: { id: NotesSubject; name: string; short: string }[] = [
-  { id: "math", name: "Mathematics", short: "Maths" }, { id: "physics", name: "Physics", short: "Physics" }, { id: "chemistry", name: "Chemistry", short: "Chemistry" },
-  { id: "english", name: "English", short: "English" }, { id: "commerce", name: "Commerce", short: "Commerce" },
-];
-export type Branch = "Organic" | "Inorganic" | "Physical" | "Literature" | "Grammar & Writing" | "Accountancy" | "Business Studies";
-export const BRANCHES: Partial<Record<NotesSubject, Branch[]>> = {
-  chemistry: ["Organic", "Inorganic", "Physical"], english: ["Literature", "Grammar & Writing"], commerce: ["Accountancy", "Business Studies"],
-};
-
-const PHYSICAL = /solution|electrochem|kinetic|thermodynamic|equilibri|states of matter|gas law|study of gas|basic concepts|mole concept|structure of (the )?atom|surface chemistry|solid state|redox|mole|stoichiometr/i;
-const ACCOUNTS = /account|ledger|journal|trial balance|depreciation|reconciliation|bills of exchange|partner|goodwill|share capital|debenture|financial statement|ratio|cash flow|book-keeping|cash book|capital and revenue|final accounts|profit-sharing|dissolution|admission|retirement|gst/i;
-const WRITING = /grammar|writing|letter|tense|voice|narration|speech|essay|notice|comprehension|reading|composition|report|article|precis|transformation|punctuation|vocabulary|synonym|antonym|substitution|idiom|phrase|spelling|determiner|modal|clause|preposition|conjunction|editing|omission|e-mail|email|message|advertisement|invitation|debate|story/i;
-
-const LITERATURE = /literature|first flight|footprints|prose|poem|poetry|drama|play|novel|reader|flamingo|vistas|hornbill|snapshots|beehive|moments|treasure chest|reverie|echoes/i;
-function branchOf(subject: NotesSubject, chapter: string, side?: "organic" | "inorganic", unit = ""): Branch | null {
-  if (subject === "chemistry") return side === "organic" ? "Organic" : PHYSICAL.test(chapter) ? "Physical" : "Inorganic";
-  if (subject === "commerce") return ACCOUNTS.test(chapter) ? "Accountancy" : "Business Studies";
-  // A chapter of a literature reader is Literature even when its title says "letter" ("A Letter to God").
-  if (subject === "english") return LITERATURE.test(unit) || /^literature/i.test(chapter) ? "Literature" : WRITING.test(chapter) ? "Grammar & Writing" : "Literature";
-  return null;
-}
-
-/** A block of a formula sheet: its heading and its lines. */
-export type FormulaBlock = { heading: string; lines: string[] };
-export type Worked = { q: string; marks: number; stars?: number; steps: string[]; answer: string };
-export type BoardQuestion = { id: string; q: string; marks: number; stars?: number; answer: string; steps: string[]; hint?: string };
-export type NoteChapter = {
-  id: string; title: string; unit: string; branch: Branch | null;
-  /** The chapter's study points (syllabus), or the first short facts when the syllabus has none. */
-  concepts: string[];
-  quick: { q: string; a: string }[];
-  remember: { q: string; a: string }[];
-  tips: string[];
-  formulas: FormulaBlock[];
-  /** True when the formula blocks are the subject's whole sheet, not this chapter's own. */
-  formulasShared: boolean;
-  worked: Worked[];
-  questions: BoardQuestion[];
-  mcqs: NoteMcq[];
-  /** Five-star (most regularly asked) questions in the chapter. */
-  topRated: number;
-  minutes: number;
-};
-export type NotesBook = { chapters: NoteChapter[]; units: string[] };
-/** An MCQ in a chapter's quiz; `from` names the chapter it was borrowed from when the chapter has fewer than ten. */
-export type NoteMcq = Mcq & { from?: string };
+import { forBoard, type BoardId, type ClassId, type Item, type Sheet, type SubjectId } from "./types";
+import { branchOf, STREAM_BRANCH, type BoardQuestion, type FormulaBlock, type NoteChapter, type NoteMcq, type NotesBook, type NotesSubject } from "./notes-meta";
+// The light part (subjects, branches, types) lives in ./notes-meta so the page can import it without the notes themselves.
+export * from "./notes-meta";
 
 const words = (text: string) => text.toLowerCase().replace(/[^a-z0-9 ]+/g, " ").split(/\s+/).filter(w => w.length > 3 && !STOP.has(w));
 const STOP = new Set(["and", "the", "with", "from", "their", "some", "basic", "introduction", "concepts", "chapter", "part", "first", "look", "study"]);
@@ -84,10 +40,19 @@ function blocksOf(sheets: Sheet[]): FormulaBlock[] {
 }
 const matches = (heading: string, chapter: string) => { const a = words(heading), b = new Set(words(chapter)); return a.some(word => b.has(word) || [...b].some(other => other.startsWith(word.slice(0, 6)) && word.length > 5)); };
 
-const SUBJECT_IDS: Record<NotesSubject, SubjectId[]> = { math: ["math"], physics: ["physics"], chemistry: ["organic", "inorganic"], english: ["english"], commerce: ["commerce"] };
+const SUBJECT_IDS: Record<NotesSubject, SubjectId[]> = { math: ["math"], physics: ["physics"], chemistry: ["organic", "inorganic"], english: ["english"], commerce: ["commerce"],
+  accounts: ["commerce"], business: ["commerce"], banking: ["commerce"], fmm: ["commerce"] };
 
 /** Every chapter of a board, class and subject, with its notes. Loads the subject's packs (their own chunks). */
 export async function loadNotes(board: BoardId, cls: ClassId, subject: NotesSubject): Promise<NotesBook> {
+  const stream = STREAM_BRANCH[subject];
+  if (stream) {
+    // A Commerce branch as a subject: its chapters of the Commerce book, with the book's Hindi.
+    const book = await loadNotes(board, cls, "commerce");
+    const chapters = book.chapters.filter(c => c.branch === stream);
+    return { ...book, chapters, units: book.units.filter(unit => chapters.some(c => c.unit === unit)) };
+  }
+  if (subject === "commerce" && cls === "11") return withAuthored(board, await import("./notes-commerce-11").then(m => m.COMMERCE_11));
   const parts = await Promise.all(SUBJECT_IDS[subject].map(async id => ({ id, pack: await loadPack(cls, id), quick: await loadQuick(cls, id).catch((): QuickItem[] => []), syllabus: labSyllabus(board, cls, id) })));
   const chapters: NoteChapter[] = [];
   const units: string[] = [];
@@ -190,6 +155,45 @@ function withLiterature(chapters: NoteChapter[], units: string[], book: LitChapt
   return { chapters: [...lit, ...rest], units: [...bookUnits, ...units.filter(unit => !bookUnits.includes(unit))].filter(unit => [...lit, ...rest].some(c => c.unit === unit)) };
 }
 
+/**
+ * A class and subject written in English and Hindi (Class 11 Commerce): the book is the whole subject, in its own order,
+ * with every chapter's quiz filled to ten from the other chapters of its unit.
+ */
+function withAuthored(board: BoardId, text: string): NotesBook {
+  const book = authoredBook("c11", "commerce", text, board);
+  for (const chapter of book.chapters) {
+    if (chapter.mcqs.length < 10) {
+      const siblings = book.chapters.filter(c => c !== chapter && c.unit === chapter.unit);
+      const each = Math.max(2, Math.ceil((10 - chapter.mcqs.length) / Math.max(1, siblings.length)));
+      const others = stable(siblings.flatMap(c => c.mcqs.filter(m => !m.from).slice(0, each).map(m => ({ ...m, from: c.title }))));
+      chapter.mcqs = [...chapter.mcqs, ...others.slice(0, 10 - chapter.mcqs.length)];
+    }
+    chapter.minutes = readMinutes(chapter);
+  }
+  return { chapters: book.chapters, units: book.units, hi: book.hi, hiComplete: true };
+}
+
+/**
+ * One free chapter, the rest locked (user request 2026-12-07): without a membership the notes API
+ * (app/api/exams/notes) serves the book's first chapter whole and every other chapter as its title, unit and branch
+ * only, so locked notes never reach the browser. The book's Hindi keeps only the lines still in it.
+ */
+export function lockBook(book: NotesBook): NotesBook & { free: string | null } {
+  const free = book.chapters[0]?.id ?? null;
+  const chapters = book.chapters.map((chapter): NoteChapter => chapter.id === free ? chapter : {
+    id: chapter.id, title: chapter.title, unit: chapter.unit, branch: chapter.branch, concepts: [], quick: [], remember: [], tips: [], formulas: [], formulasShared: false,
+    worked: [], questions: [], mcqs: [], topRated: 0, minutes: chapter.minutes, locked: true,
+  });
+  let hi = book.hi;
+  if (hi) {
+    const shown = new Set<string>();
+    const walk = (value: unknown) => { if (typeof value === "string") shown.add(value); else if (Array.isArray(value)) value.forEach(walk); else if (value && typeof value === "object") Object.values(value).forEach(walk); };
+    walk(chapters); walk(book.units);
+    hi = Object.fromEntries(Object.entries(hi).filter(([english]) => shown.has(english)));
+  }
+  return { ...book, chapters, hi, free };
+}
+
 /** Three to five board-style questions: one each of 2, 3 and 5 marks where the chapter has them, highest rated first. */
 function pickQuestions(items: Item[]): BoardQuestion[] {
   const ranked = [...items].filter(item => item.kind !== "bank" || item.marks >= 2).sort((a, b) => (b.stars ?? 0) - (a.stars ?? 0) || (b.steps?.length ?? 0) - (a.steps?.length ?? 0));
@@ -206,6 +210,3 @@ function readMinutes(chapter: NoteChapter) {
   return Math.max(3, Math.round(text.split(/\s+/).length / 180));
 }
 
-/** How regularly the chapter's questions come up, from its five-star count. */
-export const weightOf = (chapter: NoteChapter): { label: string; tone: "high" | "mid" | "core" } =>
-  chapter.topRated >= 3 ? { label: "High-yield", tone: "high" } : chapter.topRated >= 1 ? { label: "Frequently asked", tone: "mid" } : { label: "Core chapter", tone: "core" };

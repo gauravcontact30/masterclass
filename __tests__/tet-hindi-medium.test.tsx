@@ -18,7 +18,10 @@ const tet = LAB_SECTIONS.find(section => section.id === "tet")!;
 const summary = { member: false, signedIn: false, papers: [{ index: 0, title: "TET परीक्षाएँ सैंपल पेपर 1", year: 0, kind: "sample", marks: 50, minutes: 60, questions: 50, free: true }],
   counts: { subjective: 1, objective: 1, quiz: 3, asked: 2, quick: 1, notes: 0 }, chapters: ["बाल विकास"], quickTopics: ["बाल विकास"],
   info: { name: "TET परीक्षाएँ", covers: "", pattern: "", written: "", marking: null, body: null, site: null, siteLabel: null, frequency: null, note: "" } };
-const fetchMock = jest.fn((url: string) => Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(url.includes("kind=papers") ? { kind: "papers", paper: { id: "p", title: "x", questions: [], marks: 0, minutes: 60 } } : summary) }));
+// The Dashboard reads its question bank from the members-only bank route (lib/competitive-exams/bank-client.ts).
+const reply = (url: string) => url.includes("/api/exams/bank") ? (url.includes("part=quick") ? [] : { objective: [], subjective: [] })
+  : url.includes("kind=papers") ? { kind: "papers", paper: { id: "p", title: "x", questions: [], marks: 0, minutes: 60 } } : summary;
+const fetchMock = jest.fn((url: string) => Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(reply(url)) }));
 beforeEach(() => { localStorage.clear(); fetchMock.mockClear(); (globalThis as { fetch: unknown }).fetch = fetchMock; });
 
 test("the TET lab opens in English on an English site and fetches English questions", async () => {

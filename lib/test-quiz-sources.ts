@@ -1,8 +1,10 @@
 import type { MockPattern, QuizQuestion, QuizSource } from "./test-quiz";
-import { BOARDS, loadPack } from "./board-exams/boards";
+import { BOARDS } from "./board-exams/boards";
+import { loadPack } from "./board-exams/bank-client";
 import { rankAll } from "./board-exams/importance";
 import { forBoard, type BoardId, type ClassId, type SubjectId } from "./board-exams/types";
-import { EXAMS, loadExam, type ExamId } from "./competitive-exams/exams";
+import { EXAMS, type ExamId } from "./competitive-exams/exams";
+import { loadExam } from "./competitive-exams/bank-client";
 import { marksFor } from "./competitive-exams/marking";
 import { COURSE_SUBJECTS } from "./commerce/catalog";
 import { bankIds, INTERVIEW_TECHS, loadInterviewBank, type InterviewKind } from "./interview-bank";

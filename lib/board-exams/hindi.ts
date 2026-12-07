@@ -38,6 +38,7 @@ export const BOARD_TERMS: ExamDictionary = {
   // Subjects
   "Math": "गणित", "Maths": "गणित", "Mathematics": "गणित", "Physics": "भौतिकी", "Chemistry": "रसायन विज्ञान",
   "Organic Chemistry": "कार्बनिक रसायन", "Inorganic Chemistry": "अकार्बनिक रसायन", "English": "अंग्रेज़ी", "Commerce": "वाणिज्य",
+  "Accountancy": "लेखाशास्त्र", "Business Studies": "व्यवसाय अध्ययन", "Banking": "बैंकिंग", "Financial Markets Management": "वित्तीय बाज़ार प्रबंधन", "FMM": "वित्तीय बाज़ार प्रबंधन",
   "Science": "विज्ञान", "Subject": "विषय", "Subjects": "विषय",
 };
 

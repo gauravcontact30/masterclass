@@ -1,9 +1,11 @@
-/** Generate complete Hindi dictionaries from the actual published learning packs. Resumable; no credentials in output. */
+/** Run: npx tsx --conditions=react-server scripts/translate-exams-hindi.ts (the question banks are server-only modules). Generate complete Hindi dictionaries from the actual published learning packs. Resumable; no credentials in output. */
 import { readFile, writeFile, mkdir } from "node:fs/promises";
 import { createHash } from "node:crypto";
 import ts from "typescript";
-import { BOARDS, CLASSES, SUBJECTS, loadPack, loadQuick as boardQuick } from "../lib/board-exams/boards";
-import { EXAMS, loadExam, loadQuick as examQuick } from "../lib/competitive-exams/exams";
+import { BOARDS, CLASSES, SUBJECTS } from "../lib/board-exams/boards";
+import { loadPack, loadQuick as boardQuick } from "../lib/board-exams/bank";
+import { EXAMS } from "../lib/competitive-exams/exams";
+import { loadExam, loadQuick as examQuick } from "../lib/competitive-exams/bank";
 import { en } from "../lib/i18n";
 import { ieltsGuidance } from "../lib/ielts-guidance";
 const dir = "lib/locales/hi";

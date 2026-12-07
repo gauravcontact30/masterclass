@@ -191,6 +191,33 @@
 .guideCatPager button[aria-current="page"] { border-color: var(--nb-graphite); background: var(--nb-graphite); color: #fff; }
 .guideCatPager button:focus-visible { outline: 3px solid var(--nb-graphite); outline-offset: 2px; }
 .guideCatPager span { order: -1; margin-right: 6px; font-size: 12.5px; color: var(--nb-muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+/* "Most popular" lists its technologies in an accordion by category; groups and panels are transparent to the rail's grid. */
+.guideRailGroup { display: contents; }
+.guideRailPanel:not([hidden]) { display: contents; }
+/* Each category sits inside its own thin border (user request 2026-12-07), so the groups read as separate; the header
+   keeps the earlier look: the category's colour, a light wash while open. */
+.guideRail .guideRailGroup[data-accordion] { --head-ink: var(--nb-muted); display: grid; grid-column: 1 / -1; align-content: start; gap: 2px; padding: 3px; border: 1px solid var(--nb-rule); border-radius: 11px; }
+.guideRail .guideRailGroup[data-accordion] + .guideRailGroup[data-accordion] { margin-top: 6px; }
+.guideRail .guideRailHead { grid-column: 1 / -1; grid-template-columns: 16px minmax(0, 1fr) auto 15px; gap: 8px; min-height: 38px; padding: 7px 10px; border-radius: 8px; color: var(--head-ink); font-size: 13.5px; font-weight: 600; }
+.guideRail .guideRailHead small { font-size: 11.5px; font-weight: 500; }
+.guideRail .guideRailHead[aria-expanded="true"] { background: var(--nb-wash); }
+.guideRail .guideRailHead:focus-visible { outline: 2px solid var(--head-ink); outline-offset: 1px; }
+.guideRail .guideRailGroup[data-accordion] .guideRailPanel:not([hidden]) { display: grid; gap: 2px; }
+.guideRailChevron { transition: transform .2s ease; }
+.guideRailHead[aria-expanded="true"] .guideRailChevron { transform: rotate(180deg); }
+.guideRailPanel:not([hidden]) > button { animation: railRowIn .2s ease backwards; }
+@keyframes railRowIn { from { opacity: 0; transform: translateY(-3px); } }
+@media (prefers-reduced-motion: reduce) { .guideRailChevron { transition: none; } .guideRailPanel:not([hidden]) > button { animation: none; } }
+.guideRail .guideRailGroup[data-accordion][data-tone="butter"] { --head-ink: #705409; }
+.guideRail .guideRailGroup[data-accordion][data-tone="lavender"] { --head-ink: #5b4388; }
+.guideRail .guideRailGroup[data-accordion][data-tone="sky"] { --head-ink: #1d4f86; }
+.guideRail .guideRailGroup[data-accordion][data-tone="mint"] { --head-ink: #1f5a37; }
+.guideRail .guideRailGroup[data-accordion][data-tone="rose"] { --head-ink: #8c2f46; }
+.guideRail .guideRailGroup[data-accordion][data-tone="peach"] { --head-ink: #8f3f23; }
+.guideRail .guideRailGroup[data-accordion][data-tone="sage"] { --head-ink: #47602a; }
+.guideRail .guideRailGroup[data-accordion][data-tone="aqua"] { --head-ink: #17616a; }
+.guideRail .guideRailGroup[data-accordion][data-tone="lilac"] { --head-ink: #76307f; }
+.guideRail .guideRailGroup[data-accordion][data-tone="sand"] { --head-ink: #685434; }
 .guideRail button em { display: grid; place-items: center; width: 22px; height: 22px; font-size: 15px; font-style: normal; }
 
 /* The members' library: warm ink, a clay glow, and a locked page whose lines are drawn. */
@@ -239,6 +266,7 @@
 @media (max-width: 760px) {
   .guide { grid-template-columns: minmax(0, 1fr); }
   .guideRail { grid-template-columns: repeat(auto-fill, minmax(min(100%, 140px), 1fr)); border-right: 0; border-bottom: 1px solid var(--nb-rule); }
+  .guideRail .guideRailGroup[data-accordion] .guideRailPanel:not([hidden]) { grid-template-columns: repeat(auto-fill, minmax(min(100%, 140px), 1fr)); }
   .vault { grid-template-columns: minmax(0, 1fr); }
 }
 

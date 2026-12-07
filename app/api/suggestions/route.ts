@@ -25,10 +25,11 @@ export async function POST(request: Request) {
 
 export async function GET(request: Request) {
   return api(async () => {
-    await rateLimit(`suggestions:read:${client(request)}`, 30, 60);
     const code = request.headers.get("authorization")?.replace(/^Bearer /, "") ?? "";
     const [id, secret, extra] = code.split(".");
+    // A malformed code is refused before the rate-limit write (a database round trip, ~170 ms): it reads nothing.
     if (extra || !z.uuid().safeParse(id).success || !/^[a-f0-9]{64}$/.test(secret ?? "")) throw new HttpError(404, "not_found");
+    await rateLimit(`suggestions:read:${client(request)}`, 30, 60);
     const { data, error } = await db().from("suggestions").select(fields).eq("id", id).eq("access_hash", hash(secret)).maybeSingle();
     if (error) adminError(error);
     if (!data) throw new HttpError(404, "not_found");

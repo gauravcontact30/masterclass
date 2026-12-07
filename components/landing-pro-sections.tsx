@@ -4,7 +4,7 @@ import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type K
 import dynamic from "next/dynamic";
 import Image from "@/components/responsive-image";
 import Link from "@/components/site-link";
-import { ArrowRight, ArrowUpRight, Braces, Check, ChevronLeft, ChevronRight, Code2, Copy, FileCode2, Layers, Lightbulb, Lock, Pause, Play, Puzzle, Search, ShieldCheck, Sparkles, Star, Tags, Terminal, TriangleAlert, Waypoints, X, type LucideIcon } from "lucide-react";
+import { ArrowRight, ArrowUpRight, Braces, Check, ChevronDown, ChevronLeft, ChevronRight, Code2, Copy, FileCode2, Layers, Lightbulb, Lock, Pause, Play, Puzzle, Search, ShieldCheck, Sparkles, Star, Tags, Terminal, TriangleAlert, Waypoints, X, type LucideIcon } from "lucide-react";
 import type { ApiKindCount, LandingApiGuide, LandingApiGuideEntry, LandingApiTech, LandingProPreview } from "@/lib/landing-pro-preview";
 import { ExpandedText } from "./expanded-text";
 import { useLanguage } from "./language-provider";
@@ -354,6 +354,13 @@ export function LandingApiDocs({ data, member: known }: Readonly<{ data: Landing
   const rail = useMemo(() => category === "popular"
     ? popular.map(id => data.technologies.find(tech => tech.id === id)).filter((tech): tech is LandingApiTech => Boolean(tech))
     : data.technologies.filter(tech => tech.category === category), [category, popular, data.technologies]);
+  // The rail lists its technologies under their category (Frontend, Backend, ...), in the tabs' order.
+  const railGroups = useMemo(() => data.categories
+    .map(cat => ({ ...cat, items: rail.filter(tech => tech.category === cat.id) }))
+    .filter(group => group.items.length > 0), [data.categories, rail]);
+  // An accordion: one category open at a time, the first by default (null); "" means the visitor closed them all.
+  const [openGroup, setOpenGroup] = useState<string | null>(null);
+  const shownGroup = openGroup === "" ? null : railGroups.some(group => group.id === openGroup) ? openGroup : railGroups[0]?.id;
   const tech = data.technologies.find(item => item.id === guideId);
   const more = guideId ? extra?.[guideId] : undefined;
   const guide: LandingApiGuide | undefined = data.guides.find(item => item.id === guideId) ?? (more && (tech || more.id) ? { id: guideId!, name: tech?.name ?? more.name ?? guideId!, logo: tech?.logo ?? "", ...more } : undefined);
@@ -369,7 +376,9 @@ export function LandingApiDocs({ data, member: known }: Readonly<{ data: Landing
   };
   const chooseCategory = (id: string) => {
     setCategory(id);
-    const first = id === "popular" ? popular[0] : data.technologies.find(item => item.category === id)?.id;
+    setOpenGroup(null);
+    // "Most popular" opens on the first technology of its first category group, as listed in the rail.
+    const first = id === "popular" ? data.categories.flatMap(cat => popular.filter(tech => data.technologies.find(item => item.id === tech)?.category === cat.id))[0] ?? popular[0] : data.technologies.find(item => item.category === id)?.id;
     if (first) choose(first);
   };
   /** Search picks: open the technology's category tab (and its page of tabs), choose it, and bring the sheet into view. */
@@ -377,6 +386,8 @@ export function LandingApiDocs({ data, member: known }: Readonly<{ data: Landing
     const tech = data.technologies.find(item => item.id === id);
     if (!tech) return;
     const inPopular = category === "popular" && popular.includes(id);
+    // Open the found technology's group, so its row shows.
+    setOpenGroup(tech.category);
     if (!inPopular) {
       setCategory(tech.category);
       const at = tabs.findIndex(item => item.id === tech.category);
@@ -414,9 +425,24 @@ export function LandingApiDocs({ data, member: known }: Readonly<{ data: Landing
     </div>
     <article ref={sheet} className={styles.guide} aria-label="API Docs preview">
       <div className={styles.guideRail} role="group" aria-label="Technologies" onPointerEnter={warm} onFocus={warm}>
-        {rail.map(item => <button type="button" key={item.id} aria-pressed={item.id === guideId} onClick={() => choose(item.id)}>
-          {item.logo ? <Image src={item.logo} alt={`${item.name} logo`} aria-hidden="true" width={22} height={22} loading="lazy" unoptimized={item.logo.endsWith(".svg")} /> : <em aria-hidden="true">{item.icon}</em>}<span>{item.name}</span><small>{count(item.count)}</small>
-        </button>)}
+        {railGroups.map(group => {
+          const look = API_TAB_LOOK[group.id];
+          const Icon = look?.icon ?? FileCode2;
+          const accordion = category === "popular";
+          const open = !accordion || group.id === shownGroup;
+          const head = `api-rail-${group.id}`; const panel = `api-rail-${group.id}-list`;
+          const rows = group.items.map(item => <button type="button" key={item.id} aria-pressed={item.id === guideId} onClick={() => choose(item.id)}>
+            {item.logo ? <Image src={item.logo} alt={`${item.name} logo`} aria-hidden="true" width={22} height={22} loading="lazy" unoptimized={item.logo.endsWith(".svg")} /> : <em aria-hidden="true">{item.icon}</em>}<span>{item.name}</span><small>{count(item.count)}</small>
+          </button>);
+          if (!accordion) return <div key={group.id} className={styles.guideRailGroup} role="group" aria-label={group.label}>{rows}</div>;
+          return <div key={group.id} className={styles.guideRailGroup} data-accordion="" data-tone={look?.tone} data-open={open || undefined}>
+            <button type="button" id={head} className={styles.guideRailHead} data-tone={look?.tone} aria-expanded={open} aria-controls={panel} title={group.label}
+              onClick={() => setOpenGroup(open ? "" : group.id)}>
+              <Icon size={14} aria-hidden="true" /><span>{look?.short ?? group.label}</span><small aria-label={`${group.items.length} technologies`}>{group.items.length}</small><ChevronDown className={styles.guideRailChevron} size={15} aria-hidden="true" />
+            </button>
+            <div id={panel} className={styles.guideRailPanel} role="group" aria-labelledby={head} hidden={!open}>{rows}</div>
+          </div>;
+        })}
       </div>
       <div className={styles.guideSheet}>
         {!guide && <p className={styles.guideWait} role="status">{failed ? "This technology could not load. Choose it again to retry." : `Opening ${tech?.name ?? "this technology"}…`}</p>}

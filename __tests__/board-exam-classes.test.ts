@@ -1,4 +1,5 @@
-import { BOARDS, CLASSES, SUBJECTS, buildTests, loadPack, loadQuick, packOf } from "@/lib/board-exams/boards";
+import { BOARDS, CLASSES, SUBJECTS, buildTests, packOf } from "@/lib/board-exams/boards";
+import { loadPack, loadQuick } from "@/lib/board-exams/bank";
 import { syllabusFor } from "@/lib/board-exams/syllabus";
 import { forBoard } from "@/lib/board-exams/types";
 

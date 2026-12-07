@@ -5,13 +5,16 @@ import { ExamContent } from "./exam-locale";
 import Link from "@/components/site-link";
 import { useExamLocale, useExamShard } from "./exam-locale";
 import { LanguageSwitch } from "./language-switch";
+import { useLanguage } from "./language-provider";
+import { boardHi } from "@/lib/board-exams/hindi";
 import { RouteH1 } from "@/components/route-heading";
 import { Pager } from "@/components/pager";
 import { useDeferredValue, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { ArrowDownWideNarrow, Atom, Briefcase, ListOrdered, BookOpenCheck, CalendarClock, CalendarDays, Check, CircleCheck, ClipboardList, Clock, Copy, FileText, FlaskConical, GraduationCap, History, Languages, LayoutGrid, Lightbulb, ListChecks, PencilLine, ScrollText, RotateCcw, Sigma, Star, Timer, Trophy, X, Zap, NotebookPen, ArrowRight } from "lucide-react";
 import { QuickQa } from "@/components/quick-qa";
 import type { QuickItem } from "@/lib/quick-qa";
-import { BOARDS, CLASSES, SUBJECTS, buildTests, isBoardYear, loadPack, loadQuick, packOf, patternOf, type Test } from "@/lib/board-exams/boards";
+import { BOARDS, CLASSES, SUBJECTS, buildTests, isBoardYear, packOf, patternOf, type Test } from "@/lib/board-exams/boards";
+import { loadPack, loadQuick } from "@/lib/board-exams/bank-client";
 import { PAST_YEARS, UPCOMING_WINDOW, archiveNote, askedBand, upcomingFor } from "@/lib/board-exams/papers";
 import { boardChapterImage } from "@/lib/exam-images";
 import { useExamAnswers } from "@/lib/use-exam-answers";
@@ -332,6 +335,8 @@ function TestRunner({ test, prose, onExit }: { test: Test; prose: boolean; onExi
 /** `context`: which dashboard hosts the page (Exams portal or Learning Dashboard), for the eyebrow label. */
 export function BoardExams({ initial, context = "exams" }: { initial?: { board?: string; cls?: string; subject?: string; view?: string }; context?: "exams" | "learning" }) {
   const { localize, english } = useExamLocale();
+  // Sentences built around a board name are written whole in each language, so the Hindi keeps its own word order.
+  const hindi = useLanguage().language === "hi";
   const [boardId, setBoardId] = useState<BoardId>(BOARDS.find(b => b.id === initial?.board)?.id ?? "up");
   const [cls, setCls] = useState<ClassId>(CLASSES.find(c => c.id === initial?.cls)?.id ?? "10");
   // Old links used subject=chemistry, which is now split: they open Inorganic Chemistry.
@@ -351,15 +356,16 @@ export function BoardExams({ initial, context = "exams" }: { initial?: { board?:
 
   useEffect(() => {
     let live = true;
-    void loadPack(cls, subject).then(next => { if (live) setLoaded({ key: `${cls}-${subject}`, pack: next }); });
+    // Members only (app/api/exams/bank); the page itself is members only, so a refusal means the plan ended meanwhile.
+    void loadPack(cls, subject).then(next => { if (live) setLoaded({ key: `${cls}-${subject}`, pack: next }); }, () => { if (live) window.location.assign(context === "learning" ? "/learning/plans" : "/exams/board-exams/plans"); });
     return () => { live = false; };
-  }, [cls, subject]);
+  }, [cls, subject, context]);
 
   // The quick questions are a separate small chunk, loaded with the pack so the subjective total is known.
   const [quickSet, setQuickSet] = useState<{ key: string; items: QuickItem[] } | null>(null);
   useEffect(() => {
     let live = true;
-    void loadQuick(cls, subject).then(items => { if (live) setQuickSet({ key: `${cls}-${subject}`, items }); });
+    void loadQuick(cls, subject).then(items => { if (live) setQuickSet({ key: `${cls}-${subject}`, items }); }, () => undefined);
     return () => { live = false; };
   }, [cls, subject]);
   const quickItems = useMemo(() => quickSet?.key === key ? localize(quickSet.items) : null, [quickSet, key, localize]);
@@ -524,9 +530,11 @@ export function BoardExams({ initial, context = "exams" }: { initial?: { board?:
         {view === "chapters" && <ChapterGrid cards={chapterCards} texts={chapterTexts} boardName={board.name} onOpen={openChapter}
           art={name => <ChapterArt src={boardChapterImage(cls, subject, english(name))} icon={SUBJECT_ICON[subject]} label={english(name)} />} />}
 
-        {view === "papers" && !isBoardYear(cls) && <p className={styles.note}><History size={14} aria-hidden="true" />Class {cls} papers are set by your school on the {board.name} pattern, so there is no board archive for this year. Practise with the sample papers and timed tests here, and ask your school for its previous papers.</p>}
+        {view === "papers" && !isBoardYear(cls) && <p className={styles.note}><History size={14} aria-hidden="true" />{hindi ? `कक्षा ${cls} के प्रश्न पत्र आपका स्कूल ${boardHi(board.name, true)} के पैटर्न पर बनाता है, इसलिए इस कक्षा का कोई बोर्ड संग्रह नहीं है। यहाँ नमूना प्रश्न पत्रों और समयबद्ध टेस्ट से अभ्यास करें, और पिछले प्रश्न पत्र अपने स्कूल से माँगें।`
+          : <>Class {cls} papers are set by your school on the {board.name} pattern, so there is no board archive for this year. Practise with the sample papers and timed tests here, and ask your school for its previous papers.</>}</p>}
         {view === "papers" && isBoardYear(cls) && <>
-          <p className={styles.note}><History size={14} aria-hidden="true" />Question papers belong to {board.name}, so they are not copied here. Recent years are usually online; for older years, ask your school or the board&apos;s regional office.</p>
+          <p className={styles.note}><History size={14} aria-hidden="true" />{hindi ? `प्रश्न पत्र ${boardHi(board.name, true)} के हैं, इसलिए उन्हें यहाँ कॉपी नहीं किया गया है। हाल के वर्षों के प्रश्न पत्र आमतौर पर ऑनलाइन मिल जाते हैं; पुराने वर्षों के लिए अपने स्कूल या बोर्ड के क्षेत्रीय कार्यालय से संपर्क करें।`
+            : <>Question papers belong to {board.name}, so they are not copied here. Recent years are usually online; for older years, ask your school or the board&apos;s regional office.</>}</p>
           <div className={styles.yearsWrap}><table className={styles.years}>
             <caption>{board.exams[cls].name} · {PACK_NAMES[packOf(subject)]}: the last 20 years</caption>
             <thead><tr><th scope="col">Year</th><th scope="col">Paper</th><th scope="col">Where to find it</th></tr></thead>
@@ -536,7 +544,8 @@ export function BoardExams({ initial, context = "exams" }: { initial?: { board?:
           </table></div>
         </>}
 
-        {view === "upcoming" && !isBoardYear(cls) && <p className={styles.note}><CalendarDays size={14} aria-hidden="true" />Class {cls} examinations are held by your school, not by {board.name}. Most schools hold the annual examination between February and March; your school publishes the exact dates.</p>}
+        {view === "upcoming" && !isBoardYear(cls) && <p className={styles.note}><CalendarDays size={14} aria-hidden="true" />{hindi ? `कक्षा ${cls} की परीक्षाएँ ${boardHi(board.name, true)} नहीं, आपका स्कूल लेता है। अधिकतर स्कूल वार्षिक परीक्षा फ़रवरी से मार्च के बीच करते हैं; सटीक तिथियाँ आपका स्कूल घोषित करता है।`
+          : <>Class {cls} examinations are held by your school, not by {board.name}. Most schools hold the annual examination between February and March; your school publishes the exact dates.</>}</p>}
         {view === "upcoming" && isBoardYear(cls) && <>
           <div className={styles.window} data-status={UPCOMING_WINDOW[boardId].status}>
             <CalendarClock size={22} aria-hidden="true" />

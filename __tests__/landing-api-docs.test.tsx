@@ -59,7 +59,8 @@ test("choosing another technology replaces the sheet instead of stacking headers
   render(<LandingApiDocs data={api} />);
   const sheet = () => screen.getByRole("article", { name: "API Docs preview" });
   const rail = screen.getByRole("group", { name: "Technologies" });
-  const buttons = within(rail).getAllByRole("button");
+  // Technology rows (the accordion's category headers are buttons too, without aria-pressed).
+  const buttons = within(rail).getAllByRole("button").filter(button => button.hasAttribute("aria-pressed"));
   for (const button of buttons.slice(1, 4)) {
     fireEvent.click(button);
     expect(button).toHaveAttribute("aria-pressed", "true");
@@ -70,6 +71,26 @@ test("choosing another technology replaces the sheet instead of stacking headers
   // One request covers every technology.
   expect(fetchMock.mock.calls.filter(([url]) => url === "/api/landing/api-guides")).toHaveLength(1);
   delete (globalThis as { fetch?: unknown }).fetch;
+});
+
+test("Most popular lists its technologies in a category accordion, one group open at a time", () => {
+  const { api } = landingProPreview(0);
+  render(<LandingApiDocs data={api} member={false} />);
+  const rail = screen.getByRole("group", { name: "Technologies" });
+  const heads = within(rail).getAllByRole("button").filter(button => button.hasAttribute("aria-expanded"));
+  expect(heads.length).toBeGreaterThan(1);
+  const expanded = () => heads.filter(head => head.getAttribute("aria-expanded") === "true");
+  expect(expanded()).toEqual([heads[0]]);
+  // Only the open group's technologies are listed; together the groups hold every popular technology once.
+  const hidden = (head: HTMLElement) => document.getElementById(head.getAttribute("aria-controls")!)!;
+  expect(heads.slice(1).every(head => hidden(head).hidden)).toBe(true);
+  const listed = heads.flatMap(head => Array.from(hidden(head).querySelectorAll("button")).map(row => row.textContent));
+  expect(listed).toHaveLength(api.featured.filter(id => !id.startsWith("aws-")).length);
+  fireEvent.click(heads[1]);
+  expect(expanded()).toEqual([heads[1]]);
+  expect(hidden(heads[0]).hidden).toBe(true);
+  fireEvent.click(heads[1]);
+  expect(expanded()).toEqual([]);
 });
 
 /* ---------- API Studio (user request 2026-12-02): syntax, parameters, return type, and Simple/Hard/Complex code */

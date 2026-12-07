@@ -1,4 +1,4 @@
-import { loadPack } from "@/lib/board-exams/boards";
+import { loadPack } from "@/lib/board-exams/bank";
 import { forBoard } from "@/lib/board-exams/types";
 import { UP_EXTRA } from "@/lib/board-exams/up-board";
 

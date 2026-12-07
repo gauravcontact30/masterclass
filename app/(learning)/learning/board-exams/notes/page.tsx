@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 import { Workspace } from "@/components/workspace";
 import { SubjectNotes } from "@/components/subject-notes";
 import { ExamLocaleProvider } from "@/components/exam-locale";
-import { requireLearningUser as currentUser } from "@/lib/server/subscription-access";
+import { learningViewer } from "@/lib/server/subscription-access";
 import { authConfigured, billingConfigured, databaseConfigured } from "@/lib/server/config";
 import { signInFor } from "@/lib/safe-redirect";
 import { isSuperAdminUser } from "@/lib/study/preparations";
@@ -12,13 +12,16 @@ export const metadata = { title: "Subject Notes · Board Exams" };
 
 const one = (value: string | string[] | undefined) => Array.isArray(value) ? value[0] : value;
 
-/** Subject Notes inside the Learning Dashboard's Board Exams (user request 2026-12-07). */
+/**
+ * Subject Notes inside the Learning Dashboard's Board Exams (user request 2026-12-07). Open to every signed-in account:
+ * without a membership the first chapter is free and the rest are locked (app/api/exams/notes reads the plan).
+ */
 export default async function Page({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const authEnabled = authConfigured();
-  const user = (authEnabled || process.env.NODE_ENV === "production") ? await currentUser("/learning/board-exams/notes") : null;
+  const user = (authEnabled || process.env.NODE_ENV === "production") ? (await learningViewer("/learning/board-exams/notes")).user : null;
   if (authEnabled && !user) redirect(signInFor("/learning/board-exams/notes"));
   const query = await searchParams;
   return <Workspace initialCategory="board-exams" authEnabled={authEnabled}
     configured={databaseConfigured()} billingEnabled={billingConfigured()} userEmail={user?.email ?? null} initialSuperAdmin={isSuperAdminUser(user)}
-    notesContent={<ExamLocaleProvider><SubjectNotes dashboardHref="/learning/board-exams" initial={{ board: one(query.board), cls: one(query.class), subject: one(query.subject) }} /></ExamLocaleProvider>} />;
+    notesContent={<ExamLocaleProvider><SubjectNotes dashboardHref="/learning/board-exams" plansHref="/learning/plans" initial={{ board: one(query.board), cls: one(query.class), subject: one(query.subject) }} /></ExamLocaleProvider>} />;
 }

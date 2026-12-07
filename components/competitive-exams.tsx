@@ -11,10 +11,11 @@ import { useCallback, useDeferredValue, useEffect, useId, useMemo, useRef, useSt
 import { ArrowDownAZ, ArrowDownWideNarrow, BookOpen, Building2, CalendarClock, Languages, CalendarDays, CircleCheck, ExternalLink, FileText, Flame, LayoutGrid, ListChecks, MessageSquareText, PencilLine, Scale, Star, Trophy, X, Zap } from "lucide-react";
 import { QuickQa } from "@/components/quick-qa";
 import type { QuickItem } from "@/lib/quick-qa";
-import { EXAMS, TABS_PER_PAGE, loadExam, loadQuick, type ExamId } from "@/lib/competitive-exams/exams";
+import { EXAMS, TABS_PER_PAGE, type ExamId } from "@/lib/competitive-exams/exams";
+import { loadExam, loadQuick } from "@/lib/competitive-exams/bank-client";
 import type { Objective, Pack, Subjective } from "@/lib/competitive-exams/types";
 import { CALENDAR } from "@/lib/competitive-exams/calendar";
-import { OBJECTIVE_MINIMUM } from "@/lib/competitive-exams/practice";
+import { OBJECTIVE_MINIMUM } from "@/lib/competitive-exams/counts";
 import { competitiveExamImage, competitiveSubjectImage } from "@/lib/exam-images";
 import { useGridColumns } from "./use-grid-columns";
 import { useExamAnswers } from "@/lib/use-exam-answers";
@@ -206,15 +207,16 @@ export function CompetitiveExams({ initial, context = "exams", paid = false }: {
 
   useEffect(() => {
     let live = true;
-    void loadExam(examId).then(pack => { if (live) setLoaded({ id: examId, pack }); });
+    // Members only (app/api/exams/bank); the page itself is members only, so a refusal means the plan ended meanwhile.
+    void loadExam(examId).then(pack => { if (live) setLoaded({ id: examId, pack }); }, () => { if (live) window.location.assign(context === "learning" ? "/learning/plans" : "/exams/competitive-exams/plans"); });
     return () => { live = false; };
-  }, [examId]);
+  }, [examId, context]);
 
   // The 200+ quick questions are a separate chunk, fetched only when their tab is opened.
   useEffect(() => {
     if (kind !== "quick") return;
     let live = true;
-    void loadQuick(examId).then(items => { if (live) setQuickSet({ id: examId, items }); });
+    void loadQuick(examId).then(items => { if (live) setQuickSet({ id: examId, items }); }, () => undefined);
     return () => { live = false; };
   }, [examId, kind]);
 

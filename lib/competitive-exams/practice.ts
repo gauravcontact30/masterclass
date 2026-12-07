@@ -1,4 +1,6 @@
 import type { Objective, Stars } from "./types";
+import { OBJECTIVE_MINIMUM, PRACTICE_PER_EXAM } from "./counts";
+export { OBJECTIVE_MINIMUM, PRACTICE_PER_EXAM };
 
 /*
  * Generated aptitude and reasoning practice for the government exams: every answer is computed from the question's
@@ -114,9 +116,6 @@ const PROFILES: Record<string, { label: string; topics: Topic[]; subjectFor?: Pa
   mca: { label: "NIMCET, CUET PG MCA", topics: [...QUANT, ...REASON], subjectFor: { "Quantitative Aptitude": "Mathematics", Reasoning: "Analytical Ability & Logical Reasoning" } },
   nda: { label: "NDA", topics: [...QUANT, ...REASON], subjectFor: { "Quantitative Aptitude": "Mathematics", Reasoning: "Mathematics" } },
 };
-export const PRACTICE_PER_EXAM = 50;
-/** Every exam shows at least this many objective questions: hand-authored first, then GK, then computed practice. */
-export const OBJECTIVE_MINIMUM = 410;
 
 /** The generated objective questions for one exam (ids continue after the hand-authored ones). */
 export function practiceFor(examId: string, count = PRACTICE_PER_EXAM): Objective[] {
