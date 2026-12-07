@@ -1,0 +1,34 @@
+/* /learning/test-your-preparation (components/learning-test-prep.tsx): a bar of view tabs and the access note, then
+   the landing sections without their landing frame. The wrapper also carries the landing root class, for the
+   landing tokens (--nb-*) the sections read. */
+div.page.page { background: transparent; }
+.page { display: grid; gap: 22px; margin-top: 6px; font-family: var(--nb-font); color: var(--nb-graphite); }
+.page [role="tabpanel"][hidden] { display: none; }
+.views [data-tone] { --t-bg: #f4f4f1; --t-edge: #dcdad2; --t-ink: #4a4944; }
+.views [data-tone="sky"] { --t-bg: #eaf4fd; --t-edge: #bcdaf3; --t-ink: #1f5f8f; }
+.views [data-tone="lilac"] { --t-bg: #f2eefd; --t-edge: #d3c8f4; --t-ink: #5a43a6; }
+
+.bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; padding-bottom: 18px; border-bottom: 1px solid var(--nb-rule); }
+.views { display: inline-flex; gap: 4px; padding: 4px; border: 1px solid var(--nb-rule); border-radius: 14px; background: var(--nb-wash, #f1efe8); }
+.views button { display: inline-flex; align-items: center; gap: 10px; min-height: 46px; padding: 5px 16px 5px 6px; border: 1px solid transparent; border-radius: 10px; background: transparent; color: var(--nb-muted); font: inherit; text-align: start; cursor: pointer; transition: background .15s ease, color .15s ease, box-shadow .15s ease; }
+.views button:hover { color: var(--nb-graphite); background: rgba(255, 255, 255, .6); }
+.views button[aria-selected="true"] { background: #fff; border-color: var(--nb-rule); color: var(--nb-graphite); box-shadow: 0 1px 2px rgba(20, 20, 19, .06), 0 6px 14px -10px var(--t-ink); }
+.views button:focus-visible { outline: 3px solid var(--nb-ink); outline-offset: 2px; }
+.viewIcon { display: grid; place-items: center; width: 34px; height: 34px; border: 1px solid var(--t-edge); border-radius: 9px; background: var(--t-bg); color: var(--t-ink); }
+.viewName { display: grid; font-size: 14.5px; font-weight: 600; line-height: 1.25; }
+.viewName small { font-size: 12px; font-weight: 500; color: var(--nb-muted); }
+.access { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; padding: 7px 8px 7px 12px; border: 1px solid #e2d8fb; border-radius: 999px; background: #f5f1fe; color: #5a43a6; font-size: 13.5px; font-weight: 600; }
+.access[data-open] { padding-right: 14px; border-color: #b7e2c8; background: #e9f7ef; color: #23704a; }
+.access a, .access a:visited { display: inline-flex; align-items: center; gap: 5px; padding: 4px 11px; border-radius: 999px; background: var(--nb-button); color: #fff; font-size: 12.5px; text-decoration: none; }
+.access a:hover { background: var(--nb-graphite); }
+
+/* The sections, embedded: no landing band, a smaller title (an h2 under the page's h1), tighter spacing. */
+.page section[data-embedded][data-ground] { padding-block: 0; background: transparent; border: 0; }
+.page section[data-embedded] h2[data-h2][id] { font-size: clamp(24px, 2.4vw, 30px); }
+.page section[data-embedded] > div > div:first-child { margin-bottom: 24px; }
+
+@media (max-width: 640px) {
+  .views { width: 100%; }
+  .views button { flex: 1; }
+  .access { border-radius: 12px; }
+}

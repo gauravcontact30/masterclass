@@ -32,6 +32,7 @@ import { ContentProvider } from "./content-editing";
 import type { ContentOverrides } from "@/lib/content-overrides";
 import type { WorkflowPreview } from "@/lib/landing-workflows-preview";
 import type { LabSection } from "@/lib/exam-lab";
+import type { PrepWeek } from "@/lib/test-prep";
 import { useLanguage } from "./language-provider";
 import styles from "./learn-landing.module.css";
 import { LandingInterview } from "./landing-interview";
@@ -46,6 +47,9 @@ import { Later } from "./landing-later";
 const LandingVocabulary = dynamic(() => import("./landing-vocabulary").then(m => m.LandingVocabulary));
 const LandingCoffee = dynamic(() => import("./landing-coffee").then(m => m.LandingCoffee));
 const LandingApiDocs = dynamic(() => import("./landing-pro-sections").then(m => m.LandingApiDocs));
+// Test your preparation (user request 2026-12-07): this week's sets right after API Docs, then the earlier weeks.
+const LandingTestPrep = dynamic(() => import("./landing-test-prep").then(m => m.LandingTestPrep));
+const LandingTestPrepHistory = dynamic(() => import("./landing-test-prep").then(m => m.LandingTestPrepHistory));
 // The three showcases (user request 2026-11-24): each opens its own category since 2026-11-28; Tech for everyone, the two exam ones in India.
 // Streams (2026-11-26): video courses below the fold; nothing from YouTube loads until a visitor presses play.
 const LandingStreams = dynamic(() => import("./landing-streams").then(m => m.LandingStreams));
@@ -81,7 +85,7 @@ function MembershipSection({ prices, priceState, onCurrency }: { prices: Landing
 /** `international`: other currencies are offered, so the page re-prices itself where the visitor is (it is cached in rupees). */
 export type LandingPrices = { monthly: number; yearly: number; enabled: boolean; currency?: Currency; currencies?: Currency[]; local?: Currency; inr?: { monthly: number; yearly: number }; international?: boolean };
 /** `today`: the India-calendar week number (istWeek, lib/ist-week.ts); the sections that turn over weekly, on Monday at 00:00 IST, pick their content from it. */
-export function LandingPage({ features, answers, certifications, techBuzz, workflows, pro, library, prices: initialPrices, daily, techDocs, overrides, coffee, today = 0, fresh = null }: { features?: ReactNode; answers?: ReactNode; certifications?: ReactNode; techBuzz?: ReactNode; workflows: WorkflowPreview; fresh?: LandingFresh | null; today?: number; featuredDoc?: string; overrides?: ContentOverrides; coffee?: BlogTeaser[]; pro?: LandingProPreview; library?: LandingLibrary; prices?: LandingPrices; techDocs?: OfficialTechDocs | null; daily?: { day: string; pulse: PulseCard[]; words: DailyWord[]; locked?: { pulse: LockedTeaser | null; word: LockedTeaser | null }; totals?: { pulse: number; words: number } } }) {
+export function LandingPage({ features, answers, certifications, techBuzz, workflows, pro, library, prices: initialPrices, daily, techDocs, overrides, coffee, today = 0, fresh = null, prep }: { prep?: PrepWeek; features?: ReactNode; answers?: ReactNode; certifications?: ReactNode; techBuzz?: ReactNode; workflows: WorkflowPreview; fresh?: LandingFresh | null; today?: number; featuredDoc?: string; overrides?: ContentOverrides; coffee?: BlogTeaser[]; pro?: LandingProPreview; library?: LandingLibrary; prices?: LandingPrices; techDocs?: OfficialTechDocs | null; daily?: { day: string; pulse: PulseCard[]; words: DailyWord[]; locked?: { pulse: LockedTeaser | null; word: LockedTeaser | null }; totals?: { pulse: number; words: number } } }) {
   const india = useIndiaAccess();
   const { language, t } = useLanguage(); const hi = language === "hi";
   // Prices rendered on the server arrive in the HTML, so the plan card never paints "—" and then shifts; the fetch is only the fallback.
@@ -111,7 +115,8 @@ export function LandingPage({ features, answers, certifications, techBuzz, workf
   const beforePlans = useMemo(() => <>
     {/* Order (user requests 2026-12-03: arrange the page so visitors stay and engage longer; then API Docs, Tech Buzz
         and the Tech Interview studio straight under the slider, in that order). Each category keeps its labs:
-        1. Under the slider: API Docs, Tech Buzz and the Interview studio showcase.
+        1. Under the slider: API Docs, Test your preparation and its history (2026-12-07), Tech Buzz and the Interview
+           studio showcase.
         2. Hook: the route planner (pick a goal, get a route), the exam and career tracks (each exam to its playlist),
            then MCB Streams, where a free first step plays here.
         3. Tech (band): interview prep (practice), this fortnight's news, the weekly AI pulse and Coffee & Code (fresh
@@ -128,6 +133,10 @@ export function LandingPage({ features, answers, certifications, techBuzz, workf
         Later mounts a section, so it rendered on load anyway; deferring it only hid its headings and ~3,000 words from
         crawlers that run no scripts (an SEO check: "AI crawlers get 49% of the text you see"). */}
     {pro && <Part><LandingApiDocs data={pro.api} /></Part>}
+    {/* Test your preparation and its history (2026-12-07), in the first HTML: this week's Tech interview questions and
+        answers are crawlable; the history holds only its date list until a visitor nears it. */}
+    {prep && <Part><LandingTestPrep week={prep.week} initial={prep} /></Part>}
+    {prep && <Part><LandingTestPrepHistory week={prep.week} /></Part>}
     <Part>{techBuzz}</Part>
     <Later id="showcase-tech" height={[2225, 1712, 1278]} title="Tech interview studio: interview questions with answers" href="/interview-questions"><Part><LandingTechShowcase /></Part></Later>
     <Later id="path-finder" height={[2052, 1713, 1103]} title="Find your learning path: courses and learning paths" href="/courses"><Part><LandingPathFinder day={today} fresh={fresh?.goals} /></Part></Later>
@@ -158,7 +167,7 @@ export function LandingPage({ features, answers, certifications, techBuzz, workf
     </>}
     <Part>{features}</Part>
     <LearningSlot surface="landing" page="home" section="before-plans" className={styles.learningSlot} />
-  </>, [india, today, fresh, library, daily, workflows, certifications, techBuzz, coffee, features, techDocs, pro]);
+  </>, [india, today, fresh, library, daily, workflows, certifications, techBuzz, coffee, features, techDocs, pro, prep]);
   return <ContentProvider overrides={overrides}><div className={`${styles.page} ${home.home} ${font.variable} ${font.className}`}><a className={styles.skip} href="#main-content">{t("skipToContent") || "Skip to content"}</a>
     <LandingNavbar links={navigation as [string, string, string][]} prices={priceState === "ready" ? prices : null} onCurrency={reprice} />
     <WelcomeModal />

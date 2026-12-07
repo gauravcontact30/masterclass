@@ -15,13 +15,13 @@ import { HeaderLanguageSwitch } from "./language-switch";
 const LABELS: Record<string, string> = {
   "/": "Home", "/about": "About", "/api-reference": "API Reference", "/compare": "Comparisons", "/contact": "Contact", "/courses": "Courses",
   "/interview-questions": "Interview Questions", "/learn": "Handbooks", "/library": "Free Library", "/tech-buzz": "Tech Buzz", "/streams": "MCB Streams", "/vocabulary": "Vocabulary", "/workflows": "Workflow Blueprints",
-  "/learning": "Learning Dashboard", "/learning/api-docs": "API Docs", "/learning/coffee-and-code": "Coffee & Code", "/learning/streams": "Streams", "/learning/board-exams": "Board Exams", "/learning/competitive-exams": "Competitive Exams", "/learning/lessons": "Lessons", "/super-admin": "Super Admin",
+  "/learning": "Learning Dashboard", "/learning/api-docs": "API Docs", "/learning/coffee-and-code": "Coffee & Code", "/learning/test-your-preparation": "Test your preparation", "/learning/streams": "Streams", "/learning/board-exams": "Board Exams", "/learning/competitive-exams": "Competitive Exams", "/learning/lessons": "Lessons", "/super-admin": "Super Admin",
 };
 /** The same names in Hindi, for readers who switched the site to Hindi. */
 const HINDI: Record<string, string> = {
   "/": "मुख्य पृष्ठ", "/about": "हमारे बारे में", "/api-reference": "API संदर्भ", "/compare": "तुलनाएँ", "/contact": "संपर्क", "/courses": "कोर्स",
   "/interview-questions": "इंटरव्यू प्रश्न", "/learn": "हैंडबुक", "/library": "मुफ़्त लाइब्रेरी", "/tech-buzz": "Tech Buzz", "/streams": "MCB Streams", "/vocabulary": "शब्दावली", "/workflows": "वर्कफ़्लो ब्लूप्रिंट",
-  "/learning": "लर्निंग डैशबोर्ड", "/learning/api-docs": "API डॉक्स", "/learning/coffee-and-code": "Coffee & Code", "/learning/streams": "Streams", "/learning/board-exams": "बोर्ड परीक्षाएँ", "/learning/competitive-exams": "प्रतियोगी परीक्षाएँ", "/learning/lessons": "पाठ", "/super-admin": "सुपर एडमिन",
+  "/learning": "लर्निंग डैशबोर्ड", "/learning/api-docs": "API डॉक्स", "/learning/coffee-and-code": "Coffee & Code", "/learning/test-your-preparation": "अपनी तैयारी परखें", "/learning/streams": "Streams", "/learning/board-exams": "बोर्ड परीक्षाएँ", "/learning/competitive-exams": "प्रतियोगी परीक्षाएँ", "/learning/lessons": "पाठ", "/super-admin": "सुपर एडमिन",
 };
 /** Dynamic pages that have children of their own. */
 const DYNAMIC_PARENTS = [/^\/api-reference\/[^/]+$/];
