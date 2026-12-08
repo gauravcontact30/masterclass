@@ -117,7 +117,7 @@ export function LandingPage({ features, answers, certifications, techBuzz, workf
   const beforePlans = useMemo(() => <>
     {/* Order (user requests 2026-12-03: arrange the page so visitors stay and engage longer; then API Docs, Tech Buzz
         and the Tech Interview studio straight under the slider, in that order). Each category keeps its labs:
-        1. Under the slider: API Docs, Test your preparation and its history (2026-12-07), Tech Buzz and the Interview
+        1. Under the slider: API Docs, Welcome rewards, Test your preparation and its history (2026-12-07), Tech Buzz and the Interview
            studio showcase.
         2. Hook: the route planner (pick a goal, get a route), the exam and career tracks (each exam to its playlist),
            then MCB Streams, where a free first step plays here.
@@ -134,9 +134,9 @@ export function LandingPage({ features, answers, certifications, techBuzz, workf
     {/* API Docs is in the first HTML again (2026-12-07): it sits straight under the slider, inside the distance at which
         Later mounts a section, so it rendered on load anyway; deferring it only hid its headings and ~3,000 words from
         crawlers that run no scripts (an SEO check: "AI crawlers get 49% of the text you see"). */}
-    {/* Welcome rewards (user request 2026-12-07): first under the slider, so every visitor meets it. */}
-    <Part><LandingRewards /></Part>
+    {/* API Docs first under the slider, then Welcome rewards (user request 2026-12-08). */}
     {pro && <Part><LandingApiDocs data={pro.api} /></Part>}
+    <Part><LandingRewards /></Part>
     {/* Test your preparation and its history (2026-12-07), in the first HTML: this week's Tech interview questions and
         answers are crawlable; the history holds only its date list until a visitor nears it. */}
     {prep && <Part><LandingTestPrep week={prep.week} initial={prep} /></Part>}
