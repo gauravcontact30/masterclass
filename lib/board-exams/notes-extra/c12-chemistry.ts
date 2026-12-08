@@ -1,0 +1,83 @@
+/* Class 12 Chemistry: more topics in English and Hindi (format: lib/board-exams/notes-authored.ts; index: ./index.ts). */
+export const TEXT = `
+branch: Inorganic
+unit: Inorganic chemistry || अकार्बनिक रसायन
+
+# The p-Block Elements: Groups 15 to 18 || p-ब्लॉक तत्व: वर्ग 15 से 18 @ui *5
+- Group trends: oxidation states, anomalous first member, hydrides and their properties || वर्ग प्रवृत्तियाँ: ऑक्सीकरण अवस्थाएँ, पहले सदस्य का असंगत व्यवहार, हाइड्राइड और उनके गुण
+- Ammonia, nitric acid, oxoacids of phosphorus, ozone, sulphuric acid, chlorine and interhalogens || अमोनिया, नाइट्रिक अम्ल, फ़ॉस्फ़ोरस के ऑक्सोअम्ल, ओज़ोन, सल्फ़्यूरिक अम्ल, क्लोरीन और अंतराहैलोजन
+- Noble gases: xenon fluorides and their shapes || उत्कृष्ट गैसें: ज़ीनॉन फ़्लुओराइड और उनकी आकृतियाँ
+? Why is H₃PO₃ dibasic though it has three hydrogens? :: Only two H atoms are attached to oxygen (P–OH) and ionisable; the third is bonded directly to phosphorus (P–H). || H₃PO₃ में तीन हाइड्रोजन होते हुए भी यह द्विक्षारकी क्यों है? :: केवल दो H परमाणु ऑक्सीजन से जुड़े (P–OH) और आयनीय हैं; तीसरा सीधे फ़ॉस्फ़ोरस से जुड़ा है (P–H)।
+? Why does the boiling point of NH₃ exceed that of PH₃? :: NH₃ molecules are held by hydrogen bonds; PH₃ has none. || NH₃ का क्वथनांक PH₃ से अधिक क्यों है? :: NH₃ अणु हाइड्रोजन आबंधों से जुड़े हैं; PH₃ में नहीं।
+* Shapes of xenon fluorides || ज़ीनॉन फ़्लुओराइडों की आकृतियाँ :: XeF₂ linear, XeF₄ square planar, XeF₆ distorted octahedral. || XeF₂ रैखिक, XeF₄ वर्ग समतली, XeF₆ विकृत अष्टफलकीय।
+* Bond angle trend || आबंध कोण प्रवृत्ति :: NH₃ (107°) > PH₃ > AsH₃ > SbH₃ as electronegativity of the central atom falls. || NH₃ (107°) > PH₃ > AsH₃ > SbH₃, केंद्रीय परमाणु की विद्युत ऋणात्मकता घटने से।
+* Interhalogens || अंतराहैलोजन :: XX′, XX′₃, XX′₅, XX′₇; more reactive than halogens (except F₂) because X–X′ bonds are weaker. || XX′, XX′₃, XX′₅, XX′₇; हैलोजन (F₂ छोड़कर) से अधिक क्रियाशील क्योंकि X–X′ आबंध दुर्बल हैं।
+! "Give reasons" questions dominate this chapter: learn one line of reason (size, electronegativity, H-bonding, bond enthalpy) for each anomaly. || इस अध्याय में "कारण दीजिए" प्रश्न सबसे अधिक आते हैं: हर असंगति का एक पंक्ति का कारण (आकार, विद्युत ऋणात्मकता, H-आबंधन, आबंध एन्थैल्पी) याद रखें।
+= Key reactions || मुख्य अभिक्रियाएँ
+| 4NH₃ + 5O₂ → 4NO + 6H₂O (Pt, 500 K)
+| 3Cu + 8HNO₃ (dil.) → 3Cu(NO₃)₂ + 2NO + 4H₂O
+| 2SO₂ + O₂ ⇌ 2SO₃ (V₂O₅)
+| 6NaOH (hot, conc.) + 3Cl₂ → 5NaCl + NaClO₃ + 3H₂O
+| XeF₆ + 3H₂O → XeO₃ + 6HF
+Q5! Give reasons: (a) Nitrogen is less reactive than phosphorus. (b) H₂S is more acidic than H₂O. (c) Fluorine forms only one oxoacid. (d) Noble gases have very low boiling points. (e) SF₆ exists but SH₆ does not. :: (a) N≡N triple bond has very high bond enthalpy (941 kJ/mol). (b) The H–S bond is weaker than H–O (larger S), so H⁺ is released more easily. (c) F is the most electronegative and has no d-orbitals, so it cannot show positive oxidation states beyond HOF. (d) Only weak dispersion forces act between their atoms. (e) Only highly electronegative F can draw out S's electrons to make it +6; hydrogen cannot. || कारण दीजिए: (a) नाइट्रोजन फ़ॉस्फ़ोरस से कम क्रियाशील है। (b) H₂S, H₂O से अधिक अम्लीय है। (c) फ़्लुओरीन केवल एक ऑक्सोअम्ल बनाती है। (d) उत्कृष्ट गैसों के क्वथनांक बहुत कम हैं। (e) SF₆ होता है पर SH₆ नहीं। :: (a) N≡N त्रिक आबंध की आबंध एन्थैल्पी बहुत अधिक (941 kJ/mol) है। (b) H–S आबंध H–O से दुर्बल है (S बड़ा), अतः H⁺ आसानी से निकलता है। (c) F सर्वाधिक विद्युत ऋणात्मक है और d-कक्षक नहीं हैं, अतः HOF के अतिरिक्त धनात्मक ऑक्सीकरण अवस्था नहीं दिखाती। (d) उनके परमाणुओं के बीच केवल दुर्बल परिक्षेपण बल हैं। (e) केवल अत्यधिक विद्युत ऋणात्मक F ही S के इलेक्ट्रॉन खींचकर +6 बना सकती है; हाइड्रोजन नहीं।
+Q3[5] Draw the structures of (a) XeF₄ (b) H₃PO₃ (c) H₂S₂O₇ and state their shapes or basicity. :: (a) XeF₄: square planar, Xe with two lone pairs above and below the plane. (b) H₃PO₃: P with one P=O, one P–H and two P–OH; dibasic. (c) H₂S₂O₇ (oleum): two SO₂(OH) units joined by an S–O–S bridge. || संरचनाएँ बनाइए (a) XeF₄ (b) H₃PO₃ (c) H₂S₂O₇ और उनकी आकृति या क्षारकता बताइए। :: (a) XeF₄: वर्ग समतली, Xe पर तल के ऊपर-नीचे दो एकाकी युग्म। (b) H₃PO₃: P पर एक P=O, एक P–H और दो P–OH; द्विक्षारकी। (c) H₂S₂O₇ (ओलियम): S–O–S सेतु से जुड़ी दो SO₂(OH) इकाइयाँ।
+Q3[4] How is ammonia manufactured by Haber's process? Give the conditions. :: N₂ + 3H₂ ⇌ 2NH₃, ΔH = −46.1 kJ/mol. About 200 × 10⁵ Pa, about 700 K, iron oxide catalyst with K₂O and Al₂O₃ promoters. || हैबर प्रक्रम से अमोनिया कैसे बनाई जाती है? शर्तें बताइए। :: N₂ + 3H₂ ⇌ 2NH₃, ΔH = −46.1 kJ/mol। लगभग 200 × 10⁵ Pa, लगभग 700 K, K₂O और Al₂O₃ प्रवर्धकों सहित आयरन ऑक्साइड उत्प्रेरक।
+S3[4] What happens when chlorine reacts with cold dilute NaOH and with hot concentrated NaOH? || क्लोरीन की ठंडे तनु NaOH और गर्म सांद्र NaOH से अभिक्रिया पर क्या होता है?
+> Cold dilute: 2NaOH + Cl₂ → NaCl + NaOCl + H₂O (sodium hypochlorite) || ठंडा तनु: 2NaOH + Cl₂ → NaCl + NaOCl + H₂O (सोडियम हाइपोक्लोराइट)
+> Hot concentrated: 6NaOH + 3Cl₂ → 5NaCl + NaClO₃ + 3H₂O (sodium chlorate) || गर्म सांद्र: 6NaOH + 3Cl₂ → 5NaCl + NaClO₃ + 3H₂O (सोडियम क्लोरेट)
+=> Both are disproportionation: chlorine goes from 0 to −1 and to +1 or +5. || दोनों असमानुपातन हैं: क्लोरीन 0 से −1 और +1 या +5 में जाती है।
+U2[3] Arrange in increasing order of acid strength: HF, HCl, HBr, HI. :: HF < HCl < HBr < HI :: Bond enthalpy falls down the group. || अम्ल प्रबलता के बढ़ते क्रम में लिखिए: HF, HCl, HBr, HI। :: HF < HCl < HBr < HI :: वर्ग में नीचे आबंध एन्थैल्पी घटती है।
+M[5] The shape of XeF₄ is || XeF₄ की आकृति है :: square planar || वर्ग समतली ;; tetrahedral || चतुष्फलकीय ;; see-saw || सी-सॉ ;; octahedral || अष्टफलकीय :: sp³d² with two lone pairs. || दो एकाकी युग्मों सहित sp³d²।
+M[4] The basicity of H₃PO₂ is || H₃PO₂ की क्षारकता है :: 1 || 1 ;; 2 || 2 ;; 3 || 3 ;; 0 || 0 :: Only one P–OH group. || केवल एक P–OH समूह।
+M[4] Which hydride is the strongest reducing agent? || कौन-सा हाइड्राइड सबसे प्रबल अपचायक है? :: BiH₃ || BiH₃ ;; NH₃ || NH₃ ;; PH₃ || PH₃ ;; AsH₃ || AsH₃ :: The M–H bond is weakest for Bi. || Bi के लिए M–H आबंध सबसे दुर्बल।
+M[3] Bleaching action of chlorine is due to || क्लोरीन की विरंजन क्रिया का कारण :: oxidation || ऑक्सीकरण ;; reduction || अपचयन ;; hydrolysis || जल-अपघटन ;; acidity || अम्लीयता :: Nascent oxygen from HOCl oxidises the dye. || HOCl से नवजात ऑक्सीजन रंजक को ऑक्सीकृत करती है।
+
+branch: Physical
+unit: Physical chemistry || भौतिक रसायन
+
+# Surface Chemistry || पृष्ठ रसायन @ui *4
+- Adsorption: physisorption and chemisorption; Freundlich isotherm || अधिशोषण: भौतिक और रासायनिक अधिशोषण; फ़्रॉयंडलिक समतापी
+- Catalysis: homogeneous, heterogeneous, enzyme catalysis || उत्प्रेरण: समांगी, विषमांगी, एंज़ाइम उत्प्रेरण
+- Colloids: classification, preparation, Tyndall effect, Brownian motion, coagulation, emulsions || कोलॉइड: वर्गीकरण, निर्माण, टिंडल प्रभाव, ब्राउनी गति, स्कंदन, पायस
+? What is the Tyndall effect? :: Scattering of light by colloidal particles, which makes the path of a beam visible; true solutions do not show it. || टिंडल प्रभाव क्या है? :: कोलॉइडी कणों द्वारा प्रकाश का प्रकीर्णन, जिससे किरण-पुंज का पथ दिखाई देता है; वास्तविक विलयन इसे नहीं दिखाते।
+* Hardy–Schulze rule || हार्डी–शुल्ज़ नियम :: The greater the charge on the coagulating ion, the greater its coagulating power: Al³⁺ > Ba²⁺ > Na⁺ for a negative sol. || स्कंदक आयन पर आवेश जितना अधिक, स्कंदन क्षमता उतनी अधिक: ऋणात्मक सॉल के लिए Al³⁺ > Ba²⁺ > Na⁺।
+* Freundlich isotherm || फ़्रॉयंडलिक समतापी :: x/m = kP^(1/n), n > 1; log(x/m) = log k + (1/n) log P. || x/m = kP^(1/n), n > 1; log(x/m) = log k + (1/n) log P।
+* Emulsion || पायस :: A colloid of one liquid in another: oil in water (milk) or water in oil (butter). || एक द्रव का दूसरे में कोलॉइड: जल में तेल (दूध) या तेल में जल (मक्खन)।
+Q5! Distinguish between physisorption and chemisorption (any five points). :: Forces: van der Waals versus chemical bonds. Enthalpy: low (20–40 kJ/mol) versus high (80–240 kJ/mol). Specificity: not specific versus highly specific. Reversibility: reversible versus irreversible. Layers: multimolecular versus unimolecular. Temperature: decreases with rise in temperature versus first increases. || भौतिक और रासायनिक अधिशोषण में अंतर बताइए (कोई पाँच बिंदु)। :: बल: वान्डरवाल्स बनाम रासायनिक आबंध। एन्थैल्पी: कम (20–40 kJ/mol) बनाम अधिक (80–240 kJ/mol)। विशिष्टता: विशिष्ट नहीं बनाम अत्यधिक विशिष्ट। उत्क्रमणीयता: उत्क्रमणीय बनाम अनुत्क्रमणीय। परतें: बहुआण्विक बनाम एकाण्विक। ताप: ताप बढ़ने पर घटता बनाम पहले बढ़ता।
+Q3[4] Explain the coagulation of a colloid and the Hardy–Schulze rule. :: Coagulation is the settling of colloidal particles when their charge is neutralised, for example by adding an electrolyte. The ion carrying charge opposite to the sol does it, and its power rises with its charge: for As₂S₃ (negative) Al³⁺ > Ba²⁺ > Na⁺; for Fe(OH)₃ (positive) [Fe(CN)₆]⁴⁻ > PO₄³⁻ > SO₄²⁻ > Cl⁻. || कोलॉइड का स्कंदन और हार्डी–शुल्ज़ नियम समझाइए। :: स्कंदन कोलॉइडी कणों का आवेश उदासीन होने पर उनका नीचे बैठना है, जैसे विद्युत अपघट्य मिलाकर। सॉल के विपरीत आवेश वाला आयन यह करता है और उसकी क्षमता आवेश के साथ बढ़ती है: As₂S₃ (ऋणात्मक) के लिए Al³⁺ > Ba²⁺ > Na⁺; Fe(OH)₃ (धनात्मक) के लिए [Fe(CN)₆]⁴⁻ > PO₄³⁻ > SO₄²⁻ > Cl⁻।
+S2[4] Why does physical adsorption decrease with a rise in temperature? || ताप बढ़ने पर भौतिक अधिशोषण क्यों घटता है?
+> Adsorption is exothermic: gas + adsorbent ⇌ adsorbed gas + heat. || अधिशोषण ऊष्माक्षेपी है: गैस + अधिशोषक ⇌ अधिशोषित गैस + ऊष्मा।
+> By Le Chatelier's principle, raising the temperature shifts the equilibrium backward. || ला-शातेलिए सिद्धांत से ताप बढ़ाने पर साम्य पीछे खिसकता है।
+=> Less gas stays adsorbed at higher temperature. || उच्च ताप पर कम गैस अधिशोषित रहती है।
+U2[3] Give one example each of a lyophilic and a lyophobic sol. :: Lyophilic: starch, gum, gelatin in water. Lyophobic: gold sol, As₂S₃ sol, Fe(OH)₃ sol. :: Solvent-loving sols form directly on mixing. || द्रवरागी और द्रवविरागी सॉल का एक-एक उदाहरण दीजिए। :: द्रवरागी: जल में स्टार्च, गोंद, जिलेटिन। द्रवविरागी: स्वर्ण सॉल, As₂S₃ सॉल, Fe(OH)₃ सॉल। :: विलायक-प्रेमी सॉल सीधे मिलाने पर बनते हैं।
+M[4] Which ion is most effective in coagulating a negative sol? || ऋणात्मक सॉल के स्कंदन में सबसे प्रभावी आयन :: Al³⁺ || Al³⁺ ;; Na⁺ || Na⁺ ;; Ba²⁺ || Ba²⁺ ;; Cl⁻ || Cl⁻ :: Highest positive charge. || सर्वाधिक धनात्मक आवेश।
+M[3] Milk is an example of || दूध उदाहरण है :: an emulsion || पायस का ;; a gel || जेल का ;; a foam || फ़ेन का ;; an aerosol || ऐरोसॉल का :: Fat dispersed in water. || जल में परिक्षिप्त वसा।
+
+branch: Organic
+unit: Chemistry in daily life || दैनिक जीवन में रसायन
+
+# Polymers || बहुलक @u *4
+- Classification by source, structure, mode of polymerisation and molecular forces || स्रोत, संरचना, बहुलकीकरण विधि और आणविक बलों के आधार पर वर्गीकरण
+- Addition and condensation polymers: polythene, PVC, Teflon, nylon-6,6, terylene, Bakelite || योगज और संघनन बहुलक: पॉलिथीन, PVC, टेफ़्लॉन, नायलॉन-6,6, टेरिलीन, बेकेलाइट
+- Natural and synthetic rubber; vulcanisation; biodegradable polymers || प्राकृतिक और संश्लिष्ट रबर; वल्कनीकरण; जैव-निम्नीकरणीय बहुलक
+? What is vulcanisation of rubber? :: Heating natural rubber with sulphur (about 5%) at 373–415 K, forming sulphur cross-links that make it harder, stronger and less sticky. || रबर का वल्कनीकरण क्या है? :: प्राकृतिक रबर को सल्फ़र (लगभग 5%) के साथ 373–415 K पर गर्म करना, जिससे सल्फ़र के तिर्यक बंध बनते हैं और वह कठोर, प्रबल और कम चिपचिपा हो जाता है।
+* Monomers to remember || याद रखने योग्य एकलक :: Nylon-6,6: hexamethylenediamine + adipic acid. Terylene: ethylene glycol + terephthalic acid. Bakelite: phenol + formaldehyde. Buna-S: buta-1,3-diene + styrene. || नायलॉन-6,6: हेक्सामेथिलीनडाइऐमीन + ऐडिपिक अम्ल। टेरिलीन: एथिलीन ग्लाइकॉल + टेरेफ़्थैलिक अम्ल। बेकेलाइट: फ़ीनॉल + फ़ॉर्मेल्डिहाइड। ब्यूना-S: ब्यूटा-1,3-डाईन + स्टाइरीन।
+* Biodegradable || जैव-निम्नीकरणीय :: PHBV and nylon-2–nylon-6. || PHBV और नायलॉन-2–नायलॉन-6।
+Q3! Write the monomers of: (a) nylon-6,6 (b) Bakelite (c) Buna-S (d) PVC. :: (a) Hexamethylenediamine and adipic acid (b) Phenol and formaldehyde (c) Buta-1,3-diene and styrene (d) Vinyl chloride. || इनके एकलक लिखिए: (a) नायलॉन-6,6 (b) बेकेलाइट (c) ब्यूना-S (d) PVC। :: (a) हेक्सामेथिलीनडाइऐमीन और ऐडिपिक अम्ल (b) फ़ीनॉल और फ़ॉर्मेल्डिहाइड (c) ब्यूटा-1,3-डाईन और स्टाइरीन (d) विनाइल क्लोराइड।
+Q3[4] Distinguish between addition and condensation polymerisation with an example of each. :: Addition: monomers with double bonds join without losing any molecule; polythene from ethene. Condensation: monomers with two functional groups join with loss of small molecules such as water; nylon-6,6. || योगज और संघनन बहुलकीकरण में एक-एक उदाहरण सहित अंतर बताइए। :: योगज: द्विबंध वाले एकलक किसी अणु के निकले बिना जुड़ते हैं; एथीन से पॉलिथीन। संघनन: दो क्रियात्मक समूहों वाले एकलक जल जैसे छोटे अणु निकालकर जुड़ते हैं; नायलॉन-6,6।
+U2[3] Classify as thermoplastic or thermosetting: polythene, Bakelite, PVC, melamine. :: Thermoplastic: polythene, PVC. Thermosetting: Bakelite, melamine. :: Does it soften again on heating? || तापसुघट्य या तापदृढ़ में वर्गीकृत कीजिए: पॉलिथीन, बेकेलाइट, PVC, मेलामीन। :: तापसुघट्य: पॉलिथीन, PVC। तापदृढ़: बेकेलाइट, मेलामीन। :: क्या गर्म करने पर फिर नरम होता है?
+M[4] Teflon is a polymer of || टेफ़्लॉन बहुलक है :: tetrafluoroethene || टेट्राफ़्लुओरोएथीन का ;; ethene || एथीन का ;; vinyl chloride || विनाइल क्लोराइड का ;; styrene || स्टाइरीन का :: n CF₂=CF₂ → (–CF₂–CF₂–)ₙ. || n CF₂=CF₂ → (–CF₂–CF₂–)ₙ।
+M[3] Natural rubber is a polymer of || प्राकृतिक रबर बहुलक है :: isoprene || आइसोप्रीन का ;; chloroprene || क्लोरोप्रीन का ;; butadiene || ब्यूटाडाईन का ;; styrene || स्टाइरीन का :: cis-1,4-polyisoprene. || सिस-1,4-पॉलिआइसोप्रीन।
+
+# Chemistry in Everyday Life || दैनिक जीवन में रसायन @u *3
+- Drugs: analgesics, antipyretics, antibiotics, antiseptics, disinfectants, antacids, tranquillisers || औषधियाँ: पीड़ाहारी, ज्वरनाशी, प्रतिजैविक, पूतिरोधी, विसंक्रामी, प्रतिअम्ल, प्रशांतक
+- Chemicals in food: artificial sweeteners, preservatives, antioxidants || खाद्य में रसायन: कृत्रिम मधुरक, परिरक्षक, प्रतिऑक्सीकारक
+- Cleansing agents: soaps and synthetic detergents || शोधन अभिकर्मक: साबुन और संश्लिष्ट अपमार्जक
+? Distinguish antiseptics and disinfectants. :: Antiseptics kill or prevent growth of microbes and are safe on living tissue (Dettol, iodine tincture). Disinfectants kill microbes on non-living objects and are harmful to tissue (phenol 1%, chlorine). The same substance can be either, depending on concentration: 0.2% phenol is an antiseptic. || पूतिरोधी और विसंक्रामी में अंतर बताइए। :: पूतिरोधी सूक्ष्मजीवों को मारते या रोकते हैं और जीवित ऊतकों पर सुरक्षित हैं (डेटॉल, आयोडीन टिंक्चर)। विसंक्रामी निर्जीव वस्तुओं पर सूक्ष्मजीव मारते हैं और ऊतकों के लिए हानिकारक हैं (1% फ़ीनॉल, क्लोरीन)। सांद्रता से एक ही पदार्थ दोनों हो सकता है: 0.2% फ़ीनॉल पूतिरोधी है।
+* Antacid || प्रतिअम्ल :: Neutralises excess stomach acid: Mg(OH)₂, Al(OH)₃; ranitidine blocks histamine to reduce acid. || पेट के अतिरिक्त अम्ल को उदासीन करता है: Mg(OH)₂, Al(OH)₃; रैनिटिडीन हिस्टैमीन रोककर अम्ल घटाता है।
+* Artificial sweetener || कृत्रिम मधुरक :: Saccharin (about 550 times sweeter than sugar), aspartame (unstable at cooking temperature), sucralose. || सैकरीन (शक्कर से लगभग 550 गुना मीठा), ऐस्पार्टेम (पकाने के ताप पर अस्थायी), सुक्रालोज़।
+Q3! What are antibiotics? Distinguish broad-spectrum and narrow-spectrum antibiotics with examples. :: Chemicals produced by microbes (or synthesised) that kill or inhibit other microbes. Broad-spectrum act on a wide range of Gram-positive and Gram-negative bacteria: chloramphenicol, ofloxacin. Narrow-spectrum act on a few kinds: penicillin G. || प्रतिजैविक क्या हैं? विस्तृत और संकीर्ण स्पेक्ट्रम प्रतिजैविकों में उदाहरण सहित अंतर बताइए। :: सूक्ष्मजीवों द्वारा बने (या संश्लेषित) रसायन जो अन्य सूक्ष्मजीवों को मारते या रोकते हैं। विस्तृत स्पेक्ट्रम ग्राम-धनात्मक और ग्राम-ऋणात्मक जीवाणुओं की विस्तृत श्रेणी पर कार्य करते हैं: क्लोरैम्फ़ेनिकॉल, ऑफ़्लॉक्सासिन। संकीर्ण स्पेक्ट्रम कुछ ही प्रकार पर: पेनिसिलिन G।
+U2[3] Why is aspartame used only in cold foods and drinks? :: It decomposes at cooking temperatures. :: Think about heat stability. || ऐस्पार्टेम केवल ठंडे खाद्य और पेय में ही क्यों प्रयोग होता है? :: पकाने के ताप पर यह अपघटित हो जाता है। :: ऊष्मा स्थायित्व के बारे में सोचें।
+M[4] Aspirin is an || ऐस्पिरिन है :: analgesic and antipyretic || पीड़ाहारी और ज्वरनाशी ;; antibiotic || प्रतिजैविक ;; antacid || प्रतिअम्ल ;; tranquilliser || प्रशांतक :: It relieves pain and lowers fever. || यह दर्द और बुख़ार घटाती है।
+M[3] Sodium benzoate is used as a || सोडियम बेंज़ोएट प्रयोग होता है :: food preservative || खाद्य परिरक्षक के रूप में ;; sweetener || मधुरक के रूप में ;; antacid || प्रतिअम्ल के रूप में ;; antiseptic || पूतिरोधी के रूप में :: It stops microbial growth in food. || यह खाद्य में सूक्ष्मजीव वृद्धि रोकता है।
+`;

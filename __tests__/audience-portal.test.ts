@@ -59,5 +59,6 @@ test("government catalogue includes every requested recruitment family", () => {
 });
 test("board audience is limited to the requested boards and grades", () => {
   expect(BOARDS.map(board => board.id)).toEqual(["up", "cbse", "icse"]);
-  expect(CLASSES.map(grade => grade.id)).toEqual(["10", "12"]);
+  // Classes 9 and 11 joined on 2026-12-07 (Subject Notes and the school-exam pattern); 10 and 12 are the board years.
+  expect(CLASSES.map(grade => grade.id)).toEqual(["9", "10", "11", "12"]);
 });

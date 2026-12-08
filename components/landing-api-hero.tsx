@@ -1,8 +1,8 @@
 "use client";
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import Image from "@/components/responsive-image";
 import Link from "@/components/site-link";
-import { ArrowRight, BadgeCheck, Braces, ChevronLeft, Lock, ChevronRight, FileCode2, Gauge, Layers, Lightbulb, Pause, Play, Rocket, Search, ShieldCheck, Sparkles, type LucideIcon } from "lucide-react";
+import { ArrowRight, BadgeCheck, Braces, ChevronLeft, Lock, ChevronRight, FileCode2, Gauge, Layers, Lightbulb, MousePointerClick, Pause, Play, Rocket, Search, ShieldCheck, Sparkles, type LucideIcon } from "lucide-react";
 import type { ShowcaseLevel, ShowcaseSlide } from "@/lib/landing-api-showcase";
 import { useVisiblePlayback } from "./use-visible-playback";
 import { highlight } from "@/lib/api-studio/highlight";
@@ -47,8 +47,10 @@ export function LandingApiHero({ identifierCount, technologyCount, logoOf, showc
 }) {
   const count = (value: number) => value.toLocaleString("en-IN");
 
-  return <header className={styles.hero}>
-    <div className={styles.copy}>
+  // The carousel lays out both columns (user request 2026-12-08): the promise, the actions and the technology picker on
+  // the left, the specimen page on the right, so the picker fills the left column and sits next to what it changes.
+  return <header className={styles.heroShell}>
+    <CodeCarousel logoOf={logoOf} showcase={showcase} member={member} reason={reason} intro={<>
       <p className={styles.kicker}><FileCode2 size={14} aria-hidden="true" />API Docs<span>{count(identifierCount)} APIs · {count(technologyCount)} technologies</span></p>
       <h3 data-h2="" id="landing-api-title">The APIs that matter, <em>explained like a senior engineer would.</em></h3>
       <p className={styles.lede}>A field guide to the tools you build with, written from each project&apos;s official documentation. Every API page reads in the same order, from what it does to code you can run.</p>
@@ -62,9 +64,7 @@ export function LandingApiHero({ identifierCount, technologyCount, logoOf, showc
         <a className={styles.tinted} data-tone="violet" href="#api-docs-tabs"><span className={styles.btnIcon} aria-hidden="true"><Layers size={15} /></span><span className={styles.btnText}>Browse by category</span></a>
         <Link className={styles.tinted} data-tone="sky" href="/learning/api-docs"><span className={styles.btnText}>Open API Docs</span><span className={styles.btnIcon} data-arrow="" aria-hidden="true"><ArrowRight size={15} /></span></Link>
       </div>
-    </div>
-
-    <div className={styles.stage}><CodeCarousel logoOf={logoOf} showcase={showcase} member={member} reason={reason} /></div>
+    </>} />
   </header>;
 }
 
@@ -84,7 +84,7 @@ const pad = (n: number) => String(n).padStart(2, "0");
  * hovered or focused, off screen, or when the visitor pauses it, and starts paused under reduced motion (where the
  * motion is off too). The chosen level (Simple, Hard, Complex) stays as slides change.
  */
-function CodeCarousel({ logoOf, showcase, member, reason }: { logoOf: Record<string, string | null | undefined>; showcase: ShowcaseSlide[]; member: boolean; reason: ApiHeroReason }) {
+function CodeCarousel({ logoOf, showcase, member, reason, intro }: { logoOf: Record<string, string | null | undefined>; showcase: ShowcaseSlide[]; member: boolean; reason: ApiHeroReason; intro: ReactNode }) {
   // A member's page fetches the locked levels' code once; until it arrives (and for everyone else) they stay locked.
   const [unlocked, setUnlocked] = useState<Record<string, Partial<Record<ExampleLevel, ShowcaseLevel>>> | null>(null);
   useEffect(() => {
@@ -117,10 +117,37 @@ function CodeCarousel({ logoOf, showcase, member, reason }: { logoOf: Record<str
   const logo = (id: string) => logoOf[id] ?? null;
   const behind = [1, 2].map(step => SHOWCASE[(index + step) % total]);
 
-  return <div ref={root} className={styles.carousel} role="region" aria-roledescription="carousel" aria-label="Code examples by technology"
-    style={{ "--tech": slide.accent } as CSSProperties}
+  const steps = <ol className={styles.steps} aria-label="Choose a technology">
+      {SHOWCASE.map((item, i) => {
+        const state = i < index ? "done" : i === index ? "current" : "next";
+        const src = logo(item.logos[0]);
+        return <li key={item.id} style={{ "--edge": item.accent } as CSSProperties}>
+          <button type="button" data-state={state} aria-current={i === index ? "step" : undefined} aria-label={`${item.label}${i === index ? " (showing)" : ""}`} onClick={() => go(i)}>
+            <span className={styles.stepTop}>
+              <span className={styles.stepLogo}>{src ? <Image src={src} alt={`${item.label} logo`} aria-hidden="true" width={16} height={16} loading="lazy" unoptimized={src.endsWith(".svg")} /> : <b>{item.short[0]}</b>}</span>
+              <span className={styles.stepLabel}>{item.short}</span>
+              <span className={styles.stepNum} aria-hidden="true">{pad(i + 1)}</span>
+            </span>
+            <span className={styles.track} aria-hidden="true">{state === "current"
+              ? <i key={`${index}-${level}`} className={styles.fill} data-running={running ? "" : undefined} style={{ animationDuration: `${SLIDE_MS}ms` }} />
+              : <i className={styles.fill} data-static="" />}</span>
+          </button>
+        </li>;
+      })}
+    </ol>;
+
+  return <div ref={root} className={styles.hero}
     onMouseEnter={() => setHeld(true)} onMouseLeave={() => setHeld(false)}
     onFocus={() => setHeld(true)} onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setHeld(false); }}>
+    <div className={styles.copy}>
+      {intro}
+      <div className={styles.picker}>
+        <p className={styles.pickerHead}><MousePointerClick size={14} aria-hidden="true" />Pick a technology<span>{pad(index + 1)} / {pad(total)} · {slide.label}</span></p>
+        {steps}
+      </div>
+    </div>
+    <div className={styles.stage}>
+    <div className={styles.carousel} role="region" aria-roledescription="carousel" aria-label="Code examples by technology" style={{ "--tech": slide.accent } as CSSProperties}>
     <div className={styles.glow} aria-hidden="true" />
     <div className={styles.stack}>
     <div className={styles.deck} aria-hidden="true">
@@ -159,24 +186,8 @@ function CodeCarousel({ logoOf, showcase, member, reason }: { logoOf: Record<str
       <figcaption className={styles.verified}><ShieldCheck size={14} aria-hidden="true" />Written from the official docs<BadgeCheck size={14} aria-hidden="true" />Runnable, file by file</figcaption>
     </figure>
     </div>
-    <ol className={styles.steps} aria-label="Choose a technology">
-      {SHOWCASE.map((item, i) => {
-        const state = i < index ? "done" : i === index ? "current" : "next";
-        const src = logo(item.logos[0]);
-        return <li key={item.id} style={{ "--edge": item.accent } as CSSProperties}>
-          <button type="button" data-state={state} aria-current={i === index ? "step" : undefined} aria-label={`${item.label}${i === index ? " (showing)" : ""}`} onClick={() => go(i)}>
-            <span className={styles.stepTop}>
-              <span className={styles.stepLogo}>{src ? <Image src={src} alt={`${item.label} logo`} aria-hidden="true" width={16} height={16} loading="lazy" unoptimized={src.endsWith(".svg")} /> : <b>{item.short[0]}</b>}</span>
-              <span className={styles.stepLabel}>{item.short}</span>
-              <span className={styles.stepNum} aria-hidden="true">{pad(i + 1)}</span>
-            </span>
-            <span className={styles.track} aria-hidden="true">{state === "current"
-              ? <i key={`${index}-${level}`} className={styles.fill} data-running={running ? "" : undefined} style={{ animationDuration: `${SLIDE_MS}ms` }} />
-              : <i className={styles.fill} data-static="" />}</span>
-          </button>
-        </li>;
-      })}
-    </ol>
+    </div>
+    </div>
   </div>;
 }
 

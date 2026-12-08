@@ -1,6 +1,6 @@
 "use client";
 import { useMemo, useState } from "react";
-import { Clock, Crown, EyeOff, Hourglass, MapPin, Monitor, Radio, Search, ShieldCheck, Sparkles, Timer, UserRound, Users, type LucideIcon } from "lucide-react";
+import { Clock, Crown, EyeOff, Hourglass, MapPin, Monitor, Radio, Search, ShieldCheck, Sparkles, Timer, UserRound, Users, X, type LucideIcon } from "lucide-react";
 import type { StreamVisitor } from "@/lib/live-visits";
 import { staySections, type StayRow, type StaySection } from "@/lib/stay-sections";
 import { stayText } from "@/lib/time-on-site";
@@ -10,6 +10,9 @@ import { CountryFlag } from "./country-flag";
 import { Pager } from "./super-admin-pager";
 import styles from "./super-admin-stay-sections.module.css";
 import { SmartSearch } from "./smart-search";
+import { Segmented } from "./super-admin-segmented";
+import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "./ui/input-group";
+import { Badge } from "./ui/badge";
 
 /*
  * Overview → Live command centre: today's visitors by how long they stayed (user request 2026-12-03), one light-toned
@@ -88,12 +91,17 @@ function Section({ section, total }: Readonly<{ section: StaySection; total: num
     </header>
     <dl className={styles.stats}>{stats.map(([label, value, StatIcon]) => <div key={label}><dt><StatIcon size={12} aria-hidden="true" />{label}</dt><dd>{value}</dd></div>)}</dl>
     {section.rows.length ? <>
-      <div className={styles.tools}>
-      <label className={styles.search}><Search size={14} aria-hidden="true" /><SmartSearch value={query} onChange={e => { setQuery(e.target.value); setPage(1); }} placeholder="Search visitor, page, place, device or source" aria-label={`Search ${section.label.toLowerCase()}`} /></label>
-      <div className={styles.order} role="group" aria-label="Order the visitors">
-        <button type="button" aria-pressed={order === "hour"} onClick={() => { setOrder("hour"); setPage(1); }}><Clock size={13} aria-hidden="true" />By hour of the day</button>
-        <button type="button" aria-pressed={order === "stay"} onClick={() => { setOrder("stay"); setPage(1); }}><Hourglass size={13} aria-hidden="true" />Longest stay</button>
-      </div>
+      {/* shadcn/ui controls (user request 2026-12-08), as on the leaderboard: an InputGroup search with a clear button and
+          the match count, and the order as a ToggleGroup (Segmented). */}
+      <div className={styles.tools} role="search" aria-label={`Find ${section.label.toLowerCase()}`}>
+        <InputGroup className={styles.finderSearch}>
+          <InputGroupAddon><Search aria-hidden="true" /></InputGroupAddon>
+          <SmartSearch as={InputGroupInput} clearable={false} value={query} onChange={e => { setQuery(e.target.value); setPage(1); }} placeholder="Search visitor, page, place, device or source" aria-label={`Search ${section.label.toLowerCase()}`} />
+          {query && <InputGroupAddon align="inline-end"><InputGroupButton size="icon-xs" aria-label="Clear search" onClick={() => { setQuery(""); setPage(1); }}><X aria-hidden="true" /></InputGroupButton></InputGroupAddon>}
+        </InputGroup>
+        <Segmented label="Order the visitors" value={order} onChange={next => { setOrder(next); setPage(1); }}
+          options={[{ value: "hour", label: "By hour of the day", icon: Clock }, { value: "stay", label: "Longest stay", icon: Hourglass }]} />
+        <p className={styles.finderResult} role="status"><Badge variant="secondary">{n(filtered.length)}</Badge><span>of {n(section.rows.length)} {section.rows.length === 1 ? "visitor" : "visitors"}</span></p>
       </div>
       {rows.length ? <div className={styles.tableWrap}><table className={styles.table} id={listId}>
         <thead><tr><th scope="col">Visitor</th><th scope="col">Time on site</th><th scope="col">Visit length</th><th scope="col">Visits · pages</th><th scope="col">First came · last seen (IST)</th><th scope="col">Pages</th><th scope="col">Came from</th><th scope="col">Location</th><th scope="col">Device</th></tr></thead>

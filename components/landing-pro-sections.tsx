@@ -447,7 +447,9 @@ export function LandingApiDocs({ data, member: known }: Readonly<{ data: Landing
       <div className={styles.guideSheet}>
         {!guide && <p className={styles.guideWait} role="status">{failed ? "This technology could not load. Choose it again to retry." : `Opening ${tech?.name ?? "this technology"}…`}</p>}
         {guide && <>
-          <div className={styles.guideTop} key={`top-${guide.id}`}>
+          {/* Order (user request 2026-12-08, most engaging first): the technology and its install line, the free "Start here"
+              APIs, the explorer to try any API, and last the library's shape with the members' library. */}
+          <div className={styles.guideTop} data-solo="" key={`top-${guide.id}`}>
             <div className={styles.guideHead}>
               <div className={styles.guideTitle}>
                 {guide.logo && <span className={styles.guideLogo}><Image src={guide.logo} alt={`${guide.name} logo`} width={34} height={34} loading="lazy" unoptimized={guide.logo.endsWith(".svg")} /></span>}
@@ -458,12 +460,12 @@ export function LandingApiDocs({ data, member: known }: Readonly<{ data: Landing
               {guide.install && <div className={styles.guideInstall}><Terminal size={14} aria-hidden="true" /><code>{guide.install}</code><CopyCode text={guide.install} label="Copy install command" /></div>}
               {guide.source && <p className={styles.guideSource}><ShieldCheck size={13} aria-hidden="true" />{guide.source}{guide.checked && <> · checked {checkedOn(guide.checked)}</>}</p>}
             </div>
-            {guide.kinds && guide.kinds.length > 0 && <ApiAnatomy kinds={guide.kinds} total={guide.count} typeOf={typeOf} />}
           </div>
           {found?.tech === guide.id && <FoundApi key={`found-${found.name}`} found={found} guide={guide} type={typeOf(found.kind)} member={member} href={entryHref(found.name)} onClose={() => setFound(null)} />}
           <GuideTabs key={`tabs-${guide.id}`} guide={guide} typeOf={typeOf} />
           {/* In the first HTML (its heading and frame, for crawlers); it loads its APIs once the section has been seen. */}
           <ApiStudio key={`studio-${guide.id}`} id={guide.id} name={guide.name} kinds={data.types} count={guide.count} active={seen} />
+          {guide.kinds && guide.kinds.length > 0 && <ApiAnatomy kinds={guide.kinds} total={guide.count} typeOf={typeOf} />}
           {member
             ? <>
               <p className={styles.guideLabel}><Sparkles size={14} aria-hidden="true" />All {count(guide.count)} {guide.name} APIs are open to you</p>

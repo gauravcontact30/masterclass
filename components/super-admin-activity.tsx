@@ -27,9 +27,9 @@ import styles from "./super-admin-activity.module.css";
  * figure appears once: time figures only in Time on site, the visitor groups only in New & returning.
  */
 const NAV = [
-  { id: "ac-briefing", label: "At a glance", icon: Sparkles }, { id: "ac-audience", label: "Engaged audience", icon: Users }, { id: "ac-traffic", label: "Daily visitors", icon: Activity }, { id: "ac-new", label: "Loyalty", icon: UserPlus }, { id: "ac-time", label: "Time on site", icon: Timer },
-  { id: "ac-sources", label: "Sources", icon: Megaphone }, { id: "ac-places", label: "Places & pages", icon: MapPin },
-  { id: "ac-people", label: "People & visits", icon: Users },
+  { id: "ac-briefing", label: "At a glance", icon: Sparkles }, { id: "ac-audience", label: "Engaged audience", icon: Users }, { id: "ac-sources", label: "Sources", icon: Megaphone },
+  { id: "ac-places", label: "Places & pages", icon: MapPin }, { id: "ac-traffic", label: "Daily visitors", icon: Activity }, { id: "ac-new", label: "Loyalty", icon: UserPlus },
+  { id: "ac-time", label: "Time on site", icon: Timer }, { id: "ac-people", label: "People & visits", icon: Users },
 ];
 const LIGHT_TONES = ["sky", "mint", "lavender", "peach", "butter", "rose", "sage", "aqua"] as const;
 
@@ -114,6 +114,8 @@ export function SuperAdminActivity({ days, query }: { days: number; query: strin
       groups={{ newPeople: report.groups.new.people, newSignedUp: report.groups.new.signedIn, returningPeople: report.groups.returning.people + report.groups.old.people }}
       onOpen={(key, label) => setPerson({ key, label })} />
 
+    {/* Order (user request 2026-12-08: most useful first): the engaged audience, then where it came from and what it read,
+        the daily trend, loyalty and time on site, and last the people and visit lists. */}
     <SectionHead id="ac-audience" index={1} title="Engaged audience" question="How many people spent more than a minute on screen in this window, how deep they went and how many shorter visits were left out." icon={Users} tone="lavender" />
     <EngagedHero data={engaged} windowLabel={span === 1 ? "in the last 24 hours" : `in the last ${span} days`} />
     <div className={styles.metrics}>
@@ -124,10 +126,24 @@ export function SuperAdminActivity({ days, query }: { days: number; query: strin
       <Stat tone="sage" index={4} icon={<ArrowLeft size={16} />} label="Bounce rate" value={sum.bounceRate == null ? "—" : `${sum.bounceRate}%`} note="Visits that opened a single page" />
     </div>
 
-    <SectionHead id="ac-traffic" index={2} title="Daily visitors" question="How many engaged visitors came on each complete day of the window, how many were new or returning, and what each day's best source and page were." icon={Activity} tone="sky" />
+    <SectionHead id="ac-sources" index={2} title="Where visits came from" question="Every visit in the window by platform: search, social, AI assistants, referrals and direct." icon={Megaphone} tone="butter" />
+    <div className={styles.breakdowns}>
+      <Breakdown title="Sources" icon={<Megaphone size={16} />} tone="butter" rows={counts(report.sources)} label="name" value="visits" heads={["Platform", "Visits"]} extra={row => `${number(Number(row.visitors))} ${Number(row.visitors) === 1 ? "visitor" : "visitors"}`} rowIcon={row => brandIcon(show(row.name), CAMPAIGN_MARKS, <Globe size={15} />)} />
+      <Breakdown title="Campaigns (UTM)" icon={<Megaphone size={16} />} tone="peach" rows={counts(report.campaigns)} label="name" value="visits" heads={["Source · campaign", "Visits"]} rowIcon={row => brandIcon(show(row.name), CAMPAIGN_MARKS, <Megaphone size={15} />)} empty="No tagged links visited yet. Add ?utm_source=… to links you share." />
+    </div>
+
+    <SectionHead id="ac-places" index={3} title="Places & pages" question="Where visitors are, the pages they entered on and the pages they read." icon={MapPin} tone="peach" />
+    <div className={styles.breakdowns}>
+      <Breakdown title="Countries" icon={<Globe size={16} />} tone="peach" rows={report.countries.map(c => ({ name: c.key === "Unknown" ? "Not resolved" : countryName(c.key) || c.key, code: c.key, visitors: c.people, visits: c.visits }) as Row)} label="name" value="visitors" heads={["Country", "Visitors"]} extra={row => `${number(Number(row.visits))} ${Number(row.visits) === 1 ? "visit" : "visits"}`} rowIcon={row => <CountryFlag code={String(row.code)} size={18} />} />
+      <Breakdown title="Cities" icon={<MapPin size={16} />} tone="rose" rows={report.cities.map(c => { const [city, code] = c.key.split("|"); return { name: [city, code ? countryName(code) || code : ""].filter(Boolean).join(", "), code, visitors: c.people, visits: c.visits } as Row; })} label="name" value="visitors" heads={["City", "Visitors"]} rowIcon={row => <CountryFlag code={String(row.code)} size={18} />} empty="No city resolved for this window's visitors." />
+      <Breakdown title="Entry pages" icon={<Compass size={16} />} tone="sky" rows={counts(report.landings)} label="name" value="visitors" heads={["First page of a visit", "Visitors"]} />
+      <Breakdown title="Pages read" icon={<Eye size={16} />} tone="lavender" rows={sum.pages.map(p => ({ name: p.title || p.path, visitors: p.people, path: p.path, read: p.avgReadMs }) as Row)} label="name" value="visitors" heads={["Page", "Visitors"]} extra={row => `${show(row.path)}${row.read != null ? ` · ${duration(Number(row.read) / 1000)} avg read` : ""}`} />
+    </div>
+
+    <SectionHead id="ac-traffic" index={4} title="Daily visitors" question="How many engaged visitors came on each complete day of the window, how many were new or returning, and what each day's best source and page were." icon={Activity} tone="sky" />
     <DailyVisitors rows={dayRows} />
 
-    <SectionHead id="ac-new" index={3} title="Loyalty: new, returning and old visitors" question="How many came for the first time or came back in this window, how often they visit and how long they stay away between visits." icon={UserPlus} tone="mint" />
+    <SectionHead id="ac-new" index={5} title="Loyalty: new, returning and old visitors" question="How many came for the first time or came back in this window, how often they visit and how long they stay away between visits." icon={UserPlus} tone="mint" />
     <div className={styles.metrics}>
       {(["new", "returning", "old"] as VisitorGroup[]).map((group, i) => { const g = report.groups[group]; return <Stat key={group} tone={["mint", "sky", "lavender"][i]} index={i} icon={group === "new" ? <UserPlus size={16} /> : group === "returning" ? <Repeat size={16} /> : <History size={16} />}
         label={`${GROUP_LABEL[group]} visitors`} value={number(g.people)}
@@ -140,22 +156,8 @@ export function SuperAdminActivity({ days, query }: { days: number; query: strin
       <Breakdown title="How long they stayed away" icon={<History size={16} />} tone="lavender" rows={counts(report.gaps)} label="name" value="visitors" heads={["Time since last visit", "People"]} empty="No returning or old visitors in this window yet." />
     </div>
 
-    <SectionHead id="ac-time" index={4} title="Time on site" question="How long this window's visitors stayed, who spent the most time, which pages and sources held them, and where they left." icon={Timer} tone="sky" />
+    <SectionHead id="ac-time" index={6} title="Time on site" question="How long this window's visitors stayed, who spent the most time, which pages and sources held them, and where they left." icon={Timer} tone="sky" />
     <SuperAdminTimeOnSite everyone={stream.everyone!} from={from} now={stream.now} ownHosts={ownHosts} windowLabel={span === 1 ? "last 24 hours" : `last ${span} days`} exact />
-
-    <SectionHead id="ac-sources" index={5} title="Where visits came from" question="Every visit in the window by platform: search, social, AI assistants, referrals and direct." icon={Megaphone} tone="butter" />
-    <div className={styles.breakdowns}>
-      <Breakdown title="Sources" icon={<Megaphone size={16} />} tone="butter" rows={counts(report.sources)} label="name" value="visits" heads={["Platform", "Visits"]} extra={row => `${number(Number(row.visitors))} ${Number(row.visitors) === 1 ? "visitor" : "visitors"}`} rowIcon={row => brandIcon(show(row.name), CAMPAIGN_MARKS, <Globe size={15} />)} />
-      <Breakdown title="Campaigns (UTM)" icon={<Megaphone size={16} />} tone="peach" rows={counts(report.campaigns)} label="name" value="visits" heads={["Source · campaign", "Visits"]} rowIcon={row => brandIcon(show(row.name), CAMPAIGN_MARKS, <Megaphone size={15} />)} empty="No tagged links visited yet. Add ?utm_source=… to links you share." />
-    </div>
-
-    <SectionHead id="ac-places" index={6} title="Places & pages" question="Where visitors are, the pages they entered on and the pages they read." icon={MapPin} tone="peach" />
-    <div className={styles.breakdowns}>
-      <Breakdown title="Countries" icon={<Globe size={16} />} tone="peach" rows={report.countries.map(c => ({ name: c.key === "Unknown" ? "Not resolved" : countryName(c.key) || c.key, code: c.key, visitors: c.people, visits: c.visits }) as Row)} label="name" value="visitors" heads={["Country", "Visitors"]} extra={row => `${number(Number(row.visits))} ${Number(row.visits) === 1 ? "visit" : "visits"}`} rowIcon={row => <CountryFlag code={String(row.code)} size={18} />} />
-      <Breakdown title="Cities" icon={<MapPin size={16} />} tone="rose" rows={report.cities.map(c => { const [city, code] = c.key.split("|"); return { name: [city, code ? countryName(code) || code : ""].filter(Boolean).join(", "), code, visitors: c.people, visits: c.visits } as Row; })} label="name" value="visitors" heads={["City", "Visitors"]} rowIcon={row => <CountryFlag code={String(row.code)} size={18} />} empty="No city resolved for this window's visitors." />
-      <Breakdown title="Entry pages" icon={<Compass size={16} />} tone="sky" rows={counts(report.landings)} label="name" value="visitors" heads={["First page of a visit", "Visitors"]} />
-      <Breakdown title="Pages read" icon={<Eye size={16} />} tone="lavender" rows={sum.pages.map(p => ({ name: p.title || p.path, visitors: p.people, path: p.path, read: p.avgReadMs }) as Row)} label="name" value="visitors" heads={["Page", "Visitors"]} extra={row => `${show(row.path)}${row.read != null ? ` · ${duration(Number(row.read) / 1000)} avg read` : ""}`} />
-    </div>
 
     <SectionHead id="ac-people" index={7} title="People & visits" question="Each engaged visitor and every individual visit in the window. Open one to see their full timeline." icon={UserRound} tone="rose" />
     <People rows={report.people_} query={query} onOpen={(key, label) => setPerson({ key, label })} />

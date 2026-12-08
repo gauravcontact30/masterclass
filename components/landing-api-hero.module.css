@@ -223,3 +223,49 @@
   .steps button[data-state="current"] .fill { transform: scaleX(1); }
   .btnIcon, .anatomy li, .actions a, .deck span, .steps button, .navStep, .playButton { transition: none; }
 }
+
+/* Alignment (user request 2026-12-08): the copy starts level with the specimen card instead of floating mid-height, the
+   five page parts sit in an even grid of equal cards, and the three actions share one row of equal buttons. */
+.hero { align-items: start; }
+.copy { padding-top: clamp(0px, 2.4vw, 40px); gap: 20px; }
+.copy > * { margin: 0; }
+.anatomy { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr)); gap: 10px; width: 100%; margin: 4px 0 0; }
+.anatomy li { width: 100%; min-height: 46px; padding: 0 14px 0 7px; border-radius: 14px; }
+.actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr)); gap: 10px; width: 100%; margin-top: 4px; }
+.hero .actions :is(.primary, .tinted) { justify-content: flex-start; width: 100%; }
+.hero .actions .tinted:has(.btnIcon[data-arrow]) { justify-content: space-between; }
+@media (max-width: 960px) { .copy { padding-top: 0; } }
+
+/* The technology picker in the left column (2026-12-08), under the actions: it fills the space next to the tall specimen,
+   shows each name in full and sits beside the code it changes. */
+.heroShell { display: block; }
+.picker { display: grid; gap: 10px; width: 100%; margin-top: 6px; padding: 14px; border: 1px solid var(--nb-rule-2); border-radius: 18px; background: color-mix(in srgb, var(--nb-sheet) 70%, transparent); }
+.pickerHead { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin: 0; font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--nb-ink); }
+.pickerHead span { margin-left: auto; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--nb-muted); font-variant-numeric: tabular-nums; }
+.picker .steps { grid-template-columns: repeat(auto-fill, minmax(min(100%, 150px), 1fr)); }
+.picker .stepLabel { white-space: normal; overflow: visible; line-height: 1.25; }
+@media (max-width: 960px) { .picker { margin-top: 0; } }
+
+/* Compact picker and fitted buttons (user request 2026-12-08): the eight technologies in two rows of four slim chips, so
+   the left column ends level with the specimen card, and each action sizes to its own label (none is clipped). */
+.actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.hero .actions :is(.primary, .tinted) { flex: 1 1 auto; width: auto; min-height: 44px; gap: 9px; font-size: 14.5px; }
+.hero .actions .tinted:not(:has(.btnIcon[data-arrow])) { padding-right: 16px; }
+.hero .actions .tinted:has(.btnIcon[data-arrow]) { padding-left: 16px; }
+.hero .actions .btnIcon { width: 30px; height: 30px; }
+.picker { gap: 8px; margin-top: 0; padding: 10px 12px 12px; border-radius: 16px; }
+.pickerHead { font-size: 11px; }
+.picker .steps { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.picker .steps button { gap: 6px; padding: 7px 8px 8px; border-radius: 11px; }
+.picker .stepTop { gap: 6px; }
+.picker .stepLogo { width: 20px; height: 20px; border-radius: 6px; }
+.picker .stepLogo img { width: 13px; height: 13px; }
+.picker .stepLabel { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12.5px; }
+.picker .stepNum { display: none; }
+.picker .track { height: 3px; }
+.copy { gap: 16px; }
+@media (max-width: 560px) { .picker .steps { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.hero { align-items: center; }
+.copy { padding-top: 0; }
+.anatomy { gap: 8px; }
+.anatomy li { min-height: 40px; font-size: 13.5px; }

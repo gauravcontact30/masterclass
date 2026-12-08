@@ -372,3 +372,5 @@
 }
 @media (prefers-reduced-motion: reduce) { .found { animation: none; } }
 .searchAnchor { scroll-margin-top: 96px; }
+/* The sheet's top is the technology alone since the API anatomy moved next to the members' library (2026-12-08). */
+.guideTop[data-solo] { grid-template-columns: minmax(0, 1fr); }

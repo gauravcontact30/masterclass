@@ -1,22 +1,29 @@
 "use client";
 import { useMemo, useRef, useState, type ReactNode } from "react";
-import { ArrowRight, BookOpenText, Search, Clock, Compass, Eye, Hourglass, Route, Sparkles, Crown, Laptop, LogIn, LogOut, Medal, MousePointerClick, Radio, Repeat, Smartphone, Tablet, Target, Trophy, UserCheck } from "lucide-react";
+import { ArrowDownWideNarrow, ArrowRight, BookOpenText, RotateCcw, Rows3, Users, X, Search, Clock, Compass, Eye, Hourglass, Route, Sparkles, Crown, Laptop, LogIn, LogOut, Medal, MousePointerClick, Radio, Repeat, Smartphone, Tablet, Target, Trophy, UserCheck, type LucideIcon } from "lucide-react";
 import { engagedLeaderboard, POINT_RULES, READ_MS, type LeaderEntry } from "@/lib/engaged-leaderboard";
 import type { StreamVisitor } from "@/lib/live-visits";
 import { Flag, countryName } from "./super-admin-audience";
 import { Pager } from "./super-admin-pager";
+import { Segmented } from "./super-admin-segmented";
+import { SmartSearch } from "./smart-search";
+import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "./ui/input-group";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./ui/select";
+import { Label } from "./ui/label";
+import { Badge } from "./ui/badge";
+import { Button } from "./ui/button";
 import styles from "./super-admin-engaged-leaders.module.css";
 
 /** Cards per page by default (user request 2026-12-06: three). */
 const PAGE = 3;
 const PAGE_SIZES = [3, 6, 12, 24];
 type LeaderFilter = "all" | "live" | "signedIn" | "new" | "learning";
-const FILTERS: Record<LeaderFilter, { label: string; test: (e: LeaderEntry) => boolean }> = {
-  all: { label: "All", test: () => true },
-  live: { label: "On site now", test: e => e.live },
-  signedIn: { label: "Signed in", test: e => e.signedIn },
-  new: { label: "New", test: e => e.isNew },
-  learning: { label: "Reading learning", test: e => e.learning.length > 0 },
+const FILTERS: Record<LeaderFilter, { label: string; icon: LucideIcon; test: (e: LeaderEntry) => boolean }> = {
+  all: { label: "All", icon: Users, test: () => true },
+  live: { label: "On site now", icon: Radio, test: e => e.live },
+  signedIn: { label: "Signed in", icon: UserCheck, test: e => e.signedIn },
+  new: { label: "New", icon: Sparkles, test: e => e.isNew },
+  learning: { label: "Reading learning", icon: BookOpenText, test: e => e.learning.length > 0 },
 };
 type LeaderSort = "engaged" | "points" | "pages" | "recent";
 const SORTS: Record<LeaderSort, { label: string; compare: (a: LeaderEntry, b: LeaderEntry) => number }> = {
@@ -25,6 +32,8 @@ const SORTS: Record<LeaderSort, { label: string; compare: (a: LeaderEntry, b: Le
   pages: { label: "Most pages", compare: (a, b) => b.content.length - a.content.length || a.rank - b.rank },
   recent: { label: "Latest arrival", compare: (a, b) => b.arrivedAt - a.arrivedAt || a.rank - b.rank },
 };
+const SORT_ITEMS = (Object.keys(SORTS) as LeaderSort[]).map(id => ({ value: id, label: SORTS[id].label }));
+const SIZE_ITEMS = PAGE_SIZES.map(size => ({ value: String(size), label: `${size} cards` }));
 /** Everything a search can match on a card. */
 const searchText = (e: LeaderEntry) => [e.who, e.email, e.source, e.campaign, e.device, e.browser, e.os, e.place.city, e.place.region, e.place.country, e.level, ...e.content.flatMap(r => [r.name, r.path, r.category])].filter(Boolean).join(" ").toLowerCase();
 const LEARNING_SHOWN = 4;
@@ -87,20 +96,48 @@ export function EngagedLeaders({ everyone, from, ownHosts, ready }: Readonly<{ e
     {!ready ? <p className={styles.empty}>Ranking appears once today&apos;s full visitor records have loaded…</p>
       : !entries.length ? <p className={styles.empty}>No visitor has spent more than a minute on screen today yet.</p>
       : <>
-        <div className={styles.toolbar} role="search" aria-label="Find engaged visitors">
-          <label className={styles.search}><Search size={14} aria-hidden="true" /><input type="search" value={view.query} onChange={event => change({ query: event.target.value })} placeholder="Search visitor, page, place, device or source" aria-label="Search engaged visitors" /></label>
-          <div className={styles.chips} role="group" aria-label="Show">
-            {(Object.keys(FILTERS) as LeaderFilter[]).map(id => <button key={id} type="button" aria-pressed={view.filter === id} onClick={() => change({ filter: id })}>{FILTERS[id].label}<small>{counts[id]}</small></button>)}
+        {/* The finder (user request 2026-12-08): shadcn/ui controls only. An InputGroup search with a clear button and the
+            match count, the filters as a ToggleGroup (Segmented) with their counts, and Selects for the order and page size. */}
+        <div className={styles.finder} role="search" aria-label="Find engaged visitors">
+          <div className={styles.finderTop}>
+            <InputGroup className={styles.finderSearch}>
+              <InputGroupAddon><Search aria-hidden="true" /></InputGroupAddon>
+              <SmartSearch as={InputGroupInput} clearable={false} value={view.query} onChange={event => change({ query: event.target.value })} placeholder="Search visitor, page, place, device or source" aria-label="Search engaged visitors" />
+              {view.query && <InputGroupAddon align="inline-end"><InputGroupButton size="icon-xs" aria-label="Clear search" onClick={() => change({ query: "" })}><X aria-hidden="true" /></InputGroupButton></InputGroupAddon>}
+            </InputGroup>
+            <div className={styles.finderSelects}>
+              <div className={styles.finderField}>
+                <Label htmlFor="leaders-sort"><ArrowDownWideNarrow aria-hidden="true" />Sort</Label>
+                <Select items={SORT_ITEMS} value={view.sort} onValueChange={value => { if (value) change({ sort: value as LeaderSort }); }}>
+                  <SelectTrigger id="leaders-sort" size="sm" className={styles.finderTrigger}><SelectValue /></SelectTrigger>
+                  <SelectContent>{SORT_ITEMS.map(item => <SelectItem key={item.value} value={item.value}>{item.label}</SelectItem>)}</SelectContent>
+                </Select>
+              </div>
+              <div className={styles.finderField}>
+                <Label htmlFor="leaders-size"><Rows3 aria-hidden="true" />Per page</Label>
+                <Select items={SIZE_ITEMS} value={String(view.size)} onValueChange={value => { if (value) change({ size: Number(value) }); }}>
+                  <SelectTrigger id="leaders-size" size="sm" className={styles.finderTrigger} data-narrow=""><SelectValue /></SelectTrigger>
+                  <SelectContent>{SIZE_ITEMS.map(item => <SelectItem key={item.value} value={item.value}>{item.label}</SelectItem>)}</SelectContent>
+                </Select>
+              </div>
+            </div>
           </div>
-          <label className={styles.select}><span>Sort</span><select value={view.sort} onChange={event => change({ sort: event.target.value as LeaderSort })}>{(Object.keys(SORTS) as LeaderSort[]).map(id => <option key={id} value={id}>{SORTS[id].label}</option>)}</select></label>
-          <label className={styles.select}><span>Per page</span><select value={view.size} onChange={event => change({ size: Number(event.target.value) })}>{PAGE_SIZES.map(size => <option key={size} value={size}>{size}</option>)}</select></label>
+          <div className={styles.finderBottom}>
+            <Segmented label="Show" value={view.filter} onChange={filter => change({ filter })} className={styles.finderFilters}
+              options={(Object.keys(FILTERS) as LeaderFilter[]).map(id => ({ value: id, label: FILTERS[id].label, icon: FILTERS[id].icon, count: counts[id] }))} />
+            <p className={styles.finderResult} role="status">
+              <Badge variant="secondary">{n(filtered.length)}</Badge>
+              <span>of {n(entries.length)} {entries.length === 1 ? "visitor" : "visitors"}</span>
+              {(view.query || view.filter !== "all") && <Button variant="ghost" size="xs" onClick={() => change({ query: "", filter: "all" })}><RotateCcw aria-hidden="true" />Reset</Button>}
+            </p>
+          </div>
         </div>
         {filtered.length ? <>
           <ol className={styles.grid} aria-label="Engaged visitors by rank">
             {shown.map(entry => <LeaderCard key={entry.key} entry={entry} leader={entries[0].onScreenMs} />)}
           </ol>
           <Pager page={current} pages={pages} total={filtered.length} size={view.size} onPage={turn} />
-        </> : <p className={styles.empty}>No engaged visitor matches {view.query.trim() ? <>“{view.query.trim()}”</> : "this filter"}. <button type="button" className={styles.clear} onClick={() => change({ query: "", filter: "all" })}>Clear filters</button></p>}
+        </> : <p className={styles.empty}>No engaged visitor matches {view.query.trim() ? <>“{view.query.trim()}”</> : "this filter"}. <Button size="sm" className={styles.clear} onClick={() => change({ query: "", filter: "all" })}><RotateCcw aria-hidden="true" />Clear filters</Button></p>}
       </>}
 
     <details className={styles.rules}>

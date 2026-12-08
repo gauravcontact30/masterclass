@@ -90,10 +90,11 @@ type SectionItem = (typeof groups)[number]["items"][number];
  * people) is on User activities, so the two pages never repeat each other (user requests 2026-11-24 and 2026-11-28).
  */
 const OVERVIEW_NAV = [
-  { id: "ov-engaged", label: "Engaged audience", icon: Users }, { id: "ov-leaders", label: "Leaderboard", icon: Trophy }, { id: "ov-live", label: "Right now", icon: RadioIcon }, { id: "ov-stay", label: "Time on site", icon: Clock }, { id: "ov-pulse", label: "Live tracking", icon: RadioIcon }, { id: "ov-glance", label: "Today", icon: Gauge },
-  { id: "ov-first", label: "New & returning", icon: Sparkles }, { id: "ov-stream", label: "Visitor stream", icon: Activity }, { id: "ov-brief", label: "10 s – 1 min", icon: Clock },
-  { id: "ov-engaging", label: "Engaging content", icon: Sparkles }, { id: "ov-content", label: "Top content", icon: Trophy }, { id: "ov-routes", label: "Routes & pages", icon: Activity },
-  { id: "ov-countries", label: "Countries", icon: Users }, { id: "ov-hours", label: "By hour", icon: Clock }, { id: "ov-days", label: "3 days", icon: CalendarDays },
+  { id: "ov-engaged", label: "Engaged audience", icon: Users }, { id: "ov-glance", label: "Today", icon: Gauge }, { id: "ov-live", label: "Right now", icon: RadioIcon },
+  { id: "ov-engaging", label: "Engaging content", icon: Sparkles }, { id: "ov-content", label: "Top content", icon: Trophy }, { id: "ov-first", label: "New & returning", icon: Sparkles },
+  { id: "ov-countries", label: "Countries", icon: Users }, { id: "ov-stay", label: "Time on site", icon: Clock }, { id: "ov-routes", label: "Routes & pages", icon: Activity },
+  { id: "ov-hours", label: "By hour", icon: Clock }, { id: "ov-days", label: "3 days", icon: CalendarDays }, { id: "ov-leaders", label: "Leaderboard", icon: Trophy },
+  { id: "ov-stream", label: "Visitor stream", icon: Activity }, { id: "ov-pulse", label: "Live tracking", icon: RadioIcon }, { id: "ov-brief", label: "10 s – 1 min", icon: Clock },
 ];
 const sections: readonly SectionItem[] = groups.flatMap((group): readonly SectionItem[] => group.items);
 type Section = typeof sections[number]["id"];

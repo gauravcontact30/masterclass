@@ -1,3 +1,4 @@
+import userEvent from "@testing-library/user-event";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { engagedAudience } from "@/lib/engaged-audience";
 import { indexVisits, streamVisitors, type StreamVisit } from "@/lib/live-visits";
@@ -140,7 +141,10 @@ describe("engaged learner leaderboard", () => {
     expect(ranked.at(-1)).toBe(regular);
   });
 
-  it("pages, searches, filters and sorts the cards", () => {
+  it("pages, searches, filters and sorts the cards", async () => {
+    const user = userEvent.setup();
+    /** The shadcn/ui Select: open it from its labelled trigger, then choose the option. */
+    const choose = async (label: string, option: string) => { await user.click(screen.getByLabelText(label)); await user.click(await screen.findByRole("option", { name: option })); };
     const many = Array.from({ length: 8 }, (_, i) => visit(`v${i}`, NOW - (i + 2) * 3600_000, [["/learning/lessons/react", 70 + i * 10]], i === 0 ? { user_id: "u-x", email: "pick@example.test" } : {})).flat();
     render(<EngagedLeaders everyone={streamVisitors(indexVisits(many, []), NOW)} from={TODAY} ownHosts={[]} ready />);
     const list = () => screen.getByRole("list", { name: "Engaged visitors by rank" });
@@ -154,7 +158,7 @@ describe("engaged learner leaderboard", () => {
     fireEvent.click(screen.getByRole("button", { name: "3" }));
     expect(cards()).toHaveLength(2);
     expect(within(cards()[0]).getByLabelText("Rank 7")).toBeInTheDocument();
-    fireEvent.change(screen.getByLabelText("Per page"), { target: { value: "12" } });
+    await choose("Per page", "12 cards");
     expect(cards()).toHaveLength(8);
     fireEvent.change(screen.getByRole("searchbox", { name: "Search engaged visitors" }), { target: { value: "pick@" } });
     expect(cards()).toHaveLength(1);
@@ -165,7 +169,7 @@ describe("engaged learner leaderboard", () => {
     expect(screen.getByText(/No engaged visitor matches/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Clear filters" }));
     expect(cards()).toHaveLength(8);
-    fireEvent.change(screen.getByLabelText("Sort"), { target: { value: "recent" } });
+    await choose("Sort", "Latest arrival");
     expect(within(cards()[0]).getByText("pick@example.test")).toBeInTheDocument();
   });
 

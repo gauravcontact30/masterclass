@@ -101,6 +101,10 @@ function scriptProject(pkg: ApiPackage, entry: ApiEntry, detail: ApiDetail, read
       bash: { file: "/commands.sh", how: "Run the commands in a terminal with the CLI installed and configured." },
       hcl: { file: "/main.tf", how: "Save it in a Terraform module, then run terraform init and terraform plan." },
       dockerfile: { file: "/Dockerfile", how: "Save it as Dockerfile, then run docker build." },
+      // n8n expressions and system-design outlines: worked text, not a program (2026-12-08: these had no project at all).
+      text: pkg.id === "n8n"
+        ? { file: "/expression.txt", how: "Paste it into the matching field of a node in your n8n workflow, then run the node to see the result." }
+        : { file: "/outline.txt", how: "Work through the outline with the notes in README.md, then sketch it for your own system." },
     };
     const config = CONFIG[detail.language];
     if (config) return { title: `${entry.name} in practice`, template: "local", entry: config.file, dependencies: {}, files: [

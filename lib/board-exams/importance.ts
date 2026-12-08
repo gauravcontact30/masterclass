@@ -62,6 +62,15 @@ const tierOf = (cls: ClassId, subject: SubjectId, chapter: string): 2 | 1 | 0 =>
   const key = `${cls}-${packOf(subject)}` as const;
   return HIGH[key]?.test(chapter) ? 2 : MID[key]?.test(chapter) ? 1 : 0;
 };
+/**
+ * A topic's popularity in board papers, 3 to 5 stars (Subject Notes sidebar, user request 2026-12-08): five for the
+ * chapters the blueprints weight most or with three or more five-star questions, four for the next tier or any
+ * five-star question, three otherwise.
+ */
+export const topicStars = (cls: ClassId, subject: SubjectId, chapter: string, topRated: number): Stars => {
+  const tier = tierOf(cls, subject, chapter);
+  return tier === 2 || topRated >= 3 ? 5 : tier === 1 || topRated >= 1 ? 4 : 3;
+};
 /** A small, stable number from a question id, to break ties evenly across chapters. */
 const jitter = (id: string) => { let h = 0; for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) >>> 0; return (h % 1000) / 1000; };
 /** How strongly a question type recurs: chapter weight, worked or long answers, and marks. */

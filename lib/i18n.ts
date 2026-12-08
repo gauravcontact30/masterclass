@@ -288,6 +288,8 @@ export const en = {
   "onTheGo": "On The Go",
   "vocabulary": "Vocabulary",
   "coffeeAndCode": "Coffee & Code",
+  "testYourPreparation": "Test your preparation",
+  "ieltsPreparation": "IELTS preparation",
   "streams": "Streams",
   "boardExams": "Board Exams",
   "competitiveExams": "Competitive Exams",

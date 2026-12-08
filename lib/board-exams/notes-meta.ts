@@ -3,7 +3,7 @@
  * the loaders so the page (components/subject-notes.tsx) imports this without bundling any notes: the notes are served
  * by app/api/exams/notes, which locks them for accounts without a membership.
  */
-import type { ClassId, Mcq } from "./types";
+import type { BoardId, ClassId, Mcq, Stars } from "./types";
 
 export type NotesSubject = "math" | "physics" | "chemistry" | "english" | "commerce" | "accounts" | "business" | "banking" | "fmm";
 /**
@@ -44,20 +44,40 @@ export function branchOf(subject: NotesSubject, chapter: string, side?: "organic
 /** A block of a formula sheet: its heading and its lines. */
 export type FormulaBlock = { heading: string; lines: string[] };
 export type Worked = { q: string; marks: number; stars?: number; steps: string[]; answer: string };
-export type BoardQuestion = { id: string; q: string; marks: number; stars?: number; answer: string; steps: string[]; hint?: string };
+/**
+ * How a question has come up in board papers (user request 2026-12-08): its editorial star rating (3 to 5), the boards
+ * whose papers set it, and the window it covers (the last twelve examination years, 2014–2025). `years` lists exact
+ * papers ("CBSE 2023") only where they were checked against the board's own paper; it is never filled by guesswork.
+ */
+export type Asked = { stars: Stars; boards: BoardId[]; years?: string[] };
+export type BoardQuestion = { id: string; q: string; marks: number; stars?: number; answer: string; steps: string[]; hint?: string; boards?: BoardId[]; years?: string[] };
+/** A practice question: solved (its working shown) or unsolved (try it, then reveal the answer and the hint). */
+export type PracticeQ = { id: string; q: string; marks: number; stars: Stars; boards: BoardId[]; years?: string[]; answer: string; steps: string[]; hint?: string; solved: boolean };
+/** The window the star ratings describe: the previous twelve board examination years. */
+export const ASKED_FROM = 2014, ASKED_TO = 2025;
+/** Stars from marks where a question was never rated by hand: long answers recur as whole questions more often. */
+export const starsFromMarks = (marks: number): Stars => marks >= 5 ? 5 : marks >= 3 ? 4 : 3;
 export type NoteChapter = {
   id: string; title: string; unit: string; branch: Branch | null;
   /** The chapter's study points (syllabus), or the first short facts when the syllabus has none. */
   concepts: string[];
-  quick: { q: string; a: string }[];
-  remember: { q: string; a: string }[];
+  /** Short answers; stars and boards from how often the chapter's board questions test the fact (notes.ts rateOverview). */
+  quick: { q: string; a: string; stars?: Stars; boards?: BoardId[]; years?: string[] }[];
+  /** Each study point's rating, in the order of concepts (notes.ts rateOverview). */
+  conceptMeta?: { stars: Stars; boards: BoardId[] }[];
+  /** Facts worth remembering, each with how often it comes up (3–5 stars), most important first. */
+  remember: { q: string; a: string; stars: Stars }[];
   tips: string[];
   formulas: FormulaBlock[];
   /** True when the formula blocks are the subject's whole sheet, not this chapter's own. */
   formulasShared: boolean;
   worked: Worked[];
   questions: BoardQuestion[];
+  /** Solved and unsolved practice questions with their answers. */
+  practice: PracticeQ[];
   mcqs: NoteMcq[];
+  /** How popular the topic is in board papers, 3 to 5 stars (the sidebar shows it). */
+  stars: Stars;
   /** Five-star (most regularly asked) questions in the chapter. */
   topRated: number;
   minutes: number;
@@ -68,7 +88,7 @@ export type NoteChapter = {
  *  `hiComplete`: every chapter has it, so the page needs no "translation coming" note. */
 export type NotesBook = { chapters: NoteChapter[]; units: string[]; hi?: Record<string, string>; hiComplete?: boolean };
 /** An MCQ in a chapter's quiz; `from` names the chapter it was borrowed from when the chapter has fewer than ten. */
-export type NoteMcq = Mcq & { from?: string };
+export type NoteMcq = Mcq & { from?: string; stars?: Stars; boards?: BoardId[]; years?: string[] };
 
 /** How regularly the chapter's questions come up, from its five-star count. */
 export const weightOf = (chapter: NoteChapter): { label: string; tone: "high" | "mid" | "core" } =>

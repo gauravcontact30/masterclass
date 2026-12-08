@@ -1,21 +1,28 @@
 "use client";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import { createPortal } from "react-dom";
 import Link from "@/components/site-link";
 import { toast } from "sonner";
 import { Atom, Bookmark, BookmarkCheck, BookOpenText, Calculator, Check, CheckCircle2, ChevronDown, ChevronRight, CircleHelp, Clock3, Copy, Eye, EyeOff, FileStack, FlaskConical, Languages, Lightbulb,
-  Briefcase, GraduationCap, Landmark, SlidersHorizontal, ListChecks, School, Lock, LockKeyhole, LockOpen, Maximize2, TrendingUp, Minimize2, NotebookPen, PanelLeftClose, PanelLeftOpen, PenLine, Receipt, RotateCcw, Search, Sigma, Sparkles, Star, Target, XCircle, type LucideIcon } from "lucide-react";
-import { BRANCHES, NOTES_SUBJECTS, offered, STREAM_BRANCH, weightOf, type Branch, type NoteChapter, type NotesBook, type NotesSubject } from "@/lib/board-exams/notes-meta";
+  Briefcase, GraduationCap, Landmark, SlidersHorizontal, ArrowDownWideNarrow, ListOrdered, BookCheck, PencilRuler, FunctionSquare, ListChecks, School, Lock, LockKeyhole, LockOpen, Maximize2, TrendingUp, Minimize2, NotebookPen, PanelLeftClose, PanelLeftOpen, PenLine, Receipt, RotateCcw, Search, Sigma, Sparkles, Star, Target, XCircle, type LucideIcon } from "lucide-react";
+import { BRANCHES, NOTES_SUBJECTS, offered, STREAM_BRANCH, weightOf, type Branch, type NoteChapter, type NotesBook, type NotesSubject, type PracticeQ } from "@/lib/board-exams/notes-meta";
+import type { NotesDictionary, NotesLocale } from "@/lib/board-exams/notes-dictionaries";
+import type { HubSubject } from "@/lib/board-exams/formula-hub";
 import { requestJson } from "@/lib/client";
 import type { BoardId, ClassId } from "@/lib/board-exams/types";
 import { boardHi } from "@/lib/board-exams/hindi";
 import type { ExamDictionary } from "@/lib/exam-locale";
 import { useExamLocale, useExamShards } from "./exam-locale";
-import { useLanguage } from "./language-provider";
+import { savedLanguage, useLanguage } from "./language-provider";
 import { PapersLibrary } from "./subject-notes-library";
 import { PillPager } from "./pill-pager";
 import { SmartSearch } from "./smart-search";
 import styles from "./subject-notes.module.css";
+import { toPoints } from "@/lib/board-exams/points";
+
+/** The formula hub loads as its own chunk, after the notes (it is a section of its own below them). */
+const FormulaHub = dynamic(() => import("./formula-hub").then(m => m.FormulaHub), { ssr: false, loading: () => <div className={styles.workspaceSkeleton} aria-hidden="true"><span /><span /></div> });
 
 /*
  * Subject Notes (Board Exams dashboard, user request 2026-12-07): every chapter of a board, class and subject as a study
@@ -49,7 +56,23 @@ const UNIT_HI: Record<string, string> = { Author: "लेखक", "More chapters
   "Julius Caesar (Acts III–V)": "जूलियस सीज़र (अंक III–V)", "Treasure Chest: stories": "Treasure Chest: कहानियाँ", "Treasure Chest: poems": "Treasure Chest: कविताएँ",
   "Macbeth (Acts III–V)": "मैकबेथ (अंक III–V)", "Prism: stories": "Prism: कहानियाँ", "Rhapsody: poems": "Rhapsody: कविताएँ" };
 const LETTERS = ["A", "B", "C", "D", "E"];
-const SECTIONS = [["overview", "Overview", "सार"], ["remember", "Key points", "मुख्य बिंदु"], ["formulas", "Formulas & details", "सूत्र और विवरण"], ["questions", "Board Q&A", "बोर्ड प्रश्नोत्तर"], ["quiz", "10-Q quiz", "10 प्रश्नों की क्विज़"], ["papers", "Papers & practice", "प्रश्न पत्र और अभ्यास"]] as const;
+const SECTIONS = [["overview", "Overview", "सार"], ["remember", "Key points", "मुख्य बिंदु"], ["formulas", "Formulas & details", "सूत्र और विवरण"], ["questions", "Board Q&A", "बोर्ड प्रश्नोत्तर"],
+  ["practice", "Solved & unsolved", "हल और अनहल"], ["quiz", "MCQ quiz", "MCQ क्विज़"], ["papers", "Papers & practice", "प्रश्न पत्र और अभ्यास"]] as const;
+/** Questions a page in every numbered list: board questions, practice and the quiz (user request 2026-12-08). */
+const Q_PAGE = 10;
+/** The formula hub's subject for each notes subject (English opens on Maths). */
+const HUB_OF: Record<NotesSubject, HubSubject> = { math: "math", physics: "physics", chemistry: "chemistry", english: "math", commerce: "commerce", accounts: "commerce", business: "commerce", banking: "commerce", fmm: "commerce" };
+const BOARD_NAME: Record<BoardId, string> = { cbse: "CBSE", up: "UP Board", icse: "ICSE / ISC" };
+/** The page's labels in the reader's language, from the dictionaries the server loaded (lib/board-exams/notes-dictionaries.ts). */
+const DictContext = createContext<NotesDictionary | null>(null);
+function useDict() { const d = useContext(DictContext); if (!d) throw new Error("Subject Notes dictionaries missing"); return d; }
+const fill = (text: string, values: Record<string, string | number>) => text.replace(/\{(\w+)\}/g, (_, key: string) => String(values[key] ?? ""));
+/** A list shown ten at a time: the page, its rows, and the number of the first row (questions are numbered across pages). */
+function usePaged<T>(rows: T[], per = Q_PAGE) {
+  const [page, setPage] = useState(0);
+  const pages = Math.max(1, Math.ceil(rows.length / per)), at = Math.min(page, pages - 1);
+  return { page: at, pages, rows: rows.slice(at * per, (at + 1) * per), offset: at * per, setPage, total: rows.length };
+}
 const BRANCH_ICON: Record<Branch, LucideIcon> = { Organic: FlaskConical, Inorganic: Atom, Physical: Sigma, Literature: BookOpenText, "Grammar & Writing": PenLine,
   Accountancy: Calculator, "Business Studies": Briefcase, Banking: Landmark, "Financial Markets Management": TrendingUp };
 /** Names shown with their short form first (user request 2026-12-07): "FMM - Financial Markets Management". */
@@ -59,6 +82,7 @@ const STORE = "mc:subject-notes:v1";
 const NO_CHAPTERS: NoteChapter[] = [];
 /** Chapters a page in the syllabus list. */
 const LIST_PAGE = 10;
+type Sort = "syllabus" | "popular";
 const STATUS = [["all", ListChecks, "All chapters", "सभी अध्याय"], ["todo", Clock3, "To study", "पढ़ना बाकी"], ["done", CheckCircle2, "Done", "पूरे"], ["marked", Bookmark, "Bookmarked", "बुकमार्क"]] as const;
 type Status = (typeof STATUS)[number][0];
 /** Whether this browser keeps the syllabus collapsed to its icon rail (desktop only). */
@@ -71,7 +95,7 @@ function useT() {
   return { hi, t: (en: string, hindi: string) => hi ? hindi : en, b: (text: string) => boardHi(text, hi) };
 }
 /** The notes in Hindi where the dictionary has them: every displayed string, never ids, branches or answer keys. */
-const KEEP = new Set(["id", "branch", "correct", "b", "kind", "section", "hi", "hiComplete"]);
+const KEEP = new Set(["id", "branch", "correct", "b", "kind", "section", "hi", "hiComplete", "boards", "years", "solved", "stars"]);
 function localizeBook<T>(value: T, dictionary: ExamDictionary, key = ""): T {
   if (KEEP.has(key)) return value;
   if (typeof value === "string") return (dictionary[value] ?? dictionary[value.trim()] ?? UNIT_HI_DICT(value)) as T;
@@ -106,6 +130,94 @@ function usePageTips() {
   return { handlers, node };
 }
 
+/** An answer shown pointwise: a list when it has two or more points, otherwise the text itself. */
+function Points({ text, className }: { text: string; className?: string }) {
+  const points = toPoints(text);
+  if (points.length < 2) return <span className={className}>{text}</span>;
+  return <ul className={`${styles.pointList}${className ? ` ${className}` : ""}`}>{points.map((point, i) => <li key={`${i}:${point}`}>{point}</li>)}</ul>;
+}
+
+/**
+ * The chapter overview (user request 2026-12-08): the chapter in one line with its rating, the study points as rated
+ * cards, and the short answers as numbered question cards, each saying how often it is tested and by which boards.
+ */
+function Overview({ chapter, lead }: { chapter: NoteChapter; lead: string }) {
+  const d = useDict();
+  const { t } = useT();
+  const must = (chapter.conceptMeta ?? []).filter(m => m.stars === 5).length + chapter.quick.filter(q => q.stars === 5).length;
+  return <div className={styles.overview}>
+    <div className={styles.ovLead}>
+      <p className={styles.ovKicker}><Sparkles size={13} aria-hidden="true" />{t("In this chapter", "इस अध्याय में")}</p>
+      <p className={styles.lead}>{lead}</p>
+      <p className={styles.ovStats}>
+        <span><Stars count={chapter.stars} />{t("Chapter rating", "अध्याय रेटिंग")}</span>
+        {chapter.concepts.length > 0 && <span><b>{chapter.concepts.length}</b>{t("key ideas", "मुख्य विचार")}</span>}
+        {chapter.quick.length > 0 && <span><b>{chapter.quick.length}</b>{t("short answers", "लघु उत्तर")}</span>}
+        {must > 0 && <span data-tone="gold"><b>{must}</b>{d.tier5}</span>}
+      </p>
+    </div>
+    {chapter.concepts.length > 0 && <ol className={styles.ovConcepts}>{chapter.concepts.map((point, i) => {
+      const meta = chapter.conceptMeta?.[i];
+      return <li key={`${i}:${point}`} data-stars={meta?.stars ?? 3}>
+        <span className={styles.ovNo} aria-hidden="true">{i + 1}</span>
+        <div><p>{point}</p>{meta && <PointMeta stars={meta.stars} boards={meta.boards} />}</div>
+      </li>;
+    })}</ol>}
+    {chapter.quick.length > 0 && <div className={styles.ovQuick}>
+      <h4><ListChecks size={15} aria-hidden="true" />{t("Short answers", "लघु उत्तर")}</h4>
+      <ol>{chapter.quick.map((row, i) => <li key={`${i}:${row.q}`} data-stars={row.stars ?? 3}>
+        <p className={styles.ovQHead}><span>{t("Q", "प्र")}{i + 1}</span><PointMeta stars={row.stars ?? 3} boards={row.boards} years={row.years} /></p>
+        <h5>{row.q}</h5>
+        <p className={styles.ovAnswer}><CheckCircle2 size={15} aria-hidden="true" /><Points text={row.a} /></p>
+      </li>)}</ol>
+    </div>}
+    <p className={styles.recallNote}>{d.ratingNote}</p>
+  </div>;
+}
+
+/** A point's stars, the boards that test it and how often, with checked years where a paper was verified. */
+function PointMeta({ stars, boards, years }: { stars: number; boards?: BoardId[]; years?: string[] }) {
+  const d = useDict();
+  const { b } = useT();
+  const band = stars >= 5 ? d.band5 : stars === 4 ? d.band4 : d.band3;
+  return <span className={styles.pointMeta} title={d.ratingNote}>
+    <Stars count={stars} />
+    <span className={styles.pointBoards}>{(boards?.length ? boards : (["cbse", "up", "icse"] as BoardId[])).map(id => <i key={id} data-board={id}>{b(BOARD_NAME[id])}</i>)}</span>
+    <span className={styles.pointBand}>{band}</span>
+    {years && years.length > 0 && <span className={styles.years}>{years.map(year => <i key={year}>{year}</i>)}</span>}
+  </span>;
+}
+
+/**
+ * "Worth remembering" (user request 2026-12-08): numbered fact cards, each with its star rating and tier, most
+ * important first, and a must-know filter when the chapter mixes tiers.
+ */
+function Remember({ rows }: { rows: NoteChapter["remember"] }) {
+  const d = useDict();
+  const [mustOnly, setMustOnly] = useState(false);
+  const must = rows.filter(row => row.stars === 5).length;
+  const list = mustOnly ? rows.filter(row => row.stars === 5) : rows;
+  const tier = (stars: number) => stars >= 5 ? d.tier5 : stars === 4 ? d.tier4 : d.tier3;
+  return <div className={styles.recall}>
+    <div className={styles.recallBar}>
+      <p><b>{fill(d.rememberCount, { n: rows.length })}</b>{must > 0 && <span>{fill(d.rememberMust, { n: must })}</span>}</p>
+      {must > 0 && must < rows.length && <div className={styles.recallFilter} role="group">
+        <button type="button" aria-pressed={!mustOnly} onClick={() => setMustOnly(false)}>{d.rememberAll}</button>
+        <button type="button" aria-pressed={mustOnly} onClick={() => setMustOnly(true)}><Star size={12} aria-hidden="true" />{d.rememberMustOnly}</button>
+      </div>}
+    </div>
+    <ol className={styles.recallGrid}>{list.map((row, i) => <li key={`${i}:${row.q}`} data-stars={row.stars}>
+      <span className={styles.recallNo} aria-hidden="true">{String(rows.indexOf(row) + 1).padStart(2, "0")}</span>
+      <div className={styles.recallBody}>
+        <p className={styles.recallMeta}><Stars count={row.stars} /><em>{tier(row.stars)}</em></p>
+        <h4>{row.q}</h4>
+        <Points text={row.a} className={styles.recallAnswer} />
+      </div>
+    </li>)}</ol>
+    <p className={styles.recallNote}>{d.rememberNote}</p>
+  </div>;
+}
+
 /** A worked step: "// " lines explain the step under them. */
 const Step = ({ line }: { line: string }) => line.startsWith("// ") ? <li data-note="">{line.slice(3)}</li> : <li>{line}</li>;
 
@@ -113,9 +225,21 @@ const Step = ({ line }: { line: string }) => line.startsWith("// ") ? <li data-n
 type Served = { book: NotesBook; access: { unlocked: boolean; free: string | null } };
 
 /** `plansHref`: where a learner without a membership buys one (the portal's Plans page). */
-export function SubjectNotes({ dashboardHref = "/exams/board-exams", dashboardName = "Board Exams", plansHref = "/exams/board-exams/plans", initial }: {
-  dashboardHref?: string; dashboardName?: string; plansHref?: string; initial?: { board?: string; cls?: string; subject?: string } }) {
+/**
+ * `dictionaries`: the page's labels in English and Hindi, loaded on the server (lib/board-exams/notes-dictionaries.ts);
+ * `locale`: the language the request asked for (?lang= or Accept-Language), applied once; `forceLocale` when the link
+ * named it, so it also becomes this browser's choice.
+ */
+export function SubjectNotes({ dashboardHref = "/exams/board-exams", dashboardName = "Board Exams", plansHref = "/exams/board-exams/plans", initial, dictionaries, locale = null, forceLocale = false }: {
+  dashboardHref?: string; dashboardName?: string; plansHref?: string; initial?: { board?: string; cls?: string; subject?: string };
+  dictionaries: Record<NotesLocale, NotesDictionary>; locale?: NotesLocale | null; forceLocale?: boolean }) {
   const { hi, t, b } = useT();
+  const { setLanguage } = useLanguage();
+  // The request's language, once: a "?lang=" link always; Accept-Language only when this browser never chose.
+  useEffect(() => { if (locale && (forceLocale || !savedLanguage())) setLanguage(locale, forceLocale); }, []); // eslint-disable-line react-hooks/exhaustive-deps -- applied on arrival only.
+  const d = dictionaries[hi ? "hi" : "en"];
+  const [sort, setSort] = useState<Sort>("syllabus");
+  const [hubOpen, setHubOpen] = useState(true);
   const { dictionary } = useExamLocale();
   const [board, setBoard] = useState<BoardId>(BOARDS.find(x => x.id === initial?.board)?.id ?? "cbse");
   const [cls, setCls] = useState<ClassId>(CLASSES.find(c => c === initial?.cls) ?? "10");
@@ -168,7 +292,9 @@ export function SubjectNotes({ dashboardHref = "/exams/board-exams", dashboardNa
   const terms = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
   const isDoneId = (id: string) => saved.done.includes(progressKey(id)), isMarkedId = (id: string) => saved.marked.includes(progressKey(id));
   const statusOk = (c: NoteChapter) => status === "all" || (status === "marked" ? isMarkedId(c.id) : status === "done" ? isDoneId(c.id) : !isDoneId(c.id));
-  const visible = chapters.filter(c => statusOk(c) && (!terms.length || terms.every(term => `${c.title} ${c.concepts.join(" ")} ${c.unit}`.toLowerCase().includes(term))));
+  const matched = chapters.filter(c => statusOk(c) && (!terms.length || terms.every(term => `${c.title} ${c.concepts.join(" ")} ${c.unit}`.toLowerCase().includes(term))));
+  // "Most asked" (user request 2026-12-08): five-star topics first, syllabus order within each star level.
+  const visible = sort === "popular" ? [...matched].sort((a, c) => c.stars - a.stars || chapters.indexOf(a) - chapters.indexOf(c)) : matched;
   const chapter = chapters.find(c => c.id === chapterId) ?? chapters[0] ?? null;
   const listPages = Math.max(1, Math.ceil(visible.length / LIST_PAGE)), page = Math.min(listPage, listPages - 1);
   const suggestions = useMemo(() => chapters.flatMap(c => [{ value: c.title, detail: c.unit, icon: BookOpenText }, ...c.concepts.map(point => ({ value: point, detail: c.title, icon: Sparkles }))]), [chapters]);
@@ -192,7 +318,7 @@ export function SubjectNotes({ dashboardHref = "/exams/board-exams", dashboardNa
   // Branch tabs with chapters in this class (Banking and Financial Markets Management are Class 11 only).
   const branches = (BRANCHES[subject] ?? []).filter(x => !loaded || loaded.chapters.some(c => c.branch === x));
 
-  return <div className={styles.page} data-subject={subject} data-focus={focus || undefined} {...tips.handlers}>
+  return <DictContext.Provider value={d}><div className={styles.page} data-subject={subject} data-focus={focus || undefined} {...tips.handlers}>
     {tips.node}
     <nav className={styles.crumbs} aria-label={t("Breadcrumb", "ब्रेडक्रंब")}><ol>
       <li><Link href="/learning">{t("Dashboard", "डैशबोर्ड")}</Link></li>
@@ -203,8 +329,9 @@ export function SubjectNotes({ dashboardHref = "/exams/board-exams", dashboardNa
     <header className={styles.head}>
       <div className={styles.headText}>
         <h1>{t("Subject Notes", "विषयवार नोट्स")}</h1>
-        <p>{t("Every chapter, explained for the board exam: the idea in short, what to remember, formulas, model answers, a ten-question quiz and the papers.",
-          "हर अध्याय, बोर्ड परीक्षा के लिए समझाया गया: संक्षेप में विचार, याद रखने योग्य बातें, सूत्र, आदर्श उत्तर, दस प्रश्नों की क्विज़ और प्रश्न पत्र।")}</p>
+        <p>{t("Every chapter, explained for the board exam: the idea in short, key points, formulas, star-rated board questions, solved and unsolved practice, an MCQ quiz and the papers.",
+          "हर अध्याय, बोर्ड परीक्षा के लिए समझाया गया: संक्षेप में विचार, मुख्य बिंदु, सूत्र, सितारा-रेटेड बोर्ड प्रश्न, हल और अनहल अभ्यास, MCQ क्विज़ और प्रश्न पत्र।")}</p>
+        <a href="#formula-hub" className={styles.hubJump} onClick={event => { event.preventDefault(); setHubOpen(true); requestAnimationFrame(() => document.getElementById("formula-hub")?.scrollIntoView({ behavior: "smooth", block: "start" })); }}><FunctionSquare size={15} aria-hidden="true" />{d.formulaHub}</a>
       </div>
 
       {/* One desk for the three choices (user request 2026-12-07): board and class on one aligned row, then the
@@ -280,9 +407,13 @@ export function SubjectNotes({ dashboardHref = "/exams/board-exams", dashboardNa
             <StatusFilter value={status} onChange={id => { setStatus(id); setListPage(0); }}
               counts={Object.fromEntries(STATUS.map(([id]) => [id, chapters.filter(c => id === "all" || (id === "marked" ? isMarkedId(c.id) : id === "done" ? isDoneId(c.id) : !isDoneId(c.id))).length])) as Record<Status, number>} />
           </div>
+          <div className={styles.sortRow} role="group" aria-label={d.sortLabel}>
+            <button type="button" aria-pressed={sort === "syllabus"} onClick={() => { setSort("syllabus"); setListPage(0); }}><ListOrdered size={13} aria-hidden="true" />{d.sortSyllabus}</button>
+            <button type="button" aria-pressed={sort === "popular"} onClick={() => { setSort("popular"); setListPage(0); }}><ArrowDownWideNarrow size={13} aria-hidden="true" />{d.sortPopular}</button>
+          </div>
           {!loaded && !failed && <div className={styles.treeSkeleton} aria-label={t("Loading the syllabus", "पाठ्यक्रम लोड हो रहा है")}>{Array.from({ length: 7 }, (_, i) => <span key={i} />)}</div>}
           {failed && <p className={styles.empty}>{t("The syllabus did not load. Check your connection and pick the subject again.", "पाठ्यक्रम लोड नहीं हुआ। अपना कनेक्शन जाँचें और विषय फिर से चुनें।")}</p>}
-          {loaded && <Tree units={loaded.units} chapters={visible.slice(page * LIST_PAGE, (page + 1) * LIST_PAGE)} all={chapters} current={chapter?.id ?? null} done={id => saved.done.includes(progressKey(id))} marked={id => saved.marked.includes(progressKey(id))} onOpen={openChapter} terms={terms} free={freeId} />}
+          {loaded && <Tree units={loaded.units} chapters={visible.slice(page * LIST_PAGE, (page + 1) * LIST_PAGE)} all={chapters} current={chapter?.id ?? null} done={id => saved.done.includes(progressKey(id))} marked={id => saved.marked.includes(progressKey(id))} onOpen={openChapter} terms={terms} free={freeId} flat={sort === "popular"} />}
           {loaded && <PillPager className={styles.listPager} page={page} pages={listPages} total={visible.length} perPage={LIST_PAGE} onPage={setListPage} label={t("Chapters", "अध्याय")} noun={t("page", "पृष्ठ")} compact of={t("of", "में से")} />}
         </div>
       </aside>
@@ -291,7 +422,7 @@ export function SubjectNotes({ dashboardHref = "/exams/board-exams", dashboardNa
         {!chapter ? <div className={styles.workspaceSkeleton} aria-hidden="true"><span /><span /><span /></div>
           : chapter.locked ? <LockedChapter key={`${key}:${chapter.id}`} chapter={chapter} number={index + 1} SubjectIcon={SubjectIcon} subjectName={named(subjectInfo.name, b(subjectInfo.name))}
               total={chapters.length} plansHref={plansHref} free={loaded?.chapters.find(c => c.id === freeId) ?? null} onOpen={openChapter} />
-          : <Workspace key={`${key}:${chapter.id}`} chapter={chapter} number={index + 1} subject={subject} SubjectIcon={SubjectIcon}
+          : <Workspace key={`${key}:${chapter.id}:${hi ? "hi" : "en"}`} chapter={chapter} number={index + 1} subject={subject} SubjectIcon={SubjectIcon}
               board={board} boardName={boardName} cls={cls} dashboardHref={dashboardHref} localize={localize} book={raw?.chapters ?? NO_CHAPTERS} limited={lockedCount > 0} focus={focus} onFocus={() => setFocus(f => !f)}
               done={saved.done.includes(progressKey(chapter.id))} marked={saved.marked.includes(progressKey(chapter.id))}
               onDone={() => { const now = toggle("done", chapter.id); if (now) toast.success(t("Chapter marked done", "अध्याय पूरा हुआ")); }}
@@ -299,7 +430,17 @@ export function SubjectNotes({ dashboardHref = "/exams/board-exams", dashboardNa
               prev={chapters[index - 1] ?? null} next={chapters[index + 1] ?? null} onOpen={openChapter} />}
       </main>
     </div>
-  </div>;
+
+    {/* The formula hub (user request 2026-12-08): the most used Maths, Physics, Chemistry and Commerce formulas, a section of their own. */}
+    <section id="formula-hub" className={styles.hubSection} aria-labelledby="formula-hub-title">
+      <header className={styles.hubHead}>
+        <span className={styles.hubBadge} aria-hidden="true"><FunctionSquare size={20} /></span>
+        <div><h2 id="formula-hub-title">{d.formulaHubTitle}</h2><p>{fill(d.formulaHubLead, { cls })}</p></div>
+        <button type="button" aria-expanded={hubOpen} aria-controls="formula-hub-body" onClick={() => setHubOpen(o => !o)}>{hubOpen ? d.formulaHubClose : d.formulaHubOpen}<ChevronDown size={15} aria-hidden="true" /></button>
+      </header>
+      {hubOpen && <div id="formula-hub-body"><FormulaHub key={HUB_OF[subject]} cls={cls} hi={hi} d={d} initial={HUB_OF[subject]} /></div>}
+    </section>
+  </div></DictContext.Provider>;
 }
 
 type RailProps = { units: string[]; chapters: NoteChapter[]; current: string | null; percent: number; doneCount: number; total: number; marked: number; onlyMarked: boolean;
@@ -378,12 +519,31 @@ function StatusFilter({ value, counts, onChange }: { value: Status; counts: Reco
 }
 
 /** The syllabus: units, each with its chapters; a chapter shows its study points while it is open or matches a search. */
-function Tree({ units, chapters, all, current, done, marked, onOpen, terms, free }: { units: string[]; chapters: NoteChapter[]; all: NoteChapter[]; current: string | null; done: (id: string) => boolean; marked: (id: string) => boolean; onOpen: (id: string) => void; terms: string[];
-  /** The free chapter while the others are locked. */ free: string | null }) {
+function Tree({ units, chapters, all, current, done, marked, onOpen, terms, free, flat }: { units: string[]; chapters: NoteChapter[]; all: NoteChapter[]; current: string | null; done: (id: string) => boolean; marked: (id: string) => boolean; onOpen: (id: string) => void; terms: string[];
+  /** The free chapter while the others are locked. */ free: string | null;
+  /** "Most asked" order: one ranked list, without unit headings. */ flat: boolean }) {
   const { hi, t } = useT();
+  const d = useDict();
   const [shut, setShut] = useState<Set<string>>(new Set());
   const order = new Map(all.map((c, i) => [c.id, i + 1]));
   if (!chapters.length) return <p className={styles.empty}>{terms.length ? t("No chapter matches that search.", "इस खोज से कोई अध्याय नहीं मिला।") : t("No chapters here yet.", "यहाँ अभी कोई अध्याय नहीं है।")}</p>;
+  /** A topic row (user request 2026-12-08): number, title with its branch, its star rating and question count. */
+  const row = (c: NoteChapter) => { const open = c.id === current; const count = c.questions.length + c.practice.length + c.mcqs.filter(m => !m.from).length; return <li key={c.id}>
+    <button type="button" aria-current={open ? "true" : undefined} data-done={done(c.id) || undefined} data-locked={c.locked || undefined} data-stars={c.stars} onClick={() => onOpen(c.id)}
+      aria-label={`${c.title}, ${fill(d.topicStars, { n: c.stars })}${c.locked ? `, ${t("locked", "लॉक")}` : ""}`}>
+      <span className={styles.tick} aria-hidden="true">{c.locked ? <Lock size={10} /> : done(c.id) ? <Check size={12} /> : order.get(c.id)}</span>
+      <span className={styles.chapterName}><span className={styles.chapterTitle}>{c.title}</span>
+        <span className={styles.topicMeta} aria-hidden="true">
+          <MiniStars count={c.stars} />
+          {count > 0 && <small>{fill(d.topicMeta, { q: count })}</small>}
+          {c.branch && <em data-branch={c.branch}>{hi ? BRANCH_HI[c.branch] : c.branch}</em>}{c.id === free && <em className={styles.freeTag}>{t("Free", "मुफ़्त")}</em>}
+        </span>
+      </span>
+      {marked(c.id) && <BookmarkCheck size={14} className={styles.markIcon} aria-label={t("Bookmarked", "बुकमार्क")} />}
+    </button>
+    {(open || terms.length > 0) && c.concepts.length > 0 && <ul className={styles.points}>{c.concepts.map((point, i) => <li key={`${i}:${point}`}>{point}</li>)}</ul>}
+  </li>; };
+  if (flat) return <div className={styles.tree}><section className={styles.unit} data-flat=""><ol>{chapters.map(row)}</ol></section></div>;
   return <div className={styles.tree}>
     {units.filter(unit => chapters.some(c => c.unit === unit)).map(unit => {
       const rows = chapters.filter(c => c.unit === unit); const closed = shut.has(unit) && !terms.length;
@@ -393,15 +553,7 @@ function Tree({ units, chapters, all, current, done, marked, onOpen, terms, free
           <ChevronRight size={14} aria-hidden="true" /><b>{unit}</b>
           <small><span className={styles.unitBar} aria-hidden="true"><i style={{ width: `${total ? finished / total * 100 : 0}%` }} /></span>{finished}/{total}</small>
         </button>
-        {!closed && <ol>{rows.map(c => { const open = c.id === current; return <li key={c.id}>
-          <button type="button" aria-current={open ? "true" : undefined} data-done={done(c.id) || undefined} data-locked={c.locked || undefined} onClick={() => onOpen(c.id)}
-            aria-label={c.locked ? `${c.title}, ${t("locked", "लॉक")}` : undefined}>
-            <span className={styles.tick} aria-hidden="true">{c.locked ? <Lock size={10} /> : done(c.id) ? <Check size={12} /> : order.get(c.id)}</span>
-            <span className={styles.chapterName}>{c.title}{c.branch && <em data-branch={c.branch}>{hi ? BRANCH_HI[c.branch] : c.branch}</em>}{c.id === free && <em className={styles.freeTag}>{t("Free", "मुफ़्त")}</em>}</span>
-            {marked(c.id) && <BookmarkCheck size={14} className={styles.markIcon} aria-label={t("Bookmarked", "बुकमार्क")} />}
-          </button>
-          {(open || terms.length > 0) && c.concepts.length > 0 && <ul className={styles.points}>{c.concepts.map((point, i) => <li key={`${i}:${point}`}>{point}</li>)}</ul>}
-        </li>; })}</ol>}
+        {!closed && <ol>{rows.map(row)}</ol>}
       </section>;
     })}
   </div>;
@@ -450,6 +602,7 @@ const WEIGHT_HI = { high: "सबसे ज़्यादा पूछा ज�
 /** One chapter's study workspace: the six parts, with a sticky bar of jump links that follows the reading. */
 function Workspace({ chapter, number, subject, SubjectIcon, board, boardName, cls, dashboardHref, localize, book, limited, focus, onFocus, done, marked, onDone, onMark, prev, next, onOpen }: WorkspaceProps) {
   const { hi, t, b } = useT();
+  const d = useDict();
   const [active, setActive] = useState<string>("overview");
   const root = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -489,18 +642,13 @@ function Workspace({ chapter, number, subject, SubjectIcon, board, boardName, cl
 
     <section id="notes-overview" className={styles.part} aria-labelledby="notes-overview-title">
       <h3 id="notes-overview-title"><Sparkles size={17} aria-hidden="true" />{t("Overview", "सार")}</h3>
-      <p className={styles.lead}>{lead(chapter, hi)}</p>
-      {chapter.concepts.length > 0 && <ul className={styles.concepts}>{chapter.concepts.map((point, i) => <li key={`${i}:${point}`}><i aria-hidden="true">{i + 1}</i>{point}</li>)}</ul>}
-      {chapter.quick.length > 0 && <div className={styles.quick}>
-        <h4>{t("Short answers", "लघु उत्तर")}</h4>
-        <dl>{chapter.quick.map((row, i) => <div key={`${i}:${row.q}`}><dt>{row.q}</dt><dd>{row.a}</dd></div>)}</dl>
-      </div>}
+      <Overview chapter={chapter} lead={lead(chapter, hi)} />
     </section>
 
     <section id="notes-remember" className={styles.part} aria-labelledby="notes-remember-title">
       <h3 id="notes-remember-title"><Lightbulb size={17} aria-hidden="true" />{t("Worth remembering", "याद रखने योग्य")}</h3>
       <div className={styles.callout}>
-        {chapter.remember.length ? <ul>{chapter.remember.map((row, i) => <li key={`${i}:${row.q}`}><b>{row.q}</b><span>{row.a}</span></li>)}</ul> : <p>{t("The study points above are what this chapter's questions test.", "ऊपर के बिंदु ही इस अध्याय के प्रश्नों में पूछे जाते हैं।")}</p>}
+        {chapter.remember.length ? <Remember rows={chapter.remember} /> : <p>{t("The study points above are what this chapter's questions test.", "ऊपर के बिंदु ही इस अध्याय के प्रश्नों में पूछे जाते हैं।")}</p>}
         {chapter.tips.length > 0 && <div className={styles.traps}><h4><CircleHelp size={14} aria-hidden="true" />{t("Exam tips and traps", "परीक्षा के सुझाव और सावधानियाँ")}</h4><ul>{chapter.tips.map((tip, i) => <li key={`${i}:${tip}`}>{tip}</li>)}</ul></div>}
       </div>
     </section>
@@ -518,13 +666,18 @@ function Workspace({ chapter, number, subject, SubjectIcon, board, boardName, cl
     </section>
 
     <section id="notes-questions" className={styles.part} aria-labelledby="notes-questions-title">
-      <h3 id="notes-questions-title"><NotebookPen size={17} aria-hidden="true" />{t("Board exam questions", "बोर्ड परीक्षा के प्रश्न")}</h3>
-      {chapter.questions.length ? <div className={styles.questions}>{chapter.questions.map((q, i) => <BoardQ key={q.id} q={q} n={i + 1} />)}</div>
+      <h3 id="notes-questions-title"><NotebookPen size={17} aria-hidden="true" />{t("Most asked board questions", "सबसे ज़्यादा पूछे गए बोर्ड प्रश्न")}{chapter.questions.length > 0 && <small className={styles.partCount}>{chapter.questions.length}</small>}</h3>
+      {chapter.questions.length ? <BoardQuestions questions={chapter.questions} />
         : <p className={styles.note}>{t("Board papers test this chapter through objective questions: take the quiz below.", "बोर्ड पत्रों में यह अध्याय वस्तुनिष्ठ प्रश्नों से आता है: नीचे की क्विज़ हल करें।")}</p>}
     </section>
 
+    <section id="notes-practice" className={styles.part} aria-labelledby="notes-practice-title">
+      <h3 id="notes-practice-title"><PencilRuler size={17} aria-hidden="true" />{d.practiceTitle}{chapter.practice.length > 0 && <small className={styles.partCount}>{chapter.practice.length}</small>}</h3>
+      <Practice rows={chapter.practice} />
+    </section>
+
     <section id="notes-quiz" className={styles.part} aria-labelledby="notes-quiz-title">
-      <h3 id="notes-quiz-title"><ListChecks size={17} aria-hidden="true" />{t("Most asked MCQs", "सबसे ज़्यादा पूछे जाने वाले बहुविकल्पीय प्रश्न")}</h3>
+      <h3 id="notes-quiz-title"><ListChecks size={17} aria-hidden="true" />{t("Most asked MCQs", "सबसे ज़्यादा पूछे जाने वाले बहुविकल्पीय प्रश्न")}{chapter.mcqs.length > 0 && <small className={styles.partCount}>{chapter.mcqs.length}</small>}</h3>
       <Quiz chapter={chapter} />
     </section>
 
@@ -555,8 +708,89 @@ function lead(chapter: NoteChapter, hi: boolean) {
 }
 
 function Stars({ count }: { count: number }) {
-  const { t } = useT();
-  return <span className={styles.stars} role="img" aria-label={t(`Asked often: ${count} of 5`, `कितनी बार पूछा गया: 5 में से ${count}`)}>{[1, 2, 3, 4, 5].map(n => <Star key={n} size={12} aria-hidden="true" data-on={n <= count || undefined} />)}</span>;
+  const d = useDict();
+  return <span className={styles.stars} role="img" aria-label={fill(d.starsLabel, { n: count })}>{[1, 2, 3, 4, 5].map(n => <Star key={n} size={12} aria-hidden="true" data-on={n <= count || undefined} />)}</span>;
+}
+/** The sidebar's star rating: compact, with the count for screen readers on the row itself. */
+const MiniStars = ({ count }: { count: number }) => <span className={styles.miniStars} data-stars={count}>{[1, 2, 3, 4, 5].map(n => <Star key={n} size={10} data-on={n <= count || undefined} />)}</span>;
+
+/**
+ * How a question has come up (user request 2026-12-08): its stars, subjective or objective, and the boards that set
+ * it with how often over the last twelve years; exact papers ("CBSE 2023") where they were checked.
+ */
+function Asked({ stars, boards, years, kind }: { stars?: number; boards?: BoardId[]; years?: string[]; kind: "subjective" | "objective" | "solved" | "unsolved" }) {
+  const d = useDict();
+  const { b } = useT();
+  const count = Math.min(5, Math.max(3, stars ?? 3));
+  const band = count === 5 ? d.band5 : count === 4 ? d.band4 : d.band3;
+  const names = (boards?.length ? boards : (["cbse", "up", "icse"] as BoardId[])).map(id => b(BOARD_NAME[id]));
+  const tag = kind === "subjective" ? d.subjective : kind === "objective" ? d.objective : kind === "solved" ? d.solvedTag : d.unsolvedTag;
+  return <p className={styles.asked} title={d.ratingNote}>
+    <Stars count={count} />
+    <span className={styles.kindTag} data-kind={kind}>{tag}</span>
+    <span className={styles.askedText}><b>{d.askedIn}:</b> {names.join(" · ")} <span>({band})</span></span>
+    {years && years.length > 0 && <span className={styles.years}>{years.map(year => <i key={year}>{year}</i>)}</span>}
+  </p>;
+}
+
+/** A numbered list's pager (10 to a page): scrolls the list's top into view when the page changes. */
+function QPager({ paged, label, anchor }: { paged: { page: number; pages: number; total: number; setPage: (page: number) => void }; label: string; anchor: string }) {
+  const d = useDict();
+  if (paged.pages < 2) return null;
+  return <PillPager className={styles.listPager} page={paged.page} pages={paged.pages} total={paged.total} perPage={Q_PAGE} label={label} noun={d.page} of={d.of} compact
+    onPage={next => { paged.setPage(next); document.getElementById(anchor)?.scrollIntoView({ behavior: "smooth", block: "start" }); }} />;
+}
+
+/** Every board question of the chapter, numbered across pages, ten to a page. */
+function BoardQuestions({ questions }: { questions: NoteChapter["questions"] }) {
+  const d = useDict();
+  const paged = usePaged(questions);
+  return <div className={styles.questions} id="notes-questions-list">
+    <p className={styles.ratingNote}><Star size={13} aria-hidden="true" />{d.ratingNote}</p>
+    {paged.rows.map((q, i) => <BoardQ key={q.id} q={q} n={paged.offset + i + 1} />)}
+    <QPager paged={paged} label={d.questionsPage} anchor="notes-questions" />
+  </div>;
+}
+
+/** Solved and unsolved practice (user request 2026-12-08): a filter, then the questions numbered ten to a page. */
+function Practice({ rows }: { rows: PracticeQ[] }) {
+  const d = useDict();
+  const [show, setShow] = useState<"all" | "solved" | "unsolved">("all");
+  const list = useMemo(() => rows.filter(q => show === "all" || (show === "solved") === q.solved), [rows, show]);
+  const paged = usePaged(list);
+  if (!rows.length) return <p className={styles.note}>{d.practiceEmpty}</p>;
+  const counts = { all: rows.length, solved: rows.filter(q => q.solved).length, unsolved: rows.filter(q => !q.solved).length };
+  return <div className={styles.questions}>
+    <p className={styles.lead}>{d.practiceIntro}</p>
+    <div className={styles.practiceTabs} role="group" aria-label={d.practiceTitle}>
+      {([["all", ListChecks, d.practiceAll], ["solved", BookCheck, d.practiceSolved], ["unsolved", PencilRuler, d.practiceUnsolved]] as const).map(([id, Icon, label]) =>
+        <button key={id} type="button" aria-pressed={show === id} disabled={counts[id] === 0} onClick={() => { setShow(id); paged.setPage(0); }}><Icon size={14} aria-hidden="true" />{label}<small>{counts[id]}</small></button>)}
+    </div>
+    {paged.rows.map((q, i) => <PracticeCard key={`${show}:${q.id}`} q={q} n={paged.offset + i + 1} />)}
+    <QPager paged={paged} label={d.practicePage} anchor="notes-practice" />
+  </div>;
+}
+
+function PracticeCard({ q, n }: { q: PracticeQ; n: number }) {
+  const d = useDict();
+  const { hi } = useT();
+  const [open, setOpen] = useState(false);
+  const marks = hi ? `${q.marks} अंक` : `${q.marks} ${q.marks === 1 ? "mark" : "marks"}`;
+  return <article className={styles.boardQ} data-open={open || undefined} data-practice={q.solved ? "solved" : "unsolved"}>
+    <div className={styles.boardQHead}>
+      <span className={styles.qNo} aria-label={fill(d.questionNo, { n })}>{hi ? "प्र" : "Q"}{n}</span>
+      <h4>{q.q}</h4>
+      <span className={styles.marks} data-marks={q.marks >= 5 ? "5" : q.marks >= 3 ? "3" : "2"}>{marks}</span>
+    </div>
+    <Asked stars={q.stars} boards={q.boards} years={q.years} kind={q.solved ? "solved" : "unsolved"} />
+    <button type="button" className={styles.reveal} aria-expanded={open} onClick={() => setOpen(o => !o)}>{open ? <EyeOff size={15} aria-hidden="true" /> : <Eye size={15} aria-hidden="true" />}
+      {q.solved ? (open ? d.hideSolution : d.showSolution) : (open ? d.hideAnswer : d.showAnswer)}</button>
+    {open && <div className={styles.model}>
+      {q.steps.length > 0 && <ol className={styles.steps}>{q.steps.map((line, i) => <Step key={`${i}:${line}`} line={line} />)}</ol>}
+      {q.answer && <div className={styles.final}><CheckCircle2 size={15} aria-hidden="true" /><b>{d.answer}</b><Points text={q.answer} /></div>}
+      {q.hint && <p className={styles.scheme}><Lightbulb size={14} aria-hidden="true" /><span><b>{d.hint}</b> {q.hint}</span></p>}
+    </div>}
+  </article>;
 }
 
 /** The chalkboard: formula blocks, each line copyable. */
@@ -573,7 +807,8 @@ function Formulas({ title, blocks, shared, subjectName }: { title: string; block
     <p className={styles.boardHead}><span className={styles.boardIcon} aria-hidden="true"><Sigma size={16} /></span>
       <span className={styles.boardTitle}><b>{title}</b><small>{shared ? t(`From the ${subjectName} sheet · ${count} formulas`, `${subjectName} पत्रक से · ${count} सूत्र`) : t(`${count} formulas in this chapter`, `इस अध्याय के ${count} सूत्र`)}</small></span>
       <button type="button" onClick={() => void copy(blocks.map(x => `${x.heading}\n${x.lines.join("\n")}`).join("\n\n"), t("Sheet copied", "पत्रक कॉपी हुआ"))}><Copy size={13} aria-hidden="true" />{t("Copy all", "सब कॉपी करें")}</button></p>
-    <div className={styles.blocks}>{blocks.map((block, i) => <div key={`${i}:${block.heading}`} className={styles.block}>
+    {/* One block fills the sheet's width with its formulas in two columns (user request 2026-12-08: no empty right side). */}
+    <div className={styles.blocks} data-single={blocks.length === 1 || undefined}>{blocks.map((block, i) => <div key={`${i}:${block.heading}`} className={styles.block}>
       <h4>{block.heading}</h4>
       <ol start={firstOf[i] + 1}>{block.lines.map((line, n) => <li key={`${n}:${line}`} data-tone={(firstOf[i] + n) % 6}><span className={styles.formulaNo} aria-hidden="true">{firstOf[i] + n + 1}</span><code>{line}</code><button type="button" aria-label={t(`Copy formula: ${line}`, `सूत्र कॉपी करें: ${line}`)} onClick={() => void copy(line, t("Formula copied", "सूत्र कॉपी हुआ"))}><Copy size={13} aria-hidden="true" /></button></li>)}</ol>
     </div>)}</div>
@@ -595,11 +830,11 @@ function BoardQ({ q, n }: { q: NoteChapter["questions"][number]; n: number }) {
       <h4>{q.q}</h4>
       <span className={styles.marks} data-marks={q.marks >= 5 ? "5" : q.marks >= 3 ? "3" : "2"}>{marks}</span>
     </div>
-    {q.stars && <Stars count={q.stars} />}
+    <Asked stars={q.stars} boards={q.boards} years={q.years} kind="subjective" />
     <button type="button" className={styles.reveal} aria-expanded={open} onClick={() => setOpen(o => !o)}>{open ? <EyeOff size={15} aria-hidden="true" /> : <Eye size={15} aria-hidden="true" />}{open ? t("Hide model answer", "आदर्श उत्तर छिपाएँ") : t("View model answer & marking scheme", "आदर्श उत्तर और अंक योजना देखें")}</button>
     {open && <div className={styles.model}>
       {q.steps.length > 0 && <ol className={styles.steps}>{q.steps.map((line, i) => <Step key={`${i}:${line}`} line={line} />)}</ol>}
-      <p className={styles.final}><CheckCircle2 size={15} aria-hidden="true" /><b>{t("Answer", "उत्तर")}</b>{q.answer}</p>
+      <div className={styles.final}><CheckCircle2 size={15} aria-hidden="true" /><b>{t("Answer", "उत्तर")}</b><Points text={q.answer} /></div>
       <p className={styles.scheme}><Target size={14} aria-hidden="true" /><span><b>{t("How it is marked:", "अंक कैसे मिलते हैं:")}</b> {marks}{scheme}</span></p>
       {q.hint && <p className={styles.scheme}><Lightbulb size={14} aria-hidden="true" /><span><b>{t("Tip:", "सुझाव:")}</b> {q.hint}</span></p>}
     </div>}
@@ -609,7 +844,9 @@ function BoardQ({ q, n }: { q: NoteChapter["questions"][number]; n: number }) {
 /** Ten MCQs: pick an option for instant feedback and the reason; the score updates as you go. */
 function Quiz({ chapter }: { chapter: NoteChapter }) {
   const { hi, t } = useT();
+  const d = useDict();
   const [answers, setAnswers] = useState<Record<string, number>>({});
+  const paged = usePaged(chapter.mcqs);
   const total = chapter.mcqs.length, taken = Object.keys(answers).length;
   const right = chapter.mcqs.filter(m => answers[m.id] === m.correct).length;
   if (!total) return <p className={styles.note}>{t("No objective questions for this chapter yet.", "इस अध्याय के वस्तुनिष्ठ प्रश्न अभी नहीं हैं।")}</p>;
@@ -620,10 +857,12 @@ function Quiz({ chapter }: { chapter: NoteChapter }) {
       <p><b>{taken === total ? verdict : hi ? `${total} में से ${taken} हल किए` : `${taken} of ${total} answered`}</b><span>{taken === total ? (hi ? `आपके ${total} में से ${right} सही हैं।` : `You scored ${right} of ${total}.`) : t("Pick an option to see if it is right, and why.", "विकल्प चुनें: सही है या नहीं, और क्यों, तुरंत दिखेगा।")}</span></p>
       <button type="button" onClick={() => setAnswers({})} disabled={!taken}><RotateCcw size={14} aria-hidden="true" />{t("Retake quiz", "क्विज़ दोबारा दें")}</button>
     </div>
-    <ol className={styles.mcqs}>{chapter.mcqs.map((m, i) => {
+    <ol className={styles.mcqs} start={paged.offset + 1}>{paged.rows.map((m, at) => {
+      const i = paged.offset + at;
       const mine = answers[m.id]; const shown = mine !== undefined;
       return <li key={m.id} data-result={!shown ? undefined : mine === m.correct ? "right" : "wrong"}>
         <p className={styles.mcqQ}><span>{i + 1}</span>{m.q}{m.from && <small>{t(`From ${m.from}`, `${m.from} से`)}</small>}</p>
+        <Asked stars={m.stars} boards={m.boards} years={m.years} kind="objective" />
         <div className={styles.options} role="group" aria-label={t(`Question ${i + 1} options`, `प्रश्न ${i + 1} के विकल्प`)}>
           {m.options.map((option, n) => { const state = !shown ? undefined : n === m.correct ? "correct" : n === mine ? "wrong" : "rest";
             return <button key={n} type="button" data-state={state} disabled={shown} aria-pressed={mine === n} onClick={() => setAnswers(a => ({ ...a, [m.id]: n }))}>
@@ -631,8 +870,17 @@ function Quiz({ chapter }: { chapter: NoteChapter }) {
               {state === "correct" && <CheckCircle2 size={16} aria-label={t("Correct answer", "सही उत्तर")} />}{state === "wrong" && <XCircle size={16} aria-label={t("Your answer", "आपका उत्तर")} />}
             </button>; })}
         </div>
-        {shown && <p className={styles.why}><b>{mine === m.correct ? t("Correct.", "सही।") : t(`The answer is ${LETTERS[m.correct]}.`, `सही उत्तर ${LETTERS[m.correct]} है।`)}</b> {m.why}</p>}
+        {/* Pointwise (user request 2026-12-08): the verdict, the right option, then each reason as its own point. */}
+        {shown && <div className={styles.why}>
+          <p className={styles.whyHead}><b>{mine === m.correct ? t("Correct.", "सही।") : t(`The answer is ${LETTERS[m.correct]}.`, `सही उत्तर ${LETTERS[m.correct]} है।`)}</b></p>
+          <ul className={styles.pointList}>
+            <li data-kind="answer"><b>{t("Answer", "उत्तर")}:</b> {LETTERS[m.correct]}. {m.options[m.correct]}</li>
+            {mine !== m.correct && <li data-kind="yours"><b>{t("Your choice", "आपका उत्तर")}:</b> {LETTERS[mine]}. {m.options[mine]}</li>}
+            {m.why && toPoints(m.why).map((point, n) => <li key={`${n}:${point}`}>{point}</li>)}
+          </ul>
+        </div>}
       </li>;
     })}</ol>
+    <QPager paged={paged} label={d.quizPage} anchor="notes-quiz" />
   </div>;
 }

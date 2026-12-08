@@ -59,7 +59,7 @@ test("timers and the score board", () => {
 test("every dashboard offers its banks: technologies, three boards, government and CA exams, IELTS skills", () => {
   const tech = quizSources("tech"), boards = quizSources("boards"), exams = quizSources("exams"), ielts = quizSources("ielts");
   expect(tech.some(s => s.id === "tech:react")).toBe(true);
-  expect(new Set(boards.map(s => s.group))).toEqual(new Set(["UP Board · Class 10", "UP Board · Class 12", "CBSE Board · Class 10", "CBSE Board · Class 12", "ICSE Board · Class 10", "ICSE Board · Class 12"]));
+  expect(new Set(boards.map(s => s.group))).toEqual(new Set(["UP", "CBSE", "ICSE"].flatMap(board => ["9", "10", "11", "12"].map(cls => `${board} Board · Class ${cls}`))));
   for (const id of ["exam:banks", "exam:railways", "exam:income-tax", "exam:upsc", "exam:state-psc", "exam:defence", "exam:tet"]) expect(exams.some(s => s.id === id)).toBe(true);
   expect(exams.some(s => s.group.startsWith("CA Exams"))).toBe(true);
   expect(ielts.map(s => s.name)).toContain("Reading");

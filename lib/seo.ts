@@ -120,6 +120,13 @@ export const siteKeywords = [
   "free online learning platform", "learn coding online free", "coding interview preparation", "tech interview preparation",
   "previous year question papers with solutions", "free mock test online", "sarkari exam preparation", "government exam questions in Hindi",
   "study material in English and Hindi", "API reference with code examples", "AI study assistant for students",
+  // Board Subject Notes and the Formula Hub (2026-12-08): chapter-wise notes for Class 9 to 12 on /board-exams
+  "Class 12 notes chapter wise", "Class 10 notes chapter wise", "UP Board notes in Hindi", "CBSE Class 12 notes", "Class 12 Physics formulas",
+  "Class 10 Maths formulas", "Class 12 Chemistry formula sheet", "Class 12 Accountancy notes", "board exam notes in Hindi",
+  // Most searched tech phrasings the existing pages answer (2026-12-08): /interview-questions, /workflows, /compare, /learn
+  "React interview questions and answers", "JavaScript interview questions and answers", "Python interview questions and answers",
+  "system design interview preparation", "system design case studies", "how to build AI agents",
+  "Next.js 16 tutorial", "React 19 tutorial", "IELTS band score calculator", "IELTS Writing Task 2 topics",
 ];
 /**
  * What the site is about, for the WebSite structured data (2026-12-06). It used to carry every keyword above, 200 terms,
@@ -369,7 +376,7 @@ export function organizationSchema(prices?: { monthly:number; yearly:number }) {
     // No email: it would put a plaintext address in every page's HTML for harvesters (and SEO checkers' plaintext-email
     // test); the Contact page URL stands in, and components/email-link.tsx shows the address there.
     telephone: SUPPORT.phone, address: { "@type": "PostalAddress", ...ADDRESS },
-    contactPoint: { "@type": "ContactPoint", contactType: "customer support", url: new URL("/contact", url).href, telephone: SUPPORT.phone, areaServed: "IN", availableLanguage: ["English"] },
+    contactPoint: { "@type": "ContactPoint", contactType: "customer support", url: new URL("/contact", url).href, telephone: SUPPORT.phone, areaServed: "IN", availableLanguage: HINDI_ENABLED ? ["English", "Hindi"] : ["English"] },
     sameAs: SOCIAL_PROFILES.map(item => item.href),
     knowsAbout: [
       "React 19", "Next.js 16", "TypeScript", "JavaScript", "Python 3.12", "Node.js", "System design",
