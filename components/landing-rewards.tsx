@@ -1,178 +1,224 @@
 "use client";
 
 import Link from "@/components/site-link";
-import { ArrowDownToLine, Banknote, BadgeCheck, Building2, CalendarClock, Check, Gift, Landmark, LockKeyhole, LockKeyholeOpen, ReceiptText, RotateCcw, ShieldCheck, Smartphone, Wallet, type LucideIcon } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { ArrowRight, BadgeCheck, Banknote, Pointer, CreditCard, FileX2, Gift, Landmark, LogIn, ReceiptText, RotateCcw, ShieldCheck, Smartphone, Sparkles, Undo2, Wallet, Zap, type LucideIcon } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useLanguage } from "./language-provider";
 import home from "./landing-home.module.css";
 import frame from "./landing-section.module.css";
 import styles from "./landing-rewards.module.css";
 import { WALLET_FEATURES, WALLET_STEPS, type WalletFeature, type WalletStep } from "@/lib/landing-rewards";
-import { formatRupees, WALLET_HOLD_DAYS, type WalletSummary } from "@/lib/wallet";
+import { formatRupees, isWalletSummary, type WalletSummary } from "@/lib/wallet";
 
-const FEATURE_ICON: Record<WalletFeature["id"], LucideIcon> = { balance: Wallet, countdown: CalendarClock, upi: Smartphone, bank: Building2, status: ReceiptText, returns: RotateCcw, private: ShieldCheck, fair: Banknote };
-const STEP_ICON: Record<WalletStep["id"], LucideIcon> = { credit: Gift, unlock: LockKeyhole, withdraw: ArrowDownToLine, track: ReceiptText };
-const ADVANCE_MS = 4800;
-
-/** When each moment happens, on the track, and the bank stamp the cheque carries at that moment. */
-const WHEN: Record<WalletStep["id"], [string, string]> = { credit: ["Day 0", "दिन 0"], unlock: [`Day 1–${WALLET_HOLD_DAYS}`, `दिन 1–${WALLET_HOLD_DAYS}`], withdraw: [`Day ${WALLET_HOLD_DAYS}`, `दिन ${WALLET_HOLD_DAYS}`], track: ["Always", "हमेशा"] };
-const STAMP: Record<WalletStep["id"], [string, string]> = {
-  credit: ["Credited", "जमा हुआ"], unlock: [`Unlocks on day ${WALLET_HOLD_DAYS}`, `दिन ${WALLET_HOLD_DAYS} को अनलॉक`], withdraw: ["Paid by UPI / IMPS", "UPI / IMPS से भुगतान"], track: ["UTR ••••4271", "UTR ••••4271"],
+const FEATURE_ICON: Record<WalletFeature["id"], LucideIcon> = { cash: Banknote, forms: FileX2, fast: Zap, private: ShieldCheck };
+const STEP_ICON: Record<WalletStep["id"], LucideIcon> = { signin: LogIn, reveal: Sparkles, return: Undo2, track: ReceiptText };
+const STATE: Record<NonNullable<WalletSummary["reward"]>["state"], [string, string]> = {
+  waiting: ["comes back to you when you subscribe", "सदस्यता लेते ही आपको वापस"], sending: ["on its way to your account", "आपके खाते की ओर"], paid: ["sent to your account", "आपके खाते में भेजा गया"],
+  withdrawn: ["withdrawn to your account", "आपके खाते में निकाला गया"], cancelled: ["cancelled", "रद्द"],
 };
+/** Share of the foil to clear before the demo card opens by itself. */
+const OPEN_AT = 0.45;
+/** How long each timeline step stays active while the section steps on its own. */
+const STEP_MS = 3600;
 
 /**
- * Welcome rewards: the MCB Wallet (user requests 2026-12-07; redesigned four times the same day, last as "more
- * creative, professional, compact and unique"). The reward is a sealed cheque made out to the visitor, its amount in
- * sealed boxes; a bank stamp on it changes with the four moments on the day track beside it, which steps on its own
- * while in view until the visitor picks one. Below: everything the wallet does, as one compact strip. A signed-in
- * visitor also sees their own balance. The section never states the reward's amount.
- * Content: lib/landing-rewards.ts; wallet: lib/server/wallet.ts.
+ * Welcome rewards (user requests 2026-12-07, 2026-12-08; redesigned 2026-12-08: "more creative and professional … very
+ * neat & clean"). One panel: on the left a scratch card the visitor can actually scratch (a demo: it reveals that the
+ * amount is sealed in their own wallet, never a number), on the right the four moments of a reward as a quiet timeline
+ * with the call to action and, for a signed-in visitor, where their own reward stands. Below, four promises and the
+ * terms. Content: lib/landing-rewards.ts; the wallet itself: lib/server/wallet.ts and components/wallet-chip.tsx.
  */
 export function LandingRewards() {
   const { language } = useLanguage(); const hi = language === "hi"; const l = hi ? 1 : 0;
-  const [step, setStep] = useState(0);
-  const [held, setHeld] = useState(false);
   const [wallet, setWallet] = useState<WalletSummary | null>(null);
+  const [inView, setInView] = useState(false);
+  const [step, setStep] = useState(0);
+  const [paused, setPaused] = useState(false);
   const root = useRef<HTMLElement>(null);
 
-  // The track advances on its own only while the section is on screen, never after the visitor has chosen a step,
-  // and not at all when motion is reduced.
+  // Reveal on first scroll into view; the timeline then steps on its own while visible, unless paused (hover, focus,
+  // a chosen step) or the visitor prefers reduced motion.
   useEffect(() => {
-    if (held || typeof IntersectionObserver === "undefined" || matchMedia("(prefers-reduced-motion: reduce)").matches || !root.current) return;
-    let timer: ReturnType<typeof setInterval> | undefined;
-    const observer = new IntersectionObserver(([entry]) => {
-      clearInterval(timer);
-      if (entry.isIntersecting) timer = setInterval(() => setStep(value => (value + 1) % WALLET_STEPS.length), ADVANCE_MS);
-    }, { threshold: 0.35 });
-    observer.observe(root.current);
-    return () => { observer.disconnect(); clearInterval(timer); };
-  }, [held]);
+    const el = root.current; if (!el || typeof IntersectionObserver === "undefined") { setInView(true); return; }
+    const observer = new IntersectionObserver(([entry]) => { if (entry.isIntersecting) setInView(true); }, { threshold: 0.2 });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+  useEffect(() => {
+    if (!inView || paused || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const timer = setInterval(() => setStep(n => (n + 1) % WALLET_STEPS.length), STEP_MS);
+    return () => clearInterval(timer);
+  }, [inView, paused]);
 
   // A signed-in visitor's own wallet, checked once the page has settled; guests get a 401 and see the tour only.
   useEffect(() => {
     let live = true;
-    const kick = setTimeout(() => { fetch("/api/wallet", { cache: "no-store", credentials: "same-origin" }).then(r => r.ok ? r.json() : null).then((data: WalletSummary | null) => { if (live && data?.enabled && typeof data.balance === "number" && typeof data.locked === "number") setWallet(data); }).catch(() => {}); }, 2500);
+    const kick = setTimeout(() => { fetch("/api/wallet", { cache: "no-store", credentials: "same-origin" }).then(r => r.ok ? r.json() : null).then((data: unknown) => { if (live && isWalletSummary(data)) setWallet(data); }).catch(() => {}); }, 2500);
     return () => { live = false; clearTimeout(kick); };
   }, []);
+  const mine = wallet?.reward ?? null;
 
-  const pick = (index: number) => { setHeld(true); setStep(index); };
-  const current = WALLET_STEPS[step];
-  const unlock = wallet?.unlocksAt ? new Date(wallet.unlocksAt).toLocaleDateString(hi ? "hi-IN" : "en-IN", { day: "numeric", month: "short", timeZone: "Asia/Kolkata" }) : null;
-
-  return <section ref={root} id="rewards" className={`${frame.section} ${styles.section}`} aria-labelledby="rewards-title"><div className={home.inner}>
+  return <section ref={root} id="rewards" className={`${frame.section} ${styles.section}`} data-in={inView || undefined} aria-labelledby="rewards-title"><div className={home.inner}>
     <header className={frame.head}>
       <div>
         <p className={frame.kicker}><Gift size={14} aria-hidden="true" />{hi ? "स्वागत उपहार" : "Welcome rewards"}<span>MCB Wallet</span></p>
-        <h2 id="rewards-title">{hi ? "एक वॉलेट जो पढ़ाई का इनाम नकद में देता है।" : "A wallet that pays you back for learning."}</h2>
+        <h2 id="rewards-title">{hi ? <>आपका पहला साइन इन, <em>एक नकद सरप्राइज़</em> के साथ।</> : <>Your first sign-in comes with <em>a cash surprise</em>.</>}</h2>
       </div>
-      <p className={frame.lede}>{hi ? `सदस्यता लें, और एक सील बंद नकद उपहार आपके MCB वॉलेट में आता है। राशि एक सरप्राइज़ है; ${WALLET_HOLD_DAYS} दिन बाद उसे UPI या बैंक खाते में तुरंत भेजें।` : `Subscribe, and a sealed cash reward lands in your MCB Wallet. The amount is a surprise; ${WALLET_HOLD_DAYS} days later, send it to your UPI ID or bank account instantly.`}</p>
+      <p className={frame.lede}>{hi ? "हर नए सदस्य के वॉलेट में एक सील बंद स्वागत कार्ड इंतज़ार करता है। खुरचकर राशि देखें; सदस्यता लेते ही यह उसी UPI ID, कार्ड या बैंक खाते में लौट आता है जिससे आपने भुगतान किया।" : "Every new member finds a sealed welcome card in their wallet. Scratch it to see the amount; when you subscribe, it goes straight back to the UPI ID, card or bank account you paid with."}</p>
     </header>
 
-    <div className={styles.stage}>
-      {/* What the moment looks like (user request 2026-12-07): each step on the track has its own scene, in the same
-          security-paper style: the sealed cheque, the unlock countdown, the transfer slip and the wallet statement.
-          Decorative; the words repeat the track's, and the live region is the track's note. */}
-      <div className={styles.sceneWrap} aria-hidden="true">
-        <Scene key={current.id} id={current.id} hi={hi} />
+    <div className={styles.panel}>
+      <div className={styles.cardSide}>
+        <DemoCard hi={hi} />
+        <WalletStatus key={WALLET_STEPS[step].id} id={WALLET_STEPS[step].id} hi={hi} />
+        <div className={styles.rail} data-step={WALLET_STEPS[step].id} aria-hidden="true">
+          <span className={styles.railEnd}><Wallet size={14} />MCB Wallet</span>
+          <span className={styles.railTrack}><i className={styles.railCoin}>₹</i></span>
+          <span className={styles.railEnd} data-kind="you"><Undo2 size={14} />{hi ? "जहाँ भुगतान किया" : "Where you paid"}</span>
+        </div>
+        <p className={styles.methods} aria-label={hi ? "जहाँ लौटता है" : "Where it returns"}>
+          <span><Smartphone size={13} aria-hidden="true" />UPI</span><span><CreditCard size={13} aria-hidden="true" />{hi ? "कार्ड" : "Card"}</span><span><Landmark size={13} aria-hidden="true" />{hi ? "बैंक खाता" : "Bank account"}</span>
+        </p>
       </div>
 
-      <div className={styles.side}>
-        <ol className={styles.track} style={{ ["--p" as string]: step / (WALLET_STEPS.length - 1) }}>
-          {WALLET_STEPS.map((item, index) => { const Icon = STEP_ICON[item.id]; const active = index === step; return <li key={item.id} data-past={index < step || undefined}>
-            <button type="button" aria-pressed={active} onClick={() => pick(index)}>
-              <small className={styles.when}>{WHEN[item.id][l]}</small>
-              <span className={styles.dot} aria-hidden="true"><Icon size={15} /></span>
-              <b>{item.name[l]}</b>
-              {active && !held && <span className={styles.timer} aria-hidden="true" />}
-            </button>
+      <div className={styles.flowSide}>
+        <h3 className={styles.flowTitle}>{hi ? "यह कैसे काम करता है" : "How it works"}</h3>
+        <ol className={styles.steps} style={{ ["--p" as string]: step / (WALLET_STEPS.length - 1) }} onPointerEnter={() => setPaused(true)} onPointerLeave={() => setPaused(false)} onFocus={() => setPaused(true)} onBlur={() => setPaused(false)}>
+          {WALLET_STEPS.map((item, index) => { const Icon = STEP_ICON[item.id]; return <li key={item.id} data-state={index === step ? "on" : index < step ? "past" : undefined} style={{ ["--i" as string]: index }}>
+            <button type="button" className={styles.stepIcon} aria-pressed={index === step} aria-label={item.name[l]} onClick={() => { setStep(index); setPaused(true); }}><Icon size={16} aria-hidden="true" /></button>
+            <div>
+              <p className={styles.stepHead}><b>{index + 1}. {item.name[l]}</b><small>{item.when[l]}</small></p>
+              <p className={styles.stepNote}>{item.note[l]}</p>
+            </div>
           </li>; })}
         </ol>
-        <p key={current.id} className={styles.note} aria-live="polite">{current.note[l]}</p>
         <div className={styles.cta}>
-          <Link className={frame.cta} href="/subscribe">{hi ? "सदस्यता लें और उपहार पाएँ" : "Subscribe and get your reward"}</Link>
-          <Link className={styles.secondary} href="/sign-up">{hi ? "या 1 दिन निःशुल्क आज़माएँ" : "Or try free for a day"}</Link>
+          {wallet
+            ? <Link className={frame.cta} href="/subscribe">{hi ? "सदस्यता लें और उपहार पाएँ" : "Subscribe and get your reward"}<ArrowRight size={16} aria-hidden="true" /></Link>
+            : <Link className={frame.cta} href="/sign-up">{hi ? "साइन अप करें और अपना कार्ड खुरचें" : "Sign up and scratch your card"}<ArrowRight size={16} aria-hidden="true" /></Link>}
+          {!wallet && <Link className={styles.secondary} href="/subscribe">{hi ? "या सीधे सदस्यता लें" : "Or subscribe now"}</Link>}
         </div>
-        {wallet && <p className={styles.mine}><Wallet size={15} aria-hidden="true" />
-          {hi ? "आपका वॉलेट: " : "Your wallet: "}<b>{formatRupees(wallet.balance)}</b>
-          {wallet.locked > 0 && unlock && <span>{hi ? `· ${formatRupees(wallet.locked)} ${unlock} को अनलॉक` : `· ${formatRupees(wallet.locked)} unlocks ${unlock}`}</span>}
+        {mine && <p className={styles.mine}>{mine.sealed ? <Gift size={15} aria-hidden="true" /> : <Wallet size={15} aria-hidden="true" />}
+          {mine.sealed
+            ? (hi ? "आपका सील बंद कार्ड ऊपर वॉलेट में इंतज़ार कर रहा है।" : "Your sealed card is waiting in the wallet at the top of the page.")
+            : <>{hi ? "आपका उपहार: " : "Your reward: "}<b>{formatRupees(mine.amount ?? 0)}</b><span>· {STATE[mine.state][l]}</span></>}
         </p>}
       </div>
     </div>
 
-    <div className={styles.features}>
-      <h3>{hi ? "आपका वॉलेट क्या-क्या करता है" : "Everything your wallet does"}</h3>
-      <ul>
-        {WALLET_FEATURES.map(item => { const Icon = FEATURE_ICON[item.id]; return <li key={item.id}><span className={styles.featureIcon} aria-hidden="true"><Icon size={16} /></span><b>{item.name[l]}</b><small>{item.note[l]}</small></li>; })}
-      </ul>
-      <small className={styles.terms}>{hi ? "एक खाते पर एक स्वागत उपहार। उपहार निकालने से पहले भुगतान वापस होने पर उपहार रद्द हो जाता है।" : "One welcome reward per account. If the payment is refunded before the reward is withdrawn, the reward is cancelled."}</small>
-    </div>
+    <ul className={styles.promises}>
+      {WALLET_FEATURES.map(item => { const Icon = FEATURE_ICON[item.id]; return <li key={item.id}><span className={styles.promiseIcon} aria-hidden="true"><Icon size={16} /></span><span><b>{item.name[l]}</b><small>{item.note[l]}</small></span></li>; })}
+    </ul>
+    <p className={styles.terms}><RotateCcw size={13} aria-hidden="true" />{hi ? "एक खाते पर एक स्वागत उपहार। यह आपकी पहली सदस्यता के भुगतान वाली विधि में लौटता है; बैंक या UPI ऐप इसे MasterClass से रिफ़ंड के रूप में दिखाता है।" : "One welcome reward per account. It goes back to the payment method of your first subscription payment; your bank or UPI app shows it as a refund from MasterClass."}</p>
   </div></section>;
 }
 
-/** One moment's picture. Its key changes with the step, so each scene plays its entrance afresh. */
-function Scene({ id, hi }: { id: WalletStep["id"]; hi: boolean }) {
-  const l = hi ? 1 : 0;
+/**
+ * A mock of the header wallet's status (components/wallet-chip.tsx), one per timeline step: sealed, revealed, on its
+ * way (sending) and landed (paid) with its bank reference. Keyed by step so each state plays its entrance afresh.
+ * Decorative: the timeline says the same in words. Never shows an amount.
+ */
+function WalletStatus({ id, hi }: { id: WalletStep["id"]; hi: boolean }) {
   const t = (en: string, hindi: string) => hi ? hindi : en;
-  if (id === "credit") return <div className={styles.cheque} data-scene="credit">
-    <div className={styles.chequeTop}>
-      <span className={styles.bank}><span className={styles.bankMark}><Wallet size={15} /></span><b>MCB Wallet</b><small>{t("Welcome reward", "स्वागत उपहार")}</small></span>
-      <span className={styles.date}><small>{t("Date", "दिनांक")}</small><b>{t("Your payment day", "भुगतान के दिन")}</b></span>
-    </div>
-    <p className={styles.payee}><small>{t("Pay", "भुगतान करें")}</small><b className={styles.ink}>{t("You, our new member", "आपको, नए सदस्य को")}</b></p>
-    <div className={styles.amountRow}>
-      <p className={styles.words}><small>{t("Rupees", "रुपये")}</small><b className={styles.ink} style={{ animationDelay: ".55s" }}>{t("Sealed until you subscribe", "सील बंद, सदस्यता पर खुलेगा")}</b></p>
-      <p className={styles.boxes}><span>₹</span><i>?</i><i>?</i><i>?</i></p>
-    </div>
-    <div className={styles.chequeFoot}>
-      <span className={styles.micr}>⑈ 000{WALLET_HOLD_DAYS} ⑈ UPI ⑆ IMPS ⑈</span>
-      <span className={styles.sign}><i>MasterClass</i><small>{t("Authorised signatory", "अधिकृत हस्ताक्षर")}</small></span>
-    </div>
-    <span className={styles.seal}><Gift size={18} /></span>
-    <span className={styles.stamp}>{STAMP.credit[l]}</span>
+  const view: Record<WalletStep["id"], [LucideIcon, string, string, string]> = {
+    signin: [Gift, t("Sealed welcome card", "सील बंद स्वागत कार्ड"), t("Waiting in your wallet", "आपके वॉलेट में इंतज़ार"), "sealed"],
+    reveal: [Sparkles, t("Reward revealed", "उपहार खुल गया"), t("₹ ? · comes back when you subscribe", "₹ ? · सदस्यता लेते ही वापस"), "waiting"],
+    return: [Undo2, t("On its way", "रास्ते में"), t("To yo•••@upi, the UPI ID you paid with", "yo•••@upi पर, जिससे भुगतान किया"), "sending"],
+    track: [BadgeCheck, t("Landed in your account", "आपके खाते में पहुँचा"), t("Bank ref ••••4271", "बैंक संदर्भ ••••4271"), "paid"],
+  };
+  const [Icon, title, note, state] = view[id];
+  return <div className={styles.status} data-state={state} aria-hidden="true">
+    <span className={styles.statusIcon}><Icon size={16} /></span>
+    <span className={styles.statusText}><b>{title}</b><small>{note}</small></span>
+    <span className={styles.statusTag}>{state === "sealed" ? t("New", "नया") : state === "waiting" ? t("Waiting", "प्रतीक्षा") : state === "sending" ? t("Sending", "भेजा जा रहा") : t("Paid", "भेजा गया")}</span>
+    {state === "sending" && <span className={styles.statusBar}><i /></span>}
   </div>;
+}
 
-  if (id === "unlock") return <div className={styles.card} data-scene="unlock">
-    <div className={styles.chequeTop}>
-      <span className={styles.bank}><span className={styles.bankMark}><CalendarClock size={15} /></span><b>{t("Unlock countdown", "अनलॉक काउंटडाउन")}</b><small>{t("Your reward is held safely", "आपका उपहार सुरक्षित रखा है")}</small></span>
-      <span className={styles.lock}><LockKeyhole size={22} className={styles.shut} /><LockKeyholeOpen size={22} className={styles.open} /></span>
-    </div>
-    <ol className={styles.days}>
-      {Array.from({ length: WALLET_HOLD_DAYS }, (_, i) => <li key={i} style={{ ["--i" as string]: i }}><small>{t("Day", "दिन")}</small><b>{i + 1}</b><Check size={14} /></li>)}
-    </ol>
-    <div className={styles.meter}><i /></div>
-    <p className={styles.cardFoot}><span>{t("Keep learning; the days count down on their own.", "पढ़ते रहिए; दिन अपने आप गिने जाते हैं।")}</span><span className={styles.stamp} data-step="unlock">{STAMP.unlock[l]}</span></p>
-  </div>;
+/**
+ * The demo scratch card: gold foil on a canvas, cleared with a finger or mouse (destination-out), opening once
+ * OPEN_AT of it is gone, or with the button for keyboard and screen-reader users. Under the foil there is no amount:
+ * the real one is sealed in the visitor's own wallet (the section never states it).
+ */
+function DemoCard({ hi }: { hi: boolean }) {
+  const t = (en: string, hindi: string) => hi ? hindi : en;
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const [open, setOpen] = useState(false);
+  const drawing = useRef(false);
+  const strokes = useRef(0);
 
-  if (id === "withdraw") return <div className={styles.card} data-scene="withdraw">
-    <div className={styles.chequeTop}>
-      <span className={styles.bank}><span className={styles.bankMark}><ArrowDownToLine size={15} /></span><b>{t("Withdrawal slip", "निकासी पर्ची")}</b><small>{t("Whole balance, no minimum", "पूरी राशि, कोई न्यूनतम नहीं")}</small></span>
-      <span className={styles.methods}><span data-on=""><Smartphone size={13} />UPI</span><span><Building2 size={13} />{t("Bank", "बैंक")}</span></span>
-    </div>
-    <div className={styles.route}>
-      <span className={styles.end}><span className={styles.bankMark}><Wallet size={15} /></span><b>MCB Wallet</b><small>₹ ??</small></span>
-      <span className={styles.path}><i className={styles.coin}>₹</i></span>
-      <span className={styles.end}><span className={styles.bankMark} data-kind="you"><Landmark size={15} /></span><b>yourname@bank</b><small>{t("Your account", "आपका खाता")}</small></span>
-    </div>
-    <p className={styles.cardFoot}><span className={styles.paid}><BadgeCheck size={16} />{t("Paid by UPI / IMPS in seconds", "UPI / IMPS से सेकंडों में भुगतान")}</span><span className={styles.stamp} data-step="withdraw">{t("Sent", "भेजा गया")}</span></p>
-  </div>;
+  const paint = useCallback(() => {
+    const el = canvas.current; if (!el) return;
+    const box = el.getBoundingClientRect(), ratio = window.devicePixelRatio || 1;
+    el.width = Math.max(1, Math.round(box.width * ratio)); el.height = Math.max(1, Math.round(box.height * ratio));
+    const ctx = el.getContext("2d"); if (!ctx) return;
+    ctx.scale(ratio, ratio);
+    const gold = ctx.createLinearGradient(0, 0, box.width, box.height);
+    gold.addColorStop(0, "#e8c97a"); gold.addColorStop(.3, "#f4e2b0"); gold.addColorStop(.48, "#d9c2f0"); gold.addColorStop(.62, "#bfe6dc"); gold.addColorStop(.8, "#f1d58d"); gold.addColorStop(1, "#c99a3c");
+    ctx.fillStyle = gold; ctx.fillRect(0, 0, box.width, box.height);
+    // A faint pattern of ₹ marks, like security print, offset every other row.
+    ctx.fillStyle = "rgba(90, 64, 12, .12)"; ctx.font = "700 14px system-ui, sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    for (let y = 12, row = 0; y < box.height; y += 24, row++) for (let x = row % 2 ? 22 : 10; x < box.width; x += 26) ctx.fillText("₹", x, y);
+    // The label on a soft plate so it reads over the pattern.
+    const label = hi ? "खुरचें और देखें" : "SCRATCH TO REVEAL";
+    ctx.font = "800 13px system-ui, sans-serif";
+    const w = ctx.measureText(label).width + 36;
+    ctx.fillStyle = "rgba(255, 250, 235, .82)"; ctx.beginPath(); ctx.roundRect(box.width / 2 - w / 2, box.height / 2 - 16, w, 32, 16); ctx.fill();
+    ctx.fillStyle = "#6b4a0c"; ctx.fillText(label.split("").join(String.fromCharCode(8202)), box.width / 2, box.height / 2 + 1);
+  }, [hi]);
+  useEffect(() => { if (!open) paint(); }, [open, paint]);
 
-  const rows: [LucideIcon, string, string, string, string][] = [
-    [Gift, t("Welcome reward", "स्वागत उपहार"), t("Credited", "जमा"), "+₹??", "in"],
-    [LockKeyholeOpen, t(`Unlocked after ${WALLET_HOLD_DAYS} days`, `${WALLET_HOLD_DAYS} दिन बाद अनलॉक`), t("Ready to withdraw", "निकासी के लिए तैयार"), "₹??", "ready"],
-    [Landmark, t("Withdrawal to UPI", "UPI में निकासी"), t("Paid · UTR ••••4271", "भेजा गया · UTR ••••4271"), "−₹??", "out"],
-    [RotateCcw, t("If a payout fails", "अगर निकासी विफल हो"), t("Returned to wallet", "वॉलेट में वापस"), "↺", "back"],
-  ];
-  return <div className={styles.card} data-scene="track">
-    <div className={styles.chequeTop}>
-      <span className={styles.bank}><span className={styles.bankMark}><ReceiptText size={15} /></span><b>{t("Wallet statement", "वॉलेट विवरण")}</b><small>{t("Every rupee, with its bank reference", "हर रुपया, बैंक संदर्भ के साथ")}</small></span>
+  const scratch = (event: React.PointerEvent<HTMLCanvasElement>) => {
+    if (!drawing.current || open) return;
+    const el = event.currentTarget, ctx = el.getContext("2d"); if (!ctx) return;
+    const box = el.getBoundingClientRect();
+    ctx.globalCompositeOperation = "destination-out";
+    ctx.beginPath(); ctx.arc(event.clientX - box.left, event.clientY - box.top, 18, 0, Math.PI * 2); ctx.fill();
+    // Measure the cleared share every few strokes, not on every move.
+    if (++strokes.current % 8) return;
+    const data = ctx.getImageData(0, 0, el.width, el.height).data;
+    let clear = 0; for (let i = 3; i < data.length; i += 64) if (data[i] === 0) clear++;
+    if (clear / (data.length / 64) >= OPEN_AT) setOpen(true);
+  };
+
+  // A gentle 3D tilt that follows the pointer (fine pointers only; CSS drops it for reduced motion).
+  const tilt = (event: React.PointerEvent<HTMLDivElement>) => {
+    if (event.pointerType !== "mouse" || drawing.current) return;
+    const box = event.currentTarget.getBoundingClientRect();
+    event.currentTarget.style.setProperty("--ry", `${((event.clientX - box.left) / box.width - .5) * 10}deg`);
+    event.currentTarget.style.setProperty("--rx", `${((event.clientY - box.top) / box.height - .5) * -8}deg`);
+  };
+  const untilt = (event: React.PointerEvent<HTMLDivElement>) => { event.currentTarget.style.removeProperty("--rx"); event.currentTarget.style.removeProperty("--ry"); };
+
+  const [touched, setTouched] = useState(false);
+  return <div className={styles.demoFrame} data-open={open || undefined} onPointerMove={tilt} onPointerLeave={untilt}>
+    <span className={styles.sparkles} aria-hidden="true">{Array.from({ length: 6 }, (_, i) => <i key={i} style={{ ["--n" as string]: i }} />)}</span>
+    <div className={styles.demo}>
+    <div className={styles.demoTop}>
+      <span className={styles.demoMark} aria-hidden="true"><Wallet size={15} /></span>
+      <span><b>MCB Wallet</b><small>{t("Welcome reward · demo card", "स्वागत उपहार · डेमो कार्ड")}</small></span>
+      <span className={styles.demoChip}>{t("New member", "नया सदस्य")}</span>
     </div>
-    <ul className={styles.ledger}>
-      {rows.map(([Icon, name, note, amount, kind], i) => <li key={name} style={{ ["--i" as string]: i }}>
-        <span className={styles.ledgerIcon} data-kind={kind}><Icon size={14} /></span>
-        <span><b>{name}</b><small>{note}</small></span>
-        <em data-kind={kind}>{amount}</em>
-      </li>)}
-    </ul>
-    <span className={styles.stamp} data-step="track" data-pos="corner">{STAMP.track[l]}</span>
-  </div>;
+    <span className={styles.perf} aria-hidden="true" />
+    <div className={styles.window}>
+      <div className={styles.prize} aria-live="polite">
+        {open ? <>
+          <b className={styles.prizeAmount}>₹ ?</b>
+          <span>{t("Your real amount is sealed in your own wallet.", "आपकी असली राशि आपके अपने वॉलेट में सील बंद है।")}</span>
+          <span className={styles.burst} aria-hidden="true">{Array.from({ length: 12 }, (_, i) => <i key={i} style={{ ["--a" as string]: `${i * 30}deg` }} />)}</span>
+        </> : <span className={styles.srOnly}>{t("A demo scratch card. Scratch it, or use the button below.", "एक डेमो स्क्रैच कार्ड। इसे खुरचें, या नीचे का बटन दबाएँ।")}</span>}
+      </div>
+      {!open && <span className={styles.shine} aria-hidden="true" />}
+      {!open && !touched && <span className={styles.hint} aria-hidden="true"><Pointer size={22} /></span>}
+      {!open && <canvas ref={canvas} className={styles.foil} aria-hidden="true"
+        onPointerDown={e => { drawing.current = true; setTouched(true); e.currentTarget.setPointerCapture(e.pointerId); scratch(e); }}
+        onPointerMove={scratch} onPointerUp={() => { drawing.current = false; }} onPointerCancel={() => { drawing.current = false; }} />}
+    </div>
+    <div className={styles.demoFoot}>
+      {open
+        ? <button type="button" className={styles.demoButton} onClick={() => { strokes.current = 0; setOpen(false); }}><RotateCcw size={14} aria-hidden="true" />{t("Seal it again", "फिर से सील करें")}</button>
+        : <button type="button" className={styles.demoButton} onClick={() => setOpen(true)}><Sparkles size={14} aria-hidden="true" />{t("Reveal it", "खोलें")}</button>}
+      <small>{t("Try it: this is how your card opens.", "आज़माएँ: आपका कार्ड ऐसे ही खुलता है।")}</small>
+    </div>
+  </div></div>;
 }

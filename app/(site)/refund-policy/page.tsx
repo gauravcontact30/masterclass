@@ -25,6 +25,7 @@ const ENGLISH = <>
   <p>Write to us through <Link href="/contact">contact &amp; support</Link> within 30 days of the charge. Include the email address on your account and the Razorpay payment ID from your receipt or bank statement.</p>
   <h2>Refund timeline</h2>
   <p>Approved refunds are issued within 5–7 working days to the original payment method (card, UPI, net banking or wallet). Your bank may take a few more days to show the amount. We will tell you by email when a refund is issued, or why it was declined.</p>
+  <p>Welcome rewards from the MCB Wallet are sent back to the payment method of your first subscription payment as a partial refund, so your bank or UPI app shows them as a refund from MasterClass. A later refund of that payment is limited to the amount not already returned.</p>
   <h2>Related policies</h2>
   <p>For membership and payment terms, see our <Link href="/terms">terms &amp; conditions</Link>. How we handle payment data is set out in the <Link href="/privacy">privacy policy</Link>.</p>
 </>;

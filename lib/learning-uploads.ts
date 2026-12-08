@@ -83,7 +83,7 @@ export const DASHBOARD_PAGES: PageOption[] = [
   page("learning", "competitive-exams", "Competitive Exams", "defence bank railway tet isro upsc ssc jee neet gate government entrance"),
   page("learning", "ielts", "IELTS Preparation", "ielts english band academic general training listening reading writing speaking"),
   page("learning", "bookmark", "Bookmark", "saved favourites"),
-  page("professional", "official-docs", "Official Docs", "documentation reference"), page("professional", "techy", "Techy", "technology"),
+  page("professional", "official-docs", "Official Docs", "documentation reference"), page("professional", "techy", "Techy", "technology"), page("professional", "tech-notes", "Tech Notes", "study notes"),
   page("professional", "api-docs", "API Docs", "reference endpoints"), page("professional", "workflow", "Workflow", "agents langchain"),
   page("professional", "certifications", "Certifications", "exam certificate aws roadmap"),
   page("professional", "lessons", "Lessons", "course"), page("professional", "quiz", "Quiz", "test practice"),

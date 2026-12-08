@@ -30,7 +30,7 @@ export function sidebarSuggestions(access: PreparationAccess, hi: boolean): Side
     { id: "page:bookmark", label: "Bookmark", hint: hi ? "पेज" : "Page", scope: "pages", href: "/learning/bookmark", keywords: "bookmarks saved" },
   ];
   const professional: SidebarSuggestion[] = [
-    ["techy", "Techy", "interview answers quiz code examples corporate english"], ["api-docs", "API Docs", "api reference identifiers hooks functions classes"],
+    ["techy", "Techy", "interview answers quiz code examples corporate english"], ["tech-notes", "Tech Notes", "study notes langchain langgraph nextjs react python typescript tanstack redis supabase testing system design dsa"], ["api-docs", "API Docs", "api reference identifiers hooks functions classes"],
     ["workflow", "Workflow", "agentic ai single agent multi agent langchain langgraph langsmith deep agents integrations workflow supervisor"],
     ["certifications", "Certifications", "certification certificate exam aws system design claude code n8n agentic ai langchain langgraph langsmith langflow roadmap"],
     ["lessons", "Lessons", "lessons articles syllabus reading"], ["quiz", "Quiz", "quiz test multiple choice score"],

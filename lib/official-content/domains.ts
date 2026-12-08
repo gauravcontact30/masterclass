@@ -81,6 +81,8 @@ const API_EXTRA_HOSTS: Record<string, string[]> = {
   dsa: ["docs.python.org", "developer.mozilla.org", "wiki.python.org"],
   fastapi: ["fastapi.tiangolo.com", "www.starlette.io", "starlette.dev"],
   langserve: ["github.com", "python.langchain.com", "docs.langchain.com"],
+  // 2026-12-08: Langfuse (lib/api-docs-langfuse.ts).
+  langfuse: ["langfuse.com", "python.reference.langfuse.com", "js.reference.langfuse.com", "api.reference.langfuse.com"],
   nestjs: ["docs.nestjs.com"],
   tanstack: ["tanstack.com"],
   zustand: ["zustand.docs.pmnd.rs"],

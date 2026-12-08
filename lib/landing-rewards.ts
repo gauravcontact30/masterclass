@@ -1,34 +1,27 @@
 /**
- * The landing page's Welcome rewards (user requests 2026-12-07): the MCB Wallet, shown as the four moments a new
- * member lives through, and everything the wallet does. Every line matches what the
- * platform does (lib/server/wallet.ts, supabase/migrations/0062_wallet.sql): a welcome reward picked at random on the
- * first subscription payment, unlocked after WALLET_HOLD_DAYS days, the whole unlocked balance withdrawn by UPI or IMPS
- * through the payout partner, every payout tracked with its bank reference, a failed one returned to the wallet, a
- * refund before withdrawal cancelling the reward, and only a masked account kept.
- * The section never states the amount (user rule 2026-12-07): the reward is a mystery until it lands in the wallet.
+ * The landing page's Welcome rewards (user requests 2026-12-07, 2026-12-08; redesigned 2026-12-08 "more creative and
+ * professional … very neat & clean"). Every line matches what the platform does (lib/server/wallet.ts,
+ * supabase/migrations/0063_wallet_refund_rewards.sql): a sealed welcome reward waiting at first sign-in, scratched to
+ * reveal, sent back on the first subscription payment to the same UPI ID, card or bank account (a partial refund through
+ * the payment partner), its status and bank reference in the wallet, and no account details asked for or kept.
+ * The section never states the amount (user rule 2026-12-07): the reward is a mystery until the card is scratched.
  */
-import { WALLET_HOLD_DAYS } from "./wallet";
-
 export type Pair = [en: string, hi: string];
 
-/** The wallet's four moments, in the order a member meets them; the phone beside them shows each one. */
-export type WalletStep = { id: "credit" | "unlock" | "withdraw" | "track"; name: Pair; note: Pair };
+/** The four moments of a welcome reward, in the order a member meets them. */
+export type WalletStep = { id: "signin" | "reveal" | "return" | "track"; when: Pair; name: Pair; note: Pair };
 export const WALLET_STEPS: WalletStep[] = [
-  { id: "credit", name: ["A sealed reward lands", "एक सील बंद उपहार आता है"], note: ["Subscribe and a mystery cash reward drops into your MCB Wallet the moment your payment goes through.", "सदस्यता लें, और भुगतान होते ही एक रहस्यमय नकद उपहार आपके MCB वॉलेट में आ जाता है।"] },
-  { id: "unlock", name: [`${WALLET_HOLD_DAYS} days to unlock`, `${WALLET_HOLD_DAYS} दिन में अनलॉक`], note: ["Your wallet counts the days down. Keep learning; on day five the reward is yours to move.", "आपका वॉलेट दिन गिनता है। पढ़ते रहिए; पाँचवें दिन उपहार निकालने के लिए तैयार।"] },
-  { id: "withdraw", name: ["Withdraw in seconds", "सेकंडों में निकासी"], note: ["Pick UPI or a bank account and send it. It travels by UPI or IMPS, straight to you.", "UPI या बैंक खाता चुनें और भेजें। यह UPI या IMPS से सीधे आप तक पहुँचता है।"] },
-  { id: "track", name: ["Every rupee tracked", "हर रुपये का हिसाब"], note: ["Each payout shows its status and bank reference (UTR). If one fails, the money returns to your wallet.", "हर निकासी की स्थिति और बैंक संदर्भ (UTR) दिखता है। विफल होने पर पैसा वॉलेट में लौट आता है।"] },
+  { id: "signin", when: ["First sign-in", "पहला साइन इन"], name: ["A sealed card waits", "एक सील बंद कार्ड"], note: ["Your MCB Wallet, at the top of every page, holds a sealed welcome card.", "हर पेज के ऊपर आपके MCB वॉलेट में एक सील बंद स्वागत कार्ड रहता है।"] },
+  { id: "reveal", when: ["Same minute", "उसी पल"], name: ["Scratch to reveal", "खुरचें और देखें"], note: ["Scratch the gold foil to see your cash reward. The amount is the surprise.", "सुनहरी परत खुरचें और अपना नकद उपहार देखें। राशि ही सरप्राइज़ है।"] },
+  { id: "return", when: ["On your first payment", "पहले भुगतान पर"], name: ["Back where you paid", "जहाँ से भुगतान, वहीं वापस"], note: ["Subscribe, and it goes straight back to the UPI ID, card or bank account you paid with.", "सदस्यता लें, और यह सीधे उसी UPI ID, कार्ड या बैंक खाते में लौटता है जिससे आपने भुगतान किया।"] },
+  { id: "track", when: ["Always", "हमेशा"], name: ["Tracked to the rupee", "हर रुपये का हिसाब"], note: ["Your wallet shows where it went, when it landed and its bank reference.", "आपका वॉलेट दिखाता है कि यह कहाँ गया, कब पहुँचा और उसका बैंक संदर्भ।"] },
 ];
 
-/** Everything the wallet does, beside its icon in the component. */
-export type WalletFeature = { id: "balance" | "countdown" | "upi" | "bank" | "status" | "returns" | "private" | "fair"; name: Pair; note: Pair };
+/** The wallet's promises, beside their icons in the component. */
+export type WalletFeature = { id: "cash" | "forms" | "fast" | "private"; name: Pair; note: Pair };
 export const WALLET_FEATURES: WalletFeature[] = [
-  { id: "balance", name: ["Live balance", "लाइव शेष राशि"], note: ["Signed in, your balance sits in the header of every page.", "साइन इन होने पर आपकी राशि हर पेज के ऊपर दिखती है।"] },
-  { id: "countdown", name: ["Unlock countdown", "अनलॉक काउंटडाउन"], note: ["See the exact date a locked reward becomes yours to withdraw.", "देखें कि लॉक उपहार किस तारीख को निकालने योग्य होगा।"] },
-  { id: "upi", name: ["Withdraw to UPI", "UPI में निकासी"], note: ["Enter your UPI ID and the money arrives in seconds.", "अपनी UPI ID डालें, पैसा सेकंडों में पहुँचता है।"] },
-  { id: "bank", name: ["Withdraw to a bank", "बैंक में निकासी"], note: ["Your account number and IFSC, sent by IMPS.", "आपकी खाता संख्या और IFSC, IMPS से।"] },
-  { id: "status", name: ["Payout status and UTR", "निकासी स्थिति और UTR"], note: ["Follow each payout from sending to paid, with its bank reference.", "हर निकासी को भेजे जाने से पहुँचने तक देखें, बैंक संदर्भ के साथ।"] },
-  { id: "returns", name: ["Failed payouts come back", "विफल निकासी वापस"], note: ["If the bank rejects a payout, the money returns to your wallet.", "बैंक निकासी लौटा दे तो पैसा आपके वॉलेट में आ जाता है।"] },
-  { id: "private", name: ["Private by design", "निजता पहले"], note: ["Only a masked account is kept, never the full number.", "केवल छिपा हुआ खाता रखा जाता है, पूरी संख्या कभी नहीं।"] },
-  { id: "fair", name: ["Real cash, no minimum", "असली नकद, कोई न्यूनतम नहीं"], note: ["Not points or coupons. Withdraw every rupee, nothing to spend first.", "पॉइंट या कूपन नहीं। हर रुपया निकालें, पहले कुछ खर्च नहीं।"] },
+  { id: "cash", name: ["Real cash, no catch", "असली नकद, कोई शर्त नहीं"], note: ["Not points or coupons.", "पॉइंट या कूपन नहीं।"] },
+  { id: "forms", name: ["No forms to fill", "कोई फ़ॉर्म नहीं"], note: ["No account number, IFSC or UPI ID to type.", "न खाता संख्या, न IFSC, न UPI ID।"] },
+  { id: "fast", name: ["Sent with your payment", "भुगतान के साथ भेजा"], note: ["Instantly, where your bank allows.", "जहाँ बैंक अनुमति दे, तुरंत।"] },
+  { id: "private", name: ["Private by design", "निजता पहले"], note: ["We keep only a masked label.", "हम केवल छिपा हुआ लेबल रखते हैं।"] },
 ];

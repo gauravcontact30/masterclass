@@ -1,0 +1,77 @@
+import { p, pat, pub, type ProfilePack } from "./source";
+
+/** Technology profiles: Testing, Workflows & jobs, CS foundations. */
+const pack: ProfilePack = {
+  jest: p("Jest is a JavaScript testing framework with a test runner, assertions, mocking, snapshots and coverage in one package. It was created at Facebook and is widely used for unit and integration tests.",
+    ["Zero-config test runner", "expect assertions and matchers", "Mocks: jest.fn, jest.mock, spyOn", "Snapshot testing", "Fake timers", "Built-in coverage"],
+    ["Test behaviour, not implementation details.", "Reset mocks between tests.", "Use fake timers for time-based code.", "Keep snapshots small and review them.", "Run tests in CI on every pull request."],
+    [pub("Meta", "Testing React and JavaScript at scale", "Jest was built at Facebook to test its JavaScript and React code.", ["Jest", "React"],
+      ["Write unit tests next to code", "Mock network and modules", "Run only affected tests on change", "Collect coverage in CI", "Fail the build on test errors"]),
+     pat("Product team", "Testing a pricing module", "A team protects pricing logic with fast unit tests.", ["Jest", "TypeScript"],
+      ["List the pricing rules", "Write table-driven tests with test.each", "Mock the currency API", "Check edge cases (zero, discounts)", "Run in CI"])]),
+
+  vitest: p("Vitest is a fast, Vite-native test runner with a Jest-compatible API. It shares Vite's config and transforms, supports ESM and TypeScript out of the box and has a watch mode and UI.",
+    ["Jest-compatible API", "Uses Vite config and plugins", "Native ESM and TypeScript", "Fast watch mode", "Browser mode and UI", "Coverage with v8 or istanbul"],
+    ["Use vi instead of jest for mocks.", "Set environment to jsdom or happy-dom for DOM tests.", "Use workspaces/projects for monorepos.", "Hoisted vi.mock runs before imports.", "Great default for Vite projects."],
+    [pub("Vite ecosystem", "Testing Vite-based projects", "Vitest is developed alongside Vite and used across the Vite ecosystem.", ["Vitest", "Vite"],
+      ["Add Vitest to the Vite config", "Write tests with describe and expect", "Mock modules with vi.mock", "Run in watch mode while coding", "Collect coverage in CI"]),
+     pat("Frontend team", "Migrating from Jest to Vitest", "A team moves a Vite app's tests to Vitest for speed.", ["Vitest"],
+      ["Install Vitest", "Replace jest with vi in mocks", "Configure the DOM environment", "Fix ESM-related imports", "Compare run times"])]),
+
+  rtl: p("React Testing Library tests React components the way users use them: by finding elements by role, label and text, and interacting through user events, rather than testing internal state.",
+    ["render and screen queries", "Queries by role, label and text", "user-event for realistic interactions", "findBy for async UI", "jest-dom matchers", "Encourages accessible markup"],
+    ["Prefer getByRole; it also checks accessibility.", "Use user-event over fireEvent.", "Await findBy for async changes.", "Don't test implementation details.", "Mock the network with MSW, not components."],
+    [pat("Frontend team", "Testing a login form", "A team tests the login form like a user.", ["RTL", "user-event", "MSW"],
+      ["Render the form", "Type email and password", "Click the sign-in button", "Mock the API with MSW", "Assert the success message appears"]),
+     pat("Design-system team", "Accessible components", "A team checks components are reachable by role and label.", ["RTL", "jest-axe"],
+      ["Render each component", "Query by role and name", "Test keyboard interaction", "Run accessibility checks", "Fail CI on regressions"])]),
+
+  playwright: p("Playwright is a framework by Microsoft for end-to-end testing and browser automation across Chromium, Firefox and WebKit, with auto-waiting, tracing and parallel runs.",
+    ["Chromium, Firefox and WebKit", "Auto-waiting locators", "Web-first assertions", "Trace viewer and codegen", "Parallel tests and sharding", "API testing and network mocking"],
+    ["Use role-based locators.", "Never use fixed sleeps; rely on auto-waiting.", "Reuse login with storageState.", "Keep traces on retry for debugging CI.", "Isolate tests; each gets a fresh context."],
+    [pub("Microsoft", "Cross-browser testing", "Playwright is built and used at Microsoft, including for testing VS Code.", ["Playwright"],
+      ["Write tests with locators", "Run them on three engines", "Shard across CI machines", "Record traces on failure", "Gate releases on results"]),
+     pat("E-commerce team", "Checkout smoke tests", "A team tests the purchase path on every deploy.", ["Playwright", "CI"],
+      ["Log in once and save storage state", "Add an item to the cart", "Mock the payment provider", "Assert the order confirmation", "Run after each deploy"])]),
+
+  cypress: p("Cypress is an end-to-end and component testing tool that runs inside the browser, with time-travel debugging, automatic waiting and network stubbing.",
+    ["Runs in the browser with the app", "Time-travel snapshots", "Automatic retries of commands", "cy.intercept for network stubbing", "Component testing", "Cloud dashboard for runs"],
+    ["Commands are queued, not promises: don't use async/await.", "Use data-cy attributes for stable selectors.", "Stub network calls for reliable tests.", "Log in with cy.session.", "Avoid cy.wait with fixed times."],
+    [pat("SaaS team", "Regression suite", "A team catches UI regressions before release.", ["Cypress", "CI"],
+      ["Write tests for key user journeys", "Stub third-party APIs", "Cache login with cy.session", "Run in CI in parallel", "Review failures with screenshots and videos"]),
+     pat("Frontend team", "Component tests", "A team tests components in a real browser.", ["Cypress component testing"],
+      ["Mount the component", "Interact with it", "Assert visual and DOM state", "Stub props and network", "Run in CI"])]),
+
+  n8n: p("n8n is a fair-code workflow automation tool. You connect apps and APIs with nodes on a visual canvas, add code where needed and build AI agents, and you can self-host it.",
+    ["Visual workflow editor", "Hundreds of integration nodes", "Triggers: webhook, schedule, app events", "Code nodes in JavaScript or Python", "AI agent and LangChain nodes", "Self-hosting"],
+    ["Store credentials in n8n credentials, not in nodes.", "Handle errors with error workflows.", "Use queue mode to scale.", "Keep workflows small and reusable with sub-workflows.", "Version workflows by exporting JSON."],
+    [pat("Sales team", "Lead enrichment", "New leads are enriched and routed automatically.", ["n8n", "CRM", "Email"],
+      ["Trigger on a new form submission", "Enrich the company with an API", "Score the lead", "Create it in the CRM", "Notify the sales channel"]),
+     pat("Support team", "AI email triage", "An AI agent classifies support emails and drafts replies.", ["n8n", "AI Agent node", "Gmail"],
+      ["Trigger on new email", "Classify with an AI node", "Look up the customer", "Draft a reply", "Send for human approval"])]),
+
+  inngest: p("Inngest runs durable, event-driven background functions. Steps are retried and memoised, so functions survive failures, wait for events or time, and run with concurrency and rate controls.",
+    ["Event-driven functions", "step.run for retried, memoised steps", "step.sleep and step.waitForEvent", "Concurrency, throttling and rate limits", "Cron schedules", "Local dev server"],
+    ["Put each side effect in its own step.", "Code outside steps re-runs on every resume.", "Use idempotency keys for events.", "Set concurrency keys per user or tenant.", "Use waitForEvent for human or external callbacks."],
+    [pat("SaaS company", "User onboarding sequence", "A multi-day onboarding flow reacts to user actions.", ["Inngest", "Next.js", "Email"],
+      ["Send user.signup event", "Send a welcome email in a step", "Sleep for three days", "Wait for an activation event", "Send a nudge if it never comes"]),
+     pat("AI product", "Long-running AI jobs", "Document processing that can't fit in a request.", ["Inngest", "LLM API"],
+      ["Trigger on document upload", "Split the document in a step", "Process chunks with concurrency limits", "Retry failed chunks", "Notify the user when done"])]),
+
+  "system-design": p("System design is the skill of planning large software systems: how components, data and networks fit together to meet requirements for scale, availability, latency and cost.",
+    ["Requirements and capacity estimates", "Load balancing and horizontal scaling", "Caching at every layer", "Databases, replication and sharding", "Queues and asynchronous processing", "Consistency, availability and partition tolerance"],
+    ["Start with requirements and numbers, then design.", "Every choice is a trade-off; say what you give up.", "Remove single points of failure.", "Cache reads, queue writes that can wait.", "Design for observability from the start."],
+    [pub("Netflix", "Open Connect content delivery", "Netflix built Open Connect, its own content delivery network, placing caches close to viewers.", ["CDN", "Microservices", "Cloud"],
+      ["Estimate traffic per region", "Place cache servers inside ISPs", "Fill caches during quiet hours", "Steer users to the nearest healthy cache", "Monitor stream quality"]),
+     pub("WhatsApp", "Messaging for billions", "WhatsApp is known for serving a huge user base with a small team using Erlang.", ["Erlang", "Queues"],
+      ["Keep persistent connections per device", "Store messages until delivered", "Partition users across servers", "Acknowledge delivery and read states", "End-to-end encrypt messages"])]),
+
+  dsa: p("Data structures and algorithms (DSA) are the core of problem-solving in software: how to store data and process it efficiently. They are the centre of most technical interviews.",
+    ["Arrays, strings and hash maps", "Linked lists, stacks and queues", "Trees, heaps and graphs", "Sorting and searching", "Recursion, backtracking and dynamic programming", "Big-O time and space analysis"],
+    ["State the brute force first, then improve.", "Hash maps turn many O(n²) problems into O(n).", "Recognise patterns: two pointers, sliding window, BFS/DFS, DP.", "Always discuss time and space complexity.", "Test edge cases out loud: empty, one item, duplicates."],
+    [pub("Google Maps", "Route finding", "Route planning is a classic shortest-path problem on a road graph.", ["Graphs", "Dijkstra/A*", "Heaps"],
+      ["Model roads as a weighted graph", "Use a priority queue for the frontier", "Run a shortest-path search", "Precompute shortcuts for speed", "Update weights with live traffic"]),
+     pub("Git", "Version control with hashes and DAGs", "Git stores history as a directed acyclic graph of commits identified by hashes.", ["Hashing", "DAG", "Trees"],
+      ["Hash file contents into objects", "Build tree objects for folders", "Link commits to parents", "Find merge bases with graph search", "Compress with delta encoding"])]),
+};
+export default pack;

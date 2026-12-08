@@ -1,6 +1,7 @@
 import catalog from "./api-docs-catalog.json";
 import { AWS_CATEGORIES, AWS_PACKAGES } from "./api-docs-aws";
 import { AGENTIC_REFERENCE, LANGSERVE_PACKAGE } from "./api-docs-agentic";
+import { LANGFUSE_PACKAGE } from "./api-docs-langfuse";
 import PYTHON_REFERENCE from "./api-docs-python-reference.json";
 import MORE_REFERENCE from "./api-docs-more-reference.json";
 import { MORE_AUTHORED_ROWS } from "./api-docs-more-details";
@@ -32,7 +33,7 @@ const withReference = (pkg: ApiPackage): ApiPackage => {
   const known = new Set(pkg.entries.map(entry => entry.name));
   return { ...pkg, entries: [...pkg.entries, ...rows.filter(row => !known.has(row.name)).map(({ name, kind, status }) => ({ name, kind, status }))] };
 };
-export const API_PACKAGES: ApiPackage[] = [...catalog.packages.map(withKinds).map(withReference), withReference(LANGSERVE_PACKAGE), withReference(DSA_PACKAGE), ...AWS_PACKAGES.map(({ category: _category, ...pkg }) => pkg)];
+export const API_PACKAGES: ApiPackage[] = [...catalog.packages.map(withKinds).map(withReference), withReference(LANGSERVE_PACKAGE), withReference(LANGFUSE_PACKAGE), withReference(DSA_PACKAGE), ...AWS_PACKAGES.map(({ category: _category, ...pkg }) => pkg)];
 export const API_TYPES = catalog.types.map(type => type.k === "P" ? { ...type, label: "Property" } : type);
 export const API_STATUSES = [{ id: "s", label: "Stable" }, { id: "p", label: "Developer Preview" }, { id: "x", label: "Experimental" }, { id: "d", label: "Deprecated" }];
 
@@ -69,7 +70,7 @@ export function javascriptGroup(name: string) {
  * until it is placed here.
  */
 export const API_CATEGORIES: { id: string; label: string; packages: string[] }[] = [
-  { id: "agentic", label: "Agentic AI frameworks", packages: ["deepagents", "langchain", "langgraph", "integrations", "langsmith", "langserve", "langflow"] },
+  { id: "agentic", label: "Agentic AI frameworks", packages: ["deepagents", "langchain", "langgraph", "integrations", "langsmith", "langserve", "langflow", "langfuse"] },
   { id: "ai", label: "AI, ML & data science", packages: ["ai", "aitools", "agents", "numpy", "pandas", "polars", "scipy", "sklearn", "tensorflow", "pytorch", "keras", "seaborn", "plotly"] },
   { id: "languages", label: "Languages & runtimes", packages: ["javascript", "python", "typescript", "dsa", "go", "rust", "node", "jspuzzles"] },
   { id: "frontend", label: "Frontend & state", packages: ["react", "nextjs", "vue", "angular", "flutter", "tanstack", "redux", "zustand", "t3"] },

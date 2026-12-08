@@ -1,51 +1,41 @@
 "use client";
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "@/components/site-link";
-import { toast } from "sonner";
-import { ArrowDownToLine, Building2, Clock3, Gift, Landmark, LockKeyhole, Smartphone, Wallet } from "lucide-react";
+import { BadgeCheck, CircleCheck, Gift, Landmark, Loader2, ReceiptText, Wallet } from "lucide-react";
 import { requestJson } from "@/lib/client";
-import { formatRupees, WALLET_HOLD_DAYS, type WalletSummary } from "@/lib/wallet";
+import { formatRupees, isWalletSummary, type WalletReward, type WalletSummary } from "@/lib/wallet";
 import { useLanguage } from "./language-provider";
 import { Popover, PopoverContent, PopoverTrigger } from "./ui/popover";
+import { WelcomeScratch } from "./welcome-scratch";
 import styles from "./wallet-chip.module.css";
 
 const POLL_MS = 120_000;
 const date = (iso: string, hi: boolean) => new Date(iso).toLocaleDateString(hi ? "hi-IN" : "en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Kolkata" });
+const SEEN = (id: string) => `mcb-welcome-card:${id}`;
 
-const ERRORS: Record<string, [string, string]> = {
-  nothing_to_withdraw: ["There is nothing to withdraw yet.", "अभी निकालने के लिए कुछ नहीं है।"],
-  withdrawal_in_progress: ["A withdrawal is already on its way. Wait for it to finish.", "एक निकासी पहले से जारी है। उसके पूरा होने तक रुकें।"],
-  invalid_destination: ["The bank or UPI details were not accepted. Check them and try again.", "बैंक या UPI विवरण स्वीकार नहीं हुए। जाँचकर दोबारा कोशिश करें।"],
-  payouts_unavailable: ["Withdrawals are not switched on yet. Your balance is safe.", "निकासी अभी चालू नहीं है। आपकी राशि सुरक्षित है।"],
-  rate_limited: ["Too many attempts. Try again in a few minutes.", "बहुत अधिक प्रयास। कुछ मिनट बाद कोशिश करें।"],
-  signin_required: ["Sign in again to use your wallet.", "वॉलेट के लिए दोबारा साइन इन करें।"],
-};
-
-const STATUS: Record<string, [string, string]> = {
-  locked: ["Unlocking", "अनलॉक होगा"], available: ["Ready to withdraw", "निकासी के लिए तैयार"], withdrawn: ["Withdrawn", "निकाला गया"], cancelled: ["Cancelled: payment refunded", "रद्द: भुगतान वापस हुआ"],
+const PAYOUT_STATUS: Record<string, [string, string]> = {
   requested: ["Sending", "भेजा जा रहा है"], queued: ["Queued", "कतार में"], pending: ["Sending", "भेजा जा रहा है"], scheduled: ["Scheduled", "निर्धारित"], processing: ["Sending", "भेजा जा रहा है"],
-  processed: ["Paid to your account", "खाते में भेजा गया"], reversed: ["Returned to wallet", "वॉलेट में लौटा"], failed: ["Failed: back in wallet", "विफल: वॉलेट में लौटा"], rejected: ["Failed: back in wallet", "विफल: वॉलेट में लौटा"],
+  processed: ["Paid to your account", "खाते में भेजा गया"], reversed: ["Returned", "वापस आया"], failed: ["Failed", "विफल"], rejected: ["Failed", "विफल"], cancelled: ["Cancelled", "रद्द"],
 };
 
 /**
- * The MCB Wallet in the dashboard header, always visible after sign-in (user request 2026-12-07): the balance on the
- * chip; the panel shows what is withdrawable, what is still unlocking and when, the withdrawal form (bank account or
- * UPI ID, paid instantly through RazorpayX) and the history. Data: /api/wallet (lib/server/wallet.ts).
+ * The MCB Wallet in the header of every signed-in page (user requests 2026-12-07, 2026-12-08). At first sign-in a
+ * sealed welcome card waits here: the chip says so, and the panel opens on its own once so the learner can scratch it.
+ * After that the panel follows the reward on three steps, revealed → subscribe → back to the payment method, with no
+ * forms: the first subscription payment returns it to the UPI ID, card or bank account it came from.
+ * Data: /api/wallet and /api/wallet/reveal (lib/server/wallet.ts).
  */
 export function WalletChip({ defer = false }: { defer?: boolean }) {
   const { language } = useLanguage(); const hi = language === "hi"; const l = hi ? 1 : 0;
   const [wallet, setWallet] = useState<WalletSummary | null>(null);
   const [open, setOpen] = useState(false);
-  const [method, setMethod] = useState<"bank" | "upi">("upi");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     try {
-      // Only a well-formed, switched-on wallet is shown; any other answer keeps the chip hidden (or the last balance).
+      // Only a well-formed, switched-on wallet is shown; any other answer keeps the chip hidden (or the last state).
       const data = await requestJson<WalletSummary>("/api/wallet", { cache: "no-store" });
-      if (data?.enabled && typeof data.balance === "number" && Array.isArray(data.rewards) && Array.isArray(data.withdrawals)) setWallet(data);
-    } catch { /* signed out or offline: keep the last balance */ }
+      if (isWalletSummary(data)) setWallet(data);
+    } catch { /* signed out or offline: keep the last state */ }
   }, []);
   useEffect(() => {
     // `defer`: on the landing page the first check waits for the browser to be idle, so it never competes with the first paint.
@@ -54,82 +44,90 @@ export function WalletChip({ defer = false }: { defer?: boolean }) {
     return () => { clearTimeout(kick); clearInterval(timer); };
   }, [load, defer]);
 
-  async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault(); setError(null);
-    const form = new FormData(event.currentTarget);
-    const field = (name: string) => String(form.get(name) ?? "").trim();
-    const body = method === "bank" ? { method, name: field("name"), account: field("account").replace(/\s/g, ""), ifsc: field("ifsc").toUpperCase() } : { method, name: field("name"), vpa: field("vpa") };
-    if (method === "bank" && field("account").replace(/\s/g, "") !== field("confirm").replace(/\s/g, "")) { setError(hi ? "दोनों खाता संख्याएँ एक जैसी नहीं हैं।" : "The two account numbers do not match."); return; }
-    setBusy(true);
+  // A sealed card opens the panel by itself, once per card on this browser: the surprise should not need finding.
+  const sealedId = wallet?.reward?.sealed ? wallet.reward.id : null;
+  useEffect(() => {
+    if (!sealedId) return;
+    try { if (localStorage.getItem(SEEN(sealedId))) return; localStorage.setItem(SEEN(sealedId), "1"); } catch { return; }
+    const timer = setTimeout(() => setOpen(true), 1200);
+    return () => clearTimeout(timer);
+  }, [sealedId]);
+
+  async function reveal() {
     try {
-      const result = await requestJson<{ payout: { amount: number; status: string }; wallet: WalletSummary }>("/api/wallet/withdraw", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-      setWallet(result.wallet);
-      toast.success(hi ? `${formatRupees(result.payout.amount)} आपके खाते में भेजे जा रहे हैं` : `${formatRupees(result.payout.amount)} is on its way to your account`);
-      (event.target as HTMLFormElement).reset();
-    } catch (e) {
-      const code = e instanceof Error ? e.message : "service_error";
-      setError(ERRORS[code]?.[l] ?? (code === "invalid_request" ? (hi ? "विवरण जाँचें: नाम, खाता संख्या, IFSC या UPI ID।" : "Check the details: name, account number, IFSC or UPI ID.") : (hi ? "निकासी नहीं हो सकी। आपकी राशि वॉलेट में सुरक्षित है।" : "The withdrawal did not go through. Your balance is still in your wallet.")));
-    } finally { setBusy(false); }
+      const result = await requestJson<{ wallet: WalletSummary }>("/api/wallet/reveal", { method: "POST" });
+      if (!isWalletSummary(result.wallet)) return false;
+      // Let the foil fall away before the amount settles in.
+      setTimeout(() => setWallet(result.wallet), 250);
+      return true;
+    } catch { return false; }
   }
 
   // Signed out (or before the first answer): no chip, so guests never see an empty wallet.
   if (!wallet) return null;
-  const balance = wallet.balance;
-  const label = hi ? `MCB वॉलेट, शेष ${formatRupees(balance)}` : `MCB Wallet, balance ${formatRupees(balance)}`;
-  const inFlight = wallet.withdrawals.some(w => ["requested", "queued", "pending", "scheduled", "processing"].includes(w.status));
-  const empty = !wallet.rewards.length;
+  const reward = wallet.reward;
+  const sealed = !!reward?.sealed;
+  const shown = reward && !sealed && reward.amount !== null && reward.state !== "cancelled" ? reward.amount : wallet.received;
+  const label = sealed ? (hi ? "MCB वॉलेट: एक सरप्राइज़ आपका इंतज़ार कर रहा है" : "MCB Wallet: a surprise is waiting for you") : (hi ? `MCB वॉलेट, ${formatRupees(shown)}` : `MCB Wallet, ${formatRupees(shown)}`);
 
   return <Popover open={open} onOpenChange={next => { setOpen(next); if (next) void load(); }}>
-    <PopoverTrigger className={styles.chip} aria-label={label} title={label} data-ready={balance > 0 || undefined}>
-      <Wallet size={16} aria-hidden="true" />
-      <span>{formatRupees(balance)}</span>
+    <PopoverTrigger className={styles.chip} aria-label={label} title={label} data-ready={shown > 0 || undefined} data-surprise={sealed || undefined}>
+      {sealed ? <Gift size={16} aria-hidden="true" /> : <Wallet size={16} aria-hidden="true" />}
+      <span>{sealed ? (hi ? "सरप्राइज़!" : "Surprise!") : formatRupees(shown)}</span>
     </PopoverTrigger>
     <PopoverContent align="end" className={styles.panel}>
-      <div className={styles.card}>
-        <p className={styles.cardName}><Wallet size={15} aria-hidden="true" />{hi ? "MCB वॉलेट" : "MCB Wallet"}</p>
-        <p className={styles.balance}>{formatRupees(balance)}</p>
-        <p className={styles.cardNote}>{hi ? "अभी निकालने योग्य" : "Ready to withdraw"}</p>
-        {!!wallet.locked && wallet.unlocksAt && <p className={styles.locked}><LockKeyhole size={13} aria-hidden="true" />{hi ? `${formatRupees(wallet.locked)} ${date(wallet.unlocksAt, hi)} को अनलॉक होगा` : `${formatRupees(wallet.locked)} unlocks on ${date(wallet.unlocksAt, hi)}`}</p>}
-      </div>
+      <p className={styles.cardName}><Wallet size={15} aria-hidden="true" />{hi ? "MCB वॉलेट" : "MCB Wallet"}</p>
 
-      {empty && <div className={styles.empty}>
-        <Gift size={20} aria-hidden="true" />
-        <p>{hi ? `सदस्यता लें और एक रहस्यमय नकद उपहार पाएँ: राशि भुगतान होते ही यहीं खुलती है। ${WALLET_HOLD_DAYS} दिन बाद सीधे बैंक या UPI में निकालें।` : `Subscribe and get a mystery cash reward: the amount opens right here the moment your payment goes through. Withdraw it straight to your bank or UPI ${WALLET_HOLD_DAYS} days later.`}</p>
-        <Link href="/subscribe" className={styles.primary}>{hi ? "सदस्यता लें" : "Subscribe"}</Link>
-      </div>}
+      {reward && sealed && <>
+        <WelcomeScratch amount={null} hi={hi} onReveal={reveal} />
+        <p className={styles.lead}>{hi ? "नए सदस्य के लिए एक नकद उपहार। खुरचें और देखें आपको कितना मिला।" : "A cash welcome for new members. Scratch the card to see how much you got."}</p>
+      </>}
 
-      {balance > 0 && !inFlight && (wallet.payouts
-        ? <form className={styles.form} onSubmit={submit}>
-            <div className={styles.methods} role="group" aria-label={hi ? "कहाँ भेजें" : "Where to send it"}>
-              <button type="button" aria-pressed={method === "upi"} onClick={() => setMethod("upi")}><Smartphone size={14} aria-hidden="true" />UPI</button>
-              <button type="button" aria-pressed={method === "bank"} onClick={() => setMethod("bank")}><Building2 size={14} aria-hidden="true" />{hi ? "बैंक खाता" : "Bank account"}</button>
-            </div>
-            <label>{hi ? "खाताधारक का नाम" : "Account holder's name"}<input name="name" required minLength={3} maxLength={100} autoComplete="name" /></label>
-            {method === "upi"
-              ? <label>UPI ID<input name="vpa" required placeholder="name@bank" inputMode="email" autoComplete="off" spellCheck={false} /></label>
-              : <>
-                  <label>{hi ? "खाता संख्या" : "Account number"}<input name="account" required inputMode="numeric" pattern="[0-9 ]{9,22}" autoComplete="off" /></label>
-                  <label>{hi ? "खाता संख्या दोबारा" : "Account number again"}<input name="confirm" required inputMode="numeric" pattern="[0-9 ]{9,22}" autoComplete="off" /></label>
-                  <label>IFSC<input name="ifsc" required pattern="[A-Za-z]{4}0[A-Za-z0-9]{6}" maxLength={11} autoComplete="off" spellCheck={false} /></label>
-                </>}
-            {error && <p className={styles.error} role="alert">{error}</p>}
-            <button type="submit" className={styles.primary} disabled={busy}><ArrowDownToLine size={15} aria-hidden="true" />{busy ? (hi ? "भेजा जा रहा है…" : "Sending…") : (hi ? `${formatRupees(balance)} अभी निकालें` : `Withdraw ${formatRupees(balance)} now`)}</button>
-            <small className={styles.fine}>{hi ? "UPI और IMPS से तुरंत भेजा जाता है। हम आपकी खाता संख्या संग्रहीत नहीं करते।" : "Sent instantly by UPI or IMPS. We do not store your account number."}</small>
-          </form>
-        : <p className={styles.notice}><Clock3 size={14} aria-hidden="true" />{hi ? "निकासी जल्द चालू होगी। आपकी राशि वॉलेट में सुरक्षित है।" : "Withdrawals open shortly. Your balance is safe in your wallet."}</p>)}
+      {reward && !sealed && <Revealed reward={reward} member={wallet.member} hi={hi} />}
 
-      {(wallet.rewards.length > 0 || wallet.withdrawals.length > 0) && <ul className={styles.history} aria-label={hi ? "वॉलेट इतिहास" : "Wallet history"}>
+      {!reward && <div className={styles.empty}><Gift size={20} aria-hidden="true" /><p>{hi ? "आपका स्वागत उपहार तैयार हो रहा है। थोड़ी देर में फिर देखें।" : "Your welcome reward is being prepared. Check back in a moment."}</p></div>}
+
+      {wallet.withdrawals.length > 0 && <ul className={styles.history} aria-label={hi ? "पिछली निकासी" : "Earlier withdrawals"}>
         {wallet.withdrawals.map(w => <li key={w.id}>
           <span className={styles.icon} data-kind="out"><Landmark size={14} aria-hidden="true" /></span>
-          <span className={styles.text}><b>{hi ? "निकासी" : "Withdrawal"} · {w.destination}</b><small>{STATUS[w.status]?.[l] ?? w.status}{w.utr ? ` · UTR ${w.utr}` : ""} · {date(w.createdAt, hi)}</small></span>
-          <span className={styles.amount} data-kind="out">−{formatRupees(w.amount)}</span>
-        </li>)}
-        {wallet.rewards.map(r => <li key={r.id}>
-          <span className={styles.icon} data-kind={r.status}><Gift size={14} aria-hidden="true" /></span>
-          <span className={styles.text}><b>{hi ? "स्वागत उपहार" : "Welcome reward"}</b><small>{STATUS[r.status][l]}{r.status === "locked" ? ` · ${date(r.availableAt, hi)}` : ""} · {hi ? "जमा" : "credited"} {date(r.createdAt, hi)}</small></span>
-          <span className={styles.amount} data-kind={r.status}>+{formatRupees(r.amount)}</span>
+          <span className={styles.text}><b>{hi ? "निकासी" : "Withdrawal"} · {w.destination}</b><small>{PAYOUT_STATUS[w.status]?.[l] ?? w.status}{w.utr ? ` · UTR ${w.utr}` : ""} · {date(w.createdAt, hi)}</small></span>
+          <span className={styles.amount} data-kind="out">{formatRupees(w.amount)}</span>
         </li>)}
       </ul>}
+
+      <small className={styles.fine}>{hi ? "एक खाते पर एक स्वागत उपहार। यह उसी UPI ID, कार्ड या बैंक खाते में लौटता है जिससे आपने भुगतान किया; बैंक इसे MasterClass से रिफ़ंड के रूप में दिखाता है।" : "One welcome reward per account. It goes back to the UPI ID, card or bank account you paid with; your bank shows it as a refund from MasterClass."}</small>
     </PopoverContent>
   </Popover>;
+}
+
+/** A revealed reward: the amount, the three steps to it reaching the learner, and what to do next. */
+function Revealed({ reward, member, hi }: { reward: WalletReward; member: boolean; hi: boolean }) {
+  const to = reward.paidTo ?? (hi ? "आपकी भुगतान विधि" : "your payment method");
+  const step = reward.state === "paid" || reward.state === "withdrawn" ? 3 : reward.state === "sending" ? 2 : 1;
+  const steps: [string, string][] = [["Revealed", "खुल गया"], [member || step > 1 ? "Subscribed" : "Subscribe", member || step > 1 ? "सदस्यता ली" : "सदस्यता लें"], ["Back to your account", "आपके खाते में वापस"]];
+  if (reward.state === "cancelled") return <div className={styles.card} data-state="cancelled">
+    <p className={styles.balance}>{formatRupees(reward.amount ?? 0)}</p>
+    <p className={styles.cardNote}>{hi ? "यह उपहार रद्द हो गया, क्योंकि भुगतान वापस लिया गया था।" : "This reward was cancelled because its payment was refunded."}</p>
+  </div>;
+  return <>
+    <div className={styles.card} data-state={reward.state}>
+      <p className={styles.prizeLabel}><Gift size={14} aria-hidden="true" />{hi ? "आपका स्वागत उपहार" : "Your welcome reward"}</p>
+      <p className={styles.balance}>{formatRupees(reward.amount ?? 0)}</p>
+      <ol className={styles.steps} aria-label={hi ? "उपहार की स्थिति" : "Reward progress"}>
+        {steps.map((name, i) => <li key={i} data-done={i < step || undefined} data-now={i === step || undefined}>
+          {i < step ? <CircleCheck size={15} aria-hidden="true" /> : i === step && reward.state === "sending" ? <Loader2 size={15} className={styles.spin} aria-hidden="true" /> : <span className={styles.stepDot} aria-hidden="true" />}
+          {name[hi ? 1 : 0]}
+        </li>)}
+      </ol>
+    </div>
+    {reward.state === "waiting" && <div className={styles.next}>
+      <p>{hi ? <>सदस्यता लें, और <b>{formatRupees(reward.amount ?? 0)}</b> उसी UPI ID, कार्ड या बैंक खाते में लौट आते हैं जिससे आप भुगतान करते हैं। कोई फ़ॉर्म नहीं, कोई निकासी नहीं।</> : <>Subscribe, and <b>{formatRupees(reward.amount ?? 0)}</b> comes straight back to the UPI ID, card or bank account you pay with. No forms, nothing to withdraw.</>}</p>
+      <Link href="/subscribe" className={styles.primary}>{hi ? "सदस्यता लें और उपहार पाएँ" : "Subscribe and get it"}</Link>
+    </div>}
+    {reward.state === "sending" && <p className={styles.notice}><Loader2 size={14} className={styles.spin} aria-hidden="true" />{hi ? `${to} पर भेजा जा रहा है। ज़्यादातर बैंकों में यह कुछ मिनटों में पहुँचता है।` : `On its way to ${to}. With most banks it lands within minutes.`}</p>}
+    {(reward.state === "paid" || reward.state === "withdrawn") && <p className={styles.notice} data-tone="done"><BadgeCheck size={15} aria-hidden="true" />
+      {reward.state === "paid" ? (hi ? `${to} पर भेजा गया${reward.paidAt ? `, ${date(reward.paidAt, hi)}` : ""}।` : `Sent to ${to}${reward.paidAt ? ` on ${date(reward.paidAt, hi)}` : ""}.`) : (hi ? "आपके खाते में निकाला गया।" : "Withdrawn to your account.")}
+    </p>}
+    {reward.reference && <p className={styles.reference}><ReceiptText size={13} aria-hidden="true" />{hi ? "बैंक संदर्भ" : "Bank reference"} <code>{reward.reference}</code></p>}
+  </>;
 }

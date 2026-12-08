@@ -1,5 +1,6 @@
 import type { ApiDetail } from "./api-docs-details";
 import REFERENCE_ROWS from "./api-docs-agentic-reference.json";
+import { LANGFUSE_ENTRIES, LANGFUSE_SECTIONS, LANGFUSE_SECTION_OF } from "./api-docs-langfuse";
 
 /**
  * Extra reference for the "Agentic AI frameworks" category: Deep Agents,
@@ -15,14 +16,15 @@ const LANGCHAIN_DOCS = "https://docs.langchain.com";
 const LANGFLOW_DOCS = "https://docs.langflow.org";
 const lines = (...rows: string[]) => rows.join("\n");
 
-export const AGENTIC_PACKAGE_IDS = ["deepagents", "langchain", "langgraph", "integrations", "langsmith", "langserve", "langflow"] as const;
+export const AGENTIC_PACKAGE_IDS = ["deepagents", "langchain", "langgraph", "integrations", "langsmith", "langserve", "langflow", "langfuse"] as const;
 type Pkg = (typeof AGENTIC_PACKAGE_IDS)[number];
 type Draft = Omit<ApiDetail, "source" | "language" | "related"> & { page: string; language?: ApiDetail["language"]; related?: string[] };
 
-export const AGENTIC_ADDITIONS: Record<Pkg, { name: string; kind: string; status: string }[]> = { deepagents: [], langchain: [], langgraph: [], integrations: [], langsmith: [], langserve: [], langflow: [] };
+// Langfuse (user request 2026-12-08) is authored in lib/api-docs-langfuse.ts; its rows and sections are joined here.
+export const AGENTIC_ADDITIONS: Record<Pkg, { name: string; kind: string; status: string }[]> = { deepagents: [], langchain: [], langgraph: [], integrations: [], langsmith: [], langserve: [], langflow: [], langfuse: LANGFUSE_ENTRIES };
 const DETAILS: Record<string, ApiDetail> = {};
-const SECTION_ORDER: Record<Pkg, string[]> = { deepagents: [], langchain: [], langgraph: [], integrations: [], langsmith: [], langserve: [], langflow: [] };
-const SECTION_OF = new Map<string, string>();
+const SECTION_ORDER: Record<Pkg, string[]> = { deepagents: [], langchain: [], langgraph: [], integrations: [], langsmith: [], langserve: [], langflow: [], langfuse: [...LANGFUSE_SECTIONS] };
+const SECTION_OF = new Map<string, string>([...LANGFUSE_SECTION_OF].map(([name, section]) => [`langfuse:${name}`, section] as const));
 
 function sections(pkg: Pkg, names: string[]) { SECTION_ORDER[pkg] = names; }
 /** Put entries that already exist in the catalog under a section heading. */

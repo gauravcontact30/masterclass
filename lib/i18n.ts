@@ -298,6 +298,7 @@ export const en = {
   "professionalLearn": "Professional Learn",
   "officialDocs": "Official Docs",
   "techy": "Techy",
+  "techNotes": "Tech Notes",
   "apiDocs": "API Docs",
   "workflow": "Workflow",
   "certifications": "Certifications",

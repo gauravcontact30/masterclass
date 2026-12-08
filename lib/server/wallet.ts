@@ -1,149 +1,237 @@
 import "server-only";
 import { randomInt } from "node:crypto";
+import { after } from "next/server";
 import { z } from "zod";
 import { databaseConfigured } from "./config";
 import { db, check } from "./db";
+import { razorpay } from "./razorpay";
 import { HttpError } from "./http-error";
-import { WALLET_HOLD_DAYS, WALLET_MAX_RUPEES, WALLET_MIN_RUPEES, type WalletSummary } from "@/lib/wallet";
+import { WALLET_MAX_RUPEES, WALLET_MIN_RUPEES, type WalletReward, type WalletSummary } from "@/lib/wallet";
 
 /*
- * MCB Wallet (user request 2026-12-07; supabase/migrations/0062_wallet.sql).
- *  - A new subscriber's first captured payment credits a welcome reward of ₹25 to ₹100, picked at random, once per
- *    account (grantWelcomeReward, called from reconcileSubscription).
- *  - It unlocks WALLET_HOLD_DAYS days later and is then withdrawn to a bank account or UPI ID through RazorpayX
- *    Payouts (withdraw). A refunded payment cancels a reward that is still in the wallet (cancelForRefund).
- *  - RazorpayX reports each payout's outcome to /api/webhooks/razorpayx (settleFromWebhook); a failed or reversed
- *    payout puts the money back in the wallet.
- * Bank account numbers and UPI IDs are sent to RazorpayX and never stored here: the wallet keeps a masked label.
+ * MCB Wallet (user requests 2026-12-07, 2026-12-08; supabase/migrations/0063_wallet_refund_rewards.sql).
+ *  - First sign-in: a sealed welcome reward of ₹25 to ₹100, picked at random, is created once per account the first
+ *    time the wallet is loaded (walletSummary). Its amount never leaves the server until the learner scratches the card
+ *    (revealWelcomeReward).
+ *  - First subscription payment: the reward goes back to the same UPI ID, card or bank account that payment came from,
+ *    as a partial refund on that payment (payWelcomeReward, called from reconcileSubscription on the payment webhook).
+ *    Razorpay takes refunds out of the payment's settlement, so the reward is cut before settlement day. No account
+ *    details are ever asked for or stored: only a masked label of the payment method.
+ *  - Razorpay reports the refund on /api/webhooks/razorpay (settleRewardRefund): processed → paid; failed → retried.
+ *  A refund can never be issued twice: the reward is claimed atomically (wallet_claim_refund), every refund carries
+ *  the reward's id in its notes, and a retry first looks for an earlier refund with that id.
  */
 
-/** Payouts need the RazorpayX current account number; the API keys default to the Razorpay ones billing uses. */
-export function payoutsConfigured() {
-  const key = process.env.RAZORPAYX_KEY_ID ?? process.env.RAZORPAY_KEY_ID;
-  const secret = process.env.RAZORPAYX_KEY_SECRET ?? process.env.RAZORPAY_KEY_SECRET;
-  return Boolean(databaseConfigured() && key && secret && process.env.RAZORPAYX_ACCOUNT_NUMBER &&
-    (!key.startsWith("rzp_live_") || process.env.ALLOW_LIVE_BILLING === "true"));
-}
-
-async function razorpayx<T>(path: string, body: unknown, idempotency?: string): Promise<T> {
-  if (!payoutsConfigured()) throw new HttpError(503, "payouts_unavailable");
-  const key = (process.env.RAZORPAYX_KEY_ID ?? process.env.RAZORPAY_KEY_ID)!;
-  const secret = (process.env.RAZORPAYX_KEY_SECRET ?? process.env.RAZORPAY_KEY_SECRET)!;
-  const response = await fetch(`https://api.razorpay.com/v1/${path}`, {
-    method: "POST", cache: "no-store", signal: AbortSignal.timeout(20000), body: JSON.stringify(body),
-    headers: { Authorization: `Basic ${Buffer.from(`${key}:${secret}`).toString("base64")}`, "Content-Type": "application/json", ...(idempotency ? { "X-Payout-Idempotency": idempotency } : {}) },
-  });
-  const data = await response.json().catch(() => ({}));
-  if (!response.ok) {
-    const reason = (data as { error?: { code?: string; description?: string; field?: string } }).error;
-    console.error("razorpayx_error", { resource: path, status: response.status, code: reason?.code, field: reason?.field, description: reason?.description });
-    // A bad IFSC, account number or UPI ID is the learner's to fix; anything else is the provider's.
-    if (response.status === 400 && path === "fund_accounts") throw new HttpError(400, "invalid_destination");
-    throw new HttpError(502, "service_error");
-  }
-  return data as T;
-}
+type RewardRow = {
+  id: string; user_id: string; amount_paise: number; status: "pending" | "sending" | "paid" | "withdrawn" | "cancelled";
+  created_at: string; revealed_at: string | null; payment_id: string | null; refund_id: string | null; refund_ref: string | null;
+  paid_to: string | null; attempted_at: string | null; attempts: number; paid_at: string | null;
+};
+const REWARD_COLUMNS = "id,user_id,amount_paise,status,created_at,revealed_at,payment_id,refund_id,refund_ref,paid_to,attempted_at,attempts,paid_at";
+const RETRY_MS = 15 * 60_000;
+const MAX_ATTEMPTS = 8;
+/** A payment made this long before the reward was created still counts (a guest checkout creates the account after paying). */
+const PAYMENT_GRACE_MS = 2 * 24 * 60 * 60_000;
 
 const rupees = (paise: number) => paise / 100;
+const isAuthUser = (id: string) => /^[0-9a-f-]{36}$/i.test(id);
 
-/** Credits the welcome reward for a subscription's first payment; repeat calls return the existing reward. */
-export async function grantWelcomeReward(owner: string, subscriptionRef: string) {
+async function rewardOf(userId: string) {
+  const { data, error } = await db().from("wallet_rewards").select(REWARD_COLUMNS).eq("user_id", userId).eq("kind", "welcome").maybeSingle();
+  if (error) throw new Error(error.message);
+  return data as RewardRow | null;
+}
+
+/** A bell notification (dashboard accounts only: notifications belong to auth users). Never fails the caller. */
+async function notify(userId: string, title: string, body: string) {
+  if (!isAuthUser(userId)) return;
+  await db().from("notifications").insert({ user_id: userId, kind: "billing", title, body, link: "/learning" }).then(() => {}, () => {});
+}
+
+/** Creates the account's sealed welcome reward, once; a repeat call returns the existing one. */
+export async function grantWelcomeReward(userId: string): Promise<RewardRow | null> {
   if (!databaseConfigured()) return null;
   const amount = randomInt(WALLET_MIN_RUPEES, WALLET_MAX_RUPEES + 1) * 100;
+  const { data, error } = await db().rpc("wallet_grant_welcome", { p_user: userId, p_amount: amount });
+  if (error) {
+    // Before the profile row exists (the very first request of a new account) the next wallet load grants it.
+    if (!/foreign key|23503/i.test(`${error.message} ${(error as { code?: string }).code ?? ""}`)) console.error("wallet_grant_failed", { message: error.message });
+    return null;
+  }
+  const reward = data as RewardRow;
+  if (Date.now() - Date.parse(reward.created_at) < 60_000) await notify(userId, "A surprise is waiting in your MCB Wallet", "Open your wallet and scratch your welcome card to see what you got.");
+  return reward;
+}
+
+/** Scratching the card: the amount becomes visible. */
+export async function revealWelcomeReward(userId: string) {
+  check(await db().from("wallet_rewards").update({ revealed_at: new Date().toISOString() }).eq("user_id", userId).eq("kind", "welcome").is("revealed_at", null));
+  const summary = await walletSummary(userId, { grant: false });
+  if (!summary.reward) throw new HttpError(404, "not_found");
+  return summary;
+}
+
+const notes = z.union([z.record(z.string(), z.unknown()), z.array(z.unknown()), z.null()]).optional();
+const refundEntity = z.object({
+  id: z.string(), payment_id: z.string(), amount: z.number().optional(), status: z.string(), notes,
+  acquirer_data: z.object({ arn: z.string().nullable().optional(), rrn: z.string().nullable().optional(), utr: z.string().nullable().optional() }).passthrough().nullable().optional(),
+}).passthrough();
+type RazorpayRefund = z.infer<typeof refundEntity>;
+const paymentEntity = z.object({
+  id: z.string(), amount: z.number(), amount_refunded: z.number().nullable().optional(), status: z.string(), method: z.string().optional(), created_at: z.number(),
+  vpa: z.string().nullable().optional(), upi: z.object({ vpa: z.string().nullable().optional() }).passthrough().nullable().optional(),
+  bank: z.string().nullable().optional(), wallet: z.string().nullable().optional(),
+  card: z.object({ last4: z.string().nullable().optional(), network: z.string().nullable().optional() }).passthrough().nullable().optional(),
+}).passthrough();
+type RazorpayPayment = z.infer<typeof paymentEntity>;
+
+const rewardIdOf = (refund: RazorpayRefund) => refund.notes && !Array.isArray(refund.notes) && typeof refund.notes.reward_id === "string" ? refund.notes.reward_id : null;
+export const isRewardRefund = (refund: { notes?: unknown }) => !!refund.notes && typeof refund.notes === "object" && !Array.isArray(refund.notes) && (refund.notes as Record<string, unknown>).kind === "welcome_reward";
+const referenceOf = (refund: RazorpayRefund) => refund.acquirer_data?.arn ?? refund.acquirer_data?.rrn ?? refund.acquirer_data?.utr ?? null;
+
+/** Where the money goes back to, masked: never a full UPI ID, card or account number. */
+function paidTo(payment: RazorpayPayment) {
+  const vpa = payment.vpa ?? payment.upi?.vpa;
+  switch (payment.method) {
+    case "upi": return vpa ? `UPI ${vpa.replace(/^(.{2}).*(@.*)$/, "$1•••$2")}` : "UPI";
+    case "card": return `${payment.card?.network ?? "Card"} ••••${payment.card?.last4 ?? ""}`.trim().slice(0, 80);
+    case "netbanking": return payment.bank ? `${payment.bank} net banking` : "Net banking";
+    case "wallet": return payment.wallet ? `${payment.wallet} wallet` : "Wallet";
+    case "emandate": case "nach": return payment.bank ? `${payment.bank} bank account` : "Bank account";
+    default: return "Original payment method";
+  }
+}
+
+/** The subscription's latest paid payment, if it can carry the reward: captured, recent and not refunded beyond it. */
+async function refundablePayment(subscriptionRef: string, reward: RewardRow) {
+  const invoices = z.object({ items: z.array(z.object({ status: z.string(), payment_id: z.string().nullable().optional(), paid_at: z.number().nullable().optional() }).passthrough()) })
+    .parse(await razorpay(`invoices?subscription_id=${encodeURIComponent(subscriptionRef)}&count=25`)).items
+    .filter(invoice => invoice.status === "paid" && invoice.payment_id).sort((a, b) => (b.paid_at ?? 0) - (a.paid_at ?? 0));
+  const latest = invoices[0]?.payment_id;
+  if (!latest) return null;
+  const payment = paymentEntity.parse(await razorpay(`payments/${encodeURIComponent(latest)}?expand[]=card`));
+  if (payment.status !== "captured") return null;
+  // A payment from before this reward existed is an older membership's; the reward waits for the next payment.
+  if (payment.created_at * 1000 < Date.parse(reward.created_at) - PAYMENT_GRACE_MS) return null;
+  if (payment.amount - (payment.amount_refunded ?? 0) < reward.amount_paise) return null;
+  return payment;
+}
+
+/** Records a refund's state on the reward. Returns true when this call is the one that marked it paid. */
+async function recordRefund(rewardId: string, refund: RazorpayRefund, label?: string) {
+  const reference = referenceOf(refund);
+  if (refund.status === "failed") {
+    check(await db().from("wallet_rewards").update({ status: "pending", refund_id: null, failure_reason: "refund_failed" }).eq("id", rewardId).eq("refund_id", refund.id).neq("status", "paid"));
+    return false;
+  }
+  const paid = refund.status === "processed";
+  const changed = check(await db().from("wallet_rewards").update({
+    status: paid ? "paid" : "sending", refund_id: refund.id, payment_id: refund.payment_id, ...(reference ? { refund_ref: reference } : {}),
+    ...(label ? { paid_to: label } : {}), ...(paid ? { paid_at: new Date().toISOString() } : {}), failure_reason: null,
+  }).eq("id", rewardId).neq("status", "paid").select("id")) as { id: string }[] | null;
+  return paid && !!changed?.length;
+}
+
+/**
+ * Sends the account's welcome reward back to the payment method of the subscription's latest payment, as a partial
+ * refund. Called on every reconciled payment; does nothing unless the reward is waiting. Never fails the membership.
+ */
+export async function payWelcomeReward(owner: string, subscriptionRef: string) {
+  if (!databaseConfigured()) return null;
   try {
-    const { data, error } = await db().rpc("wallet_grant_welcome", { p_user: owner, p_ref: subscriptionRef, p_amount: amount, p_hold: `${WALLET_HOLD_DAYS} days` });
-    if (error) throw new Error(error.message);
-    const reward = data as { amount_paise: number; created_at: string; available_at: string };
-    // A just-created reward is announced in the bell (dashboard accounts only: notifications belong to auth users).
-    if (Date.now() - Date.parse(reward.created_at) < 60_000 && /^[0-9a-f-]{36}$/i.test(owner)) {
-      const unlock = new Date(reward.available_at).toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "Asia/Kolkata" });
-      await db().from("notifications").insert({ user_id: owner, kind: "billing", title: `₹${rupees(reward.amount_paise)} added to your MCB Wallet`,
-        body: `Your welcome reward unlocks on ${unlock}. Withdraw it to your bank account or UPI ID from the wallet.`, link: "/learning" }).then(() => {}, () => {});
+    // A learner who paid before ever opening the wallet (a guest checkout) gets the reward here.
+    const reward = (await rewardOf(owner)) ?? (await grantWelcomeReward(owner));
+    const stale = reward?.status === "sending" && !reward.refund_id && (!reward.attempted_at || Date.now() - Date.parse(reward.attempted_at) > RETRY_MS);
+    if (!reward || (reward.status !== "pending" && !stale) || reward.attempts >= MAX_ATTEMPTS) return reward;
+    const payment = await refundablePayment(subscriptionRef, reward);
+    if (!payment) return reward;
+    const claimed = check(await db().rpc("wallet_claim_refund", { p_user: owner, p_payment: payment.id, p_ref: subscriptionRef })) as RewardRow | null;
+    if (!claimed?.id) return reward;
+    const label = paidTo(payment);
+    try {
+      // A retry first adopts an earlier refund for this reward whose answer never arrived, so it is never paid twice.
+      const earlier = z.object({ items: z.array(refundEntity) }).parse(await razorpay(`payments/${encodeURIComponent(payment.id)}/refunds`)).items
+        .find(refund => rewardIdOf(refund) === claimed.id && refund.status !== "failed");
+      const refund = earlier ?? refundEntity.parse(await razorpay(`payments/${encodeURIComponent(payment.id)}/refund`, {
+        amount: claimed.amount_paise,
+        // Instant where the bank supports it; Razorpay falls back to a normal refund on its own.
+        speed: "optimum",
+        receipt: `welcome-${claimed.id}`.slice(0, 40),
+        notes: { kind: "welcome_reward", reward_id: claimed.id, user_id: owner.slice(0, 200) },
+      }));
+      const paidNow = await recordRefund(claimed.id, refund, label);
+      if (refund.status !== "failed") {
+        const amount = `₹${rupees(claimed.amount_paise)}`;
+        await notify(owner, paidNow ? `${amount} welcome reward sent to your ${label}` : `${amount} welcome reward is on its way to your ${label}`,
+          "It comes back to the payment method you subscribed with. Your bank or UPI app shows it as a refund from MasterClass.");
+      }
+      return { ...claimed, status: refund.status === "processed" ? "paid" : "sending" };
+    } catch (error) {
+      // Nothing reached the learner: the reward waits for the next attempt (the next payment event or wallet visit).
+      await db().from("wallet_rewards").update({ status: "pending", failure_reason: error instanceof HttpError ? error.code : "service_error" }).eq("id", claimed.id).eq("status", "sending").is("refund_id", null).then(() => {}, () => {});
+      throw error;
     }
-    return reward;
   } catch (error) {
-    // The membership must never fail because of the reward: log it and let a webhook retry grant it later.
-    console.error("wallet_grant_failed", { message: error instanceof Error ? error.message : String(error) });
+    console.error("wallet_refund_failed", { message: error instanceof Error ? error.message : String(error) });
     return null;
   }
 }
 
-/** A refund of a subscription payment cancels that subscription's rewards still in the wallet. */
-export async function cancelForRefund(subscriptionRef: string) {
-  if (!databaseConfigured()) return 0;
-  const { data, error } = await db().rpc("wallet_cancel_source", { p_ref: subscriptionRef, p_reason: "payment_refunded" });
-  if (error) { console.error("wallet_cancel_failed", { message: error.message }); return 0; }
-  return Number(data) || 0;
+/** A Razorpay refund event for a welcome reward (notes.kind = welcome_reward): its state on the reward. */
+export async function settleRewardRefund(entity: unknown) {
+  const refund = refundEntity.parse(entity);
+  const rewardId = rewardIdOf(refund);
+  if (!rewardId || !/^[0-9a-f-]{36}$/i.test(rewardId)) return false;
+  const reward = check(await db().from("wallet_rewards").select("id,user_id,amount_paise,refund_id,paid_to").eq("id", rewardId).maybeSingle()) as Pick<RewardRow, "id" | "user_id" | "amount_paise" | "refund_id" | "paid_to"> | null;
+  if (!reward) return false;
+  // A failure only counts for the refund the reward is waiting on, never for an older one.
+  if (refund.status === "failed" && reward.refund_id && reward.refund_id !== refund.id) return true;
+  if (refund.status === "failed" && !reward.refund_id) check(await db().from("wallet_rewards").update({ refund_id: refund.id }).eq("id", reward.id).eq("status", "sending"));
+  if (await recordRefund(reward.id, refund)) await notify(reward.user_id, `₹${rupees(reward.amount_paise)} welcome reward has reached your ${reward.paid_to ?? "payment method"}`, "Your bank or UPI app shows it as a refund from MasterClass.");
+  return true;
 }
 
-type RewardRow = { id: string; amount_paise: number; status: "held" | "withdrawn" | "cancelled"; available_at: string; created_at: string; cancelled_reason: string | null };
-type PayoutRow = { id: string; amount_paise: number; method: "bank" | "upi"; destination: string; status: string; failure_reason: string | null; utr: string | null; created_at: string };
+function view(row: RewardRow, member: boolean): WalletReward {
+  const sealed = !row.revealed_at;
+  const state = row.status === "pending" ? (member ? "sending" : "waiting") : row.status;
+  return { id: row.id, sealed, state, amount: sealed ? null : rupees(row.amount_paise), paidTo: row.paid_to, reference: row.refund_ref, createdAt: row.created_at, paidAt: row.paid_at };
+}
 
-export async function walletSummary(userId: string): Promise<WalletSummary> {
-  if (!databaseConfigured()) return { enabled: false, payouts: false, balance: 0, locked: 0, unlocksAt: null, withdrawn: 0, rewards: [], withdrawals: [] };
-  const [rewards, payouts] = await Promise.all([
-    db().from("wallet_rewards").select("id,amount_paise,status,available_at,created_at,cancelled_reason").eq("user_id", userId).order("created_at", { ascending: false }).limit(50),
-    db().from("wallet_payouts").select("id,amount_paise,method,destination,status,failure_reason,utr,created_at").eq("user_id", userId).order("created_at", { ascending: false }).limit(50),
+type PayoutRow = { id: string; amount_paise: number; method: "bank" | "upi"; destination: string; status: string; failure_reason: string | null; utr: string | null; created_at: string };
+const OFF: WalletSummary = { enabled: false, member: false, reward: null, received: 0, withdrawals: [] };
+
+/**
+ * The learner's wallet. The first load after sign-in creates the sealed welcome reward (`grant`). A paid member
+ * whose reward is still waiting (a missed webhook, a failed refund) gets it sent again from here, after the response.
+ */
+export async function walletSummary(userId: string, { grant = true } = {}): Promise<WalletSummary> {
+  if (!databaseConfigured()) return OFF;
+  const [rewardResult, subscription, payouts] = await Promise.all([
+    db().from("wallet_rewards").select(REWARD_COLUMNS).eq("user_id", userId).eq("kind", "welcome").maybeSingle(),
+    db().from("subscriptions").select("provider_ref,current_period_end").eq("user_id", userId).maybeSingle(),
+    db().from("wallet_payouts").select("id,amount_paise,method,destination,status,failure_reason,utr,created_at").eq("user_id", userId).order("created_at", { ascending: false }).limit(20),
   ]);
-  // Before the migration runs the tables are missing: the wallet shows as empty rather than failing the dashboard.
-  if (rewards.error || payouts.error) return { enabled: false, payouts: false, balance: 0, locked: 0, unlocksAt: null, withdrawn: 0, rewards: [], withdrawals: [] };
-  const now = Date.now();
-  const held = (rewards.data as RewardRow[]).filter(r => r.status === "held");
-  const open = held.filter(r => Date.parse(r.available_at) <= now);
-  const waiting = held.filter(r => Date.parse(r.available_at) > now).sort((a, b) => Date.parse(a.available_at) - Date.parse(b.available_at));
-  const list = payouts.data as PayoutRow[];
+  // Before the migration runs the columns are missing: the wallet stays hidden rather than failing the dashboard.
+  if (rewardResult.error) return OFF;
+  let row = rewardResult.data as RewardRow | null;
+  if (!row && grant) row = await grantWelcomeReward(userId);
+  const sub = subscription.data as { provider_ref: string | null; current_period_end: string | null } | null;
+  const member = !!sub?.current_period_end && Date.parse(sub.current_period_end) > Date.now();
+  const due = row && member && sub?.provider_ref && row.attempts < MAX_ATTEMPTS && (row.status === "pending" || (row.status === "sending" && !row.refund_id))
+    && (!row.attempted_at || Date.now() - Date.parse(row.attempted_at) > RETRY_MS);
+  if (due) { const ref = sub!.provider_ref!; try { after(() => payWelcomeReward(userId, ref)); } catch { /* outside a request: the next payment event sends it */ } }
+  const list = (payouts.error ? [] : payouts.data) as PayoutRow[];
   return {
     enabled: true,
-    payouts: payoutsConfigured(),
-    balance: rupees(open.reduce((sum, r) => sum + r.amount_paise, 0)),
-    locked: rupees(waiting.reduce((sum, r) => sum + r.amount_paise, 0)),
-    unlocksAt: waiting[0]?.available_at ?? null,
-    withdrawn: rupees(list.filter(p => p.status === "processed").reduce((sum, p) => sum + p.amount_paise, 0)),
-    rewards: (rewards.data as RewardRow[]).map(r => ({ id: r.id, amount: rupees(r.amount_paise), status: r.status === "held" && Date.parse(r.available_at) > now ? "locked" : r.status === "held" ? "available" : r.status, availableAt: r.available_at, createdAt: r.created_at })),
+    member,
+    reward: row ? view(row, member) : null,
+    received: (row?.status === "paid" && row.revealed_at ? rupees(row.amount_paise) : 0) + rupees(list.filter(p => p.status === "processed").reduce((sum, p) => sum + p.amount_paise, 0)),
     withdrawals: list.map(p => ({ id: p.id, amount: rupees(p.amount_paise), method: p.method, destination: p.destination, status: p.status, reason: p.failure_reason, utr: p.utr, createdAt: p.created_at })),
   };
 }
 
-export const withdrawInput = z.discriminatedUnion("method", [
-  z.object({ method: z.literal("bank"), name: z.string().trim().min(3).max(100).regex(/^[A-Za-z .'-]+$/), account: z.string().trim().regex(/^\d{9,18}$/), ifsc: z.string().trim().toUpperCase().regex(/^[A-Z]{4}0[A-Z0-9]{6}$/) }).strict(),
-  z.object({ method: z.literal("upi"), name: z.string().trim().min(3).max(100).regex(/^[A-Za-z .'-]+$/), vpa: z.string().trim().toLowerCase().regex(/^[a-z0-9.\-_]{2,256}@[a-z]{2,64}$/) }).strict(),
-]);
-export type WithdrawInput = z.infer<typeof withdrawInput>;
-
-const mask = (input: WithdrawInput) => input.method === "bank" ? `A/c ••••${input.account.slice(-4)} · ${input.ifsc}` : input.vpa.replace(/^(.{2}).*(@.*)$/, "$1•••$2");
-
-/** Withdraws every unlocked reward to the given bank account or UPI ID, instantly (IMPS or UPI). */
-export async function withdraw(userId: string, input: WithdrawInput) {
-  if (!payoutsConfigured()) throw new HttpError(503, "payouts_unavailable");
-  const reserved = await db().rpc("wallet_reserve", { p_user: userId, p_method: input.method, p_destination: mask(input) });
-  if (reserved.error) {
-    const code = /nothing_to_withdraw|withdrawal_in_progress/.exec(reserved.error.message)?.[0];
-    if (code) throw new HttpError(409, code);
-    if (/wallet_payouts_one_open/.test(reserved.error.message)) throw new HttpError(409, "withdrawal_in_progress");
-    throw new Error(reserved.error.message);
-  }
-  const payout = reserved.data as { id: string; amount_paise: number };
-  try {
-    const contact = await razorpayx<{ id: string }>("contacts", { name: input.name, type: "customer", reference_id: userId.slice(0, 40), notes: { purpose: "mcb_wallet" } });
-    const fund = await razorpayx<{ id: string }>("fund_accounts", input.method === "bank"
-      ? { contact_id: contact.id, account_type: "bank_account", bank_account: { name: input.name, ifsc: input.ifsc, account_number: input.account } }
-      : { contact_id: contact.id, account_type: "vpa", vpa: { address: input.vpa } });
-    const sent = await razorpayx<{ id: string; status: string; utr?: string | null }>("payouts", {
-      account_number: process.env.RAZORPAYX_ACCOUNT_NUMBER, fund_account_id: fund.id, amount: payout.amount_paise, currency: "INR",
-      mode: input.method === "bank" ? "IMPS" : "UPI", purpose: "cashback", queue_if_low_balance: true,
-      reference_id: payout.id.slice(0, 40), narration: "MCB Wallet reward", notes: { payout_id: payout.id },
-    }, payout.id);
-    check(await db().rpc("wallet_settle", { p_payout: payout.id, p_status: sent.status, p_provider_ref: sent.id, p_fund_account: fund.id, p_utr: sent.utr ?? null }));
-    return { id: payout.id, amount: rupees(payout.amount_paise), status: sent.status };
-  } catch (error) {
-    // Nothing left RazorpayX: the money goes back into the wallet so the learner can try again.
-    await db().rpc("wallet_settle", { p_payout: payout.id, p_status: "failed", p_reason: error instanceof HttpError ? error.code : "service_error" }).then(() => {}, () => {});
-    throw error;
-  }
-}
-
 const PAYOUT_STATUS = new Set(["queued", "pending", "scheduled", "processing", "processed", "reversed", "failed", "cancelled", "rejected"]);
-/** A RazorpayX payout event: its status, by our payout id (the reference_id we sent). */
+/** A RazorpayX payout event for a withdrawal made under the earlier flow (0062): its status, by our payout id. */
 export async function settleFromWebhook(entity: { id: string; status: string; reference_id?: string | null; utr?: string | null; status_details?: { description?: string | null } | null; failure_reason?: string | null }) {
   if (!entity.reference_id || !PAYOUT_STATUS.has(entity.status)) return false;
   const found = check(await db().from("wallet_payouts").select("id").eq("id", entity.reference_id).maybeSingle());

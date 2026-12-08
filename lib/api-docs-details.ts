@@ -1,5 +1,6 @@
 import type { CodeLanguage } from "./code-highlight";
 import { LANGFLOW_DETAILS } from "./api-docs-langflow";
+import { LANGFUSE_DETAILS } from "./api-docs-langfuse";
 import { AGENTIC_DETAILS } from "./api-docs-agentic";
 import { AWS_DETAILS } from "./api-docs-aws-details";
 import { MORE_AUTHORED_DETAILS } from "./api-docs-more-details";
@@ -560,6 +561,7 @@ export const API_DETAILS: Record<string, ApiDetail> = {
     related: ["PineconeVectorStore","Chroma","OpenAIEmbeddings","BaseRetriever"],
   },
   ...LANGFLOW_DETAILS,
+  ...LANGFUSE_DETAILS,
   ...AGENTIC_DETAILS,
   ...AWS_DETAILS,
 };

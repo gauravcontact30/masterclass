@@ -147,7 +147,7 @@ function scriptProject(pkg: ApiPackage, entry: ApiEntry, detail: ApiDetail, read
 }
 
 // Python-ecosystem packages render their examples as Python; everything else as TypeScript.
-const PYTHON_PACKAGES = new Set(["python", "numpy", "pandas", "polars", "scipy", "sklearn", "tensorflow", "pytorch", "keras", "fastapi", "seaborn", "plotly", "requests", "httpx", "scrapy", "pydantic", "deepagents", "langchain", "langgraph", "integrations", "langsmith", "langserve", "langflow"]);
+const PYTHON_PACKAGES = new Set(["python", "numpy", "pandas", "polars", "scipy", "sklearn", "tensorflow", "pytorch", "keras", "fastapi", "seaborn", "plotly", "requests", "httpx", "scrapy", "pydantic", "deepagents", "langchain", "langgraph", "integrations", "langsmith", "langserve", "langflow", "langfuse"]);
 export const apiCodeLanguage = (packageId: string): CodeLanguage => PYTHON_PACKAGES.has(packageId) ? "python" : "typescript";
 
 /**

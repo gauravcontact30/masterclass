@@ -1,0 +1,83 @@
+import type { ContentPack } from "../source";
+
+/** Testing: Jest, Vitest, React Testing Library, Playwright, Cypress. */
+const pack: ContentPack = {
+  jest: [
+    { t: "Tests, matchers and structure", u: "Basics", s: 5,
+      i: ["Jest finds *.test.* files and runs them in isolated environments (node or jsdom).", "describe groups tests; test/it defines one; beforeEach/afterEach set up and tear down.", "expect with matchers: toBe (identity), toEqual (deep), toMatchObject, toThrow, toHaveBeenCalledWith, resolves/rejects.", "Arrange–act–assert keeps tests readable."],
+      k: [["toBe vs toEqual?", "toBe uses Object.is; toEqual compares structure.", 5], ["Async tests?", "async test with await, or return the promise.", 5]],
+      c: [["A unit test", "ts", "import { sum } from \"./sum\";\n\ndescribe(\"sum\", () => {\n  test(\"adds numbers\", () => {\n    expect(sum(2, 3)).toBe(5);\n  });\n  test(\"rejects strings\", () => {\n    expect(() => sum(\"2\" as never, 3)).toThrow(TypeError);\n  });\n});"]],
+      q: [["What makes a good unit test?", "Fast, isolated, deterministic, tests behaviour not implementation, one reason to fail, and a clear name.", "basic"]],
+      m: [["Deep equality matcher?", ["toBe", "toEqual", "toBeTruthy", "toContain"], 1, "toEqual."], ["Runs before every test?", ["beforeAll", "beforeEach", "setup", "init"], 1, "beforeEach."]] },
+    { t: "Mocks, spies and timers", u: "Mocking", s: 5,
+      i: ["jest.fn() creates a mock function; mockReturnValue and mockResolvedValue set results.", "jest.mock(path) replaces a module; jest.requireActual keeps parts real.", "jest.spyOn(obj, \"method\") watches or overrides a method and can be restored.", "jest.useFakeTimers() with advanceTimersByTime controls time."],
+      k: [["Reset mocks between tests?", "clearMocks/resetMocks/restoreMocks in config or jest.clearAllMocks().", 4], ["jest.mock hoisting?", "Calls are hoisted above imports.", 4]],
+      c: [["Mock a module", "ts", "jest.mock(\"./api\", () => ({ fetchUser: jest.fn() }));\nimport { fetchUser } from \"./api\";\n\ntest(\"shows the name\", async () => {\n  jest.mocked(fetchUser).mockResolvedValue({ name: \"Ada\" });\n  expect(await greeting(\"1\")).toBe(\"Hello Ada\");\n  expect(fetchUser).toHaveBeenCalledWith(\"1\");\n});"]],
+      q: [["When is mocking harmful?", "When you mock what you're testing or mock so much that tests pass while integration breaks; mock boundaries (network, time, randomness), not internals.", "senior"]],
+      m: [["Watch an existing method?", ["jest.fn", "jest.spyOn", "jest.mock", "jest.stub"], 1, "spyOn."], ["Control setTimeout?", ["useFakeTimers", "mockTime", "sleep", "waitFor"], 0, "Fake timers."]] },
+    { t: "Configuration, coverage and snapshots", u: "Setup", s: 3,
+      i: ["jest.config sets testEnvironment, transform (ts-jest, babel-jest, @swc/jest), moduleNameMapper and setupFiles.", "--coverage reports lines, branches and functions; coverageThreshold fails low coverage.", "Snapshots record output; keep them small and review changes.", "--runInBand runs serially, useful in CI or with shared resources."],
+      k: [["Path aliases like @/?", "moduleNameMapper.", 4], ["Snapshot misuse?", "Huge snapshots everyone updates blindly.", 3]],
+      q: [["Jest or Vitest for a new Vite project?", "Vitest: shares Vite's config and transforms, faster ESM support; Jest remains strong in established Node/React Native projects.", "mid"]],
+      m: [["Map @/ imports?", ["moduleNameMapper", "roots", "testMatch", "globals"], 0, "moduleNameMapper."], ["Run tests serially?", ["--runInBand", "--serial", "--single", "--watch"], 0, "runInBand."]] },
+  ],
+
+  vitest: [
+    { t: "Vitest basics and Jest compatibility", u: "Basics", s: 5,
+      i: ["Vitest is a Vite-native test runner: it reuses vite.config, plugins and aliases.", "The API mirrors Jest: describe, it, expect, vi.fn, vi.mock, vi.spyOn.", "Native ESM and TypeScript without extra transforms; watch mode reruns affected tests.", "Environments: node, jsdom, happy-dom, and Browser Mode with real browsers via Playwright."],
+      k: [["Mock namespace?", "vi (vi.fn, vi.mock, vi.useFakeTimers).", 5], ["Globals?", "Import from vitest or set globals: true.", 4]],
+      c: [["Config and test", "ts", "// vitest.config.ts\nimport { defineConfig } from \"vitest/config\";\nexport default defineConfig({ test: { environment: \"jsdom\", setupFiles: [\"./test/setup.ts\"] } });\n\n// math.test.ts\nimport { describe, it, expect, vi } from \"vitest\";\nit(\"calls back\", () => { const cb = vi.fn(); run(cb); expect(cb).toHaveBeenCalledOnce(); });"]],
+      q: [["Why is Vitest fast?", "It uses Vite's on-demand transforms with esbuild, worker threads, and only reruns tests affected by changed files in watch mode.", "mid"]],
+      m: [["Vitest mock function?", ["jest.fn", "vi.fn", "mock.fn", "spy()"], 1, "vi.fn."], ["Reuses which config?", ["webpack", "vite", "babel", "tsc"], 1, "Vite."]] },
+    { t: "Browser mode, coverage and workspaces", u: "Advanced", s: 3,
+      i: ["Browser Mode runs component tests in real browsers through Playwright or WebdriverIO providers.", "Coverage via v8 (default) or istanbul.", "Projects (workspaces) run different configs, e.g. node and browser, in one command.", "In-source testing and type testing (expectTypeOf) are built in."],
+      k: [["Type-level assertions?", "expectTypeOf(value).toEqualTypeOf<T>().", 4], ["Coverage provider default?", "v8.", 3]],
+      q: [["When use Browser Mode over jsdom?", "When behaviour depends on real layout, CSS, focus or browser APIs that jsdom fakes or lacks.", "senior"]],
+      m: [["Type assertion helper?", ["expectTypeOf", "assertType only", "tsd", "typeof"], 0, "expectTypeOf."], ["Real browser testing?", ["Browser Mode", "jsdom", "happy-dom", "node"], 0, "Browser Mode."]] },
+  ],
+
+  rtl: [
+    { t: "Queries and the testing philosophy", u: "Basics", s: 5,
+      i: ["React Testing Library tests components the way users use them: find by role, label and text, not by class or state.", "Priority: getByRole, getByLabelText, getByPlaceholderText, getByText, getByDisplayValue, then getByTestId as a last resort.", "getBy throws if missing, queryBy returns null (for asserting absence), findBy waits (async).", "screen holds queries bound to document.body."],
+      k: [["Best query?", "getByRole with name: screen.getByRole(\"button\", { name: /save/i }).", 5], ["Assert something is absent?", "expect(screen.queryByText(\"x\")).not.toBeInTheDocument().", 5], ["Async appearance?", "await screen.findByText(...).", 5]],
+      c: [["Render and query", "tsx", "import { render, screen } from \"@testing-library/react\";\n\ntest(\"shows the title\", () => {\n  render(<Card title=\"Hello\" />);\n  expect(screen.getByRole(\"heading\", { name: \"Hello\" })).toBeInTheDocument();\n});"]],
+      q: [["Why avoid testing implementation details?", "Tests that check state or internal methods break on refactors that don't change behaviour; user-facing queries survive them and catch real regressions, including accessibility.", "basic"]],
+      m: [["Preferred query?", ["getByTestId", "getByRole", "container.querySelector", "getByClass"], 1, "Role first."], ["Waits for an element?", ["getBy", "queryBy", "findBy", "within"], 2, "findBy is async."]] },
+    { t: "user-event, async UI and mocking requests", u: "Interaction", s: 4,
+      i: ["@testing-library/user-event simulates real interactions (typing, clicking, tabbing); set up with userEvent.setup() and await each action.", "waitFor retries an assertion until it passes or times out.", "Mock network with MSW so components call real fetch code.", "jest-dom matchers: toBeInTheDocument, toBeDisabled, toHaveValue, toBeVisible."],
+      k: [["user-event vs fireEvent?", "user-event fires the full sequence of events a user causes; prefer it.", 5], ["Mocking fetch?", "MSW handlers at the network layer.", 4]],
+      c: [["Typing and submitting", "tsx", "import userEvent from \"@testing-library/user-event\";\n\ntest(\"submits the email\", async () => {\n  const user = userEvent.setup();\n  const onSubmit = vi.fn();\n  render(<Subscribe onSubmit={onSubmit} />);\n  await user.type(screen.getByLabelText(/email/i), \"a@b.co\");\n  await user.click(screen.getByRole(\"button\", { name: /join/i }));\n  expect(onSubmit).toHaveBeenCalledWith(\"a@b.co\");\n});"]],
+      q: [["Fixing 'not wrapped in act(...)' warnings?", "Await the async updates: use findBy or waitFor for UI that changes after promises, and await user-event calls.", "mid"]],
+      m: [["Realistic interaction library?", ["user-event", "fireEvent", "enzyme", "react-test-renderer"], 0, "user-event."], ["Network mocking tool?", ["MSW", "nock only", "sinon", "axios-mock only"], 0, "MSW."]] },
+  ],
+
+  playwright: [
+    { t: "Writing tests: locators and web-first assertions", u: "Basics", s: 5,
+      i: ["Playwright drives Chromium, Firefox and WebKit with one API, in parallel, headless by default.", "Locators (page.getByRole, getByLabel, getByText, getByTestId) are lazy and auto-wait for elements to be actionable.", "Web-first assertions (await expect(locator).toBeVisible()) retry until the condition holds.", "Each test gets a fresh browser context: isolated cookies and storage."],
+      k: [["Why no manual sleeps?", "Actions and expect auto-wait.", 5], ["Test isolation?", "A new BrowserContext per test.", 4]],
+      c: [["E2E test", "ts", "import { test, expect } from \"@playwright/test\";\n\ntest(\"user can sign in\", async ({ page }) => {\n  await page.goto(\"/sign-in\");\n  await page.getByLabel(\"Email\").fill(\"ada@example.com\");\n  await page.getByLabel(\"Password\").fill(\"secret123\");\n  await page.getByRole(\"button\", { name: \"Sign in\" }).click();\n  await expect(page.getByRole(\"heading\", { name: \"Dashboard\" })).toBeVisible();\n});"]],
+      q: [["How do you reduce flaky E2E tests?", "Role-based locators, web-first assertions instead of timeouts, isolated test data, mocking third-party calls, and traces to debug failures.", "mid"]],
+      m: [["Retrying assertion?", ["expect(locator).toBeVisible()", "assert.ok", "page.waitForTimeout", "console.log"], 0, "Web-first assertion."], ["Browsers supported?", ["Chrome only", "Chromium, Firefox, WebKit", "IE", "Safari only"], 1, "All three engines."]] },
+    { t: "Fixtures, auth state, network and tracing", u: "Advanced", s: 4,
+      i: ["Fixtures (test.extend) provide reusable setup like a logged-in page.", "Save storageState once in a setup project and reuse it to skip logging in for every test.", "page.route mocks or modifies network requests.", "Trace viewer, codegen and UI mode help write and debug tests; projects run per browser or device."],
+      k: [["Reuse login?", "storageState from a setup project.", 5], ["Record a test?", "npx playwright codegen URL.", 4]],
+      c: [["Mock an API", "ts", "await page.route(\"**/api/products\", route => route.fulfill({ json: [{ id: 1, name: \"Book\" }] }));"]],
+      q: [["How do you debug a CI-only failure?", "Enable trace: \"on-first-retry\", download the trace and open it in the trace viewer to see DOM snapshots, network and console at each step.", "senior"]],
+      m: [["Mock network?", ["page.route", "page.mock", "intercept()", "fetchMock"], 0, "page.route."], ["Persist login?", ["storageState", "cookies.txt", "localStorage only", "sessionId"], 0, "storageState."]] },
+  ],
+
+  cypress: [
+    { t: "Cypress commands and retry-ability", u: "Basics", s: 4,
+      i: ["Cypress runs tests inside the browser next to your app, with a visual runner and time-travel snapshots.", "Commands (cy.visit, cy.get, cy.contains, cy.click, cy.type) are queued and run asynchronously; don't use async/await with them.", "Queries and assertions retry until they pass or time out.", "Supports end-to-end and component testing."],
+      k: [["Why not await cy commands?", "They're enqueued chainables, not promises.", 5], ["Stable selectors?", "data-cy/data-testid attributes.", 4]],
+      c: [["E2E test", "javascript", "describe(\"login\", () => {\n  it(\"signs in\", () => {\n    cy.visit(\"/sign-in\");\n    cy.get(\"[data-cy=email]\").type(\"ada@example.com\");\n    cy.get(\"[data-cy=password]\").type(\"secret123\");\n    cy.contains(\"button\", \"Sign in\").click();\n    cy.url().should(\"include\", \"/dashboard\");\n  });\n});"]],
+      q: [["Cypress vs Playwright?", "Cypress: in-browser runner with excellent DX and time travel, mostly one tab/origin at a time. Playwright: out-of-process, multi-browser including WebKit, multiple tabs/contexts, faster parallelism.", "mid"]],
+      m: [["Cypress commands are…", ["Promises", "Queued chainables", "Synchronous", "Callbacks only"], 1, "Queued."], ["Assertion style?", [".should()", ".expect()", ".assert()", ".check()"], 0, ".should."]] },
+    { t: "Intercepts, fixtures and custom commands", u: "Advanced", s: 3,
+      i: ["cy.intercept stubs or spies on network requests; alias with .as and wait with cy.wait(\"@alias\").", "Fixtures load JSON test data from cypress/fixtures.", "Custom commands (Cypress.Commands.add) wrap repeated flows like login; cy.session caches it.", "Component testing mounts React/Vue components in a real browser."],
+      k: [["Wait for a request?", "cy.intercept(...).as(\"get\"); cy.wait(\"@get\").", 4], ["Cache login?", "cy.session.", 4]],
+      q: [["How do you make Cypress tests independent?", "Reset data via API or tasks before each test, cache login with cy.session, stub external services, and avoid relying on previous tests.", "mid"]],
+      m: [["Stub network?", ["cy.intercept", "cy.route only", "cy.mock", "cy.fetch"], 0, "cy.intercept."], ["Cache sessions?", ["cy.session", "cy.cookie", "cy.store", "cy.cache"], 0, "cy.session."]] },
+  ],
+};
+export default pack;

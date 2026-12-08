@@ -7,6 +7,7 @@
  */
 import { AWS_FIELD_GUIDES } from "./api-field-guides-aws";
 import { MORE_FIELD_GUIDES } from "./api-field-guides-more";
+import { LANGFUSE_FIELD_GUIDE } from "./api-docs-langfuse";
 
 export type GuideEssential = { name: string; summary: string; signature: string };
 export type FieldGuide = {
@@ -437,7 +438,7 @@ const CORE_GUIDES: FieldGuide[] = [
 ];
 
 /** The core guides, the eight added 2026-12-07 (lib/api-field-guides-more.ts), then the AWS technologies (lib/api-field-guides-aws.ts, 2026-12-02). */
-export const FIELD_GUIDES: FieldGuide[] = [...CORE_GUIDES, ...MORE_FIELD_GUIDES, ...AWS_FIELD_GUIDES];
+export const FIELD_GUIDES: FieldGuide[] = [...CORE_GUIDES, LANGFUSE_FIELD_GUIDE, ...MORE_FIELD_GUIDES, ...AWS_FIELD_GUIDES];
 
 const BY_ID = new Map(FIELD_GUIDES.map(guide => [guide.id, guide]));
 export const fieldGuide = (packageId: string) => BY_ID.get(packageId);
