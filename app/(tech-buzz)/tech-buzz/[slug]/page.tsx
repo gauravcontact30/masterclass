@@ -8,6 +8,9 @@ import { isTechnologyStory, techIdOf, toCard, toPreview } from "@/lib/tech-buzz-
 import { markKey } from "@/lib/tech-buzz-mark-keys";
 import { withReview } from "@/lib/tech-buzz-reviews";
 
+/** The byline handles of the editorial desks: the built-in stories (@masterclassbuddy) and the daily stories (@mcb). */
+const EDITORIAL_HANDLES = new Set(["@masterclassbuddy", "@mcb"]);
+
 interface PageProps {
   params: Promise<{ slug: string }>;
 }
@@ -132,11 +135,10 @@ export default async function TechBuzzArticlePage({ params }: PageProps) {
     isPartOf: { "@type": "Blog", name: "Tech Buzz", url: new URL("/tech-buzz", origin).href },
     timeRequired: `PT${article.readTimeMinutes || 5}M`,
     inLanguage: "en",
-    author: {
-      "@type": "Person",
-      name: article.author.name,
-      jobTitle: article.author.role
-    },
+    // The editorial desks (the built-in stories, the daily stories) are an organization; a member's story is a person.
+    author: EDITORIAL_HANDLES.has(article.author.handle)
+      ? { "@type": "Organization", name: article.author.name, url: new URL("/about", origin).href }
+      : { "@type": "Person", name: article.author.name, jobTitle: article.author.role },
     publisher: {
       "@type": "Organization",
       name: siteName,

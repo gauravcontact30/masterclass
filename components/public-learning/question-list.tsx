@@ -21,7 +21,7 @@ export function QuestionList({ set, idPrefix, level = 2 }: Readonly<{ set: Quest
       <PagedItems label="Subjective questions" noun="questions" pageSize={10} sizes={[10, 25, 50]} as="div" itemAs="div" search={set.subjective.length > 10}
         placeholder="Search subjective questions and answers"
         items={byStars(set.subjective).map((q, i) => ({ key: q.question, text: `${q.question} ${q.answer}`, node: <details className={styles.qa} id={`${idPrefix}-s${i + 1}`}>
-        <AccordionSummary><span className={styles.qNumber}>{i + 1}</span><h3 className={styles.qText}><InlineText text={q.question} /></h3><span className={styles.freq} data-stars={q.stars}>{FREQUENCY[q.stars]}</span></AccordionSummary>
+        <AccordionSummary><span className={styles.qNumber}>{i + 1}</span><span className={styles.freq} data-stars={q.stars}>{FREQUENCY[q.stars]}</span><h3 className={styles.qText}><InlineText text={q.question} /></h3></AccordionSummary>
         <div className={styles.answer}>
           {q.code && <pre><code>{q.code}</code></pre>}
           <p><InlineText text={q.answer} /></p>
@@ -36,7 +36,7 @@ export function QuestionList({ set, idPrefix, level = 2 }: Readonly<{ set: Quest
         items={byStars(set.objective).map((q, i) => {
         const { options, answer } = arrangeOptions(q);
         return { key: q.question, text: `${q.question} ${q.options.join(" ")} ${q.why}`, node: <details className={styles.qa} id={`${idPrefix}-o${i + 1}`}>
-          <AccordionSummary><span className={styles.qNumber}>{i + 1}</span><h3 className={styles.qText}><InlineText text={q.question} /></h3><span className={styles.freq} data-stars={q.stars}>{FREQUENCY[q.stars]}</span></AccordionSummary>
+          <AccordionSummary><span className={styles.qNumber}>{i + 1}</span><span className={styles.freq} data-stars={q.stars}>{FREQUENCY[q.stars]}</span><h3 className={styles.qText}><InlineText text={q.question} /></h3></AccordionSummary>
           <div className={styles.answer}>
             {q.code && <pre><code>{q.code}</code></pre>}
             <ol className={styles.options}>{options.map((option, k) => <li key={option} data-correct={k === answer || undefined}><b>{LETTERS[k]}</b><span><InlineText text={option} /></span>{k === answer && <em>Correct answer</em>}</li>)}</ol>

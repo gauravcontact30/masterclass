@@ -26,12 +26,15 @@ export const siteName = "MasterClass Buddy";
 // agree on the topic; the technologies are in the description and the h1. 55 characters: SEO checkers flag titles over
 // 60 and Google truncates them.
 // Since 2026-11-22 the site has three categories (Tech, Board Exams, Competitive Exams), so the title names all three. 56 characters.
-export const siteTitle = "MasterClass Buddy | Tech, Board & Competitive Exam Prep";
+// Since 2026-12-08 it says "Courses", a word of the h1, so an SEO check finds the title's terms in the page; it keeps
+// the three categories (site-wide metadata names Board and Competitive exams for every visitor). 59 characters.
+export const siteTitle = "MasterClass Buddy | Tech Courses, Board & Competitive Exams";
 /** Under 160 characters so Google shows it whole; it names what the site teaches today (the search snippet and link previews). */
 // Since 2026-11-22 the exam learning content is also in Hindi, and the hero leads with defence, banking, railway and civil-services exams.
 // Since 2026-11-28 it also names MCB Streams (4K video playlists) and the interview Q&A, as the home link preview does.
 // Since 2026-11-28 (the learning labs) it also names CA, B.Com, NEET and JEE; NDA stays in the keywords and the page.
-export const siteDescription = "4K tech & AI courses, interview Q&A, UP, CBSE & ICSE boards, CA, B.Com, NEET, JEE, SSC, bank, UPSC & TET exams, and IELTS prep, in English & Hindi.";
+// Since 2026-12-08 it opens with "Learn with": 158 characters, close to the 160 Google shows.
+export const siteDescription = "Learn with 4K tech & AI courses, interview Q&A, UP, CBSE & ICSE boards, CA, B.Com, NEET, JEE, SSC, bank, UPSC & TET exams, and IELTS prep, in English & Hindi.";
 /**
  * Site-wide keywords: only searches that an indexed page answers (Tech Buzz, /interview-questions, /workflows,
  * /learn, /compare, /api-reference, /vocabulary), phrased the way people search. Google ignores the keywords tag

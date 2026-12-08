@@ -69,8 +69,10 @@ export function SiteFooter() {
         <div className={styles.cards}><LandingFooterContact /><LandingFooterFacts /></div>
       </div>
       <div className={styles.columns}>
-        {COLUMNS.map((column, index) => <nav key={column.title} aria-label={column.title}>
-          <h3><Say en={column.title} hi={COLUMN_HI[column.title] ?? column.title} /></h3>
+        {/* Each column's title names its nav rather than being a heading (2026-12-08): as h3s they sat in every page's
+            outline under that page's last section, and added six headings to each page. */}
+        {COLUMNS.map((column, index) => <nav key={column.title} aria-labelledby={`footer-column-${index}`}>
+          <p id={`footer-column-${index}`} className={styles.columnTitle}><Say en={column.title} hi={COLUMN_HI[column.title] ?? column.title} /></p>
           <FooterLinks links={column.links} column={index} prefetch={false} />
         </nav>)}
       </div>

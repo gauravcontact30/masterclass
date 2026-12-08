@@ -36,7 +36,9 @@
     "**/*.mts",
     ".next/dev/types/**/*.ts",
     ".next-check/types/**/*.ts",
-    ".next-check/dev/types/**/*.ts"
+    ".next-check/dev/types/**/*.ts",
+    ".next-base/types/**/*.ts",
+    ".next-base/dev/types/**/*.ts"
   ],
   "//": "__tests__ and old .next-* build folders are excluded so stale files cannot break `next build`. Tests are checked by running them, and tsconfig.test.json type-checks them on demand.",
   "exclude": [

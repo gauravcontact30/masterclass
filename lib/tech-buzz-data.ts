@@ -553,8 +553,15 @@ const withoutSampleCounters = (article: TechBuzzArticle): TechBuzzArticle => ({
   commentsCount: 0, comments: [],
 });
 
+/**
+ * The original features were written with sample bylines (invented people, stock photos and job titles). Published
+ * pages and their Article data credited them as real authors, so they are credited to the editorial team that wrote
+ * them (2026-12-08), as the technology guides are.
+ */
+export const EDITORIAL_AUTHOR: BlogAuthor = { name: "MasterClass Buddy Editorial", role: "Engineering editorial team", avatar: "/icon.svg", handle: "@masterclassbuddy", verified: true };
+
 /** The built-in stories: the original features, then one guide per Learning Dashboard technology. */
-export const TECH_BUZZ_ARTICLES: TechBuzzArticle[] = [...FEATURE_ARTICLES, ...TECHNOLOGY_ARTICLES].map(withoutSampleCounters);
+export const TECH_BUZZ_ARTICLES: TechBuzzArticle[] = [...FEATURE_ARTICLES.map(article => ({ ...article, author: EDITORIAL_AUTHOR })), ...TECHNOLOGY_ARTICLES].map(withoutSampleCounters);
 
 export function getTechBuzzArticles(): TechBuzzArticle[] {
   return TECH_BUZZ_ARTICLES;

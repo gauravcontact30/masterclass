@@ -35,7 +35,11 @@
 .qNumber { font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; color: #87867f; }
 /* A heading (h3) inside the summary, so the questions read as question headings to search engines and answer engines. */
 .qText { margin: 0; font-family: inherit; letter-spacing: normal; font-size: 16px; font-weight: 600; line-height: 1.45; color: #262624; }
-.freq { font-size: 12px; color: #6f6e69; white-space: nowrap; }
+/* The question ends the summary, so its answer follows it directly in the markup (components/ui/accordion-chevron.tsx);
+   the frequency label comes before it there and is placed in the last column here. */
+.qNumber { grid-column: 1; grid-row: 1; }
+.qText { grid-column: 2; grid-row: 1; }
+.freq { grid-column: 3; grid-row: 1; font-size: 12px; color: #6f6e69; white-space: nowrap; }
 .freq[data-stars="5"], .freq[data-stars="4"] { color: #8f3f23; font-weight: 600; }
 .answer { padding: 0 4px 18px 46px; font-size: 15.5px; line-height: 1.75; color: #3d3d3a; }
 .answer p { margin: 0 0 10px; }
@@ -77,7 +81,7 @@
 
 @media (max-width: 600px) {
   .qa summary { grid-template-columns: 24px minmax(0, 1fr); }
-  .freq { grid-column: 2; }
+  .freq { grid-column: 2; grid-row: 2; }
   .answer { padding-left: 4px; }
 }
 .wordTitle { margin: 0 0 4px; font-family: Georgia, "Nirmala UI", serif; font-weight: 400; font-size: 24px; color: #141413; }
