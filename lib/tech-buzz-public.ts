@@ -131,6 +131,23 @@ export const toMemberContent = (article: TechBuzzArticle): TechBuzzMemberContent
 export const popularity = (card: Pick<TechBuzzCard, "claps" | "reposts" | "likes" | "reactions" | "commentsCount" | "rating">) =>
   card.claps + card.reposts * 6 + card.likes * 3 + card.reactions * 2 + card.commentsCount * 5 + card.rating.average * Math.log10(card.rating.count + 1) * 40;
 
+type Ranked = Parameters<typeof popularity>[0] & Pick<TechBuzzCard, "publishedAt" | "featured">;
+/** The newest publish time among `cards`, the reference point of forYouScore's freshness. */
+export const newestOf = (cards: readonly Pick<TechBuzzCard, "publishedAt">[]) => Math.max(...cards.map(card => Date.parse(card.publishedAt) || 0), 0);
+/** The "For you" score before a reader's own tuning: popularity, freshness (30 days) and the editor's pick. */
+export const forYouScore = (card: Ranked, newest: number) =>
+  popularity(card) * 0.4 + Math.max(0, 30 - (newest - (Date.parse(card.publishedAt) || 0)) / 86400000) * 40 + (card.featured ? 400 : 0);
+
+/** How many of the best "For you" stories keep their key takeaways in the hub's card list (keepHeroSummaries). */
+export const HERO_CANDIDATES = 8;
+/** The hub shows key takeaways only on its hero, the top "For you" story: the rest drop them (~14 KB gzipped of
+ *  page data for 130+ stories). A reader whose tuning lifts another story to the top sees it without the bullets. */
+export function keepHeroSummaries<T extends Ranked & { summary: string[] }>(cards: T[]): T[] {
+  const newest = newestOf(cards);
+  const keep = new Set([...cards].sort((a, b) => forYouScore(b, newest) - forYouScore(a, newest)).slice(0, HERO_CANDIDATES));
+  return cards.map(card => keep.has(card) ? card : { ...card, summary: [] });
+}
+
 /** Technologies with a logo in public/images/tech (64px PNGs); TanStack Start shares TanStack's. */
 const LOGOS = new Set(["agentic-ai","angular","aws","claude","django","docker","express","fastapi","flutter","git","go","google","graphql","javascript","kubernetes","langchain","langflow","langgraph","langsmith","linux","microsoft","n8n","nestjs","nextjs","nodejs","openai","playwright","postgresql","python","react","redis","rust","supabase","system-design","tanstack","typescript","vitest","vue","zustand"]);
 const LOGO_ALIAS: Record<string, string> = { "tanstack-start": "tanstack" };

@@ -71,8 +71,7 @@ async function gate() {
 
 /** How much there is for a board, class and subject, and whether this viewer is a member. Never the questions. */
 export async function labSummary({ board, cls, subject, hindi }: LabRequest): Promise<LabSummary> {
-  const access = await gate();
-  const m = await material(board, cls, subject, hindi);
+  const [access, m] = await Promise.all([gate(), material(board, cls, subject, hindi)]);
   return {
     member: access.member.board, signedIn: access.signedIn,
     papers: m.papers.map((p, index) => ({ index, title: p.title, year: p.year ?? 0, marks: p.marks, minutes: p.minutes, questions: p.questions.length, free: index === 0 })),

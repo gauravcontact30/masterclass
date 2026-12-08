@@ -14,13 +14,16 @@ import { toMemberContent } from "@/lib/tech-buzz-public";
 export async function GET(request: Request, { params }: { params: Promise<{ slug: string }> }) {
   return api(async () => {
     const { slug } = await params;
-    const article = await getPublishedTechBuzzArticle(slug);
+    // The story, the session, then the plan and the readers' comments: each pair is independent and read side by side.
+    const [article, user] = await Promise.all([getPublishedTechBuzzArticle(slug), currentUser()]);
     if (!article) return Response.json({ error: "not_found" }, { status: 404 });
-    const user = await currentUser();
     if (!user) return Response.json({ member: false, reason: "signin_required" });
-    if (!isSuperAdminUser(user) && (await account(user.id)).tier === "free") return Response.json({ member: false, reason: "subscription_required" });
+    const admin = isSuperAdminUser(user);
+    const comments = listComments(article.id, user.id, admin);
+    comments.catch(() => undefined);
+    if (!admin && (await account(user.id)).tier === "free") return Response.json({ member: false, reason: "subscription_required" });
     const content = toMemberContent(article);
-    const readers = await listComments(article.id, user.id, isSuperAdminUser(user));
+    const readers = await comments;
     return Response.json({ member: true, content: { ...content, comments: [...readers, ...content.comments] } });
   }, request);
 }

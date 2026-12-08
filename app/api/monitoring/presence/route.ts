@@ -1,6 +1,6 @@
 import { api, HttpError, jsonBody, sameOrigin } from '@/lib/server/http';
 import { authConfigured } from '@/lib/server/config';
-import { currentUser } from '@/lib/server/auth';
+import { sessionUser } from '@/lib/server/auth';
 import { isUntrackedEmail } from '@/lib/server/tracking-exclusions';
 import { db, check } from '@/lib/server/db';
 import { rateLimit } from '@/lib/server/rate-limit';
@@ -10,7 +10,9 @@ let schemaRetryAt = 0;
 export async function POST(request: Request) { return api(async () => {
   sameOrigin(request);
   if (!authConfigured()) throw new HttpError(503, 'setup_required');
-  const user = await currentUser();
+  // A heartbeat every few seconds from every open dashboard tab: the token's signature is checked here, with no call to the
+  // Auth server (a session ended elsewhere shows as online until its token expires).
+  const user = await sessionUser();
   if (!user) throw new HttpError(401, 'signin_required');
   // The owner (and TRACKING_EXCLUDED_EMAILS) never show up in live presence or page-view events.
   if (isUntrackedEmail(user.email)) return Response.json({ok:true,tracked:false});

@@ -16,9 +16,15 @@ import type { ExampleLevel, StudioExample, StudioLang } from "@/lib/api-studio/t
 
 const files = new Map<string, { mtime: number; examples: Map<string, ApiExamples> }>();
 
+/** A deployed server's files never change: after the first read (or a miss) each is answered from memory, with no
+ *  file-system check per entry (an API reference package page asked hundreds of times per request). */
+const settled = process.env.NODE_ENV === "production";
+const absent = new Set<string>();
+
 function load(path: string): Map<string, ApiExamples> | undefined {
+  if (settled) { const known = files.get(path); if (known) return known.examples; if (absent.has(path)) return undefined; }
   let mtime: number;
-  try { mtime = statSync(path).mtimeMs; } catch { return undefined; }
+  try { mtime = statSync(path).mtimeMs; } catch { if (settled) absent.add(path); return undefined; }
   const cached = files.get(path);
   if (cached?.mtime === mtime) return cached.examples;
   const examples = new Map<string, ApiExamples>();

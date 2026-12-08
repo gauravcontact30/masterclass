@@ -3,7 +3,7 @@ import { CONTENT_UPDATED, siteName, siteUrl } from "@/lib/seo";
 import { JsonLd } from "@/components/json-ld";
 import { TechBuzzBlog, type TechBuzzGroup } from "@/components/tech-buzz-blog";
 import { listPublishedTechBuzzSummaries, withUnsplashCovers } from "@/lib/server/tech-buzz-storage";
-import { isTechnologyStory, toCard, topicLabel } from "@/lib/tech-buzz-public";
+import { isTechnologyStory, keepHeroSummaries, toCard, topicLabel } from "@/lib/tech-buzz-public";
 import { withReview } from "@/lib/tech-buzz-reviews";
 
 // Renders only once its content is ready: no loading screen is ever shown in its place (no loading.tsx, no fallback).
@@ -45,7 +45,7 @@ async function Blog() {
   const page = { "@context": "https://schema.org", "@type": "CollectionPage", name: "Tech Buzz", url: new URL("/tech-buzz", origin).href, description: DESCRIPTION, inLanguage: "en", dateModified: updated };
   return <>
     <JsonLd data={[itemList, page]} />
-    <TechBuzzBlog cards={cards} groups={groups} showcase />
+    <TechBuzzBlog cards={keepHeroSummaries(cards)} groups={groups} showcase />
   </>;
 }
 

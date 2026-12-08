@@ -6,7 +6,7 @@ import Link from "@/components/site-link";
 import type { CSSProperties } from "react";
 import { ArrowRight, BookOpenText, Braces, GitCompareArrows, GraduationCap, Languages, MessagesSquare, Newspaper, Sparkles, Workflow, type LucideIcon } from "lucide-react";
 import { apiPackages, handbookName, handbookSlug, handbooks, interviewTechs, vocabularyGroups, workflows } from "@/lib/public-learning";
-import { listPublishedTechBuzzArticles } from "@/lib/server/tech-buzz-storage";
+import { listPublishedTechBuzzSummaries } from "@/lib/server/tech-buzz-storage";
 import { pageMetadata } from "@/lib/seo";
 import { COMPARISONS } from "@/lib/comparisons";
 import { PageIntro } from "../page-intro";
@@ -34,7 +34,7 @@ const pick = <T,>(items: T[], ids: string[], id: (item: T) => string) => ids.map
  */
 export default async function LibraryHub() {
   const vocabulary = vocabularyGroups();
-  const articles = await listPublishedTechBuzzArticles();
+  const articles = await listPublishedTechBuzzSummaries();
   const sections: { href: string; title: string; body: string; count: string; icon: LucideIcon; image: string }[] = [
     { href: "/interview-questions", title: "Interview questions", body: "Subjective and objective questions with model answers, most-asked first.", count: `${interviewTechs().length} technologies`, icon: MessagesSquare, image: "/images/news/questions-tech.webp" },
     { href: "/compare", title: "Technology comparisons", body: "The differences explained: definitions, a comparison table and 40+ difference questions each.", count: `${COMPARISONS.length} comparisons`, icon: GitCompareArrows, image: "/images/news/trending.webp" },

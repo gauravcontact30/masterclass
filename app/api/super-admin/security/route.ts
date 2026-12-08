@@ -29,14 +29,17 @@ export async function GET(request: Request) {
     await requireSuperAdmin();
     const days = z.coerce.number().int().min(1).max(90).default(7).parse(new URL(request.url).searchParams.get("days") ?? undefined);
     const since = new Date(Date.now() - days * 86_400_000).toISOString();
-    const { data, error } = await db().from("monitor_events").select("created_at,resource,action,status,details")
-      .eq("kind", "request").gte("created_at", since).gte("status", 400).order("created_at", { ascending: false }).limit(5000);
+    // The blocked requests and the other security-relevant feeds (database audit trail, role and ban changes, admin
+    // actions, exports, integration calls, AI provider fallbacks) are independent reads, run side by side. A missing
+    // kind simply yields an empty log.
+    const [{ data, error }, feedResult] = await Promise.all([
+      db().from("monitor_events").select("created_at,resource,action,status,details")
+        .eq("kind", "request").gte("created_at", since).gte("status", 400).order("created_at", { ascending: false }).limit(5000),
+      db().from("monitor_events").select("created_at,kind,action,actor_id,resource,status,details")
+        .in("kind", ["audit", "admin", "export", "integration", "ai"]).gte("created_at", since).order("created_at", { ascending: false }).limit(2000),
+    ]);
     if (error) throw new Error(error.message);
     const rows = (data ?? []) as Row[];
-    // The other security-relevant feeds: database audit trail (role and ban changes included), admin actions, exports,
-    // integration calls and AI provider fallbacks. A missing kind simply yields an empty log.
-    const feedResult = await db().from("monitor_events").select("created_at,kind,action,actor_id,resource,status,details")
-      .in("kind", ["audit", "admin", "export", "integration", "ai"]).gte("created_at", since).order("created_at", { ascending: false }).limit(2000);
     if (feedResult.error) throw new Error(feedResult.error.message);
     const feed = (feedResult.data ?? []) as Feed[];
     const blocked = rows.filter(r => r.details?.security || [401, 403, 405, 413, 429].includes(r.status ?? 0));

@@ -8,7 +8,7 @@ import { isTechnologyStory } from "@/lib/tech-buzz-public";
 jest.mock("next/server", () => ({ ...jest.requireActual("next/server"), connection: async () => {} }));
 // Stories come from storage in production; the bundled catalogue stands in. Counters fall back to the in-memory copy.
 jest.mock("@/lib/server/tech-buzz-storage", () => ({
-  listPublishedTechBuzzArticles: async () => jest.requireActual("@/lib/tech-buzz-data").TECH_BUZZ_ARTICLES,
+  listPublishedTechBuzzSummaries: async () => jest.requireActual("@/lib/tech-buzz-data").TECH_BUZZ_ARTICLES,
   getPublishedTechBuzzArticle: async (slug: string) => jest.requireActual("@/lib/tech-buzz-data").TECH_BUZZ_ARTICLES.find((a: { slug: string }) => a.slug === slug) ?? null,
   bumpTechBuzzCounter: async () => null,
 }));

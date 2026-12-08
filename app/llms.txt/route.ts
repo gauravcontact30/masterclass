@@ -2,7 +2,7 @@ import { cacheLife, cacheTag } from "next/cache";
 import { INDIA_ONLY_PAGES, PUBLIC_PAGES, siteDescription, siteName, siteUrl } from "@/lib/seo";
 import { COMPARISONS } from "@/lib/comparisons";
 import { COMPARISON_GUIDES } from "@/lib/comparisons-guide";
-import { TECH_BUZZ_TAG, listPublishedTechBuzzArticles } from "@/lib/server/tech-buzz-storage";
+import { TECH_BUZZ_TAG, listPublishedTechBuzzSummaries } from "@/lib/server/tech-buzz-storage";
 import { handbooks, interviewTechs, workflows } from "@/lib/public-learning";
 import { ADDRESS_LINE, SOCIAL_PROFILES, SUPPORT } from "@/lib/site-contact";
 import { BOARD_FAQ, CATEGORIES, COMPETITIVE_FAQ } from "@/lib/landing-categories";
@@ -21,7 +21,7 @@ async function body() {
   cacheTag(TECH_BUZZ_TAG);
   const origin = siteUrl();
   const link = (title: string, path: string, note?: string) => `- [${title}](${new URL(path, origin).href})${note ? `: ${note}` : ""}`;
-  const stories = (await listPublishedTechBuzzArticles())
+  const stories = (await listPublishedTechBuzzSummaries())
     .sort((a, b) => Date.parse(b.publishedAt) - Date.parse(a.publishedAt)).slice(0, 25);
   const pages = PUBLIC_PAGES.filter(page => page.path !== "/" && !INDIA_ONLY_PAGES.has(page.path));
   return [

@@ -40,6 +40,14 @@ export async function sessionUserId() {
   if (error) return (await requestOnce(AUTH_USER, authUser))?.id ?? null;
   return typeof data?.claims?.sub === "string" ? data.claims.sub : null;
 }
+/** sessionUserId with the email the token carries, for frequent low-stakes writes (the dashboard presence heartbeat). */
+export async function sessionUser(): Promise<{ id: string; email?: string } | null> {
+  const { data, error } = await (await supabaseServer()).auth.getClaims();
+  const claims = error ? null : data?.claims;
+  if (typeof claims?.sub === "string") return { id: claims.sub, email: typeof claims.email === "string" ? claims.email : undefined };
+  const user = await requestOnce(AUTH_USER, authUser);
+  return user ? { id: user.id, email: user.email } : null;
+}
 // Deduplicate repeated authorization reads within one server render only.
 // React resets this cache for each request; users never share cached sessions.
 export const currentUser = cache(async function currentUser() {

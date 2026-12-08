@@ -30,10 +30,13 @@ export async function GET(request: Request) {
     // A malformed code is refused before the rate-limit write (a database round trip, ~170 ms): it reads nothing.
     if (extra || !z.uuid().safeParse(id).success || !/^[a-f0-9]{64}$/.test(secret ?? "")) throw new HttpError(404, "not_found");
     await rateLimit(`suggestions:read:${client(request)}`, 30, 60);
-    const { data, error } = await db().from("suggestions").select(fields).eq("id", id).eq("access_hash", hash(secret)).maybeSingle();
+    // Read side by side; the updates are returned only when the code matched the suggestion.
+    const [{ data, error }, updates] = await Promise.all([
+      db().from("suggestions").select(fields).eq("id", id).eq("access_hash", hash(secret)).maybeSingle(),
+      db().from("suggestion_updates").select("id,status,reply,created_at").eq("suggestion_id", id).order("created_at", { ascending: true }),
+    ]);
     if (error) adminError(error);
     if (!data) throw new HttpError(404, "not_found");
-    const updates = await db().from("suggestion_updates").select("id,status,reply,created_at").eq("suggestion_id", id).order("created_at", { ascending: true });
     if (updates.error) adminError(updates.error);
     return Response.json({ suggestion: data, updates: updates.data });
   }, request);

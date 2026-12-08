@@ -40,11 +40,11 @@ export async function POST(request: Request) {
   const ua = parseUserAgent(request.headers.get("user-agent") ?? "");
   if (ua.isBot || input.path.startsWith("/api/")) return noContent();
   const context = { device: ua.device, browser: ua.browser, os: ua.os, connection: input.connection ?? null, width: input.width ?? null };
-  if (Object.keys(input.vitals).length) {
-    recordEventLater({ kind: "web_vitals", action: "page", resource: input.path, duration_ms: input.vitals.LCP != null ? Math.round(input.vitals.LCP) : undefined, details: { ...input.vitals, ...(input.inp ? { inp: input.inp } : {}), ...context } });
-  }
-  for (const error of input.errors) {
-    recordEventLater({ kind: "client_error", action: error.kind, resource: input.path, status: 0, details: { message: error.message, source: error.source, line: error.line, ...context } });
-  }
+  // The vitals and every reported error go out in one insert, after the response.
+  const events = [
+    ...(Object.keys(input.vitals).length ? [{ kind: "web_vitals", action: "page", resource: input.path, duration_ms: input.vitals.LCP != null ? Math.round(input.vitals.LCP) : undefined, details: { ...input.vitals, ...(input.inp ? { inp: input.inp } : {}), ...context } }] : []),
+    ...input.errors.map(error => ({ kind: "client_error", action: error.kind, resource: input.path, status: 0, details: { message: error.message, source: error.source, line: error.line, ...context } })),
+  ];
+  if (events.length) recordEventLater(events);
   return noContent();
 }

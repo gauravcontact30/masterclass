@@ -3,7 +3,7 @@ import { cacheLife, cacheTag } from "next/cache";
 import { INDIA_ONLY_PAGES, PUBLIC_PAGES, isIndexable, siteUrl } from "@/lib/seo";
 import { COMPARISONS } from "@/lib/comparisons";
 import { EXAM_GUIDES, type ExamGuidePath } from "@/lib/exam-guides";
-import { TECH_BUZZ_TAG, listPublishedTechBuzzArticles } from "@/lib/server/tech-buzz-storage";
+import { TECH_BUZZ_TAG, listPublishedTechBuzzSummaries } from "@/lib/server/tech-buzz-storage";
 import { handbookName, handbookSlug, handbooks, interviewTechs, vocabularyGroups, workflows } from "@/lib/public-learning";
 import { technologyLogo } from "@/lib/technology-logo";
 import { STREAMS_UPDATED } from "@/lib/streams";
@@ -32,7 +32,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   // Technology pages list the technology's real logo (image sitemap), when it has one.
   const technology = (path: string, priority: number, id: string, name: string) => { const logo = technologyLogo(id, name); return { ...library(path, priority), ...(logo ? { images: [url(logo)] } : {}) }; };
   // Tech Buzz articles change daily; lastModified lets crawlers pick up new ones without recrawling the rest.
-  const buzz = (await listPublishedTechBuzzArticles()).map(article => ({
+  const buzz = (await listPublishedTechBuzzSummaries()).map(article => ({
     url: url(`/tech-buzz/${article.slug}`), lastModified: new Date(article.publishedAt), changeFrequency: "weekly" as const, priority: article.featured ? 0.85 : 0.75,
     ...(article.coverImage ? { images: [xml(url(article.coverImage))] } : {}),
   }));

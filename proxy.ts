@@ -180,7 +180,9 @@ export default async function proxy(request: NextRequest, event: NextFetchEvent)
   // Signed-in visitors were redirected away from "/" above, so the landing page is the same prerendered page for
   // everyone who reaches it: leave its caching to Next.js so the CDN, the back/forward cache and crawlers get it fast.
   // Dashboard, auth and API responses are per-user and stay uncached.
-  if (pathname !== "/") response.headers.set("Cache-Control", "private, no-store");
+  // API routes set their own (lib/server/http.ts api() defaults to private, no-store), so a route's chosen browser
+  // cache is not overwritten here. A response carrying a refreshed session cookie is never cacheable.
+  if (pathname !== "/" && (!pathname.startsWith("/api/") || response.cookies.getAll().length)) response.headers.set("Cache-Control", "private, no-store");
 
   return response;
 }

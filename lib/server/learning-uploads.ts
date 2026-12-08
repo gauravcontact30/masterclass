@@ -6,7 +6,6 @@ import { db } from "./db";
 import { currentUser } from "./auth";
 import { account } from "./repository";
 import { HttpError } from "./http";
-import { buildStudyPack } from "./learning-study-pack";
 import { isOwnerUser, isSuperAdminUser } from "@/lib/study/preparations";
 import { isSafeCtaUrl, slugify, type LearningBlock, type LearningPage, type LearningRevision, type LearningSurface, type LearningUpload, type PackStatus, type StudyPack } from "@/lib/learning-uploads";
 
@@ -214,6 +213,8 @@ export async function refreshStudyPack(id: string, force = false): Promise<Learn
   const row = rows(await claim.select("*").maybeSingle()) as UploadRow | null;
   if (!row) { if (force) throw new HttpError(404, "not_found"); return null; }
   try {
+    // Loaded here: it pulls in the AI SDKs, which every cold start of the hot read routes paid for before.
+    const { buildStudyPack } = await import("./learning-study-pack");
     const { thumbnailUrl, pack } = await buildStudyPack({ id: row.id, title: row.title, summary: row.summary, html: row.html, tags: row.tags ?? [], version: row.version });
     const saved = rows(await db().from("learning_uploads").update({ thumbnail_url: thumbnailUrl ?? row.thumbnail_url ?? null, study_pack: pack, pack_status: "ready", pack_error: null }).eq("id", id).select("*").maybeSingle()) as UploadRow | null;
     published();

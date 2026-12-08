@@ -30,21 +30,24 @@ export async function listLearningMarks(owner: string, offset = 0) {
   const { data, error } = await store.list(folder(owner), { limit: 251, offset, sortBy: { column: "name", order: "asc" } });
   if (error || !data) throw new Error("Learning edits unavailable");
   const files = data.slice(0, 250);
-  const marks: LearningMark[] = [];
-  for (let index = 0; index < files.length; index += 10) {
-    const loaded = await Promise.all(files.slice(index, index + 10).map(async file => {
-      const result = await store.download(`${folder(owner)}/${file.name}`);
-      if (result.error || !result.data) {
-        if (String(result.error?.message).toLowerCase().includes("not found")) return null;
-        throw new Error("Learning edit could not load");
-      }
-      const mark = JSON.parse(await result.data.text()) as LearningMark;
-      if (`${mark.id}.json` !== file.name) throw new Error("Invalid learning edit");
-      return mark;
-    }));
-    marks.push(...loaded.filter((mark): mark is LearningMark => mark !== null));
-  }
+  // Every file at once through a 25-wide pool (as lib/server/bookmarks.ts): rounds of ten ran one after another, so
+  // 250 marks waited on 25 Storage round trips in a row.
+  const loaded: (LearningMark | null)[] = new Array(files.length).fill(null);
+  let next = 0;
+  await Promise.all(Array.from({ length: Math.min(25, files.length) }, async () => { while (next < files.length) { const at = next++; loaded[at] = await read(files[at]); } }));
+  const marks = loaded.filter((mark): mark is LearningMark => mark !== null);
   return { marks, nextCursor: data.length > 250 ? String(offset + 250) : null };
+
+  async function read(file: { name: string }): Promise<LearningMark | null> {
+    const result = await store.download(`${folder(owner)}/${file.name}`);
+    if (result.error || !result.data) {
+      if (String(result.error?.message).toLowerCase().includes("not found")) return null;
+      throw new Error("Learning edit could not load");
+    }
+    const mark = JSON.parse(await result.data.text()) as LearningMark;
+    if (`${mark.id}.json` !== file.name) throw new Error("Invalid learning edit");
+    return mark;
+  }
 }
 export async function saveLearningMark(owner: string, mark: Omit<LearningMark, "updatedAt">): Promise<LearningMark> {
   const saved = { ...mark, updatedAt: new Date().toISOString() };

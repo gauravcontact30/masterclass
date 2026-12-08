@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { after } from "next/server";
 import { api, sameOrigin, jsonBody } from "@/lib/server/http";
 import { rateLimit } from "@/lib/server/rate-limit";
 import { learningPages, publishedBlocks, recordView } from "@/lib/server/learning-uploads";
@@ -30,7 +31,8 @@ export async function POST(request: Request) {
     sameOrigin(request);
     const { id } = z.object({ id: z.string().uuid() }).parse(await jsonBody(request, 200));
     await rateLimit(`learning:view:${client(request)}`, 60, 60);
-    await recordView(id);
+    // A view beacon: the reader waits for nothing but the rate limit; the count is written after the response.
+    after(() => recordView(id).catch(error => console.error(JSON.stringify({ event: "learning_view_failed", message: String(error) }))));
     return new Response(null, { status: 204 });
   }, request);
 }

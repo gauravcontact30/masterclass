@@ -12,7 +12,7 @@ import {
 } from "lucide-react";
 import { BrandMark } from "./brand-mark";
 import { useLanguage } from "./language-provider";
-import { DEFAULT_READING_FONT_ID, popularity, READING_FONTS, logoOf, techLogo, type TechBuzzCard } from "@/lib/tech-buzz-public";
+import { DEFAULT_READING_FONT_ID, forYouScore, newestOf, popularity, READING_FONTS, logoOf, techLogo, type TechBuzzCard } from "@/lib/tech-buzz-public";
 import { TechIcon } from "./tech-icon";
 import { isUnsplash, unoptimizedRemote, unsplashLoader } from "@/lib/image-loaders";
 import { loadGoogleFont } from "@/lib/google-fonts";
@@ -313,10 +313,9 @@ export function TechBuzzBlog({ cards, groups, showcase = false }: { cards: TechB
       return true;
     });
 
-    const newest = Math.max(...cards.map(card => time(card.publishedAt)), 0);
-    const freshness = (card: TechBuzzCard) => Math.max(0, 30 - (newest - time(card.publishedAt)) / 86400000) * 40;
+    const newest = newestOf(cards);
     const score: Record<Feed, (card: TechBuzzCard) => number> = {
-      "for-you": card => popularity(card) * 0.4 + freshness(card) + (card.featured ? 400 : 0)
+      "for-you": card => forYouScore(card, newest)
         - (card.techId && lessLike.techs.has(card.techId) ? 500 : 0) - card.tags.filter(item => lessLike.tags.has(markKey(item))).length * 150,
       following: card => time(card.publishedAt),
       latest: card => time(card.publishedAt),

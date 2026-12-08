@@ -48,14 +48,10 @@ export async function POST(request: Request) {
     const { marks } = z.object({ marks: z.array(markSchema).min(1).max(50) }).strict().parse(await jsonBody(request, 4000000));
     if (marks.some(mark => mark.expectedUserId !== owner)) throw new HttpError(409, "account_changed");
     if (new Set(marks.map(mark => mark.id)).size !== marks.length) throw new HttpError(400, "invalid_request");
-    const saved = [], failedIds: string[] = [];
-    for (let index = 0; index < marks.length; index += 10) {
-      const group = marks.slice(index, index + 10);
-      const results = await Promise.allSettled(group.map(value => saveLearningMark(owner, draft(value))));
-      for (const [i, result] of results.entries()) {
-        if (result.status === "fulfilled") saved.push(result.value); else failedIds.push(group[i].id);
-      }
-    }
+    // All at once (at most 50, the schema's cap): groups of ten used to wait for one another.
+    const results = await Promise.allSettled(marks.map(value => saveLearningMark(owner, draft(value))));
+    const saved = results.flatMap(result => result.status === "fulfilled" ? [result.value] : []);
+    const failedIds = marks.filter((_, i) => results[i].status === "rejected").map(mark => mark.id);
     return Response.json({ userId: owner, marks: saved, failedIds });
   }, request);
 }

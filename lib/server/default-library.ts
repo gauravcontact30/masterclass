@@ -91,9 +91,15 @@ async function refreshGuide(userId: string, guide: DefaultGuide) {
     .eq("request->>format", "notes").eq("request->>topicId", guide.request.topicId));
 }
 
-export async function ensureDefaultLibrary(userId: string): Promise<void> {
+/** The account's seeded-guide stamps (profiles.default_library_guides), read on its own so a caller can start it early. */
+export async function seededGuides(userId: string): Promise<string[] | null> {
   const owner = check(await db().from("profiles").select("default_library_guides").eq("id", userId).maybeSingle()) as { default_library_guides: string[] | null } | null;
-  const seeded = parseSeeded(owner?.default_library_guides);
+  return owner?.default_library_guides ?? null;
+}
+
+/** `known`: the stamps from seededGuides, when the caller already read them. */
+export async function ensureDefaultLibrary(userId: string, known?: string[] | null): Promise<void> {
+  const seeded = parseSeeded(known === undefined ? await seededGuides(userId) : known);
   const due = dueGuides(seeded);
   if (!due.length) return;
   for (const guide of due.filter(item => seeded.has(item.id))) await refreshGuide(userId, guide);

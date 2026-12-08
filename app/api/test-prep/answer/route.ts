@@ -20,13 +20,16 @@ export async function POST(request: Request) {
     sameOrigin(request);
     const body = z.object({ week: openWeek, track: trackId, question: z.string().min(1).max(80), chosen: z.number().int().min(0).max(9) }).strict()
       .parse(await jsonBody(request, 500));
+    // Who is answering is read while the question loads (errors still surface in the order below).
+    const viewer = prepViewer(true);
+    viewer.catch(() => undefined);
     const found = await prepQuestion(body.week, body.track, body.question);
     if (!found || body.chosen >= found.item.options.length) throw new HttpError(404, "not_found");
     // Past the free questions the answer is members' content: 401 signed out, 402 on the free plan.
     if (found.index >= PREP_FREE) await requireStudyBuddyAccess();
     const { item } = found;
     const correct = body.chosen === item.correct;
-    const account = await prepViewer(true);
+    const account = await viewer;
     let saved = false, counted = false;
     if (account) {
       saved = await saveAnswer(account, body.week, body.track, body.question, body.chosen, correct);

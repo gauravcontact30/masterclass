@@ -2,7 +2,7 @@ import Image from "@/components/responsive-image";
 import Link from "@/components/site-link";
 import { COMPARISONS } from "@/lib/comparisons";
 import { apiPackages, handbookName, handbookSlug, handbooks, interviewTechs, vocabularyGroups, workflows } from "@/lib/public-learning";
-import { listPublishedTechBuzzArticles } from "@/lib/server/tech-buzz-storage";
+import { listPublishedTechBuzzSummaries } from "@/lib/server/tech-buzz-storage";
 import { PUBLIC_PAGES, pageMetadata } from "@/lib/seo";
 import { technologyLogo } from "@/lib/technology-logo";
 import { PageIntro } from "../page-intro";
@@ -54,7 +54,7 @@ function LinkList({ links }: Readonly<{ links: { href: string; label: string }[]
 export default async function SiteMapPage() {
   const blueprints = workflows().filter(item => !item.dashboardOnly);
   const groups = [...new Set(blueprints.map(item => item.group))];
-  const stories = (await listPublishedTechBuzzArticles()).sort((a, b) => Date.parse(b.publishedAt) - Date.parse(a.publishedAt)).slice(0, LATEST_STORIES);
+  const stories = (await listPublishedTechBuzzSummaries()).sort((a, b) => Date.parse(b.publishedAt) - Date.parse(a.publishedAt)).slice(0, LATEST_STORIES);
 
   return <>
     <PageIntro path="/site-map" eyebrow="Find anything" />

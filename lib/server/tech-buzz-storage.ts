@@ -245,6 +245,13 @@ export async function listTechBuzzArticles(includeDrafts = false, summariesOnly 
 export const TECH_BUZZ_TAG = "tech-buzz";
 const expirePublic = () => { try { revalidateTag(TECH_BUZZ_TAG, { expire: 0 }); } catch { /* outside a request (scripts) */ } };
 
+/** Readers' claps and their comments and reposts, read together: both lookups need only the story ids, and on a cache
+ *  miss they used to wait for each other. */
+async function withLiveCounts(articles: TechBuzzArticle[]): Promise<TechBuzzArticle[]> {
+  const [clapped, engaged] = await Promise.all([withReaderClaps(articles), withReaderEngagement(articles)]);
+  return clapped.map((article, index) => ({ ...article, baseCommentsCount: engaged[index].baseCommentsCount, commentsCount: engaged[index].commentsCount, reposts: engaged[index].reposts }));
+}
+
 /**
  * Published articles for the public feed, API and article pages, cached for minutes so a visit costs no
  * database round trip (the database is in Tokyo; most visitors are not).
@@ -254,7 +261,7 @@ export async function listPublishedTechBuzzArticles(): Promise<TechBuzzArticle[]
   cacheLife("minutes");
   cacheTag(TECH_BUZZ_TAG);
   // Readers' claps (migration 0042) join each story's count here, so lists stay within minutes of the live total.
-  return withReaderEngagement(await withReaderClaps((await listTechBuzzArticles(false)).filter(meetsReviewBar)));
+  return withLiveCounts((await listTechBuzzArticles(false)).filter(meetsReviewBar));
 }
 
 /** Feed, sitemap and related-card queries exclude article bodies and comment threads. */
@@ -262,7 +269,7 @@ export async function listPublishedTechBuzzSummaries(): Promise<TechBuzzArticle[
   "use cache";
   cacheLife("minutes");
   cacheTag(TECH_BUZZ_TAG);
-  return withReaderEngagement(await withReaderClaps((await listTechBuzzArticles(false, true)).filter(meetsReviewBar)));
+  return withLiveCounts((await listTechBuzzArticles(false, true)).filter(meetsReviewBar));
 }
 
 /** Fetch only the requested published article, rather than loading the entire archive's bodies. */
@@ -278,7 +285,7 @@ export async function getPublishedTechBuzzArticle(slug: string): Promise<TechBuz
     else if (result.error && !isMissing(result.error)) console.warn("Tech Buzz article read failed:", result.error.code);
   } catch { /* Static stories remain available when the database is unavailable. */ }
   article ??= TECH_BUZZ_ARTICLES.find(item => item.slug === slug || item.id === slug);
-  return article && meetsReviewBar(article) ? (await withReaderEngagement(await withReaderClaps([article])))[0] : null;
+  return article && meetsReviewBar(article) ? (await withLiveCounts([article]))[0] : null;
 }
 
 /**

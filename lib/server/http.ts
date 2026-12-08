@@ -92,7 +92,9 @@ export async function api(action: () => Promise<Response>, request?: Request) {
     }
     return response;
   }
-  try { const response = await withRequestCache(action); response.headers.set("Cache-Control", "private, no-store"); return monitor(response); }
+  // Uncached unless the route chose otherwise: a route's own Cache-Control (a member's question bank, a certification
+  // track, public counts) used to be overwritten here, so nothing was ever served from the browser's cache.
+  try { const response = await withRequestCache(action); if (!response.headers.has("Cache-Control")) response.headers.set("Cache-Control", "private, no-store"); return monitor(response); }
   catch (error) {
     const status = error instanceof HttpError ? error.status : error instanceof ZodError ? 400 : error instanceof Error && error.message.startsWith("CONFIG:") ? 503 : 500;
     const code = error instanceof HttpError ? error.code : error instanceof ZodError ? "invalid_request" : status === 503 ? "setup_required" : "service_error";

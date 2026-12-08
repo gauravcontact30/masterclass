@@ -21,8 +21,7 @@ async function story(params: Params["params"]) {
 
 export async function GET(request: Request, { params }: Params) {
   return api(async () => {
-    const article = await story(params);
-    const reader = await sessionUserId();
+    const [article, reader] = await Promise.all([story(params), sessionUserId()]);
     return Response.json({ ...(await clapState(article, reader)), max: MAX_CLAPS, signedIn: !!reader });
   }, request);
 }

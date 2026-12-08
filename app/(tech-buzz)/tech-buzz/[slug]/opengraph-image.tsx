@@ -3,13 +3,13 @@ import { OgCard } from "@/components/og-card";
 import { siteUrl } from "@/lib/seo";
 import { getTechBuzzArticles } from "@/lib/tech-buzz-data";
 import { isInternalTag } from "@/lib/tech-buzz-sections";
-import { getPublishedTechBuzzArticle, listPublishedTechBuzzArticles } from "@/lib/server/tech-buzz-storage";
+import { getPublishedTechBuzzArticle, listPublishedTechBuzzSummaries } from "@/lib/server/tech-buzz-storage";
 
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
 export async function generateStaticParams() {
-  const articles = await listPublishedTechBuzzArticles();
+  const articles = await listPublishedTechBuzzSummaries();
   return articles.map(article => ({
     slug: article.slug
   }));

@@ -1,7 +1,7 @@
 import { cacheLife, cacheTag } from "next/cache";
 import { siteDescription, siteName, siteUrl } from "@/lib/seo";
 import { COMPARISONS } from "@/lib/comparisons";
-import { TECH_BUZZ_TAG, listPublishedTechBuzzArticles } from "@/lib/server/tech-buzz-storage";
+import { TECH_BUZZ_TAG, listPublishedTechBuzzSummaries } from "@/lib/server/tech-buzz-storage";
 import { interviewBanks, interviewTechs } from "@/lib/public-learning";
 import { QUALITY_NAME, playlist, playlistQuality, techInfo, techsIn } from "@/lib/streams";
 import { LABS_FREE_RULE, labsForLlms } from "@/lib/exam-lab";
@@ -23,7 +23,7 @@ async function body() {
   const url = (path: string) => new URL(path, origin).href;
   const oneLine = (text: string) => text.replace(/\s+/g, " ").trim();
 
-  const stories = (await listPublishedTechBuzzArticles())
+  const stories = (await listPublishedTechBuzzSummaries())
     .sort((a, b) => Date.parse(b.publishedAt) - Date.parse(a.publishedAt)).slice(0, STORIES);
   const interview = await Promise.all(interviewTechs().map(async tech => {
     const banks = await interviewBanks(tech);

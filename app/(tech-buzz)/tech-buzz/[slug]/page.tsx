@@ -2,7 +2,7 @@ import { JsonLd } from "@/components/json-ld";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { fullDescription, seoTitle, siteName, siteUrl, BRAND_SUFFIX, TITLE_MAX } from "@/lib/seo";
-import { getPublishedTechBuzzArticle, listPublishedTechBuzzArticles, withUnsplashCovers } from "@/lib/server/tech-buzz-storage";
+import { getPublishedTechBuzzArticle, listPublishedTechBuzzSummaries, withUnsplashCovers } from "@/lib/server/tech-buzz-storage";
 import { TechBuzzArticleView } from "@/components/tech-buzz-article-view";
 import { isTechnologyStory, techIdOf, toCard, toPreview } from "@/lib/tech-buzz-public";
 import { markKey } from "@/lib/tech-buzz-mark-keys";
@@ -17,7 +17,7 @@ export const instant = false;
 
 // Articles published from Super Admin are read from the database, so their pages prerender too.
 export async function generateStaticParams() {
-  const articles = await listPublishedTechBuzzArticles();
+  const articles = await listPublishedTechBuzzSummaries();
   return articles.map(article => ({
     slug: article.slug
   }));
@@ -97,7 +97,7 @@ export default async function TechBuzzArticlePage({ params }: PageProps) {
 
   // Related stories (same technology, then same category, then the rest) and the neighbours in the feed, as light
   // cards: the browser never receives another story's body.
-  const stories = (await listPublishedTechBuzzArticles()).filter(isTechnologyStory);
+  const stories = (await listPublishedTechBuzzSummaries()).filter(isTechnologyStory);
   const index = stories.findIndex(story => story.id === article.id);
   const rank = (story: (typeof stories)[number]) => (story.technology === article.technology ? 0 : story.category === article.category ? 1 : 2);
   const related = await withUnsplashCovers(stories.filter(story => story.id !== article.id).sort((a, b) => rank(a) - rank(b)).slice(0, 9).map(story => withReview(toCard(story))));

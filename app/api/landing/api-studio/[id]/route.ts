@@ -10,8 +10,8 @@ import { studioFor, studioViewer } from "@/lib/server/api-studio-access";
 export async function GET(_request: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   if (!hasStudio(id)) return Response.json({ error: "not_found" }, { status: 404 });
-  const tech = await studioContent(id);
+  // Independent: the content and who is asking are read side by side.
+  const [tech, viewer] = await Promise.all([studioContent(id), studioViewer()]);
   if (!tech) return Response.json({ error: "not_found" }, { status: 404 });
-  const viewer = await studioViewer();
   return Response.json({ tech: studioFor(tech, viewer.member), member: viewer.member, reason: viewer.reason }, { headers: { "Cache-Control": "private, no-store", Vary: "Cookie" } });
 }

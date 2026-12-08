@@ -33,11 +33,17 @@ export async function account(id: string, knownProfile?: ReturnType<typeof profi
   return { tier, paidTier, trialEndsAt: paidTier === "free" ? trialEnds : null, used: usage?.used ?? 0, limit: quota(tier), subscription, creditBalance: owner?.credit_balance ?? 0 };
 }
 export async function ownedDocument(id: string, owner: string, requireSubscription = true): Promise<DocumentRecord> {
+  // The document, the preparations and the plan are independent reads (every lesson change saves progress through
+  // here), so they run side by side; the checks keep their order: 404 before 402.
+  const plan = requireSubscription ? account(owner) : null;
+  plan?.catch(() => undefined);
+  const preparations = preparationAccess(owner);
+  preparations.catch(() => undefined);
   const item = check(await db().from("documents").select("*").eq("id", id).eq("user_id", owner).maybeSingle());
   if (!item) throw new HttpError(404, "not_found");
-  const access = await preparationAccess(owner);
+  const access = await preparations;
   if (!canReadTechnology(access, item.request.technologyId)) throw new HttpError(404, "not_found");
-  if (requireSubscription && !access.isSuperAdmin && (await account(owner)).tier === "free") throw new HttpError(402, "subscription_required");
+  if (plan && !access.isSuperAdmin && (await plan).tier === "free") throw new HttpError(402, "subscription_required");
   return item as DocumentRecord;
 }
 /** The learner's notes, newest first. Documents in the retired PDF/PPTX formats are never listed. */

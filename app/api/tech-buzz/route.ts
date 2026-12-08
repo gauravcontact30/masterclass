@@ -1,5 +1,5 @@
 import { connection } from "next/server";
-import { getPublishedTechBuzzArticle, listPublishedTechBuzzArticles } from "@/lib/server/tech-buzz-storage";
+import { getPublishedTechBuzzArticle, listPublishedTechBuzzSummaries } from "@/lib/server/tech-buzz-storage";
 import { getTopPlatformsComparison } from "@/lib/tech-buzz-data";
 import { isTechnologyStory, toCard, toPreview } from "@/lib/tech-buzz-public";
 import { withReview } from "@/lib/tech-buzz-reviews";
@@ -22,7 +22,7 @@ export async function GET(request: Request) {
       return Response.json({ article: withReview(toPreview(article)) });
     }
 
-    let articles = (await listPublishedTechBuzzArticles()).filter(isTechnologyStory);
+    let articles = (await listPublishedTechBuzzSummaries()).filter(isTechnologyStory);
     const allArticles = [...articles];
 
     const category = searchParams.get("category");

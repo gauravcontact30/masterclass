@@ -48,10 +48,10 @@ export async function GET() {
       },
     };
 
-    return Response.json(status);
+    return Response.json(status, { headers: { "Cache-Control": "private, no-store" } });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Unauthorized";
-    return Response.json({ error: message }, { status: 403 });
+    return Response.json({ error: message }, { status: 403, headers: { "Cache-Control": "private, no-store" } });
   }
 }
 
