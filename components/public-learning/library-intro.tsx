@@ -2,6 +2,7 @@ import { RouteH1 } from "@/components/route-heading";
 import Link from "@/components/site-link";
 import { JsonLd } from "@/components/json-ld";
 import { breadcrumbSchema, CONTENT_UPDATED, learningPageSchema, readableDate } from "@/lib/seo";
+import { say, sayDate } from "@/lib/site-hi";
 import styles from "./library.module.css";
 
 export type Crumb = readonly [name: string, path: `/${string}`];
@@ -16,14 +17,14 @@ export function LibraryIntro({ trail, eyebrow, title, lead, facts = [], schema, 
   return <>
     <JsonLd data={[breadcrumbSchema(trail), ...(current ? [learningPageSchema({ path: current[1], title, description: lead, updated })] : []), ...[schema ?? []].flat()]} />
     <nav aria-label="Breadcrumb" className={styles.breadcrumb}><ol>
-      <li><Link href="/">Home</Link></li>
-      {trail.map(([name, path]) => <li key={path} aria-current={path === current?.[1] ? "page" : undefined}>{path === current?.[1] ? name : <Link href={path}>{name}</Link>}</li>)}
+      <li><Link href="/">{say("Home")}</Link></li>
+      {trail.map(([name, path]) => <li key={path} aria-current={path === current?.[1] ? "page" : undefined}>{path === current?.[1] ? say(name) : <Link href={path}>{say(name)}</Link>}</li>)}
     </ol></nav>
-    <p className={styles.eyebrow}>{eyebrow}</p>
-    <RouteH1 className={styles.title}>{title}</RouteH1>
-    <p className={styles.lead}>{lead}</p>
-    <p className={styles.updated}>Last updated <time dateTime={updated}>{readableDate(updated)}</time></p>
-    {facts.length > 0 && <dl className={styles.facts}>{facts.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{typeof value === "number" ? value.toLocaleString("en-IN") : value}</dd></div>)}</dl>}
+    <p className={styles.eyebrow}>{say(eyebrow)}</p>
+    <RouteH1 className={styles.title}>{say(title)}</RouteH1>
+    <p className={styles.lead}>{say(lead)}</p>
+    <p className={styles.updated}>{say("Last updated")} <time dateTime={updated}>{sayDate(updated, readableDate(updated))}</time></p>
+    {facts.length > 0 && <dl className={styles.facts}>{facts.map(([label, value]) => <div key={label}><dt>{say(label)}</dt><dd>{typeof value === "number" ? value.toLocaleString("en-IN") : value}</dd></div>)}</dl>}
   </>;
 }
 

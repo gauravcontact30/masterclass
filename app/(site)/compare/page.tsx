@@ -6,6 +6,7 @@ import { COMPARISONS } from "@/lib/comparisons";
 import { learningMetadata, siteUrl } from "@/lib/seo";
 import { LibraryIntro } from "@/components/public-learning/library-intro";
 import styles from "@/components/public-learning/library.module.css";
+import { say } from "@/lib/site-hi";
 
 export const metadata = learningMetadata({
   path: "/compare",
@@ -28,12 +29,12 @@ export default function CompareIndex() {
       facts={[["Comparisons", COMPARISONS.length], ["Groups", groups.length]]} />
     {/* One paged, searchable list with group filters (user request 2026-11-28). All links stay in the HTML. */}
     <section className={styles.section} aria-labelledby="all-comparisons">
-      <h2 id="all-comparisons">All comparisons</h2>
+      <h2 id="all-comparisons">{say("All comparisons")}</h2>
       <PagedItems label="Technology comparisons" noun="comparisons" groups className={styles.grid} placeholder="Search comparisons, e.g. React vs Vue"
         items={COMPARISONS.map(item => ({ key: item.id, group: item.group, text: `${item.question} ${item.summary} ${item.group} ${item.techs.map(tech => tech.name).join(" ")}`,
           node: <Link href={`/compare/${item.id}`}><b>{item.question}</b><span>{item.summary}</span><small>{item.techs.map(tech => tech.name).join(" · ")}</small></Link> }))} />
     </section>
     <PageAnswers answers={HUB_ANSWERS["/compare"]} />
-    <div className={styles.cta}><p>Study every comparison with progress in your dashboard.</p><Link href="/sign-up">Start learning</Link></div>
+    <div className={styles.cta}><p>{say("Study every comparison with progress in your dashboard.")}</p><Link href="/sign-up">{say("Start learning")}</Link></div>
   </>;
 }

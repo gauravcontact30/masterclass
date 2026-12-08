@@ -33,8 +33,8 @@ const visibleText = (article: TechBuzzArticle, member: boolean) =>
 
 export async function GET(request: Request, { params }: Params) {
   return api(async () => {
-    const article = await story(params);
-    const user = await currentUser();
+    // The story and the reader are independent lookups: one round trip instead of two.
+    const [article, user] = await Promise.all([story(params), currentUser()]);
     if (!user) return Response.json({ signedIn: false, mine: [], top: [] });
     const [mine, top] = await Promise.all([listHighlights(article.id, user.id), isMember(user).then(member => (member ? topHighlights(article.id) : []))]);
     return Response.json({ signedIn: true, mine, top });
@@ -44,8 +44,8 @@ export async function GET(request: Request, { params }: Params) {
 export async function POST(request: Request, { params }: Params) {
   return api(async () => {
     sameOrigin(request);
-    const article = await story(params);
-    const user = await currentUser();
+    // The story and the reader are independent lookups: one round trip instead of two.
+    const [article, user] = await Promise.all([story(params), currentUser()]);
     if (!user) throw new HttpError(401, "signin_required");
     await rateLimit(`tech-buzz:highlights:${user.id}`, 30, 60);
     const { quote } = bodySchema.parse(await jsonBody(request, 4000));
@@ -59,8 +59,8 @@ export async function POST(request: Request, { params }: Params) {
 export async function DELETE(request: Request, { params }: Params) {
   return api(async () => {
     sameOrigin(request);
-    const article = await story(params);
-    const user = await currentUser();
+    // The story and the reader are independent lookups: one round trip instead of two.
+    const [article, user] = await Promise.all([story(params), currentUser()]);
     if (!user) throw new HttpError(401, "signin_required");
     await rateLimit(`tech-buzz:highlights:${user.id}`, 30, 60);
     const id = z.uuid().safeParse(new URL(request.url).searchParams.get("id"));

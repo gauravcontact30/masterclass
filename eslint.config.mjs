@@ -41,6 +41,7 @@ const eslintConfig = defineConfig([
     ".playwright-mcp/**",
     ".scannerwork/**",
     ".remember/**",
+    ".local-tools/**",
   ]),
 ]);
 

@@ -10,6 +10,8 @@ import { listPublishedTechBuzzSummaries } from "@/lib/server/tech-buzz-storage";
 import { pageMetadata } from "@/lib/seo";
 import { COMPARISONS } from "@/lib/comparisons";
 import { PageIntro } from "../page-intro";
+import { say, sayCount } from "@/lib/site-hi";
+import type { ReactNode } from "react";
 import styles from "./library-hub.module.css";
 
 export const metadata = pageMetadata("/library");
@@ -35,15 +37,15 @@ const pick = <T,>(items: T[], ids: string[], id: (item: T) => string) => ids.map
 export default async function LibraryHub() {
   const vocabulary = vocabularyGroups();
   const articles = await listPublishedTechBuzzSummaries();
-  const sections: { href: string; title: string; body: string; count: string; icon: LucideIcon; image: string }[] = [
-    { href: "/interview-questions", title: "Interview questions", body: "Subjective and objective questions with model answers, most-asked first.", count: `${interviewTechs().length} technologies`, icon: MessagesSquare, image: "/images/news/questions-tech.webp" },
-    { href: "/compare", title: "Technology comparisons", body: "The differences explained: definitions, a comparison table and 40+ difference questions each.", count: `${COMPARISONS.length} comparisons`, icon: GitCompareArrows, image: "/images/news/trending.webp" },
-    { href: "/workflows", title: "Workflow blueprints", body: "System design and AI agent architectures with diagrams, steps and interview questions.", count: `${workflows().length} blueprints`, icon: Workflow, image: "/images/news/system-design.webp" },
-    { href: "/learn", title: "Technology handbooks", body: "Every topic explained with key points, syntax, a worked example and use cases.", count: `${handbooks().length} handbooks`, icon: BookOpenText, image: "/images/landing/feature-lessons.webp" },
-    { href: "/api-reference", title: "API reference", body: "Hooks, classes, functions and CLI commands with syntax, parameters and examples.", count: `${apiPackages().length} technologies`, icon: Braces, image: "/images/landing/feature-search.webp" },
-    { href: "/tech-buzz", title: "Tech Buzz blogs", body: "Community-rated deep dives on AI agents, frameworks, cloud and system design, with quick reads and audio.", count: `${articles.length} articles`, icon: Newspaper, image: "/images/news/frontend.webp" },
-    { href: "/vocabulary", title: "English vocabulary", body: "Words for work and interviews with meanings, sentences, synonyms and antonyms.", count: `${vocabulary.reduce((sum, group) => sum + group.words.length, 0).toLocaleString("en-IN")} words`, icon: Languages, image: "/images/learning/language.webp" },
-    { href: "/courses", title: "Courses & learning paths", body: `Technology, system design and language learning paths${HINDI_ENABLED ? " in English and Hindi" : ""}.`, count: "All paths", icon: GraduationCap, image: "/images/landing/feature-certifications.webp" },
+  const sections: { href: string; title: string; body: string; count: ReactNode; icon: LucideIcon; image: string }[] = [
+    { href: "/interview-questions", title: "Interview questions", body: "Subjective and objective questions with model answers, most-asked first.", count: sayCount(interviewTechs().length, "technologies"), icon: MessagesSquare, image: "/images/news/questions-tech.webp" },
+    { href: "/compare", title: "Technology comparisons", body: "The differences explained: definitions, a comparison table and 40+ difference questions each.", count: sayCount(COMPARISONS.length, "comparisons"), icon: GitCompareArrows, image: "/images/news/trending.webp" },
+    { href: "/workflows", title: "Workflow blueprints", body: "System design and AI agent architectures with diagrams, steps and interview questions.", count: sayCount(workflows().length, "blueprints"), icon: Workflow, image: "/images/news/system-design.webp" },
+    { href: "/learn", title: "Technology handbooks", body: "Every topic explained with key points, syntax, a worked example and use cases.", count: sayCount(handbooks().length, "handbooks"), icon: BookOpenText, image: "/images/landing/feature-lessons.webp" },
+    { href: "/api-reference", title: "API reference", body: "Hooks, classes, functions and CLI commands with syntax, parameters and examples.", count: sayCount(apiPackages().length, "technologies"), icon: Braces, image: "/images/landing/feature-search.webp" },
+    { href: "/tech-buzz", title: "Tech Buzz blogs", body: "Community-rated deep dives on AI agents, frameworks, cloud and system design, with quick reads and audio.", count: sayCount(articles.length, "articles"), icon: Newspaper, image: "/images/news/frontend.webp" },
+    { href: "/vocabulary", title: "English vocabulary", body: "Words for work and interviews with meanings, sentences, synonyms and antonyms.", count: sayCount(vocabulary.reduce((sum, group) => sum + group.words.length, 0), "words"), icon: Languages, image: "/images/learning/language.webp" },
+    { href: "/courses", title: "Courses & learning paths", body: `Technology, system design and language learning paths${HINDI_ENABLED ? " in English and Hindi" : ""}.`, count: say("All paths"), icon: GraduationCap, image: "/images/landing/feature-certifications.webp" },
   ];
 
   const interview = pick(interviewTechs(), ["system-design", "agentic-ai", "nextjs", "react", "tanstack", "zustand"], tech => tech.id);
@@ -57,10 +59,10 @@ export default async function LibraryHub() {
 
   return <>
     <PageIntro path="/library" eyebrow="Learn for free" />
-    <p className={styles.free}><Sparkles size={15} aria-hidden="true" />Everything on this page is free to read. No account, no sign-up.</p>
+    <p className={styles.free}><Sparkles size={15} aria-hidden="true" />{say("Everything on this page is free to read. No account, no sign-up.")}</p>
 
     <section className={styles.section} aria-labelledby="sections">
-      <h2 id="sections">Browse the library</h2>
+      <h2 id="sections">{say("Browse the library")}</h2>
       <ul className={styles.sections}>{sections.map((section, index) => {
         const Icon = section.icon;
         return <li key={section.href} style={tone(index)}><Link href={section.href} className={styles.card}>
@@ -68,26 +70,26 @@ export default async function LibraryHub() {
           <Image src={section.image} alt={section.title} fill sizes="(max-width: 600px) calc(100vw - 32px), (max-width: 920px) calc(50vw - 40px), 290px" className={styles.coverImage}
             loading={index < 3 ? "eager" : undefined} fetchPriority={index === 0 ? "high" : undefined} /></span>
           <span className={styles.icon} aria-hidden="true"><Icon size={20} strokeWidth={1.9} /></span>
-          <b>{section.title}</b>
-          <span className={styles.body}>{section.body}</span>
+          <b>{say(section.title)}</b>
+          <span className={styles.body}>{say(section.body)}</span>
           <span className={styles.foot}><small>{section.count}</small><ArrowRight size={16} aria-hidden="true" className={styles.arrow} /></span>
         </Link></li>;
       })}</ul>
     </section>
 
     {picks.length > 0 && <section className={styles.section} aria-labelledby="picks">
-      <h2 id="picks">Start here</h2>
-      <p className={styles.lede}>The most-read free pages: interview sets, side-by-side comparisons and handbooks.</p>
+      <h2 id="picks">{say("Start here")}</h2>
+      <p className={styles.lede}>{say("The most-read free pages: interview sets, side-by-side comparisons and handbooks.")}</p>
       <ul className={styles.picks}>{picks.map((item, index) => {
         const Icon = item.icon;
         return <li key={item.href} style={tone(index + 3)}><Link href={item.href} className={styles.pick}>
           <span className={styles.pickIcon} aria-hidden="true">{item.image ? <Image src={item.image} alt={item.title} width={28} height={28} /> : <Icon size={18} strokeWidth={1.9} />}</span>
-          <span className={styles.pickText}><small>{item.kind}</small><b>{item.title}</b><span>{item.body}</span></span>
+          <span className={styles.pickText}><small>{say(item.kind)}</small><b>{item.title}</b><span>{item.body}</span></span>
         </Link></li>;
       })}</ul>
     </section>}
 
     <PageAnswers answers={HUB_ANSWERS["/library"]} />
-    <div className={styles.cta}><p>Practise with progress, search and daily sets in your dashboard.</p><Link href="/sign-up">Start learning</Link></div>
+    <div className={styles.cta}><p>{say("Practise with progress, search and daily sets in your dashboard.")}</p><Link href="/sign-up">{say("Start learning")}</Link></div>
   </>;
 }

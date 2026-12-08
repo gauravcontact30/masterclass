@@ -5,6 +5,7 @@ import { apiPackages, apiTypes } from "@/lib/public-learning";
 import { learningMetadata, siteUrl } from "@/lib/seo";
 import { LibraryIntro } from "@/components/public-learning/library-intro";
 import styles from "@/components/public-learning/library.module.css";
+import { say, sayCount } from "@/lib/site-hi";
 
 export const metadata = learningMetadata({
   path: "/api-reference",
@@ -27,10 +28,10 @@ export default function ApiReferenceIndex() {
       lead="Every identifier you reach for, organised by technology: hooks, components, classes, functions, CLI commands and config options, from AI tooling to databases, testing and data science. Each entry links to its official documentation."
       facts={[["Technologies", packages.length], ["Identifiers", total], ["Identifier types", apiTypes().length]]} />
     <section className={styles.section} aria-labelledby="packages">
-      <h2 id="packages">Choose a technology</h2>
-      <ul className={styles.grid}>{packages.map(pkg => <li key={pkg.id}><Link href={`/api-reference/${pkg.id}`}><b>{pkg.name}</b><span>{pkg.description}</span><small>{pkg.entries.length.toLocaleString("en-IN")} identifiers</small></Link></li>)}</ul>
+      <h2 id="packages">{say("Choose a technology")}</h2>
+      <ul className={styles.grid}>{packages.map(pkg => <li key={pkg.id}><Link href={`/api-reference/${pkg.id}`}><b>{pkg.name}</b><span>{pkg.description}</span><small>{sayCount(pkg.entries.length, "identifiers")}</small></Link></li>)}</ul>
     </section>
     <PageAnswers answers={HUB_ANSWERS["/api-reference"]} />
-    <div className={styles.cta}><p>Search and filter the whole reference in your dashboard.</p><Link href="/sign-up">Start learning</Link></div>
+    <div className={styles.cta}><p>{say("Search and filter the whole reference in your dashboard.")}</p><Link href="/sign-up">{say("Start learning")}</Link></div>
   </>;
 }

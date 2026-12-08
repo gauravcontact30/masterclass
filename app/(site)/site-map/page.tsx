@@ -7,6 +7,8 @@ import { PUBLIC_PAGES, pageMetadata } from "@/lib/seo";
 import { technologyLogo } from "@/lib/technology-logo";
 import { PageIntro } from "../page-intro";
 import styles from "./site-map.module.css";
+import type { ReactNode } from "react";
+import { say, sayPage } from "@/lib/site-hi";
 
 export const metadata = pageMetadata("/site-map");
 
@@ -43,7 +45,7 @@ function Logo({ src, name, size = 32 }: Readonly<{ src: string | null; name: str
   return <Image src={src} alt={`${name} logo`} aria-hidden="true" width={size} height={size} unoptimized={src.endsWith(".svg")} className={PALE_LOGOS.test(src) ? `${styles.logo} ${styles.plate}` : styles.logo} />;
 }
 
-function LinkList({ links }: Readonly<{ links: { href: string; label: string }[] }>) {
+function LinkList({ links }: Readonly<{ links: { href: string; label: ReactNode }[] }>) {
   return <ul className={styles.links}>{links.map(link => <li key={link.href}><Link href={link.href} prefetch={false}>{link.label}</Link></li>)}</ul>;
 }
 
@@ -60,7 +62,7 @@ export default async function SiteMapPage() {
     <PageIntro path="/site-map" eyebrow="Find anything" />
 
     <section className={styles.section} aria-labelledby="technologies">
-      <h2 id="technologies">Technologies</h2>
+      <h2 id="technologies">{say("Technologies")}</h2>
       <ul className={styles.technologies}>{technologies().map(tech => <li key={tech.key} className={styles.technology}>
         <Logo src={tech.logo} name={tech.name} />
         <div>
@@ -75,7 +77,7 @@ export default async function SiteMapPage() {
     </section>
 
     <section className={styles.section} aria-labelledby="handbooks">
-      <h2 id="handbooks">Technology handbooks</h2>
+      <h2 id="handbooks">{say("Technology handbooks")}</h2>
       <ul className={styles.handbooks}>{handbooks().map(item => {
         const name = handbookName(item);
         return <li key={item.title}><Link href={`/learn/${handbookSlug(item)}`} prefetch={false}><Logo src={technologyLogo("", name)} name={name} size={20} />{name}</Link></li>;
@@ -83,7 +85,7 @@ export default async function SiteMapPage() {
     </section>
 
     <section className={styles.section} aria-labelledby="blueprints">
-      <h2 id="blueprints">System design and AI agent blueprints</h2>
+      <h2 id="blueprints">{say("System design and AI agent blueprints")}</h2>
       {groups.map(group => <div key={group} className={styles.group}>
         <h3>{group}</h3>
         <LinkList links={blueprints.filter(item => item.group === group).map(item => ({ href: `/workflows/${item.id}`, label: item.title }))} />
@@ -91,23 +93,23 @@ export default async function SiteMapPage() {
     </section>
 
     <section className={styles.section} aria-labelledby="comparisons">
-      <h2 id="comparisons">Technology comparisons</h2>
+      <h2 id="comparisons">{say("Technology comparisons")}</h2>
       <LinkList links={COMPARISONS.map(item => ({ href: `/compare/${item.id}`, label: item.question }))} />
     </section>
 
     <section className={styles.section} aria-labelledby="stories">
-      <h2 id="stories">Latest Tech Buzz stories</h2>
-      <LinkList links={[...stories.map(story => ({ href: `/tech-buzz/${story.slug}`, label: story.title })), { href: "/tech-buzz", label: "All Tech Buzz stories" }]} />
+      <h2 id="stories">{say("Latest Tech Buzz stories")}</h2>
+      <LinkList links={[...stories.map(story => ({ href: `/tech-buzz/${story.slug}`, label: story.title })), { href: "/tech-buzz", label: say("All Tech Buzz stories") }]} />
     </section>
 
     <section className={styles.section} aria-labelledby="vocabulary">
-      <h2 id="vocabulary">English vocabulary</h2>
+      <h2 id="vocabulary">{say("English vocabulary")}</h2>
       <LinkList links={vocabularyGroups().map(group => ({ href: `/vocabulary/${group.slug}`, label: group.name }))} />
     </section>
 
     <section className={styles.section} aria-labelledby="main-pages">
-      <h2 id="main-pages">Main pages</h2>
-      <LinkList links={PUBLIC_PAGES.filter(page => page.path !== "/site-map").map(page => ({ href: page.path, label: page.label }))} />
+      <h2 id="main-pages">{say("Main pages")}</h2>
+      <LinkList links={PUBLIC_PAGES.filter(page => page.path !== "/site-map").map(page => ({ href: page.path, label: sayPage(page.path, "label", page.label) }))} />
     </section>
   </>;
 }

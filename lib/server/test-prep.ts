@@ -148,8 +148,8 @@ async function storeTracks(week: number, tracks: PrepTrack[]) {
 export async function testPrepWeek(week: number, category?: PrepCategory): Promise<PrepWeek> {
   "use cache";
   cacheLife("hours");
-  const built = await buildTracks(week, category);
-  const stored = await storedTracks(week, category);
+  // The banks (local files) and the published sets (database) load side by side.
+  const [built, stored] = await Promise.all([buildTracks(week, category), storedTracks(week, category)]);
   // Only weeks that have opened are published: a future week is never written ahead of its Monday.
   if (stored && week <= istWeek()) await storeTracks(week, built.filter(track => !stored.has(track.id)));
   const tracks = built.map(track => { const row = stored?.get(track.id); return row?.questions?.length ? { ...track, questions: row.questions, pool: row.pool || track.pool } : track; });

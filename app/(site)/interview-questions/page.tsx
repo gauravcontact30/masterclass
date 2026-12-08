@@ -6,6 +6,7 @@ import { interviewBanks, interviewTechs } from "@/lib/public-learning";
 import { learningMetadata, siteUrl } from "@/lib/seo";
 import { LibraryIntro } from "@/components/public-learning/library-intro";
 import styles from "@/components/public-learning/library.module.css";
+import { say, sayCount } from "@/lib/site-hi";
 
 export const metadata = learningMetadata({
   path: "/interview-questions",
@@ -31,10 +32,10 @@ export default async function InterviewQuestionsIndex() {
       lead="The questions interviewers actually ask, one page per technology: subjective questions with model answers you can talk through, and multiple-choice questions with the right option and why. Every set is ordered from most-asked to least."
       facts={[["Technologies", techs.length], ["Questions with answers", total]]} />
     <section className={styles.section} aria-labelledby="techs">
-      <h2 id="techs">Choose a technology</h2>
-      <ul className={styles.grid}>{techs.map((tech, i) => <li key={tech.id}><Link href={`/interview-questions/${tech.id}`}><b>{tech.title}</b><span>{tech.tagline}</span><small>{counts[i]} questions with answers</small></Link></li>)}</ul>
+      <h2 id="techs">{say("Choose a technology")}</h2>
+      <ul className={styles.grid}>{techs.map((tech, i) => <li key={tech.id}><Link href={`/interview-questions/${tech.id}`}><b>{tech.title}</b><span>{tech.tagline}</span><small>{sayCount(counts[i], "questions with answers")}</small></Link></li>)}</ul>
     </section>
     <PageAnswers answers={HUB_ANSWERS["/interview-questions"]} />
-    <div className={styles.cta}><p>Practise them with search, filters and progress in your dashboard.</p><Link href="/sign-up">Start learning</Link></div>
+    <div className={styles.cta}><p>{say("Practise them with search, filters and progress in your dashboard.")}</p><Link href="/sign-up">{say("Start learning")}</Link></div>
   </>;
 }

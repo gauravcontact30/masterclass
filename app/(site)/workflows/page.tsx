@@ -6,6 +6,7 @@ import { workflows } from "@/lib/public-learning";
 import { learningMetadata, siteUrl } from "@/lib/seo";
 import { LibraryIntro } from "@/components/public-learning/library-intro";
 import styles from "@/components/public-learning/library.module.css";
+import { say } from "@/lib/site-hi";
 
 export const metadata = learningMetadata({
   path: "/workflows",
@@ -37,12 +38,12 @@ export default function WorkflowsIndex() {
       facts={[["Blueprints", all.length], ["Groups", groups.length], ["Interview questions each", "60+"]]} />
     {/* Every blueprint in one paged, searchable list with group filters (user request 2026-11-28). All links stay in the HTML. */}
     <section className={styles.section} aria-labelledby="all-blueprints">
-      <h2 id="all-blueprints">All blueprints</h2>
+      <h2 id="all-blueprints">{say("All blueprints")}</h2>
       <PagedItems label="Workflow blueprints" noun="blueprints" groups groupNotes={GROUP_INTRO} className={styles.grid} placeholder="Search blueprints by name, industry or idea"
         items={all.map(item => ({ key: item.id, group: item.group, text: `${item.title} ${item.summary} ${item.industry} ${item.group}`,
           node: <Link href={`/workflows/${item.id}`}><b>{item.title}</b><span>{item.summary}</span><small>{item.group} · {item.industry}</small></Link> }))} />
     </section>
     <PageAnswers answers={HUB_ANSWERS["/workflows"]} />
-    <div className={styles.cta}><p>Study every blueprint with progress tracking in your dashboard.</p><Link href="/sign-up">Start learning</Link></div>
+    <div className={styles.cta}><p>{say("Study every blueprint with progress tracking in your dashboard.")}</p><Link href="/sign-up">{say("Start learning")}</Link></div>
   </>;
 }

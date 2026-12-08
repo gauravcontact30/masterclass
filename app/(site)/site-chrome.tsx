@@ -4,6 +4,7 @@ import { Wordmark } from "@/components/brand-mark";
 import { PageBack } from "@/components/page-back";
 import { PUBLIC_PAGES } from "@/lib/seo";
 import { HeaderLanguageSwitch, Say } from "@/components/language-switch";
+import { say } from "@/lib/site-hi";
 import styles from "./site.module.css";
 
 // Server-rendered chrome shared by the (site) and (tech-buzz) route groups: no client JS beyond the root providers.
@@ -15,7 +16,7 @@ const label = (page: (typeof NAV)[number]) => <Say en={page.label} hi={HINDI_LAB
 /** `header` replaces the site header, for the Tech Buzz pages. */
 export function SiteChrome({ children, header }: { children: React.ReactNode; header?: React.ReactNode }) {
   return <div className={styles.page}>
-    <a className={styles.skip} href="#main-content">Skip to content</a>
+    <a className={styles.skip} href="#main-content">{say("Skip to content")}</a>
     {header ?? <header className={styles.header}>
       {/* Home, sign-in/up and the footer links are not prefetched: each prefetch also preloads that page's stylesheets
           (the landing page's are large), which Chrome reports as "preloaded but not used" on every page here. */}

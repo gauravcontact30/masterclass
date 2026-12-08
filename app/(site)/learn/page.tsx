@@ -5,6 +5,7 @@ import { handbookName, handbookSlug, handbooks } from "@/lib/public-learning";
 import { learningMetadata, siteUrl } from "@/lib/seo";
 import { LibraryIntro } from "@/components/public-learning/library-intro";
 import styles from "@/components/public-learning/library.module.css";
+import { say, sayCount } from "@/lib/site-hi";
 
 export const metadata = learningMetadata({
   path: "/learn",
@@ -27,10 +28,10 @@ export default function HandbooksIndex() {
       lead="One handbook per technology, organised the way you learn it: each topic explained in plain words with its key points, the syntax, a worked code example, where it is used in practice and the interview questions it leads to."
       facts={[["Handbooks", all.length], ["Topics", topics]]} />
     <section className={styles.section} aria-labelledby="handbooks">
-      <h2 id="handbooks">Choose a handbook</h2>
-      <ul className={styles.grid}>{all.map(item => <li key={handbookSlug(item)}><Link href={`/learn/${handbookSlug(item)}`}><b>{handbookName(item)}</b><span>{item.description}</span><small>{item.topics.length} topics</small></Link></li>)}</ul>
+      <h2 id="handbooks">{say("Choose a handbook")}</h2>
+      <ul className={styles.grid}>{all.map(item => <li key={handbookSlug(item)}><Link href={`/learn/${handbookSlug(item)}`}><b>{handbookName(item)}</b><span>{item.description}</span><small>{sayCount(item.topics.length, "topics")}</small></Link></li>)}</ul>
     </section>
     <PageAnswers answers={HUB_ANSWERS["/learn"]} />
-    <div className={styles.cta}><p>Ask questions about any topic and save your place in your dashboard.</p><Link href="/sign-up">Start learning</Link></div>
+    <div className={styles.cta}><p>{say("Ask questions about any topic and save your place in your dashboard.")}</p><Link href="/sign-up">{say("Start learning")}</Link></div>
   </>;
 }

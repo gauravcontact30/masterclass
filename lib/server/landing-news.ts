@@ -300,7 +300,7 @@ function rebuild(previous: StoredNews | null): Promise<StoredNews> {
     const slides = searched.map(slide => slide.fresh ? { ...slide, cover: null, thumb: null } : previous?.slides.find(old => old.id === slide.id) ?? slide);
     const fresh = searched.some(slide => slide.fresh);
     const set: StoredNews = { slides, updatedAt: fresh ? new Date().toISOString() : previous?.updatedAt ?? null, builtAt: fresh ? Date.now() : previous?.builtAt ?? 0 };
-    if (fresh) await writeStored(STORE_KEY, set);
+    if (fresh) { await writeStored(STORE_KEY, set); recent = null; }
     return set;
   })().finally(() => { building = null; });
   return building;
@@ -322,9 +322,23 @@ function rebuildLater(previous: StoredNews | null) {
  * Every slide of the carousel, without ever waiting for a search: the stored set (refreshed in the background when
  * stale), or the built-in stories while the first set is being searched or Storage cannot answer.
  */
+/** The stored set, kept 30 s per instance: the response is already reused for 10 min by the CDN, so this only spares
+ *  each origin request a Storage download (80 KB). A failed read is not kept. */
+let recent: { at: number; read: Promise<StoredNews | null> } | null = null;
+const STORED_TTL_MS = 30_000;
+function readRecent(): Promise<StoredNews | null> {
+  const now = Date.now();
+  if (!recent || now - recent.at > STORED_TTL_MS) {
+    const read = readStored<StoredNews>(STORE_KEY);
+    recent = { at: now, read };
+    read.catch(() => { if (recent?.read === read) recent = null; });
+  }
+  return recent.read;
+}
+
 export async function landingNews(): Promise<LandingNews> {
   let stored: StoredNews | null;
-  try { stored = await readStored<StoredNews>(STORE_KEY); }
+  try { stored = await readRecent(); }
   catch (error) {
     console.warn(`landing news read failed: ${String(error).slice(0, 200)}`);
     return DEFAULT_LANDING_NEWS;
@@ -386,6 +400,6 @@ export async function refreshNews({ force = false, budgetMs = 200_000 }: { force
       } catch (error) { console.warn(`news cover "${slide.id}" failed: ${String(error).slice(0, 200)}`); }
     }
   }));
-  if (covers) await writeStored(STORE_KEY, set);
+  if (covers) { await writeStored(STORE_KEY, set); recent = null; }
   return { rebuilt: due, edition: newsEdition(set.builtAt).number, covers, pending: set.slides.filter(slide => slide.fresh && (!slide.cover || !slide.thumb)).length };
 }

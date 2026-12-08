@@ -37,9 +37,13 @@ function technology(id: string) {
   return doc;
 }
 
+/** The bucket for reads. Provisioning (storage()) checks and creates the private bucket, a round trip only a write needs:
+ *  a read from a missing bucket is answered "not found", the same as a record never checked. */
+const readBucket = () => db().storage.from(bucket);
+
 export async function readDocumentation(id: string): Promise<DocumentationRecord | null> {
   technology(id);
-  const { data, error } = await (await storage()).download(`${id}.json`);
+  const { data, error } = await readBucket().download(`${id}.json`);
   if (error) {
     if ("statusCode" in error && ["404", "400"].includes(String(error.statusCode)) && /not found|does not exist/i.test(error.message)) return null;
     throw new HttpError(503, "documentation_storage_unavailable");
@@ -69,20 +73,11 @@ export async function listDocumentationUpdates() {
   "use cache";
   cacheLife("hours");
   cacheTag(LIST_TAG);
-  const { data, error } = await (await storage()).list("", { limit: 1000 });
-  if (error || !data) throw new HttpError(503, "documentation_storage_unavailable");
-  const names = new Set(data.map(file => file.name));
-  // One 20-wide pool instead of rounds of five run one after another: "use cache" is per instance, so every new
-  // instance pays this read (GET p50 was 726 ms, p95 4 s).
-  const result: DocumentationUpdate[] = new Array(OFFICIAL_DOCS.length);
-  let next = 0;
-  await Promise.all(Array.from({ length: Math.min(20, OFFICIAL_DOCS.length) }, async () => {
-    while (next < OFFICIAL_DOCS.length) {
-      const at = next++, doc = OFFICIAL_DOCS[at];
-      result[at] = documentationStatus(doc.id, names.has(`${doc.id}.json`) ? await readDocumentation(doc.id) : null);
-    }
-  }));
-  return result;
+  // "use cache" is per instance, so every new instance pays this read. Every record is fetched at once (54 sources,
+  // 25 KB at most each): no bucket listing first and no provisioning check, since a record that was never written
+  // answers "not found" and reads as unchecked. Measured 2026-12-08 on a cold instance: provisioning 219 ms + listing
+  // 395 ms + a 20-wide download pool 881 ms became one parallel round of downloads.
+  return Promise.all(OFFICIAL_DOCS.map(async doc => documentationStatus(doc.id, await readDocumentation(doc.id))));
 }
 
 async function writeDocumentation(id: string, record: DocumentationRecord) {

@@ -7,6 +7,8 @@ import { faqSchema, pageMetadata } from "@/lib/seo";
 import { HINDI_ENABLED } from "@/lib/i18n";
 import { PageIntro } from "../page-intro";
 import styles from "../site.module.css";
+import { say } from "@/lib/site-hi";
+import { Say } from "@/components/language-switch";
 
 export const metadata = pageMetadata("/contact");
 
@@ -23,24 +25,30 @@ export default function ContactPage() {
   return <>
     <PageIntro path="/contact" eyebrow="Help & support" extraSchema={faqSchema(FAQ)} />
     <div className={styles.prose}>
-      <h2>Get in touch</h2>
-      <p>Reach our support team by email or phone. When you write about your account, include the email address you signed up with so we can find it quickly.</p>
+      <h2>{say("Get in touch")}</h2>
+      <p>{say("Reach our support team by email or phone. When you write about your account, include the email address you signed up with so we can find it quickly.")}</p>
       <ul>
-        <li><strong>Email:</strong> <EmailLink /></li>
-        <li><strong>Phone:</strong> <a href={SUPPORT.phoneHref}>{SUPPORT.phone}</a></li>
-        <li><strong>Address:</strong> <address style={{ display: "inline", fontStyle: "normal" }}>{ADDRESS_LINE}</address></li>
+        <li><strong>{say("Email:")}</strong> <EmailLink /></li>
+        <li><strong>{say("Phone:")}</strong> <a href={SUPPORT.phoneHref}>{SUPPORT.phone}</a></li>
+        <li><strong>{say("Address:")}</strong> <address style={{ display: "inline", fontStyle: "normal" }}>{ADDRESS_LINE}</address></li>
       </ul>
-      <p>Signed-in members can also ask the Study Buddy assistant from any dashboard page, and manage billing from the Membership page.</p>
+      <p>{say("Signed-in members can also ask the Study Buddy assistant from any dashboard page, and manage billing from the Membership page.")}</p>
       <ul>
+        <Say en={<>
         <li><strong>Account and sign-in:</strong> <Link href="/sign-in">sign in</Link> or <Link href="/sign-up">create an account</Link>.</li>
         <li><strong>Membership and billing:</strong> open <Link href="/learning/plans">plans in your dashboard</Link>.</li>
         <li><strong>What each path covers:</strong> see <Link href="/courses">courses</Link>.</li>
+      </>} hi={<>
+        <li><strong>अकाउंट और साइन-इन:</strong> <Link href="/sign-in">साइन इन करें</Link> या <Link href="/sign-up">नया अकाउंट बनाएँ</Link>।</li>
+        <li><strong>सदस्यता और बिलिंग:</strong> <Link href="/learning/plans">अपने डैशबोर्ड में प्लान</Link> खोलें।</li>
+        <li><strong>हर पाथ में क्या है:</strong> <Link href="/courses">कोर्स</Link> देखें।</li>
+      </>} />
       </ul>
-      <h2>Follow us</h2>
-      <p>Find MasterClass Buddy on Instagram.</p>
+      <h2>{say("Follow us")}</h2>
+      <p>{say("Find MasterClass Buddy on Instagram.")}</p>
       <SiteContactLinks socialOnly labelled />
-      <h2>Frequently asked questions</h2>
-      <div className={styles.faq}>{FAQ.map(item => <details key={item.question}><AccordionSummary><h3>{item.question}</h3></AccordionSummary><p>{item.answer}</p></details>)}</div>
+      <h2>{say("Frequently asked questions")}</h2>
+      <div className={styles.faq}>{FAQ.map(item => <details key={item.question}><AccordionSummary><h3>{say(item.question)}</h3></AccordionSummary><p>{say(item.answer)}</p></details>)}</div>
     </div>
   </>;
 }

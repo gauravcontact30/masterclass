@@ -27,8 +27,9 @@ export function HeaderLanguageSwitch({ classes }: { classes?: { root?: string; t
   </button>;
 }
 
-/** A label in the reader's language, for server-rendered headers (the text follows the switch without a reload). */
-export function Say({ en, hi }: { en: string; hi: string }) {
+/** A label in the reader's language, for server-rendered headers (the text follows the switch without a reload). Either side
+ *  may be rich content (text with links), rendered on the server and passed in. */
+export function Say({ en, hi }: { en: React.ReactNode; hi: React.ReactNode }) {
   const { language } = useLanguage();
   return language === "hi" ? <span lang="hi">{hi}</span> : <>{en}</>;
 }

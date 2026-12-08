@@ -3,7 +3,6 @@ import { TextEncoder, TextDecoder } from "util";
 
 if (typeof globalThis.TextEncoder === "undefined") {
   globalThis.TextEncoder = TextEncoder;
-  // @ts-expect-error Node TextDecoder matches DOM TextDecoder
   globalThis.TextDecoder = TextDecoder;
 }
 
@@ -24,10 +23,11 @@ if (typeof Element !== "undefined") {
   // positioning queries. Model the absent states without stubbing menus or
   // changing ordinary selector matching.
   const matches = Element.prototype.matches;
-  Element.prototype.matches = function (selector: string) {
+  // The DOM types declare matches() with type-predicate overloads; this stub only answers true or false.
+  Element.prototype.matches = function (this: Element, selector: string) {
     if ([":modal", ":fullscreen", ":popover-open"].includes(selector)) return false;
     return matches.call(this, selector);
-  };
+  } as typeof Element.prototype.matches;
   // Base UI dispatches pointer clicks; jsdom only provides mouse events.
   if (typeof window.PointerEvent === "undefined") {
     window.PointerEvent = MouseEvent as typeof PointerEvent;

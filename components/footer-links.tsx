@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useRef, useState } from "react";
 import Link from "@/components/site-link";
+import { useLanguage } from "@/components/language-provider";
 import styles from "./footer-links.module.css";
 import navigationStyles from "./navigation-link.module.css";
 
@@ -15,6 +16,8 @@ const TONES = ["#bb5834", "#2f7a4f", "#5b45a8", "#1d5a85", "#9a2f55", "#11706a",
  * so both behave identically. `prefetch={false}` there: each prefetch also preloads that page's stylesheets.
  */
 export function FooterLinks({ links, column = 0, prefetch }: { links: string[][]; column?: number; prefetch?: false }) {
+  // Each link is [label, href] or [label, href, Hindi label]; the Hindi shows when the reader picks हिन्दी.
+  const { language } = useLanguage();
   const pillRef = useRef<HTMLSpanElement>(null);
   const [pill, setPill] = useState<Pill>({ top: 0, right: 0, bottom: 0, left: 0, visible: false, tone: TONES[0] });
   const moveTo = useCallback((link: HTMLElement | null, index = 0) => {
@@ -27,7 +30,7 @@ export function FooterLinks({ links, column = 0, prefetch }: { links: string[][]
   return <ul className={styles.links} onMouseLeave={() => moveTo(null)} onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) moveTo(null); }}>
     <span ref={pillRef} className={styles.pill} aria-hidden="true" data-visible={pill.visible || undefined}
       style={{ clipPath: `inset(${pill.top}px ${pill.right}px ${pill.bottom}px ${pill.left}px round 999px)`, backgroundColor: pill.tone }} />
-    {links.map(([label, href], index) => <li key={label}><Link className={`${navigationStyles.link} ${styles.link}`} href={href} prefetch={prefetch}
-      onMouseEnter={event => moveTo(event.currentTarget, index)} onFocus={event => moveTo(event.currentTarget, index)}>{label}</Link></li>)}
+    {links.map(([label, href, hindi], index) => <li key={href + label}><Link className={`${navigationStyles.link} ${styles.link}`} href={href} prefetch={prefetch}
+      onMouseEnter={event => moveTo(event.currentTarget, index)} onFocus={event => moveTo(event.currentTarget, index)}>{language === "hi" && hindi ? <span lang="hi">{hindi}</span> : label}</Link></li>)}
   </ul>;
 }

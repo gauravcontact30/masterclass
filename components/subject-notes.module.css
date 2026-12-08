@@ -632,7 +632,7 @@ li[data-result="right"] .why b { color: var(--right); } li[data-result="wrong"] 
    columns, so no empty column is left on the right; one column on narrow screens. */
 .blocks[data-single] { columns: auto; }
 .blocks[data-single] .block { margin-bottom: 0; }
-.blocks[data-single] .block ol { grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 6px 8px; }
+.blocks[data-single] .block ol { grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); gap: 6px 8px; }
 
 /* "Worth remembering": numbered fact cards, rated and tiered (5 gold, 4 teal, 3 slate). */
 .recall { display: grid; gap: 12px; }

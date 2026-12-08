@@ -1,5 +1,5 @@
 "use client";
-import { createContext, useContext, useEffect, useMemo, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { en, SUPPORTED_LANGUAGES, usableLanguage, type TranslationKey, type SupportedLanguage } from "@/lib/i18n";
 import type { Language } from "@/lib/languages";
 /** The Hindi interface strings (~58 KB) load only for readers who choose Hindi, not in every visitor's first bundle. */
@@ -45,3 +45,5 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
   return <Context.Provider value={value}>{children}</Context.Provider>;
 }
 export const useLanguage = () => useContext(Context);
+/** Inline bilingual text for components whose copy is not in the shared dictionary: tr("Save", "सहेजें"). */
+export function useTr() { const { language } = useContext(Context); return useCallback((en: string, hi: string) => language === "hi" ? hi : en, [language]); }

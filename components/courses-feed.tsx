@@ -3,6 +3,7 @@
 import { useState, useMemo, useCallback } from "react";
 import Image from "@/components/responsive-image";
 import Link from "@/components/site-link";
+import { useTr } from "@/components/language-provider";
 import {
   Star,
   Search,
@@ -368,6 +369,7 @@ const LAYOUT_KEY = "masterclass:courses-layout", LIKES_KEY = "masterclass:course
 const DISLIKES_KEY = "masterclass:courses-dislikes", CLAPS_KEY = "masterclass:courses-claps";
 
 export function CoursesFeed() {
+  const tr = useTr();
   const [courses, setCourses] = useState<MasterCourseItem[]>(() => MASTER_COURSES);
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [selectedCategory, setSelectedCategory] = useState<string>("All");
@@ -510,7 +512,7 @@ export function CoursesFeed() {
         <div className={styles.topBarLeft}>
           <Link href="/courses" className={styles.brandBadge}>
             <span className={styles.brandDot} />
-            <span>MasterClass Buddy · Learning Paths</span>
+            <span>{tr("MasterClass Buddy · Learning Paths", "MasterClass Buddy · लर्निंग पाथ")}</span>
           </Link>
         </div>
 
@@ -519,44 +521,44 @@ export function CoursesFeed() {
       </div>
 
       {/* 2. Hero Section */}
-      <section className={styles.heroSection} aria-label="Learning paths introduction">
+      <section className={styles.heroSection} aria-label={tr("Learning paths introduction", "लर्निंग पाथ का परिचय")}>
         <div className={styles.heroEyebrow}>
           <Sparkles size={14} />
-          <span>Curated Architectural Masterclasses &amp; Learning Paths</span>
+          <span>{tr("Curated Architectural Masterclasses & Learning Paths", "चुनी हुई आर्किटेक्चर मास्टरक्लास और लर्निंग पाथ")}</span>
         </div>
         <h2 className={styles.heroTitle}>
-          Production-Grade System Design Blueprints &amp; Tech Stacks
+          {tr("Production-Grade System Design Blueprints & Tech Stacks", "प्रोडक्शन-ग्रेड सिस्टम डिज़ाइन ब्लूप्रिंट और टेक स्टैक")}
         </h2>
         <p className={styles.heroSubtitle}>
-          Designed for senior engineers, tech leads, and aspiring architects. Zero fluff, real-world distributed architectures, and interactive interview case studies built to stand up in production.
+          {tr("Designed for senior engineers, tech leads, and aspiring architects. Zero fluff, real-world distributed architectures, and interactive interview case studies built to stand up in production.", "सीनियर इंजीनियरों, टेक लीड और भावी आर्किटेक्ट के लिए। बिना फ़ालतू बातों के, असली डिस्ट्रिब्यूटेड आर्किटेक्चर और प्रोडक्शन में टिकने वाली इंटरैक्टिव इंटरव्यू केस स्टडी।")}
         </p>
 
         <div className={styles.heroMetricsStrip}>
           <div className={styles.metricItem}>
             <span className={styles.metricValue}>34,000+</span>
-            <span className={styles.metricLabel}>Enrolled Learners</span>
+            <span className={styles.metricLabel}>{tr("Enrolled Learners", "नामांकित शिक्षार्थी")}</span>
           </div>
           <div className={styles.metricItem}>
             <span className={styles.metricValue}>4.96 ★</span>
-            <span className={styles.metricLabel}>Average Course Rating</span>
+            <span className={styles.metricLabel}>{tr("Average Course Rating", "औसत कोर्स रेटिंग")}</span>
           </div>
           <div className={styles.metricItem}>
             <span className={styles.metricValue}>100%</span>
-            <span className={styles.metricLabel}>Zero-Noise Curriculum</span>
+            <span className={styles.metricLabel}>{tr("Zero-Noise Curriculum", "बिना शोर का पाठ्यक्रम")}</span>
           </div>
           <div className={styles.metricItem}>
             <span className={styles.metricValue}>12+</span>
-            <span className={styles.metricLabel}>System Design Architectures</span>
+            <span className={styles.metricLabel}>{tr("System Design Architectures", "सिस्टम डिज़ाइन आर्किटेक्चर")}</span>
           </div>
         </div>
       </section>
 
       {/* 3. Trending on Courses Section (mirroring /tech-buzz with circular icons) */}
-      <section className={styles.trendingSection} aria-label="Trending learning paths">
+      <section className={styles.trendingSection} aria-label={tr("Trending learning paths", "ट्रेंडिंग लर्निंग पाथ")}>
         <div className={styles.sectionHeader}>
           <div className={styles.sectionHeaderLeft}>
             <TrendingUp size={18} color="#ea580c" />
-            <span>Trending on MasterClass Courses</span>
+            <span>{tr("Trending on MasterClass Courses", "MasterClass कोर्स में ट्रेंडिंग")}</span>
           </div>
           <div className={styles.sectionHeaderRight}>
             Updated dynamically based on developer upvotes, claps &amp; enrollments
@@ -654,10 +656,10 @@ export function CoursesFeed() {
       </section>
 
       {/* 4. Controls, Layout Switch & Categories Bar */}
-      <section className={styles.controlsSection} aria-label="Search and filter controls">
+      <section className={styles.controlsSection} aria-label={tr("Search and filter controls", "खोज और फ़िल्टर")}>
         <div className={styles.controlsTopRow}>
           {/* Format Density Toggle (Magazine vs Compact Zero-Noise) */}
-          <div className={styles.layoutToggleWrapper} role="group" aria-label="Course view layout density">
+          <div className={styles.layoutToggleWrapper} role="group" aria-label={tr("Course view layout density", "कोर्स व्यू लेआउट")}>
             <button
               type="button"
               className={`${styles.layoutToggleBtn} ${layoutDensity === "magazine" ? styles.layoutToggleActive : ""}`}
@@ -682,8 +684,8 @@ export function CoursesFeed() {
           <div className={styles.searchWrapper}>
             <Search size={16} className={styles.searchIcon} />
             <SmartSearch type="text" clearable={false}
-              aria-label="Search courses"
-              placeholder="Search by architecture, tech stack, instructor..."
+              aria-label={tr("Search courses", "कोर्स खोजें")}
+              placeholder={tr("Search by architecture, tech stack, instructor...", "आर्किटेक्चर, टेक स्टैक या इंस्ट्रक्टर से खोजें...")}
               value={searchQuery}
               onChange={e => setSearchQuery(e.target.value)}
               className={styles.searchInput}
@@ -693,7 +695,7 @@ export function CoursesFeed() {
                 type="button"
                 onClick={() => setSearchQuery("")}
                 className={styles.searchClearBtn}
-                aria-label="Clear search"
+                aria-label={tr("Clear search", "खोज साफ़ करें")}
               >
                 <X size={15} />
               </button>
@@ -704,10 +706,10 @@ export function CoursesFeed() {
         {/* Category Pills */}
         <div className={styles.categoryPillsRow}>
           {[
-            { id: "All", label: "All Learning Paths" },
-            { id: "system-design", label: "System Design & Architecture (12+)" },
-            { id: "technology", label: "Technology & Modern Stacks" },
-            { id: "languages", label: "IELTS & Career Communication" }
+            { id: "All", label: tr("All Learning Paths", "सभी लर्निंग पाथ") },
+            { id: "system-design", label: tr("System Design & Architecture (12+)", "सिस्टम डिज़ाइन और आर्किटेक्चर (12+)") },
+            { id: "technology", label: tr("Technology & Modern Stacks", "टेक्नोलॉजी और मॉडर्न स्टैक") },
+            { id: "languages", label: tr("IELTS & Career Communication", "IELTS और करियर संवाद") }
           ].map(cat => (
             <button
               key={cat.id}
@@ -722,7 +724,7 @@ export function CoursesFeed() {
       </section>
 
       {/* 5. Main Course Feed */}
-      <section className={styles.feedSection} aria-label="Course catalogue">
+      <section id="course-catalogue" className={styles.feedSection} aria-label={tr("Course catalogue", "कोर्स कैटलॉग")}>
         {layoutDensity === "magazine" ? (
           <div className={styles.magazineGrid}>
             {courseView.rows.map(course => (
@@ -810,7 +812,7 @@ export function CoursesFeed() {
                   </div>
 
                   <Link href={course.dashboardPath} className={styles.ctaPathBtn}>
-                    <span>Open in Dashboard</span>
+                    <span>{tr("Open in Dashboard", "डैशबोर्ड में खोलें")}</span>
                     <ArrowRight size={13} />
                   </Link>
                 </div>
@@ -870,7 +872,7 @@ export function CoursesFeed() {
                   </button>
 
                   <Link href={course.dashboardPath} className={styles.ctaPathBtn}>
-                    <span>Open →</span>
+                    <span>{tr("Open →", "खोलें →")}</span>
                   </Link>
                 </div>
               </div>
@@ -879,20 +881,20 @@ export function CoursesFeed() {
         )}
         {filteredCourses.length > 0 && <Pager page={courseView.page} pages={courseView.pages} label="Course pages" total={filteredCourses.length} size={courseSize} noun="courses"
           sizes={[6, 12, 24]} onSize={next => { setCourseSize(next); setCoursePaging({ signature: courseSignature, page: 0 }); }}
-          onPage={next => { setCoursePaging({ signature: courseSignature, page: next }); document.querySelector('[aria-label="Course catalogue"]')?.scrollIntoView({ behavior: "smooth", block: "start" }); }} />}
+          onPage={next => { setCoursePaging({ signature: courseSignature, page: next }); document.getElementById("course-catalogue")?.scrollIntoView({ behavior: "smooth", block: "start" }); }} />}
       </section>
 
       {/* 6. Pro Access & Membership Banner */}
-      <section className={styles.proBanner} aria-label="Membership pass">
+      <section className={styles.proBanner} aria-label={tr("Membership pass", "सदस्यता पास")}>
         <div className={styles.proBannerLeft}>
-          <h3 className={styles.proBannerTitle}>Unlock All 12+ System Design Architectures</h3>
+          <h3 className={styles.proBannerTitle}>{tr("Unlock All 12+ System Design Architectures", "सभी 12+ सिस्टम डिज़ाइन आर्किटेक्चर अनलॉक करें")}</h3>
           <p className={styles.proBannerDesc}>
-            Join 34,000+ senior engineers with MasterClass Pro. Get instant access to interactive HLD/LLD diagrams, sandbox coding labs, video walkthroughs, and lifetime certification updates.
+            {tr("Join 34,000+ senior engineers with MasterClass Pro. Get instant access to interactive HLD/LLD diagrams, sandbox coding labs, video walkthroughs, and lifetime certification updates.", "MasterClass Pro के साथ 34,000+ सीनियर इंजीनियरों से जुड़ें। इंटरैक्टिव HLD/LLD डायग्राम, सैंडबॉक्स कोडिंग लैब, वीडियो वॉकथ्रू और आजीवन सर्टिफ़िकेशन अपडेट तुरंत पाएँ।")}
           </p>
         </div>
         <div className={styles.proBannerRight}>
           <Link href="/#pricing" className={styles.proBannerBtn}>
-            <span>Get All-Access Pro</span>
+            <span>{tr("Get All-Access Pro", "ऑल-एक्सेस Pro लें")}</span>
             <ArrowRight size={14} />
           </Link>
         </div>

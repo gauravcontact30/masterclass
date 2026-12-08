@@ -24,8 +24,8 @@ async function story(params: Params["params"]) {
 export async function POST(request: Request, { params }: Params) {
   return api(async () => {
     sameOrigin(request);
-    const article = await story(params);
-    const user = await currentUser();
+    // The story and the reader are independent lookups: one round trip instead of two.
+    const [article, user] = await Promise.all([story(params), currentUser()]);
     if (!user) throw new HttpError(401, "signin_required");
     if (!isSuperAdminUser(user) && (await account(user.id)).tier === "free") throw new HttpError(402, "subscription_required");
     await rateLimit(`tech-buzz:comments:${user.id}`, 10, 60);
@@ -38,8 +38,8 @@ export async function POST(request: Request, { params }: Params) {
 export async function DELETE(request: Request, { params }: Params) {
   return api(async () => {
     sameOrigin(request);
-    const article = await story(params);
-    const user = await currentUser();
+    // The story and the reader are independent lookups: one round trip instead of two.
+    const [article, user] = await Promise.all([story(params), currentUser()]);
     if (!user) throw new HttpError(401, "signin_required");
     await rateLimit(`tech-buzz:comments:${user.id}`, 10, 60);
     const id = z.uuid().safeParse(new URL(request.url).searchParams.get("id"));

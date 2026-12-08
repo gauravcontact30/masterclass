@@ -35,7 +35,8 @@ test("the public layout links every public page and the legal pages", () => {
   // The legal pages are linked from the site-wide footer (app/(site)/site-footer.tsx, a cached server component
   // rendered by the root layout), under Company.
   const footer = readFileSync("app/(site)/site-footer.tsx", "utf8");
-  for (const path of ["/privacy", "/terms", "/refund-policy"]) expect(footer).toContain(`"${path}"]`);
+  // A footer link is [label, path] or [label, path, Hindi label].
+  for (const path of ["/privacy", "/terms", "/refund-policy"]) expect(footer).toMatch(new RegExp(`"${path}"(,|])`));
   expect(screen.getByRole("main")).toHaveAttribute("id", "main-content");
 });
 
