@@ -20,7 +20,7 @@ if(!failed){
  }
 }
 // MCB Wallet payouts (RazorpayX): optional; without them rewards are credited and held, and withdrawals wait.
-for(const name of ["RAZORPAYX_ACCOUNT_NUMBER","RAZORPAYX_WEBHOOK_SECRET"])console.log(`${process.env[name]?"OK":"NOTICE"}: ${name}${process.env[name]?"":" (wallet withdrawals stay off until it is set)"}`);
+for(const name of ["RAZORPAYX_WEBHOOK_SECRET"])console.log(`${process.env[name]?"OK":"NOTICE"}: ${name}${process.env[name]?"":" (wallet withdrawals stay off until it is set)"}`);
 console.log("Webhooks to confirm in the dashboards: Razorpay -> /api/webhooks/razorpay with payment.captured, invoice.paid, subscription.*, refund.created, refund.processed, payment.refunded; RazorpayX -> /api/webhooks/razorpayx with payout.queued, payout.processed, payout.reversed, payout.failed, payout.rejected, payout.updated.");
 console.log(failed?"NOT READY: configure the missing or mismatched settings before provider testing.":"Plan checks passed. Still verify public webhook delivery and a Test Mode checkout.");
 process.exitCode=failed?1:0;

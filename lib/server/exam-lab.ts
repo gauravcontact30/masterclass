@@ -236,11 +236,19 @@ async function members(key: string) {
   if (!access.signedIn) throw new HttpError(401, "signin_required");
   if (!access.member) throw new HttpError(402, "subscription_required");
 }
+/**
+ * The access check and the exam's material together: the check (session, membership, region) is a network round trip and
+ * the material a cached build, so neither waits on the other. Nothing is returned unless the check passes. An unknown
+ * key is not loaded at all; its check answers 404.
+ */
+async function checked<T>(check: Promise<T>, key: string, hindi: boolean): Promise<[T, Material]> {
+  const [access, m] = await Promise.all([check, LAB_SOURCES.has(key) ? material(key, hindi) : null]);
+  return [access, m!];
+}
 
 /** How much there is for an exam, its public details, and whether this viewer is a member. Never the questions. */
 export async function examLabSummary(key: string, hindi = false): Promise<ExamLabSummary> {
-  const access = await gate(key);
-  const m = await material(key, hindi);
+  const [access, m] = await checked(gate(key), key, hindi);
   return {
     member: access.member, signedIn: access.signedIn,
     papers: m.papers.map((p, index) => ({ index, title: p.title, year: p.year ?? 0, kind: p.kind, marks: p.marks, minutes: p.minutes, questions: p.questions.length, free: index === 0, ...(p.series ? { series: p.series } : {}) })),
@@ -252,16 +260,15 @@ export async function examLabSummary(key: string, hindi = false): Promise<ExamLa
 
 /** Members only: up to SUGGEST_LIMIT question texts that contain the search words. */
 export async function examLabSuggest(key: string, kind: "subjective" | "objective" | "asked", query: string, hindi = false): Promise<string[]> {
-  await members(key);
-  const terms = searchTerms(query); if (!terms.length) return [];
-  const m = await material(key, hindi);
+  const terms = searchTerms(query);
+  if (!terms.length) { await members(key); return []; }
+  const [, m] = await checked(members(key), key, hindi);
   return [...new Set(m[kind].map(q => q.q).filter(text => matchesTerms(text, terms)))].slice(0, SUGGEST_LIMIT);
 }
 
 /** One paper, page or quiz: the first paper for anyone, the rest for members (401 to sign in, 402 to subscribe). */
 export async function examLabContent(key: string, kind: Exclude<LabKind, "notes">, index: number, filters: LabFilters = {}, hindi = false): Promise<LabContent> {
-  if (!(kind === "papers" && index === 0)) await members(key); else await gate(key);
-  const m = await material(key, hindi);
+  const [, m] = await checked<unknown>(kind === "papers" && index === 0 ? gate(key) : members(key), key, hindi);
   if (kind === "papers") {
     const paper = m.papers[index];
     if (!paper) throw new HttpError(404, "not_found");

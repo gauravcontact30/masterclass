@@ -28,8 +28,7 @@ export async function GET(request: Request, { params }: Params) {
 
 async function change(request: Request, params: Params["params"], count: (body: unknown) => number) {
   sameOrigin(request);
-  const article = await story(params);
-  const user = await currentUser();
+  const [article, user] = await Promise.all([story(params), currentUser()]);
   if (!user) throw new HttpError(401, "signin_required");
   await rateLimit(`tech-buzz:claps:${user.id}`, 40, 60);
   const state = await giveClaps(article, user.id, count(request.method === "POST" ? await jsonBody(request, 200) : null));

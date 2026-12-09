@@ -147,14 +147,18 @@ export function FeatureSection({ feature, index, total, float, visual, copy, sec
   </section>;
 }
 
+const FIRST_SLIDES = 4;
+
 export function LandingFeatures({ latest, hi = false }: Readonly<{ latest?: LatestPulse | null; hi?: boolean }>) {
   const minutes = (n: number) => hi ? `${n} मिनट पढ़ें` : `${n} min read`;
   const today = (day: string) => new Intl.DateTimeFormat(hi ? "hi-IN" : "en-IN", { day: "numeric", month: "long", year: "numeric", timeZone: "Asia/Kolkata" }).format(new Date(`${day}T12:00:00+05:30`));
+  // Every slide is server-rendered into the home page's HTML and RSC payload, so each carousel
+  // ships only its first FIRST_SLIDES; the lesson carousel always keeps today's AI-latest slide.
   const slides: CarouselSlide[] = [
-    ...LESSONS.map(lesson => ({ id: lesson.id, image: `/images/landing/lessons/${lesson.id}.webp`, kicker: hi ? "विशेष पाठ" : "Featured lesson", title: lesson.title, text: hi ? lesson.text[1] : lesson.text[0], meta: minutes(lesson.minutes), href: "/sign-up", cta: hi ? "और पढ़ें" : "Read more" })),
+    ...LESSONS.slice(0, latest ? FIRST_SLIDES - 1 : FIRST_SLIDES).map(lesson => ({ id: lesson.id, image: `/images/landing/lessons/${lesson.id}.webp`, kicker: hi ? "विशेष पाठ" : "Featured lesson", title: lesson.title, text: hi ? lesson.text[1] : lesson.text[0], meta: minutes(lesson.minutes), href: "/sign-up", cta: hi ? "और पढ़ें" : "Read more" })),
     ...(latest ? [{ id: `ai-latest-${latest.day}`, image: "/images/landing/lessons/ai-latest.webp", kicker: hi ? `AI ताज़ा · ${today(latest.day)}` : `AI latest · ${today(latest.day)}`, title: latest.title, text: latest.text, meta: today(latest.day), href: "/sign-up", cta: hi ? "और पढ़ें" : "Read more" }] : []),
   ];
-  const cards = (list: Card[], folder: string, kicker: string): CarouselSlide[] => list.map(card => ({ id: card.id, image: `/images/landing/${folder}/${card.id}.webp`, kicker, title: hi ? card.title[1] : card.title[0], text: hi ? card.text[1] : card.text[0], href: "/sign-up", cta: hi ? "और पढ़ें" : "Read more" }));
+  const cards = (list: Card[], folder: string, kicker: string): CarouselSlide[] => list.slice(0, FIRST_SLIDES).map(card => ({ id: card.id, image: `/images/landing/${folder}/${card.id}.webp`, kicker, title: hi ? card.title[1] : card.title[0], text: hi ? card.text[1] : card.text[0], href: "/sign-up", cta: hi ? "और पढ़ें" : "Read more" }));
   const notes = cards(NOTES, "notes", hi ? "नोट्स और बुकमार्क" : "Notes & bookmarks");
   const search = cards(SEARCH, "search", hi ? "AI सर्च" : "AI Search");
   const carousels: Record<string, ReactNode> = {

@@ -1,5 +1,6 @@
 import { Suspense } from "react";
-import { examMetadata } from "@/lib/seo";
+import { breadcrumbSchema, examMetadata, siteName, siteUrl } from "@/lib/seo";
+import { JsonLd } from "@/components/json-ld";
 import { notFound } from "next/navigation";
 import Link from "@/components/site-link";
 import { Newspaper, Wallet } from "lucide-react";
@@ -42,7 +43,15 @@ export function ExamBlogIndex({ portal }: { portal: ExamPortal }) {
   const [featured, ...rest] = postsFor(portal);
   const categories = [...new Set(postsFor(portal).map(post => post.category))].map(name => ({ name, count: postsFor(portal).filter(post => post.category === name).length }));
   const minutes = postsFor(portal).reduce((sum, post) => sum + post.minutes, 0);
+  const origin = siteUrl();
+  // Blog structured data with its posts, and the breadcrumb (2026-12-09 SEO pass).
+  const schema = [{
+    "@context": "https://schema.org", "@type": "Blog", name: info.blogName, description: intro.lead, url: new URL(info.blog, origin).href, inLanguage: "en-IN",
+    publisher: { "@type": "Organization", name: siteName, url: origin.href },
+    blogPost: postsFor(portal).map(post => ({ "@type": "BlogPosting", headline: post.title, description: post.summary, datePublished: post.date, url: new URL(`${info.blog}/${post.slug}`, origin).href })),
+  }, breadcrumbSchema([[info.blogName, info.blog as `/${string}`]])];
   return <ExamsShell portal={portal} active="blog">
+    <JsonLd data={schema} />
     <div className={styles.stack}>
       <header className={styles.hero}>
         <p className={styles.eyebrow}><Newspaper size={13} aria-hidden="true" />{info.blogName}</p>
@@ -63,12 +72,23 @@ export const blogParams = (portal: ExamPortal) => postsFor(portal).map(post => (
 const portalPost = (portal: ExamPortal, slug: string) => { const post = examPost(slug); return post && post.portals.includes(portal) ? post : undefined; };
 export async function blogPostMetadata(portal: ExamPortal, params: Promise<{ slug: string }>) {
   const post = portalPost(portal, (await params).slug);
-  return post ? examMetadata({ title: post.title, description: post.summary, path: `${PORTALS[portal].blog}/${post.slug}` as `/${string}` }) : { title: PORTALS[portal].blogName };
+  return post ? examMetadata({ title: post.title, description: post.summary, path: `${PORTALS[portal].blog}/${post.slug}` as `/${string}`, article: { published: post.date, section: post.category } }) : { title: PORTALS[portal].blogName };
 }
 export async function ExamBlogPost({ portal, params }: { portal: ExamPortal; params: Promise<{ slug: string }> }) {
   const post = portalPost(portal, (await params).slug);
   if (!post) notFound();
+  const origin = siteUrl(), info = PORTALS[portal], path = `${info.blog}/${post.slug}` as `/${string}`;
+  // BlogPosting and breadcrumb structured data (2026-12-09 SEO pass), shaped like the Tech Buzz stories'.
+  const schema = [{
+    "@context": "https://schema.org", "@type": "BlogPosting", headline: post.title, description: post.summary,
+    datePublished: post.date, dateModified: post.date, url: new URL(path, origin).href, articleSection: post.category,
+    timeRequired: `PT${post.minutes}M`, inLanguage: "en-IN", isPartOf: { "@type": "Blog", name: info.blogName, url: new URL(info.blog, origin).href },
+    author: { "@type": "Organization", name: siteName, url: new URL("/about", origin).href },
+    publisher: { "@type": "Organization", name: siteName, url: origin.href, logo: { "@type": "ImageObject", url: new URL("/brand/masterclass-mark-512.png", origin).href, width: 512, height: 512 } },
+    mainEntityOfPage: { "@type": "WebPage", "@id": new URL(path, origin).href },
+  }, breadcrumbSchema([[info.blogName, info.blog as `/${string}`], [post.title, path]])];
   return <ExamsShell portal={portal} active="blog">
+    <JsonLd data={schema} />
     <article className={styles.post}>
       <Link className={styles.back} href={PORTALS[portal].blog}>← All {PORTALS[portal].blogName} articles</Link>
       <p className={styles.meta}><b>{post.category}</b><span>{day(post.date, "long")}</span><span>{post.minutes} min read</span></p>

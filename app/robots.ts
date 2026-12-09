@@ -12,6 +12,9 @@ const PRIVATE = ["/api/", "/auth/"];
 const AI_AGENTS = [
   "GPTBot", "OAI-SearchBot", "ChatGPT-User", "ClaudeBot", "Claude-SearchBot", "Claude-User", "PerplexityBot", "Perplexity-User",
   "Google-Extended", "Applebot-Extended", "Bingbot", "DuckAssistBot", "meta-externalagent", "Amazonbot", "MistralAI-User", "cohere-ai",
+  // Added 2026-12-09: Common Crawl (the open corpus most language models learn from), Apple's and Google's other
+  // fetchers, and the You.com and Phind answer engines.
+  "CCBot", "Applebot", "GoogleOther", "meta-externalfetcher", "YouBot", "PhindBot",
 ];
 
 export default function robots(): MetadataRoute.Robots {

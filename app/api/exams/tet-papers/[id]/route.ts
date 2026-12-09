@@ -21,8 +21,8 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     let owner: string;
     try { owner = await readerId(); } catch { return Response.json({ locked: "signin_required" }); }
     if (id !== FREE_TET_PAPER) {
-      const user = await currentUser();
-      const { tier } = await account(owner);
+      // The Auth server and the account row answer independently.
+      const [user, { tier }] = await Promise.all([currentUser(), account(owner)]);
       if (!isSuperAdminUser(user) && tier !== "monthly" && tier !== "yearly") return Response.json({ locked: "subscription_required" });
     }
     const hindi = new URL(request.url).searchParams.get("lang") === "hi";

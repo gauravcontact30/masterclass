@@ -118,7 +118,9 @@
 .returns { font-size: 13px; line-height: 1.45; color: var(--read); }
 .returns b { color: var(--ink); }
 
-.levels { display: inline-flex; justify-self: start; gap: 4px; margin: 0 18px; padding: 4px; border-radius: 12px; background: #eeeef2; }
+.levels { display: inline-flex; flex-wrap: wrap; justify-self: start; gap: 4px; max-width: calc(100% - 36px); margin: 0 18px; padding: 4px; border-radius: 12px; background: #eeeef2; }
+/* Narrow phones (320 px): the three levels share the row instead of the last one running off the edge. */
+@media (max-width: 360px) { .levels { display: flex; flex-wrap: nowrap; justify-self: stretch; max-width: none; } .levels button { flex: 1 1 0; justify-content: center; min-width: 0; padding: 0 6px; font-size: 12.5px; } }
 .levels button { display: inline-flex; align-items: center; gap: 6px; min-height: 30px; padding: 0 12px; border: 0; border-radius: 9px; background: transparent; font: inherit; font-size: 13px; font-weight: 600; color: var(--read); cursor: pointer; }
 .levels button[aria-pressed="true"] { background: #fff; color: var(--ink); box-shadow: 0 1px 3px rgba(0, 0, 0, .12); }
 .levels button[data-level="simple"][aria-pressed="true"] svg { color: #28a745; }

@@ -316,11 +316,16 @@ export const EXAM_PORTAL_COPY = {
   boards: { title: "Board Exams · UP Board, CBSE and ICSE", description: "Class 10 and 12 board exam prep for UP Board, CBSE and ICSE: chapter-wise questions, worked answers, past papers and mock tests, in English and Hindi." },
   competitive: { title: "Competitive Exams · NDA, Defence, Banks, Railways, SSC, UPSC, CBI and Income Tax", description: "Government exam prep for NDA, defence, banks, railways, SSC, UPSC, TET and more: most-asked questions, model answers and mock tests, in English and Hindi." },
 } as const;
-export function examMetadata({ title, description, path }: { title: string; description: string; path: `/${string}` }): Metadata {
+export function examMetadata({ title, description, path, article }: { title: string; description: string; path: `/${string}`; article?: { published: string; section: string } }): Metadata {
   const full = `${title} · MasterClass Exams`, text = fullDescription(description, "Chapter-wise questions with answers, mock tests and past papers, in English and Hindi.");
   return {
     title, description: text,
-    openGraph: { type: "website", url: path, siteName, title: full, description: text, locale: "en_IN", images: [ogImage] },
+    // A canonical URL on every exam page (2026-12-09 SEO pass), as the public pages have, so tracking parameters and
+    // the portals' query strings never split a page's ranking across URLs.
+    alternates: { canonical: path },
+    openGraph: article
+      ? { type: "article", url: path, siteName, title: full, description: text, locale: "en_IN", images: [ogImage], publishedTime: article.published, section: article.section }
+      : { type: "website", url: path, siteName, title: full, description: text, locale: "en_IN", images: [ogImage] },
     twitter: { card: "summary_large_image", title: full, description: text, images: [ogImage.url] },
   };
 }

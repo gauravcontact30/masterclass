@@ -83,22 +83,22 @@ export async function labSummary({ board, cls, subject, hindi }: LabRequest): Pr
 
 /** Members only: up to SUGGEST_LIMIT question texts that contain the search words, for the search box's suggestions. */
 export async function labSuggest(request: LabRequest, kind: "subjective" | "objective" | "asked", query: string): Promise<string[]> {
-  const access = await gate();
+  const terms = searchTerms(query);
+  // The access check and the cached material load side by side, as in labSummary; nothing is returned before the check.
+  const [access, m] = await Promise.all([gate(), terms.length ? material(request.board, request.cls, request.subject, request.hindi) : null]);
   if (!access.signedIn) throw new HttpError(401, "signin_required");
   if (!access.member.board) throw new HttpError(402, "subscription_required");
-  const terms = searchTerms(query); if (!terms.length) return [];
-  const m = await material(request.board, request.cls, request.subject, request.hindi);
+  if (!m) return [];
   const rows = kind === "subjective" ? m.items.map(i => i.q) : kind === "objective" ? m.mcqs.map(q => q.q) : m.asked.map(r => r.type === "subjective" ? r.item.q : r.mcq.q);
   return [...new Set(rows.filter(text => matchesTerms(text, terms)))].slice(0, SUGGEST_LIMIT);
 }
 
 /** One paper, page or quiz: the first paper for anyone, the rest for members (401 to sign in, 402 to subscribe). */
 export async function labContent(request: LabRequest, kind: LabKind, index: number, filters: LabFilters = {}): Promise<LabContent> {
-  const access = await gate();
+  const [access, m] = await Promise.all([gate(), material(request.board, request.cls, request.subject, request.hindi)]);
   const free = kind === "papers" && index === 0;
   if (!free && !access.signedIn) throw new HttpError(401, "signin_required");
   if (!free && !access.member.board) throw new HttpError(402, "subscription_required");
-  const m = await material(request.board, request.cls, request.subject, request.hindi);
   if (kind === "papers") {
     const paper = m.papers[index];
     if (!paper) throw new HttpError(404, "not_found");

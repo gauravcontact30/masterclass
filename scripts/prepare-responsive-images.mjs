@@ -10,6 +10,9 @@ const root = path.resolve("public");
 const output = path.join(root, "images/responsive");
 // Kept equal to next.config.ts images.deviceSizes; 720 and 1080 are common phone widths at 2x and 3x.
 const widths = [320, 480, 640, 720, 960, 1080, 1280, 1920, 2560, 3840];
+/** Originals that also get a lighter (lossy) copy at their own resolution, with its WebP quality: the exception to the
+ *  visually lossless rule, for images whose size decides a Core Web Vital. */
+const LIGHT_FULL = { "/images/landing/hero-office-tech-portrait.webp": 78 };
 const manifest = {};
 const previous = await readFile("lib/responsive-images.json", "utf8").then(JSON.parse).catch(() => ({}));
 // Windows Smart App Control / WDAC can block sharp's unsigned native binary (ERR_DLOPEN_FAILED). Rather than stop
@@ -84,6 +87,20 @@ async function build() {
         return data.length;
       });
       if (size * 2 <= source.length) candidates.push(width0);
+    }
+    // The phone hero is the home page's largest paint on phones (user decision 2026-12-09): it gets a lighter copy at its
+    // own resolution (q78, ~119 KB instead of the 225 KB original), traded for a small, barely visible loss of quality.
+    const light = LIGHT_FULL[url];
+    if (light && !candidates.includes(width0)) {
+      const dest = path.join(output, hash, `${width0}.webp`);
+      const size = await stat(dest).then(s => s.size).catch(async () => {
+        const data = await sharp(source).rotate().keepIccProfile().webp({ quality: light, smartSubsample: true, effort: 6 }).toBuffer();
+        await mkdir(path.dirname(dest), { recursive: true });
+        await writeFile(dest, data);
+        generated++;
+        return data.length;
+      });
+      if (size < source.length) candidates.push(width0);
     }
     manifest[url] = { width: width0, height: height0, hash, sizes: candidates };
   }

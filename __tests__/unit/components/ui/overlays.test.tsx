@@ -4,8 +4,6 @@ import { Popover, PopoverContent, PopoverDescription, PopoverHeader, PopoverTitl
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Toaster } from "@/components/ui/sonner";
 
-jest.mock("next-themes", () => ({ useTheme: jest.fn(() => ({})) }));
-
 describe("Popover", () => {
   it("opens its content from the trigger", async () => {
     render(<Popover><PopoverTrigger>Open</PopoverTrigger><PopoverContent className="p"><PopoverHeader><PopoverTitle>Heading</PopoverTitle><PopoverDescription>More</PopoverDescription></PopoverHeader></PopoverContent></Popover>);

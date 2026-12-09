@@ -24,8 +24,7 @@ export async function POST(request: Request) {
     const input = inputSchema.parse(await jsonBody(request));
     if (input.action === "checkout") {
       if ((await (await supabaseServer()).auth.getUser()).data.user) throw new HttpError(409, "use_account_checkout");
-      await rateLimit(`billing:guest:checkout:${client(request)}`, 6, 600);
-      await rateLimit(`billing:guest:email:${input.email}`, 4, 600);
+      await Promise.all([rateLimit(`billing:guest:checkout:${client(request)}`, 6, 600), rateLimit(`billing:guest:email:${input.email}`, 4, 600)]);
       // `currency` is only the one the visitor was shown; the charge is always in rupees.
       const checkout = await createGuestCheckout({ ...input, selections:input.selections ?? [] });
       return Response.json({ ...checkout, keyId:required("RAZORPAY_KEY_ID"), tier:input.tier, amount:Math.round(checkout.amountInr * 100), currency:"INR", prefill:{ email:input.email, name:input.name } });
