@@ -36,7 +36,32 @@ function segments(url: string): { host: string; parts: string[] } {
     return { host: parsed.hostname.replace(/^www\./, ""), parts: parsed.pathname.split("/").map(part => decodeURIComponent(part).replace(/\.(html?|md|go)$/, "")).filter(part => part && !isVersion(part)) };
   } catch { return { host: "", parts: [] }; }
 }
-const title = (slug: string) => slug.replace(/[-_]+/g, " ").replace(/\b\w/g, letter => letter.toUpperCase()).replace(/\bApi\b/g, "API").replace(/\bCli\b/g, "CLI").replace(/\bUi\b/g, "UI").replace(/\bSql\b/g, "SQL");
+/**
+ * Words a docs slug lowercases that code and the official docs spell otherwise (user request 2026-12-09: every name in
+ * the case it has in code). Small joining words stay lowercase inside a heading.
+ */
+const SLUG_WORDS: Record<string, string> = {
+  Api: "API", Apis: "APIs", Cli: "CLI", Ui: "UI", Sql: "SQL", Http: "HTTP", Https: "HTTPS", Json: "JSON", Jsdoc: "JSDoc", Jsx: "JSX", Tsx: "TSX", Sfc: "SFC", Url: "URL", Urls: "URLs",
+  Html: "HTML", Css: "CSS", Dom: "DOM", Ssr: "SSR", Rsc: "RSC", Orm: "ORM", Jwt: "JWT", Oauth: "OAuth", Sdk: "SDK", Llm: "LLM", Mcp: "MCP", Graphql: "GraphQL", Ide: "IDE",
+  Typescript: "TypeScript", Javascript: "JavaScript", Websocket: "WebSocket", Websockets: "WebSockets", Apiresponse: "APIResponse", Ins: "ins",
+};
+const SMALL_WORDS = new Set(["and", "or", "of", "over", "in", "on", "the", "to", "for", "with", "a", "an"]);
+const title = (slug: string) => slug.replace(/[-_]+/g, " ").replace(/\b\w/g, letter => letter.toUpperCase())
+  .replace(/\b[A-Z][a-z]+\b/g, word => SLUG_WORDS[word] ?? word)
+  .replace(/(?<=\S )([A-Z][a-z]+)\b/g, word => SMALL_WORDS.has(word.toLowerCase()) ? word.toLowerCase() : word)
+  .replace(/\bBuilt ins\b/g, "Built-ins");
+/**
+ * Headings a docs URL gives in its slug form, as the module or class is spelt in code: `fastapi.apirouter` is
+ * `fastapi.APIRouter`, Vue's `sfc-script-setup` page is `<script setup>`.
+ */
+const CODE_HEADINGS: Record<string, string> = {
+  "fastapi.apirouter": "fastapi.APIRouter", "fastapi.uploadfile": "fastapi.UploadFile", "fastapi.request": "fastapi.Request", "fastapi.response": "fastapi.Response",
+  "fastapi.parameters": "fastapi.params", "fastapi.httpconnection": "fastapi.HTTPConnection", "fastapi.background": "fastapi.BackgroundTasks",
+  "pydantic.base_model": "pydantic.main (BaseModel)", "pydantic.type_adapter": "pydantic.TypeAdapter",
+  "API: SFC Script Setup": "API: SFC <script setup>", "Request Response": "Request & Response", "Apiresponse": "APIResponse",
+};
+/** A heading in the spelling code uses. */
+export const codeHeading = (heading: string) => CODE_HEADINGS[heading] ?? heading;
 /** `pkg.sub.Name` in a Sphinx page name → `pkg.sub`, dropping class names, private `core`/`modules` levels and the API itself. */
 function sphinxModule(file: string, root: string, keepClass = false) {
   const parts = file.split(".");
@@ -552,6 +577,11 @@ function fromPath(url: string) {
 
 /** The module heading for one API, or undefined to file it under its kind. */
 export function apiModule(pkg: string, name: string, kind: string, sourceUrl = ""): string | undefined {
+  const heading = moduleFor(pkg, name, kind, sourceUrl);
+  return heading && codeHeading(heading);
+}
+
+function moduleFor(pkg: string, name: string, kind: string, sourceUrl: string): string | undefined {
   const rule: Rule | undefined = RULES[pkg];
   const byRule = rule?.(name, kind, sourceUrl);
   if (byRule) return byRule;

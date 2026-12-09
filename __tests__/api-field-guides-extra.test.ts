@@ -1,6 +1,7 @@
 import { API_PACKAGES } from "@/lib/api-docs";
 import { EXTRA_FIELD_GUIDES, FIELD_GUIDES, fieldGuide } from "@/lib/api-field-guides";
 import { featuredGuideIds, fieldGuideCard } from "@/lib/landing-pro-preview";
+import { moduleIndex } from "@/lib/server/api-modules";
 
 /* More API detail for every technology (user request 2026-12-09): each API Docs technology now has a field guide. */
 test("every API Docs technology has a field guide", () => {
@@ -16,7 +17,8 @@ test.each(EXTRA_FIELD_GUIDES.map(g => [g.id, g] as const))("%s: five essentials 
   expect(guide.mentalModel.length).toBeGreaterThanOrEqual(3);
   expect(guide.pitfalls.length).toBeGreaterThanOrEqual(3);
   expect(JSON.stringify(guide)).not.toMatch(/https?:\/\//);
-  expect(fieldGuideCard(guide.id)?.free).toHaveLength(5);
+  // One free API per module accordion (user request 2026-12-09), not the five essentials.
+  expect(fieldGuideCard(guide.id)?.free).toHaveLength(moduleIndex(API_PACKAGES.find(pkg => pkg.id === guide.id)!).sections.length);
 });
 
 test("the landing rail's Most popular keeps the core guides", () => {

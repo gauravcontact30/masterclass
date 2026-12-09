@@ -7,6 +7,8 @@ import { STUDIO_APIS } from "@/lib/api-studio";
 import { studioContent } from "@/lib/api-studio/content";
 import { freeExplorerNames, lockedEntry, studioFor } from "@/lib/server/api-studio-access";
 import type { ExplorerEntry } from "@/lib/api-studio/explorer";
+import { API_PACKAGES } from "@/lib/api-docs";
+import { moduleIndex } from "@/lib/server/api-modules";
 
 jest.mock("server-only", () => ({}));
 jest.mock("@/lib/server/subscription-access", () => ({ studyBuddyAccess: jest.fn() }));
@@ -36,9 +38,37 @@ test("a field-guide technology shows its anatomy and opens How it works, Watch o
   expect(within(screen.getByRole("article", { name: "API Docs preview" })).getByRole("tabpanel")).toHaveTextContent(guide.mentalModel![0]);
   fireEvent.keyDown(tabs, { key: "ArrowRight" });
   expect(within(tabs).getByRole("tab", { name: /Watch out/ })).toHaveAttribute("aria-selected", "true");
-  expect(within(screen.getByRole("article", { name: "API Docs preview" })).getByRole("tabpanel")).toHaveTextContent(guide.pitfalls![0]);
+  expect(within(screen.getByRole("article", { name: "API Docs preview" })).getByRole("tabpanel")).toHaveTextContent(guide.pitfalls![0].split(/[,;]\s+(?:or else|or|otherwise)\s/i)[0]);
   fireEvent.keyDown(tabs, { key: "End" });
   expect(within(screen.getByRole("article", { name: "API Docs preview" })).getByRole("tabpanel")).toHaveTextContent(guide.topics![0]);
+});
+
+test("the redesigned tabs: steps with headlines, rules with what goes wrong, modules twelve to a page", () => {
+  const { api } = landingProPreview(0);
+  const base = api.guides[0];
+  const guide = { ...base, mentalModel: ["It only orchestrates. Prompts stay your choice.", "One graph can mix fixed steps with steps the model decides."],
+    pitfalls: ["Put side effects inside a task, or they run again on resume.", "Use profile max, or updateTag in a Server Action."],
+    modules: Array.from({ length: 20 }, (_, i) => ({ name: `pkg.module_${i + 1}`, count: 20 - i })) };
+  render(<LandingApiDocs data={{ ...api, guides: [guide] }} />);
+  const tabs = screen.getByRole("tablist", { name: `${guide.name} guide` });
+  const panel = () => within(screen.getByRole("article", { name: "API Docs preview" })).getByRole("tabpanel");
+
+  fireEvent.click(within(tabs).getByRole("tab", { name: /How it works/ }));
+  expect(within(panel()).getByText("It only orchestrates.", { selector: "b" })).toBeInTheDocument();
+  expect(within(panel()).getByText("One graph can mix fixed steps with steps the model decides.")).toBeInTheDocument();
+
+  fireEvent.click(within(tabs).getByRole("tab", { name: /Watch out/ }));
+  expect(panel()).toHaveTextContent("Do this Put side effects inside a task.");
+  expect(panel()).toHaveTextContent("Otherwise They run again on resume.");
+  // "or" followed by an alternative is not a consequence: the line stays whole.
+  expect(panel()).toHaveTextContent("Remember Use profile max, or updateTag in a Server Action.");
+
+  fireEvent.click(within(tabs).getByRole("tab", { name: /Topics/ }));
+  expect(within(panel()).getByText("pkg.module_1")).toBeInTheDocument();
+  expect(within(panel()).queryByText("pkg.module_13")).toBeNull();
+  expect(within(panel()).getByRole("status")).toHaveTextContent("1–12 of 20");
+  fireEvent.click(within(panel()).getByRole("button", { name: `${guide.name} modules, page 2` }));
+  expect(within(panel()).getByText("pkg.module_20")).toBeInTheDocument();
 });
 
 test("the page sends this week's guide in full and the rest by id, with the search suggestions", () => {
@@ -147,9 +177,12 @@ test("a visitor gets the first deep dive and a few APIs with their Simple exampl
   expect(open.apis[1]).toMatchObject({ name: "Depends", locked: true, syntax: "", params: [] });
   expect(open.apis[1].examples.complex.files).toHaveLength(0);
   expect(studioFor(tech, true).apis[1]).toEqual(tech.apis[1]);
-  const entries: ExplorerEntry[] = Array.from({ length: 9 }, (_, i) => ({ name: `api${i}`, kind: "F", status: "s", origin: i === 4 ? "name" : "official", summary: "x" }));
-  const free = freeExplorerNames("unknown-package", entries);
-  expect([...free]).toEqual(["api0", "api1", "api2", "api3", "api5"]);
+  // One free API per package/module accordion (user request 2026-12-09), the field guide's headline API where it has one.
+  const react = API_PACKAGES.find(pkg => pkg.id === "react")!;
+  const free = freeExplorerNames(react);
+  expect(free.size).toBe(moduleIndex(react).sections.length);
+  expect(free.has("useState")).toBe(true);
+  const entries: ExplorerEntry[] = Array.from({ length: 9 }, (_, i) => ({ name: `api${i}`, kind: "F", status: "s", origin: "official", summary: "x" }));
   expect(lockedEntry(entries[8])).toEqual({ name: "api8", kind: "F", status: "s", origin: "name", locked: true });
 });
 

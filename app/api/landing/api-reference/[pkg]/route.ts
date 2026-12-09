@@ -12,7 +12,7 @@ import { explorerSimpleOnly, freeExplorerNames, lockedEntry, studioViewer } from
  * (content/official/api, scripts/generate-official-content.ts), or the hand-written reference (lib/api-docs-details.ts)
  * where there is no card yet; names without either are listed with their kind only. Fetched only when a visitor opens
  * the explorer. Sources are named, not linked: the site does not link out.
- * Members get every API; anyone else gets FREE_APIS with their Simple example (Hard and Complex locked) and the rest as names only (lib/server/api-studio-access.ts),
+ * Members get every API; anyone else gets one API per accordion with its Simple example (Hard and Complex locked) and the rest as names only (lib/server/api-studio-access.ts),
  * so the response depends on the session and is never shared between visitors.
  */
 
@@ -45,7 +45,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ pkg
     return levels ? { ...entry, examples: { hard: levels.hard, complex: levels.complex } } : entry;
   });
   const viewer = await studioViewer();
-  const free = freeExplorerNames(pkg.id, entries);
+  const free = freeExplorerNames(pkg);
   const body: ExplorerPayload = { id: pkg.id, name: pkg.name, member: viewer.member, reason: viewer.reason, free: free.size, modules: modules.sections, headingPaths: modules.headingPaths, lang: modules.lang, category: apiCategoryOf(pkg.id),
     entries: viewer.member ? entries : entries.map(entry => free.has(entry.name) ? explorerSimpleOnly(entry) : lockedEntry(entry)) };
   return Response.json(body, { headers: { "Cache-Control": "private, no-store", Vary: "Cookie" } });

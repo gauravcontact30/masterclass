@@ -217,9 +217,9 @@ function LevelLock({ name, level, title, reason }: { name: string; level: string
  * The same Simple / Hard / Complex editor outside the studio, for the learning API Docs page of an API
  * (user request 2026-12-04: "the same format as Next.js 16+" there too). Each level is one StudioExample.
  */
-export function ApiCodeExamples({ name, project, examples }: { name: string; project: string; examples: Partial<Record<ExampleLevel, StudioExample>> }) {
+export function ApiCodeExamples({ name, project, examples, locked }: { name: string; project: string; examples: Partial<Record<ExampleLevel, StudioExample>>; locked?: ExampleLevel[] }) {
   if (!LEVELS.some(({ id }) => examples[id])) return null;
-  return <div className={styles.examplesFrame}><ExampleSteps n={1} name={name} project={project} examples={examples} /></div>;
+  return <div className={styles.examplesFrame}><ExampleSteps n={1} name={name} project={project} examples={examples} locked={locked} reason={locked?.length ? "subscription_required" : null} /></div>;
 }
 
 /** Core features, pointwise, each with a tick. */

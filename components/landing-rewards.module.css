@@ -1,6 +1,6 @@
 /* Welcome rewards: the MCB Wallet (landing-rewards.tsx; redesigned 2026-12-08 "neat & clean", again 2026-12-09 "more animated, creative and professional"). A light mint ground sets
    it apart from the cream page; the page tokens are re-pointed here so the shared kicker and CTA
-   (landing-section.module.css) take the green. One white panel holds the demo scratch card and the timeline; the
+   (landing-section.module.css) take the green. One white panel holds the demo scratch card and the four-stage journey; the
    card's gold foil is the one bold element. */
 .section { position: relative; isolation: isolate; overflow: clip; border-block: 1px solid #cfe6da;
   --nb-paper: #eef8f2; --nb-orange: #dcf0e4; --nb-cream-edge: #8cc5a6; --nb-rule-2: #cfe6da; --nb-rule: #dcefe4;
@@ -9,9 +9,9 @@
   background: radial-gradient(1200px 420px at 85% 0%, #e2f3e9 0%, transparent 60%), linear-gradient(180deg, #f5fbf7 0%, #ecf7f1 100%); }
 
 /* ---------- The panel: card beside the timeline ---------- */
-.panel { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); gap: clamp(24px, 4vw, 64px); align-items: center;
-  padding: clamp(20px, 3vw, 40px); border: 1px solid var(--line); border-radius: 28px; background: #fff; box-shadow: 0 40px 80px -60px rgba(18, 66, 45, .55), 0 1px 0 rgba(255, 255, 255, .9) inset; }
-.cardSide { display: grid; justify-items: center; gap: 20px; padding: 18px 8px; }
+.panel { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); gap: clamp(24px, 4vw, 64px); align-items: start;
+  padding: clamp(18px, 2.6vw, 32px); border: 1px solid var(--line); border-radius: 28px; background: #fff; box-shadow: 0 40px 80px -60px rgba(18, 66, 45, .55), 0 1px 0 rgba(255, 255, 255, .9) inset; }
+.cardSide { display: grid; justify-items: center; gap: 16px; padding: 8px 4px; }
 
 /* The demo card, a ticket (user request 2026-12-08 "different style scratch card"): a holographic edge that slowly
    turns, a deep emerald face, notches at the perforation and sparkles around it. */
@@ -71,27 +71,12 @@
 .meter i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #f3d98f, #8fd3b6); transform-origin: left; scale: var(--m, 0) 1; transition: scale .3s ease; }
 /* A ring that pulses out from the revealed amount. */
 .ring { position: absolute; left: 50%; top: 42%; width: 70px; height: 70px; margin: -35px 0 0 -35px; border: 2px solid var(--gold); border-radius: 50%; opacity: 0; pointer-events: none; }
-/* The ticker: where a reward can land, scrolling under the card with soft edges. */
-.ticker { width: 100%; max-width: 420px; overflow: hidden; mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent); }
-.tickerTrack { display: flex; width: max-content; }
-.tickerTrack ul { display: flex; gap: 8px; margin: 0; padding: 0 8px 0 0; list-style: none; }
-.tickerTrack li { display: inline-flex; align-items: center; gap: 6px; padding: 5px 11px; border: 1px solid var(--line); border-radius: 99px; background: #f6fbf8; font-size: 12.5px; font-weight: 600; color: var(--mint-ink); white-space: nowrap; }
-.tickerTrack svg { color: var(--mint); }
 /* Moving light behind the whole section. */
 .glow { position: absolute; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
 .glow i { position: absolute; width: 420px; height: 420px; border-radius: 50%; filter: blur(70px); opacity: .45; }
 .glow i:nth-child(1) { left: -120px; top: 10%; background: #bfe6d2; }
 .glow i:nth-child(2) { right: -100px; top: 35%; background: #f4e2b0; }
 .glow i:nth-child(3) { left: 40%; bottom: -200px; background: #d9cdf3; opacity: .3; }
-
-/* The rail: a coin travelling from the wallet to where you paid; it glows on the "Back where you paid" step. */
-.rail { display: grid; grid-template-columns: auto minmax(60px, 1fr) auto; align-items: center; gap: 10px; width: 100%; max-width: 420px; }
-.railEnd { display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 10px; background: #fff; font-size: 12.5px; font-weight: 650; color: var(--mint-ink); white-space: nowrap; transition: border-color .3s ease, box-shadow .3s ease; }
-.railEnd svg { color: var(--mint); }
-.railTrack { position: relative; height: 2px; border-radius: 2px; background: repeating-linear-gradient(90deg, var(--nb-cream-edge) 0 6px, transparent 6px 11px); }
-.railCoin { position: absolute; top: 50%; left: 0; display: grid; place-items: center; width: 22px; height: 22px; margin-top: -11px; border-radius: 50%; background: linear-gradient(135deg, #f3d98f, #c99a3c); color: #4a340a; font-size: 12px; font-style: normal; font-weight: 800; box-shadow: 0 4px 10px -4px rgba(138, 100, 20, .8); opacity: .55; }
-.rail[data-step="return"] .railCoin, .rail[data-step="track"] .railCoin { opacity: 1; }
-.rail[data-step="return"] .railEnd[data-kind="you"] { border-color: var(--gold); box-shadow: 0 0 0 4px rgba(201, 154, 60, .15); }
 
 /* The live wallet status: a mock of the header wallet, one state per timeline step. */
 .status { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px; width: 100%; max-width: 420px; padding: 10px 12px; overflow: hidden;
@@ -108,34 +93,50 @@
 .statusBar { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: #e6effa; }
 .statusBar i { display: block; height: 100%; width: 100%; background: linear-gradient(90deg, #1d5d96, var(--mint)); transform-origin: left; }
 
-/* ---------- The timeline: step cards, each a button, joined by connectors (redesigned 2026-12-09) ---------- */
-.flowSide { display: grid; gap: 20px; min-width: 0; }
-.flowTitle { display: flex; align-items: center; gap: 10px; font-size: 13px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--mint); }
-.flowTitle::after { content: ""; flex: 1; height: 1px; background: linear-gradient(90deg, var(--line), transparent); }
-.steps { display: grid; gap: 10px; padding: 0; list-style: none; }
-.steps li { position: relative; }
-/* The connector from this node down to the next; it fills once the step is behind us. */
-.steps li:not(:last-child)::before, .steps li:not(:last-child)::after { content: ""; position: absolute; left: 33px; top: 58px; bottom: -16px; width: 2px; border-radius: 2px; background: var(--line); }
-.steps li:not(:last-child)::after { background: linear-gradient(var(--mint), var(--gold)); transform-origin: top; scale: 1 0; transition: scale .6s cubic-bezier(.2, .7, .2, 1); }
-.steps li[data-state="past"]:not(:last-child)::after { scale: 1 1; }
-.stepRow { position: relative; display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 14px; align-items: start; width: 100%; padding: 12px 14px; overflow: hidden;
-  border: 1px solid transparent; border-radius: 16px; background: transparent; color: inherit; text-align: left; cursor: pointer;
-  transition: background-color .35s ease, border-color .35s ease, box-shadow .35s ease, translate .35s cubic-bezier(.2, .7, .2, 1); }
-.stepRow:hover { background: rgba(238, 248, 242, .7); }
-.stepRow:focus-visible { outline: 2px solid var(--mint); outline-offset: 2px; }
-.steps li[data-state="on"] .stepRow { translate: 6px 0; border-color: #bfe0cd; background: linear-gradient(100deg, #f1faf5 0%, #fff 70%); box-shadow: 0 18px 36px -26px rgba(18, 66, 45, .55); }
-.stepNode { position: relative; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 14px; background: #fff; color: var(--mint); box-shadow: inset 0 0 0 1.5px var(--nb-cream-edge); transition: background-color .35s ease, color .35s ease, box-shadow .35s ease, rotate .4s ease; }
-.stepNode i { position: absolute; right: -6px; top: -6px; display: grid; place-items: center; min-width: 19px; height: 19px; padding: 0 4px; border: 2px solid #fff; border-radius: 99px; background: var(--mint-ink); color: #fff; font-size: 10.5px; font-style: normal; font-weight: 800; }
-.steps li[data-state="past"] .stepNode { background: var(--mint-soft); box-shadow: none; }
-.steps li[data-state="on"] .stepNode { rotate: -6deg; background: linear-gradient(135deg, #2a8a5c, var(--mint-ink)); color: #fff; box-shadow: 0 10px 20px -10px rgba(18, 66, 45, .8), 0 0 0 5px rgba(31, 107, 69, .12); }
-.steps li:nth-child(2)[data-state="on"] .stepNode { background: linear-gradient(135deg, #f3d98f, #c99a3c); color: #4a340a; box-shadow: 0 10px 20px -10px rgba(138, 100, 20, .9), 0 0 0 5px rgba(201, 154, 60, .16); }
-.stepBody { display: grid; gap: 3px; min-width: 0; }
-.stepHead { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
-.stepHead b { font-size: 16px; font-weight: 650; color: var(--mint-ink); }
-.stepHead small { padding: 1px 8px; border-radius: 99px; background: var(--mint-soft); font-size: 11.5px; font-weight: 650; color: var(--mint); }
-.stepNote { font-size: 14.5px; line-height: 1.5; color: var(--muted); }
-/* The countdown to the next step, along the card's foot; it waits while the visitor is reading. */
-.stepTimer { position: absolute; left: 14px; right: 14px; bottom: 0; height: 3px; border-radius: 3px 3px 0 0; background: linear-gradient(90deg, var(--mint), var(--gold)); transform-origin: left; scale: 0 1; }
+/* ---------- Header ---------- */
+.head { display: grid; gap: 10px; max-width: 760px; margin-bottom: clamp(18px, 2.4vw, 28px); }
+.head h2 { margin: 0; font-size: clamp(26px, 3.4vw, 40px); line-height: 1.12; letter-spacing: -.02em; color: var(--mint-ink); }
+.head h2 em { font-style: normal; background: linear-gradient(90deg, var(--mint), var(--gold-deep)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.head p > span { margin-left: 8px; padding: 1px 8px; border-radius: 99px; background: #fff; border: 1px solid var(--line); font-size: 11px; letter-spacing: .04em; }
+.lede { margin: 0; font-size: 16px; line-height: 1.55; color: var(--muted); }
+
+/* ---------- The journey: a four-stage track a coin travels along, then the active stage (rebuilt 2026-12-09) ---------- */
+.journey { display: grid; gap: 16px; min-width: 0; }
+.journeyTitle { display: flex; align-items: center; gap: 10px; margin: 0; font-size: 12.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--mint); }
+.journeyTitle::after { content: ""; flex: 1; height: 1px; background: linear-gradient(90deg, var(--line), transparent); }
+.track { position: relative; padding-top: 26px; }
+.trackList { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 6px; margin: 0; padding: 0; list-style: none; }
+/* The line runs node centre to node centre; its fill and the coin follow the active stage. */
+.trackLine { position: absolute; left: calc(50% / var(--n)); right: calc(50% / var(--n)); top: 47px; height: 3px; border-radius: 3px; background: repeating-linear-gradient(90deg, var(--nb-cream-edge) 0 6px, transparent 6px 11px); }
+.trackLine i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--mint), var(--gold)); transform-origin: left; scale: calc(var(--at) / (var(--n) - 1)) 1; transition: scale .7s cubic-bezier(.2, .7, .2, 1); }
+.trackCoin { position: absolute; z-index: 2; top: 36px; left: calc((100% / var(--n)) * (var(--at) + .5) - 12px); display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: linear-gradient(135deg, #f7e3a6, #c99a3c); color: #4a340a; font-size: 12px; font-weight: 800; box-shadow: 0 6px 14px -6px rgba(138, 100, 20, .9); translate: 0 -26px; transition: left .7s cubic-bezier(.2, .7, .2, 1); pointer-events: none; }
+.track li { position: relative; z-index: 1; min-width: 0; }
+.track button { display: grid; justify-items: center; gap: 8px; width: 100%; padding: 0 2px 6px; border: 0; background: none; color: inherit; text-align: center; cursor: pointer; }
+.track button:focus-visible { outline: 2px solid var(--mint); outline-offset: 3px; border-radius: 12px; }
+.node { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 14px; background: #fff; color: var(--mint); box-shadow: inset 0 0 0 1.5px var(--nb-cream-edge); transition: background-color .35s ease, color .35s ease, box-shadow .35s ease, rotate .4s ease, scale .35s ease; }
+.track li[data-state="past"] .node { background: var(--mint-soft); box-shadow: none; }
+.track li[data-state="on"] .node { rotate: -6deg; scale: 1.08; background: linear-gradient(135deg, #2a8a5c, var(--mint-ink)); color: #fff; box-shadow: 0 10px 20px -10px rgba(18, 66, 45, .8), 0 0 0 5px rgba(31, 107, 69, .12); }
+.track li:nth-child(2)[data-state="on"] .node { background: linear-gradient(135deg, #f3d98f, #c99a3c); color: #4a340a; }
+.track button:hover .node { scale: 1.06; }
+.nodeText { display: grid; gap: 1px; min-width: 0; }
+.nodeText b { font-size: 13.5px; font-weight: 650; line-height: 1.25; color: var(--mint-ink); }
+.nodeText small { font-size: 11.5px; color: var(--muted); }
+.track li:not([data-state="on"]) .nodeText b { color: #3c5447; }
+/* The active stage. */
+.stageCard { position: relative; display: grid; gap: 14px; padding: 16px; border: 1px solid #bfe0cd; border-radius: 18px; background: linear-gradient(160deg, #f3fbf6 0%, #fff 60%); box-shadow: 0 18px 36px -28px rgba(18, 66, 45, .6); overflow: hidden; }
+.stageHead { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 0; padding-bottom: 10px; }
+.stageHead b { font-size: 16.5px; font-weight: 700; color: var(--mint-ink); }
+.stageHead small { padding: 1px 8px; border-radius: 99px; background: var(--mint-soft); font-size: 11.5px; font-weight: 650; color: var(--mint); }
+.stageIcon { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 9px; background: var(--mint); color: #fff; }
+.sides { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 0; }
+.sides > div { display: grid; align-content: start; gap: 6px; padding: 12px; border-radius: 12px; background: #fff; border: 1px solid var(--line); }
+.sides > div[data-side="we"] { background: #f7f9fc; border-color: #dfe6f0; }
+.sides dt { display: inline-flex; align-items: center; gap: 6px; font-size: 11.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--mint); }
+.sides div[data-side="we"] dt { color: #1d5d96; }
+.sides dd { margin: 0; font-size: 14px; line-height: 1.5; color: #33443b; }
+.stageCard .status { max-width: none; }
+/* The countdown to the next stage; it stops while the visitor is reading. */
+.stepTimer { position: absolute; left: 0; right: 0; bottom: 0; height: 2px; border-radius: 2px; background: linear-gradient(90deg, var(--mint), var(--gold)); transform-origin: left; scale: 0 1; }
 .cta { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; padding-top: 4px; }
 .secondary { font-size: 14.5px; font-weight: 600; color: var(--mint); text-underline-offset: 3px; }
 .mine { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 10px 14px; border: 1px dashed var(--nb-cream-edge); border-radius: 12px; background: #f6fbf8; font-size: 14px; color: var(--mint-ink); }
@@ -145,8 +146,8 @@
 /* ---------- Promises and terms ---------- */
 .section .promises { margin-top: clamp(24px, 3vw, 36px); }
 .section .terms { margin-top: 18px; }
-.promises { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; margin-top: clamp(18px, 2.4vw, 28px); padding: 0; list-style: none; }
-.promises li { position: relative; overflow: hidden; display: flex; align-items: flex-start; gap: 12px; padding: 18px 18px 16px; transition: translate .3s cubic-bezier(.2, .7, .2, 1), box-shadow .3s ease, border-color .3s ease; box-shadow: 0 16px 30px -28px rgba(18, 66, 45, .5); border: 1px solid var(--line); border-radius: 16px; background: rgba(255, 255, 255, .7); }
+.promises { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: clamp(18px, 2.4vw, 28px); padding: 0; list-style: none; }
+.promises li { position: relative; overflow: hidden; display: flex; align-items: flex-start; gap: 12px; padding: 14px 16px; transition: translate .3s cubic-bezier(.2, .7, .2, 1), box-shadow .3s ease, border-color .3s ease; box-shadow: 0 16px 30px -28px rgba(18, 66, 45, .5); border: 1px solid var(--line); border-radius: 16px; background: rgba(255, 255, 255, .7); }
 .promises li::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 3px; background: linear-gradient(90deg, var(--mint), var(--gold)); transform-origin: left; scale: 0 1; transition: scale .4s cubic-bezier(.2, .7, .2, 1); }
 .promises li:hover { translate: 0 -4px; border-color: #bfe0cd; box-shadow: 0 22px 36px -26px rgba(18, 66, 45, .6); }
 .promises li:hover::before { scale: 1 1; }
@@ -159,13 +160,18 @@
 .terms svg { flex: none; margin-top: 2px; }
 
 @media (max-width: 960px) { .panel { grid-template-columns: minmax(0, 1fr); } .promises { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 640px) { .sides { grid-template-columns: minmax(0, 1fr); } .nodeText small { display: none; } .nodeText b { font-size: 12px; } }
 @media (max-width: 520px) { .promises { grid-template-columns: minmax(0, 1fr); } .demo { rotate: 0deg; } }
 /* ---------- Motion (only for visitors who have not asked for less) ---------- */
 @media (prefers-reduced-motion: no-preference) {
-  /* Entrance: the panel, its timeline steps and the promises rise in, one after another, the first time the section is seen. */
-  .section:not([data-in]) :is(.panel, .promises li, .steps li, .terms) { opacity: 0; translate: 0 18px; }
+  /* Entrance: the header, the panel, its journey stages and the promises rise in, one after another, the first time the section is seen. */
+  .section:not([data-in]) :is(.head, .panel, .promises li, .track li, .terms) { opacity: 0; translate: 0 18px; }
   .section[data-in] .panel { animation: rise .7s cubic-bezier(.2, .7, .2, 1) both; }
-  .section[data-in] .steps li { animation: rise .6s cubic-bezier(.2, .7, .2, 1) both; animation-delay: calc(.25s + var(--i, 0) * .09s); }
+  .section[data-in] .head { animation: rise .6s cubic-bezier(.2, .7, .2, 1) both; }
+  .section[data-in] .track li { animation: rise .6s cubic-bezier(.2, .7, .2, 1) both; }
+  .section[data-in] .track li:nth-child(2) { animation-delay: .1s; } .section[data-in] .track li:nth-child(3) { animation-delay: .2s; } .section[data-in] .track li:nth-child(4) { animation-delay: .3s; }
+  .stageCard { animation: swap .45s cubic-bezier(.2, .7, .2, 1) both; }
+  .trackCoin { animation: bob 1.6s ease-in-out infinite; }
   .section[data-in] .promises li { animation: rise .6s cubic-bezier(.2, .7, .2, 1) both; animation-delay: calc(var(--i, 0) * .08s); }
   .section[data-in] .terms { animation: rise .6s ease .3s both; }
   .cardSide { animation: float 6s ease-in-out infinite; }
@@ -178,20 +184,15 @@
   .statusBar i { animation: fill 3.4s linear both; }
   .aura { animation: spin 14s linear infinite; }
   .coins i { animation: drift 5.5s ease-in infinite; animation-delay: calc(var(--n) * .8s); }
-  .tickerTrack { animation: ticker 26s linear infinite; }
-  .ticker:hover .tickerTrack { animation-play-state: paused; }
   .ring { animation: ripple 1.4s ease-out .1s 2 both; }
   .stepTimer { animation: fill var(--d, 3.6s) linear both; }
-  .stepTimer[data-paused] { animation-play-state: paused; }
-  .steps li[data-state="on"] .stepNode svg { animation: pop .45s cubic-bezier(.2, 1.5, .4, 1) both; }
+  .track li[data-state="on"] .node svg { animation: pop .45s cubic-bezier(.2, 1.5, .4, 1) both; }
   .glow i { animation: roam 18s ease-in-out infinite alternate; }
   .glow i:nth-child(2) { animation-duration: 22s; animation-delay: -6s; } .glow i:nth-child(3) { animation-duration: 26s; animation-delay: -12s; }
   .promiseIcon svg { transition: scale .3s ease; }
-  .railCoin { animation: travel 2.6s cubic-bezier(.45, 0, .2, 1) infinite; }
-  .rail[data-step="return"] .railCoin { animation-duration: 1.6s; }
 }
 @keyframes drift { 0% { opacity: 0; translate: 0 0; rotate: 0deg; } 15% { opacity: .9; } 70% { opacity: .7; } 100% { opacity: 0; translate: 18px -260px; rotate: 200deg; } }
-@keyframes ticker { to { translate: -50% 0; } }
+@keyframes bob { 0%, 100% { translate: 0 -26px; } 50% { translate: 0 -31px; } }
 @keyframes ripple { from { opacity: .8; scale: .6; } to { opacity: 0; scale: 2.6; } }
 @keyframes roam { 0% { translate: 0 0; } 50% { translate: 80px -50px; } 100% { translate: -60px 40px; } }
 @keyframes swap { from { opacity: 0; translate: 0 8px; filter: blur(2px); } to { opacity: 1; translate: 0 0; filter: none; } }
@@ -202,5 +203,5 @@
 @keyframes rise { from { opacity: 0; translate: 0 18px; } to { opacity: 1; translate: 0 0; } }
 @keyframes float { 0%, 100% { translate: 0 0; } 50% { translate: 0 -6px; } }
 @keyframes shine { 0% { background-position: -150% 0; } 45%, 100% { background-position: 250% 0; } }
-@keyframes travel { 0% { left: 0; scale: .7; opacity: 0; } 15% { opacity: 1; scale: 1; } 85% { opacity: 1; scale: 1; } 100% { left: calc(100% - 22px); scale: .7; opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .demo, .prizeAmount, .burst i, .steps li::after, .stepRow, .stepNode, .meter i { transition: none; animation: none; } .burst { display: none; } .demoFrame { transform: none; } .sparkles, .hint, .coins, .ring, .stepTimer { display: none; } .tickerTrack ul[aria-hidden] { display: none; } .tickerTrack { flex-wrap: wrap; width: auto; } .ticker { mask-image: none; } }
+@media (prefers-reduced-motion: reduce) { .demo, .prizeAmount, .burst i, .trackLine i, .trackCoin, .node, .meter i { transition: none; animation: none; } .burst { display: none; } .demoFrame { transform: none; } .sparkles, .hint, .coins, .ring, .stepTimer { display: none; } }
+

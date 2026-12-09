@@ -10,6 +10,7 @@ import { ExpandedText } from "./expanded-text";
 import { useLanguage } from "./language-provider";
 import { useVisiblePlayback } from "./use-visible-playback";
 import { PillPager } from "./pill-pager";
+import { PagedCards, SignatureBlock } from "./api-signature-block";
 import { useStudyBuddyAccess } from "@/lib/study-buddy-access";
 import { CodeFiles } from "./code-files";
 import { ApiStudio } from "./api-studio";
@@ -199,21 +200,62 @@ const LandingDsaTopics = dynamic(() => import("./landing-dsa-topics").then(m => 
 });
 const DSA_TOPIC_COUNT = 16;
 
-type GuideTabId = "dsa" | "start" | "how" | "watch" | "topics";
 /**
- * The free part of a technology, in four tabs: the five APIs to learn first, how to think about it, the mistakes its
- * own documentation warns about, and what its API library covers. Tabs without content are left out. DSA has a fifth,
+ * One free API as a card (user requests 2026-12-09: long text overflowed the cards; "no horizontal scrollbar and
+ * code/syntax must be display completely"): its name and kind, the module it unlocks, what it does, and its complete
+ * signature, wrapping inside the card (components/api-signature-block.tsx), with a copy button.
+ */
+function FreeApiCard({ item, index, type }: Readonly<{ item: LandingApiGuide["free"][number]; index: number; type?: ApiType }>) {
+  return <li className={styles.freeCard} style={{ "--badge": type?.c ?? "#87867f" } as CSSProperties}>
+    <header className={styles.freeHead}>
+      <span className={styles.guideIndex} aria-hidden="true">{index + 1}</span>
+      <code className={styles.freeName} title={item.name}>{item.name}</code>
+      {type && <small className={styles.freeKind}>{type.label}</small>}
+    </header>
+    <p className={styles.guideModule} title={item.module}><Layers size={12} aria-hidden="true" /><span>{item.module ?? "Core"}</span></p>
+    {item.summary ? <p className={styles.freeWhat} title={item.summary}>{item.summary}</p> : <p className={styles.freeWhat} data-empty="">Its page is being written from the official documentation.</p>}
+    {item.signature && <SignatureBlock signature={item.signature} docParams={item.docParams} action={<CopyCode text={item.signature} label={`Copy the ${item.name} signature`} />} />}
+  </li>;
+}
+
+type GuideTabId = "dsa" | "start" | "how" | "watch" | "topics";
+/** One line under the tab bar saying what the open tab teaches (user request 2026-12-09: "structured learning contents"). */
+const TAB_LEAD: Record<GuideTabId, (guide: LandingApiGuide) => string> = {
+  dsa: () => "The core data structures and algorithms, each with a program in C++, Java and Python.",
+  start: guide => `One free API in each module, with its usage and every parameter explained. ${guide.free.length > 6 ? "Six to a page." : ""}`.trim(),
+  how: guide => `The idea behind ${guide.name} and the mental model to use it well, in ${guide.mentalModel?.length ?? 0} steps.`,
+  watch: guide => `What goes wrong with ${guide.name}: the rule to follow, what happens otherwise, and warnings API by API.`,
+  topics: guide => `What ${guide.name} covers and how its ${guide.count.toLocaleString("en-IN")} APIs are organised into modules.`,
+};
+/** A name to set in code type: dotted, slashed, snake or lower-case identifiers, not plain phrases. */
+const isCodeName = (text: string) => !/ /.test(text.replace(/ \(.*\)$/, "")) && (/[.:/@_<>()]|^[a-z]/.test(text) || /^[A-Z][a-z]+[A-Z]/.test(text));
+/** "It only orchestrates. Prompts stay yours." → a short headline and the rest; a single sentence stays whole. */
+function splitPoint(line: string): [string, string] {
+  const match = /^(.{8,70}?(?<![./]|\be\.g|\bi\.e|\betc|\bvs)(?:[.:;]|\s[—–-]))\s+(.+)$/.exec(line);
+  return match ? [match[1], match[2]] : [line, ""];
+}
+/** How a consequence begins ("…, or they run again"); anything else after "or" is an alternative, not what goes wrong. */
+const CONSEQUENCE = /^(they|it|its|the|a|an|any|your|you|this|that|these|those|calls|connections|clients|orphaned|requests|data|tests?|users|nothing|every|each|some)\b/i;
+/** "Put side effects in a task, or they run again on resume." → the rule and what happens otherwise. */
+function splitRule(line: string): [string, string] {
+  const match = /^(.+?)(?:,|;|\s[—–-])\s+(?:or else|or|otherwise)\s+(.+)$/i.exec(line);
+  if (match && match[1].length >= 12 && match[2].length >= 8 && CONSEQUENCE.test(match[2])) return [`${match[1]}.`.replace(/\.\.$/, "."), match[2].charAt(0).toUpperCase() + match[2].slice(1)];
+  return [line, ""];
+}
+/**
+ * The free part of a technology, in four tabs: the free API of each module accordion (user request 2026-12-09), how to think about it, the mistakes its
+ * own documentation warns about (with each free API's official gotcha), and what its API library covers with its module map. Tabs without content are left out. DSA has a fifth,
  * opened first: its core topics with programs in C++, Java and Python.
  */
-function GuideTabs({ guide, typeOf }: Readonly<{ guide: LandingApiGuide; typeOf: (k: string) => ApiType | undefined }>) {
+function GuideTabs({ guide, typeOf, hrefOf }: Readonly<{ guide: LandingApiGuide; typeOf: (k: string) => ApiType | undefined; hrefOf: (name: string) => string }>) {
   const base = useId();
   const isDsa = guide.id === "dsa";
   const tabs = ([
     { id: "dsa", label: "C++ · Java · Python", icon: Code2, n: isDsa ? DSA_TOPIC_COUNT : 0 },
     { id: "start", label: "Start here", icon: Sparkles, n: guide.free.length },
     { id: "how", label: "How it works", icon: Waypoints, n: guide.mentalModel?.length ?? 0 },
-    { id: "watch", label: "Watch out", icon: TriangleAlert, n: guide.pitfalls?.length ?? 0 },
-    { id: "topics", label: "Topics", icon: Tags, n: guide.topics?.length ?? 0 },
+    { id: "watch", label: "Watch out", icon: TriangleAlert, n: (guide.pitfalls?.length ?? 0) + (guide.watch?.length ?? 0) },
+    { id: "topics", label: "Topics", icon: Tags, n: guide.topics?.length ?? guide.modules?.length ?? 0 },
   ] as { id: GuideTabId; label: string; icon: LucideIcon; n: number }[]).filter(item => item.id === "start" || item.n > 0);
   const [tab, setTab] = useState<GuideTabId>(isDsa ? "dsa" : "start");
   const refs = useRef<Record<string, HTMLButtonElement | null>>({});
@@ -232,31 +274,57 @@ function GuideTabs({ guide, typeOf }: Readonly<{ guide: LandingApiGuide; typeOf:
         <Icon size={15} aria-hidden="true" /><span>{label}</span>{n > 0 && <small>{n}</small>}
       </button>)}
     </div>
+    <p className={styles.tabLead} data-tab={tab}>{TAB_LEAD[tab](guide)}</p>
     <div key={tab} id={panel} role="tabpanel" aria-labelledby={`${base}-${tab}`} className={styles.guidePanel} tabIndex={0}>
       {tab === "dsa" && <LandingDsaTopics />}
       {tab === "start" &&(guide.free.length > 0
-        ? <><p className={styles.guideLabel}><Sparkles size={14} aria-hidden="true" />Start with {guide.free.length === 5 ? "these five" : "these"}, free to read</p>
-          <ol className={styles.guideFree}>{guide.free.map((item, index) => { const type = typeOf(item.kind); return <li key={item.name}>
-            <span className={styles.guideIndex} aria-hidden="true">{index + 1}</span>
-            <div>
-              <p className={styles.guideApi}><code>{item.name}</code><small style={{ "--badge": type?.c ?? "#87867f" } as CSSProperties}>{type?.label}</small></p>
-              <p>{item.summary}</p>
-              {item.signature && <div className={styles.guideSignatureRow}><code className={styles.guideSignature}>{item.signature}</code><CopyCode text={item.signature} label={`Copy ${item.name} usage`} /></div>}
-            </div>
-          </li>; })}</ol></>
+        ? <><p className={styles.guideLabel}><Sparkles size={14} aria-hidden="true" />Free to read: one API in each of the {guide.free.length} {guide.name} {guide.free.length === 1 ? "module" : "modules"}</p>
+          <PagedCards className={styles.guideFree} label={`${guide.name} free APIs`} noun="free APIs">{guide.free.map((item, index) => <FreeApiCard key={item.name} item={item} index={index} type={typeOf(item.kind)} />)}</PagedCards></>
         : <p className={styles.guideWait}>Short descriptions for {guide.name} are being written from its official documentation.</p>)}
-      {tab === "how" && <>
-        {guide.idea && <p className={styles.guideIdea}><Lightbulb size={16} aria-hidden="true" /><span>{guide.idea}</span></p>}
-        <ol className={styles.guideFlow}>{guide.mentalModel?.map((line, index) => <li key={line}><span aria-hidden="true">{String(index + 1).padStart(2, "0")}</span><p>{line}</p></li>)}</ol>
-      </>}
-      {tab === "watch" && <>
-        <p className={styles.guideLabel}><TriangleAlert size={14} aria-hidden="true" />Mistakes the official {guide.name} docs warn about</p>
-        <ul className={styles.guidePitfalls}>{guide.pitfalls?.map(line => <li key={line}><TriangleAlert size={15} aria-hidden="true" /><p>{line}</p></li>)}</ul>
-      </>}
-      {tab === "topics" && <>
-        <p className={styles.guideLabel}><Tags size={14} aria-hidden="true" />What the {guide.name} API library covers</p>
-        <ul className={styles.guideTopics}>{guide.topics?.map(topic => <li key={topic}>{topic}</li>)}</ul>
-      </>}
+      {tab === "how" && <div className={styles.howPanel}>
+        {guide.idea && <blockquote className={styles.howIdea}>
+          <span className={styles.howIdeaIcon} aria-hidden="true"><Lightbulb size={18} /></span>
+          <div><small>The idea in one line</small><p>{guide.idea}</p></div>
+        </blockquote>}
+        <h4 className={styles.tabHeading}><Waypoints size={15} aria-hidden="true" />How to think about {guide.name}<span>{guide.mentalModel?.length ?? 0} steps</span></h4>
+        <ol className={styles.howSteps}>{guide.mentalModel?.map((line, index) => { const [title, body] = splitPoint(line); return <li key={line} style={{ "--i": index } as CSSProperties}>
+          <span className={styles.howNode} aria-hidden="true">{String(index + 1).padStart(2, "0")}</span>
+          <div>{body ? <><b>{title}</b>{" "}<p>{body}</p></> : <p data-solo="">{title}</p>}</div>
+        </li>; })}</ol>
+      </div>}
+      {tab === "watch" && <div className={styles.watchPanel}>
+        {guide.pitfalls && guide.pitfalls.length > 0 && <>
+          <h4 className={styles.tabHeading}><TriangleAlert size={15} aria-hidden="true" />Mistakes the official {guide.name} docs warn about<span>{guide.pitfalls.length}</span></h4>
+          <ol className={styles.watchRules}>{guide.pitfalls.map((line, index) => { const [rule, why] = splitRule(line); return <li key={line} style={{ "--i": index } as CSSProperties}>
+            <span className={styles.watchNo} aria-hidden="true">{index + 1}</span>
+            <div>
+              <p className={styles.watchDo}><Check size={14} aria-hidden="true" /><span><b>{why ? "Do this" : "Remember"}</b> {rule}</span></p>
+              {why && <p className={styles.watchWhy}><X size={14} aria-hidden="true" /><span><b>Otherwise</b> {why}</span></p>}
+            </div>
+          </li>; })}</ol>
+        </>}
+        {/* Per API, from the verified official cards (user request 2026-12-09), naming the API each warning is about. */}
+        {guide.watch && guide.watch.length > 0 && <>
+          <h4 className={styles.tabHeading}><ShieldCheck size={15} aria-hidden="true" />API by API, from the official docs<span>{guide.watch.length}</span></h4>
+          <ul className={styles.watchApis}>{guide.watch.map(item => <li key={item.api}>
+            <Link href={hrefOf(item.api)} className={styles.watchApi}><code>{item.api}</code><ArrowUpRight size={13} aria-hidden="true" /></Link>
+            <p>{item.text}</p>
+          </li>)}</ul>
+        </>}
+      </div>}
+      {tab === "topics" && <div className={styles.topicsPanel}>
+        <h4 className={styles.tabHeading}><Tags size={15} aria-hidden="true" />What the {guide.name} API library covers<span>{guide.topics?.length ?? 0} topics</span></h4>
+        <ol className={styles.topicTiles}>{guide.topics?.map((topic, index) => <li key={topic} style={{ "--i": index } as CSSProperties}><span aria-hidden="true">{String(index + 1).padStart(2, "0")}</span>{isCodeName(topic) ? <code>{topic}</code> : <b>{topic}</b>}</li>)}</ol>
+        {/* The reference's own map (user request 2026-12-09): each package/module accordion and how many APIs it holds, twelve to a page. */}
+        {guide.modules && guide.modules.length > 0 && <>
+          <h4 className={styles.tabHeading}><Layers size={15} aria-hidden="true" />How the {guide.count.toLocaleString("en-IN")} APIs are organised<span>{guide.modules.length} {guide.modules.length === 1 ? "module" : "modules"} · one free API in each</span></h4>
+          <PagedCards className={styles.moduleMap} perPage={12} label={`${guide.name} modules`} noun="modules">{guide.modules.map(item => <li key={item.name} style={{ "--w": `${Math.max(4, (item.count / Math.max(...guide.modules!.map(m => m.count))) * 100)}%` } as CSSProperties}>
+            <span className={styles.moduleName}>{isCodeName(item.name) ? <code>{item.name}</code> : item.name}</span>
+            <span className={styles.moduleBar} aria-hidden="true"><i /></span>
+            <small>{item.count.toLocaleString("en-IN")} {item.count === 1 ? "API" : "APIs"}</small>
+          </li>)}</PagedCards>
+        </>}
+      </div>}
     </div>
   </div>;
 }
@@ -301,7 +369,7 @@ function ApiVault({ guide, visible }: Readonly<{ guide: LandingApiGuide; visible
   </div>;
 }
 
-/** The API picked in search, over its technology's sheet: its kind, its free summary when it is one of the five, and the way to its full page. */
+/** The API picked in search, over its technology's sheet: its kind, its free summary when it is its accordion's free API, and the way to its full page. */
 function FoundApi({ found, guide, type, member, href, onClose }: Readonly<{ found: { name: string; kind: string }; guide: LandingApiGuide; type?: ApiType; member: boolean; href: string; onClose: () => void }>) {
   const Icon = API_KIND_ICON[found.kind] ?? FileCode2;
   const free = guide.free.find(item => item.name === found.name);
@@ -322,7 +390,7 @@ function FoundApi({ found, guide, type, member, href, onClose }: Readonly<{ foun
 }
 
 /**
- * API Docs as a field guide: choose any technology, read five short descriptions, and see the rest of its APIs locked
+ * API Docs as a field guide: choose any technology, read the free API of each module, and see the rest of its APIs locked
  * in the members' library. The page is cached for everyone, so a member's rows open after the access check; the full
  * pages are gated on the server either way, and no in-depth content is in this section's data.
  */
@@ -462,7 +530,7 @@ export function LandingApiDocs({ data, member: known }: Readonly<{ data: Landing
             </div>
           </div>
           {found?.tech === guide.id && <FoundApi key={`found-${found.name}`} found={found} guide={guide} type={typeOf(found.kind)} member={member} href={entryHref(found.name)} onClose={() => setFound(null)} />}
-          <GuideTabs key={`tabs-${guide.id}`} guide={guide} typeOf={typeOf} />
+          <GuideTabs key={`tabs-${guide.id}`} guide={guide} typeOf={typeOf} hrefOf={entryHref} />
           {/* In the first HTML (its heading and frame, for crawlers); it loads its APIs once the section has been seen. */}
           <ApiStudio key={`studio-${guide.id}`} id={guide.id} name={guide.name} kinds={data.types} count={guide.count} active={seen} />
           {guide.kinds && guide.kinds.length > 0 && <ApiAnatomy kinds={guide.kinds} total={guide.count} typeOf={typeOf} />}

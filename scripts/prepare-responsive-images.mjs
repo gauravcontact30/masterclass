@@ -18,11 +18,42 @@ const previous = await readFile("lib/responsive-images.json", "utf8").then(JSON.
 // Windows Smart App Control / WDAC can block sharp's unsigned native binary (ERR_DLOPEN_FAILED). Rather than stop
 // `npm run dev` / `npm run build` before Next even starts, keep the existing manifest and variants untouched and
 // regenerate on the next run where sharp loads.
-const sharp = await import("sharp").then(module => module.default).catch(error => {
+// sharp is loaded only when an image was added, changed or removed since the manifest was written: on an unchanged
+// tree (almost every `npm run dev`) the native binary is never opened, so Windows has nothing to block or warn about.
+const sharp = await upToDate() ? null : await import("sharp").then(module => module.default).catch(error => {
   console.warn(`Responsive images: skipped, sharp could not load (${String(error?.message ?? error).split("\n")[0]}). Keeping lib/responsive-images.json as is.`);
   return null;
 });
 if (sharp) await build();
+
+/** Whether lib/responsive-images.json already describes every image in public/ (same content hash, every variant on disk). */
+async function upToDate() {
+  async function images(dir) {
+    const result = [];
+    for (const entry of await readdir(dir, { withFileTypes: true })) {
+      const file = path.join(dir, entry.name);
+      if (file === output) continue;
+      if (entry.isDirectory()) result.push(...await images(file));
+      else if (/\.(png|jpe?g|webp|avif)$/i.test(file)) result.push(file);
+    }
+    return result;
+  }
+  const list = await images(root).catch(() => null);
+  if (!list) return false;
+  const seen = new Set();
+  for (const file of list) {
+    const url = `/${path.relative(root, file).split(path.sep).join("/")}`;
+    const cached = previous[url];
+    // An image the manifest skipped (no readable size) has no entry; only sharp can tell, so check again.
+    if (!cached) return false;
+    seen.add(url);
+    const hash = createHash("sha256").update("responsive-v5:").update(await readFile(file)).digest("hex").slice(0, 20);
+    if (cached.hash !== hash) return false;
+    for (const width of cached.sizes) if (!await stat(path.join(output, hash, `${width}.webp`)).then(() => true, () => false)) return false;
+  }
+  // An image removed from public/ still listed in the manifest: rebuild so it drops out.
+  return Object.keys(previous).every(url => seen.has(url));
+}
 
 async function build() {
   sharp.concurrency(2);

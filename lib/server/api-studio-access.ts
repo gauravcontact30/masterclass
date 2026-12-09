@@ -1,14 +1,15 @@
 import "server-only";
-import { fieldGuide, FREE_APIS } from "@/lib/api-field-guides";
+import type { ApiPackage } from "@/lib/api-docs";
 import type { ExplorerEntry } from "@/lib/api-studio/explorer";
 import type { StudioApi, StudioTech } from "@/lib/api-studio/types";
 import { studyBuddyAccess } from "./subscription-access";
+import { freeApiNames } from "./api-previews";
 
 /*
  * What a visitor may read in the landing API Studio (user request 2026-12-02: "make only few API details free ... and
  * the rest locked until buying subscription"). Members (a signed-in account on a paid plan, or a super admin: the same
- * rule as Study Buddy) get everything. Everyone else gets, per technology, FREE_APIS APIs in full (the field guide's
- * headline APIs first) and the first deep dive; every other API arrives as its name and kind only, so locked content
+ * rule as Study Buddy) get everything. Everyone else gets one API in full per package/module accordion (user request
+ * 2026-12-09; lib/server/api-previews.ts freeApiNames) and the first deep dive; every other API arrives as its name and kind only, so locked content
  * never reaches the browser.
  */
 export type StudioViewer = { member: boolean; reason: "signin_required" | "subscription_required" | null };
@@ -21,13 +22,8 @@ export async function studioViewer(): Promise<StudioViewer> {
   }
 }
 
-/** The names a non-member can open in full: the headline APIs, then the first fully written ones, FREE_APIS in all. */
-export function freeExplorerNames(packageId: string, entries: ExplorerEntry[]): Set<string> {
-  const written = new Set(entries.filter(e => e.origin !== "name").map(e => e.name));
-  const free = (fieldGuide(packageId)?.essentials.map(e => e.name) ?? []).filter(name => written.has(name)).slice(0, FREE_APIS);
-  for (const e of entries) { if (free.length >= FREE_APIS) break; if (e.origin !== "name" && !free.includes(e.name)) free.push(e.name); }
-  return new Set(free);
-}
+/** The names a non-member can open in full: one per accordion, the same everywhere API Docs lists them. */
+export const freeExplorerNames = (pkg: ApiPackage): Set<string> => freeApiNames(pkg);
 
 /** A locked explorer entry: its name, kind and status, nothing else. */
 export const lockedEntry = ({ name, kind, status, module, path }: ExplorerEntry): ExplorerEntry => ({ name, kind, status, ...(module ? { module } : {}), ...(path ? { path } : {}), origin: "name", locked: true });

@@ -7594,3 +7594,39 @@
 {"at":"2026-12-05T06:58:13.176Z","file":"zustand","key":"zustand/shallow","status":"ok","usage":{"input":2108,"output":2495,"cost":0.043749}}
 {"at":"2026-12-05T06:58:17.910Z","file":"zustand","key":"zustand/vanilla","status":"rejected","reason":"complex: unfinished code","usage":{"input":2277,"output":2760,"cost":0.091887}}
 {"at":"2026-12-05T06:58:17.469Z","file":"zustand","key":"zustand/traditional","status":"ok","usage":{"input":2374,"output":4264,"cost":0.14247900000000002}}
+{"at":"2026-12-09T15:14:28.157Z","file":"langgraph","key":"add_messages","status":"ok","usage":{"input":2146,"output":5406,"cost":0.116704}}
+{"at":"2026-12-09T15:14:28.157Z","file":"langgraph","key":"MessagesState","status":"ok","usage":{"input":2009,"output":5346,"cost":0.114956}}
+{"at":"2026-12-09T15:14:28.157Z","file":"langgraph","key":"entrypoint","status":"ok","usage":{"input":2109,"output":5406,"cost":0.116556}}
+{"at":"2026-12-09T15:14:28.157Z","file":"langgraph","key":"SqliteSaver","status":"ok","usage":{"input":2073,"output":5759,"cost":0.123472}}
+{"at":"2026-12-09T15:14:28.127Z","file":"langgraph","key":"StateGraph","status":"ok","usage":{"input":2452,"output":6278,"cost":0.135368}}
+{"at":"2026-12-09T15:14:28.157Z","file":"langgraph","key":"interrupt","status":"ok","usage":{"input":2139,"output":6742,"cost":0.143396}}
+{"at":"2026-12-09T15:15:12.569Z","file":"langgraph","key":"add_sequence","status":"ok","usage":{"input":1749,"output":4491,"cost":0.096816}}
+{"at":"2026-12-09T15:15:14.508Z","file":"langgraph","key":"input_schema / output_schema","status":"ok","usage":{"input":1741,"output":5402,"cost":0.115004}}
+{"at":"2026-12-09T15:15:14.232Z","file":"langgraph","key":"Runtime & context_schema","status":"ok","usage":{"input":1914,"output":5681,"cost":0.121276}}
+{"at":"2026-12-09T15:15:19.265Z","file":"langgraph","key":"recursion_limit","status":"ok","usage":{"input":1731,"output":5335,"cost":0.113624}}
+{"at":"2026-12-09T15:15:12.293Z","file":"langgraph","key":"add_conditional_edges","status":"ok","usage":{"input":1932,"output":7530,"cost":0.158328}}
+{"at":"2026-12-09T15:15:21.811Z","file":"langgraph","key":"Command(resume=...)","status":"ok","usage":{"input":1816,"output":6793,"cost":0.143124}}
+{"at":"2026-12-09T15:16:00.250Z","file":"langgraph","key":"stream_mode","status":"ok","usage":{"input":1900,"output":5150,"cost":0.1106}}
+{"at":"2026-12-09T15:16:04.314Z","file":"langgraph","key":"get_stream_writer","status":"ok","usage":{"input":1653,"output":5580,"cost":0.118212}}
+{"at":"2026-12-09T15:16:14.087Z","file":"langgraph","key":"stream_events","status":"ok","usage":{"input":1726,"output":5608,"cost":0.119064}}
+{"at":"2026-12-09T15:15:48.343Z","file":"langgraph","key":"Command.PARENT","status":"ok","usage":{"input":1724,"output":8146,"cost":0.169816}}
+{"at":"2026-12-09T15:16:15.270Z","file":"langgraph","key":"get_state_history","status":"ok","usage":{"input":1770,"output":7355,"cost":0.15418}}
+{"at":"2026-12-09T15:16:47.600Z","file":"langgraph","key":"InMemorySaver","status":"ok","usage":{"input":1710,"output":5373,"cost":0.1143}}
+{"at":"2026-12-09T15:16:41.026Z","file":"langgraph","key":"durability","status":"ok","usage":{"input":1663,"output":6321,"cost":0.133072}}
+{"at":"2026-12-09T15:16:57.254Z","file":"langgraph","key":"Semantic memory search","status":"ok","usage":{"input":1951,"output":4403,"cost":0.095864}}
+{"at":"2026-12-09T15:16:57.143Z","file":"langgraph","key":"get_store","status":"ok","usage":{"input":1621,"output":5242,"cost":0.111324}}
+{"at":"2026-12-09T15:17:14.767Z","file":"langgraph","key":"RetryPolicy","status":"ok","usage":{"input":1763,"output":5585,"cost":0.118752}}
+{"at":"2026-12-09T15:15:56.106Z","file":"langgraph","key":"Subgraphs","status":"ok","usage":{"input":1744,"output":7448,"cost":0.338192}}
+{"at":"2026-12-09T15:17:30.232Z","file":"langgraph","key":"TimeoutPolicy","status":"ok","usage":{"input":1821,"output":4566,"cost":0.098604}}
+{"at":"2026-12-09T15:17:33.140Z","file":"langgraph","key":"ToolNode","status":"ok","usage":{"input":1847,"output":5803,"cost":0.123448}}
+{"at":"2026-12-09T15:17:32.687Z","file":"langgraph","key":"CachePolicy","status":"ok","usage":{"input":1824,"output":6206,"cost":0.131416}}
+{"at":"2026-12-09T15:17:40.315Z","file":"langgraph","key":"tools_condition","status":"ok","usage":{"input":1615,"output":5339,"cost":0.11324}}
+{"at":"2026-12-09T15:17:57.202Z","file":"langgraph","key":"langgraph.json","status":"ok","usage":{"input":1850,"output":4538,"cost":0.09816}}
+{"at":"2026-12-09T15:18:06.443Z","file":"langgraph","key":"RemoteGraph","status":"ok","usage":{"input":1770,"output":4423,"cost":0.09554}}
+{"at":"2026-12-09T15:18:02.652Z","file":"langgraph","key":"langgraph dev","status":"ok","usage":{"input":1715,"output":5478,"cost":0.11642}}
+{"at":"2026-12-09T15:18:57.730Z","file":"langgraph","key":"SyncLangGraphClient","status":"ok","usage":{"input":2024,"output":4856,"cost":0.105216}}
+{"at":"2026-12-09T15:18:57.730Z","file":"langgraph","key":"CronsRead","status":"ok","usage":{"input":1885,"output":5804,"cost":0.12362}}
+{"at":"2026-12-09T15:18:57.701Z","file":"langgraph","key":"BaseCheckpointSerializer","status":"rejected","reason":"hard: does not use BaseCheckpointSerializer","usage":{"input":2413,"output":5835,"cost":0.233904}}
+{"at":"2026-12-09T15:18:57.730Z","file":"langgraph","key":"RunCreate","status":"rejected","reason":"hard: does not use RunCreate","usage":{"input":2558,"output":5555,"cost":0.235024}}
+{"at":"2026-12-09T15:18:57.729Z","file":"langgraph","key":"CompiledStateGraph","status":"rejected","reason":"hard: does not use CompiledStateGraph","usage":{"input":2842,"output":5276,"cost":0.269976}}
+{"at":"2026-12-09T15:18:57.730Z","file":"langgraph","key":"SearchItem","status":"ok","usage":{"input":2323,"output":6673,"cost":0.28848399999999996}}

@@ -24,6 +24,7 @@ import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renam
 import { dirname, join } from "node:path";
 import Anthropic from "@anthropic-ai/sdk";
 import { API_PACKAGES } from "../lib/api-docs";
+import { API_DETAILS } from "../lib/api-docs-details";
 import { officialCardSchema, officialSlug, type OfficialCard } from "../lib/official-content/card";
 import { apiExamplesDraftSchema, checkExamples, type ApiExamples } from "../lib/api-studio/example-levels";
 
@@ -53,20 +54,36 @@ const [priceIn, priceOut] = [Number(option("price-in") ?? PRICES[model]?.[0] ?? 
 const [estIn, estOut] = [Number(option("est-in") ?? 2500), Number(option("est-out") ?? 6000)];
 
 /* ---------------- Work list ---------------- */
-type Work = { file: string; key: string; label: string; packageName: string; card: OfficialCard };
+/** `facts`: what the model may rely on, from the verified official card or, for an API that has none, its hand-written
+ *  reference (lib/api-docs-details.ts: LangGraph's functional API, Langfuse, the AWS and QA pages…). */
+type Facts = { summary: string; explanation: string; syntax: string; parameters: unknown; returns: unknown; gotchas: string[]; keyPoints: string[]; since: string; officialExample: { title: string; code: string; language: string } };
+type Work = { file: string; key: string; label: string; packageName: string; facts: Facts; source: "card" | "reference" };
+
+const cardFacts = (card: OfficialCard): Facts => ({ summary: card.summary, explanation: card.explanation, syntax: card.syntax, parameters: card.parameters, returns: card.returns, gotchas: card.gotchas, keyPoints: card.keyPoints, since: card.since, officialExample: card.example });
 
 function work(): Work[] {
   const names = new Map(API_PACKAGES.map(pkg => [officialSlug(pkg.id), pkg.name]));
   const wanted = packages?.map(officialSlug);
-  return readdirSync(cardsDir).filter(name => name.endsWith(".json")).map(name => name.slice(0, -5))
+  const cards = readdirSync(cardsDir).filter(name => name.endsWith(".json")).map(name => name.slice(0, -5))
     .filter(file => !wanted || wanted.includes(file))
     .flatMap(file => Object.entries(JSON.parse(readFileSync(join(cardsDir, `${file}.json`), "utf8")) as Record<string, unknown>).flatMap(([key, value]) => {
       const parsed = officialCardSchema.safeParse(value);
       // Only cards with an official example: it is the Simple level the other two build on.
       if (!parsed.success || !parsed.data.example.code.trim()) return [];
       const packageName = names.get(file) ?? file;
-      return [{ file, key, label: `${packageName} › ${key}`, packageName, card: parsed.data }];
+      return [{ file, key, label: `${packageName} › ${key}`, packageName, facts: cardFacts(parsed.data), source: "card" as const }];
     }));
+  // Then every catalog API whose Simple example is its hand-written reference's code (no card example), as the
+  // reference and API pages show it (lib/server/api-examples.ts apiExampleLevels), so those get Hard and Complex too.
+  const covered = new Set(cards.map(item => `${item.file}\u0000${item.key}`));
+  const references = API_PACKAGES.filter(pkg => !wanted || wanted.includes(officialSlug(pkg.id))).flatMap(pkg => pkg.entries.flatMap(entry => {
+    const file = officialSlug(pkg.id), detail = API_DETAILS[`${pkg.id}:${entry.name}`];
+    if (!detail?.code.trim() || covered.has(`${file}\u0000${entry.name}`)) return [];
+    const facts: Facts = { summary: detail.description, explanation: "", syntax: detail.signature, parameters: detail.parameters, returns: detail.returns, gotchas: [], keyPoints: detail.notes, since: "",
+      officialExample: { title: `${entry.name} in use`, code: detail.code, language: detail.language } };
+    return [{ file, key: entry.name, label: `${pkg.name} › ${entry.name} (reference)`, packageName: pkg.name, facts, source: "reference" as const }];
+  }));
+  return [...cards, ...references];
 }
 
 /* ---------------- Output files ---------------- */
@@ -114,8 +131,8 @@ const JSON_SCHEMA = (() => {
 
 const SYSTEM = `You write teaching code examples for software engineers. You work only from the official API card you are given: never invent options, parameters, return values or behaviour the card does not support, and follow the card's syntax exactly. Answer with one JSON object and nothing else.`;
 
-function instructions({ card, key, packageName }: Work) {
-  const facts = { api: key, package: packageName, summary: card.summary, explanation: card.explanation, syntax: card.syntax, parameters: card.parameters, returns: card.returns, gotchas: card.gotchas, keyPoints: card.keyPoints, since: card.since, officialExample: card.example };
+function instructions({ facts: known, key, packageName }: Work) {
+  const facts = { api: key, package: packageName, ...known };
   return `Here is the verified official card for ${JSON.stringify(key)} from ${packageName}:
 
 ${JSON.stringify(facts, null, 1)}
@@ -170,7 +187,7 @@ async function main() {
     return Boolean(existing.get(item.file)![item.key]);
   };
   const queue = all.filter(item => !rejected.has(`${item.file}\u0000${item.key}`) && (!only || only.includes(item.key)) && (!allowedSets || allowedSets.get(item.file)?.has(item.key)) && !done(item)).slice(0, limit);
-  console.log(`api examples: ${all.length} APIs with an official example, ${queue.length} to write with ${model} (effort ${effort})`);
+  console.log(`api examples: ${all.length} APIs with a Simple example (${all.filter(item => item.source === "reference").length} from hand-written references), ${queue.length} to write with ${model} (effort ${effort})`);
   if (dryRun) {
     const byFile = new Map<string, number>();
     for (const item of queue) byFile.set(item.file, (byFile.get(item.file) ?? 0) + 1);

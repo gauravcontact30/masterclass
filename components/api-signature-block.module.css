@@ -1,0 +1,79 @@
+/* A free API's usage as a light, Apple-style code editor, and the six-a-page pager (api-signature-block.tsx; user
+   request 2026-12-09). Xcode's light palette on white, a window bar with the three lights, SF Mono. One fixed height so
+   every card's panel is the same size; nothing scrolls sideways, a long parameter list scrolls down inside the panel. */
+.ide { --ide-h: 320px; display: grid; grid-template-rows: auto auto minmax(0, 1fr); height: var(--ide-h); min-width: 0; margin: 0; overflow: hidden;
+  border: 1px solid #dcdce1; border-radius: 12px; background: #fff; box-shadow: 0 1px 2px rgba(0, 0, 0, .04), 0 10px 24px -18px rgba(0, 0, 0, .25);
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", system-ui, sans-serif; }
+.bar { display: flex; align-items: center; gap: 8px; min-height: 32px; padding: 3px 5px 3px 10px; border-bottom: 1px solid #e6e6ea; background: linear-gradient(#f9f9fb, #f1f1f4); color: #6e6e73; }
+.lights { display: inline-flex; gap: 6px; }
+.lights i { width: 10px; height: 10px; border-radius: 50%; background: #ff5f57; box-shadow: inset 0 0 0 .5px rgba(0, 0, 0, .12); }
+.lights i:nth-child(2) { background: #febc2e; } .lights i:nth-child(3) { background: #28c840; }
+.file { font-size: 12px; font-weight: 600; color: #3c3c43; }
+.bar small { margin-right: auto; padding: 1px 7px; border-radius: 999px; background: #e9e9ee; font-size: 11px; font-weight: 600; color: #6e6e73; }
+.file:last-child, .file + :not(small) { margin-right: auto; }
+.bar button { width: 26px; height: 26px; border: 1px solid #dcdce1; border-radius: 7px; background: #fff; color: #3c3c43; }
+.bar button:hover { background: #f2f2f5; }
+.bar button:focus-visible { outline: 2px solid #0a84ff; outline-offset: 1px; }
+
+/* The usage line, in full: it wraps instead of scrolling or being cut (user request 2026-12-09). */
+.code { margin: 0; padding: 9px 12px; border-bottom: 1px solid #f0f0f3; background: #fcfcfd; color: #262626; font: 12.5px/1.6 "SF Mono", ui-monospace, Menlo, Monaco, Consolas, monospace;
+  white-space: pre-wrap; overflow-wrap: anywhere; word-break: break-word; }
+.code code { font: inherit; }
+/* No arguments: only the bar and the syntax, as tall as they need. */
+.ide[data-bare] { height: auto; grid-template-rows: auto 1fr; }
+.ide[data-bare] .code { border-bottom: 0; }
+/* A multi-line snippet with documented parameters: the whole snippet, then the list, which scrolls past 220px. */
+.ide[data-snippet] { height: auto; grid-template-rows: auto auto auto; }
+.ide[data-snippet] .params { max-height: 220px; }
+.code [data-tone="kw"] { color: #ad3da4; font-weight: 600; }
+.code [data-tone="str"] { color: #d12f1b; }
+.code [data-tone="num"] { color: #272ad8; }
+.code [data-tone="type"] { color: #703daa; }
+.code [data-tone="fn"] { color: #326d74; font-weight: 600; }
+.code [data-tone="param"] { color: #0f68a0; }
+.code [data-tone="deco"] { color: #643820; }
+.code [data-tone="punct"] { color: #6e6e73; }
+
+/* The parameters as an accordion: no bullets, a red star for required, breathing room between rows. */
+.paramsWrap { display: grid; grid-template-rows: auto minmax(0, 1fr); min-height: 0; background: #f7f7f9; }
+.legend { display: flex; justify-content: space-between; align-items: center; margin: 0; padding: 6px 12px 2px; font-size: 10.5px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: #8e8e93; }
+.legend span:last-child { font-weight: 600; letter-spacing: 0; text-transform: none; font-size: 11px; }
+.params { display: grid; align-content: start; gap: 6px; min-height: 0; margin: 0; padding: 6px 10px 10px; overflow-y: auto; overscroll-behavior: contain; list-style: none; scrollbar-width: thin; scrollbar-color: #c7c7cc transparent; scroll-padding: 8px; }
+.params::-webkit-scrollbar { width: 8px; }
+.params::-webkit-scrollbar-thumb { border: 2px solid #f7f7f9; border-radius: 8px; background: #c7c7cc; }
+.params:focus-visible { outline: 2px solid #0a84ff; outline-offset: -2px; }
+.params > li { min-width: 0; margin: 0; padding: 0; list-style: none; }
+.params > li::marker { content: none; }
+.params details { overflow: hidden; border: 1px solid #e5e5ea; border-radius: 9px; background: #fff; transition: border-color .15s ease, box-shadow .15s ease; }
+.params details[open] { border-color: #c9d7ec; box-shadow: 0 4px 12px -8px rgba(15, 104, 160, .35); }
+.params summary { display: flex; align-items: center; gap: 6px; min-width: 0; min-height: 30px; padding: 4px 8px 4px 10px; cursor: pointer; list-style: none; }
+.params summary::-webkit-details-marker { display: none; }
+.params summary:hover { background: #fafafc; }
+.params summary:focus-visible { outline: 2px solid #0a84ff; outline-offset: -2px; border-radius: 8px; }
+.paramName { flex: 0 1 auto; min-width: 0; font: 600 12.5px/1.4 "SF Mono", ui-monospace, Menlo, Monaco, Consolas, monospace; color: #0f68a0; overflow-wrap: anywhere; }
+.req { flex: none; margin-left: -3px; color: #ff3b30; font-size: 10px; line-height: 1; text-decoration: none; cursor: help; }
+.legend .req { margin: 0 2px 0 0; }
+.paramType { min-width: 0; flex: 1 1 auto; overflow: hidden; font: 11.5px/1.4 "SF Mono", ui-monospace, Menlo, Monaco, Consolas, monospace; color: #703daa; text-overflow: ellipsis; white-space: nowrap; }
+.badge { flex: none; max-width: 40%; overflow: hidden; padding: 0 6px; border-radius: 5px; background: #eef8f0; color: #23753a; font: 500 10.5px/1.7 "SF Mono", ui-monospace, Menlo, Monaco, Consolas, monospace; text-overflow: ellipsis; white-space: nowrap; }
+.chevron { flex: none; margin-left: auto; color: #aeaeb2; transition: rotate .2s ease; }
+.params details[open] .chevron { rotate: 180deg; color: #0f68a0; }
+.paramBody { display: grid; gap: 5px; padding: 2px 10px 9px; border-top: 1px solid #f2f2f5; }
+.paramDefault code { padding: 0 5px; border-radius: 4px; background: #eef8f0; color: #23753a; font: 11.5px/1.5 "SF Mono", ui-monospace, Menlo, Monaco, Consolas, monospace; overflow-wrap: anywhere; }
+.paramBody p.paramDefault { margin: 0; font-size: 11.5px; color: #6e6e73; }
+.paramBody p { margin: 4px 0 0; font-size: 12.5px; line-height: 1.5; color: #3a3a3c; overflow-wrap: anywhere; }
+.paramTypeFull { margin-top: 6px; padding: 4px 7px; border-radius: 6px; background: #f6f3fb; font: 11.5px/1.5 "SF Mono", ui-monospace, Menlo, Monaco, Consolas, monospace; color: #703daa; white-space: pre-wrap; overflow-wrap: anywhere; }
+.paramBody small { width: max-content; padding: 0 6px; border-radius: 5px; background: #eef4ff; font-size: 10.5px; font-weight: 600; color: #2f5fb3; }
+.divider { display: flex; align-items: center; gap: 8px; padding: 2px 2px; font-size: 10.5px; font-weight: 600; color: #8e8e93; }
+.divider::before, .divider::after { content: ""; flex: 1; height: 1px; background: #dcdce1; }
+.divider span { flex: none; }
+.srOnly { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+@media (prefers-reduced-motion: reduce) { .chevron, .params details { transition: none; } }
+
+.pager { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px; margin-top: 14px; }
+.pager button { display: grid; place-items: center; min-width: 32px; height: 32px; padding: 0 6px; border: 1px solid #e3e1d8; border-radius: 9px; background: #fff; color: #3d3d3a; font-size: 13px; cursor: pointer; }
+.pager button:hover:not(:disabled) { border-color: #c9a48f; background: #faf9f5; }
+.pager button[aria-current="page"] { border-color: #2b2a27; background: #2b2a27; color: #fff; }
+.pager button:focus-visible { outline: 3px solid #2b2a27; outline-offset: 2px; }
+.pager button:disabled { opacity: .45; cursor: default; }
+.pager i { padding: 0 4px; font-style: normal; color: #87867f; }
+.pager span { order: -1; width: 100%; margin-bottom: 4px; font-size: 12.5px; text-align: center; color: #87867f; font-variant-numeric: tabular-nums; }

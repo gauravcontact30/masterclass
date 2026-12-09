@@ -7,6 +7,7 @@ import { CHECKED_AT, type FieldGuide } from "@/lib/api-field-guides";
 import { readableDate } from "@/lib/seo";
 import type { ApiMapRow, ApiPreview } from "@/lib/server/api-previews";
 import { ApiGuideMap } from "./api-guide-map";
+import { PagedCards, SignatureBlock } from "./api-signature-block";
 import { ApiMemberNotice } from "./api-member-notice";
 import { DashboardPageHeader } from "./dashboard-page-header";
 import styles from "./api-tech-guide.module.css";
@@ -14,7 +15,7 @@ import styles from "./api-tech-guide.module.css";
 const entryHref = (pkg: ApiPackage, name: string) => `/learning/api-docs/${encodeURIComponent(pkg.id)}/${encodeURIComponent(name)}`;
 const kindOf = (kind: string) => API_TYPES.find(type => type.k === kind);
 
-/** A technology's page: the idea, the mental model, the five APIs to learn first, then the rest of its APIs. Technologies with no field guide yet start from the catalogue's description. */
+/** A technology's page: the idea, the mental model, the free API of each module, then every API under its module accordion. Technologies with no field guide yet start from the catalogue's description. */
 export function ApiTechGuide({ pkg, guide, free, rows, member, modules, headingPaths, lang, category }: Readonly<{ pkg: ApiPackage; guide?: FieldGuide; free: ApiPreview[]; rows: ApiMapRow[]; member: boolean; modules?: string[]; headingPaths?: Record<string, string>; lang?: string; category?: string }>) {
   const about = pkg.description.charAt(0).toUpperCase() + pkg.description.slice(1);
   return <div className={styles.page}>
@@ -37,18 +38,18 @@ export function ApiTechGuide({ pkg, guide, free, rows, member, modules, headingP
     </section>}
 
     {free.length > 0 && <section className={styles.block} aria-labelledby="guide-start">
-      <h2 id="guide-start"><Sparkles size={19} aria-hidden="true" />Start with these {free.length}</h2>
-      <ul className={styles.essentials}>{free.map(item => {
+      <h2 id="guide-start"><Sparkles size={19} aria-hidden="true" />{member ? `Start with these ${free.length}` : `Free to read: one API in each of the ${free.length} modules`}</h2>
+      {/* Six to a page, each with its complete signature wrapping in the card (user requests 2026-12-09). */}
+      <PagedCards className={styles.essentials} label={`${pkg.name} free APIs`} noun="free APIs">{free.map(item => {
         const type = kindOf(item.kind);
         return <li key={item.name}>
-          <Link href={entryHref(pkg, item.name)}>
-            <span className={styles.essentialHead}><code>{item.name}</code><small style={{ color: type?.c }}>{type?.label}</small></span>
-            <span className={styles.essentialText}>{item.summary}</span>
-            {item.signature && <code className={styles.signature}>{item.signature}</code>}
-            {member && <span className={styles.open}>Open full page<ArrowUpRight size={14} aria-hidden="true" /></span>}
-          </Link>
+          <span className={styles.essentialHead}><Link href={entryHref(pkg, item.name)}><code>{item.name}</code></Link><small style={{ color: type?.c }}>{type?.label}</small></span>
+          <span className={styles.essentialModule} title={item.module}>{item.module ?? "Core"}</span>
+          <span className={styles.essentialText} title={item.summary}>{item.summary || "Its page is being written from the official documentation."}</span>
+          {item.signature && <SignatureBlock signature={item.signature} docParams={item.docParams} />}
+          <Link className={styles.open} href={entryHref(pkg, item.name)}>Open full page<ArrowUpRight size={14} aria-hidden="true" /></Link>
         </li>;
-      })}</ul>
+      })}</PagedCards>
     </section>}
 
     {guide && <section className={styles.block} aria-labelledby="guide-pitfalls">
@@ -57,7 +58,7 @@ export function ApiTechGuide({ pkg, guide, free, rows, member, modules, headingP
     </section>}
 
     <section className={styles.block} aria-labelledby="guide-map">
-      <h2 id="guide-map">{member ? <>All {pkg.name} APIs</> : <><Lock size={18} aria-hidden="true" />{rows.length} more {pkg.name} APIs for subscribers</>}</h2>
+      <h2 id="guide-map">{member ? <>All {pkg.name} APIs</> : <><Lock size={18} aria-hidden="true" />All {rows.length} {pkg.name} APIs: {free.length} free, {rows.length - free.length} for subscribers</>}</h2>
       <ApiGuideMap packageId={pkg.id} name={pkg.name} rows={rows} member={member} modules={modules} headingPaths={headingPaths} lang={lang} category={category} />
     </section>
 

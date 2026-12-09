@@ -103,6 +103,7 @@ export function ApiDetail({
   pathname,
   page,
   examples = {},
+  lockedLevels,
 }: {
   pkg: ApiPackage;
   entry: ApiEntry;
@@ -110,6 +111,8 @@ export function ApiDetail({
   page: StoredApiPage;
   /** Simple, Hard and Complex, shown in the API Studio's editor (lib/server/api-examples.ts). */
   examples?: Partial<Record<ExampleLevel, StudioExample>>;
+  /** Levels shown under a lock: Hard and Complex when a non-member reads a free API. */
+  lockedLevels?: ExampleLevel[];
 }) {
   const { detail, status: pageStatus, seeAlso, learn } = page;
   const written = pageStatus === "written";
@@ -236,7 +239,7 @@ export function ApiDetail({
               </section>
               {examples.simple && (
                 <section id="api-code-examples">
-                  <ApiCodeExamples name={entry.name} project={pkg.id} examples={examples} />
+                  <ApiCodeExamples name={entry.name} project={pkg.id} examples={examples} locked={lockedLevels} />
                 </section>
               )}
               {detail.project && (
@@ -443,7 +446,7 @@ const ApiEntryRow = memo(function ApiEntryRow({ packageId, entry, pathname, summ
   const meta = (
     <span className={ref.entryMeta}>
       <ApiNameInfo name={entry.name} kind={entry.kind} lang={lang} technology={packageLabel || undefined} module={module} path={pathFrom && pathFull ? { from: pathFrom, full: pathFull } : undefined} />
-      {summary && <span className={ref.guideTag}>{locked === false ? "Free" : "Guide"}</span>}
+      {(summary || locked === false) && <span className={ref.guideTag}>{locked === false ? "Free" : "Guide"}</span>}
       {locked && <Lock size={13} aria-label="Subscribers only" />}
       {entry.status !== "s" && (
         <span className={ref.statusTag} data-status={entry.status}>
@@ -486,8 +489,6 @@ const ApiEntryRow = memo(function ApiEntryRow({ packageId, entry, pathname, summ
     </li>
   );
 });
-
-const LOCKED_ROWS_SHOWN = 8;
 
 /** The field guides at the top of API Docs: one card per headline technology. */
 function GuideShelf({ guides, pathname }: { guides: ApiGuideCard[]; pathname: string }) {
@@ -955,9 +956,11 @@ export function ApiDocs({ member = true, previews = {}, summaries = {}, modules 
                   const framework = AGENTIC_FRAMEWORK_IDS.has(pkg.id);
                   const isOpen = searching || expandAll || open === pkg.id || packageId === pkg.id || (framework && !collapsed.includes(pkg.id));
                   const free = new Map((previews[pkg.id] ?? []).map((item) => [item.name, item.summary]));
-                  // A non-member's list: the free entries first, then a few disabled names.
+                  // Everyone sees the same accordions (user request 2026-12-09); a non-member's rows are locked but for the one
+                  // free API of each accordion, which is always listed even when the list is cut short.
                   const memberEntries = framework || expanded.includes(pkg.id) || searching ? pkg.entries : pkg.entries.slice(0, 60);
-                  const entries = member ? memberEntries : [...pkg.entries.filter((entry) => free.has(entry.name)), ...pkg.entries.filter((entry) => !free.has(entry.name)).slice(0, searching ? 40 : LOCKED_ROWS_SHOWN)];
+                  const shown = new Set(memberEntries);
+                  const entries = member ? memberEntries : pkg.entries.filter((entry) => shown.has(entry) || free.has(entry.name));
                   const rowProps = (entry: ApiEntry) => member
                     ? { summary: summaries[`${pkg.id}:${entry.name}`], packageLabel: pkg.name, glyph: pkg.icon }
                     : { summary: free.get(entry.name), locked: !free.has(entry.name) };
@@ -1021,12 +1024,12 @@ export function ApiDocs({ member = true, previews = {}, summaries = {}, modules 
                             listClassName={framework && member ? `${ref.entries} ${ref.cardGrid}` : ref.entries}
                             groups={groups.map((group) => ({ name: group.name, path: headingPath(group.name), count: group.items.length, rows: group.items.map((entry) => { const path = pathOf(entry); return <ApiEntryRow key={entry.name} packageId={pkg.id} entry={entry} pathname={pathname} module={group.name} pathFrom={path?.from} pathFull={path?.full} lang={index?.lang} {...rowProps(entry)} />; }) }))} />;
                         })()}
-                        {isOpen && !member && pkg.entries.length > entries.length && (
+                        {isOpen && !member && (
                           <Link className={ref.showAll} href="/learning/plans">
-                            <Lock size={13} aria-hidden="true" /> {pkg.entries.length - entries.length} more {pkg.name} APIs for subscribers
+                            <Lock size={13} aria-hidden="true" /> Subscribe to unlock the other {pkg.entries.length - free.size} {pkg.name} APIs
                           </Link>
                         )}
-                        {isOpen && member && entries.length < pkg.entries.length && (
+                        {isOpen && entries.length < pkg.entries.length && (
                           <button
                             type="button"
                             className={ref.showAll}

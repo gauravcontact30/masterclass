@@ -9,18 +9,19 @@ jest.mock("@/lib/server/api-examples", () => ({ apiExamples: jest.fn() }));
 import { studyBuddyAccess } from "@/lib/server/subscription-access";
 import { apiExamples } from "@/lib/server/api-examples";
 import { GET } from "@/app/api/landing/api-reference/[pkg]/route";
-import { FREE_APIS } from "@/lib/api-field-guides";
 import type { ExplorerPayload } from "@/lib/api-studio/explorer";
 
 const call = async (pkg: string) => (await GET(new Request(`http://localhost/api/landing/api-reference/${pkg}`), { params: Promise.resolve({ pkg }) })).json() as Promise<ExplorerPayload>;
 
-test("a visitor gets FREE_APIS official APIs in full and every other name locked, with nothing else", async () => {
+test("a visitor gets one written API in full per accordion and every other name locked, with nothing else", async () => {
   jest.mocked(studyBuddyAccess).mockResolvedValue({ access: false, reason: "subscription_required" });
   const body = await call("pandas");
   expect(body.member).toBe(false);
   expect(body.entries.length).toBeGreaterThan(100);
   const open = body.entries.filter(e => !e.locked);
-  expect(open).toHaveLength(FREE_APIS);
+  // User request 2026-12-09: exactly one free API in each package/module accordion.
+  expect(open).toHaveLength(body.modules!.length);
+  for (const heading of body.modules!) expect(open.filter(e => (e.module ?? "More APIs") === heading)).toHaveLength(1);
   expect(open.every(e => e.summary && e.origin !== "name")).toBe(true);
   for (const e of body.entries.filter(x => x.locked)) expect(Object.keys(e).filter(key => key !== "path").sort()).toEqual(["kind", "locked", "module", "name", "origin", "status"]);
   // Module headings come with the list so the accordions work for visitors too (lib/api-modules.ts).

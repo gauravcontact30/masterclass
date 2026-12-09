@@ -24,14 +24,21 @@
 .model li > span { flex: none; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: #fff; color: var(--tint-ink); font-size: 13px; }
 .model p { margin: 0; text-align: left; font-size: 14.5px; line-height: 1.5; color: #3d3d3a; }
 
-.essentials { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
-.essentials a { display: grid; align-content: start; gap: 8px; height: 100%; padding: 15px 16px; border: 1px solid #e3e1d8; border-radius: 12px; background: #fff; color: inherit; text-decoration: none; transition: border-color .15s, transform .15s; }
-.essentials a:hover { border-color: #c9a48f; transform: translateY(-1px); }
+.essentials { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
+.essentials > li { display: grid; align-content: start; gap: 8px; min-width: 0; height: 100%; padding: 15px 16px; border: 1px solid #e3e1d8; border-radius: 12px; background: #fff; transition: border-color .15s, transform .15s; }
+.essentials > li:hover { border-color: #c9a48f; transform: translateY(-1px); }
+.essentialHead a { min-width: 0; color: inherit; text-decoration: none; }
+.essentialHead a:hover code { text-decoration: underline; text-underline-offset: 3px; }
+.essentials > li { grid-template-rows: auto auto auto 1fr auto; }
+.essentials > li > figure[data-bare] { align-self: stretch; min-height: 96px; }
+.essentials > li > figure { align-self: end; }
 .essentialHead { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 10px; }
-.essentialHead code { font-size: 15px; color: #8f3f23; overflow-wrap: anywhere; }
+.essentialHead { min-width: 0; }
+.essentialHead a { min-width: 0; overflow-wrap: anywhere; }
+.essentialHead code { font-size: 15px; color: #8f3f23; }
+.essentialHead small { flex: none; }
 .essentialHead small { font-size: 12.5px; }
 .essentialText { font-size: 14.5px; line-height: 1.5; color: #3d3d3a; }
-.signature { display: block; padding: 7px 10px; border-radius: 8px; background: #f5f4ed; color: #3d3d3a; font-size: 12.5px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
 .open { display: inline-flex; align-items: center; gap: 5px; font-size: 13px; color: #8f3f23; }
 
 .pitfalls { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
@@ -75,7 +82,7 @@
 .source { text-align: left; margin: 0; font-size: 13px; line-height: 1.5; color: #6b6a63; }
 .source a { color: #8f3f23; }
 .lockedTitle { overflow-wrap: anywhere; }
-.lockedSignature { margin: 0; padding: 13px 15px; border-radius: 10px; background: #f5f4ed; overflow-x: auto; font-size: 14px; }
+.lockedSignature { margin: 0; padding: 13px 15px; border-radius: 10px; background: #f5f4ed; font-size: 14px; white-space: pre-wrap; overflow-wrap: anywhere; }
 
 .shelf { display: grid; gap: 12px; margin: 0 0 22px; }
 .shelf h2 { margin: 0; font-size: 18px; font-weight: 600; color: #262624; }
@@ -93,10 +100,15 @@
   .notice { grid-template-columns: auto minmax(0, 1fr); }
   .noticeCta { grid-column: 1 / -1; }
 }
-@media (prefers-reduced-motion: reduce) { .essentials a, .shelfGrid a { transition: none; } .essentials a:hover, .shelfGrid a:hover { transform: none; } }
+@media (prefers-reduced-motion: reduce) { .essentials > li, .shelfGrid a { transition: none; } .essentials > li:hover, .shelfGrid a:hover { transform: none; } }
 
 /* The info icon sits in the card's top-right corner, over the name's row (user request 2026-12-04). */
 .mapRow { position: relative; }
 .mapRow > a, .mapRow > [data-locked] { padding-right: 62px; }
 .mapInfo { position: absolute; top: 12px; right: 36px; }
 .mapList .mapInfo svg { grid-column: auto; grid-row: auto; color: inherit; }
+
+/* The free API of each accordion (user request 2026-12-09): its module as code, and a "Free" tag on its row. */
+.essentialModule { width: max-content; max-width: 100%; padding: 2px 8px; border-radius: 6px; background: #eef4ec; color: #2f5d34; font: 12px/1.5 ui-monospace, SFMono-Regular, Consolas, monospace; overflow-wrap: anywhere; }
+.mapList .freeTag { width: max-content; flex: none; padding: 1px 8px; border-radius: 999px; background: #e3f2e6; color: #1f6a35; font-size: 11.5px; font-weight: 600; }
+.mapRow[data-free] > a { border-color: #bfdcc6; background: #f6fbf7; }

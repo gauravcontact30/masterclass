@@ -1,21 +1,25 @@
 import "server-only";
 /**
- * What the API Docs pages may send to the browser. Non-members get the five short entries of each technology
- * (FREE_APIS) and the names of the rest; parameters, examples and practice are only ever read for members. The client
- * components receive these as props, so lib/api-docs-details.ts and lib/api-docs-agentic.ts stay out of the bundle.
+ * What the API Docs pages may send to the browser (user request 2026-12-09: "only 1 API must be unlocked in each
+ * accordion for free and rest must be locked"). Non-members get one API per package/module accordion
+ * (freeApiNames, the same headings everywhere: lib/server/api-modules.ts) and the names of the rest; parameters,
+ * examples and practice are only ever read for members and for those free APIs. The client components receive these
+ * as props, so lib/api-docs-details.ts and lib/api-docs-agentic.ts stay out of the bundle.
  */
 import { API_PACKAGES, type ApiEntry, type ApiPackage } from "@/lib/api-docs";
 import { agenticSection, agenticSections, AGENTIC_PACKAGE_IDS } from "@/lib/api-docs-agentic";
 import { API_DETAILS } from "@/lib/api-docs-details";
-import { FIELD_GUIDES, FREE_APIS, fieldGuide } from "@/lib/api-field-guides";
+import { FIELD_GUIDES, fieldGuide } from "@/lib/api-field-guides";
 import { shortDefinition } from "@/lib/notes-study";
 import { officialApiCard } from "./official-content";
+import type { DocParam } from "@/lib/api-signature";
 import { moduleIndex } from "./api-modules";
 
-export type ApiPreview = ApiEntry & { summary: string; signature: string };
+/** A free API as a non-member sees it; `module` is the accordion it opens in. */
+export type ApiPreview = ApiEntry & { summary: string; signature: string; module?: string; /** The documented parameters, in order: name, type and what each is for, from the official docs. */ docParams?: DocParam[] };
 export type ApiGuideCard = { id: string; name: string; logo: string; tagline: string; version?: string; count: number };
 export type AgenticIndex = Record<string, { sections: string[]; of: Record<string, string> }>;
-export type ApiMapRow = ApiEntry & { summary: string; module: string; path?: { from: string; full: string } };
+export type ApiMapRow = ApiEntry & { summary: string; module: string; path?: { from: string; full: string }; /** Open to everyone: the free API of its accordion. */ free?: boolean };
 
 const plain = (text: string) => text.replace(/`/g, "");
 
@@ -25,22 +29,78 @@ export function storedSummary(pkg: ApiPackage, name: string) {
   return text ? shortDefinition(plain(text), 150) : "";
 }
 
-/** A technology's free entries: its field guide's essentials, else its first written stable identifiers. */
-export function apiPreview(pkg: ApiPackage): ApiPreview[] {
-  const guide = fieldGuide(pkg.id);
-  if (guide) return guide.essentials.flatMap(item => {
-    const entry = pkg.entries.find(candidate => candidate.name === item.name);
-    return entry ? [{ ...entry, summary: item.summary, signature: item.signature }] : [];
-  });
-  const rows: ApiPreview[] = [];
-  for (const entry of pkg.entries) {
-    if (rows.length === FREE_APIS) break;
-    if (entry.status !== "s") continue;
-    const summary = storedSummary(pkg, entry.name);
-    if (summary) rows.push({ ...entry, summary, signature: API_DETAILS[`${pkg.id}:${entry.name}`]?.signature || officialApiCard(pkg.id, entry.name)?.syntax.split("\n")[0] || "" });
-  }
-  return rows;
+/** Whether an identifier's page has been written (a verified official card or the hand-written reference). */
+const isWritten = (pkg: ApiPackage, name: string) => Boolean(API_DETAILS[`${pkg.id}:${name}`] || officialApiCard(pkg.id, name));
+
+/**
+ * Whether an API's official card is about that API: its summary, syntax, example or source names it. About 3% of the
+ * generated cards describe a neighbour instead (react:ReactNode holds prerenderToNodeStream's card), so those are never
+ * picked as an accordion's free API or quoted in "Watch out". Names that are prose (concepts, "use client") always pass.
+ */
+export function cardMatches(pkg: ApiPackage, name: string): boolean {
+  const card = officialApiCard(pkg.id, name);
+  if (!card || /\s/.test(name)) return true;
+  const core = name.replace(/\(.*$/, "").split(/[.:/]/).filter(Boolean).pop() ?? name;
+  return core.length < 3 || `${card.summary} ${card.syntax} ${card.example.code} ${card.sourceUrl}`.toLowerCase().includes(core.toLowerCase());
 }
+
+const freeCache = new Map<string, Set<string>>();
+/**
+ * The one API a non-member can open in each accordion of a technology: the field guide's headline API when the
+ * accordion holds one, else its first written stable API, else its first written one, else its first API. Every
+ * other API is locked until a subscription. Cached per technology (the catalog and the cards are fixed per build).
+ */
+export function freeApiNames(pkg: ApiPackage): Set<string> {
+  const cached = freeCache.get(pkg.id);
+  if (cached) return cached;
+  const modules = moduleIndex(pkg);
+  const headline = fieldGuide(pkg.id)?.essentials.map(item => item.name) ?? [];
+  const groups = new Map<string, ApiEntry[]>();
+  for (const entry of pkg.entries) { const heading = modules.of[entry.name] ?? "More APIs"; groups.set(heading, [...(groups.get(heading) ?? []), entry]); }
+  const free = new Set<string>();
+  for (const items of groups.values()) {
+    const pick = headline.map(name => items.find(entry => entry.name === name)).find(Boolean)
+      ?? items.find(entry => entry.status === "s" && isWritten(pkg, entry.name) && cardMatches(pkg, entry.name))
+      ?? items.find(entry => isWritten(pkg, entry.name) && cardMatches(pkg, entry.name))
+      ?? items.find(entry => isWritten(pkg, entry.name))
+      ?? items[0];
+    if (pick) free.add(pick.name);
+  }
+  freeCache.set(pkg.id, free);
+  return free;
+}
+
+/** A technology's free APIs, one per accordion in the accordions' order, each with its short description and usage line. */
+/** A parameter description as the card's point-wise list shows it: its first sentence, at most 140 characters. */
+const noteLine = (text: string) => {
+  const flat = plain(text).replace(/\s+/g, " ").trim();
+  const first = /^.{20,140}?(?<!\b(?:e\.g|i\.e|etc|vs|approx))[.!?](?=\s+[A-Z(`]|$)/.exec(flat)?.[0] ?? flat;
+  return first.length > 140 ? `${first.slice(0, 139).trimEnd()}…` : first;
+};
+/**
+ * What each parameter of a free API is for (user request 2026-12-09: "syntax explanation pointwise for each different
+ * parameter"): the hand-written reference's list, else the official card's when the card is about this API.
+ */
+export function docParams(pkg: ApiPackage, name: string): DocParam[] | undefined {
+  const written = API_DETAILS[`${pkg.id}:${name}`]?.parameters;
+  const list = written?.length ? written : cardMatches(pkg, name) ? officialApiCard(pkg.id, name)?.parameters ?? [] : [];
+  const params = list.filter(item => item.name && item.description).map(item => ({ name: item.name.trim(), ...(item.type?.trim() ? { type: item.type.trim() } : {}), note: noteLine(item.description) }));
+  return params.length ? params : undefined;
+}
+
+export function apiPreview(pkg: ApiPackage): ApiPreview[] {
+  const free = freeApiNames(pkg), guide = fieldGuide(pkg.id), modules = moduleIndex(pkg);
+  const order = (entry: ApiEntry) => modules.sections.indexOf(modules.of[entry.name] ?? "More APIs");
+  return pkg.entries.filter(entry => free.has(entry.name)).sort((a, b) => order(a) - order(b)).map(entry => {
+    const item = guide?.essentials.find(essential => essential.name === entry.name);
+    const documented = docParams(pkg, entry.name);
+    return { ...entry, module: modules.of[entry.name] ?? "More APIs", summary: item?.summary ?? storedSummary(pkg, entry.name), ...(documented ? { docParams: documented } : {}),
+      signature: item?.signature ?? (API_DETAILS[`${pkg.id}:${entry.name}`]?.signature || officialApiCard(pkg.id, entry.name)?.syntax.split("\n")[0] || "") };
+  });
+}
+
+/** Whether a non-member may open this API's page. */
+export const isFreeApi = (pkg: ApiPackage, name: string) => freeApiNames(pkg).has(name);
 
 export const apiPreviews = () => Object.fromEntries(API_PACKAGES.map(pkg => [pkg.id, apiPreview(pkg)]));
 
@@ -64,9 +124,33 @@ export function agenticIndex(): AgenticIndex {
   }));
 }
 
-/** Every identifier for a technology page. Locked rows carry the name only: no summary reaches a non-member. */
+/** Every identifier for a technology page, under its accordion. Locked rows carry the name only: no summary reaches a non-member. */
 export function apiMapRows(pkg: ApiPackage, member: boolean): ApiMapRow[] {
   const free = new Map(apiPreview(pkg).map(item => [item.name, item.summary]));
   const modules = moduleIndex(pkg);
-  return pkg.entries.filter(entry => !free.has(entry.name)).map(entry => ({ ...entry, module: modules.of[entry.name] ?? "More APIs", ...(modules.paths[entry.name] ? { path: modules.paths[entry.name] } : {}), summary: member ? storedSummary(pkg, entry.name) : "" }));
+  return pkg.entries.map(entry => ({ ...entry, module: modules.of[entry.name] ?? "More APIs", ...(modules.paths[entry.name] ? { path: modules.paths[entry.name] } : {}),
+    ...(free.has(entry.name) ? { free: true } : {}), summary: free.get(entry.name) ?? (member ? storedSummary(pkg, entry.name) : "") }));
+}
+
+/**
+ * The "Watch out" tab beyond the field guide's pitfalls (user request 2026-12-09: "the best to the point learning
+ * contents" for every technology): the first gotcha of each free API's verified official card, one per API, so the
+ * warnings come from the official docs and name the API they apply to.
+ */
+export function apiWatchOuts(pkg: ApiPackage, max = 5): { api: string; text: string }[] {
+  const rows: { api: string; text: string }[] = [];
+  for (const item of apiPreview(pkg)) {
+    if (rows.length >= max) break;
+    if (!cardMatches(pkg, item.name)) continue;
+    const text = officialApiCard(pkg.id, item.name)?.gotchas.find(line => line.trim().length > 20);
+    if (text) rows.push({ api: item.name, text: plain(text).trim() });
+  }
+  return rows;
+}
+
+/** The "Topics" tab's map of the reference: each package/module accordion with how many APIs it holds, in order. */
+export function apiModuleMap(pkg: ApiPackage): { name: string; count: number }[] {
+  const modules = moduleIndex(pkg), counts = new Map<string, number>();
+  for (const entry of pkg.entries) { const heading = modules.of[entry.name] ?? "More APIs"; counts.set(heading, (counts.get(heading) ?? 0) + 1); }
+  return modules.sections.filter(name => counts.has(name)).map(name => ({ name, count: counts.get(name)! }));
 }

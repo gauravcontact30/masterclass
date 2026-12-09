@@ -1,4 +1,5 @@
 import { API_CATEGORIES, API_PACKAGES, API_TYPES } from "./api-docs";
+import type { DocParam } from "./api-signature";
 import { brandAssetFor } from "./media";
 import { CHECKED_AT, EXTRA_GUIDE_IDS, FIELD_GUIDES, fieldGuide } from "./api-field-guides";
 import { pickDaily, rotateDaily, takeDaily } from "./daily-rotation";
@@ -6,22 +7,28 @@ import { TECHY_PUZZLES } from "./techy-additional-examples";
 import { POLYGLOT, type PolyglotConcept } from "./landing-polyglot";
 import { TECHY_TOPICS, TECHY_VOCABULARY } from "./techy-content";
 import { publicShowcase, type ShowcaseSlide } from "./landing-api-showcase";
+import { apiModuleMap, apiPreview, apiWatchOuts } from "./server/api-previews";
 
 export type LandingTechyTopic = { id: string; title: string; category: string; summary: string; feature: string; question: string; answer: string; questionNumber: number; questionCount: number };
 export type LandingPuzzle = { title: string; code: string; output: string; explanation: string };
-/** One technology in the landing API Docs section: five short entries to read, then disabled names of the rest. */
+/** One technology in the landing API Docs section: the free API of each accordion to read, then disabled names of the rest. */
 export type LandingApiGuide = {
   id: string; name: string; logo: string; tagline: string; version?: string; install?: string; count: number;
-  free: { name: string; kind: string; summary: string; signature: string }[];
+  /** One free API per package/module accordion (user request 2026-12-09); `module` is the accordion's heading. */
+  free: { name: string; kind: string; summary: string; signature: string; module?: string; docParams?: DocParam[] }[];
   locked: { name: string; kind: string }[];
   /** Free field-guide detail (lib/api-field-guides.ts): the idea, how to think about it, and the mistakes its docs warn about. */
   idea?: string; mentalModel?: string[]; pitfalls?: string[]; source?: string; checked?: string;
   /** What the technology's API library covers, and its APIs counted by kind (largest first, the tail folded into "+"). */
   topics?: string[]; kinds?: ApiKindCount[];
+  /** "Watch out" from the official docs: the first gotcha of each free API's verified card (user request 2026-12-09). */
+  watch?: { api: string; text: string }[];
+  /** "Topics": the reference's package/module accordions with their API counts. */
+  modules?: { name: string; count: number }[];
 };
 export type ApiKindCount = { k: string; n: number };
 /** /api/landing/api-guides, per technology: a full field guide (id, name and logo included), or the short preview of one without. */
-export type LandingApiGuideEntry = Pick<LandingApiGuide, "tagline" | "count" | "free" | "locked" | "topics" | "kinds"> & Partial<LandingApiGuide>;
+export type LandingApiGuideEntry = Pick<LandingApiGuide, "tagline" | "count" | "free" | "locked" | "topics" | "kinds" | "watch" | "modules"> & Partial<LandingApiGuide>;
 
 /** A technology's APIs counted by kind, largest first; past `top` kinds the rest are folded into one "+" entry. */
 export function apiKindMix(entries: readonly { kind: string }[], top = 5): ApiKindCount[] {
@@ -46,18 +53,21 @@ export function featuredGuideIds(day = 0): string[] {
   return [...rotateDaily(core, day), ...aws].filter(guide => API_PACKAGES.some(pkg => pkg.id === guide.id)).map(guide => guide.id);
 }
 
+/** The free API of each accordion, as the landing sheet lists them: a one-line usage, never a whole page. */
+export const landingFree = (pkg: (typeof API_PACKAGES)[number]): LandingApiGuide["free"] =>
+  apiPreview(pkg).map(({ name, kind, summary, signature, module, docParams }) => ({ name, kind, summary, signature: signature.trim(), ...(module ? { module } : {}), ...(docParams ? { docParams } : {}) }));
+
 /** One field guide as the landing API Docs section shows it; `day` turns over the sample of locked names. */
 export function fieldGuideCard(id: string, day = 0): LandingApiGuide | undefined {
   const guide = fieldGuide(id), pkg = API_PACKAGES.find(item => item.id === id);
   if (!guide || !pkg) return undefined;
-  const kinds = new Map(pkg.entries.map(entry => [entry.name, entry.kind]));
-  const free = guide.essentials.filter(item => kinds.has(item.name));
+  const free = landingFree(pkg);
   const open = new Set(free.map(item => item.name));
   return {
     id: guide.id, name: guide.name, logo: guide.logo, tagline: guide.tagline, version: guide.version, install: guide.install, count: pkg.entries.length,
     idea: guide.idea, mentalModel: guide.mentalModel, pitfalls: guide.pitfalls, source: guide.source, checked: CHECKED_AT,
-    topics: pkg.topics, kinds: apiKindMix(pkg.entries),
-    free: free.map(item => ({ ...item, kind: kinds.get(item.name) ?? "" })),
+    topics: pkg.topics, kinds: apiKindMix(pkg.entries), watch: apiWatchOuts(pkg), modules: apiModuleMap(pkg),
+    free,
     locked: takeDaily(pkg.entries.filter(entry => !open.has(entry.name)), day, 8).map(({ name, kind }) => ({ name, kind })),
   };
 }
