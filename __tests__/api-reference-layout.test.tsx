@@ -68,7 +68,7 @@ test("the package index collapses to an icon rail with tooltips and remembers it
   expect(within(index).getByRole("button", { name: "Expand package list" })).toHaveAttribute("aria-expanded", "false");
   expect(within(index).queryByRole("button", { name: /Next\.js 16\+/ })).not.toBeInTheDocument();
   // Each rail icon carries its category summary as a tooltip.
-  expect(within(index).getByRole("button", { name: new RegExp(`^Testing, ${packagesIn("testing")} packages`) })).toHaveAttribute("data-tip", expect.stringContaining("Testing"));
+  expect(within(index).getByRole("button", { name: new RegExp(`^Testing & QA automation, ${packagesIn("testing")} packages`) })).toHaveAttribute("data-tip", expect.stringContaining("Testing"));
   expect(JSON.parse(localStorage.getItem("masterclass:api-index")!)).toMatchObject({ rail: true });
   unmount();
 

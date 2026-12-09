@@ -1,5 +1,6 @@
 import catalog from "./api-docs-catalog.json";
 import { AWS_CATEGORIES, AWS_PACKAGES } from "./api-docs-aws";
+import { QA_PACKAGES, QA_PLACEMENT } from "./api-docs-qa";
 import { AGENTIC_REFERENCE, LANGSERVE_PACKAGE } from "./api-docs-agentic";
 import { LANGFUSE_PACKAGE } from "./api-docs-langfuse";
 import PYTHON_REFERENCE from "./api-docs-python-reference.json";
@@ -33,7 +34,7 @@ const withReference = (pkg: ApiPackage): ApiPackage => {
   const known = new Set(pkg.entries.map(entry => entry.name));
   return { ...pkg, entries: [...pkg.entries, ...rows.filter(row => !known.has(row.name)).map(({ name, kind, status }) => ({ name, kind, status }))] };
 };
-export const API_PACKAGES: ApiPackage[] = [...catalog.packages.map(withKinds).map(withReference), withReference(LANGSERVE_PACKAGE), withReference(LANGFUSE_PACKAGE), withReference(DSA_PACKAGE), ...AWS_PACKAGES.map(({ category: _category, ...pkg }) => pkg)];
+export const API_PACKAGES: ApiPackage[] = [...catalog.packages.map(withKinds).map(withReference), withReference(LANGSERVE_PACKAGE), withReference(LANGFUSE_PACKAGE), withReference(DSA_PACKAGE), ...AWS_PACKAGES.map(({ category: _category, ...pkg }) => pkg), ...QA_PACKAGES.map(({ category: _category, ...pkg }) => pkg)];
 export const API_TYPES = catalog.types.map(type => type.k === "P" ? { ...type, label: "Property" } : type);
 export const API_STATUSES = [{ id: "s", label: "Stable" }, { id: "p", label: "Developer Preview" }, { id: "x", label: "Experimental" }, { id: "d", label: "Deprecated" }];
 
@@ -70,14 +71,16 @@ export function javascriptGroup(name: string) {
  * until it is placed here.
  */
 export const API_CATEGORIES: { id: string; label: string; packages: string[] }[] = [
-  { id: "agentic", label: "Agentic AI frameworks", packages: ["deepagents", "langchain", "langgraph", "integrations", "langsmith", "langserve", "langflow", "langfuse"] },
+  { id: "agentic", label: "Agentic AI frameworks", packages: ["deepagents", "langchain", "langgraph", "integrations", "langsmith", "langserve", "langflow", "langfuse", ...QA_PLACEMENT.agentic] },
   { id: "ai", label: "AI, ML & data science", packages: ["ai", "aitools", "agents", "numpy", "pandas", "polars", "scipy", "sklearn", "tensorflow", "pytorch", "keras", "seaborn", "plotly"] },
   { id: "languages", label: "Languages & runtimes", packages: ["javascript", "python", "typescript", "dsa", "go", "rust", "node", "jspuzzles"] },
   { id: "frontend", label: "Frontend & state", packages: ["react", "nextjs", "vue", "angular", "flutter", "tanstack", "redux", "zustand", "t3"] },
-  { id: "backend", label: "Backend, APIs & validation", packages: ["express", "fastapi", "nestjs", "graphql", "requests", "httpx", "scrapy", "pydantic", "zod", "conform"] },
+  { id: "backend", label: "Backend, APIs & validation", packages: ["express", "fastapi", "nestjs", "graphql", "requests", "httpx", "scrapy", "pydantic", "zod", "conform", ...QA_PLACEMENT.backend] },
   { id: "auth", label: "Auth & security", packages: ["authjs", "clerk", "kinde", "betterauth", "arcjet"] },
   { id: "data", label: "Databases & storage", packages: ["postgresql", "redis", "supabase", "prisma", "drizzle", "neon", "upstash"] },
-  { id: "testing", label: "Testing", packages: ["jest", "vitest", "rtl", "playwright", "cypress"] },
+  { id: "testing", label: "Testing & QA automation", packages: ["jest", "vitest", "rtl", "playwright", "cypress", ...QA_PLACEMENT.testing] },
+  // 2026-12-09: AI-powered test automation (lib/api-docs-qa.ts).
+  { id: "aitesting", label: "AI-powered test automation", packages: QA_PLACEMENT.aitesting },
   { id: "platform", label: "Tools, cloud & architecture", packages: ["git", "docker", "linux", "kubernetes", "devops", "n8n", "inngest", "systemdesign"] },
   ...AWS_CATEGORIES,
 ];

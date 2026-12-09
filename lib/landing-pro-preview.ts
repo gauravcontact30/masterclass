@@ -1,6 +1,6 @@
 import { API_CATEGORIES, API_PACKAGES, API_TYPES } from "./api-docs";
 import { brandAssetFor } from "./media";
-import { CHECKED_AT, FIELD_GUIDES, fieldGuide } from "./api-field-guides";
+import { CHECKED_AT, EXTRA_GUIDE_IDS, FIELD_GUIDES, fieldGuide } from "./api-field-guides";
 import { pickDaily, rotateDaily, takeDaily } from "./daily-rotation";
 import { TECHY_PUZZLES } from "./techy-additional-examples";
 import { POLYGLOT, type PolyglotConcept } from "./landing-polyglot";
@@ -42,7 +42,7 @@ export type LandingProPreview = {
 /** The technologies with a field guide, in the order the section lists them: the core guides rotate weekly and come
  * first (this week's pick leads), the AWS services follow. Only those with an API library. */
 export function featuredGuideIds(day = 0): string[] {
-  const core = FIELD_GUIDES.filter(g => !g.id.startsWith("aws-")), aws = FIELD_GUIDES.filter(g => g.id.startsWith("aws-"));
+  const core = FIELD_GUIDES.filter(g => !g.id.startsWith("aws-") && !EXTRA_GUIDE_IDS.has(g.id)), aws = FIELD_GUIDES.filter(g => g.id.startsWith("aws-"));
   return [...rotateDaily(core, day), ...aws].filter(guide => API_PACKAGES.some(pkg => pkg.id === guide.id)).map(guide => guide.id);
 }
 

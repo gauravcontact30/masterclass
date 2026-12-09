@@ -1,8 +1,8 @@
-/* Welcome rewards: the MCB Wallet (landing-rewards.tsx; redesigned 2026-12-08 "neat & clean"). A light mint ground sets
+/* Welcome rewards: the MCB Wallet (landing-rewards.tsx; redesigned 2026-12-08 "neat & clean", again 2026-12-09 "more animated, creative and professional"). A light mint ground sets
    it apart from the cream page; the page tokens are re-pointed here so the shared kicker and CTA
    (landing-section.module.css) take the green. One white panel holds the demo scratch card and the timeline; the
    card's gold foil is the one bold element. */
-.section { overflow: clip; border-block: 1px solid #cfe6da;
+.section { position: relative; isolation: isolate; overflow: clip; border-block: 1px solid #cfe6da;
   --nb-paper: #eef8f2; --nb-orange: #dcf0e4; --nb-cream-edge: #8cc5a6; --nb-rule-2: #cfe6da; --nb-rule: #dcefe4;
   --nb-button: #1f6b45; --nb-button-hover: #185837; --nb-ink: #1f6b45; --nb-ink-deep: #12422d;
   --mint-ink: #12422d; --mint: #1f6b45; --mint-soft: #dcf0e4; --gold: #c99a3c; --gold-deep: #8a6414; --line: #d6eadf; --muted: #5d6b63;
@@ -50,7 +50,7 @@
 .burst { position: absolute; left: 50%; top: 42%; width: 0; height: 0; pointer-events: none; }
 .burst i { position: absolute; width: 7px; height: 7px; border-radius: 2px; background: var(--gold); rotate: var(--a); animation: fly .9s ease-out both; }
 .burst i:nth-child(3n) { background: #2f8a5d; } .burst i:nth-child(3n + 1) { background: #e07a5f; }
-@keyframes fly { from { translate: 0 0; opacity: 1; } to { translate: calc(cos(var(--a)) * 120px) calc(sin(var(--a)) * 70px); opacity: 0; } }
+@keyframes fly { from { translate: 0 0; opacity: 1; } to { translate: calc(cos(var(--a)) * 130px * var(--r, 1)) calc(sin(var(--a)) * 80px * var(--r, 1)); rotate: calc(var(--a) + 240deg); opacity: 0; } }
 @keyframes pop { from { scale: .6; opacity: 0; } to { scale: 1; opacity: 1; } }
 .demoFoot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 .demoFoot small { font-size: 12.5px; color: rgba(255, 255, 255, .75); }
@@ -58,9 +58,31 @@
 .demoButton:hover { background: rgba(255, 255, 255, .18); }
 .demoButton:focus-visible { outline: 2px solid #f3d98f; outline-offset: 2px; }
 .srOnly { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-.methods { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
-.methods span { display: inline-flex; align-items: center; gap: 6px; padding: 5px 11px; border: 1px solid var(--line); border-radius: 99px; background: #f6fbf8; font-size: 12.5px; font-weight: 600; color: var(--mint-ink); }
-.methods svg { color: var(--mint); }
+
+/* The stage: a slowly turning aura behind the card and rupee coins drifting up past it. */
+.stage { position: relative; display: grid; place-items: center; width: 100%; max-width: 440px; padding: 10px 0; }
+.aura { position: absolute; inset: 8% 4%; z-index: 0; border-radius: 50%; background: conic-gradient(from var(--spin), rgba(243, 217, 143, .55), rgba(143, 211, 182, .5), rgba(201, 182, 242, .45), rgba(243, 185, 160, .45), rgba(243, 217, 143, .55)); filter: blur(38px); opacity: .75; pointer-events: none; }
+.stage .demoFrame { z-index: 1; }
+.coins { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
+.coins i { position: absolute; bottom: 6%; left: calc(4% + var(--n) * 15%); display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: linear-gradient(135deg, #f7e3a6, #c99a3c); color: #4a340a; font-size: 11px; font-style: normal; font-weight: 800; box-shadow: 0 4px 10px -4px rgba(138, 100, 20, .7); opacity: 0; }
+.coins i:nth-child(odd) { width: 15px; height: 15px; font-size: 9px; }
+/* The scratch meter: how close the foil is to opening. */
+.meter { display: block; height: 4px; margin-top: -6px; border-radius: 4px; background: rgba(255, 255, 255, .14); overflow: hidden; }
+.meter i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #f3d98f, #8fd3b6); transform-origin: left; scale: var(--m, 0) 1; transition: scale .3s ease; }
+/* A ring that pulses out from the revealed amount. */
+.ring { position: absolute; left: 50%; top: 42%; width: 70px; height: 70px; margin: -35px 0 0 -35px; border: 2px solid var(--gold); border-radius: 50%; opacity: 0; pointer-events: none; }
+/* The ticker: where a reward can land, scrolling under the card with soft edges. */
+.ticker { width: 100%; max-width: 420px; overflow: hidden; mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent); }
+.tickerTrack { display: flex; width: max-content; }
+.tickerTrack ul { display: flex; gap: 8px; margin: 0; padding: 0 8px 0 0; list-style: none; }
+.tickerTrack li { display: inline-flex; align-items: center; gap: 6px; padding: 5px 11px; border: 1px solid var(--line); border-radius: 99px; background: #f6fbf8; font-size: 12.5px; font-weight: 600; color: var(--mint-ink); white-space: nowrap; }
+.tickerTrack svg { color: var(--mint); }
+/* Moving light behind the whole section. */
+.glow { position: absolute; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
+.glow i { position: absolute; width: 420px; height: 420px; border-radius: 50%; filter: blur(70px); opacity: .45; }
+.glow i:nth-child(1) { left: -120px; top: 10%; background: #bfe6d2; }
+.glow i:nth-child(2) { right: -100px; top: 35%; background: #f4e2b0; }
+.glow i:nth-child(3) { left: 40%; bottom: -200px; background: #d9cdf3; opacity: .3; }
 
 /* The rail: a coin travelling from the wallet to where you paid; it glows on the "Back where you paid" step. */
 .rail { display: grid; grid-template-columns: auto minmax(60px, 1fr) auto; align-items: center; gap: 10px; width: 100%; max-width: 420px; }
@@ -86,24 +108,34 @@
 .statusBar { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: #e6effa; }
 .statusBar i { display: block; height: 100%; width: 100%; background: linear-gradient(90deg, #1d5d96, var(--mint)); transform-origin: left; }
 
-/* ---------- The timeline ---------- */
-.flowSide { display: grid; gap: 22px; min-width: 0; }
-.flowTitle { font-size: 13px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--mint); }
-.steps { position: relative; display: grid; gap: 20px; padding: 0; list-style: none; }
-.steps::before, .steps::after { content: ""; position: absolute; left: 17px; top: 18px; bottom: 18px; width: 2px; border-radius: 2px; background: var(--line); }
-/* The progress line fills to the active step. */
-.steps::after { bottom: auto; height: calc((100% - 36px) * var(--p, 0)); background: linear-gradient(var(--mint), var(--gold)); transition: height .6s cubic-bezier(.2, .7, .2, 1); }
-.steps li { position: relative; display: grid; grid-template-columns: 36px minmax(0, 1fr); gap: 14px; align-items: start; margin: -8px -10px; padding: 8px 10px; border-radius: 14px; transition: background-color .35s ease; }
-.steps li[data-state="on"] { background: linear-gradient(90deg, rgba(220, 240, 228, .7), transparent); }
-.steps li[data-state="on"] .stepIcon { scale: 1.08; box-shadow: inset 0 0 0 1.5px var(--mint), 0 0 0 5px rgba(31, 107, 69, .12); }
-.steps li[data-state="past"] .stepIcon { background: var(--mint-soft); }
-.stepIcon:focus-visible { outline: 2px solid var(--mint); outline-offset: 3px; }
-.stepIcon { position: relative; z-index: 1; display: grid; place-items: center; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 50%; cursor: pointer; transition: scale .3s ease, box-shadow .3s ease, background-color .3s ease; background: #fff; color: var(--mint); box-shadow: inset 0 0 0 1.5px var(--nb-cream-edge); }
-.steps li:nth-child(2) .stepIcon { background: linear-gradient(135deg, #f3d98f, #c99a3c); color: #4a340a; box-shadow: none; }
+/* ---------- The timeline: step cards, each a button, joined by connectors (redesigned 2026-12-09) ---------- */
+.flowSide { display: grid; gap: 20px; min-width: 0; }
+.flowTitle { display: flex; align-items: center; gap: 10px; font-size: 13px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--mint); }
+.flowTitle::after { content: ""; flex: 1; height: 1px; background: linear-gradient(90deg, var(--line), transparent); }
+.steps { display: grid; gap: 10px; padding: 0; list-style: none; }
+.steps li { position: relative; }
+/* The connector from this node down to the next; it fills once the step is behind us. */
+.steps li:not(:last-child)::before, .steps li:not(:last-child)::after { content: ""; position: absolute; left: 33px; top: 58px; bottom: -16px; width: 2px; border-radius: 2px; background: var(--line); }
+.steps li:not(:last-child)::after { background: linear-gradient(var(--mint), var(--gold)); transform-origin: top; scale: 1 0; transition: scale .6s cubic-bezier(.2, .7, .2, 1); }
+.steps li[data-state="past"]:not(:last-child)::after { scale: 1 1; }
+.stepRow { position: relative; display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 14px; align-items: start; width: 100%; padding: 12px 14px; overflow: hidden;
+  border: 1px solid transparent; border-radius: 16px; background: transparent; color: inherit; text-align: left; cursor: pointer;
+  transition: background-color .35s ease, border-color .35s ease, box-shadow .35s ease, translate .35s cubic-bezier(.2, .7, .2, 1); }
+.stepRow:hover { background: rgba(238, 248, 242, .7); }
+.stepRow:focus-visible { outline: 2px solid var(--mint); outline-offset: 2px; }
+.steps li[data-state="on"] .stepRow { translate: 6px 0; border-color: #bfe0cd; background: linear-gradient(100deg, #f1faf5 0%, #fff 70%); box-shadow: 0 18px 36px -26px rgba(18, 66, 45, .55); }
+.stepNode { position: relative; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 14px; background: #fff; color: var(--mint); box-shadow: inset 0 0 0 1.5px var(--nb-cream-edge); transition: background-color .35s ease, color .35s ease, box-shadow .35s ease, rotate .4s ease; }
+.stepNode i { position: absolute; right: -6px; top: -6px; display: grid; place-items: center; min-width: 19px; height: 19px; padding: 0 4px; border: 2px solid #fff; border-radius: 99px; background: var(--mint-ink); color: #fff; font-size: 10.5px; font-style: normal; font-weight: 800; }
+.steps li[data-state="past"] .stepNode { background: var(--mint-soft); box-shadow: none; }
+.steps li[data-state="on"] .stepNode { rotate: -6deg; background: linear-gradient(135deg, #2a8a5c, var(--mint-ink)); color: #fff; box-shadow: 0 10px 20px -10px rgba(18, 66, 45, .8), 0 0 0 5px rgba(31, 107, 69, .12); }
+.steps li:nth-child(2)[data-state="on"] .stepNode { background: linear-gradient(135deg, #f3d98f, #c99a3c); color: #4a340a; box-shadow: 0 10px 20px -10px rgba(138, 100, 20, .9), 0 0 0 5px rgba(201, 154, 60, .16); }
+.stepBody { display: grid; gap: 3px; min-width: 0; }
 .stepHead { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
 .stepHead b { font-size: 16px; font-weight: 650; color: var(--mint-ink); }
 .stepHead small { padding: 1px 8px; border-radius: 99px; background: var(--mint-soft); font-size: 11.5px; font-weight: 650; color: var(--mint); }
-.stepNote { margin-top: 3px; font-size: 14.5px; line-height: 1.5; color: var(--muted); }
+.stepNote { font-size: 14.5px; line-height: 1.5; color: var(--muted); }
+/* The countdown to the next step, along the card's foot; it waits while the visitor is reading. */
+.stepTimer { position: absolute; left: 14px; right: 14px; bottom: 0; height: 3px; border-radius: 3px 3px 0 0; background: linear-gradient(90deg, var(--mint), var(--gold)); transform-origin: left; scale: 0 1; }
 .cta { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; padding-top: 4px; }
 .secondary { font-size: 14.5px; font-weight: 600; color: var(--mint); text-underline-offset: 3px; }
 .mine { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 10px 14px; border: 1px dashed var(--nb-cream-edge); border-radius: 12px; background: #f6fbf8; font-size: 14px; color: var(--mint-ink); }
@@ -114,11 +146,15 @@
 .section .promises { margin-top: clamp(24px, 3vw, 36px); }
 .section .terms { margin-top: 18px; }
 .promises { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; margin-top: clamp(18px, 2.4vw, 28px); padding: 0; list-style: none; }
-.promises li { display: flex; align-items: flex-start; gap: 12px; padding: 16px 18px; box-shadow: 0 16px 30px -28px rgba(18, 66, 45, .5); border: 1px solid var(--line); border-radius: 16px; background: rgba(255, 255, 255, .7); }
+.promises li { position: relative; overflow: hidden; display: flex; align-items: flex-start; gap: 12px; padding: 18px 18px 16px; transition: translate .3s cubic-bezier(.2, .7, .2, 1), box-shadow .3s ease, border-color .3s ease; box-shadow: 0 16px 30px -28px rgba(18, 66, 45, .5); border: 1px solid var(--line); border-radius: 16px; background: rgba(255, 255, 255, .7); }
+.promises li::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 3px; background: linear-gradient(90deg, var(--mint), var(--gold)); transform-origin: left; scale: 0 1; transition: scale .4s cubic-bezier(.2, .7, .2, 1); }
+.promises li:hover { translate: 0 -4px; border-color: #bfe0cd; box-shadow: 0 22px 36px -26px rgba(18, 66, 45, .6); }
+.promises li:hover::before { scale: 1 1; }
+.promises li:hover .promiseIcon { rotate: -8deg; scale: 1.08; background: var(--mint); color: #fff; }
 .promises li > span:last-child { display: grid; gap: 2px; }
 .promises b { font-size: 14.5px; font-weight: 650; color: var(--mint-ink); }
 .promises small { font-size: 13px; line-height: 1.4; color: var(--muted); }
-.promiseIcon { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 10px; background: var(--mint-soft); color: var(--mint); }
+.promiseIcon { flex: none; display: grid; place-items: center; width: 38px; height: 38px; transition: rotate .3s ease, scale .3s ease, background-color .3s ease, color .3s ease; border-radius: 10px; background: var(--mint-soft); color: var(--mint); }
 .terms { display: flex; align-items: flex-start; gap: 8px; margin-top: 14px; font-size: 12.5px; line-height: 1.5; color: var(--muted); }
 .terms svg { flex: none; margin-top: 2px; }
 
@@ -130,8 +166,7 @@
   .section:not([data-in]) :is(.panel, .promises li, .steps li, .terms) { opacity: 0; translate: 0 18px; }
   .section[data-in] .panel { animation: rise .7s cubic-bezier(.2, .7, .2, 1) both; }
   .section[data-in] .steps li { animation: rise .6s cubic-bezier(.2, .7, .2, 1) both; animation-delay: calc(.25s + var(--i, 0) * .09s); }
-  .section[data-in] .promises li { animation: rise .6s cubic-bezier(.2, .7, .2, 1) both; }
-  .section[data-in] .promises li:nth-child(2) { animation-delay: .08s; } .section[data-in] .promises li:nth-child(3) { animation-delay: .16s; } .section[data-in] .promises li:nth-child(4) { animation-delay: .24s; }
+  .section[data-in] .promises li { animation: rise .6s cubic-bezier(.2, .7, .2, 1) both; animation-delay: calc(var(--i, 0) * .08s); }
   .section[data-in] .terms { animation: rise .6s ease .3s both; }
   .cardSide { animation: float 6s ease-in-out infinite; }
   .demoFrame { animation: spin 9s linear infinite; }
@@ -141,9 +176,24 @@
   .status { animation: swap .45s cubic-bezier(.2, .7, .2, 1) both; }
   .status[data-state="paid"] .statusIcon { animation: pop .45s cubic-bezier(.2, 1.5, .4, 1) .15s both; }
   .statusBar i { animation: fill 3.4s linear both; }
+  .aura { animation: spin 14s linear infinite; }
+  .coins i { animation: drift 5.5s ease-in infinite; animation-delay: calc(var(--n) * .8s); }
+  .tickerTrack { animation: ticker 26s linear infinite; }
+  .ticker:hover .tickerTrack { animation-play-state: paused; }
+  .ring { animation: ripple 1.4s ease-out .1s 2 both; }
+  .stepTimer { animation: fill var(--d, 3.6s) linear both; }
+  .stepTimer[data-paused] { animation-play-state: paused; }
+  .steps li[data-state="on"] .stepNode svg { animation: pop .45s cubic-bezier(.2, 1.5, .4, 1) both; }
+  .glow i { animation: roam 18s ease-in-out infinite alternate; }
+  .glow i:nth-child(2) { animation-duration: 22s; animation-delay: -6s; } .glow i:nth-child(3) { animation-duration: 26s; animation-delay: -12s; }
+  .promiseIcon svg { transition: scale .3s ease; }
   .railCoin { animation: travel 2.6s cubic-bezier(.45, 0, .2, 1) infinite; }
   .rail[data-step="return"] .railCoin { animation-duration: 1.6s; }
 }
+@keyframes drift { 0% { opacity: 0; translate: 0 0; rotate: 0deg; } 15% { opacity: .9; } 70% { opacity: .7; } 100% { opacity: 0; translate: 18px -260px; rotate: 200deg; } }
+@keyframes ticker { to { translate: -50% 0; } }
+@keyframes ripple { from { opacity: .8; scale: .6; } to { opacity: 0; scale: 2.6; } }
+@keyframes roam { 0% { translate: 0 0; } 50% { translate: 80px -50px; } 100% { translate: -60px 40px; } }
 @keyframes swap { from { opacity: 0; translate: 0 8px; filter: blur(2px); } to { opacity: 1; translate: 0 0; filter: none; } }
 @keyframes fill { from { scale: 0 1; } to { scale: 1 1; } }
 @keyframes spin { to { --spin: 360deg; } }
@@ -153,4 +203,4 @@
 @keyframes float { 0%, 100% { translate: 0 0; } 50% { translate: 0 -6px; } }
 @keyframes shine { 0% { background-position: -150% 0; } 45%, 100% { background-position: 250% 0; } }
 @keyframes travel { 0% { left: 0; scale: .7; opacity: 0; } 15% { opacity: 1; scale: 1; } 85% { opacity: 1; scale: 1; } 100% { left: calc(100% - 22px); scale: .7; opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .demo, .prizeAmount, .burst i, .steps::after, .steps li, .stepIcon { transition: none; animation: none; } .burst { display: none; } .demoFrame { transform: none; } .sparkles, .hint { display: none; } }
+@media (prefers-reduced-motion: reduce) { .demo, .prizeAmount, .burst i, .steps li::after, .stepRow, .stepNode, .meter i { transition: none; animation: none; } .burst { display: none; } .demoFrame { transform: none; } .sparkles, .hint, .coins, .ring, .stepTimer { display: none; } .tickerTrack ul[aria-hidden] { display: none; } .tickerTrack { flex-wrap: wrap; width: auto; } .ticker { mask-image: none; } }

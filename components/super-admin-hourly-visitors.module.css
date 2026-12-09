@@ -4,7 +4,7 @@
   --gold: #c99a16; --gold-ink: #6b5005; --gold-bg: #fff8e1; --gold-rule: #f0d98a;
   --silver: #8d98a7; --silver-ink: #3e4855; --silver-bg: #f4f6f9; --silver-rule: #d3d9e2;
   --bronze: #b8692e; --bronze-ink: #6a3510; --bronze-bg: #fcf1e8; --bronze-rule: #eccbb0;
-  display: grid; gap: 16px; min-width: 0; margin: 0 0 26px; padding: 18px; border: 1px solid var(--rule); border-radius: 16px; background: #fff; color: var(--text); box-shadow: 0 16px 32px -30px rgba(20, 20, 19, .5);
+  display: grid; gap: 16px; min-width: 0; margin: 0 0 14px; padding: 16px; border: 1px solid var(--rule); border-radius: 16px; background: #fff; color: var(--text); box-shadow: 0 16px 32px -30px rgba(20, 20, 19, .5);
 }
 .wait { margin: 0; font-size: 13.5px; color: var(--soft); }
 .srOnly { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }

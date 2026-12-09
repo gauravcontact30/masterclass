@@ -3,6 +3,7 @@ import { LANGFLOW_DETAILS } from "./api-docs-langflow";
 import { LANGFUSE_DETAILS } from "./api-docs-langfuse";
 import { AGENTIC_DETAILS } from "./api-docs-agentic";
 import { AWS_DETAILS } from "./api-docs-aws-details";
+import { QA_DETAILS } from "./api-docs-qa-details";
 import { MORE_AUTHORED_DETAILS } from "./api-docs-more-details";
 
 export type ApiDetail = { packageName: string; description: string; signature: string; parameters: { name: string; type: string; description: string }[]; returns: string; notes: string[]; useCases: string[]; code: string; language: CodeLanguage; source: string; related: string[] };
@@ -564,4 +565,5 @@ export const API_DETAILS: Record<string, ApiDetail> = {
   ...LANGFUSE_DETAILS,
   ...AGENTIC_DETAILS,
   ...AWS_DETAILS,
+  ...QA_DETAILS,
 };

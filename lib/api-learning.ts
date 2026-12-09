@@ -101,10 +101,16 @@ function scriptProject(pkg: ApiPackage, entry: ApiEntry, detail: ApiDetail, read
       bash: { file: "/commands.sh", how: "Run the commands in a terminal with the CLI installed and configured." },
       hcl: { file: "/main.tf", how: "Save it in a Terraform module, then run terraform init and terraform plan." },
       dockerfile: { file: "/Dockerfile", how: "Save it as Dockerfile, then run docker build." },
+      // Java test-automation examples: a test class for a Maven or Gradle project with the library on the test classpath.
+      java: { file: "/src/test/java/ExampleTest.java", how: `Add ${pkg.name} to the test dependencies of a Maven or Gradle project, save this class under src/test/java, then run mvn test or gradle test.` },
       // n8n expressions and system-design outlines: worked text, not a program (2026-12-08: these had no project at all).
       text: pkg.id === "n8n"
         ? { file: "/expression.txt", how: "Paste it into the matching field of a node in your n8n workflow, then run the node to see the result." }
-        : { file: "/outline.txt", how: "Work through the outline with the notes in README.md, then sketch it for your own system." },
+        : pkg.id === "robot-framework"
+          ? { file: "/tests/example.robot", how: "pip install robotframework and the library it imports, save this as a .robot file, then run robot tests/." }
+          : pkg.id === "mabl" || pkg.id === "testim"
+            ? { file: "/steps.txt", how: `Recreate these steps in ${pkg.name}, or run the CLI commands they include from your CI pipeline.` }
+            : { file: "/outline.txt", how: "Work through the outline with the notes in README.md, then sketch it for your own system." },
     };
     const config = CONFIG[detail.language];
     if (config) return { title: `${entry.name} in practice`, template: "local", entry: config.file, dependencies: {}, files: [
@@ -147,8 +153,11 @@ function scriptProject(pkg: ApiPackage, entry: ApiEntry, detail: ApiDetail, read
 }
 
 // Python-ecosystem packages render their examples as Python; everything else as TypeScript.
-const PYTHON_PACKAGES = new Set(["python", "numpy", "pandas", "polars", "scipy", "sklearn", "tensorflow", "pytorch", "keras", "fastapi", "seaborn", "plotly", "requests", "httpx", "scrapy", "pydantic", "deepagents", "langchain", "langgraph", "integrations", "langsmith", "langserve", "langflow", "langfuse"]);
-export const apiCodeLanguage = (packageId: string): CodeLanguage => PYTHON_PACKAGES.has(packageId) ? "python" : "typescript";
+const PYTHON_PACKAGES = new Set(["python", "numpy", "pandas", "polars", "scipy", "sklearn", "tensorflow", "pytorch", "keras", "fastapi", "seaborn", "plotly", "requests", "httpx", "scrapy", "pydantic", "deepagents", "langchain", "langgraph", "integrations", "langsmith", "langserve", "langflow", "langfuse", "pytest", "celery", "crewai", "autogen", "browser-use"]);
+// Java test tools (2026-12-09) render their examples as Java; Robot Framework, Mabl and Testim as plain text.
+const JAVA_PACKAGES = new Set(["playwright-java", "selenium", "rest-assured", "appium", "junit5", "applitools"]);
+const TEXT_PACKAGES = new Set(["robot-framework", "mabl", "testim"]);
+export const apiCodeLanguage = (packageId: string): CodeLanguage => PYTHON_PACKAGES.has(packageId) ? "python" : JAVA_PACKAGES.has(packageId) ? "java" : TEXT_PACKAGES.has(packageId) ? "text" : "typescript";
 
 /**
  * The reference every identifier can always show: only the facts the catalog

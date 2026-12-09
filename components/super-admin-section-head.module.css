@@ -46,3 +46,12 @@
 .progress i { display: block; height: 100%; background: linear-gradient(90deg, #d97757, #e9b949); transition: width .3s ease; }
 @media (prefers-reduced-motion: reduce) { .ring, .live i, .track { animation: none; } .progress i { transition: none; } }
 @media (max-width: 640px) { .pageInfo > span:first-child { display: none; } .head { padding: 12px 12px 12px 16px; } .head h2 { font-size: 19px; } .question { font-size: 12.5px; } .ghost { font-size: 70px; bottom: -14px; } .badge { width: 36px; height: 36px; } }
+
+/* Compact Overview (user request 2026-12-09): slimmer section bands so more of each section fits on screen. */
+.head { gap: 12px; margin-top: 10px; margin-bottom: 2px; padding: 10px 14px 10px 16px; border-radius: 14px; }
+.badge { width: 34px; height: 34px; border-radius: 11px; }
+.badge svg { width: 16px; height: 16px; }
+.head h2 { margin-top: 2px; font-size: 19px; }
+.question { margin-top: 2px; font-size: 12.5px; line-height: 1.45; }
+.ghost { right: 12px; bottom: -16px; font-size: 68px; }
+@media (max-width: 640px) { .question { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; } }

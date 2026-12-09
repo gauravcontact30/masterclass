@@ -19,7 +19,7 @@ export function ApiTechGuide({ pkg, guide, free, rows, member, modules, headingP
   const about = pkg.description.charAt(0).toUpperCase() + pkg.description.slice(1);
   return <div className={styles.page}>
     <DashboardPageHeader eyebrow={guide ? "API Docs / Field guide" : "API Docs / Technology"} title={pkg.name} description={guide?.tagline ?? about}
-      icon={guide ? <Image src={guide.logo} alt={`${pkg.name} logo`} aria-hidden="true" width={16} height={16} unoptimized={guide.logo.endsWith(".svg")} /> : <BrandMark label={pkg.name} size={16} />} />
+      icon={guide?.logo ? <Image src={guide.logo} alt={`${pkg.name} logo`} aria-hidden="true" width={16} height={16} unoptimized={guide.logo.endsWith(".svg")} /> : <BrandMark label={pkg.name} size={16} />} />
     <section className={styles.hero} aria-label={`${pkg.name} at a glance`}>
       <p className={styles.idea}>{guide?.idea ?? about}</p>
       <dl className={styles.heroFacts}>

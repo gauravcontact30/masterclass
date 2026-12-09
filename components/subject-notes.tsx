@@ -16,6 +16,7 @@ import type { ExamDictionary } from "@/lib/exam-locale";
 import { useExamLocale, useExamShards } from "./exam-locale";
 import { savedLanguage, useLanguage } from "./language-provider";
 import { PapersLibrary } from "./subject-notes-library";
+import { JumpNav } from "./section-jump-nav";
 import { PillPager } from "./pill-pager";
 import { SmartSearch } from "./smart-search";
 import styles from "./subject-notes.module.css";
@@ -636,9 +637,9 @@ function Workspace({ chapter, number, subject, SubjectIcon, board, boardName, cl
       </div>
     </header>
 
-    <nav className={styles.jump} aria-label={t("Sections of this chapter", "इस अध्याय के भाग")}>
-      {SECTIONS.map(([id, en, hindi], i) => <a key={id} href={`#notes-${id}`} aria-current={active === id ? "true" : undefined} onClick={event => { event.preventDefault(); document.getElementById(`notes-${id}`)?.scrollIntoView({ behavior: "smooth", block: "start" }); setActive(id); }}><i aria-hidden="true">{i + 1}</i>{hi ? hindi : en}</a>)}
-    </nav>
+    <JumpNav prefix="notes-" label={t("Sections of this chapter", "इस अध्याय के भाग")} prevLabel={t("Previous sections", "पिछले भाग")} nextLabel={t("More sections", "और भाग")}
+      items={SECTIONS.map(([id, en, hindi]) => ({ id, label: hi ? hindi : en }))} active={active}
+      onJump={id => { document.getElementById(`notes-${id}`)?.scrollIntoView({ behavior: "smooth", block: "start" }); setActive(id); }} />
 
     <section id="notes-overview" className={styles.part} aria-labelledby="notes-overview-title">
       <h3 id="notes-overview-title"><Sparkles size={17} aria-hidden="true" />{t("Overview", "सार")}</h3>

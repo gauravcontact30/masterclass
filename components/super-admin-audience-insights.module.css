@@ -1,6 +1,6 @@
 /* Overview → live tracking, brief visitors, engaging content, routes and countries (super-admin-audience-insights.tsx).
    Each panel takes a tone like the other Overview regions. */
-.panel { --c: #1f6b45; --c-soft: #dcf1e5; --c-wash: #f4fbf7; --c-edge: #cfe8da; display: grid; gap: 14px; margin-bottom: 22px; padding: 16px; border: 1px solid var(--c-edge); border-radius: 16px; background: var(--c-wash); color: #3d3d3a; min-width: 0; }
+.panel { --c: #1f6b45; --c-soft: #dcf1e5; --c-wash: #f4fbf7; --c-edge: #cfe8da; display: grid; gap: 12px; margin-bottom: 14px; padding: 14px; border: 1px solid var(--c-edge); border-radius: 16px; background: var(--c-wash); color: #3d3d3a; min-width: 0; }
 .panel[data-tone="butter"] { --c: #7a5d10; --c-soft: #f7edcc; --c-wash: #fffbef; --c-edge: #ece3c4; }
 .panel[data-tone="lavender"] { --c: #5b4388; --c-soft: #ebe4f8; --c-wash: #faf8fe; --c-edge: #e2d8f4; }
 .panel[data-tone="sky"] { --c: #1d4f86; --c-soft: #dde9f8; --c-wash: #f6f9fe; --c-edge: #d3e2f4; }

@@ -1,30 +1,33 @@
 /*
- * Tech Notes (Tech Pro dashboard, user request 2026-12-08): study notes for every topic of 42 technologies, each in its
+ * Tech Notes (Tech Pro dashboard, user request 2026-12-08): study notes for every topic of 55 technologies, each in its
  * category. This module holds what the page needs before any notes load (categories, technologies, the topic shape);
  * the notes themselves live in lib/tech-notes/content and are served by app/api/tech-notes, which locks all but the
  * first topic of a technology for accounts without a membership, as Subject Notes does.
  */
 
-export type TechCategoryId = "agentic" | "languages" | "frontend" | "backend" | "data" | "auth" | "testing" | "automation" | "foundations";
+export type TechCategoryId = "agentic" | "languages" | "frontend" | "backend" | "data" | "auth" | "testing" | "aitesting" | "automation" | "foundations";
 export type TechId =
-  | "langchain" | "langgraph" | "langserve" | "langflow" | "langfuse"
+  | "langchain" | "langgraph" | "langserve" | "langflow" | "langfuse" | "crewai" | "autogen" | "browser-use"
   | "javascript" | "typescript" | "python" | "rust"
   | "react" | "nextjs" | "vue" | "zustand" | "redux-toolkit" | "tanstack" | "t3"
   | "nodejs" | "nestjs" | "fastapi" | "graphql" | "pydantic" | "zod" | "conform"
   | "numpy" | "pandas" | "redis" | "upstash" | "neon" | "supabase"
   | "clerk" | "kinde" | "better-auth" | "arcjet"
   | "jest" | "vitest" | "rtl" | "playwright" | "cypress"
-  | "n8n" | "inngest"
+  | "selenium" | "rest-assured" | "appium" | "junit5" | "pytest" | "robot-framework"
+  | "applitools" | "mabl" | "testim"
+  | "n8n" | "inngest" | "celery"
   | "system-design" | "dsa";
 
 export const TECH_CATEGORIES: { id: TechCategoryId; name: string; line: string }[] = [
-  { id: "agentic", name: "Agentic AI", line: "Chains, graphs, serving and tracing" },
+  { id: "agentic", name: "Agentic AI", line: "Chains, graphs, crews and browser agents" },
   { id: "languages", name: "Languages", line: "JavaScript, TypeScript, Python, Rust" },
   { id: "frontend", name: "Frontend & state", line: "React, Next.js, Vue and their state" },
   { id: "backend", name: "Backend & validation", line: "Servers, APIs and schemas" },
   { id: "data", name: "Data & databases", line: "Arrays, frames, caches and Postgres" },
   { id: "auth", name: "Auth & security", line: "Sign-in, sessions and protection" },
-  { id: "testing", name: "Testing", line: "Unit, component and end-to-end" },
+  { id: "testing", name: "Testing & QA", line: "Unit, end-to-end, API and mobile" },
+  { id: "aitesting", name: "AI test automation", line: "Visual AI and self-healing tests" },
   { id: "automation", name: "Workflows & jobs", line: "Automations and durable functions" },
   { id: "foundations", name: "CS foundations", line: "System design and algorithms" },
 ];
@@ -37,6 +40,9 @@ export const TECHNOLOGIES: TechInfo[] = [
   { id: "langserve", name: "LangServe", category: "agentic", mark: "LS", line: "Runnables as REST APIs", color: "#3d6b4f" },
   { id: "langflow", name: "LangFlow", category: "agentic", mark: "LF", line: "Visual flow builder", color: "#7a3fb0" },
   { id: "langfuse", name: "Langfuse", category: "agentic", mark: "Lf", line: "LLM tracing and evals", color: "#b3261e" },
+  { id: "crewai", name: "CrewAI", category: "agentic", mark: "Cr", line: "Role-based agent crews", color: "#c2410c" },
+  { id: "autogen", name: "Microsoft AutoGen", category: "agentic", mark: "AG", line: "Multi-agent conversations", color: "#1f5fae" },
+  { id: "browser-use", name: "Browser-Use", category: "agentic", mark: "BU", line: "AI agents that drive browsers", color: "#3b3a8c" },
 
   { id: "javascript", name: "JavaScript", category: "languages", mark: "JS", line: "The language of the web", color: "#8a6a00" },
   { id: "typescript", name: "TypeScript", category: "languages", mark: "TS", line: "Types for JavaScript", color: "#2f5f9e" },
@@ -76,9 +82,19 @@ export const TECHNOLOGIES: TechInfo[] = [
   { id: "rtl", name: "React Testing Library", category: "testing", mark: "TL", line: "Test like a user", color: "#a3261e" },
   { id: "playwright", name: "Playwright", category: "testing", mark: "Pw", line: "Cross-browser end-to-end", color: "#2f7a4f" },
   { id: "cypress", name: "Cypress", category: "testing", mark: "Cy", line: "In-browser end-to-end", color: "#2b4a5e" },
+  { id: "selenium", name: "Selenium (Java)", category: "testing", mark: "Se", line: "WebDriver browser automation", color: "#3d7a2f" },
+  { id: "rest-assured", name: "REST Assured", category: "testing", mark: "RA", line: "Java API testing DSL", color: "#2d6a5e" },
+  { id: "appium", name: "Appium", category: "testing", mark: "Ap", line: "Mobile app automation", color: "#6b3fa0" },
+  { id: "junit5", name: "JUnit 5", category: "testing", mark: "J5", line: "The Java test framework", color: "#a3461a" },
+  { id: "pytest", name: "Pytest", category: "testing", mark: "Pt", line: "Python testing with fixtures", color: "#1f6f8b" },
+  { id: "robot-framework", name: "Robot Framework", category: "testing", mark: "RF", line: "Keyword-driven automation", color: "#23222b" },
+  { id: "applitools", name: "Applitools", category: "aitesting", mark: "Al", line: "Visual AI testing", color: "#0f6e9e" },
+  { id: "mabl", name: "Mabl", category: "aitesting", mark: "Mb", line: "Low-code AI test automation", color: "#2f7a4f" },
+  { id: "testim", name: "Testim", category: "aitesting", mark: "Tm", line: "AI-stabilised UI tests", color: "#8a2f6a" },
 
   { id: "n8n", name: "n8n", category: "automation", mark: "n8", line: "Node-based automations", color: "#b3364a" },
   { id: "inngest", name: "Inngest", category: "automation", mark: "In", line: "Durable event functions", color: "#3b3a8c" },
+  { id: "celery", name: "Celery", category: "automation", mark: "Ce", line: "Python task queues", color: "#5a7a12" },
 
   { id: "system-design", name: "System Design", category: "foundations", mark: "SD", line: "Scale, data and trade-offs", color: "#1f5f7a" },
   { id: "dsa", name: "DSA", category: "foundations", mark: "DS", line: "Data structures, algorithms", color: "#6a3f8a" },
@@ -105,8 +121,11 @@ export type TechTopic = {
   keys: { q: string; a: string; stars: Stars }[];
   /** Pitfalls and good practice. */
   tips: string[];
+  /** Structured study notes, heading by heading: authored, or built from the topic's ideas, tips and facts. */
+  notes: { h: string; points: string[] }[];
   code: { title: string; lang: string; src: string }[];
-  interview: { id: string; q: string; a: string; level: Level }[];
+  /** Authored questions first, then ones drawn from the topic's facts and MCQs ("derived": true). */
+  interview: { id: string; q: string; a: string; level: Level; derived?: boolean }[];
   mcqs: { id: string; q: string; options: string[]; correct: number; why: string }[];
   /** Ids of this topic's vocabulary words (TechBook.words). */
   vocab: string[];
@@ -117,13 +136,19 @@ export type TechTopic = {
  * A real use case. "public": an organisation's publicly described use (engineering blogs, talks, case studies), with
  * typical implementation steps rather than its internal code; "pattern": a common industry setup, no company named.
  */
-export type UseCase = { kind: "public" | "pattern"; org: string; title: string; summary: string; stack: string[]; steps: string[] };
+export type UseCase = { kind: "public" | "pattern"; org: string; title: string; summary: string; stack: string[]; steps: string[]; /** The industry, for the use-case filter (industry patterns). */ industry?: string };
 /** What the page shows about a technology as a whole, on every topic: written in-app, no external links. */
-export type TechProfile = { overview: string; features: string[]; takeaways: string[]; cases: UseCase[] };
+/**
+ * Step by step interview preparation for top companies (user request 2026-12-09): the steps in order, what the
+ * interview loops of well-known employers tend to focus on, and the most-asked topics to master first (filled in by
+ * lib/tech-notes/notes.ts from the technology's syllabus).
+ */
+export type PrepGuide = { steps: { title: string; detail: string; /** When in the plan. */ when?: string; /** Concrete actions. */ tasks?: string[]; /** What to study. */ learn?: string[]; /** What you have at the end. */ outcome?: string }[]; companies: { name: string; focus: string }[]; focus: string[] };
+export type TechProfile = { overview: string; features: string[]; takeaways: string[]; cases: UseCase[]; prep?: PrepGuide };
 /** A word for workplace and interview English, with a Hindi side for the vocabulary toggle. */
 export type VocabWord = {
   id: string; word: string; say: string; pos: string; meaning: string; examples: string[]; synonyms: string[]; antonyms: string[];
   idioms: { phrase: string; meaning: string }[];
   hi: { word: string; meaning: string; example: string; idioms: string[] };
 };
-export type TechBook = { tech: TechId; topics: TechTopic[]; units: string[]; branches: string[]; profile: TechProfile; words: VocabWord[] };
+export type TechBook = { tech: TechId; topics: TechTopic[]; units: string[]; branches: string[]; profile: TechProfile; words: VocabWord[]; /** The technology's most-asked questions as a whole (lib/tech-notes/interview-bank.ts). */ questions: TechTopic["interview"] };

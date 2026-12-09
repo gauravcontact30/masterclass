@@ -29,6 +29,7 @@ import { EngagedLeaders } from "./super-admin-engaged-leaders";
 import { engagedAudience, isQualifiedVisitor } from "@/lib/engaged-audience";
 import { BriefVisitors, CountryRanking, EngagingContent, LiveTracking, RouteTraffic } from "./super-admin-audience-insights";
 // Its charts (Recharts) load with this section only, not with the console's first paint.
+const SuperAdminEngagedDays = dynamic(() => import("./super-admin-engaged-days").then(module => module.SuperAdminEngagedDays), { ssr: false });
 const SuperAdminThreeDays = dynamic(() => import("./super-admin-three-days").then(module => module.SuperAdminThreeDays), { ssr: false });
 
 type Row = Record<string, unknown>;
@@ -813,7 +814,12 @@ export function OverviewLive({ snapshot, onRefreshSnapshot, visitorsOnly = false
           screen are counted, except where a section says otherwise. The reporting window is on User activities. */}
       <div id="ov-engaged"><EngagedHero data={engagedToday} windowLabel="today" live loading={!stream && !streamFailed} /></div>
 
-      <SectionHead id="ov-glance" index={1} title="Today at a glance" question="How today's engaged audience compares with yesterday at the same time: audience, engagement, growth and what needs a look." icon={Gauge} tone="sky" live />
+      {/* Today, yesterday and the day before, each counted on its own with only visitors who spent MORE than 20 seconds on
+          screen that day (user request 2026-12-09): a card and hour chart per day, a head-to-head table and every visitor. */}
+      <SectionHead id="ov-3days" index={1} title="Engaged visitors: today, yesterday and the day before" question="Who spent more than 20 seconds on the site on each of the last three days: a card and an hour-by-hour chart for each day, every figure compared head to head, how long they stayed, where they came from, what they read, and every visitor in detail." icon={CalendarDays} tone="mint" live />
+      <SuperAdminEngagedDays all={stream ? allVisitors : null} now={clockNow} exact={exact} ownHosts={ownHosts} />
+
+      <SectionHead id="ov-glance" index={2} title="Today at a glance" question="How today's engaged audience compares with yesterday at the same time: audience, engagement, growth and what needs a look." icon={Gauge} tone="sky" live />
       <SuperAdminGlance {...glance} part="today" />
       <details className={styles.howCounted}>
         <summary>How these numbers are counted</summary>
@@ -828,49 +834,49 @@ export function OverviewLive({ snapshot, onRefreshSnapshot, visitorsOnly = false
         </ul>
       </details>
 
-      <SectionHead id="ov-live" index={2} title="Right now" question="Which engaged visitors are on the site at this moment, for how long, and what they have been reading in the last 30 minutes." icon={Radio} tone="mint" live />
+      <SectionHead id="ov-live" index={3} title="Right now" question="Which engaged visitors are on the site at this moment, for how long, and what they have been reading in the last 30 minutes." icon={Radio} tone="mint" live />
       <SuperAdminGlance {...glance} part="live" />
       <LiveNowTable everyone={everyone} from={dayStart} now={clockNow} ownHosts={ownHosts} />
       <div className={styles.grid}>{readingPanel}</div>
 
-      <SectionHead id="ov-engaging" index={3} title="Most engaging learning content" question="Which learning pages held attention the longest: reading time, time per reader and readers who came back, Rank 1 to Rank 10." icon={Flame} tone="lavender" live />
+      <SectionHead id="ov-engaging" index={4} title="Most engaging learning content" question="Which learning pages held attention the longest: reading time, time per reader and readers who came back, Rank 1 to Rank 10." icon={Flame} tone="lavender" live />
       <EngagingContent feed={insightFeed} />
 
       {/* Rank 1 to 10 of the learning pages the most engaged visitors opened, from the same visitors. */}
-      <SectionHead id="ov-content" index={4} title="Most visited learning content" question="Which learning pages the most engaged visitors opened, Rank 1 to Rank 10, and who read each one." icon={Trophy} tone="butter" live />
+      <SectionHead id="ov-content" index={5} title="Most visited learning content" question="Which learning pages the most engaged visitors opened, Rank 1 to Rank 10, and who read each one." icon={Trophy} tone="butter" live />
       <SuperAdminTopContent everyone={everyone} dayStart={dayStart} now={clockNow} days={streamDays} exact={exact} />
 
-      <SectionHead id="ov-first" index={5} title="Who came today: new, returning and old" question="Which engaged visitors came for the first time, who came back and who has been here before: where from, what they read, how often they return." icon={Sparkles} tone="lavender" live />
+      <SectionHead id="ov-first" index={6} title="Who came today: new, returning and old" question="Which engaged visitors came for the first time, who came back and who has been here before: where from, what they read, how often they return." icon={Sparkles} tone="lavender" live />
       <NewVisitorsToday everyone={everyone} rows={streamRows} dayStart={dayStart} now={clockNow} ownHosts={ownHosts} recordsFrom={clockNow - streamDays * 86_400_000} engagedOnly />
 
-      <SectionHead id="ov-countries" index={6} title="Countries, ranked" question="Which countries the visitors come from, most visitors first: views, time per visitor, engaged and live visitors, and the top city in each." icon={Globe2} tone="peach" live />
+      <SectionHead id="ov-countries" index={7} title="Countries, ranked" question="Which countries the visitors come from, most visitors first: views, time per visitor, engaged and live visitors, and the top city in each." icon={Globe2} tone="peach" live />
       <CountryRanking feed={insightFeed} />
 
       {/* Today's visitors by time on the site (user request 2026-12-03): every real visitor, not only the engaged ones, so
           "under 1 minute" is complete; blank until the stream holds the whole day, so no figure is ever partial. */}
-      <SectionHead id="ov-stay" index={7} title="Time on site today" question="How many of today's visitors stayed at least 1, 5 or 15 minutes, who left within a minute, and everything about each of them: time on site, visit length, pages, source, place and device." icon={Hourglass} tone="lavender" live />
+      <SectionHead id="ov-stay" index={8} title="Time on site today" question="How many of today's visitors stayed at least 1, 5 or 15 minutes, who left within a minute, and everything about each of them: time on site, visit length, pages, source, place and device." icon={Hourglass} tone="lavender" live />
       <StaySections everyone={allVisitors} from={dayStart} ownHosts={ownHosts} ready={exact} />
 
-      <SectionHead id="ov-routes" index={8} title="Most visited routes & pages" question="Every route and page ranked by views: visitors, time per view, where visits started and ended, and which parts of the site get the traffic." icon={Route} tone="sky" live />
+      <SectionHead id="ov-routes" index={9} title="Most visited routes & pages" question="Every route and page ranked by views: visitors, time per view, where visits started and ended, and which parts of the site get the traffic." icon={Route} tone="sky" live />
       <RouteTraffic feed={insightFeed} />
 
-      <SectionHead id="ov-hours" index={9} title="Today by hour" question="How many engaged visitors came in each hour of today (IST), and which hours brought the most." icon={Clock} tone="peach" live />
+      <SectionHead id="ov-hours" index={10} title="Today by hour" question="How many engaged visitors came in each hour of today (IST), and which hours brought the most." icon={Clock} tone="peach" live />
       <SuperAdminHourlyVisitors everyone={everyone} now={clockNow} exact={exact} ownHosts={ownHosts} days={1} />
 
-      <SectionHead id="ov-days" index={10} title="Last three days" question="How today's engaged audience compares with yesterday and the day before, hour by hour." icon={CalendarDays} tone="sky" live />
+      <SectionHead id="ov-days" index={11} title="Last three days" question="How today's engaged audience compares with yesterday and the day before, hour by hour." icon={CalendarDays} tone="sky" live />
       <SuperAdminThreeDays feed={daysFeed} />
 
       {/* Every engaged visitor today as a ranked card, with their learning pages and arrival and departure times (user
           request 2026-12-06). */}
       <div id="ov-leaders"><EngagedLeaders everyone={everyone} from={dayStart} ownHosts={ownHosts} ready={exact} /></div>
 
-      <SectionHead id="ov-stream" index={11} title="Visitor stream" question={`Every engaged visitor (more than a minute on screen) of the last ${streamDays === 1 ? "24 hours" : `${streamDays} days`}, one card each: who they are, where they came from and what they read, newest first.`} icon={Activity} tone="sky" live />
+      <SectionHead id="ov-stream" index={12} title="Visitor stream" question={`Every engaged visitor (more than a minute on screen) of the last ${streamDays === 1 ? "24 hours" : `${streamDays} days`}, one card each: who they are, where they came from and what they read, newest first.`} icon={Activity} tone="sky" live />
       {streamPanel}
 
-      <SectionHead id="ov-pulse" index={12} title="Live tracking & tracing" question="Everyone on the site this second, engaged or not: what they are reading, how long they have been on it, the path that led there, and where they are from." icon={Radio} tone="mint" live />
+      <SectionHead id="ov-pulse" index={13} title="Live tracking & tracing" question="Everyone on the site this second, engaged or not: what they are reading, how long they have been on it, the path that led there, and where they are from." icon={Radio} tone="mint" live />
       <LiveTracking feed={insightFeed} />
 
-      <SectionHead id="ov-brief" index={13} title="Brief visitors: 10 seconds to a minute" question="Who stayed more than 10 seconds but not a full minute: who they are, where from, which page they landed on and how long they gave it." icon={Timer} tone="butter" live />
+      <SectionHead id="ov-brief" index={14} title="Brief visitors: 10 seconds to a minute" question="Who stayed more than 10 seconds but not a full minute: who they are, where from, which page they landed on and how long they gave it." icon={Timer} tone="butter" live />
       <BriefVisitors feed={insightFeed} />
 
       <p className={styles.note}><UserRound size={13} aria-hidden="true" /> Visits come from the first-party page beacon in your Supabase database (bots excluded, IPs masked). Emails show only for signed-in learners.</p>

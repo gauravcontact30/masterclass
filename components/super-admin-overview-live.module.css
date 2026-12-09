@@ -1,7 +1,7 @@
 /* Super admin → Overview → Live command centre. Warm paper base; every card and panel carries its own light tone
    (mint, sky, lavender, peach, butter, sage, rose) so the screen reads as distinct regions at a glance.
    Fills use the tone tokens, never --muted (a text colour on dashboard pages). */
-.live { --ink: #141413; --text: #3d3d3a; --soft: #6c6b63; --rule: #e8e6dc; display: grid; gap: 14px; margin-bottom: 22px; }
+.live { --ink: #141413; --text: #3d3d3a; --soft: #6c6b63; --rule: #e8e6dc; display: grid; gap: 10px; margin-bottom: 14px; }
 .live [data-tone="mint"] { --c: #2f6b55; --c-soft: #e3f1ea; --c-wash: #f3faf6; }
 .live [data-tone="sky"] { --c: #2f5f82; --c-soft: #e2eef8; --c-wash: #f4f9fd; }
 .live [data-tone="lavender"] { --c: #4b4594; --c-soft: #ebe8f8; --c-wash: #f7f6fd; }

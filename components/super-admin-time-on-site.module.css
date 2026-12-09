@@ -1,5 +1,5 @@
 /* "Time on site" on the Overview and User activities: light cards on the console's paper. */
-.panel { --ink: #141413; --text: #3d3d3a; --soft: #6c6b63; --rule: #e8e6dc; display: grid; gap: 14px; min-width: 0; margin: 0 0 26px; color: var(--text); }
+.panel { --ink: #141413; --text: #3d3d3a; --soft: #6c6b63; --rule: #e8e6dc; display: grid; gap: 14px; min-width: 0; margin: 0 0 14px; color: var(--text); }
 .wait, .empty { margin: 0; font-size: 13.5px; color: var(--soft); }
 
 .card { display: grid; gap: 12px; min-width: 0; padding: 16px; border: 1px solid var(--rule); border-radius: 14px; background: #fff; box-shadow: 0 16px 32px -30px rgba(20, 20, 19, .5); }

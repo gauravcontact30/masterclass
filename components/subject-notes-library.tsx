@@ -199,7 +199,7 @@ function PaperView({ paper, marksOf, t }: { paper: Paper; marksOf: (n: number) =
     {sections.map(section => <section key={section} className={styles.paperSection}>
       <h4>{t(`Section ${section}`, `खंड ${section}`)}{paper.sectionNames?.[section] && <small>{paper.sectionNames[section]}</small>}</h4>
       <ol>{paper.questions.filter(q => q.section === section).map(q => { n++; const open = shown.has(q.id); return <li key={q.id} value={n}>
-        <p className={styles.paperQ}><span>{q.q}</span><em>{marksOf(q.marks)}</em></p>
+        <p className={styles.paperQ}><b className={styles.paperNo} aria-hidden="true">Q{n}</b><span>{q.q}</span><em>{marksOf(q.marks)}</em></p>
         {q.options && !open && <ol className={styles.libraryOptions}>{q.options.map((option, i) => <li key={i}>{option}</li>)}</ol>}
         <button type="button" className={styles.reveal} aria-expanded={open} onClick={() => setShown(s => { const next = new Set(s); if (next.has(q.id)) next.delete(q.id); else next.add(q.id); return next; })}>
           {open ? <EyeOff size={14} aria-hidden="true" /> : <Eye size={14} aria-hidden="true" />}{open ? t("Hide answer", "उत्तर छिपाएँ") : t("Show answer", "उत्तर देखें")}</button>

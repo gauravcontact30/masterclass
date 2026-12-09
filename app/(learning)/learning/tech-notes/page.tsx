@@ -10,7 +10,7 @@ export const instant = false;
 
 export const metadata = { title: "Tech Notes · Professional Learn" };
 
-/** Tech Notes (user request 2026-12-08): study notes for 42 technologies, in the Tech Pro dashboard. `?tech=` opens one. */
+/** Tech Notes (user request 2026-12-08): study notes for 55 technologies, in the Tech Pro dashboard. `?tech=` opens one. */
 export default async function Page({ searchParams }: { searchParams: Promise<{ tech?: string }> }) {
   const user = (authConfigured() || process.env.NODE_ENV === "production") ? await currentUser("/learning/tech-notes") : null;
   if (authConfigured() && !user) redirect(signInFor("/learning/tech-notes"));

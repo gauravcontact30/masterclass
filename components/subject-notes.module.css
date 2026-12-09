@@ -188,12 +188,25 @@
 .openerActions button[data-kind="mark"][aria-pressed="true"] { border-color: var(--s); background: var(--s-soft); color: var(--s); }
 .openerActions button[data-kind="focus"] { margin-left: auto; }
 
-.jump { position: sticky; top: 8px; z-index: 5; display: flex; gap: 4px; padding: 5px; overflow-x: auto; border: 1px solid var(--line); border-radius: 14px; background: rgba(255, 255, 255, .88); backdrop-filter: blur(10px); scrollbar-width: none; }
-.jump a { display: inline-flex; flex: none; align-items: center; gap: 7px; height: 34px; padding: 0 12px; border-radius: 10px; color: var(--read); font-size: 13.5px; font-weight: 600; text-decoration: none; white-space: nowrap; }
-.jump a i { display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--wash); font-size: 11px; font-style: normal; font-weight: 700; color: var(--muted); }
-.jump a:hover { background: var(--wash); }
-.jump a[aria-current] { background: var(--s); color: #fff; }
-.jump a[aria-current] i { background: rgba(255, 255, 255, .25); color: #fff; }
+/* The section bar, paged so no button is cropped or wrapped (user requests 2026-12-09); JumpNav in subject-notes.tsx
+   measures the buttons in the hidden ruler and shows one page at a time with arrows. */
+.jump { position: sticky; top: 8px; z-index: 5; display: flex; align-items: center; gap: 4px; padding: 5px; overflow: hidden; border: 1px solid var(--line); border-radius: 14px; background: rgba(255, 255, 255, .92); backdrop-filter: blur(10px); }
+.jumpRuler { position: absolute; left: 0; top: 0; display: flex; gap: 4px; visibility: hidden; pointer-events: none; white-space: nowrap; }
+.jumpRow { display: flex; flex: 1; gap: 4px; min-width: 0; }
+.jump[data-paged] .jumpRow { animation: jumpIn .25s ease both; }
+.jumpLink { display: inline-flex; flex: none; align-items: center; gap: 7px; height: 34px; padding: 0 12px; border-radius: 10px; color: var(--read); font-size: 13.5px; font-weight: 600; text-decoration: none; white-space: nowrap; }
+.jumpLink i { display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--wash); font-size: 11px; font-style: normal; font-weight: 700; color: var(--muted); }
+a.jumpLink:hover { background: var(--wash); }
+a.jumpLink[aria-current] { background: var(--s); color: #fff; }
+a.jumpLink[aria-current] i { background: rgba(255, 255, 255, .25); color: #fff; }
+.jumpArrow { display: grid; flex: none; place-items: center; width: 34px; height: 34px; padding: 0; border: 1px solid var(--line); border-radius: 10px; background: #fff; color: var(--read); cursor: pointer; }
+.jumpArrow:hover:not(:disabled) { background: var(--wash); }
+.jumpArrow:disabled { opacity: .35; cursor: default; }
+.jumpArrow:focus-visible { outline: 2px solid var(--s); outline-offset: 2px; }
+.jumpCount { flex: none; min-width: 36px; text-align: center; font-size: 12px; font-weight: 700; color: var(--muted); font-variant-numeric: tabular-nums; }
+@keyframes jumpIn { from { opacity: 0; translate: 6px 0; } to { opacity: 1; translate: 0 0; } }
+@media (max-width: 640px) { .jump { gap: 2px; padding: 4px; } .jumpLink { height: 30px; padding: 0 9px; gap: 5px; font-size: 12.5px; } .jumpLink i { width: 18px; height: 18px; font-size: 10.5px; } .jumpArrow { width: 30px; height: 30px; } }
+@media (prefers-reduced-motion: reduce) { .jump[data-paged] .jumpRow { animation: none; } }
 
 .part { display: grid; gap: 14px; padding: 22px 24px; border: 1px solid var(--line); border-radius: 18px; background: #fff; scroll-margin-top: 64px; }
 .part > h3 { display: flex; align-items: center; gap: 9px; margin: 0; font-size: 19px; font-weight: 650; letter-spacing: -0.01em; }
@@ -434,10 +447,12 @@ li[data-result="right"] .why b { color: var(--right); } li[data-result="wrong"] 
 .paperSection { display: grid; gap: 8px; }
 .paperSection h4 { display: flex; align-items: baseline; gap: 8px; margin: 0; font-size: 14px; }
 .paperSection h4 small { font-size: 12px; font-weight: 500; color: var(--muted); }
-.paperSection > ol { display: grid; gap: 10px; margin: 0; padding-left: 22px; }
-.paperSection > ol > li { display: grid; gap: 8px; padding-left: 4px; }
-.paperSection > ol > li::marker { font-size: 13px; font-weight: 700; color: var(--s); }
-.paperQ { display: flex; gap: 10px; justify-content: space-between; margin: 0; font-size: 14px; line-height: 1.5; color: var(--ink); }
+.paperSection > ol { display: grid; gap: 10px; margin: 0; padding-left: 0; list-style: none; }
+/* Each question carries its number (user request 2026-12-09); the options and answer line up under the text. */
+.paperSection > ol > li { display: grid; gap: 8px; padding-left: 44px; }
+.paperQ { position: relative; display: flex; gap: 10px; justify-content: space-between; margin: 0; font-size: 14px; line-height: 1.5; color: var(--ink); }
+.paperQ > span { flex: 1; min-width: 0; }
+.paperNo { position: absolute; left: -44px; top: 0; display: grid; place-items: center; min-width: 34px; height: 22px; padding: 0 6px; border-radius: 7px; background: var(--wash); color: var(--s); font-size: 12px; font-weight: 700; }
 .paperQ em { flex: none; font-style: normal; font-size: 12px; font-weight: 600; color: var(--muted); }
 .paperView .libraryAnswer { padding: 0; }
 @media (max-width: 640px) {

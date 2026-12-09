@@ -12,6 +12,11 @@ import { formatRupees, isWalletSummary, type WalletSummary } from "@/lib/wallet"
 
 const FEATURE_ICON: Record<WalletFeature["id"], LucideIcon> = { cash: Banknote, forms: FileX2, fast: Zap, private: ShieldCheck };
 const STEP_ICON: Record<WalletStep["id"], LucideIcon> = { signin: LogIn, reveal: Sparkles, return: Undo2, track: ReceiptText };
+/** The ticker under the card: where a reward can land, and how. */
+const TICKER: [LucideIcon, string, string][] = [
+  [Smartphone, "UPI", "UPI"], [CreditCard, "Card", "कार्ड"], [Landmark, "Bank account", "बैंक खाता"], [Zap, "Instant where your bank allows", "बैंक अनुमति दे तो तुरंत"],
+  [ShieldCheck, "No account details asked", "कोई खाता विवरण नहीं"], [ReceiptText, "Bank reference in your wallet", "वॉलेट में बैंक संदर्भ"],
+];
 const STATE: Record<NonNullable<WalletSummary["reward"]>["state"], [string, string]> = {
   waiting: ["comes back to you when you subscribe", "सदस्यता लेते ही आपको वापस"], sending: ["on its way to your account", "आपके खाते की ओर"], paid: ["sent to your account", "आपके खाते में भेजा गया"],
   withdrawn: ["withdrawn to your account", "आपके खाते में निकाला गया"], cancelled: ["cancelled", "रद्द"],
@@ -23,7 +28,7 @@ const STEP_MS = 3600;
 
 /**
  * Welcome rewards (user requests 2026-12-07, 2026-12-08; redesigned 2026-12-08: "more creative and professional … very
- * neat & clean"). One panel: on the left a scratch card the visitor can actually scratch (a demo: it reveals that the
+ * neat & clean"; again 2026-12-09: "more animated, creative and professional"). One panel: on the left a scratch card the visitor can actually scratch (a demo: it reveals that the
  * amount is sealed in their own wallet, never a number), on the right the four moments of a reward as a quiet timeline
  * with the call to action and, for a signed-in visitor, where their own reward stands. Below, four promises and the
  * terms. Content: lib/landing-rewards.ts; the wallet itself: lib/server/wallet.ts and components/wallet-chip.tsx.
@@ -58,7 +63,7 @@ export function LandingRewards() {
   }, []);
   const mine = wallet?.reward ?? null;
 
-  return <section ref={root} id="rewards" className={`${frame.section} ${styles.section}`} data-in={inView || undefined} aria-labelledby="rewards-title"><div className={home.inner}>
+  return <section ref={root} id="rewards" className={`${frame.section} ${styles.section}`} data-in={inView || undefined} aria-labelledby="rewards-title"><span className={styles.glow} aria-hidden="true"><i /><i /><i /></span><div className={home.inner}>
     <header className={frame.head}>
       <div>
         <p className={frame.kicker}><Gift size={14} aria-hidden="true" />{hi ? "स्वागत उपहार" : "Welcome rewards"}<span>MCB Wallet</span></p>
@@ -69,27 +74,38 @@ export function LandingRewards() {
 
     <div className={styles.panel}>
       <div className={styles.cardSide}>
-        <DemoCard hi={hi} />
+        <div className={styles.stage}>
+          <span className={styles.aura} aria-hidden="true" />
+          <span className={styles.coins} aria-hidden="true">{Array.from({ length: 7 }, (_, i) => <i key={i} style={{ ["--n" as string]: i }}>₹</i>)}</span>
+          <DemoCard hi={hi} />
+        </div>
         <WalletStatus key={WALLET_STEPS[step].id} id={WALLET_STEPS[step].id} hi={hi} />
         <div className={styles.rail} data-step={WALLET_STEPS[step].id} aria-hidden="true">
           <span className={styles.railEnd}><Wallet size={14} />MCB Wallet</span>
           <span className={styles.railTrack}><i className={styles.railCoin}>₹</i></span>
           <span className={styles.railEnd} data-kind="you"><Undo2 size={14} />{hi ? "जहाँ भुगतान किया" : "Where you paid"}</span>
         </div>
-        <p className={styles.methods} aria-label={hi ? "जहाँ लौटता है" : "Where it returns"}>
-          <span><Smartphone size={13} aria-hidden="true" />UPI</span><span><CreditCard size={13} aria-hidden="true" />{hi ? "कार्ड" : "Card"}</span><span><Landmark size={13} aria-hidden="true" />{hi ? "बैंक खाता" : "Bank account"}</span>
-        </p>
+        <div className={styles.ticker} aria-label={hi ? "जहाँ लौटता है" : "Where it returns"}>
+          <div className={styles.tickerTrack}>
+            {[0, 1].map(copy => <ul key={copy} aria-hidden={copy === 1 || undefined}>
+              {TICKER.map(([Icon, en, hindi]) => <li key={en}><Icon size={13} aria-hidden="true" />{hi ? hindi : en}</li>)}
+            </ul>)}
+          </div>
+        </div>
       </div>
 
       <div className={styles.flowSide}>
         <h3 className={styles.flowTitle}>{hi ? "यह कैसे काम करता है" : "How it works"}</h3>
-        <ol className={styles.steps} style={{ ["--p" as string]: step / (WALLET_STEPS.length - 1) }} onPointerEnter={() => setPaused(true)} onPointerLeave={() => setPaused(false)} onFocus={() => setPaused(true)} onBlur={() => setPaused(false)}>
-          {WALLET_STEPS.map((item, index) => { const Icon = STEP_ICON[item.id]; return <li key={item.id} data-state={index === step ? "on" : index < step ? "past" : undefined} style={{ ["--i" as string]: index }}>
-            <button type="button" className={styles.stepIcon} aria-pressed={index === step} aria-label={item.name[l]} onClick={() => { setStep(index); setPaused(true); }}><Icon size={16} aria-hidden="true" /></button>
-            <div>
-              <p className={styles.stepHead}><b>{index + 1}. {item.name[l]}</b><small>{item.when[l]}</small></p>
-              <p className={styles.stepNote}>{item.note[l]}</p>
-            </div>
+        <ol className={styles.steps} onPointerEnter={() => setPaused(true)} onPointerLeave={() => setPaused(false)} onFocus={() => setPaused(true)} onBlur={() => setPaused(false)}>
+          {WALLET_STEPS.map((item, index) => { const Icon = STEP_ICON[item.id]; const on = index === step; return <li key={item.id} data-state={on ? "on" : index < step ? "past" : undefined} style={{ ["--i" as string]: index }}>
+            <button type="button" className={styles.stepRow} aria-pressed={on} onClick={() => { setStep(index); setPaused(true); }}>
+              <span className={styles.stepNode} aria-hidden="true"><Icon size={17} /><i>{index + 1}</i></span>
+              <span className={styles.stepBody}>
+                <span className={styles.stepHead}><b>{item.name[l]}</b><small>{item.when[l]}</small></span>
+                <span className={styles.stepNote}>{item.note[l]}</span>
+              </span>
+              {on && <span className={styles.stepTimer} data-paused={paused || undefined} style={{ ["--d" as string]: `${STEP_MS}ms` }} aria-hidden="true" />}
+            </button>
           </li>; })}
         </ol>
         <div className={styles.cta}>
@@ -107,7 +123,7 @@ export function LandingRewards() {
     </div>
 
     <ul className={styles.promises}>
-      {WALLET_FEATURES.map(item => { const Icon = FEATURE_ICON[item.id]; return <li key={item.id}><span className={styles.promiseIcon} aria-hidden="true"><Icon size={16} /></span><span><b>{item.name[l]}</b><small>{item.note[l]}</small></span></li>; })}
+      {WALLET_FEATURES.map(item => { const Icon = FEATURE_ICON[item.id]; return <li key={item.id} style={{ ["--i" as string]: WALLET_FEATURES.indexOf(item) }}><span className={styles.promiseIcon} aria-hidden="true"><Icon size={18} /></span><span><b>{item.name[l]}</b><small>{item.note[l]}</small></span></li>; })}
     </ul>
     <p className={styles.terms}><RotateCcw size={13} aria-hidden="true" />{hi ? "एक खाते पर एक स्वागत उपहार। यह आपकी पहली सदस्यता के भुगतान वाली विधि में लौटता है; बैंक या UPI ऐप इसे MasterClass से रिफ़ंड के रूप में दिखाता है।" : "One welcome reward per account. It goes back to the payment method of your first subscription payment; your bank or UPI app shows it as a refund from MasterClass."}</p>
   </div></section>;
@@ -146,6 +162,7 @@ function DemoCard({ hi }: { hi: boolean }) {
   const [open, setOpen] = useState(false);
   const drawing = useRef(false);
   const strokes = useRef(0);
+  const [cleared, setCleared] = useState(0);
 
   const paint = useCallback(() => {
     const el = canvas.current; if (!el) return;
@@ -178,7 +195,9 @@ function DemoCard({ hi }: { hi: boolean }) {
     if (++strokes.current % 8) return;
     const data = ctx.getImageData(0, 0, el.width, el.height).data;
     let clear = 0; for (let i = 3; i < data.length; i += 64) if (data[i] === 0) clear++;
-    if (clear / (data.length / 64) >= OPEN_AT) setOpen(true);
+    const share = clear / (data.length / 64);
+    setCleared(Math.min(1, share / OPEN_AT));
+    if (share >= OPEN_AT) setOpen(true);
   };
 
   // A gentle 3D tilt that follows the pointer (fine pointers only; CSS drops it for reduced motion).
@@ -203,9 +222,10 @@ function DemoCard({ hi }: { hi: boolean }) {
     <div className={styles.window}>
       <div className={styles.prize} aria-live="polite">
         {open ? <>
+          <span className={styles.ring} aria-hidden="true" />
           <b className={styles.prizeAmount}>₹ ?</b>
           <span>{t("Your real amount is sealed in your own wallet.", "आपकी असली राशि आपके अपने वॉलेट में सील बंद है।")}</span>
-          <span className={styles.burst} aria-hidden="true">{Array.from({ length: 12 }, (_, i) => <i key={i} style={{ ["--a" as string]: `${i * 30}deg` }} />)}</span>
+          <span className={styles.burst} aria-hidden="true">{Array.from({ length: 18 }, (_, i) => <i key={i} style={{ ["--a" as string]: `${i * 20}deg`, ["--r" as string]: `${i % 3 === 0 ? 1.25 : i % 3 === 1 ? 0.85 : 1}` }} />)}</span>
         </> : <span className={styles.srOnly}>{t("A demo scratch card. Scratch it, or use the button below.", "एक डेमो स्क्रैच कार्ड। इसे खुरचें, या नीचे का बटन दबाएँ।")}</span>}
       </div>
       {!open && <span className={styles.shine} aria-hidden="true" />}
@@ -214,10 +234,11 @@ function DemoCard({ hi }: { hi: boolean }) {
         onPointerDown={e => { drawing.current = true; setTouched(true); e.currentTarget.setPointerCapture(e.pointerId); scratch(e); }}
         onPointerMove={scratch} onPointerUp={() => { drawing.current = false; }} onPointerCancel={() => { drawing.current = false; }} />}
     </div>
+    <span className={styles.meter} aria-hidden="true"><i style={{ ["--m" as string]: open ? 1 : cleared }} /></span>
     <div className={styles.demoFoot}>
       {open
-        ? <button type="button" className={styles.demoButton} onClick={() => { strokes.current = 0; setOpen(false); }}><RotateCcw size={14} aria-hidden="true" />{t("Seal it again", "फिर से सील करें")}</button>
-        : <button type="button" className={styles.demoButton} onClick={() => setOpen(true)}><Sparkles size={14} aria-hidden="true" />{t("Reveal it", "खोलें")}</button>}
+        ? <button type="button" className={styles.demoButton} onClick={() => { strokes.current = 0; setCleared(0); setOpen(false); }}><RotateCcw size={14} aria-hidden="true" />{t("Seal it again", "फिर से सील करें")}</button>
+        : <button type="button" className={styles.demoButton} onClick={() => { setCleared(1); setOpen(true); }}><Sparkles size={14} aria-hidden="true" />{t("Reveal it", "खोलें")}</button>}
       <small>{t("Try it: this is how your card opens.", "आज़माएँ: आपका कार्ड ऐसे ही खुलता है।")}</small>
     </div>
   </div></div>;
