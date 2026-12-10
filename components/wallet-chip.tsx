@@ -94,8 +94,6 @@ export function WalletChip({ defer = false }: { defer?: boolean }) {
           <span className={styles.amount} data-kind="out">{formatRupees(w.amount)}</span>
         </li>)}
       </ul>}
-
-      <small className={styles.fine}>{hi ? "एक खाते पर एक स्वागत उपहार। यह उसी UPI ID, कार्ड या बैंक खाते में लौटता है जिससे आपने भुगतान किया; बैंक इसे MasterClass से रिफ़ंड के रूप में दिखाता है।" : "One welcome reward per account. It goes back to the UPI ID, card or bank account you paid with; your bank shows it as a refund from MasterClass."}</small>
     </PopoverContent>
   </Popover>;
 }

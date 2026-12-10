@@ -144,7 +144,20 @@ export type UseCase = { kind: "public" | "pattern"; org: string; title: string; 
  * lib/tech-notes/notes.ts from the technology's syllabus).
  */
 export type PrepGuide = { steps: { title: string; detail: string; /** When in the plan. */ when?: string; /** Concrete actions. */ tasks?: string[]; /** What to study. */ learn?: string[]; /** What you have at the end. */ outcome?: string }[]; companies: { name: string; focus: string }[]; focus: string[] };
-export type TechProfile = { overview: string; features: string[]; takeaways: string[]; cases: UseCase[]; prep?: PrepGuide };
+/**
+ * A technology's learning path (user request 2026-12-10 "structured learning materials for each technology"): what to
+ * know first, what the learner can do at the end, three graded projects that prove it, and a cheat sheet of the calls
+ * used every day. The roadmap itself is built on the page from the syllabus units. Authored in lib/tech-notes/paths.
+ */
+export type PathLang = "typescript" | "tsx" | "javascript" | "python" | "java" | "bash" | "yaml" | "json" | "text";
+export type LearningPath = {
+  /** The cheat sheet's code language. */ lang: PathLang;
+  /** Know these first. */ prereq: string[];
+  /** By the end you can… */ outcomes: string[];
+  /** Starter, builder and pro projects: title and brief. */ projects: [title: string, brief: string][];
+  /** Everyday calls: code and what it does. */ cheats: [code: string, does: string][];
+};
+export type TechProfile = { overview: string; features: string[]; takeaways: string[]; cases: UseCase[]; prep?: PrepGuide; path?: LearningPath };
 /** A word for workplace and interview English, with a Hindi side for the vocabulary toggle. */
 export type VocabWord = {
   id: string; word: string; say: string; pos: string; meaning: string; examples: string[]; synonyms: string[]; antonyms: string[];

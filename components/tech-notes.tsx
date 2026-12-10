@@ -16,6 +16,7 @@ import { highlightLines } from "@/lib/code-highlight";
 import type { Walkthrough } from "@/lib/tech-notes/walkthroughs";
 import { SmartSearch } from "./smart-search";
 import { JumpNav } from "./section-jump-nav";
+import { TechNotesPath } from "./tech-notes-path";
 import styles from "./subject-notes.module.css";
 import own from "./tech-notes.module.css";
 
@@ -210,6 +211,9 @@ export function TechNotes({ initial }: { initial?: { tech?: string } }) {
         <Link href="/learning/plans" className={styles.unlockCta}><LockOpen size={15} aria-hidden="true" />{t("Unlock all topics", "सभी विषय अनलॉक करें")}</Link>
       </div>}
     </header>
+
+    {/* The technology's learning path: roadmap, outcomes, projects and cheat sheet (user request 2026-12-10). */}
+    {loaded && <TechNotesPath key={`${tech}:${branch}`} techName={branch === "all" ? info.name : branch} units={loaded.units} topics={topics} path={loaded.profile.path} isDone={isDone} onOpen={open} />}
 
     <div className={styles.body} data-rail={rail || undefined}>
       <aside id="tech-notes-syllabus" data-tooltip-disabled="" className={styles.syllabus} aria-label={t("Syllabus", "पाठ्यक्रम")} data-open={menu || undefined} data-rail={rail || undefined}>

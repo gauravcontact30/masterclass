@@ -17,12 +17,18 @@ import PROFILES_A from "./profiles/a";
 import PROFILES_B from "./profiles/b";
 import PROFILES_C from "./profiles/c";
 import PROFILES_D from "./profiles/d";
+import PATHS_A from "./paths/a";
+import PATHS_B from "./paths/b";
+import PATHS_C from "./paths/c";
+import PATHS_D from "./paths/d";
 import { VOCAB, vocabFor } from "./vocab";
 import { prepFor } from "./prep";
 import { industryCases } from "./industry-cases";
 import { techQuestions } from "./interview-bank";
 
 const PROFILES = { ...PROFILES_A, ...PROFILES_B, ...PROFILES_C, ...PROFILES_D };
+/** Each technology's learning path (prerequisites, outcomes, projects, cheat sheet), user request 2026-12-10. */
+const PATHS = { ...PATHS_A, ...PATHS_B, ...PATHS_C, ...PATHS_D };
 export const techProfile = (tech: TechId): TechProfile => PROFILES[tech] ?? { overview: "", features: [], takeaways: [], cases: [] };
 
 /*
@@ -107,7 +113,7 @@ export async function loadTechBook(tech: TechId): Promise<TechBook> {
   const profile = techProfile(tech);
   // Named public cases first, then the industry patterns (banks, railways, the share market, universities, film…).
   const cases = [...profile.cases, ...industryCases(techInfo(tech)).filter(c => !profile.cases.some(x => x.title === c.title))];
-  return { tech, topics, units, branches, profile: { ...profile, cases, prep: prepFor(techInfo(tech), focus, profile.prep) }, words: VOCAB.filter(w => used.has(w.id)), questions: techQuestions(techInfo(tech)) };
+  return { tech, topics, units, branches, profile: { ...profile, cases, prep: prepFor(techInfo(tech), focus, profile.prep), path: PATHS[tech] }, words: VOCAB.filter(w => used.has(w.id)), questions: techQuestions(techInfo(tech)) };
 }
 
 export function lockTechBook(book: TechBook): TechBook & { free: string | null } {
