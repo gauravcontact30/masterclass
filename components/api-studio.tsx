@@ -1,6 +1,6 @@
 "use client";
 import { createElement, useCallback, useEffect, useMemo, useState, type CSSProperties, type ReactNode } from "react";
-import { Anchor, AtSign, BadgeCheck, BookOpen, Box, Braces, Check, ChevronRight, CodeXml, Component, Copy, CornerDownLeft, FileCode2, FlaskConical, Folder, Gauge, Globe, Layers, ListFilter, Lightbulb, Lock, Package, Play, Quote, Rocket, Search, ShieldCheck, SlidersHorizontal, Sparkles, SquareFunction, SquareTerminal, Target, TriangleAlert, Unlock, Workflow, X, type LucideIcon } from "lucide-react";
+import { Anchor, ListOrdered, AtSign, BadgeCheck, BookOpen, Box, Braces, Check, ChevronRight, CodeXml, Component, Copy, CornerDownLeft, FileCode2, FlaskConical, Folder, Gauge, Globe, Layers, ListFilter, Lightbulb, Lock, Package, Play, Quote, Rocket, Search, ShieldCheck, SlidersHorizontal, Sparkles, SquareFunction, SquareTerminal, Target, TriangleAlert, Unlock, Workflow, X, type LucideIcon } from "lucide-react";
 import Link from "@/components/site-link";
 import { STUDIO_APIS, loadStudio, type StudioResponse } from "@/lib/api-studio";
 import { highlight } from "@/lib/api-studio/highlight";
@@ -9,6 +9,7 @@ import { entryFile, fileOutput } from "@/lib/api-studio/file-output";
 import { studioLang, type ExplorerEntry, type ExplorerPayload } from "@/lib/api-studio/explorer";
 import { ApiModuleGroups, ApiNameInfo, byModule } from "./api-module-groups";
 import { SmartSearch } from "./smart-search";
+import { codeCased } from "@/lib/api-code-case";
 import { KIND_CODE_ICON, KindCodeIcon } from "./api-kind-icon";
 import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuGroup, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger } from "./ui/dropdown-menu";
 import styles from "./api-studio.module.css";
@@ -230,13 +231,29 @@ function Features({ items }: { items: string[] }) {
 const TONES = ["blue", "green", "violet", "amber", "pink", "teal"] as const;
 type KeyCard = { title: string; icon: LucideIcon; items: ReactNode[] };
 /** Key details as light, colour-coded cards of points (user request 2026-12-03). */
+/** `like this` in authored text, shown as code rather than as raw backticks. */
+const inlineCode = (text: string): ReactNode => text.includes("`")
+  ? text.split(/(`[^`]+`)/).map((part, i) => part.length > 2 && part.startsWith("`") && part.endsWith("`") ? <code key={i}>{part.slice(1, -1)}</code> : part)
+  : text;
+
+/** Numbered study cards (user request 2026-12-10): each card and each point carries its number, so a reader can work through them in order. */
 function KeyCards({ cards }: { cards: KeyCard[] }) {
   const shown = cards.filter(card => card.items.length);
   if (!shown.length) return null;
   return <div className={styles.keyCards}>{shown.map(({ title, icon: Icon, items }, i) => <section key={title} className={styles.keyCard} data-tone={TONES[i % TONES.length]} aria-label={title}>
-    <h5><span aria-hidden="true"><Icon size={15} /></span>{title}</h5>
-    <ul>{items.map((item, k) => <li key={k}>{item}</li>)}</ul>
+    <h5><b className={styles.keyNo} aria-hidden="true">{String(i + 1).padStart(2, "0")}</b><span aria-hidden="true"><Icon size={15} /></span>{title}<small>{items.length}</small></h5>
+    <ol>{items.map((item, k) => <li key={k}>{typeof item === "string" ? inlineCode(item) : item}</li>)}</ol>
   </section>)}</div>;
+}
+
+const STATUS_LABEL: Record<string, string> = { s: "Stable", p: "Developer preview", x: "Experimental", d: "Deprecated" };
+const clip = (text: string, max: number) => text.length > max ? `${text.slice(0, max - 1)}…` : text;
+/** The first lines of an API's own example that use it: the call as it appears in real code. */
+function usageLines(name: string, code = ""): string[] {
+  const short = name.split(/[.:#/ ]/).filter(Boolean).pop() ?? name;
+  const lines = code.split("\n").map(line => line.trimEnd()).filter(line => line.trim() && !/^\s*(\/\/|#|\*|\/\*)/.test(line));
+  const at = lines.findIndex(line => line.toLowerCase().includes(short.toLowerCase()) && !/^\s*(import|from|require)\b/.test(line));
+  return at < 0 ? [] : lines.slice(at, at + 2).map(line => clip(line.trim(), 90));
 }
 
 /** The module an import line reads from: "from x import y" → x, "import { a } from 'x'" → x. */
@@ -306,7 +323,7 @@ function LockedPanel({ name, summary, reason }: { name: string; summary?: string
       <span className={styles.lockedIcon} aria-hidden="true"><Lock size={18} /></span>
       <p className={styles.apiName}><code>{name}</code></p>
       {summary && <p className={styles.apiSummary}>{summary}</p>}
-      <p className={styles.lockedText}>Complete syntax, parameters with types, return type, official notes and runnable Simple, Hard and Complex examples for this API are for subscribers.</p>
+      <p className={styles.lockedText}>Complete syntax, parameters with types, return type, notes and runnable Simple, Hard and Complex examples for this API are for subscribers.</p>
       <div className={styles.lockedActions}>
         <Link className={styles.lockedCta} href="/subscribe">Subscribe to unlock every API</Link>
         {reason === "signin_required" && <Link className={styles.lockedGhostBtn} href="/sign-in?next=%2F%23api-docs">Already a member? Sign in</Link>}
@@ -335,19 +352,55 @@ export function isOptional(p: { name: string; type: string; description: string 
   return new RegExp(`(^|[\\s,({])${escapeRegExp(raw)}\\s*(\\?\\s*:|(:[^,=)]*)?=(?!=|>))`).test(syntax);
 }
 
+/**
+ * The "Key API details" cards for one catalog API, in study order: when to reach for it, how to call it, the call as it
+ * appears in real code, what to watch out for, and the facts at a glance. A card with nothing to say is left out.
+ */
+function keyCardsFor(entry: ExplorerEntry, name: string, kind: KindLook | undefined): KeyCard[] {
+  const params = entry.parameters ?? [];
+  const required = params.filter(p => !isOptional(p, entry.syntax));
+  const call = entry.syntax?.split("\n").map(line => line.trim()).find(Boolean);
+  const usage = usageLines(entry.name, entry.example?.code);
+  const levels = 1 + (entry.examples ? 2 : 0);
+  return [
+    { title: "When to use it", icon: Target, items: (entry.useCases ?? []).map(u => <><b>{u.title}</b>{u.scenario && <>: {inlineCode(u.scenario)}</>}</>) },
+    { title: "How to use it", icon: ListOrdered, items: [
+      ...(entry.path?.from ? [<>Import it from <code>{entry.path.from}</code></>] : []),
+      ...(call ? [<>Call it as <code>{clip(call, 80)}</code></>] : []),
+      ...(required.length ? [<>Always pass {required.slice(0, 4).map((p, k) => <span key={p.name}>{k ? ", " : ""}<code>{p.name}</code></span>)}{required.length > 4 ? ` and ${required.length - 4} more` : ""}</>] : []),
+      ...(params.length > required.length ? [<>{params.length - required.length} optional {params.length - required.length === 1 ? "setting" : "settings"} tune its behaviour</>] : []),
+      ...(entry.returns ? [<>It gives back {inlineCode(clip(entry.returns, 140))}</>] : []),
+    ] },
+    { title: "In real code", icon: CodeXml, items: usage.length ? [
+      ...usage.map(line => <code key={line} className={styles.keyCode}>{line}</code>),
+      ...(entry.example?.title ? [<>From the example: {entry.example.title}</>] : []),
+    ] : [] },
+    { title: "Watch out", icon: TriangleAlert, items: entry.gotchas ?? [] },
+    { title: "At a glance", icon: BookOpen, items: [
+      <><code>{name}</code>{kind && <> is a <b>{kind.label.toLowerCase()}</b></>}</>,
+      ...(entry.status ? [<>Status: <b>{STATUS_LABEL[entry.status] ?? entry.status}</b></>] : []),
+      ...(entry.since ? [<>Available since {entry.since}</>] : []),
+      ...(entry.module ? [<>Listed under {entry.module}</>] : []),
+      ...(params.length ? [<>{params.length} {params.length === 1 ? "parameter" : "parameters"}, {required.length} required</>] : []),
+      ...(entry.example ? [<>{levels} worked {levels === 1 ? "example" : "examples"} on this page</>] : []),
+    ] },
+  ];
+}
+
 /** One API from the official card (or the hand-written reference), in the deep dive's order: features, syntax, types, example, details. */
 function ExplorerDetail({ entry, tech, kindOf, onRelated, has, reason }: { entry: ExplorerEntry; tech: string; kindOf: (k: string) => KindLook | undefined; onRelated: (name: string) => void; has: (name: string) => boolean; reason: ExplorerPayload["reason"] }) {
   const kind = kindOf(entry.kind);
   const lang = studioLang(entry.example?.language);
   if (entry.locked) return <article className={styles.exDetail} aria-label={`${entry.name} (locked)`}><LockedPanel name={entry.name} reason={reason} /></article>;
+  const displayName = codeCased(entry.name, entry.syntax, entry.example?.code);
   let n = 0;
   return <article className={styles.exDetail} aria-label={`${entry.name} reference`}>
     <header className={styles.exHead}>
-      <p className={styles.apiName}><code>{entry.name}</code>{kind && <span className={styles.kind} style={{ "--kc": kind.c } as CSSProperties}>{kind.label}</span>}{entry.since && <span className={styles.since}>since {entry.since}</span>}</p>
+      <p className={styles.apiName}><code>{displayName}</code>{kind && <span className={styles.kind} style={{ "--kc": kind.c } as CSSProperties}>{kind.label}</span>}{entry.since && <span className={styles.since}>since {entry.since}</span>}</p>
       {entry.origin !== "name" && entry.source && <p className={styles.provenance} data-origin={entry.origin}>
         <ShieldCheck size={13} aria-hidden="true" />Written and checked by MCB – Master Class Buddy{entry.checkedAt && <> · checked {entry.checkedAt.slice(0, 10)}</>}</p>}
     </header>
-    {entry.origin === "name" ? <p className={styles.exEmpty}>The full {entry.name} page is being written from the official documentation. Its kind and status are in the catalog today; members can prepare the complete page in API Docs.</p> : <>
+    {entry.origin === "name" ? <p className={styles.exEmpty}>The full {entry.name} page is being written. Its kind and status are in the catalog today; members can prepare the complete page in API Docs.</p> : <>
       {entry.summary && <p className={styles.apiSummary}>{entry.summary}</p>}
       {entry.explanation && <p className={styles.exText}>{entry.explanation}</p>}
       {entry.keyPoints?.length ? <Step n={++n} icon={Sparkles} title="Core features"><Features items={entry.keyPoints} /></Step> : null}
@@ -362,14 +415,10 @@ function ExplorerDetail({ entry, tech, kindOf, onRelated, has, reason }: { entry
         simple: { title: entry.example.title, summary: entry.example.explanation, files: [{ path: `example.${lang === "py" ? "py" : lang === "bash" ? "sh" : lang}`, lang, code: entry.example.code }] },
         hard: entry.examples?.hard, complex: entry.examples?.complex,
       }} locked={entry.lockedLevels} reason={reason} />}
-      {(entry.gotchas?.length || entry.useCases?.length || entry.related?.length) ? <Step n={++n} icon={Lightbulb} title="Key API details" wide>
-        <KeyCards cards={[
-          { title: "Use cases", icon: Target, items: (entry.useCases ?? []).map(u => <><b>{u.title}</b>{u.scenario && <>: {u.scenario}</>}</>) },
-          { title: "Watch out", icon: TriangleAlert, items: entry.gotchas ?? [] },
-          { title: "At a glance", icon: BookOpen, items: [...(kind ? [<>Kind: <b>{kind.label}</b></>] : []), ...(entry.since ? [<>Available since {entry.since}</>] : []), ...(entry.status ? [<>Status: {entry.status}</>] : [])] },
-        ]} />
+      <Step n={++n} icon={Lightbulb} title="Key API details" wide>
+        <KeyCards cards={keyCardsFor(entry, displayName, kind)} />
         {entry.related?.length ? <p className={styles.related}><span>Related</span>{entry.related.map(r => has(r) ? <button key={r} type="button" onClick={() => onRelated(r)}><code>{r}</code></button> : <code key={r}>{r}</code>)}</p> : null}
-      </Step> : null}
+      </Step>
     </>}
   </article>;
 }
@@ -443,7 +492,7 @@ export function ApiStudio({ id, name, kinds = [], count, active = true }: { id: 
       </div>
       <div className={styles.exStats}>
         <span><BookOpen size={13} aria-hidden="true" /><b>{entries.length || count || 0}</b> APIs</span>
-        {payload && (member ? <span><ShieldCheck size={13} aria-hidden="true" /><b>{entries.filter(e => e.origin === "official").length}</b> from the official docs</span>
+        {payload && (member ? <span><ShieldCheck size={13} aria-hidden="true" /><b>{entries.filter(e => e.origin === "official").length}</b> checked pages</span>
           : <><span><Unlock size={12} aria-hidden="true" /><b>{entries.length - locked}</b> free to read</span><span><Lock size={12} aria-hidden="true" /><b>{locked}</b> for subscribers</span></>)}
         {payload && !member && <Link className={styles.exUnlock} href="/subscribe"><Sparkles size={13} aria-hidden="true" />Unlock all {entries.length}</Link>}
       </div>
@@ -495,7 +544,7 @@ export function ApiStudio({ id, name, kinds = [], count, active = true }: { id: 
             </p>}
             <div className={styles.exGroups}><ApiModuleGroups key={id} ordered label={`${name} APIs by module`} technology={name} technologyId={id} lang={payload.lang} category={payload.category} expandAll={filtering}
               initial={[(entry?.module ?? groups[0]?.name) || ""]} groups={groups.map(group => ({ name: group.name, path: payload.headingPaths?.[group.name], count: group.items.length, rows: group.items.map(e => <li key={e.name} className={styles.exRow}><button type="button" aria-pressed={Boolean(current && !current.deep && current.name === e.name)} data-origin={e.origin} onClick={() => setChoice({ deep: false, name: e.name })}>
-              <i aria-hidden="true" style={{ background: kindOf(e.kind)?.c ?? "#8e8e93" }} /><code>{e.name}</code>{e.locked ? <Lock size={12} aria-label="Subscribers only" /> : e.origin === "official" ? <ShieldCheck size={12} aria-label="Official" /> : null}</button><span className={styles.exInfo}><ApiNameInfo name={e.name} kind={e.kind} lang={payload.lang} technology={name} module={group.name} path={e.path} /></span></li>) }))} /></div>
+              <i aria-hidden="true" style={{ background: kindOf(e.kind)?.c ?? "#8e8e93" }} /><code>{codeCased(e.name, e.syntax, e.example?.code)}</code>{e.locked ? <Lock size={12} aria-label="Subscribers only" /> : e.origin === "official" ? <ShieldCheck size={12} aria-label="Checked" /> : null}</button><span className={styles.exInfo}><ApiNameInfo name={e.name} kind={e.kind} lang={payload.lang} technology={name} module={group.name} path={e.path} /></span></li>) }))} /></div>
             {!listed.length && <p className={styles.exEmpty}>No API matches. Try another word.</p>}
           </>}
       </aside>

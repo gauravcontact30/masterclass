@@ -27,7 +27,7 @@ const BUZZ_POINTS: { icon: LucideIcon; text: string }[] = [
 ];
 
 const API_POINTS: { icon: LucideIcon; text: string }[] = [
-  { icon: BookOpenCheck, text: "Written from each project's official documentation" },
+  { icon: BookOpenCheck, text: "Every lesson, written and checked by MCB" },
   { icon: Sparkles, text: "What an API does, in one line, before the detail" },
   { icon: Code2, text: "Code tabs, examples and a Python runner in the page" },
 ];

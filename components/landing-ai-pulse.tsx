@@ -107,7 +107,6 @@ export function PulseCardItem({ card, index, total, hi, text, compact = false }:
           {compact ? <p className={styles.more}>{cardNote(card, text)}</p> : card.industries.length > 0 && <div className={styles.block}><span className={styles.label}>{text("Real problems it solves, by industry", "उद्योग के अनुसार हल की गई समस्याएँ")}</span>
             <dl className={styles.industries}>{card.industries.slice(0, 2).map(entry => <div key={entry.industry}><dt>{entry.industry}</dt><dd><ul>{problemPoints(entry.problem).map(point => <li key={point}>{point}</li>)}</ul></dd></div>)}</dl></div>}
           {!compact && <CardFill items={cardExtras(card, compact, text)} label={text("More to know", "और जानें")} />}
-          <p className={styles.source}><span>{text("Source:", "स्रोत:")} {card.source.label}</span></p>
         </div>
       </li>;
 }

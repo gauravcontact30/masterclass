@@ -1,12 +1,12 @@
 "use client";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
-import { BookOpen, Calculator, LayoutGrid, CalendarCheck, CheckCircle2, ChevronDown, ClipboardCheck, Clock, ExternalLink, Headphones, Lightbulb, MessageSquareText, Mic, PenLine, Play, RotateCcw, Shuffle, Sparkles, Square, Target, XCircle } from "lucide-react";
+import { BookOpen, Calculator, LayoutGrid, CalendarCheck, CheckCircle2, ChevronDown, ClipboardCheck, Clock, ArrowUp, Headphones, Lightbulb, MessageSquareText, Mic, PenLine, Play, RotateCcw, Shuffle, Sparkles, Square, Target, XCircle } from "lucide-react";
 import { RouteH1 } from "@/components/route-heading";
 import { useLanguage } from "./language-provider";
 import { LanguageSwitch } from "./language-switch";
 import { useExamLocale, useExamShard } from "./exam-locale";
 import {
-  FACTS, FORMAT, LINKING, LISTENING, LISTENING_TIPS, MISTAKES, OFFICIAL_LINKS, RAW_TABLES, READING, READING_TIPS, SKILLS, SPEAKING_CRITERIA,
+  FACTS, FORMAT, LINKING, LISTENING, LISTENING_TIPS, MISTAKES, RAW_TABLES, READING, READING_TIPS, SKILLS, SPEAKING_CRITERIA,
   SPEAKING_CUE_CARDS, SPEAKING_PART1, STRATEGIES, STUDY_PLAN, TEST_DAY, TOPIC_VOCAB, UPGRADES, WRITING, WRITING_CRITERIA,
   overallBand, rawToBand, type Skill, type TestType, type WritingTask,
 } from "@/lib/ielts-content";
@@ -16,6 +16,8 @@ import styles from "./ielts-preparation.module.css";
 
 const SKILL_ICON: Record<Skill, typeof Headphones> = { Listening: Headphones, Reading: BookOpen, Writing: PenLine, Speaking: Mic };
 const SKILL_TONE: Record<Skill, string> = { Listening: "#2f6fb0", Reading: "#2f7d5b", Writing: "#b7791f", Speaking: "#c0475f" };
+/** The test-day card's jumps back to the practice on this page (no links leave the site). */
+const PRACTICE_JUMPS = ["ielts-practice", "ielts-bands", "ielts-plan", "ielts-language"];
 const SECTIONS = [
   { id: "ielts-overview", en: "Overview", hi: "परिचय" },
   { id: "ielts-practice", en: "Practice lab", hi: "अभ्यास" },
@@ -62,7 +64,7 @@ export function useGuide() { const { dictionary } = useExamLocale(); return (tex
 /**
  * The IELTS preparation hub inside the Learning Dashboard (/learning/ielts): the test format, an interactive practice
  * lab for all four skills, a band calculator, question-type strategies, topic vocabulary, a four-week study plan and a
- * test-day checklist. Practice material is original, not official IELTS questions; links go to ielts.org for those.
+ * test-day checklist. Practice material is original, not official IELTS questions, and all of it is on this page.
  */
 export function IeltsPreparation() {
   const { language } = useLanguage(); const hi = language === "hi";
@@ -180,16 +182,16 @@ export function IeltsPreparation() {
       <StudyPlan tr={tr} />
     </section>
 
-    {/* 7. Test day and official resources */}
+    {/* 7. Test day, and the way back to this page's practice */}
     <section id="ielts-test-day" className={styles.block} aria-labelledby="ielts-test-day-h">
       <SectionHead id="ielts-test-day-h" icon={<ClipboardCheck size={16} />} kicker={tr("Test day", "परीक्षा दिवस")} title={tr("Be ready on the day", "परीक्षा के दिन के लिए तैयार रहें")}
         lede={tr("Check the latest rules with your test centre when you book.", "बुकिंग के समय अपने परीक्षा केंद्र से नवीनतम नियम जाँच लें।")} />
       <div className={styles.languageGrid}>
         <ul className={`${styles.card} ${styles.checklist}`}>{TEST_DAY.map(item => <li key={item}><CheckCircle2 size={16} aria-hidden="true" />{g(item)}</li>)}</ul>
         <div className={`${styles.card} ${styles.official}`}>
-          <h3>{tr("Official practice and formats", "आधिकारिक अभ्यास और प्रारूप")}</h3>
-          <p className={styles.small}>{tr("Use official sample questions for timed practice once you know the format.", "प्रारूप समझने के बाद समयबद्ध अभ्यास के लिए आधिकारिक नमूना प्रश्नों का उपयोग करें।")}</p>
-          {OFFICIAL_LINKS.map(link => <a key={link.href} href={link.href} target="_blank" rel="noreferrer">{g(link.label)}<ExternalLink size={13} aria-hidden="true" /></a>)}
+          <h3>{tr("Practise here, in the real format", "असली प्रारूप में यहीं अभ्यास करें")}</h3>
+          <p className={styles.small}>{tr("Every practice set, band score and study plan for the test is on this page.", "परीक्षा के सभी अभ्यास सेट, बैंड स्कोर और अध्ययन योजना इसी पेज पर हैं।")}</p>
+          {SECTIONS.filter(section => PRACTICE_JUMPS.includes(section.id)).map(section => <a key={section.id} href={`#${section.id}`}>{hi ? section.hi : section.en}<ArrowUp size={13} aria-hidden="true" /></a>)}
         </div>
       </div>
     </section>
@@ -223,7 +225,7 @@ function ListeningLab({ tr }: { tr: Tr }) {
   };
   return <>
     <LabIntro title="Listening · practice" text={tr("Read the questions first, then play the audio once, as in the real test. The audio uses your browser's English voice.", "पहले प्रश्न पढ़ें, फिर असली परीक्षा की तरह ऑडियो एक बार सुनें। ऑडियो आपके ब्राउज़र की अंग्रेज़ी आवाज़ में है।")} />
-    {!supported && <p className={styles.notice}>{tr("Voice playback is unavailable in this browser. Read the transcript instead, or use the official sample tests below.", "इस ब्राउज़र में आवाज़ उपलब्ध नहीं है। पाठ पढ़ें या नीचे आधिकारिक नमूना परीक्षा देखें।")}</p>}
+    {!supported && <p className={styles.notice}>{tr("Voice playback is unavailable in this browser. Read the transcript instead.", "इस ब्राउज़र में आवाज़ उपलब्ध नहीं है। इसके बजाय पाठ पढ़ें।")}</p>}
     {LISTENING.map(exercise => { const done = checked[exercise.id]; const score = exercise.blanks.filter(blank => blank.accept.test((answers[`${exercise.id}:${blank.label}`] ?? "").trim())).length;
       return <article key={exercise.id} className={styles.exercise}>
         <header><h3>{g(exercise.title)}</h3><p>{g(exercise.context)}</p></header>

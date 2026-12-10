@@ -33,9 +33,21 @@ export const WALLET_STEPS: WalletStep[] = [
 export type WalletFeature = { id: "cash" | "forms" | "fast" | "retry" | "once" | "private"; name: Pair; note: Pair };
 export const WALLET_FEATURES: WalletFeature[] = [
   { id: "cash", name: ["Real cash", "असली नकद"], note: ["Not points or coupons", "पॉइंट या कूपन नहीं"] },
-  { id: "forms", name: ["No forms", "कोई फ़ॉर्म नहीं"], note: ["No account number or IFSC", "न खाता संख्या, न IFSC"] },
   { id: "fast", name: ["Sent with your payment", "भुगतान के साथ"], note: ["Instant where your bank allows", "बैंक अनुमति दे तो तुरंत"] },
   { id: "retry", name: ["Retried for you", "आपके लिए दोबारा"], note: ["If a bank declines it", "अगर बैंक मना करे"] },
   { id: "once", name: ["Paid exactly once", "ठीक एक बार"], note: ["Never twice, never lost", "न दो बार, न गुम"] },
   { id: "private", name: ["Private by design", "निजता पहले"], note: ["Only a masked label kept", "केवल छिपा लेबल"] },
+];
+
+/**
+ * What the welcome card is, at a glance, beside the demo card (user request 2026-12-10 "display all required details
+ * in this left section"). Only what the six guarantees (WALLET_FEATURES) do not already say: cash and no forms live there
+ * (user request 2026-12-10 "if any information is duplicate here then just remove it"). No amount is stated.
+ */
+export type CardFact = { id: "who" | "when" | "where" | "track"; label: Pair; value: Pair };
+export const CARD_FACTS: CardFact[] = [
+  { id: "who", label: ["Per account", "हर खाते पर"], value: ["One welcome card, created at first sign-in", "एक स्वागत कार्ड, पहले साइन इन पर"] },
+  { id: "when", label: ["Unlocks", "कब मिलता है"], value: ["With your first subscription payment", "आपकी पहली सदस्यता के भुगतान पर"] },
+  { id: "where", label: ["Paid to", "कहाँ जाता है"], value: ["The same UPI ID, card or bank you paid with", "उसी UPI ID, कार्ड या बैंक में जिससे भुगतान किया"] },
+  { id: "track", label: ["Tracking", "हिसाब"], value: ["Bell alerts and a bank reference in your wallet", "घंटी सूचना और वॉलेट में बैंक संदर्भ"] },
 ];

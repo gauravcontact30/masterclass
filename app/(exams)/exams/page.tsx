@@ -14,12 +14,12 @@ const CARDS: { portal: ExamPortal; image: string; heading: string; body: string;
   {
     portal: "boards", image: "/images/exams/board-cbse.png", heading: "Board Scholars",
     body: "For Class 9 to 12 students on UP Board, CBSE and ICSE / ISC.",
-    points: ["Maths, Physics, Chemistry, English and Commerce, chapter and topic wise", "Most asked questions with year asked and star ratings", "Official past papers for 20 years and upcoming exam dates"],
+    points: ["Maths, Physics, Chemistry, English and Commerce, chapter and topic wise", "Most asked questions with year asked and star ratings", "Past papers for 20 years with answers and upcoming exam dates"],
   },
   {
     portal: "competitive", image: "/images/exams/upsc.png", heading: "Exam Aspirants",
     body: "For government and competitive exam candidates across India.",
-    points: ["NDA, Defence, Banks, Railways, SSC, UPSC, CBI, Income Tax and more", "400+ objective questions per exam with short explanations", "Exam calendar with official sites, and subjective answers"],
+    points: ["NDA, Defence, Banks, Railways, SSC, UPSC, CBI, Income Tax and more", "400+ objective questions per exam with short explanations", "Exam calendar with conducting bodies, and subjective answers"],
   },
 ];
 

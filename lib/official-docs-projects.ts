@@ -546,5 +546,5 @@ Object.assign(DOCS_PROJECTS, BACKEND_PROJECTS);
 
 /** Every project includes its own runbook alongside the actual source files. */
 for (const [id, example] of Object.entries(DOCS_PROJECTS)) {
-  example.files = [...example.files, file("README.md", `# ${example.title}\n\n${example.summary}\n\n## Prerequisites\n${example.prerequisites.map(point => "- " + point).join("\n")}\n\n## Run\nSave every file under its displayed path in the same project folder.\n\n${example.commands.map((item, index) => `${index + 1}. ${item.description}\n\n\`\`\`sh\n${item.command}\n\`\`\``).join("\n\n")}\n\n## Verify\n${example.verify.map(point => "- " + point).join("\n")}\n\nExample: ${id}. Educational scope; see the linked official documentation before production use.`)];
+  example.files = [...example.files, file("README.md", `# ${example.title}\n\n${example.summary}\n\n## Prerequisites\n${example.prerequisites.map(point => "- " + point).join("\n")}\n\n## Run\nSave every file under its displayed path in the same project folder.\n\n${example.commands.map((item, index) => `${index + 1}. ${item.description}\n\n\`\`\`sh\n${item.command}\n\`\`\``).join("\n\n")}\n\n## Verify\n${example.verify.map(point => "- " + point).join("\n")}\n\nExample: ${id}. Educational scope; test thoroughly before production use.`)];
 }

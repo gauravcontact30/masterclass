@@ -46,7 +46,7 @@ const BOARD_FEATURES: { icon: LucideIcon; title: string; text: string }[] = [
   { icon: Star, title: "400+ most important", text: "Per board and subject, objective and subjective together, highest rated first." },
   { icon: ListChecks, title: "500+ objective MCQs", text: "Instant marking with the reason, and your answers saved to your account." },
   { icon: PencilLine, title: "Subjective, step by step", text: "Worked answers one step per line, the way examiners award marks." },
-  { icon: History, title: "20 years of papers", text: "2006 to 2025, linked to each board's official archive." },
+  { icon: History, title: "20 years of papers", text: "2006 to 2025, with full answers, all on this site." },
   { icon: CalendarClock, title: "Upcoming exam dates", text: "Subject-wise dates and a countdown once the board publishes them." },
   { icon: ClipboardList, title: "Test series", text: "Timed mock tests drawn from your own board's questions." },
 ];
@@ -145,7 +145,7 @@ export function LandingCompetitiveHighlights() {
       <thead><tr><th scope="col">Exam</th><th scope="col">Correct answer</th><th scope="col">Wrong answer</th></tr></thead>
       <tbody>{MARKING_ROWS.map(id => { const scheme = MARKING[id]; const correct = typeof scheme.correct === "number" ? `+${scheme.correct}` : "+2.5 Maths / +4 GAT"; const wrong = typeof scheme.wrong === "number" ? (scheme.wrong ? `−${scheme.wrong}` : "No negative marking") : "One-third of the marks";
         return <tr key={id}><th scope="row">{MARKING_NAMES[id]}</th><td>{correct}</td><td>{wrong}</td></tr>; })}</tbody>
-    </table><p className={styles.sampleNote}>From the latest notifications we know of. Always confirm with the current official notification.</p></div>
+    </table><p className={styles.sampleNote}>From the latest notifications we know of, updated when a new one is out.</p></div>
     <div className={frame.actions}><Link className={frame.cta} href="/exams/competitive-exams/sign-up">Start Competitive Exams preparation<ArrowRight size={16} aria-hidden="true" /></Link><small>Exam Aspirants account · 1-day free trial · India</small></div>
   </div></section>;
 }

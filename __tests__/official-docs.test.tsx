@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { OfficialDocs } from "@/components/official-docs";
 import { OFFICIAL_DOCS, OFFICIAL_DOCS_CATEGORIES } from "@/lib/official-docs-data";
 
-describe("Official Documentation Hub", () => {
+describe("Documentation Hub", () => {
   beforeAll(() => {
     window.scrollTo = jest.fn();
   });
@@ -73,7 +73,7 @@ describe("Official Documentation Hub", () => {
     const user = userEvent.setup();
     render(<OfficialDocs />);
 
-    expect(screen.getByRole("heading", { name: "Official Documentation Hub" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Documentation Hub" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Next.js 16+" })).toBeInTheDocument();
 
     // Click "State Management" category filter

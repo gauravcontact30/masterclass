@@ -402,15 +402,19 @@
 @media (max-width: 520px) { .outputFacts div { grid-template-columns: minmax(0, 1fr); gap: 4px; } }
 
 /* Key API details: light, colour-coded cards of points. */
-.keyCards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 12px; }
+.keyCards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: 12px; }
 .keyCard { display: grid; align-content: start; gap: 10px; min-width: 0; padding: 14px 16px; border: 1px solid var(--tl); border-radius: 16px; background: linear-gradient(180deg, var(--tb), #fff 140%); }
 .keyCard h5 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 13.5px; font-weight: 650; color: var(--ink); }
 .keyCard h5 span { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 9px; background: #fff; color: var(--tc); box-shadow: 0 1px 2px rgba(0, 0, 0, .06); }
-.keyCard ul { display: grid; gap: 7px; margin: 0; padding: 0; list-style: none; }
-.keyCard li { position: relative; padding-left: 16px; font-size: 13px; line-height: 1.5; color: var(--read); overflow-wrap: anywhere; }
-.keyCard li::before { content: ""; position: absolute; left: 2px; top: .6em; width: 6px; height: 6px; border-radius: 50%; background: var(--tc); }
+.keyCard ol { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; counter-reset: key; }
+.keyCard li { position: relative; padding-left: 26px; font-size: 13px; line-height: 1.5; color: var(--read); overflow-wrap: anywhere; counter-increment: key; }
+.keyCard li::before { content: counter(key); position: absolute; left: 0; top: .1em; display: grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: color-mix(in srgb, var(--tc) 14%, #fff); color: var(--tc); font-size: 10.5px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .keyCard li code { padding: 0 5px; border-radius: 5px; background: rgba(255, 255, 255, .8); font-size: 12px; color: var(--ink); }
 .keyCard li b { color: var(--ink); }
+/* Numbered study cards (user request 2026-12-10): the card's number, its point count, and code lines from the API's example. */
+.keyCard h5 small { margin-left: auto; padding: 1px 8px; border-radius: 999px; background: #fff; color: var(--tc); font-size: 11.5px; font-weight: 650; font-variant-numeric: tabular-nums; }
+.keyNo { display: grid; place-items: center; min-width: 26px; height: 22px; padding: 0 6px; border-radius: 7px; background: var(--tc); color: #fff; font-size: 11.5px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.keyCard li code.keyCode { display: block; width: 100%; padding: 6px 9px; border: 1px solid var(--tl); border-radius: 8px; background: #fff; font: 12px/1.5 "SF Mono", ui-monospace, Menlo, Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
 .detail .returns, .exDetail .returns { margin-bottom: 2px; }
 .detail p, .exDetail p, .features p, .keyCard li, .paramList p, .outputNote { text-align: left; hyphens: manual; }
 

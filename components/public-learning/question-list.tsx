@@ -36,12 +36,11 @@ export function QuestionList({ set, idPrefix, level = 2 }: Readonly<{ set: Quest
           <span className={styles.qNumber}>{i + 1}</span><span className={styles.freq} data-stars={q.stars}>{FREQUENCY[q.stars]}</span>
           <h3 className={styles.qText}><InlineText text={q.question} /></h3>
           <p className={styles.lead}><InlineText text={lead} /></p>
-          {(rest || q.code || q.source) && <details className={styles.more}>
+          {(rest || q.code) && <details className={styles.more}>
             <AccordionSummary>{q.code ? "Full answer with code" : "Full answer"}</AccordionSummary>
             <div className={styles.answer}>
               {rest && <p><InlineText text={rest} /></p>}
               {q.code && <pre><code>{q.code}</code></pre>}
-              {q.source && <p className={styles.source}>{q.source}</p>}
             </div>
           </details>}
         </article> };
@@ -63,7 +62,6 @@ export function QuestionList({ set, idPrefix, level = 2 }: Readonly<{ set: Quest
               {q.code && <pre><code>{q.code}</code></pre>}
               <ol className={styles.options}>{options.map((option, k) => <li key={option} data-correct={k === answer || undefined}><b>{LETTERS[k]}</b><span><InlineText text={option} /></span>{k === answer && <em>Correct answer</em>}</li>)}</ol>
               <p><strong>Why:</strong> <InlineText text={q.why} /></p>
-              {q.source && <p className={styles.source}>{q.source}</p>}
             </div>
           </details>
         </article> };

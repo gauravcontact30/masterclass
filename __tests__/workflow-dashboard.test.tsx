@@ -17,7 +17,7 @@ describe("AgenticWorkflowDashboard Official Docs UI/UX & Learning Content", () =
 
   it("renders the top workflow reader with category tabs and pagination", () => {
     render(<AgenticWorkflowDashboard />);
-    expect(screen.getByRole("heading", { level: 2, name: "Official workflow reader" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 2, name: "Workflow reader" })).toBeInTheDocument();
     expect(screen.getByRole("tablist", { name: "Workflow categories" })).toBeInTheDocument();
     const combobox = screen.getByRole("combobox", { name: /select workflow topology/i });
     expect(combobox).toBeInTheDocument();

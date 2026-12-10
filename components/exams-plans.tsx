@@ -26,8 +26,8 @@ const MESSAGES: Record<string, string> = {
 };
 const INCLUDED: Record<ScopedPortal, string[]> = {
   ielts: ["IELTS Academic and General Training", "Sample papers, timed mock tests and 12 years of practice sets", "860+ questions with answers: Reading, Listening, Task 1 charts and maps, vocabulary, idioms, grammar, band scores, Writing and Speaking", "Learning Library: academic words, idioms, phrasal verbs, collocations and band 8–9 model answers"],
-  boards: ["UP Board, CBSE and ICSE / ISC, Class 9 to 12", "Maths, Physics, Chemistry, English and Commerce, chapter and topic wise", "Most asked questions with year asked and star ratings", "Official past papers for 20 years, upcoming exam dates and the Scholars Journal"],
-  competitive: ["NDA, Defence, Banks, Railways, SSC, UPSC, CBI, Income Tax and more", "400+ objective questions per exam with answers and short explanations", "Subjective answers and 200+ quick answers per exam", "Exam calendar with official sites, and the Aspirants Digest"],
+  boards: ["UP Board, CBSE and ICSE / ISC, Class 9 to 12", "Maths, Physics, Chemistry, English and Commerce, chapter and topic wise", "Most asked questions with year asked and star ratings", "Past papers for 20 years with answers, upcoming exam dates and the Scholars Journal"],
+  competitive: ["NDA, Defence, Banks, Railways, SSC, UPSC, CBI, Income Tax and more", "400+ objective questions per exam with answers and short explanations", "Subjective answers and 200+ quick answers per exam", "Exam calendar with conducting bodies, and the Aspirants Digest"],
 };
 const day = (iso: string) => new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "long", year: "numeric", timeZone: "Asia/Kolkata" }).format(new Date(iso));
 

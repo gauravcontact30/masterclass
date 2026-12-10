@@ -1,7 +1,7 @@
 "use client";
 import { ResultReport } from "./result-report";
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
-import { BadgeCheck, BookOpenCheck, CalendarDays, CheckCircle2, KeyRound, Lock, LogOut, PencilLine, Printer, Send, Timer, ClipboardList, Clock, ExternalLink, History, RotateCcw, ScrollText, SlidersHorizontal, Star, X, XCircle } from "lucide-react";
+import { BadgeCheck, BookOpenCheck, CalendarDays, CheckCircle2, KeyRound, Lock, LogOut, PencilLine, Printer, Send, Timer, ClipboardList, Clock, History, RotateCcw, ScrollText, SlidersHorizontal, Star, X, XCircle } from "lucide-react";
 import { ExamContent } from "./exam-locale";
 import { ExamSearch } from "./exam-search";
 import { ExamSelect } from "./exam-select";
@@ -33,7 +33,7 @@ const Worked = ({ q }: { q: PaperQuestion }) => <div className={styles.worked}>
   {q.hint && <p className={styles.hint}><b>Hint:</b> {q.hint}</p>}
   {q.steps.length > 0 && <ol>{q.steps.map((step, i) => <li key={i} data-note={step.startsWith("// ") || undefined}>{step.startsWith("// ") ? step.slice(3) : step}</li>)}</ol>}
   <p className={styles.final}><CheckCircle2 size={16} aria-hidden="true" /><b>Answer:</b> {q.answer}</p>
-  {q.answerBy && <p className={styles.by}>{q.answerBy === "board" ? "As in the board’s official marking scheme" : "Answer written by us: the board published none for this paper"}</p>}
+  {q.answerBy && <p className={styles.by}>{q.answerBy === "board" ? "As in the board’s marking scheme" : "Answer written by us: the board published none for this paper"}</p>}
 </div>;
 
 /**
@@ -99,9 +99,9 @@ export type PapersCopy = { yearsTab?: string; sampleTab?: string; mockTab?: stri
 /** What loading a remote paper gives: the paper, a reason it stays locked, or null when it is not there. */
 export type RemotePaper = Paper | { locked: "signin_required" | "subscription_required" } | null;
 
-export function ExamSamplePapers({ set, title, boardName, officialHref = "", archiveNote = () => "", officialYears = [], loadOfficial, copy = {}, loadRemote, isLocked = () => false, plansHref = "" }: {
+export function ExamSamplePapers({ set, title, boardName, officialYears = [], loadOfficial, copy = {}, loadRemote, isLocked = () => false, plansHref = "" }: {
   /** `boardName` names whose questions these are (a board, an exam or "IELTS"). */
-  set: PaperSet; title: string; boardName: string; officialHref?: string; archiveNote?: (year: number) => string; copy?: PapersCopy;
+  set: PaperSet; title: string; boardName: string; copy?: PapersCopy;
   /** Years with the board's own paper (lib/board-exams/official-papers), and how to load one. */
   officialYears?: number[]; loadOfficial?: (year: number) => Promise<Paper | null>;
   /** Papers marked `remote` are fetched with this when opened (TET year papers); `isLocked` marks the ones this reader cannot open. */
@@ -288,11 +288,10 @@ export function ExamSamplePapers({ set, title, boardName, officialHref = "", arc
       seconds={Math.round((test.submittedAt - test.startedAt) / 1000)}
       rows={mcqs.map(q => { const mine = chosen[q.id]; const status = mine === undefined ? "skipped" : mine === q.correct ? "correct" : "wrong";
         return { status, subject: q.ch, marks: q.marks, earned: status === "correct" ? q.marks : status === "wrong" ? -(q.negative ?? 0) : 0 }; })} />}
-    {tab === "years" && paper?.official && <p className={styles.note} data-official><BadgeCheck size={14} aria-hidden="true" /><span>{boardName}&apos;s own {paper.year} question paper, copied exactly from {paper.official.source.url
-        ? <a href={paper.official.source.url} target="_blank" rel="noopener noreferrer">{paper.official.source.label}<ExternalLink size={12} aria-hidden="true" /></a> : paper.official.source.label}.
-      Each answer says whether it follows the board&apos;s official marking scheme or was written by us. <button type="button" onClick={() => showPractice(true)}>Open our {paper.year} practice paper instead</button></span></p>}
+    {tab === "years" && paper?.official && <p className={styles.note} data-official><BadgeCheck size={14} aria-hidden="true" /><span>{boardName}&apos;s own {paper.year} question paper, reproduced in full with answers.
+      Each answer says whether it follows the board&apos;s marking scheme or was written by us. <button type="button" onClick={() => showPractice(true)}>Open our {paper.year} practice paper instead</button></span></p>}
     {tab === "years" && paper?.year && !paper.official && copy.yearNote && <p className={styles.note}><CalendarDays size={14} aria-hidden="true" /><span>{copy.yearNote(paper)}</span></p>}
-    {tab === "years" && paper?.year && !paper.official && !copy.yearNote && <p className={styles.note}><CalendarDays size={14} aria-hidden="true" /><span>{hasOfficial && <><button type="button" onClick={() => showPractice(false)}>Back to the official {paper.year} paper</button>{" "}</>}A practice paper in the style of {boardName}&apos;s {paper.year} examination, written by us with full answers. It is not the board&apos;s own {paper.year} paper: {archiveNote(paper.year).toLowerCase()}. {officialHref && <a href={officialHref} target="_blank" rel="noopener noreferrer">Open the official archive<ExternalLink size={12} aria-hidden="true" /></a>}</span></p>}
+    {tab === "years" && paper?.year && !paper.official && !copy.yearNote && <p className={styles.note}><CalendarDays size={14} aria-hidden="true" /><span>{hasOfficial && <><button type="button" onClick={() => showPractice(false)}>Back to the official {paper.year} paper</button>{" "}</>}A practice paper in the style of {boardName}&apos;s {paper.year} examination, written by us with full answers. It is not the board&apos;s own {paper.year} paper.</span></p>}
     {tab === "asked" && copy.askedNote && <p className={styles.note}><Star size={14} aria-hidden="true" /><span>{copy.askedNote}</span></p>}
     {tab === "asked" && !copy.askedNote && <p className={styles.note}><Star size={14} aria-hidden="true" /><span>Highest rated first. Stars are our editorial rating of how regularly this type of question has appeared in board papers from 2001 to 2025; they are a study guide, not an official count.</span></p>}
     {tab === "mock" && <p className={styles.note}><ClipboardList size={14} aria-hidden="true" /><span>{copy.mockNote ?? <>Timed like the real paper. Start the test, pick an option for each objective question and write the other answers on paper. Submit (or let the clock run out) to see your objective score and every model answer.</>}</span></p>}

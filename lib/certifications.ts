@@ -115,8 +115,8 @@ export const CERTIFICATION_TRACKS: CertTrack[] = [
     who: "Developers, analysts and founders who want to automate workflows and build AI agents without a large codebase.",
     duration: "4 to 5 weeks at 4 hours a week",
     certificates: [
-      { name: "n8n Course Level 1", provider: "n8n", level: "Course certificate", format: "Free official text course · badge after the final knowledge check" },
-      { name: "n8n Course Level 2", provider: "n8n", level: "Course certificate", format: "Free official text course · badge after the final knowledge check" },
+      { name: "n8n Course Level 1", provider: "n8n", level: "Course certificate", format: "Free text course · badge after the final knowledge check" },
+      { name: "n8n Course Level 2", provider: "n8n", level: "Course certificate", format: "Free text course · badge after the final knowledge check" },
     ],
     steps: [
       { title: "Run n8n", weeks: "Week 1", learn: ["n8n Cloud trial vs self-hosting", "Run locally with `npx n8n` or Docker", "The editor: canvas, nodes, connections, executions", "Credentials and how n8n stores them"], practice: "Run n8n in Docker with a persistent volume.", checkpoint: "Your workflows survive a container restart." },
@@ -127,7 +127,7 @@ export const CERTIFICATION_TRACKS: CertTrack[] = [
       { title: "AI agents in n8n", weeks: "Week 4", learn: ["The AI Agent node with a chat model", "Memory for conversations", "Tools: HTTP, other workflows, vector stores", "RAG: load documents, embed, store and retrieve"], practice: "Build a support agent that answers from your own documents and can create a ticket.", checkpoint: "The agent answers from documents and calls the ticket tool only when needed." },
       { title: "Level 2 course and production", weeks: "Week 5", learn: ["n8n Course Level 2: data structures, merging, error handling, automating a business process", "Self-hosting for production: environment variables, PostgreSQL, queue mode with workers", "Version control and environments"], practice: "Finish Level 2 and deploy one workflow to a production instance.", checkpoint: "Level 2 badge earned and a workflow running in production." },
     ],
-    examTips: ["n8n's badges come from its official courses; check the course pages for the current process.", "Export your best workflows as JSON into a portfolio repository.", "Describe each automation by the hours it saves; that is what clients and employers ask about."],
+    examTips: ["n8n's badges come from its courses, after each course's final knowledge check.", "Export your best workflows as JSON into a portfolio repository.", "Describe each automation by the hours it saves; that is what clients and employers ask about."],
   },
   {
     id: "agentic-ai", category: "AI & Automation", title: "Agentic AI",
@@ -147,7 +147,7 @@ export const CERTIFICATION_TRACKS: CertTrack[] = [
       { title: "Memory and retrieval", weeks: "Week 5", learn: ["Short-term (conversation) vs long-term memory", "RAG: chunking, embeddings, vector search, re-ranking", "Agentic RAG: the agent decides when and what to retrieve", "Context engineering: what goes in the window and what stays out"], practice: "Give your agent long-term memory of user preferences across sessions.", checkpoint: "The agent remembers a preference after a restart." },
       { title: "Multi-agent systems", weeks: "Week 6", learn: ["Supervisor and hierarchical teams", "Handoffs between specialised agents", "Shared vs private state", "Frameworks: LangGraph, smolagents, CrewAI, AutoGen, the Claude Agent SDK"], practice: "Split your research agent into a planner, a researcher and a writer.", checkpoint: "Each agent has one job and the supervisor routes correctly." },
       { title: "Evaluation, safety and guardrails", weeks: "Week 7", learn: ["Tracing every step of a run", "Datasets, LLM-as-judge and task-success metrics", "Prompt injection, tool permissions, human-in-the-loop approval", "Cost and latency budgets"], practice: "Build a 25-case evaluation set and measure your agent before and after a change.", checkpoint: "You can prove a change made the agent better, not just different." },
-      { title: "Deploy and certify", weeks: "Weeks 8–10", learn: ["Serving an agent behind an API with streaming", "Durable execution for long-running agents", "Finish the Hugging Face course and the DeepLearning.AI course", "Prepare for NCP-AAI or the AWS Generative AI Developer exam with their official guides"], practice: "Deploy your agent with a public demo and a README describing its evaluation.", checkpoint: "Course certificates earned and one proctored exam booked." },
+      { title: "Deploy and certify", weeks: "Weeks 8–10", learn: ["Serving an agent behind an API with streaming", "Durable execution for long-running agents", "Finish the Hugging Face course and the DeepLearning.AI course", "Prepare for NCP-AAI or the AWS Generative AI Developer exam with the study plan here"], practice: "Deploy your agent with a public demo and a README describing its evaluation.", checkpoint: "Course certificates earned and one proctored exam booked." },
     ],
     examTips: ["Vendor exams test their own stack: study NVIDIA NIM/NeMo for NCP-AAI and Bedrock Agents for AWS.", "Keep an evaluation table in your project README; it is the strongest proof of skill.", "Agentic AI certificates are new and change often; confirm the current format on the provider page before booking."],
   },
@@ -156,10 +156,10 @@ export const CERTIFICATION_TRACKS: CertTrack[] = [
     tagline: "Build, trace, evaluate and ship Python agents with the LangChain ecosystem, and prototype them visually in LangFlow.",
     who: "Python developers who want production agent skills on the most widely used open-source stack.",
     duration: "8 to 10 weeks at 6 hours a week",
-    source: "Written from the official LangChain documentation (docs.langchain.com).",
+    source: "Written and checked by MCB – Master Class Buddy.",
     certificates: [
       { name: "LangChain Academy courses (LangChain, LangGraph, LangSmith)", provider: "LangChain", level: "Course certificate", format: "Free self-paced courses with notebooks and videos" },
-      { name: "Langflow", provider: "Langflow (open source)", level: "Course certificate", format: "No formal certification yet; learn from the official docs and tutorials and show a published flow" },
+      { name: "Langflow", provider: "Langflow (open source)", level: "Course certificate", format: "No formal certification yet; learn with the lessons here and show a published flow" },
     ],
     steps: [
       { title: "Python setup for AI work", weeks: "Week 1", learn: ["Python 3.10+, a virtual environment (venv or uv)", "Environment variables and API keys in a .env file", "`pip install langchain` plus a provider package (for example langchain-anthropic or langchain-openai)", "Async basics with asyncio"], practice: "Call a chat model from a script and print the response.", checkpoint: "Keys are loaded from the environment, never hard-coded." },
@@ -201,7 +201,7 @@ export const CERTIFICATION_TRACKS: CertTrack[] = [
       { title: "DevSecOps and release strategies", weeks: "Week 13", learn: ["Shift-left security: SAST, dependency and image scanning in CI", "Secrets management with Vault or a cloud secrets manager", "Blue/green, canary and feature flags; automatic rollback", "Supply-chain basics: SBOMs and signed artifacts"], practice: "Add a canary release that rolls back automatically when the error rate rises.", checkpoint: "A bad release rolls itself back before users notice." },
       { title: "Certify and build the portfolio", weeks: "Week 14", learn: ["A sensible order: Terraform Associate, then CKAD or CKA, then a cloud DevOps exam", "Practise under exam conditions; the Kubernetes exams include simulator sessions", "Write up your pipeline with a diagram and the DORA metrics it improves"], practice: "Book the first exam and publish your end-to-end pipeline repository.", checkpoint: "One certificate earned and a repository that shows code going from commit to production." },
     ],
-    examTips: ["CKA and CKAD are hands-on: speed with kubectl and the official Kubernetes docs (allowed in the exam) matters more than memorising YAML.", "Switch to the right cluster context at the start of every Kubernetes task; it is the most common way to lose marks.", "For Terraform Associate, know what state is for and what each CLI command does to it."],
+    examTips: ["CKA and CKAD are hands-on: speed with kubectl and the Kubernetes docs (allowed in the exam) matters more than memorising YAML.", "Switch to the right cluster context at the start of every Kubernetes task; it is the most common way to lose marks.", "For Terraform Associate, know what state is for and what each CLI command does to it."],
   },
   {
     id: "cloud-architecture", category: "Cloud & Infrastructure", isNew: true, title: "Cloud Architecture & Infrastructure",
@@ -228,7 +228,7 @@ export const CERTIFICATION_TRACKS: CertTrack[] = [
       { title: "Infrastructure as code and platform engineering", weeks: "Week 11", learn: ["Terraform, CloudFormation or CDK, and Bicep; state and module design", "Policy as code: OPA, Sentinel or cloud-native policy", "Golden paths and internal developer platforms", "CI/CD for infrastructure with plan reviews"], practice: "Turn your landing zone into Terraform modules with a pipeline that posts the plan on each pull request.", checkpoint: "A new environment is created from code in under an hour." },
       { title: "Cost optimisation and FinOps", weeks: "Week 12", learn: ["Tagging and cost allocation; budgets and anomaly alerts", "Right-sizing, autoscaling and switching non-production off after hours", "Savings Plans, reservations and committed use discounts; spot for interruptible work", "Data transfer costs, the line most designs forget"], practice: "Cut a sample monthly bill by 30% with a written plan and the saving from each change.", checkpoint: "You can say what a design costs per month before it is built." },
       { title: "Migration and modernisation", weeks: "Week 13", learn: ["The 7 Rs: retire, retain, rehost, relocate, replatform, repurchase, refactor", "Discovery, wave planning and cut-over", "Strangler-fig modernisation of a monolith", "Hybrid and multi-cloud: when they help and when they only add cost"], practice: "Plan a three-wave migration for 40 on-premises servers with a rollback for each wave.", checkpoint: "Each server has a chosen R and a reason." },
-      { title: "Case studies and certification", weeks: "Weeks 14–16", learn: ["Work through the official case studies for Google Professional Cloud Architect", "SAP-C02 scenario practice: multi-account, hybrid networking and migrations", "AZ-305 design areas: identity, data, business continuity and infrastructure", "Presenting an architecture to stakeholders"], practice: "Present one full architecture (diagram, ADRs, cost and DR plan) to a peer in 20 minutes.", checkpoint: "Practice exams above 80% for your first chosen certificate, then book it." },
+      { title: "Case studies and certification", weeks: "Weeks 14–16", learn: ["Work through the case studies for Google Professional Cloud Architect", "SAP-C02 scenario practice: multi-account, hybrid networking and migrations", "AZ-305 design areas: identity, data, business continuity and infrastructure", "Presenting an architecture to stakeholders"], practice: "Present one full architecture (diagram, ADRs, cost and DR plan) to a peer in 20 minutes.", checkpoint: "Practice exams above 80% for your first chosen certificate, then book it." },
     ],
     examTips: ["Start with the Associate exam of the cloud you use at work, then go Professional; architecture skills carry across clouds.", "Scenario questions hinge on one phrase such as 'least operational overhead', 'lowest cost' or 'minimum downtime'. Find it before reading the options.", "For Google's Professional Cloud Architect, read the published case studies first; some questions are built on them."],
   },
@@ -237,12 +237,12 @@ export const CERTIFICATION_TRACKS: CertTrack[] = [
     tagline: "Automate real business work with AI: document pipelines, approval flows, scheduled and event-driven agents, monitored in production and prototyped visually.",
     who: "Developers, automation engineers and analysts who want AI to run business processes reliably, not only answer chat messages.",
     duration: "9 to 10 weeks at 5 to 6 hours a week",
-    source: "Written from the official LangChain documentation (docs.langchain.com).",
+    source: "Written and checked by MCB – Master Class Buddy.",
     certificates: [
       { name: "LangChain Academy: Introduction to LangGraph", provider: "LangChain", level: "Course certificate", format: "Free self-paced course with notebooks and videos" },
       { name: "LangChain Academy: Ambient Agents with LangGraph", provider: "LangChain", level: "Course certificate", format: "Free self-paced course: an email assistant that runs in the background with human review" },
       { name: "LangChain Academy: Introduction to LangSmith", provider: "LangChain", level: "Course certificate", format: "Free self-paced course on tracing, evaluation and online monitoring" },
-      { name: "Langflow", provider: "Langflow (open source)", level: "Course certificate", format: "No formal certification yet; learn from the official docs and show a published flow" },
+      { name: "Langflow", provider: "Langflow (open source)", level: "Course certificate", format: "No formal certification yet; learn with the lessons here and show a published flow" },
     ],
     steps: [
       { title: "Choose what to automate", weeks: "Week 1", learn: ["Workflows (fixed steps) vs agents (the model decides the steps)", "Splitting a process into plain-code steps and LLM steps: classify, extract, draft, decide", "Measuring value: time saved, error rate, volume", "Where a human must stay in the loop"], practice: "Map one real process (invoice handling or support email triage) into steps and mark which need an LLM.", checkpoint: "You can say which steps stay plain code and why." },

@@ -255,7 +255,7 @@ const DRAFTS: GuideDraft[] = [
      ["worker_threads", "Runs JavaScript in parallel threads for CPU-bound work.", "new Worker(new URL('./hash.js', import.meta.url))"],
      ["process", "The running process: env, argv, exit codes and signals.", "process.on('SIGTERM', shutdown)"]],
     ["readFileSync in a request handler blocks every other request.", "Unhandled promise rejections crash the process.", "Not handling stream errors leaks file handles."]],
-  ["go", "Go", "1.25", "Download from the official site", "A simple, fast, compiled language with built-in concurrency.",
+  ["go", "Go", "1.25", "Download the installer for your system", "A simple, fast, compiled language with built-in concurrency.",
     "Go favours small, explicit code: errors are values you check, and goroutines plus channels make concurrency part of the language.",
     ["Errors are returned, not thrown: if err != nil { return err }.", "Goroutines are cheap; channels pass data between them.", "context carries deadlines and cancellation through calls.", "Interfaces are satisfied implicitly."],
     [["fmt.Errorf", "Formats an error; %w wraps another so errors.Is can find it.", "return fmt.Errorf(\"load user %d: %w\", id, err)"],

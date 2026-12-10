@@ -8,7 +8,7 @@ import { learningImageUrl } from "@/lib/learning-image";
 import { vocabularyImageUrl } from "@/lib/vocabulary-image";
 import learningCard from "./learning-card.module.css";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { ArrowRight, Building2, Check, ChevronLeft, ChevronRight, CornerDownLeft, FolderTree, GraduationCap, Images, Layers, Lightbulb, ListOrdered, Search, Sigma, Sparkles, Target, TriangleAlert, X } from "lucide-react";
+import { ArrowRight, Building2, Check, ChevronLeft, ChevronRight, CornerDownLeft, FolderTree, GraduationCap, Layers, Lightbulb, ListOrdered, Search, Sigma, Sparkles, Target, TriangleAlert, X } from "lucide-react";
 import { LearningDiagram } from "./learning-diagram";
 import { learningDiagramSchema } from "@/lib/pro-learn/learning-diagram";
 import { Input } from "@/components/ui/input";
@@ -41,8 +41,7 @@ import { summaryExplanation } from "@/lib/pro-learn/prepared-explanation";
 import { VocabularyWordIcon } from "./vocabulary-word-icon";
 import { Pager } from "./pager";
 import { TechnologyCategoryIcon, TechnologyTopicIcon } from "./technology-topic-icon";
-import { OfficialScreens } from "./official-screens";
-import { screensFor, type OfficialScreen } from "@/lib/media/official-screens";
+import type { OfficialScreen } from "@/lib/media/official-screens";
 import { essentialPoints } from "@/lib/pro-learn/essentials";
 import { dedupeAnswer, saidOnce } from "@/lib/pro-learn/dedupe-answer";
 import { BrandMark, TopicCover, hasTopicMedia } from "./topic-media";
@@ -247,7 +246,7 @@ export function AnswerSearch({ initialQuestion = "", heading = "Search", intro =
     const related = siblings.filter(other => other.name !== item.name).map(other => ({ name: other.name, summary: other.summary }));
     setGroup(siblings.length ? { technology, items: siblings } : null);
     setPreparedCard({ id: `prepared:${technology}:${item.category}:${item.name}`, question: `${item.name} · ${item.category}`, at: 0, status: "ready",
-      result: { answer, walkthrough: lesson.walkthrough, objective: lesson.objective, matches: [], prepared: lesson.kind, screens: screensFor(technology, item.category, item.name), related,
+      result: { answer, walkthrough: lesson.walkthrough, objective: lesson.objective, matches: [], prepared: lesson.kind, related,
         topic: { subject: technology, name: item.name, summary: item.summary } } });
     setReading(true);
   }, []);
@@ -708,11 +707,6 @@ function AnswerDocument({ card, providers, onAsk, onRetry, onForget, onOpenRelat
           <CodeFiles files={exampleFiles} skin="apple" annotate={false} label={problem ? `Solution · ${problem.title}` : "Solution"} />
         </Block>}
 
-        {/* After the method, before the examples: the reader now has the model
-            in mind, so the real screen is recognisable rather than decorative. */}
-        {!!card.result.screens?.length && <Block icon={<Images size={16} aria-hidden="true" />} title="Screens & learning resources" count={card.result.screens.length}>
-          <OfficialScreens screens={card.result.screens} />
-        </Block>}
 
         {!!answer.worked.length && <Block icon={<GraduationCap size={16} aria-hidden="true" />} title="Worked questions" className={styles.workedBlock}>
           {answer.worked.map((example, index) => <section className={styles.workedExample} key={`${example.question}-${index}`}>

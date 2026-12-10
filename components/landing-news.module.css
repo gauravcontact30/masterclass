@@ -22,8 +22,10 @@
 .headText { min-width: 0; }
 /* Under the heading: the slide on show and the slideshow controls; progress runs under the strip tiles. */
 .bar { display: grid; grid-template-columns: auto minmax(120px, 1fr) auto; align-items: center; gap: 12px 18px; margin: 22px 0 18px; }
-.eyebrow { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 0; font-size: 13px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--nw-clay-deep); }
-.eyebrow span { padding: 3px 10px; border-radius: 999px; background: var(--nw-ivory); font-weight: 500; letter-spacing: 0; text-transform: none; color: var(--nw-muted); }
+/* The same kicker pill as the other landing sections (landing-section.module.css): as wide as its content, with the
+   edition time as a ruled segment inside it. */
+.eyebrow { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; max-width: 100%; margin: 0; padding: 6px 12px; border: 1px solid var(--nw-rule); border-radius: 999px; background: #fff; font-size: 12px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--nw-clay-deep); }
+.eyebrow span:not(.live) { margin-left: 4px; padding-left: 10px; border-left: 1px solid var(--nw-rule); font-weight: 500; letter-spacing: .04em; text-transform: none; color: var(--nw-muted); font-variant-numeric: tabular-nums; }
 .news .head h2 { margin: 10px 0 0; max-width: none; font-weight: 700; font-size: clamp(28px, 3vw, 44px); line-height: 1.05; letter-spacing: -.025em; color: var(--nw-graphite); text-wrap: balance; }
 .news .head h2 em { font-style: italic; font-weight: 600; color: var(--nw-clay-deep); }
 .news .head .lede { max-width: 52ch; margin: 0; font-size: 16px; line-height: 1.55; color: var(--nw-text); text-align: left; text-wrap: pretty; }

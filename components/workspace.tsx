@@ -15,7 +15,6 @@ import { useRouter } from "next/navigation";
 import { DASHBOARD_ROUTES, type WorkspaceTab } from "@/lib/dashboard-routes";
 import { toast } from "sonner";
 import { ClipboardCheck,MonitorPlay,ArrowUpRight,Award,Bookmark,BookMarked,BookOpen,BookOpenText,Coffee,CircleHelp,GraduationCap,Landmark,NotebookPen,Code2,ChevronRight,Compass,FileCode2,Layers,Library as LibraryIcon,Link2,LogOut,MessagesSquare,ListOrdered,PanelLeftClose,PanelLeftOpen,Search,Sparkles,SquareTerminal,Sun,RefreshCw,Users,Workflow } from "lucide-react";
-import { StreamsSidebarNav } from "./streams-sidebar-nav";
 import type { DocumentRecord,GenerationRequest,Language,Progress,Technology,Tier,Topic } from "@/lib/domain";
 import dynamic from "next/dynamic";
 import { uniqueLibraryDocuments } from "@/lib/library";
@@ -26,6 +25,9 @@ import { savedLanguage, useLanguage } from "./language-provider";
 import { HeaderLanguageSwitch } from "./language-switch";
 import { useAiMode } from "@/lib/ai-mode";
 import { Wordmark } from "./brand-mark";
+/** Only shown on /learning/streams with the sidebar open. A static import put the whole Streams catalog (lib/streams.ts and its
+ * playlists, ~320 KB of source) into the first-load JS of every /learning route; /learning/streams loads it anyway. */
+const StreamsSidebarNav = dynamic(() => import("./streams-sidebar-nav").then(module => module.StreamsSidebarNav));
 const NotesModal = dynamic(() => import("./notes-modal").then(module => module.NotesModal), { loading: () => <LearningLoader size="inline" /> });
 const Membership = dynamic(() => import("./membership").then(module => module.Membership), { loading: () => <LearningLoader size="inline" /> });
 const StudyCatalog = dynamic(() => import("./study-catalog").then(module => module.StudyCatalog), { loading: () => <LearningLoader size="inline" /> });
@@ -70,7 +72,7 @@ export type { WorkspaceTab } from "@/lib/dashboard-routes";
 // Professional learning sections render their own page content instead of the study catalog. The sidebar lists them
 // as a learning journey (2026-10-29): learn (Lessons), practise (Quiz, Compiler), prepare (Interview, Certifications),
 // build (Workflow), then the reference shelves (Official Docs, API Docs, Techy).
-const PRO_SECTIONS=[{id:"lessons",key:"lessons",label:"Lessons",icon:BookOpenText},{id:"tech-notes",key:"techNotes",label:"Tech Notes",icon:NotebookPen},{id:"quiz",key:"quiz",label:"Quiz",icon:CircleHelp},{id:"test-quiz",key:"testQuiz",label:"Test Quiz",icon:ClipboardCheck},{id:"compiler",key:"compiler",label:"Compiler",icon:SquareTerminal},{id:"interview",key:"interview",label:"Interview",icon:MessagesSquare},{id:"certifications",key:"certifications",label:"Certifications",icon:Award},{id:"workflow",key:"workflow",label:"Workflow",icon:Workflow},{id:"official-docs",key:"officialDocs",label:"Official Docs",icon:BookMarked},{id:"api-docs",key:"apiDocs",label:"API Docs",icon:FileCode2},{id:"techy",key:"techy",label:"Techy",icon:Code2}] as const;
+const PRO_SECTIONS=[{id:"lessons",key:"lessons",label:"Lessons",icon:BookOpenText},{id:"tech-notes",key:"techNotes",label:"Tech Notes",icon:NotebookPen},{id:"quiz",key:"quiz",label:"Quiz",icon:CircleHelp},{id:"test-quiz",key:"testQuiz",label:"Test Quiz",icon:ClipboardCheck},{id:"compiler",key:"compiler",label:"Compiler",icon:SquareTerminal},{id:"interview",key:"interview",label:"Interview",icon:MessagesSquare},{id:"certifications",key:"certifications",label:"Certifications",icon:Award},{id:"workflow",key:"workflow",label:"Workflow",icon:Workflow},{id:"official-docs",key:"officialDocs",label:"Docs Explained",icon:BookMarked},{id:"api-docs",key:"apiDocs",label:"API Docs",icon:FileCode2},{id:"techy",key:"techy",label:"Techy",icon:Code2}] as const;
 /**
  * The catalogue is the same on every dashboard page, and each page mounts its own Workspace, so one request is shared
  * across navigations for a minute instead of refetching 40 KB on every click. Refresh asks for a fresh copy.

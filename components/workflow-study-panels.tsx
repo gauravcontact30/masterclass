@@ -10,7 +10,7 @@ type Text = (en: string, hi: string) => string;
 const TABS = ["interview", "guide", "workflow", "practice"] as const;
 type Tab = typeof TABS[number];
 
-export function WorkflowStudyPanels({ lesson, sources, children, text }: Readonly<{ lesson: WorkflowLesson; sources: WorkflowLesson["sources"]; children: ReactNode; text: Text }>) {
+export function WorkflowStudyPanels({ lesson, children, text }: Readonly<{ lesson: WorkflowLesson; children: ReactNode; text: Text }>) {
   const [tab, setTab] = useState<Tab>("interview");
   const id = useId();
   const guide = WORKFLOW_LESSON_GUIDES[lesson.id];
@@ -41,11 +41,6 @@ export function WorkflowStudyPanels({ lesson, sources, children, text }: Readonl
           <h5>{section.title}</h5><ul>{learningPoints(section.body).map((point, index) => <li key={index}>{point}</li>)}</ul>
           <p className={styles.studyExample}><strong>{text("Worked example", "उदाहरण")}: </strong>{section.example}</p>
         </article>)}
-        <aside className={styles.guidePanel} aria-label={text("Source attribution", "स्रोत श्रेय")}>
-          <h5>{text("Official documentation behind this guide", "इस गाइड के आधिकारिक दस्तावेज़")}</h5>
-          <p>{text("The explanations, examples and diagrams above are original study material based on these references.", "ऊपर दिए गए विवरण, उदाहरण और चित्र इन स्रोतों पर आधारित मौलिक अध्ययन सामग्री हैं।")}</p>
-          <ul>{sources.map(source => <li key={source.url}>{source.title}</li>)}</ul>
-        </aside>
       </>}
       {tab === "workflow" && <>{picture}<article className={styles.guidePanel}><h5>{text("Build step by step", "चरण दर चरण बनाएँ")}</h5><ol>{lesson.steps.map(step => <li key={step}>{step}</li>)}</ol></article></>}
       {tab === "practice" && <>

@@ -6,7 +6,6 @@ import { ArrowRight, ArrowUpRight, BadgeCheck, CheckCircle2, ClipboardList, File
 import { BOARD_SLIDES, BOARD_SUBJECTS, PAST_FIVE, PATTERNS, SAMPLE_PAPERS, SHOWCASE_CLASSES, boardYear, type ClassId, type PaperQuestion, type SubjectId } from "@/lib/landing-showcase/board";
 import { GOVT_EXAMS } from "@/lib/landing-showcase/govt";
 import type { Choice } from "@/lib/landing-showcase/types";
-import { OFFICIAL } from "@/lib/board-exams/papers";
 import { useLanguage } from "./language-provider";
 import { boardHi } from "@/lib/board-exams/hindi";
 import { ShowcaseAccordion, ShowcaseCarousel, ShowcasePicker, StarRating, useShowcase } from "./landing-showcase-carousel";
@@ -18,7 +17,7 @@ import styles from "./landing-showcase.module.css";
  * Sections 2 and 3 of the showcases under the landing slider (user request 2026-11-24). They mount only for visitors
  * in India (components/landing-page.tsx), with no wording about it. Both use the same exam card on the right: a header,
  * the paper pattern, tabs, and sample questions with options and an answer on demand. Board Exams adds class and
- * subject choices and the last five years' official papers; Government Job Exams adds a mock test marked on OMR
+ * subject choices and the last five years' papers; Government Job Exams adds a mock test marked on OMR
  * bubbles and star-rated interview questions.
  */
 const LETTER = ["a", "b", "c", "d"];
@@ -46,12 +45,11 @@ export function LandingBoardShowcase() {
   const subjectName = b(BOARD_SUBJECTS.find(s => s.id === subject)!.name);
   const boardName = b(BOARD_SLIDES[index].name);
   const questions = SAMPLE_PAPERS[`${cls}-${subject}`].filter(q => q.boards.includes(board.id));
-  const official = OFFICIAL[board.id];
   return <section id="showcase-board" ref={ref} className={`${frame.section} ${styles.section}`} data-theme="notebook" aria-labelledby="showcase-board-title"><div className={home.inner}>
     <header className={styles.head}>
       <p className={styles.kicker}><GraduationCap size={14} aria-hidden="true" />{tr("Board Exams", "बोर्ड परीक्षाएँ")}<span>{tr("UP Board · CBSE · ICSE / ISC", "यूपी बोर्ड · सीबीएसई · आईसीएसई / आईएससी")}</span></p>
       <h2 id="showcase-board-title">{tr("Sample papers and past papers, ", "सैंपल पेपर और पिछले प्रश्नपत्र, ")}<em>{tr("answered step by step.", "चरण-दर-चरण हल सहित।")}</em></h2>
-      <p className={styles.lede}>{tr("Mathematics, Physics, Chemistry, English and Commerce for Class 9 to 12, set in each board's own paper pattern, with worked answers and the last five years' official papers.", "कक्षा 9 से 12 के लिए गणित, भौतिकी, रसायन विज्ञान, अंग्रेज़ी और वाणिज्य, हर बोर्ड के अपने प्रश्नपत्र पैटर्न में, हल किए गए उत्तरों और पिछले पाँच वर्षों के आधिकारिक प्रश्नपत्रों के साथ।")}</p>
+      <p className={styles.lede}>{tr("Mathematics, Physics, Chemistry, English and Commerce for Class 9 to 12, set in each board's own paper pattern, with worked answers and the last five years' papers.", "कक्षा 9 से 12 के लिए गणित, भौतिकी, रसायन विज्ञान, अंग्रेज़ी और वाणिज्य, हर बोर्ड के अपने प्रश्नपत्र पैटर्न में, हल किए गए उत्तरों और पिछले पाँच वर्षों के आधिकारिक प्रश्नपत्रों के साथ।")}</p>
     </header>
     <div className={styles.split}>
       <ShowcaseCarousel slides={slides} label={tr("Boards", "बोर्ड")} index={index} seen={seen} go={go} playing={playing} setPlaying={setPlaying} running={running} />
@@ -86,10 +84,10 @@ export function LandingBoardShowcase() {
               : <ul className={styles.years}>{PAST_FIVE.map(({ year, notes }) => <li key={year}>
                   <b>{year}</b>
                   <span>{b(board.exam[cls])} · {subjectName}{notes[board.id] && <small>{notes[board.id]}</small>}</span>
-                  <a href={official.links[0].href} target="_blank" rel="noopener noreferrer">{tr("Official paper", "आधिकारिक प्रश्नपत्र")}<ArrowUpRight size={14} aria-hidden="true" /><span className={home.srOnly}>{tr(` (opens ${official.links[0].label} on the board's site)`, ` (बोर्ड की साइट पर ${official.links[0].label} खुलता है)`)}</span></a>
+                  <Link href={`/exams/board-exams?board=${board.id}&class=${cls}&subject=${subject}&view=samples`}>{tr("Open paper", "प्रश्नपत्र खोलें")}<ArrowUpRight size={14} aria-hidden="true" /><span className={home.srOnly}>{tr(` (${year}, with answers)`, ` (${year}, उत्तरों सहित)`)}</span></Link>
                 </li>)}</ul>}
           </div>
-          <p className={styles.footnote}>{view === "paper" ? tr("Star ratings show how often a question type comes up in board papers; they are an editorial guide, not an official count.", "स्टार रेटिंग बताती है कि बोर्ड प्रश्नपत्रों में कोई प्रश्न-प्रकार कितनी बार आता है; यह संपादकीय मार्गदर्शन है, आधिकारिक गिनती नहीं।") : tr("Question papers belong to the board, so each year opens the board's official archive.", "प्रश्नपत्रों पर अधिकार बोर्ड का है, इसलिए हर वर्ष बोर्ड का आधिकारिक संग्रह खोलता है।")}</p>
+          <p className={styles.footnote}>{view === "paper" ? tr("Star ratings show how often a question type comes up in board papers; they are an editorial guide, not an official count.", "स्टार रेटिंग बताती है कि बोर्ड प्रश्नपत्रों में कोई प्रश्न-प्रकार कितनी बार आता है; यह संपादकीय मार्गदर्शन है, आधिकारिक गिनती नहीं।") : tr("Each year opens here with full answers: the board's own paper where we hold it, otherwise a practice paper in that year's pattern.", "हर वर्ष यहीं पूरे उत्तरों के साथ खुलता है: जहाँ हमारे पास बोर्ड का अपना प्रश्नपत्र है वहाँ वही, बाकी वर्षों में उस वर्ष के पैटर्न पर अभ्यास प्रश्नपत्र।")}</p>
         </article>
         <div className={styles.actions}>
           <Link className={styles.cta} href={`/exams/board-exams?board=${board.id}&class=${cls}&subject=${subject}`}>{tr(`Open ${subjectName} for ${board.name}`, `${boardName} का ${subjectName} खोलें`)}<ArrowRight size={16} aria-hidden="true" /></Link>
@@ -150,7 +148,7 @@ export function LandingGovtShowcase() {
               ? <ShowcaseAccordion onOpen={pause} items={exam.interview.map((item, i) => ({ id: `${exam.id}-i${i}`, q: item.q, points: item.points, meta: <><StarRating count={item.stars} /><small>{item.tag}</small></> }))} />
               : <p className={styles.notice}>{exam.noInterview}</p>)}
           </div>
-          <p className={styles.footnote}>Patterns change between notifications: confirm the details in the latest official notification.</p>
+          <p className={styles.footnote}>Patterns can change between notifications; these pages are updated when they do.</p>
         </article>
         <div className={styles.actions}>
           <Link className={styles.cta} href={exam.href}>Practise {exam.name}<ArrowRight size={16} aria-hidden="true" /></Link>

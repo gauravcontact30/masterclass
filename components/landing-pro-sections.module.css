@@ -221,41 +221,6 @@
 .guideRail .guideRailGroup[data-accordion][data-tone="sand"] { --head-ink: #685434; }
 .guideRail button em { display: grid; place-items: center; width: 22px; height: 22px; font-size: 15px; font-style: normal; }
 
-/* The members' library: warm ink, a clay glow, and a locked page whose lines are drawn. */
-.vault { display: grid; grid-template-columns: minmax(0, 1fr) minmax(min(100%, 300px), .92fr); gap: 20px 28px; margin-top: 6px; padding: clamp(18px, 2.6vw, 28px); overflow: hidden; border-radius: 16px; background: radial-gradient(circle at 82% 14%, rgba(201, 100, 66, .34), transparent 52%), radial-gradient(circle at 4% 100%, rgba(120, 96, 200, .13), transparent 48%), #1f1d1a; color: #e9e7dd; }
-.vaultCopy { display: grid; align-content: center; justify-items: start; gap: 12px; min-width: 0; }
-.vaultKicker { display: inline-flex; align-items: center; gap: 7px; margin: 0; padding: 4px 11px; border: 1px solid rgba(230, 161, 132, .45); border-radius: 999px; font-size: 13px; color: #f0bda4; }
-.vaultCount { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
-.vaultCount b { font-family: Georgia, serif; font-size: clamp(46px, 6vw, 68px); font-weight: 400; line-height: 1; letter-spacing: -.02em; color: #fff; font-variant-numeric: tabular-nums; }
-.vaultCount span { font-size: clamp(16px, 1.7vw, 19px); line-height: 1.3; color: #f5f4ed; }
-.vaultLine { margin: 0; max-width: 46ch; font-size: 15px; line-height: 1.55; color: #cfccc0; text-align: left; }
-.vaultCta { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 22px; border-radius: 10px; background: #c96442; color: #fff; font-size: 15.5px; text-decoration: none; box-shadow: 0 10px 26px -12px rgba(201, 100, 66, .9); transition: background-color .15s, transform .15s; }
-.vaultCta:hover { background: #b5532f; color: #fff; transform: translateY(-1px); }
-/* The landing sheet sets `.page a { color: inherit }`, which outranks a single class: the doubled class keeps the text white. */
-.vaultCta.vaultCta, .vaultCta.vaultCta:hover, .vaultCta.vaultCta:visited { color: #fff; }
-.vaultStage { position: relative; display: grid; align-items: center; min-width: 0; padding: 12px 14px; }
-.vaultBack { position: absolute; inset: 16px 22px; border-radius: 12px; background: #f5f4ed; opacity: .16; transform: rotate(-3.5deg); }
-.vaultBack + .vaultBack { opacity: .28; transform: rotate(2.5deg); }
-.vaultSheet { position: relative; display: grid; gap: 9px; padding: 14px 15px; border-radius: 12px; background: #faf9f5; color: #3d3d3a; box-shadow: 0 22px 44px -22px rgba(0, 0, 0, .75); }
-.vaultSheetHead { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding-bottom: 8px; border-bottom: 1px solid #e8e6dc; animation: cardIn .3s ease both; }
-.vaultSheetHead code { min-width: 0; overflow: hidden; font-family: "JetBrains Mono", ui-monospace, "SFMono-Regular", Consolas, monospace; font-size: 14.5px; color: #8f3f23; text-overflow: ellipsis; white-space: nowrap; }
-.vaultSheetHead span { flex: none; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: #f6e4da; color: #8f3f23; }
-.vaultRow { display: grid; gap: 4px; }
-.vaultRow span { font-size: 12.5px; color: #5e5d59; }
-.vaultRow i { display: block; width: 100%; height: 7px; border-radius: 4px; background: linear-gradient(90deg, #e3e0d4, #efede5); }
-.vaultRow i:nth-of-type(2) { width: 72%; }
-.vaultRow[data-code] { padding: 8px 9px 9px; border-radius: 8px; background: #262624; }
-.vaultRow[data-code] span { color: #d9d6ca; }
-.vaultRow[data-code] i { background: linear-gradient(90deg, #6d5a50, #4b4842); }
-.vaultRow[data-code] i:nth-of-type(1) { width: 58%; }
-.vaultRow[data-code] i:nth-of-type(2) { width: 84%; margin-left: 12px; }
-.vaultRow[data-code] i:nth-of-type(3) { width: 40%; }
-.vaultIndex { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0; padding: 14px 0 0; border-top: 1px solid rgba(255, 255, 255, .12); list-style: none; }
-.vaultIndex li { display: inline-flex; align-items: center; gap: 6px; min-height: 30px; max-width: 100%; padding: 3px 10px; border: 1px solid rgba(255, 255, 255, .14); border-radius: 999px; color: #b9b6aa; font-size: 12.5px; cursor: not-allowed; transition: border-color .15s, color .15s, background-color .15s; }
-.vaultIndex li svg { flex: none; }
-.vaultIndex code { min-width: 0; font-family: "JetBrains Mono", ui-monospace, "SFMono-Regular", Consolas, monospace; overflow-wrap: anywhere; }
-.vaultIndex li[data-on] { border-color: rgba(230, 161, 132, .7); background: rgba(201, 100, 66, .16); color: #fff; }
-.vaultIndex .vaultMore { border-style: dashed; cursor: default; }
 @media (max-width: 1240px) {
   .guideDock { grid-template-columns: minmax(0, 1fr); }
   .guideCatPager { padding: 8px 0 0; border-top: 1px solid var(--nb-rule); border-left: 0; }
@@ -263,12 +228,11 @@
 @media (max-width: 900px) { .guideCats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 560px) { .guideCats button { gap: 7px; padding: 0 8px 0 6px; font-size: 13.5px; } .guideCats button small { display: none; } }
 @media (max-width: 370px) { .guideCats { grid-template-columns: minmax(0, 1fr); } }
-@media (prefers-reduced-motion: reduce) { .guideCats { animation: none; } .guideCats button, .guideCats button::after { transition: none; } .guideCats button:hover { transform: none; } .vaultCta, .vaultIndex li { transition: none; } .vaultCta:hover { transform: none; } .vaultSheetHead { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .guideCats { animation: none; } .guideCats button, .guideCats button::after { transition: none; } .guideCats button:hover { transform: none; } }
 @media (max-width: 760px) {
   .guide { grid-template-columns: minmax(0, 1fr); }
   .guideRail { grid-template-columns: repeat(auto-fill, minmax(min(100%, 140px), 1fr)); border-right: 0; border-bottom: 1px solid var(--nb-rule); }
   .guideRail .guideRailGroup[data-accordion] .guideRailPanel:not([hidden]) { grid-template-columns: repeat(auto-fill, minmax(min(100%, 140px), 1fr)); }
-  .vault { grid-template-columns: minmax(0, 1fr); }
 }
 
 /* ---------- API Docs, richer sheet (2026-11-30): header with logo and install, API anatomy, and four tabs. ---------- */
@@ -292,10 +256,17 @@
 .anatomyHead span { margin-left: auto; padding: 1px 9px; border-radius: 999px; background: var(--nb-wash); font-size: 12.5px; color: var(--nb-text); font-variant-numeric: tabular-nums; }
 .anatomyBar { display: flex; gap: 3px; height: 12px; overflow: hidden; border-radius: 999px; }
 .anatomyBar i { flex: 0 0 var(--w); min-width: 6px; background: var(--c); transform: scaleX(0); transform-origin: left; animation: fill .7s cubic-bezier(.2, .7, .2, 1) both; }
-.anatomyKey { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 118px), 1fr)); gap: 5px 12px; margin: 0; padding: 0; list-style: none; }
-.anatomyKey li { display: flex; align-items: center; gap: 6px; min-width: 0; font-size: 12.5px; color: var(--nb-text); }
-.anatomyKey b { flex: none; width: 9px; height: 9px; border-radius: 3px; background: var(--c); }
-.anatomyKey span { margin-left: auto; color: var(--nb-muted); font-variant-numeric: tabular-nums; }
+.anatomyRows { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr)); gap: 10px; margin: 2px 0 0; padding: 0; list-style: none; }
+.anatomyRows > li { display: flex; gap: 10px; min-width: 0; padding: 10px 12px; border: 1px solid color-mix(in srgb, var(--c) 22%, #fff); border-left: 3px solid var(--c); border-radius: 10px; background: color-mix(in srgb, var(--c) 5%, #fff); }
+.anatomyRows > li > div { display: grid; gap: 4px; min-width: 0; }
+.anatomyNo { flex: none; display: grid; place-items: center; width: 26px; height: 22px; border-radius: 7px; background: var(--c); color: #fff; font-size: 11.5px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.anatomyKind { display: flex; align-items: baseline; gap: 8px; margin: 0; font-size: 14px; color: var(--nb-graphite); text-align: left; }
+.anatomyKind span { margin-left: auto; font-size: 12.5px; color: var(--nb-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.anatomyMeaning { margin: 0; font-size: 13px; line-height: 1.45; color: var(--nb-text); text-align: left; }
+.anatomyEx { display: flex; flex-wrap: wrap; gap: 5px; margin: 2px 0 0; }
+.anatomyEx code { max-width: 100%; padding: 1px 7px; border-radius: 6px; background: #fff; border: 1px solid var(--nb-rule); font: 12px/1.5 "JetBrains Mono", ui-monospace, Consolas, monospace; color: var(--nb-graphite); overflow-wrap: anywhere; }
+.anatomyTip { display: flex; align-items: flex-start; gap: 7px; margin: 2px 0 0; padding: 8px 11px; border-radius: 9px; background: var(--nb-wash); font-size: 13px; line-height: 1.45; color: var(--nb-text); text-align: left; }
+.anatomyTip svg { flex: none; margin-top: 2px; color: var(--nb-ink, #c96442); }
 
 .guideTabsWrap { display: grid; gap: 12px; min-width: 0; }
 .guideTabs { display: flex; gap: 4px; padding: 4px; overflow-x: auto; border: 1px solid var(--nb-rule-2); border-radius: 12px; background: var(--nb-paper); scrollbar-width: none; }
@@ -358,7 +329,9 @@
 /* Watch out, API by API, and the Topics tab's module map (user request 2026-12-09). */
 
 /* ---------- Start here: one structured card per free API (user request 2026-12-09: no long text in the cards) ---------- */
-.guideFree { grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 12px; align-items: stretch; }
+/* Two cards a row, six a page (PagedCards' perPage), one column on narrow screens (user request 2026-12-10). */
+.guideFree { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: stretch; }
+@media (max-width: 640px) { .guideFree { grid-template-columns: minmax(0, 1fr); } }
 .guideFree > li.freeCard { display: flex; flex-direction: column; gap: 9px; min-width: 0; padding: 14px 15px 12px; }
 .freeHead { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: start; gap: 9px; min-width: 0; }
 .freeName { min-width: 0; font: 600 15px/1.35 "JetBrains Mono", ui-monospace, Consolas, monospace; color: var(--tone-ink); overflow-wrap: anywhere; }
@@ -371,6 +344,13 @@
 .freeCard > figure { margin-top: auto; flex: none; }
 .freeCard > figure[data-bare] { flex: 1 1 auto; min-height: 96px; }
 .guideFree p.freeWhat[data-empty] { font-style: italic; color: var(--nb-muted, #87867f); }
+/* Every card on a page the same height (user request 2026-12-10): all rows take the tallest card's height, and each
+   card's editor grows into whatever its text leaves, its parameter list scrolling inside, so no card ends in empty space.
+   The editor counts as its usual height (--ide-h) when the rows are sized, never as its full parameter list. */
+.guideFree { grid-auto-rows: 1fr; }
+.freeCard > figure, .freeCard > figure[data-bare], .freeCard > figure[data-snippet] { flex: 1 1 0; height: 0; min-height: var(--ide-h, 320px); margin-top: 0; grid-template-rows: auto auto minmax(0, 1fr); }
+.freeCard > figure[data-bare] { min-height: 96px; grid-template-rows: auto minmax(0, 1fr); }
+.freeCard > figure[data-snippet] ol[tabindex] { max-height: none; }
 
 
 /* ---------- The four tabs, redesigned (user request 2026-12-09: "structured learning contents") ---------- */

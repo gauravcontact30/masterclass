@@ -4,8 +4,8 @@ import { landingFont } from "./landing-fonts";
 import { useLanguage } from "./language-provider";
 import { LandingAiPulse } from "./landing-ai-pulse";
 import { LandingVocabulary } from "./landing-vocabulary";
-import { LandingWorkflows } from "./landing-workflows";
-import { WORKFLOWS } from "@/lib/landing-workflows";
+import dynamic from "next/dynamic";
+import { LearningLoader } from "./learning-loader";
 import { LandingInterview } from "./landing-interview";
 import { LandingComparisons } from "./landing-comparisons";
 import { LandingTechDocs } from "./landing-tech-docs";
@@ -17,6 +17,9 @@ import type { OfficialTechDocs } from "@/lib/tech-docs-official";
 import type { TechConcept } from "@/lib/tech-docs";
 import home from "./landing-home.module.css";
 import styles from "./dashboard-learning.module.css";
+
+/** The blueprints and their ~630 KB of diagram data: a separate chunk, so the rest of the page hydrates without waiting for it. */
+const DashboardWorkflows = dynamic(() => import("./dashboard-workflows").then(module => module.DashboardWorkflows), { loading: () => <LearningLoader size="inline" label="Loading the blueprints…" /> });
 
 export type DashboardDaily = { day: string; pulse: PulseCard[]; words: DailyWord[]; locked: { pulse: LockedTeaser | null; word: LockedTeaser | null } };
 
@@ -36,7 +39,7 @@ export function DashboardLearning({ daily, today = 0, techDocs, concepts, locked
     <DeepCourseShelf id="dashboard-deep-courses" inSheet />
     {daily && <LandingAiPulse expanded={!locked} preview={locked} cards={daily.pulse} day={daily.day} locked={daily.locked.pulse} />}
     <LandingInterview expanded={!locked} preview={locked} day={today} />
-    <LandingWorkflows workflows={WORKFLOWS} expanded={!locked} preview={locked} />
+    <DashboardWorkflows locked={locked} />
     {/* Without a membership (trial over), the full Tech Topics and Technology docs stay behind the plans screen. */}
     <LandingComparisons expanded={!locked} preview={locked} locked={locked} official={techDocs} />
     <LandingTechDocs official={techDocs} preview={locked} locked={locked} concepts={locked ? undefined : concepts} />

@@ -31,7 +31,7 @@ const GROUPS: { title: [string, string]; areas: Area[] }[] = [
     { icon: Bookmark, name: ["Bookmark", "बुकमार्क"], note: ["Save anything to revise later", "बाद में दोहराने के लिए सहेजें"] },
   ] },
   { title: ["Professional Learn", "Professional Learn"], areas: [
-    { icon: BookMarked, name: ["Official Docs", "आधिकारिक डॉक्स"], note: ["Vendor documentation, summarised", "विक्रेता दस्तावेज़, संक्षेप में"] },
+    { icon: BookMarked, name: ["Docs Explained", "डॉक्स सरल भाषा में"], note: ["Every technology's docs, explained here", "हर टेक्नोलॉजी के डॉक्स, यहीं समझाए गए"] },
     { icon: Code2, name: ["Techy", "Techy"], note: ["Topics, code examples and puzzles", "विषय, कोड उदाहरण और पहेलियाँ"] },
     { icon: FileCode2, name: ["API Docs", "API Docs"], note: ["Every identifier, linked to its source", "हर पहचानकर्ता, स्रोत से जुड़ा"] },
     { icon: Workflow, name: ["Workflow", "वर्कफ़्लो"], note: ["System design and AI agent blueprints, step by step", "सिस्टम डिज़ाइन और AI एजेंट ब्लूप्रिंट, चरण दर चरण"] },

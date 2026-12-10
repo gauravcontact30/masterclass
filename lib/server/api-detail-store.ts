@@ -11,7 +11,6 @@ import { apiQuestionBank } from "./api-question-bank";
 import { cachedCourseOutline } from "./course-generator";
 import { officialApiCard } from "./official-content";
 
-const LANGCHAIN_DOCS = new Set(["langchain", "langgraph", "langsmith"]);
 
 /**
  * A card under "Learn <package> in the app" (user request 2026-12-03: more detailed learning content): a written
@@ -87,6 +86,6 @@ export async function storedApiPage(pkg: ApiPackage, entry: ApiEntry): Promise<S
     status: curated || official || hasAuthoredReference(pkg.id, entry.name) ? "written" : "summary",
     seeAlso: seeAlsoFor(pkg, entry, base.related),
     learn: await learnTopicsFor(pkg),
-    provenance: official ? `Written from the official documentation (${official.sourceTitle || new URL(official.sourceUrl).hostname}), checked ${official.checkedAt}.${LANGCHAIN_DOCS.has(pkg.id) ? " Sourced from Docs by LangChain." : ""}` : curated ? "Written for study in MasterClass from the official documentation." : "Prepared inside MasterClass for study.",
+    provenance: official ? `Written and checked by MCB – Master Class Buddy, checked ${official.checkedAt}.` : curated ? "Written for study in MasterClass." : "Prepared inside MasterClass for study.",
   };
 }

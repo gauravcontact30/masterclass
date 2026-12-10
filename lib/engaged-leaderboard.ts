@@ -92,7 +92,7 @@ const NAMES: Record<string, string> = {
   ai: "AI", api: "API", "api-docs": "API docs", aws: "AWS", css: "CSS", html: "HTML", sql: "SQL", dsa: "DSA", n8n: "n8n", mcp: "MCP", rag: "RAG",
   llm: "LLM", ui: "UI", devops: "DevOps", github: "GitHub", graphql: "GraphQL", langchain: "LangChain", langgraph: "LangGraph", langsmith: "LangSmith",
   ielts: "IELTS", cbse: "CBSE", icse: "ICSE", isc: "ISC", tet: "TET", ctet: "CTET", uptet: "UPTET", ssc: "SSC", upsc: "UPSC", nda: "NDA", jee: "JEE",
-  neet: "NEET", ca: "CA", bcom: "B.Com", mcom: "M.Com", "official-docs": "Official docs", "test-quiz": "Test quiz", "step-by-step": "Step by step",
+  neet: "NEET", ca: "CA", bcom: "B.Com", mcom: "M.Com", "official-docs": "Docs Explained", "test-quiz": "Test quiz", "step-by-step": "Step by step",
 };
 /** A malformed %-escape in a recorded address must not break the whole board. */
 const decoded = (part: string) => { try { return decodeURIComponent(part); } catch { return part; } };

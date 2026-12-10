@@ -219,10 +219,10 @@ function WorkflowStudioReader({
               <Sparkles size={15} />
             </span>
             <h2 id="workflow-reader-heading" className={apiStyles.agenticTitle}>
-              Official workflow reader
+              Workflow reader
             </h2>
             <Badge variant="secondary" className={apiStyles.agenticBadge}>
-              Official Documentation
+              Documentation
             </Badge>
           </div>
           <p className={apiStyles.agenticSubtitle}>

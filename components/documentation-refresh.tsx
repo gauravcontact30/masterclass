@@ -122,8 +122,8 @@ export function DocumentationRefresh() {
     <span className={styles.srOnly} role="status">{changed > 0 ? `${changed} documentation updates available. Open Latest documentation to upgrade.` : ""}</span>
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogContent className={styles.dialog}>
-        <DialogHeader><DialogTitle>Latest documentation</DialogTitle><DialogDescription>Check official technology sources and import the latest source text into this website.</DialogDescription></DialogHeader>
-        <p className={styles.help}>Official overview pages are checked every 6 hours while this dashboard is open. Imports contain up to 24,000 characters from the linked page; authored lessons and code examples are not automatically rewritten.</p>
+        <DialogHeader><DialogTitle>Latest documentation</DialogTitle><DialogDescription>Check each technology for documentation updates and bring the latest text into this site.</DialogDescription></DialogHeader>
+        <p className={styles.help}>Updates are checked every 6 hours while this dashboard is open. An import brings in up to 24,000 characters; authored lessons and code examples are not automatically rewritten.</p>
         {error && <p role="alert" className={styles.error}>{error}</p>}
         {notice && <p role="status" className={styles.notice}>{notice}</p>}
         <label className={styles.label}>Technology
@@ -142,7 +142,7 @@ export function DocumentationRefresh() {
           {item.error && <p role="alert">{item.error}</p>}
           <span>Last checked: {date(item.checkedAt)}</span><span>Last imported: {date(item.importedAt)}</span>
         </div>}
-        {loadingSource ? <p role="status">Loading source…</p> : snapshot?.pending ? <section className={styles.source} aria-label="Latest official source preview"><h3>{snapshot.pending.title}</h3><p>{snapshot.pending.text}</p></section> : <p className={styles.help}>Check this technology to fetch its official source. A first check creates a comparison baseline; future checks detect source changes.</p>}
+        {loadingSource ? <p role="status">Loading source…</p> : snapshot?.pending ? <section className={styles.source} aria-label="Latest update preview"><h3>{snapshot.pending.title}</h3><p>{snapshot.pending.text}</p></section> : <p className={styles.help}>Check this technology for updates. A first check creates a comparison baseline; future checks detect changes.</p>}
       </DialogContent>
     </Dialog>
   </>;
@@ -159,5 +159,5 @@ export function ImportedDocumentation({ technologyId }: { technologyId: string }
     return () => { controller.abort(); window.removeEventListener("documentation-updated", load); };
   }, [technologyId]);
   if (!source) return null;
-  return <details className={styles.imported}><AccordionSummary>Imported official documentation · fetched {date(source.retrievedAt)}</AccordionSummary><section className={styles.source}><h3>{source.title}</h3><p>{source.text}</p></section></details>;
+  return <details className={styles.imported}><AccordionSummary>Imported documentation · updated {date(source.retrievedAt)}</AccordionSummary><section className={styles.source}><h3>{source.title}</h3><p>{source.text}</p></section></details>;
 }

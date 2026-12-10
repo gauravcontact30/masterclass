@@ -135,7 +135,6 @@ function ComparisonSlide({ item, index, total, near, text, official, preview = f
           <span className={styles.definition}>{tech.definition}</span>
           <span className={styles.description}>{tech.description}</span>
         </li>)}</ul>
-        {item.source && <p className={styles.source}>{item.source}</p>}
       </div>
     </article>
     <div className={`${interview.panel} ${styles.tallPanel}`}>
@@ -206,23 +205,21 @@ function TechThumb({ id, name }: Readonly<{ id: string | null; name: string }>) 
 }
 
 /**
- * Each compared technology's official documentation: the page's own title, summary and sections, read from the
- * official website (lib/tech-docs-official.ts). Without fetched data it still links to the docs, with the slide's
+ * Each compared technology's documentation in brief: its title, summary and sections (lib/tech-docs-official.ts), shown
+ * here with no link out of the site. Without fetched data it shows the slide's
  * one-line definition.
  */
 function OfficialDocs({ item, official, text }: Readonly<{ item: Comparison; official: OfficialTechDocs | null; text: Text }>) {
   const docs = item.techs.map(tech => ({ tech, url: COMPARISON_DOCS[tech.name] })).filter((d): d is { tech: Comparison["techs"][number]; url: string } => !!d.url);
   if (!docs.length) return null;
-  const host = (url: string) => new URL(url).host.replace(/^www\./, "");
   return <div className={styles.officialDocs}>
-    <div className={styles.officialTitle}>{text("Official documentation", "आधिकारिक दस्तावेज़")}</div>
+    <div className={styles.officialTitle}>{text("Documentation in brief", "दस्तावेज़ संक्षेप में")}</div>
     <ul>{docs.map(({ tech, url }, k) => { const page = official?.pages[url]; return <li key={tech.name} data-tint={k % 6}>
       <div className={styles.docCard}>
         <b>{tech.name}</b>
-        <span className={styles.docTitle}>{page?.complete ? page.title : text("Official docs", "आधिकारिक डॉक्स")}</span>
+        <span className={styles.docTitle}>{page?.complete ? page.title : text("Documentation", "दस्तावेज़")}</span>
         <span className={styles.docText}>{page?.description || tech.definition}</span>
         {!!page?.sections.length && <span className={styles.docSections}>{page.sections.slice(0, 3).map(s => <i key={s}>{s}</i>)}</span>}
-        <small>{host(url)}</small>
       </div>
     </li>; })}</ul>
   </div>;

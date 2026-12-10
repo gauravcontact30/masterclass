@@ -8,7 +8,7 @@ import { isSuperAdminUser } from "@/lib/study/preparations";
 // Signed-in page: renders once the user is read, like its layout (instant = false there does not cover pages).
 export const instant = false;
 
-export const metadata = { title: "Official Docs · Comprehensive Developer Reference" };
+export const metadata = { title: "Docs Explained · Comprehensive Developer Reference" };
 
 export default async function OfficialDocsPage() {
   const user = (authConfigured() || process.env.NODE_ENV === "production") ? await currentUser("/learning/official-docs") : null;

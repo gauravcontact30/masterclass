@@ -126,7 +126,7 @@ const DRAFTS: GuideDraft[] = [
      ["MultiServerMCPClient", "Connects to several MCP servers and loads their tools.", "tools = await MultiServerMCPClient(servers).get_tools()"]],
     ["Installing the old community package instead of the partner package.", "Mixing embedding models between indexing and querying breaks search.", "Hard-coding API keys instead of reading environment variables."]],
   // ---------- Platform ----------
-  ["git", "Git", "2.5x", "Install from the official site or your package manager", "Distributed version control: every clone has the full history.",
+  ["git", "Git", "2.5x", "Install with the installer or your package manager", "Distributed version control: every clone has the full history.",
     "Git stores snapshots as commits linked to their parents. Branches are movable pointers to commits, so branching and merging are cheap.",
     ["Working tree → staging area (git add) → commit.", "A branch is a pointer; HEAD is where you are.", "fetch downloads; pull = fetch + merge or rebase.", "Rewrite history only on branches nobody else uses."],
     [["git commit", "Records the staged changes as a new commit.", "git commit -m \"Add login form\""],

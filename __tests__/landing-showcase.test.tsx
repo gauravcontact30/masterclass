@@ -46,7 +46,10 @@ test("Board: exam-card sample paper per board, class and subject, with worked an
   expect(screen.getByText(/500 g of water/)).toBeInTheDocument();
   expect(screen.queryByText(/concave mirror/)).toBeNull();
   fireEvent.click(screen.getByRole("tab", { name: /Previous 5 years/ }));
-  expect(screen.getAllByRole("link", { name: /Official paper/ })).toHaveLength(5);
+  // Every past paper opens on this site, never on the board's website.
+  const papers = screen.getAllByRole("link", { name: /Open paper/ });
+  expect(papers).toHaveLength(5);
+  for (const paper of papers) expect(paper.getAttribute("href")).toMatch(/^\/exams\/board-exams\?/);
   expect(screen.getByText("Held in two semesters")).toBeInTheDocument();
 });
 

@@ -37,7 +37,7 @@ export function technologyTopicNotes(documents: DocumentRecord[], topics: Topic[
     entries.push({
       name: title,
       category: hi ? "पाठ्यक्रम के विषय" : "Catalog topics",
-      summary: hi ? "इस विषय के नोट्स और आधिकारिक संदर्भ देखें।" : "Explore this topic through its notes and official references.",
+      summary: hi ? "इस विषय को इसके नोट्स और उदाहरणों से समझें।" : "Explore this topic through its notes and examples.",
       points: [],
       topic,
       document: documents.find(document => document.request.topicId === topic.id),

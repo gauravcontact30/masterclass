@@ -1,17 +1,18 @@
 "use client";
 
 import Link from "@/components/site-link";
-import { ArrowRight, BadgeCheck, Banknote, Cog, Eye, FileX2, Gift, LogIn, Pointer, ReceiptText, RefreshCcw, RotateCcw, ShieldCheck, Sparkles, Undo2, Wallet, Zap, type LucideIcon } from "lucide-react";
+import { ArrowRight, BadgeCheck, Banknote, BellRing, CalendarCheck, Cog, Eye, FileX2, Gift, Landmark, LogIn, Pointer, ReceiptText, RefreshCcw, RotateCcw, ShieldCheck, Sparkles, Undo2, UserRound, Wallet, Zap, type LucideIcon } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useLanguage } from "./language-provider";
 import home from "./landing-home.module.css";
 import frame from "./landing-section.module.css";
 import styles from "./landing-rewards.module.css";
-import { WALLET_FEATURES, WALLET_STEPS, type WalletFeature, type WalletStep } from "@/lib/landing-rewards";
+import { CARD_FACTS, WALLET_FEATURES, WALLET_STEPS, type CardFact, type WalletFeature, type WalletStep } from "@/lib/landing-rewards";
 import { formatRupees, isWalletSummary, type WalletSummary } from "@/lib/wallet";
 
 const FEATURE_ICON: Record<WalletFeature["id"], LucideIcon> = { cash: Banknote, forms: FileX2, fast: Zap, retry: RefreshCcw, once: BadgeCheck, private: ShieldCheck };
 const STEP_ICON: Record<WalletStep["id"], LucideIcon> = { signin: LogIn, reveal: Sparkles, return: Undo2, track: ReceiptText };
+const FACT_ICON: Record<CardFact["id"], LucideIcon> = { who: UserRound, when: CalendarCheck, where: Landmark, track: BellRing };
 const STATE: Record<NonNullable<WalletSummary["reward"]>["state"], [string, string]> = {
   waiting: ["comes back to you when you subscribe", "सदस्यता लेते ही आपको वापस"], sending: ["on its way to your account", "आपके खाते की ओर"], paid: ["sent to your account", "आपके खाते में भेजा गया"],
   withdrawn: ["withdrawn to your account", "आपके खाते में निकाला गया"], cancelled: ["cancelled", "रद्द"],
@@ -27,7 +28,7 @@ const STEP_MS = 4200;
  * scratch card the visitor can actually scratch (a demo: the real amount is sealed in their own wallet, never shown
  * here) with the call to action; on the right the reward's journey as a four-stage track a coin travels along, and for
  * the active stage what the member sees, what the platform does behind the scenes, and a mock of the wallet's status.
- * Below, six guarantees and the terms. Content: lib/landing-rewards.ts; the wallet: lib/server/wallet.ts.
+ * Under the journey, six guarantees (their rows fill the column, so both sides share one height). Content: lib/landing-rewards.ts; the wallet: lib/server/wallet.ts.
  */
 export function LandingRewards() {
   const { language } = useLanguage(); const hi = language === "hi"; const l = hi ? 1 : 0;
@@ -75,6 +76,15 @@ export function LandingRewards() {
           <span className={styles.coins} aria-hidden="true">{Array.from({ length: 7 }, (_, i) => <i key={i} style={{ ["--n" as string]: i }}>₹</i>)}</span>
           <DemoCard hi={hi} />
         </div>
+        <div className={styles.facts}>
+          <p className={styles.factsTitle}><BadgeCheck size={14} aria-hidden="true" />{hi ? "आपके स्वागत कार्ड पर" : "On your welcome card"}</p>
+          <dl>
+            {CARD_FACTS.map((item, index) => { const Icon = FACT_ICON[item.id]; return <div key={item.id} style={{ ["--i" as string]: index }}>
+              <span className={styles.factIcon} aria-hidden="true"><Icon size={15} /></span>
+              <dt>{item.label[l]}</dt><dd>{item.value[l]}</dd>
+            </div>; })}
+          </dl>
+        </div>
         <div className={styles.cta}>
           {wallet
             ? <Link className={frame.cta} href="/subscribe">{hi ? "सदस्यता लें और उपहार पाएँ" : "Subscribe and get your reward"}<ArrowRight size={16} aria-hidden="true" /></Link>
@@ -111,13 +121,11 @@ export function LandingRewards() {
           </dl>
           <WalletStatus id={active.id} hi={hi} />
         </div>
+        <ul className={styles.promises}>
+          {WALLET_FEATURES.map((item, index) => { const Icon = FEATURE_ICON[item.id]; return <li key={item.id} style={{ ["--i" as string]: index }}><span className={styles.promiseIcon} aria-hidden="true"><Icon size={16} /></span><span><b>{item.name[l]}</b><small>{item.note[l]}</small></span></li>; })}
+        </ul>
       </div>
     </div>
-
-    <ul className={styles.promises}>
-      {WALLET_FEATURES.map((item, index) => { const Icon = FEATURE_ICON[item.id]; return <li key={item.id} style={{ ["--i" as string]: index }}><span className={styles.promiseIcon} aria-hidden="true"><Icon size={16} /></span><span><b>{item.name[l]}</b><small>{item.note[l]}</small></span></li>; })}
-    </ul>
-    <p className={styles.terms}><RotateCcw size={13} aria-hidden="true" />{hi ? "एक खाते पर एक स्वागत उपहार। यह आपकी पहली सदस्यता के भुगतान वाली विधि में लौटता है; बैंक या UPI ऐप इसे MasterClass से रिफ़ंड के रूप में दिखाता है।" : "One welcome reward per account. It goes back to the payment method of your first subscription payment; your bank or UPI app shows it as a refund from MasterClass."}</p>
   </div></section>;
 }
 
@@ -168,6 +176,15 @@ function DemoCard({ hi }: { hi: boolean }) {
     // A faint pattern of ₹ marks, like security print, offset every other row.
     ctx.fillStyle = "rgba(90, 64, 12, .12)"; ctx.font = "700 14px system-ui, sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
     for (let y = 12, row = 0; y < box.height; y += 24, row++) for (let x = row % 2 ? 22 : 10; x < box.width; x += 26) ctx.fillText("₹", x, y);
+    // Soft holographic bands across the foil, like the security strip of a real scratch card.
+    ctx.save(); ctx.globalAlpha = .18; ctx.rotate(-Math.PI / 9);
+    for (let x = -box.height, band = 0; x < box.width + box.height; x += 46, band++) { ctx.fillStyle = band % 2 ? "#ffffff" : "#bfe6dc"; ctx.fillRect(x, -box.height, 14, box.height * 3); }
+    ctx.restore();
+    // An embossed seal in the corner: a ring with the MCB mark.
+    const sx = box.width - 34, sy = 30;
+    ctx.beginPath(); ctx.arc(sx, sy, 20, 0, Math.PI * 2); ctx.fillStyle = "rgba(255, 248, 225, .55)"; ctx.fill();
+    ctx.lineWidth = 1.5; ctx.strokeStyle = "rgba(107, 74, 12, .45)"; ctx.setLineDash([2, 3]); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle = "rgba(107, 74, 12, .7)"; ctx.font = "800 10px system-ui, sans-serif"; ctx.fillText("MCB", sx, sy + 1);
     // The label on a soft plate so it reads over the pattern.
     const label = hi ? "खुरचें और देखें" : "SCRATCH TO REVEAL";
     ctx.font = "800 13px system-ui, sans-serif";
@@ -202,7 +219,8 @@ function DemoCard({ hi }: { hi: boolean }) {
   const untilt = (event: React.PointerEvent<HTMLDivElement>) => { event.currentTarget.style.removeProperty("--rx"); event.currentTarget.style.removeProperty("--ry"); };
 
   const [touched, setTouched] = useState(false);
-  return <div className={styles.demoFrame} data-open={open || undefined} onPointerMove={tilt} onPointerLeave={untilt}>
+  const near = !open && cleared >= .6;
+  return <div className={styles.demoFrame} data-open={open || undefined} data-near={near || undefined} onPointerMove={tilt} onPointerLeave={untilt}>
     <span className={styles.sparkles} aria-hidden="true">{Array.from({ length: 6 }, (_, i) => <i key={i} style={{ ["--n" as string]: i }} />)}</span>
     <div className={styles.demo}>
     <div className={styles.demoTop}>
@@ -215,6 +233,7 @@ function DemoCard({ hi }: { hi: boolean }) {
       <div className={styles.prize} aria-live="polite">
         {open ? <>
           <span className={styles.ring} aria-hidden="true" />
+          <span className={styles.stamp} aria-hidden="true"><BadgeCheck size={13} />{t("Unlocked", "खुल गया")}</span>
           <b className={styles.prizeAmount}>₹ ?</b>
           <span>{t("Your real amount is sealed in your own wallet.", "आपकी असली राशि आपके अपने वॉलेट में सील बंद है।")}</span>
           <span className={styles.burst} aria-hidden="true">{Array.from({ length: 18 }, (_, i) => <i key={i} style={{ ["--a" as string]: `${i * 20}deg`, ["--r" as string]: `${i % 3 === 0 ? 1.25 : i % 3 === 1 ? 0.85 : 1}` }} />)}</span>
@@ -226,7 +245,15 @@ function DemoCard({ hi }: { hi: boolean }) {
         onPointerDown={e => { drawing.current = true; setTouched(true); e.currentTarget.setPointerCapture(e.pointerId); scratch(e); }}
         onPointerMove={scratch} onPointerUp={() => { drawing.current = false; }} onPointerCancel={() => { drawing.current = false; }} />}
     </div>
-    <span className={styles.meter} aria-hidden="true"><i style={{ ["--m" as string]: open ? 1 : cleared }} /></span>
+    <div className={styles.meterRow} aria-hidden="true">
+      <span className={styles.meter}><i style={{ ["--m" as string]: open ? 1 : cleared }} /></span>
+      <small>{open ? t("Opened", "खुल गया") : `${Math.round(cleared * 100)}%`}</small>
+    </div>
+    <dl className={styles.stub}>
+      <div><dt>{t("Value", "राशि")}</dt><dd>{open ? "₹ ?" : t("Sealed", "सील बंद")}</dd></div>
+      <div><dt>{t("Unlocks", "कब")}</dt><dd>{t("1st payment", "पहला भुगतान")}</dd></div>
+      <div><dt>{t("Returns to", "कहाँ")}</dt><dd>{t("Your account", "आपका खाता")}</dd></div>
+    </dl>
     <div className={styles.demoFoot}>
       {open
         ? <button type="button" className={styles.demoButton} onClick={() => { strokes.current = 0; setCleared(0); setOpen(false); }}><RotateCcw size={14} aria-hidden="true" />{t("Seal it again", "फिर से सील करें")}</button>

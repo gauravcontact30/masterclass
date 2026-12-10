@@ -177,28 +177,12 @@ test("a topic in a category with its own points gets those first", async () => {
   expect(points.some(point => /no longer matches the migration history/.test(point))).toBe(true);
 });
 
-test("real screens from the official docs are shown, each linked to the page it came from", async () => {
+test("the answer keeps its study material on this site: no screenshots or pages from outside sites", async () => {
   openTopic("Docker", "Images, containers and layers");
   const dialog = await screen.findByRole("dialog");
-  const block = within(dialog).getByRole("region", { name: "Screens & learning resources" });
-  const figure = within(block).getAllByRole("figure")[0];
-  const image = within(figure).getByRole("img");
-  expect(image).toHaveAttribute("src", expect.stringContaining("docker/docs"));
-  // Hotlinked: no referrer is sent, and the picture is not fetched until it scrolls in.
-  expect(image).toHaveAttribute("referrerpolicy", "no-referrer");
-  expect(image).toHaveAttribute("loading", "lazy");
-  expect(within(figure).queryByRole("link")).toBeNull();
-});
-
-test("a screenshot that no longer resolves leaves the caption", async () => {
-  openTopic("Docker", "Images, containers and layers");
-  const dialog = await screen.findByRole("dialog");
-  const figure = within(dialog).getAllByRole("figure")[0];
-  fireEvent.error(within(figure).getByRole("img"));
-
-  expect(within(figure).queryByRole("img")).toBeNull();
-  expect(figure).toHaveTextContent(/This preview could not be loaded/);
-  expect(within(figure).queryByRole("link")).toBeNull();
+  expect(within(dialog).queryByRole("region", { name: "Screens & learning resources" })).toBeNull();
+  for (const image of within(dialog).queryAllByRole("img")) expect(image.getAttribute("src") ?? "").not.toMatch(/^https?:/);
+  for (const link of within(dialog).queryAllByRole("link")) expect(link.getAttribute("href") ?? "").not.toMatch(/^https?:/);
 });
 
 // ---- Related topics ----

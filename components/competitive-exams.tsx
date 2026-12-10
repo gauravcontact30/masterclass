@@ -8,7 +8,7 @@ import { hindiPaper, hindiQuestion } from "@/lib/locales/exam-hi-reviewed";
 import { RouteH1 } from "@/components/route-heading";
 import { Pager } from "@/components/pager";
 import { useCallback, useDeferredValue, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
-import { ArrowDownAZ, ArrowDownWideNarrow, BookOpen, Building2, CalendarClock, Languages, CalendarDays, CircleCheck, ExternalLink, FileText, Flame, LayoutGrid, ListChecks, MessageSquareText, PencilLine, Scale, Star, Trophy, X, Zap } from "lucide-react";
+import { ArrowDownAZ, ArrowDownWideNarrow, BookOpen, Building2, CalendarClock, Languages, CalendarDays, CircleCheck, FileText, Flame, LayoutGrid, ListChecks, MessageSquareText, PencilLine, Scale, Star, Trophy, X, Zap } from "lucide-react";
 import { QuickQa } from "@/components/quick-qa";
 import type { QuickItem } from "@/lib/quick-qa";
 import { EXAMS, TABS_PER_PAGE, type ExamId } from "@/lib/competitive-exams/exams";
@@ -284,7 +284,7 @@ export function CompetitiveExams({ initial, context = "exams", paid = false }: {
     { id: "objective", label: "Objective", hint: "Multiple choice with explanations", icon: ListChecks, count: source?.objective.length ?? null },
     { id: "subjective", label: "Subjective", hint: tr(`${SUBJECTIVE_MINIMUM}+ descriptive, short and one-line answers`, `${SUBJECTIVE_MINIMUM}+ वर्णनात्मक, संक्षिप्त व एक पंक्ति के उत्तर`), icon: PencilLine, count: source?.subjective.length ?? null },
     { id: "quick", label: "Quick Q&A", hint: "200+ short, to-the-point answers", icon: Zap, count: quickItems?.length ?? null },
-    { id: "calendar", label: "Exam Calendar", hint: "Conducting body and official site", icon: CalendarClock, count: EXAMS.length },
+    { id: "calendar", label: "Exam Calendar", hint: "Conducting body and how often it is held", icon: CalendarClock, count: EXAMS.length },
   ];
 
   return <ExamContent><div className={shared.page}>
@@ -323,9 +323,9 @@ export function CompetitiveExams({ initial, context = "exams", paid = false }: {
       <div className={styles.tabPager}><Pager page={tabPage} pages={tabPages} label="Exam tabs pages" onPage={setTabPage} /></div>
       <aside className={styles.pattern} aria-label="Paper pattern">
         <small>{exam.name}{tr(" · paper pattern", " · प्रश्न पत्र का पैटर्न")}</small>
-        <p>{exam.pattern} <span>Patterns change between notifications, so confirm with the current official notification.</span></p>
+        <p>{exam.pattern} <span>Patterns can change between notifications; this page is updated when they do.</span></p>
         <p className={styles.body}><Scale size={13} aria-hidden="true" />{tr("Marking: ", "अंकन: ")}{MARKING[examId].basis}</p>
-        {CALENDAR[examId] && <p className={styles.body}><Building2 size={13} aria-hidden="true" />{CALENDAR[examId]!.body} · {CALENDAR[examId]!.frequency}{CALENDAR[examId]!.site && <> · <a href={CALENDAR[examId]!.site!} target="_blank" rel="noopener noreferrer">{CALENDAR[examId]!.siteLabel}<ExternalLink size={11} aria-hidden="true" /></a></>}</p>}
+        {CALENDAR[examId] && <p className={styles.body}><Building2 size={13} aria-hidden="true" />{CALENDAR[examId]!.body} · {CALENDAR[examId]!.frequency}</p>}
       </aside>
     </section>
 
@@ -353,13 +353,12 @@ export function CompetitiveExams({ initial, context = "exams", paid = false }: {
     <section id="competitive-panel" className={shared.panel} role="tabpanel" aria-label={`${exam.name} ${kind} questions`}>
       {kind === "calendar" ? <>
         <div className={shared.panelHead}><h2>Exam calendar · who conducts each exam</h2><p>{EXAMS.length} exams</p></div>
-        <p className={shared.note}><CalendarClock size={14} aria-hidden="true" /><span>Dates change every cycle and are announced by the conducting body, so each exam links to its official site, where the notification and exam calendar are published. We do not print dates we cannot confirm.</span></p>
+        <p className={shared.note}><CalendarClock size={14} aria-hidden="true" /><span>Dates change every cycle and are announced by the conducting body. We do not print dates we cannot confirm.</span></p>
         <div className={shared.yearsWrap}><table className={shared.years}>
-          <thead><tr><th scope="col">Exam</th><th scope="col">Conducted by</th><th scope="col">How often</th><th scope="col">Official site</th></tr></thead>
+          <thead><tr><th scope="col">Exam</th><th scope="col">Conducted by</th><th scope="col">How often</th></tr></thead>
           <tbody>{EXAMS.map(e => { const c = CALENDAR[e.id]; return <ExamContent key={e.id}><tr className={styles.calendarRow} data-current={e.id === examId || undefined}>
             <th scope="row"><button type="button" className={styles.calendarExam} onClick={() => { pickExam(e.id); pickKind("objective"); }}>{e.name}</button></th>
             <td>{c?.body ?? "As notified"}</td><td>{c?.frequency ?? "As notified"}</td>
-            <td>{c?.site ? <a href={c.site} target="_blank" rel="noopener noreferrer">{c.siteLabel} <ExternalLink size={12} aria-hidden="true" /></a> : c?.siteLabel ?? "–"}</td>
           </tr></ExamContent>; })}</tbody>
         </table></div>
       </> : kind === "topics" ? (!source ? <div className={shared.skeleton} aria-busy="true" aria-label="Loading subjects"><span /><span /><span /></div> : <>

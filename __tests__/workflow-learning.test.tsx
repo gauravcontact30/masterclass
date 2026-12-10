@@ -20,7 +20,6 @@ test("dashboard filters switch between new learning paths and existing diagram b
   const summary = screen.getByText("Build a form with Actions and optimistic feedback").closest("summary")!;
   expect(summary.parentElement).toHaveAttribute("open");
   fireEvent.click(screen.getByRole("tab", { name: "Learning guide" }));
-  expect(screen.getByText("React: useActionState")).toBeVisible();
   expect(within(screen.getByRole("tabpanel")).queryByRole("link")).not.toBeInTheDocument();
   fireEvent.click(within(filters).getByRole("button", { name: /^System Design/ }));
   expect(screen.getByText("Review a system before scaling it")).toBeInTheDocument();
@@ -32,7 +31,7 @@ test("dashboard filters switch between new learning paths and existing diagram b
 
 test("the landing preview keeps its existing category selection", () => {
   render(<LandingWorkflows workflows={WORKFLOWS} preview />);
-  expect(screen.queryByRole("region", { name: "Official documentation learning paths" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("region", { name: "Documentation learning paths" })).not.toBeInTheDocument();
   expect(screen.queryByRole("button", { name: /^React 19\+/ })).not.toBeInTheDocument();
 });
 
@@ -57,7 +56,7 @@ test("pointwise presentation preserves every interview answer and numeric values
 test("topic search reveals a matching path, answers, empty state and reset", () => {
   render(<LandingWorkflows workflows={WORKFLOWS} expanded />);
   const search = screen.getByRole("searchbox", { name: "Search core features and interview topics" });
-  expect(within(screen.getByRole("region", { name: "Official documentation learning paths" })).getByRole("status")).toHaveTextContent("624 interview topics");
+  expect(within(screen.getByRole("region", { name: "Documentation learning paths" })).getByRole("status")).toHaveTextContent("624 interview topics");
   fireEvent.change(search, { target: { value: "Reducers and concurrent updates" } });
   const title = screen.getByText("Resume a workflow from saved state");
   expect(title.closest("details")).toHaveAttribute("open");
@@ -67,11 +66,11 @@ test("topic search reveals a matching path, answers, empty state and reset", () 
   expect(screen.getByText(/No topics match this search/)).toBeVisible();
   fireEvent.click(screen.getByRole("button", { name: "Clear search" }));
   expect(search).toHaveValue("");
-  expect(within(screen.getByRole("region", { name: "Official documentation learning paths" })).getByRole("status")).toHaveTextContent("624 interview topics");
+  expect(within(screen.getByRole("region", { name: "Documentation learning paths" })).getByRole("status")).toHaveTextContent("624 interview topics");
   fireEvent.change(search, { target: { value: "Reducers and concurrent updates" } });
   fireEvent.click(screen.getByRole("button", { name: /^React 19\+/ }));
   expect(screen.getByRole("searchbox")).toHaveValue("");
-  expect(within(screen.getByRole("region", { name: "Official documentation learning paths" })).getByRole("status")).toHaveTextContent("52 interview topics");
+  expect(within(screen.getByRole("region", { name: "Documentation learning paths" })).getByRole("status")).toHaveTextContent("52 interview topics");
 });
 
 test("every learning category has a complete interview curriculum and official references", () => {

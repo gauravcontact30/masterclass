@@ -44,7 +44,6 @@ async function Handbook({ params }: Props) {
     "@context": "https://schema.org", "@type": "Course", name: item.title, description: item.description, url: new URL(path, siteUrl()).href,
     provider: { "@type": "Organization", name: "MasterClass", url: siteUrl().href }, isAccessibleForFree: true, inLanguage: "en",
     hasCourseInstance: { "@type": "CourseInstance", courseMode: "online", courseWorkload: `${item.topics.length} topics` },
-    ...(item.sources?.length ? { citation: item.sources.map(source => source.url) } : {}),
   };
   const all = handbooks();
   const index = all.indexOf(item);
@@ -65,7 +64,6 @@ async function Handbook({ params }: Props) {
         {topic.interview?.map(qa => <details key={qa.question} className={styles.qa}><AccordionSummary><span className={styles.qNumber}>Q</span><span className={styles.qText}><InlineText text={qa.question} /></span></AccordionSummary><div className={styles.answer}><p><InlineText text={qa.answer} /></p></div></details>)}
       </article>)}
     </section>)}
-    {item.sources && item.sources.length > 0 && <section className={styles.section} aria-labelledby="sources"><h2 id="sources">Sources</h2><ul className={styles.prose}>{item.sources.map(source => <li key={source.url}>{source.title}</li>)}</ul></section>}
     <PageAnswers answers={handbookAnswers(name, item.topics.length, item.categories.map(category => category.name))} />
     <nav className={styles.next} aria-label="More handbooks">
       {previous ? <Link href={`/learn/${handbookSlug(previous)}`}>← {handbookName(previous)}</Link> : <span />}

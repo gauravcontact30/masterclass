@@ -9,6 +9,7 @@ import type { ApiKindCount, LandingApiGuide, LandingApiGuideEntry, LandingApiTec
 import { ExpandedText } from "./expanded-text";
 import { useLanguage } from "./language-provider";
 import { useVisiblePlayback } from "./use-visible-playback";
+import { codeCased } from "@/lib/api-code-case";
 import { PillPager } from "./pill-pager";
 import { PagedCards, SignatureBlock } from "./api-signature-block";
 import { useStudyBuddyAccess } from "@/lib/study-buddy-access";
@@ -36,7 +37,6 @@ const CARDS_PER_PAGE = 6;
 const AUTOPLAY_MS = 9000;
 const LANGUAGE_MS = 4500;
 const API_TABS_PER_PAGE = 4;
-const API_MEMBER_FEATURES = ["Parameters and return values", "Worked code examples", "Common mistakes", "Interview practice"];
 
 function useText() {
   const { language } = useLanguage();
@@ -180,17 +180,64 @@ function CopyCode({ text, label }: Readonly<{ text: string; label: string }>) {
 }
 
 /** A technology's APIs by kind: one stacked bar and its key, so the shape of the library reads at a glance. */
-function ApiAnatomy({ kinds, total, typeOf }: Readonly<{ kinds: ApiKindCount[]; total: number; typeOf: (k: string) => ApiType | undefined }>) {
+/** What each kind of API is and how it is used, one line each, for the anatomy's study rows. */
+const KIND_MEANING: Record<string, string> = {
+  Class: "A blueprint you create with new; its instances carry state and methods.",
+  Component: "A UI building block you render in markup and configure with props.",
+  Function: "Called with arguments; returns a value or a promise.",
+  Hook: "Called at the top of a component to keep state or run effects.",
+  Interface: "Describes the shape of an object; used for typing, never called.",
+  "Type Alias": "A named type you annotate values and parameters with.",
+  Const: "A fixed value or object exported for reuse.",
+  Enum: "A closed set of named values to choose from.",
+  Decorator: "Placed with @ above a class or member to add behaviour.",
+  Module: "A package or import path that groups related APIs.",
+  Directive: "A marker in a file or template that changes how code is treated.",
+  Pipe: "Transforms a value inside a template expression.",
+  Command: "Typed in a terminal, with its flags and arguments.",
+  Service: "A managed capability you configure and call over its API.",
+  Method: "Called on an object you already hold.",
+  Concept: "An idea to understand before using the APIs built on it.",
+  Option: "A setting you pass to change behaviour.",
+  "Environment Variable": "Set in the environment to configure behaviour without code.",
+  Matcher: "Used inside an assertion to check a value.",
+  Error: "Thrown or returned when something fails; catch and handle it.",
+  Provider: "Wraps an app or configures a backend to supply a capability.",
+  Tool: "A capability an agent or model can call.",
+  Resource: "Something you create and manage, such as a bucket or a table.",
+  Macro: "Expanded at compile time into code.",
+  Trait: "Shared behaviour a type implements.",
+  Node: "A step you add to a workflow and connect to others.",
+  Expression: "Written inline to compute a value.",
+  Other: "Smaller groups of APIs, learnt as you meet them.",
+};
+
+/**
+ * API anatomy (made more informative, user request 2026-12-10): what the technology is made of. The bar shows the
+ * share of each kind; each numbered row says what that kind is, how much of the library it covers, and names real APIs
+ * of that kind, with a study tip to start from the largest group.
+ */
+function ApiAnatomy({ name, kinds, total, typeOf }: Readonly<{ name: string; kinds: ApiKindCount[]; total: number; typeOf: (k: string) => ApiType | undefined }>) {
   const look = (k: string) => k === "+" ? { label: "Other", c: "#a8a69c" } : { label: typeOf(k)?.label ?? k, c: typeOf(k)?.c ?? "#87867f" };
   const sum = kinds.reduce((value, item) => value + item.n, 0) || 1;
+  const share = (n: number) => Math.max(1, Math.round((n / sum) * 100));
+  const top = kinds[0];
   return <div className={styles.anatomy}>
-    <p className={styles.anatomyHead}><Layers size={14} aria-hidden="true" />API anatomy<span>{total.toLocaleString("en-IN")} APIs</span></p>
+    <p className={styles.anatomyHead}><Layers size={14} aria-hidden="true" />API anatomy: what {name} is made of<span>{total.toLocaleString("en-IN")} APIs · {kinds.length} {kinds.length === 1 ? "kind" : "kinds"}</span></p>
     <div className={styles.anatomyBar} role="img" aria-label={kinds.map(item => `${look(item.k).label}: ${item.n}`).join(", ")}>
       {kinds.map(item => <i key={item.k} style={{ "--w": `${(item.n / sum) * 100}%`, "--c": look(item.k).c } as CSSProperties} />)}
     </div>
-    <ul className={styles.anatomyKey} aria-hidden="true">
-      {kinds.map(item => <li key={item.k} style={{ "--c": look(item.k).c } as CSSProperties}><b />{look(item.k).label}<span>{item.n.toLocaleString("en-IN")}</span></li>)}
-    </ul>
+    <ol className={styles.anatomyRows}>
+      {kinds.map((item, index) => { const { label, c } = look(item.k); return <li key={item.k} style={{ "--c": c } as CSSProperties}>
+        <span className={styles.anatomyNo} aria-hidden="true">{String(index + 1).padStart(2, "0")}</span>
+        <div>
+          <p className={styles.anatomyKind}><b>{label}</b><span>{item.n.toLocaleString("en-IN")} · {share(item.n)}%</span></p>
+          <p className={styles.anatomyMeaning}>{KIND_MEANING[label] ?? `APIs of the ${label.toLowerCase()} kind.`}</p>
+          {item.ex?.length ? <p className={styles.anatomyEx}>{item.ex.map(ex => <code key={ex}>{ex}</code>)}</p> : null}
+        </div>
+      </li>; })}
+    </ol>
+    {top && <p className={styles.anatomyTip}><Lightbulb size={14} aria-hidden="true" />Start with the {look(top.k).label.toLowerCase()} {top.n === 1 ? "API" : "APIs"}: {share(top.n)}% of {name} is {look(top.k).label.toLowerCase()}{top.n === 1 ? "" : "s"}, so learning them first covers the most ground.</p>}
   </div>;
 }
 
@@ -206,14 +253,15 @@ const DSA_TOPIC_COUNT = 16;
  * signature, wrapping inside the card (components/api-signature-block.tsx), with a copy button.
  */
 function FreeApiCard({ item, index, type }: Readonly<{ item: LandingApiGuide["free"][number]; index: number; type?: ApiType }>) {
+  const label = codeCased(item.name, item.signature);
   return <li className={styles.freeCard} style={{ "--badge": type?.c ?? "#87867f" } as CSSProperties}>
     <header className={styles.freeHead}>
       <span className={styles.guideIndex} aria-hidden="true">{index + 1}</span>
-      <code className={styles.freeName} title={item.name}>{item.name}</code>
+      <code className={styles.freeName} title={label}>{label}</code>
       {type && <small className={styles.freeKind}>{type.label}</small>}
     </header>
     <p className={styles.guideModule} title={item.module}><Layers size={12} aria-hidden="true" /><span>{item.module ?? "Core"}</span></p>
-    {item.summary ? <p className={styles.freeWhat} title={item.summary}>{item.summary}</p> : <p className={styles.freeWhat} data-empty="">Its page is being written from the official documentation.</p>}
+    {item.summary ? <p className={styles.freeWhat} title={item.summary}>{item.summary}</p> : <p className={styles.freeWhat} data-empty="">Its page is being written.</p>}
     {item.signature && <SignatureBlock signature={item.signature} docParams={item.docParams} action={<CopyCode text={item.signature} label={`Copy the ${item.name} signature`} />} />}
   </li>;
 }
@@ -279,8 +327,8 @@ function GuideTabs({ guide, typeOf, hrefOf }: Readonly<{ guide: LandingApiGuide;
       {tab === "dsa" && <LandingDsaTopics />}
       {tab === "start" &&(guide.free.length > 0
         ? <><p className={styles.guideLabel}><Sparkles size={14} aria-hidden="true" />Free to read: one API in each of the {guide.free.length} {guide.name} {guide.free.length === 1 ? "module" : "modules"}</p>
-          <PagedCards className={styles.guideFree} label={`${guide.name} free APIs`} noun="free APIs">{guide.free.map((item, index) => <FreeApiCard key={item.name} item={item} index={index} type={typeOf(item.kind)} />)}</PagedCards></>
-        : <p className={styles.guideWait}>Short descriptions for {guide.name} are being written from its official documentation.</p>)}
+          <PagedCards className={styles.guideFree} perPage={6} label={`${guide.name} free APIs`} noun="free APIs">{guide.free.map((item, index) => <FreeApiCard key={item.name} item={item} index={index} type={typeOf(item.kind)} />)}</PagedCards></>
+        : <p className={styles.guideWait}>Short descriptions for {guide.name} are being written.</p>)}
       {tab === "how" && <div className={styles.howPanel}>
         {guide.idea && <blockquote className={styles.howIdea}>
           <span className={styles.howIdeaIcon} aria-hidden="true"><Lightbulb size={18} /></span>
@@ -294,7 +342,7 @@ function GuideTabs({ guide, typeOf, hrefOf }: Readonly<{ guide: LandingApiGuide;
       </div>}
       {tab === "watch" && <div className={styles.watchPanel}>
         {guide.pitfalls && guide.pitfalls.length > 0 && <>
-          <h4 className={styles.tabHeading}><TriangleAlert size={15} aria-hidden="true" />Mistakes the official {guide.name} docs warn about<span>{guide.pitfalls.length}</span></h4>
+          <h4 className={styles.tabHeading}><TriangleAlert size={15} aria-hidden="true" />Common {guide.name} mistakes<span>{guide.pitfalls.length}</span></h4>
           <ol className={styles.watchRules}>{guide.pitfalls.map((line, index) => { const [rule, why] = splitRule(line); return <li key={line} style={{ "--i": index } as CSSProperties}>
             <span className={styles.watchNo} aria-hidden="true">{index + 1}</span>
             <div>
@@ -305,7 +353,7 @@ function GuideTabs({ guide, typeOf, hrefOf }: Readonly<{ guide: LandingApiGuide;
         </>}
         {/* Per API, from the verified official cards (user request 2026-12-09), naming the API each warning is about. */}
         {guide.watch && guide.watch.length > 0 && <>
-          <h4 className={styles.tabHeading}><ShieldCheck size={15} aria-hidden="true" />API by API, from the official docs<span>{guide.watch.length}</span></h4>
+          <h4 className={styles.tabHeading}><ShieldCheck size={15} aria-hidden="true" />API by API<span>{guide.watch.length}</span></h4>
           <ul className={styles.watchApis}>{guide.watch.map(item => <li key={item.api}>
             <Link href={hrefOf(item.api)} className={styles.watchApi}><code>{item.api}</code><ArrowUpRight size={13} aria-hidden="true" /></Link>
             <p>{item.text}</p>
@@ -329,56 +377,17 @@ function GuideTabs({ guide, typeOf, hrefOf }: Readonly<{ guide: LandingApiGuide;
   </div>;
 }
 
-/**
- * The locked part of API Docs, as a members' library: how many APIs wait behind the membership, and the page each one
- * opens. The sheet's lines are drawn, never text, so no in-depth content is in this section's data. It pages through
- * the locked names while on screen, and follows the name under the pointer.
- */
-function ApiVault({ guide, visible }: Readonly<{ guide: LandingApiGuide; visible: boolean }>) {
-  const [peek, setPeek] = useState(0);
-  const [held, setHeld] = useState(false);
-  const names = guide.locked;
-  const name = names[peek % Math.max(1, names.length)]?.name ?? guide.name;
-  const more = guide.count - guide.free.length;
-  useEffect(() => {
-    if (!visible || held || names.length < 2 || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const timer = setTimeout(() => setPeek(value => (value + 1) % names.length), 2600);
-    return () => clearTimeout(timer);
-  }, [peek, visible, held, names.length]);
-  return <div className={styles.vault}>
-    <div className={styles.vaultCopy}>
-      <p className={styles.vaultKicker}><Lock size={14} aria-hidden="true" />The members&apos; library</p>
-      <div className={styles.vaultCount}><b>{more.toLocaleString("en-IN")}</b><span>more {guide.name} APIs, in depth</span></div>
-      <p className={styles.vaultLine}>In-depth API docs are only for subscribers. Subscribe to open every API on this platform in full.</p>
-      <Link className={styles.vaultCta} href="/subscribe">Subscribe<ArrowRight size={16} aria-hidden="true" /></Link>
-    </div>
-    <div className={styles.vaultStage} role="img" aria-label={`A locked page for ${name}: ${API_MEMBER_FEATURES.join(", ")}`}>
-      <i className={styles.vaultBack} aria-hidden="true" /><i className={styles.vaultBack} aria-hidden="true" />
-      <div className={styles.vaultSheet}>
-        <div className={styles.vaultSheetHead} key={name}><code>{name}</code><span><Lock size={13} aria-hidden="true" /></span></div>
-        {API_MEMBER_FEATURES.map((feature, at) => <div className={styles.vaultRow} key={feature} data-code={at === 1 || undefined}>
-          <span>{feature}</span>
-          <i aria-hidden="true" /><i aria-hidden="true" />{at === 1 && <i aria-hidden="true" />}
-        </div>)}
-      </div>
-    </div>
-    <ul className={styles.vaultIndex} aria-label={`Locked ${guide.name} APIs`} onMouseLeave={() => setHeld(false)}>
-      {names.map((item, at) => <li key={item.name} title="Subscribers only" data-on={at === peek % names.length || undefined} onMouseEnter={() => { setHeld(true); setPeek(at); }}><Lock size={12} aria-hidden="true" /><code>{item.name}</code></li>)}
-      {more > names.length && <li className={styles.vaultMore}>+{(more - names.length).toLocaleString("en-IN")} more</li>}
-    </ul>
-  </div>;
-}
-
 /** The API picked in search, over its technology's sheet: its kind, its free summary when it is its accordion's free API, and the way to its full page. */
 function FoundApi({ found, guide, type, member, href, onClose }: Readonly<{ found: { name: string; kind: string }; guide: LandingApiGuide; type?: ApiType; member: boolean; href: string; onClose: () => void }>) {
   const Icon = API_KIND_ICON[found.kind] ?? FileCode2;
   const free = guide.free.find(item => item.name === found.name);
+  const label = codeCased(found.name, free?.signature);
   return <div className={styles.found} role="status" style={{ "--kind": type?.c ?? "#87867f" } as CSSProperties}>
     <span className={styles.foundIcon}><Icon size={18} aria-hidden="true" /></span>
     <div className={styles.foundBody}>
       <p className={styles.foundHead}><Search size={13} aria-hidden="true" />Found in {guide.name}{type && <small>{type.label}</small>}</p>
-      <code className={styles.foundName}>{found.name}</code>
-      {free ? <p>{free.summary}</p> : <p>{member ? "Open its page for the syntax, parameters, return value and worked examples." : "Its syntax, parameters, return value and worked examples are in the members' library."}</p>}
+      <code className={styles.foundName}>{label}</code>
+      {free ? <p>{free.summary}</p> : <p>{member ? "Open its page for the syntax, parameters, return value and worked examples." : "Its syntax, parameters, return value and worked examples open with a subscription."}</p>}
       {free?.signature && <div className={styles.guideSignatureRow}><code className={styles.guideSignature}>{free.signature}</code><CopyCode text={free.signature} label={`Copy ${free.name} usage`} /></div>}
     </div>
     <div className={styles.foundActions}>
@@ -390,8 +399,7 @@ function FoundApi({ found, guide, type, member, href, onClose }: Readonly<{ foun
 }
 
 /**
- * API Docs as a field guide: choose any technology, read the free API of each module, and see the rest of its APIs locked
- * in the members' library. The page is cached for everyone, so a member's rows open after the access check; the full
+ * API Docs as a field guide: choose any technology and read the free API of each module. The page is cached for everyone, so a member's rows open after the access check; the full
  * pages are gated on the server either way, and no in-depth content is in this section's data.
  */
 /** `member`: the page already knows (the Learning Dashboard's /learning/api-docs reads it on the server), so the
@@ -516,7 +524,8 @@ export function LandingApiDocs({ data, member: known }: Readonly<{ data: Landing
         {!guide && <p className={styles.guideWait} role="status">{failed ? "This technology could not load. Choose it again to retry." : `Opening ${tech?.name ?? "this technology"}…`}</p>}
         {guide && <>
           {/* Order (user request 2026-12-08, most engaging first): the technology and its install line, the free "Start here"
-              APIs, the explorer to try any API, and last the library's shape with the members' library. */}
+              APIs, the explorer to try any API, and last the library's shape. The members' library panel is gone from the
+              landing page (user request 2026-12-10); on /learning/api-docs a member still gets the list of every API. */}
           <div className={styles.guideTop} data-solo="" key={`top-${guide.id}`}>
             <div className={styles.guideHead}>
               <div className={styles.guideTitle}>
@@ -526,21 +535,19 @@ export function LandingApiDocs({ data, member: known }: Readonly<{ data: Landing
               </div>
               <p>{guide.tagline}</p>
               {guide.install && <div className={styles.guideInstall}><Terminal size={14} aria-hidden="true" /><code>{guide.install}</code><CopyCode text={guide.install} label="Copy install command" /></div>}
-              {guide.source && <p className={styles.guideSource}><ShieldCheck size={13} aria-hidden="true" />{guide.source}{guide.checked && <> · checked {checkedOn(guide.checked)}</>}</p>}
+              <p className={styles.guideSource}><ShieldCheck size={13} aria-hidden="true" />Written and checked by MCB – Master Class Buddy{guide.checked && <> · checked {checkedOn(guide.checked)}</>}</p>
             </div>
           </div>
           {found?.tech === guide.id && <FoundApi key={`found-${found.name}`} found={found} guide={guide} type={typeOf(found.kind)} member={member} href={entryHref(found.name)} onClose={() => setFound(null)} />}
           <GuideTabs key={`tabs-${guide.id}`} guide={guide} typeOf={typeOf} hrefOf={entryHref} />
           {/* In the first HTML (its heading and frame, for crawlers); it loads its APIs once the section has been seen. */}
           <ApiStudio key={`studio-${guide.id}`} id={guide.id} name={guide.name} kinds={data.types} count={guide.count} active={seen} />
-          {guide.kinds && guide.kinds.length > 0 && <ApiAnatomy kinds={guide.kinds} total={guide.count} typeOf={typeOf} />}
-          {member
-            ? <>
+          {guide.kinds && guide.kinds.length > 0 && <ApiAnatomy name={guide.name} kinds={guide.kinds} total={guide.count} typeOf={typeOf} />}
+          {known !== undefined && member && <>
               <p className={styles.guideLabel}><Sparkles size={14} aria-hidden="true" />All {count(guide.count)} {guide.name} APIs are open to you</p>
               <ul className={styles.guideLocked}>{guide.locked.map(item => <li key={item.name}><Link href={entryHref(item.name)}><code>{item.name}</code><ArrowUpRight size={14} aria-hidden="true" /></Link></li>)}</ul>
               <Link className={frame.cta} href={`/learning/api-docs/${guide.id}`}>Open {guide.name} in API Docs<ArrowRight size={16} aria-hidden="true" /></Link>
-            </>
-            : <ApiVault key={`vault-${guide.id}`} guide={guide} visible={visible} />}
+            </>}
         </>}
       </div>
     </article>

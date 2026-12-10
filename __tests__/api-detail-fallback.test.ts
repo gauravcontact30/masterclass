@@ -38,7 +38,9 @@ test("the catalog reference states only what the catalog knows and invents no AP
   expect(detail.signature).toBe("");
   expect(detail.code).toBe("");
   expect(detail.parameters).toEqual([]);
-  expect(detail.notes.join(" ")).toContain(pkg.docs);
+  // Learning stays on this site: the notes never send the reader to the vendor's documentation.
+  expect(detail.notes.join(" ")).not.toContain(pkg.docs);
+  expect(detail.notes.join(" ")).not.toMatch(/https?:\/\//);
   expect(detail.useCases.length).toBeGreaterThan(0);
   expect(detail.vocabulary.length).toBeGreaterThan(0);
   expect(detail.subjective.length).toBeGreaterThanOrEqual(3);

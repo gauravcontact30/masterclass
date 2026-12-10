@@ -177,9 +177,8 @@ export function catalogApiDetail(pkg: ApiPackage, entry: ApiEntry): ApiDetail {
     notes: [
       `Classified as a ${kind}: the badge beside the name uses the same identifier types across the whole reference.`,
       `Catalog status: ${status}. A status describes this catalog snapshot, so confirm it against the version installed in your project.`,
-      `Official documentation for ${pkg.name}: ${pkg.docs}`,
       ...(topics.length ? [`Study it beside the concepts it belongs with: ${topics.join(", ")}.`] : []),
-      "This summary states no signature, parameters or example, because the catalog does not hold them. Read the official page above, or prepare the full learning page, before relying on an exact API shape.",
+      "This summary states no signature, parameters or example, because the catalog does not hold them. Prepare the full learning page before relying on an exact API shape.",
     ],
     useCases: pkg.topics.slice(0, 5).map(topic => `${topic}: where ${entry.name} is likely to come up in ${pkg.name} work`),
     code: "", language: apiCodeLanguage(pkg.id), source: pkg.docs, related: [],

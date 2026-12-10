@@ -85,7 +85,8 @@ export function Inline({ text }: { text: string }): ReactNode {
     else if (match[3]) out.push(<s key={key}><Inline text={token.slice(2, -2)} /></s>);
     else if (match[4]) {
       const split = token.indexOf("](");
-      out.push(<a key={key} className={styles.link} href={token.slice(split + 2, -1)} target="_blank" rel="noopener noreferrer nofollow ugc"><Inline text={token.slice(1, split)} /></a>);
+      // Only the label is shown: the site keeps readers on its own pages and links to no outside site (user request 2026-12-10).
+      out.push(<Inline key={key} text={token.slice(1, split)} />);
     } else out.push(<em key={key}><Inline text={token.slice(1, -1)} /></em>);
     at = match.index + token.length;
   }
@@ -141,11 +142,11 @@ export function SectionLists({ section, classes }: { section: SectionLists; clas
  * The story's learning summary, open to every reader: its key takeaways as a numbered list, the editor's score from
  * the pre-publish review, and the official documentation it was researched from (named, never linked).
  */
-export function KeyTakeaways({ takeaways, editorScore, basedOn, classes }: {
-  takeaways: string[]; editorScore?: number; basedOn?: { title: string; site: string }[];
+export function KeyTakeaways({ takeaways, editorScore, classes }: {
+  takeaways: string[]; editorScore?: number;
   classes: { box: string; heading: string; ordered: string; score: string; sources: string };
 }): ReactNode {
-  if (!takeaways.length && !basedOn?.length) return null;
+  if (!takeaways.length) return null;
   return <section className={classes.box} aria-label="Key takeaways">
     <div className={classes.heading}>
       {/* A question heading (2026-12-07): search and answer engines read the takeaways below as its direct answer. */}
@@ -155,9 +156,5 @@ export function KeyTakeaways({ takeaways, editorScore, basedOn, classes }: {
       </span> : null}
     </div>
     {takeaways.length ? <ol className={classes.ordered}>{takeaways.map((item, i) => <li key={i}><Inline text={listItem(item)} /></li>)}</ol> : null}
-    {basedOn?.length ? <div className={classes.sources}>
-      <span>Researched from the official documentation</span>
-      <ul>{basedOn.map(source => <li key={`${source.site}${source.title}`}>{source.title} <small>({source.site})</small></li>)}</ul>
-    </div> : null}
   </section>;
 }

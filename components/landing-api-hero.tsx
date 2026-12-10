@@ -53,7 +53,7 @@ export function LandingApiHero({ identifierCount, technologyCount, logoOf, showc
     <CodeCarousel logoOf={logoOf} showcase={showcase} member={member} reason={reason} intro={<>
       <p className={styles.kicker}><FileCode2 size={14} aria-hidden="true" />API Docs<span>{count(identifierCount)} APIs · {count(technologyCount)} technologies</span></p>
       <h3 data-h2="" id="landing-api-title">The APIs that matter, <em>explained like a senior engineer would.</em></h3>
-      <p className={styles.lede}>A field guide to the tools you build with, written from each project&apos;s official documentation. Every API page reads in the same order, from what it does to code you can run.</p>
+      <p className={styles.lede}>A field guide to the tools you build with, written and checked by MCB. Every API page reads in the same order, from what it does to code you can run.</p>
       <ol className={styles.anatomy} aria-label="What every API page carries">
         {ANATOMY.map(({ icon: Icon, label, tone }, i) => <li key={label} data-tone={tone}>
           <span className={styles.step} aria-hidden="true">{String(i + 1).padStart(2, "0")}</span><Icon className={styles.anatomyIcon} size={15} aria-hidden="true" /><span>{label}</span>
@@ -183,7 +183,7 @@ function CodeCarousel({ logoOf, showcase, member, reason, intro }: { logoOf: Rec
         </div>
         {slide.lockedLevels?.includes(level) ? <LockedCode key={`${slide.id}-${level}`} slide={slide} level={level} reason={reason} /> : <ShowcaseEditor key={level} slide={slide} level={level} />}
       </div>
-      <figcaption className={styles.verified}><ShieldCheck size={14} aria-hidden="true" />Written from the official docs<BadgeCheck size={14} aria-hidden="true" />Runnable, file by file</figcaption>
+      <figcaption className={styles.verified}><ShieldCheck size={14} aria-hidden="true" />Written and checked by MCB<BadgeCheck size={14} aria-hidden="true" />Runnable, file by file</figcaption>
     </figure>
     </div>
     </div>

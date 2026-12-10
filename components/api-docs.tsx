@@ -1062,7 +1062,7 @@ export function ApiDocs({ member = true, previews = {}, summaries = {}, modules 
                 <dt>
                   <span className={ref.guideTag}>Guide</span>
                 </dt>
-                <dd>A page with syntax, parameters and a worked example, written from the official documentation.</dd>
+                <dd>A page with syntax, parameters and a worked example, written and checked by MCB.</dd>
               </div>
             </dl>
             <p>Statuses describe this catalog snapshot. Check them against the version installed in your project.</p>

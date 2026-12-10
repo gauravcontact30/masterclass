@@ -69,7 +69,6 @@ function Overview({ course }: { course: DeepCourse }) {
         <div><dt>Practice questions</dt><dd>{questions}</dd></div>
       </dl>
       <DeepCourseProgress courseId={course.id} topicIds={course.topics.map(topic => topic.id)} />
-      {!!course.sources?.length && <p className={styles.sources}>Researched from the official documentation: {course.sources.map(source => source.site).filter((site, i, all) => all.indexOf(site) === i).join(", ")}.</p>}
       {course.topics[0] && <Link className={styles.start} href={deepCourseHref(course.id, course.topics[0].id)}>Start with “{course.topics[0].title}”<ArrowRight size={15} aria-hidden="true"/></Link>}
     </header>
     {modules.map((module, moduleIndex) => <section key={module.name} className={styles.moduleBlock} aria-labelledby={`module-${moduleIndex}`}>
@@ -165,7 +164,6 @@ function TopicBody({ course, topic, index }: { course: DeepCourse; topic: Course
 function WhatYouWillLearn({ topic }: { topic: CourseTopic }) {
   const points = topic.essentials?.keyPoints.length ? topic.essentials.keyPoints : topic.usage;
   const score = topic.review?.score;
-  const sources = topic.review?.sources ?? [];
   if (!points.length) return null;
   return <section id="learn" className={styles.learn} aria-labelledby="learn-title">
     <div className={styles.learnHead}>
@@ -175,10 +173,6 @@ function WhatYouWillLearn({ topic }: { topic: CourseTopic }) {
       </span> : null}
     </div>
     <PointList points={points} label="What you will learn" />
-    {sources.length ? <div className={styles.learnSources}>
-      <span>Researched from the official documentation</span>
-      <ul>{sources.map(source => <li key={`${source.site}${source.title}`}>{source.title} <small>({source.site})</small></li>)}</ul>
-    </div> : null}
   </section>;
 }
 

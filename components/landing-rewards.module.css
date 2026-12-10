@@ -9,9 +9,10 @@
   background: radial-gradient(1200px 420px at 85% 0%, #e2f3e9 0%, transparent 60%), linear-gradient(180deg, #f5fbf7 0%, #ecf7f1 100%); }
 
 /* ---------- The panel: card beside the timeline ---------- */
-.panel { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); gap: clamp(24px, 4vw, 64px); align-items: start;
+.panel { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); gap: clamp(24px, 4vw, 64px); align-items: stretch;
   padding: clamp(18px, 2.6vw, 32px); border: 1px solid var(--line); border-radius: 28px; background: #fff; box-shadow: 0 40px 80px -60px rgba(18, 66, 45, .55), 0 1px 0 rgba(255, 255, 255, .9) inset; }
-.cardSide { display: grid; justify-items: center; gap: 16px; padding: 8px 4px; }
+/* Both columns share the panel's height (user request 2026-12-10): the card side spreads its blocks over it. */
+.cardSide { display: grid; justify-items: center; align-content: space-between; gap: 16px; padding: 8px 4px; }
 
 /* The demo card, a ticket (user request 2026-12-08 "different style scratch card"): a holographic edge that slowly
    turns, a deep emerald face, notches at the perforation and sparkles around it. */
@@ -63,11 +64,15 @@
 .stage { position: relative; display: grid; place-items: center; width: 100%; max-width: 440px; padding: 10px 0; }
 .aura { position: absolute; inset: 8% 4%; z-index: 0; border-radius: 50%; background: conic-gradient(from var(--spin), rgba(243, 217, 143, .55), rgba(143, 211, 182, .5), rgba(201, 182, 242, .45), rgba(243, 185, 160, .45), rgba(243, 217, 143, .55)); filter: blur(38px); opacity: .75; pointer-events: none; }
 .stage .demoFrame { z-index: 1; }
-.coins { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
-.coins i { position: absolute; bottom: 6%; left: calc(4% + var(--n) * 15%); display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: linear-gradient(135deg, #f7e3a6, #c99a3c); color: #4a340a; font-size: 11px; font-style: normal; font-weight: 800; box-shadow: 0 4px 10px -4px rgba(138, 100, 20, .7); opacity: 0; }
+/* The coins drift up behind the card, near its two edges, so they never cross its text (user request 2026-12-10). */
+.coins { position: absolute; inset: 0; z-index: 0; pointer-events: none; }
+.coins i { position: absolute; bottom: 6%; left: calc(var(--n) * 1.5%); display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: linear-gradient(135deg, #f7e3a6, #c99a3c); color: #4a340a; font-size: 11px; font-style: normal; font-weight: 800; box-shadow: 0 4px 10px -4px rgba(138, 100, 20, .7); opacity: 0; }
 .coins i:nth-child(odd) { width: 15px; height: 15px; font-size: 9px; }
+.coins i:nth-child(even) { left: auto; right: calc(var(--n) * 1.5%); }
 /* The scratch meter: how close the foil is to opening. */
-.meter { display: block; height: 4px; margin-top: -6px; border-radius: 4px; background: rgba(255, 255, 255, .14); overflow: hidden; }
+.meterRow { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 10px; margin-top: -6px; }
+.meterRow small { min-width: 6ch; font-size: 11.5px; font-weight: 700; font-variant-numeric: tabular-nums; text-align: right; color: #f3d98f; }
+.meter { display: block; height: 4px; border-radius: 4px; background: rgba(255, 255, 255, .14); overflow: hidden; }
 .meter i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #f3d98f, #8fd3b6); transform-origin: left; scale: var(--m, 0) 1; transition: scale .3s ease; }
 /* A ring that pulses out from the revealed amount. */
 .ring { position: absolute; left: 50%; top: 42%; width: 70px; height: 70px; margin: -35px 0 0 -35px; border: 2px solid var(--gold); border-radius: 50%; opacity: 0; pointer-events: none; }
@@ -97,11 +102,14 @@
 .head { display: grid; gap: 10px; max-width: 760px; margin-bottom: clamp(18px, 2.4vw, 28px); }
 .head h2 { margin: 0; font-size: clamp(26px, 3.4vw, 40px); line-height: 1.12; letter-spacing: -.02em; color: var(--mint-ink); }
 .head h2 em { font-style: normal; background: linear-gradient(90deg, var(--mint), var(--gold-deep)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+/* A grid item stretches to the column by default; the kicker pill is as wide as its label and the MCB Wallet tag. */
+.head > p:first-child { justify-self: start; }
 .head p > span { margin-left: 8px; padding: 1px 8px; border-radius: 99px; background: #fff; border: 1px solid var(--line); font-size: 11px; letter-spacing: .04em; }
 .lede { margin: 0; font-size: 16px; line-height: 1.55; color: var(--muted); }
 
 /* ---------- The journey: a four-stage track a coin travels along, then the active stage (rebuilt 2026-12-09) ---------- */
-.journey { display: grid; gap: 16px; min-width: 0; }
+/* The journey column: the track, the active stage, then the six guarantees, whose rows grow to fill what is left. */
+.journey { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 .journeyTitle { display: flex; align-items: center; gap: 10px; margin: 0; font-size: 12.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--mint); }
 .journeyTitle::after { content: ""; flex: 1; height: 1px; background: linear-gradient(90deg, var(--line), transparent); }
 .track { position: relative; padding-top: 26px; }
@@ -143,29 +151,25 @@
 .mine svg { color: var(--gold-deep); }
 .mine span { color: var(--muted); }
 
-/* ---------- Promises and terms ---------- */
-.section .promises { margin-top: clamp(24px, 3vw, 36px); }
-.section .terms { margin-top: 18px; }
-.promises { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: clamp(18px, 2.4vw, 28px); padding: 0; list-style: none; }
-.promises li { position: relative; overflow: hidden; display: flex; align-items: flex-start; gap: 12px; padding: 14px 16px; transition: translate .3s cubic-bezier(.2, .7, .2, 1), box-shadow .3s ease, border-color .3s ease; box-shadow: 0 16px 30px -28px rgba(18, 66, 45, .5); border: 1px solid var(--line); border-radius: 16px; background: rgba(255, 255, 255, .7); }
+/* ---------- Promises ---------- */
+.promises { flex: 1 0 auto; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: 1fr; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.promises li { position: relative; overflow: hidden; display: flex; align-items: center; gap: 10px; padding: 9px 12px; transition: translate .3s cubic-bezier(.2, .7, .2, 1), box-shadow .3s ease, border-color .3s ease; box-shadow: 0 16px 30px -28px rgba(18, 66, 45, .5); border: 1px solid var(--line); border-radius: 16px; background: rgba(255, 255, 255, .7); }
 .promises li::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 3px; background: linear-gradient(90deg, var(--mint), var(--gold)); transform-origin: left; scale: 0 1; transition: scale .4s cubic-bezier(.2, .7, .2, 1); }
 .promises li:hover { translate: 0 -4px; border-color: #bfe0cd; box-shadow: 0 22px 36px -26px rgba(18, 66, 45, .6); }
 .promises li:hover::before { scale: 1 1; }
 .promises li:hover .promiseIcon { rotate: -8deg; scale: 1.08; background: var(--mint); color: #fff; }
 .promises li > span:last-child { display: grid; gap: 2px; }
-.promises b { font-size: 14.5px; font-weight: 650; color: var(--mint-ink); }
-.promises small { font-size: 13px; line-height: 1.4; color: var(--muted); }
-.promiseIcon { flex: none; display: grid; place-items: center; width: 38px; height: 38px; transition: rotate .3s ease, scale .3s ease, background-color .3s ease, color .3s ease; border-radius: 10px; background: var(--mint-soft); color: var(--mint); }
-.terms { display: flex; align-items: flex-start; gap: 8px; margin-top: 14px; font-size: 12.5px; line-height: 1.5; color: var(--muted); }
-.terms svg { flex: none; margin-top: 2px; }
+.promises b { font-size: 14px; font-weight: 650; color: var(--mint-ink); }
+.promises small { font-size: 12.5px; line-height: 1.35; color: var(--muted); }
+.promiseIcon { flex: none; display: grid; place-items: center; width: 32px; height: 32px; transition: rotate .3s ease, scale .3s ease, background-color .3s ease, color .3s ease; border-radius: 10px; background: var(--mint-soft); color: var(--mint); }
 
-@media (max-width: 960px) { .panel { grid-template-columns: minmax(0, 1fr); } .promises { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 960px) { .panel { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 640px) { .sides { grid-template-columns: minmax(0, 1fr); } .nodeText small { display: none; } .nodeText b { font-size: 12px; } }
 @media (max-width: 520px) { .promises { grid-template-columns: minmax(0, 1fr); } .demo { rotate: 0deg; } }
 /* ---------- Motion (only for visitors who have not asked for less) ---------- */
 @media (prefers-reduced-motion: no-preference) {
   /* Entrance: the header, the panel, its journey stages and the promises rise in, one after another, the first time the section is seen. */
-  .section:not([data-in]) :is(.head, .panel, .promises li, .track li, .terms) { opacity: 0; translate: 0 18px; }
+  .section:not([data-in]) :is(.head, .panel, .promises li, .track li) { opacity: 0; translate: 0 18px; }
   .section[data-in] .panel { animation: rise .7s cubic-bezier(.2, .7, .2, 1) both; }
   .section[data-in] .head { animation: rise .6s cubic-bezier(.2, .7, .2, 1) both; }
   .section[data-in] .track li { animation: rise .6s cubic-bezier(.2, .7, .2, 1) both; }
@@ -173,7 +177,6 @@
   .stageCard { animation: swap .45s cubic-bezier(.2, .7, .2, 1) both; }
   .trackCoin { animation: bob 1.6s ease-in-out infinite; }
   .section[data-in] .promises li { animation: rise .6s cubic-bezier(.2, .7, .2, 1) both; animation-delay: calc(var(--i, 0) * .08s); }
-  .section[data-in] .terms { animation: rise .6s ease .3s both; }
   .cardSide { animation: float 6s ease-in-out infinite; }
   .demoFrame { animation: spin 9s linear infinite; }
   .sparkles i { animation: twinkle 2.8s ease-in-out infinite; animation-delay: calc(var(--n) * .45s); }
@@ -205,3 +208,43 @@
 @keyframes shine { 0% { background-position: -150% 0; } 45%, 100% { background-position: 250% 0; } }
 @media (prefers-reduced-motion: reduce) { .demo, .prizeAmount, .burst i, .trackLine i, .trackCoin, .node, .meter i { transition: none; animation: none; } .burst { display: none; } .demoFrame { transform: none; } .sparkles, .hint, .coins, .ring, .stepTimer { display: none; } }
 
+
+/* ---------- The card, more of a real ticket (user request 2026-12-10 "more creative, animated and professional") ---------- */
+/* Nearly open: the edge glows brighter, inviting the last stroke. */
+.demoFrame[data-near] { box-shadow: 0 34px 60px -30px rgba(18, 66, 45, .75), 0 0 0 6px rgba(201, 154, 60, .18), 0 0 36px -4px rgba(243, 217, 143, .7); }
+/* The ticket stub: three facts under the scratch window. */
+.stub { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 0; border: 1px solid rgba(255, 255, 255, .16); border-radius: 12px; background: rgba(255, 255, 255, .06); }
+.stub > div { display: grid; gap: 2px; min-width: 0; padding: 8px 10px; }
+.stub > div + div { border-left: 1px dashed rgba(255, 255, 255, .18); }
+.stub dt { font-size: 10.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: rgba(255, 255, 255, .6); }
+.stub dd { margin: 0; overflow: hidden; font-size: 13px; font-weight: 650; color: #fff; text-overflow: ellipsis; white-space: nowrap; }
+.stub > div:first-child dd { color: #f3d98f; }
+/* The stamp that lands on the revealed card. */
+.stamp { display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px; border: 1.5px solid var(--mint); border-radius: 6px; color: var(--mint); font-size: 11px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; rotate: -6deg; background: rgba(220, 240, 228, .7); }
+/* The chip catches the light now and then. */
+.demoChip { position: relative; overflow: hidden; }
+.demoChip::after { content: ""; position: absolute; inset: 0; background: linear-gradient(105deg, transparent 30%, rgba(255, 255, 255, .55) 50%, transparent 70%) -150% 0 / 60% 100% no-repeat; }
+
+/* ---------- On your welcome card: the facts beside the demo ---------- */
+.facts { display: grid; gap: 10px; width: 100%; max-width: 440px; }
+.factsTitle { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--mint); }
+.factsTitle::after { content: ""; flex: 1; height: 1px; background: linear-gradient(90deg, var(--line), transparent); }
+.factsTitle svg { color: var(--gold-deep); }
+.facts dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 0; }
+.facts dl > div { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto auto; align-content: center; column-gap: 10px; row-gap: 1px; align-items: start; padding: 8px 10px; border: 1px solid var(--line); border-radius: 12px; background: linear-gradient(160deg, #f6fbf8 0%, #fff 70%); transition: translate .3s cubic-bezier(.2, .7, .2, 1), border-color .3s ease, box-shadow .3s ease; }
+.facts dl > div:hover { translate: 0 -2px; border-color: #bfe0cd; box-shadow: 0 14px 26px -22px rgba(18, 66, 45, .6); }
+.factIcon { grid-row: span 2; align-self: center; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 8px; background: var(--mint-soft); color: var(--mint); transition: background-color .3s ease, color .3s ease, rotate .3s ease; }
+.facts dl > div:hover .factIcon { background: var(--mint); color: #fff; rotate: -8deg; }
+.facts dt { font-size: 10.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.facts dd { margin: 0; font-size: 12.5px; line-height: 1.35; font-weight: 600; color: var(--mint-ink); }
+@media (max-width: 420px) { .facts dl { grid-template-columns: minmax(0, 1fr); } }
+
+@media (prefers-reduced-motion: no-preference) {
+  .section[data-in] .facts dl > div { animation: rise .55s cubic-bezier(.2, .7, .2, 1) both; animation-delay: calc(.25s + var(--i, 0) * .07s); }
+  .section:not([data-in]) .facts dl > div { opacity: 0; }
+  .stamp { animation: stamp .5s cubic-bezier(.2, 1.6, .4, 1) .25s both; }
+  .demoChip::after { animation: shine 4.6s ease-in-out 2s infinite; }
+  .demoFrame[data-near] { animation: spin 3s linear infinite; }
+  .stub dd { animation: swap .4s ease both; }
+}
+@keyframes stamp { from { opacity: 0; scale: 1.8; rotate: -18deg; } to { opacity: 1; scale: 1; rotate: -6deg; } }

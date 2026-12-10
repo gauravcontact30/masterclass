@@ -496,7 +496,7 @@ export function TechBuzzArticleView({ article, related, prevStory, nextStory, to
             </div>
           )}
 
-          <KeyTakeaways takeaways={article.summaryBullets} editorScore={article.source?.editorScore} basedOn={article.source?.basedOn}
+          <KeyTakeaways takeaways={article.summaryBullets} editorScore={article.source?.editorScore}
             classes={{ box: styles.takeaways, heading: styles.takeawaysHeading, ordered: styles.proseOrdered, score: styles.editorScore, sources: styles.takeawaysSources }} />
 
           {/* Series banner */}

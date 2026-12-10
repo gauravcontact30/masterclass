@@ -20,7 +20,7 @@ export default function AboutPage() {
       <h2>What you can learn</h2>
       <ul>
         <li><strong>Tech Buzz</strong>: five new blogs every Monday on Agentic AI, System Design, AWS &amp; DevOps, Kubernetes &amp; Docker and Next.js &amp; React, each starred by a senior reviewer before it goes live. Read them on <Link href="/tech-buzz">Tech Buzz</Link>.</li>
-        <li><strong>Technology careers</strong>: handbooks, official docs explained, API references, coding labs and step-by-step build guides.</li>
+        <li><strong>Technology careers</strong>: handbooks, documentation explained, API references, coding labs and step-by-step build guides.</li>
         <li><strong>AI and agents</strong>: LangChain, LangGraph, LangSmith, LangFlow and n8n workflow blueprints, plus the agentic AI pulse.</li>
         <li><strong>Free library</strong>: <Link href="/interview-questions">interview questions</Link> with model answers, <Link href="/compare">comparisons</Link>, <Link href="/workflows">workflow blueprints</Link>, <Link href="/learn">handbooks</Link> and an <Link href="/api-reference">API reference</Link>, free to read without an account.</li>
         <li><strong>Interviews and certifications</strong>: interview question banks, system-design case studies, quizzes and certification paths with mock exams.</li>
@@ -41,7 +41,7 @@ export default function AboutPage() {
       <h2>आप क्या सीख सकते हैं</h2>
       <ul>
         <li><strong>Tech Buzz</strong>: हर सोमवार Agentic AI, System Design, AWS &amp; DevOps, Kubernetes &amp; Docker और Next.js &amp; React पर पाँच नए ब्लॉग, हर एक प्रकाशित होने से पहले एक सीनियर समीक्षक द्वारा रेटेड। इन्हें <Link href="/tech-buzz">Tech Buzz</Link> पर पढ़ें।</li>
-        <li><strong>टेक करियर</strong>: हैंडबुक, आसान भाषा में आधिकारिक डॉक्यूमेंटेशन, API संदर्भ, कोडिंग लैब और स्टेप-बाय-स्टेप बिल्ड गाइड।</li>
+        <li><strong>टेक करियर</strong>: हैंडबुक, आसान भाषा में डॉक्यूमेंटेशन, API संदर्भ, कोडिंग लैब और स्टेप-बाय-स्टेप बिल्ड गाइड।</li>
         <li><strong>AI और एजेंट</strong>: LangChain, LangGraph, LangSmith, LangFlow और n8n वर्कफ़्लो ब्लूप्रिंट, साथ में agentic AI pulse।</li>
         <li><strong>मुफ़्त लाइब्रेरी</strong>: मॉडल उत्तरों के साथ <Link href="/interview-questions">इंटरव्यू प्रश्न</Link>, <Link href="/compare">तुलनाएँ</Link>, <Link href="/workflows">वर्कफ़्लो ब्लूप्रिंट</Link>, <Link href="/learn">हैंडबुक</Link> और <Link href="/api-reference">API संदर्भ</Link>, बिना अकाउंट के मुफ़्त में पढ़ें।</li>
         <li><strong>इंटरव्यू और सर्टिफ़िकेशन</strong>: इंटरव्यू प्रश्न बैंक, सिस्टम डिज़ाइन केस स्टडी, क्विज़ और मॉक परीक्षाओं के साथ सर्टिफ़िकेशन पाथ।</li>

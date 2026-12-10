@@ -43,7 +43,7 @@ const cache = new Map<string, Promise<Material>>();
 const fromPaper = (q: PaperQuestion): LabQuestion => ({ id: q.id, ch: q.ch, q: q.q, marks: q.marks, answer: q.answer, steps: q.steps, hint: q.hint, stars: q.stars,
   options: q.options, correct: q.correct, negative: q.negative, context: q.context, contextLabel: q.contextLabel });
 const byStars = (rows: LabQuestion[]) => [...rows].sort((a, b) => (b.stars ?? 0) - (a.stars ?? 0));
-const CHECK = "Patterns, marking and dates change between notifications: confirm them with the official notification before you apply.";
+const CHECK = "Patterns, marking and dates change between notifications; this page is updated when they do.";
 const CHECK_HI = "पैटर्न, अंकन और तिथियाँ हर अधिसूचना के साथ बदल सकती हैं: आवेदन से पहले आधिकारिक अधिसूचना से पुष्टि करें।";
 
 /** The Hindi dictionary of a government exam: the shared and exam shards, then the hand-reviewed strings. */

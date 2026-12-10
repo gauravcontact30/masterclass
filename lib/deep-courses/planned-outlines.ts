@@ -29,7 +29,7 @@ const TANSTACK: PlannedOutline = {
     topic("Framework", "router-search-params", "TanStack Router path params and validated, typed search params", "Intermediate", 18, "Treat the URL as typed state with path params and validated search params."),
     topic("Framework", "router-loaders", "TanStack Router loaders, beforeLoad, route context and pending states", "Intermediate", 20, "Load data per route with loaders and context, and handle pending and error states."),
     topic("Framework", "router-advanced", "Code splitting, preloading, route guards and SSR with TanStack Router", "Advanced", 20, "Make routing fast and safe with code splitting, preloading and guarded routes."),
-    topic("Framework", "redact-getting-started", "TanStack Redact: getting started and core concepts", "Intermediate", 14, "Set up TanStack Redact and use its core API as the official documentation describes it."),
+    topic("Framework", "redact-getting-started", "TanStack Redact: getting started and core concepts", "Intermediate", 14, "Set up TanStack Redact and use its core API step by step."),
 
     topic("Data & State", "query-fundamentals", "TanStack Query: QueryClient, useQuery, query keys and UI states", "Beginner", 20, "Fetch server state with useQuery and render its loading, error and success states."),
     topic("Data & State", "query-caching", "TanStack Query caching: staleTime, gcTime, refetching and dependent queries", "Intermediate", 18, "Control freshness and refetching, and chain queries that depend on each other."),
@@ -56,7 +56,7 @@ const TANSTACK: PlannedOutline = {
     topic("Tooling", "devtools-panel", "TanStack Devtools: one panel for Query, Router, Form and more", "Beginner", 14, "Inspect every TanStack library in an app from one Devtools panel."),
     topic("Tooling", "config-packages", "TanStack Config: building, testing and publishing packages", "Advanced", 14, "Use TanStack Config's shared tooling to build and publish a package."),
     topic("Tooling", "cli-scaffolding", "TanStack CLI: scaffolding apps and adding integrations", "Beginner", 12, "Create a new TanStack app and add integrations from the command line."),
-    topic("Tooling", "intent-getting-started", "TanStack Intent: getting started and core concepts", "Intermediate", 12, "Set up TanStack Intent and use its core API as the official documentation describes it."),
+    topic("Tooling", "intent-getting-started", "TanStack Intent: getting started and core concepts", "Intermediate", 12, "Set up TanStack Intent and use its core API step by step."),
   ],
 };
 

@@ -6,7 +6,7 @@ import type { FreshDocTip } from "@/lib/landing-fresh-types";
 import { DailyCard } from "./landing-daily-card";
 import { Editable, useContentItem } from "./content-editing";
 import {
-  Binary, BookOpen, Bot, Boxes, Braces, Building2, Check, ChevronLeft, ChevronRight, Cloud, Code2, FileCode2, GraduationCap,
+  Binary, BookOpen, Bot, Boxes, Braces, Building2, ChevronLeft, ChevronRight, Cloud, Code2, FileCode2, GraduationCap,
   LayoutGrid, Megaphone, MonitorSmartphone, PawPrint, RotateCcw, Rocket, Search, Server, SlidersHorizontal, Sprout, TrendingUp, X, type LucideIcon,
 } from "lucide-react";
 import { LANDING_TECH_DOC_IDS, MATERIAL_KINDS, MATERIAL_LEVELS, TECH_DOC_CATEGORIES, TECH_DOCS, type MaterialKind, type MaterialLevel, type TechConcept, type TechDoc, type TechDocCategory, type TechMaterial } from "@/lib/tech-docs";
@@ -43,7 +43,6 @@ type Sort = "recommended" | "quick" | "az";
 type Suggestion = { key: string; kind: "tech" | "material" | "feature"; label: string; detail: string; tech: TechDoc; value: string };
 
 const norm = (text: string) => text.toLowerCase().normalize("NFKD").replace(/[^\p{L}\p{N}.+#@ ]/gu, " ").replace(/\s+/g, " ").trim();
-const host = (url: string) => { try { return new URL(url).host.replace(/^www\./, ""); } catch { return url; } };
 const shortDate = (iso?: string) => iso ? new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Kolkata" }).format(new Date(iso)) : "";
 
 /** Highlights each search term inside a title. */
@@ -149,7 +148,7 @@ export function LandingTechDocs({ official, preview = false, locked = false, con
       if (matches(norm([tech.name, ...tech.aliases].join(" ")))) suggestions.push({ key: `t:${tech.id}`, kind: "tech", label: tech.name, detail: tech.release, tech, value: tech.name });
       for (const feature of tech.features) if (matches(norm(feature))) suggestions.push({ key: `f:${tech.id}:${feature}`, kind: "feature", label: feature, detail: tech.name, tech, value: feature });
       for (const c of concepts?.[tech.id] ?? []) if (matches(norm(c.title))) suggestions.push({ key: `c:${c.id}`, kind: "feature", label: c.title, detail: tech.name, tech, value: c.title });
-      for (const m of tech.materials) { const title = page(m.url)?.title || m.title; if (matches(materialText(m))) suggestions.push({ key: `m:${m.id}`, kind: "material", label: title, detail: `${tech.name} · ${host(m.url)}`, tech, value: title }); }
+      for (const m of tech.materials) { const title = page(m.url)?.title || m.title; if (matches(materialText(m))) suggestions.push({ key: `m:${m.id}`, kind: "material", label: title, detail: tech.name, tech, value: title }); }
     }
     const rank = { tech: 0, feature: 1, material: 2 };
     suggestions.sort((a, b) => rank[a.kind] - rank[b.kind]).splice(8);
@@ -185,9 +184,6 @@ export function LandingTechDocs({ official, preview = false, locked = false, con
     const at = preview ? 1 : Math.min(materialPage[tech.id] ?? 1, pages);
     const shown = items.slice((at - 1) * MATERIAL_PAGE, at * MATERIAL_PAGE);
     const turn = (n: number) => setMaterialPage(map => ({ ...map, [tech.id]: n }));
-    // Three headlines from the official blog, three community write-ups from Medium.
-    const feed = official?.articles?.[tech.id] ?? [];
-    const articles = [...feed.filter(a => a.source === "official").slice(0, 3), ...feed.filter(a => a.source === "medium").slice(0, 3)];
     // A CS fundamental's concept notes, narrowed by the level filter and, unless the subject itself matched, the search.
     const notes = (concepts?.[tech.id] ?? []).filter(c => (!levels.length || levels.includes(c.level)) && (matches(norm([tech.name, ...tech.aliases].join(" "))) || matches(norm([c.title, c.summary, ...c.points].join(" ")))));
     const fundamental = tech.category === "fundamentals";
@@ -203,7 +199,7 @@ export function LandingTechDocs({ official, preview = false, locked = false, con
           <ListenButton id={`tech-docs:${tech.id}`} title={tech.name} className={styles.listen} compact
             text={() => [tech.name, docsPage?.complete && docsPage.description ? docsPage.description : tech.tagline, ...tech.features].join(". ")} />
         </div>
-        <p className={styles.version} title={version ? `${text("Current release from", "वर्तमान संस्करण स्रोत")} ${version.source}` : undefined}>
+        <p className={styles.version}>
           <span>{fundamental ? text("Covers", "विषय") : text("Current", "वर्तमान")}</span><b>{version?.version ?? tech.version}</b>{version?.date && <small>{shortDate(version.date)}</small>}
         </p>
         <p className={styles.tagline}>{docsPage?.complete && docsPage.description ? docsPage.description : tech.tagline}</p>
@@ -225,10 +221,6 @@ export function LandingTechDocs({ official, preview = false, locked = false, con
               <strong><Marked text={title} terms={terms} /></strong>
               <span className={styles.summary}>{p?.description || m.summary}</span>
               {!!p?.sections.length && <span className={styles.sections}><span>{text("Inside:", "अंदर:")}</span>{p.sections.slice(0, 4).map(s => <i key={s}>{s}</i>)}</span>}
-              <span className={styles.source}>
-                {p?.complete ? <span className={styles.official}><Check size={12} aria-hidden="true" />{text("From", "स्रोत")} {host(m.url)}</span> : <span>{host(m.url)}</span>}
-                {p?.fetchedAt && <span>{text("Fetched", "प्राप्त")} {shortDate(p.fetchedAt)}</span>}
-              </span>
             </div>
           </li>;
         })}</ol> : null}
@@ -257,14 +249,6 @@ export function LandingTechDocs({ official, preview = false, locked = false, con
               </figure>}
             </div>
           </details></li>; })}</ol>
-      </div>}
-      {articles.length > 0 && <div className={styles.articles}>
-        <p className={styles.materialsHead}><span>{text("Latest articles", "नवीनतम लेख")}</span><b>{articles.length}</b><small>{text("Official blog and Medium community, newest first", "आधिकारिक ब्लॉग और Medium समुदाय, नवीनतम पहले")}</small></p>
-        <ul>{articles.map(a => <li key={a.url}><div className={styles.article}>
-          <span className={styles.articleSource} data-source={a.source}>{a.source === "official" ? text("Official blog", "आधिकारिक ब्लॉग") : text("Community · Medium", "समुदाय · Medium")}</span>
-          <b>{a.title}</b>
-          <small>{[a.author, a.date && shortDate(a.date)].filter(Boolean).join(" · ")}</small>
-        </div></li>)}</ul>
       </div>}
     </article>;
   }
@@ -381,6 +365,6 @@ export function LandingTechDocs({ official, preview = false, locked = false, con
       </article>)}
     </div>}
     {preview && <DashboardMore className={styles.seeAll} href={locked ? "/learning/plans" : "/learning"} title={locked ? text(`Subscribe to open all ${TECH_DOCS.length} docs & topics`, `सभी ${TECH_DOCS.length} डॉक्स और विषय खोलने के लिए सदस्यता लें`) : text(`See all ${TECH_DOCS.length} docs & topics`, `सभी ${TECH_DOCS.length} डॉक्स और विषय देखें`)} detail={text("Every platform, guide, search and filter, and every DSA and OOPs concept in detail, is in your dashboard.", "हर प्लेटफ़ॉर्म, गाइड, खोज और फ़िल्टर, और DSA व OOPs की हर अवधारणा विस्तार से, आपके डैशबोर्ड में है।")} />}
-    <p className={styles.footnote}>{official ? text(`Guides read from the official websites, last refreshed ${shortDate(official.fetchedAt)}. Versions from npm and nodejs.org.`, `गाइड आधिकारिक वेबसाइटों से, अंतिम अपडेट ${shortDate(official.fetchedAt)}। संस्करण npm और nodejs.org से।`) : text("Links go to each platform's official documentation.", "लिंक हर प्लेटफ़ॉर्म के आधिकारिक दस्तावेज़ पर जाते हैं।")}</p>
+    <p className={styles.footnote}>{official ? text(`Guides last refreshed ${shortDate(official.fetchedAt)}. Everything you need to learn each technology is here.`, `गाइड का अंतिम अपडेट ${shortDate(official.fetchedAt)}। हर टेक्नोलॉजी सीखने के लिए ज़रूरी सब कुछ यहीं है।`) : text("Everything you need to learn each technology is here.", "हर टेक्नोलॉजी सीखने के लिए ज़रूरी सब कुछ यहीं है।")}</p>
   </div></section>;
 }

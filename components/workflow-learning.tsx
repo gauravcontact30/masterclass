@@ -23,13 +23,12 @@ export function WorkflowLearning({ lessons, text }: Readonly<{ lessons: Workflow
     const curriculum = WORKFLOW_CURRICULUM[lesson.group];
     const matchLesson = `${lesson.group} ${lesson.title} ${lesson.summary}`.toLowerCase().includes(term);
     const topics = (curriculum?.topics ?? []).filter(topic => matchLesson || `${topic.title} ${topic.question} ${topic.answer}`.toLowerCase().includes(term));
-    const sources = [...lesson.sources, ...(curriculum?.sources ?? [])].filter((source, index, all) => all.findIndex(entry => entry.url === source.url) === index);
-    return { lesson, topics, sources, matchLesson };
+    return { lesson, topics, matchLesson };
   }).filter(({ matchLesson, topics }) => matchLesson || topics.length > 0);
   const topicCount = matching.reduce((total, item) => total + item.topics.length, 0);
   if (!lessons.length) return null;
-  return <section className={styles.learningPaths} aria-label={text("Official documentation learning paths", "आधिकारिक दस्तावेज़ों से सीखें")}>
-    <h3>{text("Learn and build with official docs", "आधिकारिक दस्तावेज़ों से सीखें और बनाएँ")}</h3>
+  return <section className={styles.learningPaths} aria-label={text("Documentation learning paths", "दस्तावेज़ों से सीखने के पथ")}>
+    <h3>{text("Learn and build, step by step", "चरण दर चरण सीखें और बनाएँ")}</h3>
     <p className={styles.curriculumSummary}><strong>{text(
       `${topicsPerCategory} topics per category across all ${curricula.length} categories — ${totalQuestions} interview questions and answers`,
       `सभी ${curricula.length} श्रेणियों में प्रत्येक के ${topicsPerCategory} विषय — ${totalQuestions} इंटरव्यू प्रश्न और उत्तर`,
@@ -43,13 +42,13 @@ export function WorkflowLearning({ lessons, text }: Readonly<{ lessons: Workflow
     </div>
     {matching.length === 0 && <p>{text("No topics match this search in the selected category. Clear the search or choose another category.", "इस श्रेणी में कोई विषय नहीं मिला। खोज हटाएँ या दूसरी श्रेणी चुनें।")}</p>}
     <p className={styles.ratingLegend}>{text("Interview prep priority: ★★★★★ Core essentials · ★★★★☆ Extended practice. Editorial study guidance, not measured interview frequency.", "इंटरव्यू तैयारी प्राथमिकता: ★★★★★ मुख्य आधार · ★★★★☆ विस्तृत अभ्यास। ये अध्ययन सुझाव हैं, इंटरव्यू आवृत्ति के आँकड़े नहीं।")}</p>
-    <div className={styles.learningGrid}>{matching.map(({ lesson, topics, sources }, index) => <details className={styles.learningCard} data-accordion="free" key={`${lesson.id}-${Boolean(term)}`} open={Boolean(term) || index === 0}>
+    <div className={styles.learningGrid}>{matching.map(({ lesson, topics }, index) => <details className={styles.learningCard} data-accordion="free" key={`${lesson.id}-${Boolean(term)}`} open={Boolean(term) || index === 0}>
       <AccordionSummary><span className={styles.pathLabel}>{lesson.group}</span><h4>{lesson.title}</h4><span className={styles.pathDefinition}>{WORKFLOW_DEFINITIONS[lesson.id]}</span><small>{text(`${topics.length} core features & interview topics`, `${topics.length} मुख्य फ़ीचर और इंटरव्यू विषय`)}</small></AccordionSummary>
       <div className={styles.learningBody}>
         <p>{lesson.summary}</p>
         <h5>{text("Core concepts", "मुख्य अवधारणाएँ")}</h5>
         <ul>{lesson.concepts.map(concept => <li key={concept}>{concept}</li>)}</ul>
-        <WorkflowStudyPanels key={`${lesson.id}-${term}`} lesson={lesson} sources={sources} text={text}>
+        <WorkflowStudyPanels key={`${lesson.id}-${term}`} lesson={lesson} text={text}>
         <h5>{text("Core features and interview practice", "मुख्य फ़ीचर और इंटरव्यू अभ्यास")}</h5>
         <TopicList key={`${lesson.id}-${term}`} topics={topics} group={lesson.group} text={text} revealMatches={Boolean(term)} />
         </WorkflowStudyPanels>

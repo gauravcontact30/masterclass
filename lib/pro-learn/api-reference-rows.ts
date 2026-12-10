@@ -22,7 +22,7 @@ export function apiReferenceRow(name: string, category: string, detail: Referenc
   answer.summary = [detail.descriptionLong, detail.returns && `Returns: ${detail.returns}`, detail.since && `Available since ${detail.since}.`].filter(Boolean).join("\n\n");
   if (detail.signature) answer.steps.push({ title: `Signature${preview ? " (preview)" : ""}`, detail: `How ${name} is called, as documented for ${detail.packageName}.`, code: detail.signature });
   if (detail.parameters.length) answer.steps.push({ title: "Parameters", detail: detail.parameters.map(p => `${p.name} (${p.type}): ${p.description}`).join("\n\n"), code: "" });
-  if (detail.code) answer.files = [{ path: exampleFile(name, detail.language), code: detail.code, note: "Example from the official documentation" }];
+  if (detail.code) answer.files = [{ path: exampleFile(name, detail.language), code: detail.code, note: "Worked example" }];
   answer.keyPoints = [...detail.notes];
   answer.useCases = detail.useCases.map(title => ({ title, scenario: "", example: "" }));
   answer.subjects = (detail.subjective ?? []).slice(0, 4).map(item => ({ name: item.question, summary: item.answer, details: [], keyPoints: [] }));

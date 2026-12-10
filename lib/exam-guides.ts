@@ -27,7 +27,7 @@ export const EXAM_GUIDES: Record<ExamGuidePath, ExamGuide> = {
       { title: "Subject Notes, Class 9 to 12", text: "Chapter-wise notes for Maths, Physics, Chemistry, English and Commerce: key points, short answers, worked examples and numbered practice, in English and Hindi." },
       { title: "Formula Hub", text: "The most used Maths, Physics, Chemistry and Commerce formulas in one colour-coded sheet per class, with search and one-tap copy." },
       { title: "MCQs and practice sets", text: "Objective questions with instant marking and reasons, plus solved and unsolved practice for each chapter." },
-      { title: "20 years of past papers", text: "Links to official past papers and the upcoming exam calendar for each board." },
+      { title: "20 years of past papers", text: "Past papers with full answers and the upcoming exam calendar for each board, all on this site." },
       { title: "English and Hindi", text: "Switch the whole dashboard to Hindi; formulas and units stay exactly as printed." },
     ],
     samples: [
@@ -61,7 +61,7 @@ export const EXAM_GUIDES: Record<ExamGuidePath, ExamGuide> = {
       { title: "400+ objective questions per exam", text: "Options, the correct answer, a short explanation and the exam's own marking scheme, including negative marking." },
       { title: "Subjective model answers", text: "Descriptive, short and one-line answers for essays, interviews and mains papers." },
       { title: "Most asked first", text: "Each question shows when it was asked, a star rating and its chance of being asked again." },
-      { title: "Exam calendar", text: "Who conducts each exam, how often, and a link to the official site that publishes the notification." },
+      { title: "Exam calendar", text: "Who conducts each exam, how often it is held and its paper pattern." },
     ],
     samples: [
       { tag: "SSC · Polity", q: "Which Article of the Indian Constitution abolishes untouchability?", a: "Article 17." },
@@ -74,7 +74,7 @@ export const EXAM_GUIDES: Record<ExamGuidePath, ExamGuide> = {
     answers: { faqs: [
       { question: "Which government exams can I prepare for here?", answer: "NDA, Defence (CDS, AFCAT), Banks, Railways, SSC, UPSC, State PSC, CBI, Income Tax, Intelligence Bureau, Police, LIC and insurance, EPFO, Coast Guard, TET, ISRO, GATE and UGC NET, each with its own subjects, questions and marking scheme." },
       { question: "How many questions does each exam have?", answer: "Every exam has at least 400 objective questions with explanations and subjective questions with model answers, plus more than 200 quick question-and-answer pairs for fast revision." },
-      { question: "Does the practice follow negative marking?", answer: "Yes. Each exam shows its latest known marking scheme, and objective answers are scored the same way, including negative marking where the exam uses it. Always confirm with the current official notification." },
+      { question: "Does the practice follow negative marking?", answer: "Yes. Each exam shows its latest known marking scheme, and objective answers are scored the same way, including negative marking where the exam uses it. This page is updated when a new notification is out." },
       { question: "Is the content available in Hindi?", answer: "Yes. The Competitive Exams dashboard switches to Hindi, which suits Hindi-medium candidates for SSC, railway, police and state exams." },
       { question: "Is it free?", answer: "Every new Exam Aspirants account gets a one-day free trial with full access to every exam. After the trial, a membership keeps everything open. This page shows a few sample questions free." },
     ] },
@@ -134,7 +134,7 @@ export const EXAM_GUIDES: Record<ExamGuidePath, ExamGuide> = {
       { question: "What does the IELTS preparation hub include?", answer: "A practice lab for Listening, Reading, Writing and Speaking with instant feedback, 30 Topics & Themes with vocabulary and essay and speaking questions, a band calculator, strategies for each question type and a four-week study plan." },
       { question: "How is the IELTS overall band calculated?", answer: "Add the four skill bands and divide by four. An average ending in .25 rounds up to the next half band and one ending in .75 rounds up to the next whole band, so 6.25 becomes 6.5 and 6.75 becomes 7." },
       { question: "Which topics come up most in IELTS Writing Task 2?", answer: "Education, environment, technology, health, work, cities, travel and tourism, family, crime, media and advertising, and social media appear most often in candidate reports. Each has its own card in Topics & Themes." },
-      { question: "Is this official IELTS material?", answer: "No. The practice material is original and written in the IELTS style. For official sample tests, the hub links to ielts.org." },
+      { question: "Is this official IELTS material?", answer: "No. The practice material is original and written in the IELTS style, and all of it is in the hub." },
       { question: "Is IELTS preparation free?", answer: "New accounts get a one-day free trial with full access to the IELTS hub inside the Learning Dashboard. After the trial, a membership keeps it open. This page shows sample questions free." },
     ] },
   },

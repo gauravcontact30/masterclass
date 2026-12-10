@@ -16,7 +16,7 @@ const create = (title: string, description: string, topics: TechnologyHandbook["
   const counts = new Map<string, number>();
   topics.forEach(topic => counts.set(topic.category, (counts.get(topic.category) ?? 0) + 1));
   return { title, description, topics, categories: [...counts].map(([name, count]) => ({ name, count })),
-    questionPrefix: `${title}, based on official documentation at ${new URL(sources[0].url).hostname}`, sources };
+    questionPrefix: title, sources };
 };
 
 export const AUTOMATION_HANDBOOKS: TechnologyHandbook[] = [

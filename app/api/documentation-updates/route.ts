@@ -35,7 +35,7 @@ export async function POST(request: Request) {
       try { return { id, update: await checkDocumentation(id, input.background ? DOCS_CHECK_INTERVAL : undefined) }; }
       catch (error) {
         if (error instanceof HttpError) return { id, error: error.code };
-        return { id, error: "Official source could not be checked. Try again later; the imported copy is unchanged." };
+        return { id, error: "This update could not be checked. Try again later; the imported copy is unchanged." };
       }
     }));
     return Response.json({ results });

@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useMemo, useState, type CSSProperties } from "react";
-import { Building2, CalendarDays, CheckCircle2, CircleHelp, Clock, Crown, ExternalLink, FileText, Flame, Gift, Info, Languages, ListChecks, ListTree, Lock, MonitorPlay, PencilLine, PlayCircle, Shapes, Zap } from "lucide-react";
+import { Building2, CalendarDays, CheckCircle2, CircleHelp, Clock, Crown, FileText, Flame, Gift, Info, Languages, ListChecks, ListTree, Lock, MonitorPlay, PencilLine, PlayCircle, Shapes, Zap } from "lucide-react";
 import { FilterChips, LabContext, Loading, Locked, Mark, NoMatch, Papers, Problem, QuestionPages, QuickQa, Quiz, SearchBox, Showing, Syllabus, TabBar, Toolbar, useApplied, useLab, useNear, Videos, wordsOf, type Suggestion, type Tab, type TabGroup, type Tr } from "./landing-board-lab";
 import { Pager } from "./pager";
 import { CATEGORY_ICONS, entryIcon, SECTION_ICONS } from "./exam-lab-icons";
@@ -15,7 +15,7 @@ import own from "./landing-exam-lab.module.css";
  * Exam Lab, from Technologies to BCA & MCA. Each section has a hero, an exam picker (when it holds more than one exam)
  * and the same tab groups: Learn (video lessons and the course syllabus, where an MCB Streams course exists), Practise
  * (sample and year-wise papers, subjective and objective questions, quizzes), Revise (most asked questions, Quick Q&A)
- * and Plan (pattern, marking and official site). The first sample paper of every exam is free; the rest unlock with a
+ * and Plan (pattern, marking and conducting body). The first sample paper of every exam is free; the rest unlock with a
  * membership. Padlocks here are only a hint: the server decides (/api/streams/exam-lab, /api/streams/play).
  * Nothing is fetched until a section is near the screen.
  */
@@ -32,7 +32,7 @@ const GROUPS = (hasSyllabus: boolean): TabGroup[] => [
     { id: "asked", en: "Most asked Q&A", hi: "सबसे ज़्यादा पूछे गए", short: ["Most asked", "सर्वाधिक पूछे"], icon: Flame },
     { id: "quick", en: "Quick Q&A", hi: "त्वरित प्रश्नोत्तर", short: ["Quick Q&A", "त्वरित प्रश्न"], icon: Zap }] },
   { en: "Plan", hi: "योजना", caption: ["Know your exam", "अपनी परीक्षा जानें"], icon: CalendarDays, tabs: [
-    { id: "exam", en: "Exam pattern & official site", hi: "परीक्षा पैटर्न व आधिकारिक साइट", short: ["Pattern", "पैटर्न"], icon: CalendarDays }] },
+    { id: "exam", en: "Exam pattern & conducting body", hi: "परीक्षा पैटर्न व आयोजक", short: ["Pattern", "पैटर्न"], icon: CalendarDays }] },
 ];
 /** Tabs anyone may open; every other tab is for members (the server checks). */
 const OPEN_TABS = new Set<Tab>(["videos", "syllabus", "papers", "exam"]);
@@ -118,7 +118,7 @@ export function LandingExamLab({ section, tr: siteTr }: { section: LabSection; t
             {section.hindiFirst && <li><Languages size={14} aria-hidden="true" />{tr("Hindi and English medium", "हिन्दी व अंग्रेज़ी माध्यम")}</li>}
             <li><Gift size={14} aria-hidden="true" />{tr("First sample paper free", "पहला सैंपल पेपर मुफ़्त")}</li>
             {steps.length > 0 && <li><Gift size={14} aria-hidden="true" />{tr("First video free", "पहला वीडियो मुफ़्त")}</li>}
-            <li><Info size={14} aria-hidden="true" />{tr("Pattern & official site free", "पैटर्न व आधिकारिक साइट मुफ़्त")}</li>
+            <li><Info size={14} aria-hidden="true" />{tr("Pattern & conducting body free", "पैटर्न व आयोजक मुफ़्त")}</li>
             <li><Crown size={14} aria-hidden="true" />{tr("Everything else with a membership", "बाकी सब सदस्यता के साथ")}</li>
           </ul>
         </div>
@@ -233,7 +233,7 @@ function EntryPicker({ section, value, onChange, tr }: { section: LabSection; va
   </div>;
 }
 
-/** Pattern, marking, who conducts the exam and its official site. Public information, open to everyone. */
+/** Pattern, marking and who conducts the exam. Public information, open to everyone. */
 function ExamInfo({ info, tr }: { info: ExamLabInfo; tr: Tr }) {
   return <div className={styles.examGrid}>
     <article className={styles.examCard} data-tone="date">
@@ -252,7 +252,6 @@ function ExamInfo({ info, tr }: { info: ExamLabInfo; tr: Tr }) {
       <p className={styles.examLabel}><Building2 size={15} aria-hidden="true" />{tr("Conducted by", "आयोजक")}</p>
       <b className={styles.examBig}>{info.body}</b>
       {info.frequency && <p><CalendarDays size={14} aria-hidden="true" /> {info.frequency}</p>}
-      {info.site && <ul className={styles.examLinks}><li><a href={info.site} target="_blank" rel="noopener noreferrer"><b>{info.siteLabel}</b><small>{tr("Official notices, dates and results", "आधिकारिक सूचनाएँ, तिथियाँ व परिणाम")}</small><ExternalLink size={13} aria-hidden="true" /></a></li></ul>}
     </article>}
   </div>;
 }

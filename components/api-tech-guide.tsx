@@ -45,7 +45,7 @@ export function ApiTechGuide({ pkg, guide, free, rows, member, modules, headingP
         return <li key={item.name}>
           <span className={styles.essentialHead}><Link href={entryHref(pkg, item.name)}><code>{item.name}</code></Link><small style={{ color: type?.c }}>{type?.label}</small></span>
           <span className={styles.essentialModule} title={item.module}>{item.module ?? "Core"}</span>
-          <span className={styles.essentialText} title={item.summary}>{item.summary || "Its page is being written from the official documentation."}</span>
+          <span className={styles.essentialText} title={item.summary}>{item.summary || "Its page is being written."}</span>
           {item.signature && <SignatureBlock signature={item.signature} docParams={item.docParams} />}
           <Link className={styles.open} href={entryHref(pkg, item.name)}>Open full page<ArrowUpRight size={14} aria-hidden="true" /></Link>
         </li>;

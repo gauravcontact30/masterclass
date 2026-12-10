@@ -49,7 +49,6 @@ export function InterviewQuestions({ set, text, heading, scroll = false, limit, 
           {q.code && <pre className={styles.code}><code>{q.code}</code></pre>}
           <p className={styles.answer}><Editable k={questionKey(q)} f="answer" multiline render={inline}>{q.answer}</Editable></p>
           <Companies list={q.companies} text={text} />
-          {q.source && <p className={styles.source}>{q.source}</p>}
         </Item>)
         : cap(byStars(objective)).map((q, i) => {
           const { options, answer } = arrangeOptions(q);
@@ -61,7 +60,6 @@ export function InterviewQuestions({ set, text, heading, scroll = false, limit, 
             </li>)}</ol>
             <p className={styles.why}><b>{text("Why", "क्यों")}</b> <Editable k={questionKey(q)} f="why" multiline render={inline}>{q.why}</Editable></p>
             <Companies list={q.companies} text={text} />
-            {q.source && <p className={styles.source}>{q.source}</p>}
           </Item>;
         })}
     </div>

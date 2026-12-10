@@ -26,15 +26,19 @@ export type LandingApiGuide = {
   /** "Topics": the reference's package/module accordions with their API counts. */
   modules?: { name: string; count: number }[];
 };
-export type ApiKindCount = { k: string; n: number };
+/** `ex`: up to three API names of that kind, so the anatomy shows real examples (user request 2026-12-10). */
+export type ApiKindCount = { k: string; n: number; ex?: string[] };
 /** /api/landing/api-guides, per technology: a full field guide (id, name and logo included), or the short preview of one without. */
 export type LandingApiGuideEntry = Pick<LandingApiGuide, "tagline" | "count" | "free" | "locked" | "topics" | "kinds" | "watch" | "modules"> & Partial<LandingApiGuide>;
 
 /** A technology's APIs counted by kind, largest first; past `top` kinds the rest are folded into one "+" entry. */
-export function apiKindMix(entries: readonly { kind: string }[], top = 5): ApiKindCount[] {
-  const counts = new Map<string, number>();
-  for (const { kind } of entries) counts.set(kind, (counts.get(kind) ?? 0) + 1);
-  const sorted = [...counts].map(([k, n]) => ({ k, n })).sort((a, b) => b.n - a.n);
+export function apiKindMix(entries: readonly { kind: string; name?: string }[], top = 5): ApiKindCount[] {
+  const counts = new Map<string, number>(); const examples = new Map<string, string[]>();
+  for (const { kind, name } of entries) {
+    counts.set(kind, (counts.get(kind) ?? 0) + 1);
+    const list = examples.get(kind) ?? []; if (name && list.length < 3) { list.push(name); examples.set(kind, list); }
+  }
+  const sorted = [...counts].map(([k, n]) => ({ k, n, ...(examples.get(k)?.length ? { ex: examples.get(k) } : {}) })).sort((a, b) => b.n - a.n);
   if (sorted.length <= top + 1) return sorted;
   return [...sorted.slice(0, top), { k: "+", n: sorted.slice(top).reduce((sum, item) => sum + item.n, 0) }];
 }

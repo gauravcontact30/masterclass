@@ -28,12 +28,12 @@ export function PreparingCourse({ name, glyph, unavailable = false }: { name: st
       <RouteH1><span aria-hidden="true">{glyph}</span> {name}</RouteH1>
     </header>
     <Notice title={unavailable ? "Not available yet" : `The ${name} course is being prepared`}
-      lede={unavailable ? MIGRATION : "Every lesson is researched from the official documentation, written and reviewed before it is published. This course will appear here as soon as it is ready."} />
+      lede={unavailable ? MIGRATION : "Every lesson is researched, written and reviewed before it is published. This course will appear here as soon as it is ready."} />
   </div>;
 }
 
 /** A topic of a generated course that is not stored yet. */
 export function PreparingTopic({ title }: { title: string }) {
   return <Notice title={`“${title}” is being prepared`}
-    lede="This lesson is researched from the official documentation, written in full and passed by the editor before it is published. It will appear here as soon as it is ready; the other topics of this course are open now." />;
+    lede="This lesson is researched, written in full and passed by the editor before it is published. It will appear here as soon as it is ready; the other topics of this course are open now." />;
 }

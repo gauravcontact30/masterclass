@@ -1,4 +1,4 @@
-import { FACTS, FORMAT, LINKING, LISTENING, LISTENING_TIPS, MISTAKES, OFFICIAL_LINKS, RAW_TABLES, READING, READING_TIPS, SKILLS, SPEAKING_CRITERIA,
+import { FACTS, FORMAT, LINKING, LISTENING, LISTENING_TIPS, MISTAKES, RAW_TABLES, READING, READING_TIPS, SKILLS, SPEAKING_CRITERIA,
   SPEAKING_PART1, STRATEGIES, STUDY_PLAN, TEST_DAY, TOPIC_VOCAB, WRITING, WRITING_CRITERIA } from "./ielts-content";
 import { IELTS_TOPICS } from "./ielts-topics";
 
@@ -28,7 +28,6 @@ export function ieltsGuidance(): string[] {
   for (const group of LINKING) out.push(group.purpose);
   for (const item of MISTAKES) out.push(item.mistake, item.fix);
   for (const week of STUDY_PLAN) out.push(week.week, week.focus, ...week.tasks);
-  for (const link of OFFICIAL_LINKS) out.push(link.label);
   for (const topic of IELTS_TOPICS) { for (const [, meaning] of topic.words) out.push(meaning); out.push(...topic.ideas); }
   return [...new Set(out)];
 }

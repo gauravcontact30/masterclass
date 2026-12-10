@@ -3,7 +3,7 @@ import { ResultReport } from "./result-report";
 import { createContext, useContext, useEffect, useId, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import Link from "@/components/site-link";
 import Image from "@/components/responsive-image";
-import { BookOpen, BookOpenCheck, ExternalLink, ListTree, NotebookPen, PlayCircle, Zap, CalendarDays, CheckCircle2, ChevronDown, ChevronRight, CircleHelp, Clock, CornerDownLeft, Crown, FileText, FilterX, Flame, Gift, GraduationCap, Hash, Languages, ListChecks, Loader2, Lock, LogIn, MonitorPlay, PencilLine, RotateCcw, Search, SearchX, Shapes, SlidersHorizontal, Sparkles, Star, X, XCircle } from "lucide-react";
+import { BookOpen, BookOpenCheck, ListTree, NotebookPen, PlayCircle, Zap, CalendarDays, CheckCircle2, ChevronDown, ChevronRight, CircleHelp, Clock, CornerDownLeft, Crown, FileText, FilterX, Flame, Gift, GraduationCap, Hash, Languages, ListChecks, Loader2, Lock, LogIn, MonitorPlay, PencilLine, RotateCcw, Search, SearchX, Shapes, SlidersHorizontal, Sparkles, Star, X, XCircle } from "lucide-react";
 import { Pager } from "./pager";
 import { StepList, StreamPlayer, useStreamProgress } from "./streams-player";
 import { canWatch, useStreamAccess } from "./streams-access";
@@ -833,11 +833,11 @@ function ExamPlan({ exam, board, tr }: { exam: LabExam; board: BoardId; tr: Tr }
       <small className={styles.examSource}>{exam.exam}</small>
     </article>
     <article className={styles.examCard}>
-      <p className={styles.examLabel}><ExternalLink size={15} aria-hidden="true" />{tr("Official papers and notices", "आधिकारिक पेपर व सूचनाएँ")}</p>
-      <ul className={styles.examLinks}>{exam.links.map(link => <li key={link.label}><a href={link.href} target="_blank" rel="noopener noreferrer"><b>{link.label}</b><small>{link.note}</small><ExternalLink size={13} aria-hidden="true" /></a></li>)}</ul>
-      <small className={styles.examSource}>{tr(`Window: ${exam.window.title}, ${exam.window.window}`, `अवधि: ${exam.window.title}, ${exam.window.window}`)}</small>
+      <p className={styles.examLabel}><CalendarDays size={15} aria-hidden="true" />{tr("Exam window", "परीक्षा अवधि")}</p>
+      <b className={styles.examBig}>{exam.window.title}</b>
+      <p>{exam.window.window}</p>
     </article>
-    {board !== "up" && <p className={styles.examNote}>{tr("Dates are shown only once the board publishes its date sheet; until then this card links to the official site instead of guessing.", "बोर्ड द्वारा डेट शीट जारी होने पर ही तिथियाँ दिखाई जाती हैं; तब तक यह कार्ड अनुमान लगाने की बजाय आधिकारिक साइट से जोड़ता है।")}</p>}
+    {board !== "up" && <p className={styles.examNote}>{tr("Dates are shown only once the board publishes its date sheet; until then the cards show the exam window instead of guessing.", "बोर्ड द्वारा डेट शीट जारी होने पर ही तिथियाँ दिखाई जाती हैं; तब तक अनुमान लगाने की बजाय कार्ड परीक्षा की अवधि दिखाते हैं।")}</p>}
   </div>;
 }
 

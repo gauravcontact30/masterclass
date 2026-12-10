@@ -199,7 +199,7 @@ function CardPagination({
 }) {
   if (pages <= 1) return null;
   return (
-    <nav className={styles.pagination} aria-label="Official docs pagination">
+    <nav className={styles.pagination} aria-label="Docs pagination">
       <Button
         type="button"
         variant="outline"
@@ -430,7 +430,7 @@ export function OfficialDocs() {
         </div>
         <div className={styles.headTitleRow}>
           <div>
-            <RouteH1 className={styles.heading}>Official Documentation Hub</RouteH1>
+            <RouteH1 className={styles.heading}>Documentation Hub</RouteH1>
             <p className={styles.subheading}>
               Key concepts for {OFFICIAL_DOCS.length} technologies, with learning objectives, highlighted takeaways, and rated questions with answers.
             </p>
@@ -755,7 +755,7 @@ export function OfficialDocs() {
                 data-dragging={isDragging ? "true" : undefined}
                 data-dragover={isDragOver ? "true" : undefined}
                 data-checked={isChecked ? "true" : undefined}
-                aria-label={`${doc.title} official documentation`}
+                aria-label={`${doc.title} documentation`}
                 onClick={() => setSelectedModalDoc(doc)}
                 onDragStart={(e) => {
                   e.dataTransfer.setData("text/plain", doc.id);

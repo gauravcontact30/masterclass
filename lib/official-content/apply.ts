@@ -60,7 +60,7 @@ export function withOfficialCard(prepared: PreparedExplanation, card: OfficialCa
   // A guided walkthrough's steps are its script, so official context goes after them.
   if (card.explanation) steps[prepared.walkthrough ? "push" : "unshift"]({ title: "How it works", detail: card.explanation, code: "" });
   // The modal's step code holds 1,400 characters; longer code stays on API Docs only.
-  if (card.syntax && card.syntax.length <= STEP_CODE_LIMIT) steps.push({ title: "Syntax", detail: card.returns ? `Returns: ${card.returns}` : "The shape documented on the official page.", code: card.syntax });
+  if (card.syntax && card.syntax.length <= STEP_CODE_LIMIT) steps.push({ title: "Syntax", detail: card.returns ? `Returns: ${card.returns}` : "The shape of the call.", code: card.syntax });
   if (card.example.code && card.example.code.length <= STEP_CODE_LIMIT) steps.push({ title: card.example.title || "Example", detail: card.example.explanation || card.summary, code: card.example.code });
   const interview = card.interview.map(item => ({ name: item.question, summary: item.answer, details: item.followUp ? [`Follow-up: ${item.followUp}`] : [], keyPoints: [] }));
   return {

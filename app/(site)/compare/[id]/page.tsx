@@ -79,7 +79,6 @@ async function ComparisonPage({ params }: Props) {
     <section className={styles.section} aria-labelledby="defs">
       <h2 id="defs">What each one is</h2>
       <div className={styles.cards}>{item.techs.map(tech => <article key={tech.name}><h3>{tech.name}</h3><p><strong>{tech.definition}</strong></p><p>{tech.description}</p></article>)}</div>
-      {item.source && <p className={styles.meta}>{item.source}</p>}
     </section>
     {guide && <section className={styles.section} aria-labelledby="choose">
       <h2 id="choose">How to choose between {names.join(" and ")}</h2>

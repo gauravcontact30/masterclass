@@ -39,9 +39,6 @@ export const OFFICIAL: Record<BoardId, { site: string; links: OfficialLink[] }> 
 };
 /** The last 20 examination years, newest first. */
 export const PAST_YEARS: number[] = Array.from({ length: 20 }, (_, index) => 2025 - index);
-/** Where a year's paper is likely to be found. Boards keep recent years online; older ones are often only in print. */
-export const archiveNote = (board: BoardId, year: number) =>
-  year >= 2018 ? "Usually on the official site" : year >= 2012 ? (board === "cbse" ? "Often on the official site" : "May be archived; check the official site") : "Often only in print: ask your school or the board's regional office";
 
 export type Upcoming = { date: string | null; shift: string | null; paper: string; status: "official" | "awaiting" };
 const MORNING = "8:30 am – 11:45 am", EVENING = "2:00 pm – 5:15 pm";

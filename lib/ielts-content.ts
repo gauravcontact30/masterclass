@@ -264,9 +264,3 @@ export const TEST_DAY = [
   "Sleep well the night before; fatigue costs more marks than one more evening of study.",
 ];
 
-export const OFFICIAL_LINKS = [
-  { label: "Official IELTS sample test questions", href: "https://ielts.org/take-a-test/preparation-resources/sample-test-questions" },
-  { label: "IELTS Academic test format", href: "https://ielts.org/take-a-test/test-types/ielts-academic-test" },
-  { label: "IELTS General Training test format", href: "https://ielts.org/take-a-test/test-types/ielts-general-training-test" },
-  { label: "Which test type do I need?", href: "https://ielts.org/take-a-test/test-types" },
-];

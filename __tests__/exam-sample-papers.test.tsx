@@ -15,7 +15,7 @@ const ranked: Ranked[] = [
     item: { id: `w${i}`, kind: "bank", ch: CH[i % 4], q: `Written question ${i}`, a: `Answer ${i}`, steps: [`Step ${i}`], marks: i % 5 === 0 ? 5 : 2 } })),
 ];
 const set = buildPapers(ranked, "up", "10", "math", marks => marks * 2, "UP High School");
-const ui = () => render(<ExamSamplePapers set={set} title="UP Board · High School · Math" boardName="UP Board" officialHref="https://upmsp.edu.in/" archiveNote={() => "Usually on the official site"} />);
+const ui = () => render(<ExamSamplePapers set={set} title="UP Board · High School · Math" boardName="UP Board" />);
 const questions = () => within(document.querySelector("ol[class*=list]") as HTMLElement).queryAllByText(/^Q\d+$/);
 
 const first = set.sample[0], N = first.questions.length, OBJ = first.questions.filter(q => q.options).length;
@@ -114,7 +114,7 @@ test("the checker refuses papers with missing answers, bad options, placeholders
 });
 
 test("a year with the board's own paper shows it, marked official, with each answer's source; practice stays one click away", async () => {
-  render(<ExamSamplePapers set={set} title="t" boardName="UP Board" officialHref="https://upmsp.edu.in/" archiveNote={() => "x"}
+  render(<ExamSamplePapers set={set} title="t" boardName="UP Board"
     officialYears={[2024]} loadOfficial={async () => toPaper(testPaper, "UP High School 2024 board paper")} />);
   fireEvent.click(screen.getByRole("tab", { name: /Previous 20 years/ }));
   fireEvent.click(screen.getByRole("button", { name: /2024/ }));
