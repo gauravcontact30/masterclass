@@ -139,8 +139,8 @@ export function SuperAdminGlance(props: GlanceProps) {
       <p className={styles.note}>{props.exact ? "Yesterday is counted only up to this time of day, so the two are the same length." : "Comparison appears once the visitor stream has loaded the whole day."}</p>
     </article>
 
-    {/* 3. Audience */}
-    <article className={styles.card} data-tone="lavender">
+    {/* 3. Audience (not on the Overview, user request 2026-12-10) */}
+    {!props.engagedOnly && <article className={styles.card} data-tone="lavender">
       <header><span className={styles.cardIcon} aria-hidden="true"><Users size={16} /></span><h3>Audience, {props.day}</h3></header>
       <p className={styles.big}><strong>{n(t.people)}</strong><span>{t.people === 1 ? "visitor" : "visitors"}</span></p>
       {!props.part && <><div className={styles.split} role="img" aria-label={groups ? `${n(guests)} new, ${n(returning)} returning, ${n(signed)} old` : `${n(guests)} new guests, ${n(returning)} returning, ${n(signed)} signed in`}>
@@ -158,10 +158,10 @@ export function SuperAdminGlance(props: GlanceProps) {
         <ul className={styles.legend}>{devices.slice(0, 3).map(d => <li key={d.device}><i style={{ background: DEVICE_COLOR[d.device] ?? "#9b978a" }} />{share(d.people, deviceTotal)}% {d.device}</li>)}</ul>
       </>}
       {props.topCountry && <p className={styles.line}>{props.topCountry.code ? <CountryFlag code={props.topCountry.code} size={16} /> : <Globe2 size={13} aria-hidden="true" />}Most visitors from <b>{props.topCountry.country}</b> ({n(props.topCountry.people)})</p>}
-    </article>
+    </article>}
 
-    {/* 4. Engagement */}
-    <article className={styles.card} data-tone="peach">
+    {/* 4. Engagement (not on the Overview, user request 2026-12-10) */}
+    {!props.engagedOnly && <article className={styles.card} data-tone="peach">
       <header><span className={styles.cardIcon} aria-hidden="true"><Hourglass size={16} /></span><h3>Engagement, {props.day}</h3></header>
       <dl className={styles.stats}>
         <div><dt>Reading time per visitor</dt><dd>{spent(t.readingPerPersonSeconds)}</dd></div>
@@ -174,7 +174,7 @@ export function SuperAdminGlance(props: GlanceProps) {
         <div className={styles.gaugeTrack} role="img" aria-label={t.bounceRate == null ? "No visits yet" : `${t.bounceRate}% of visits opened one page`}><i style={{ width: `${t.bounceRate ?? 0}%` }} /></div>
         <small>{bounceTone === "none" ? "Visits that opened one page" : bounceTone === "bad" ? "High: most visits opened one page" : bounceTone === "mid" ? "Typical for a content site" : "Healthy: people keep exploring"}</small>
       </div>
-    </article>
+    </article>}
 
     {/* 5. Growth (not on the Overview: accounts are not visitors) */}
     {!props.engagedOnly && <article className={styles.card} data-tone="sage">
@@ -199,11 +199,11 @@ export function SuperAdminGlance(props: GlanceProps) {
       </ul>
     </article>}
 
-    {/* 7. What needs a look */}
-    <article className={styles.insights} data-tone="rose">
+    {/* 7. What needs a look (not on the Overview, user request 2026-12-10) */}
+    {!props.engagedOnly && <article className={styles.insights} data-tone="rose">
       <header><span className={styles.cardIcon} aria-hidden="true"><Sparkles size={16} /></span><h3>What needs your eye</h3><small>Worked out from today&apos;s numbers</small></header>
       <ul>{insights.map(item => <li key={item.title} data-insight={item.tone}><span aria-hidden="true"><item.icon size={16} /></span><div><b>{item.title}</b><p>{item.detail}</p></div></li>)}</ul>
-    </article>
+    </article>}
     </>}
   </div>;
 }

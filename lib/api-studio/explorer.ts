@@ -13,7 +13,10 @@ export type ExplorerEntry = {
   summary?: string; explanation?: string; syntax?: string;
   parameters?: { name: string; type: string; description: string }[];
   returns?: string;
-  example?: { title: string; code: string; language: string; explanation: string };
+  /** `file`: the editor tab's name when the code is not the technology's own language (a YAML template, a shell command). */
+  example?: { title: string; code: string; language: string; explanation: string; file?: string };
+  /** What a reader typically changes in the example (lib/api-starter-examples.ts). */
+  adjust?: string[];
   /** The Hard and Complex levels beside `example` (the Simple one), once written (lib/api-studio/example-levels.ts). */
   examples?: { hard: StudioExample; complex: StudioExample };
   useCases?: { title: string; scenario: string }[];

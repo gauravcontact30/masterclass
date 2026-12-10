@@ -36,7 +36,7 @@ function Banner({ data }: { data: LandingProPreview["api"] }) {
     <div className={styles.bannerCopy}>
       <p className={styles.bannerKicker}><Code2 size={14} aria-hidden="true" />API Docs · Learning Dashboard</p>
       <h2 id="api-banner-title">Every API you build with, <em>explained file by file.</em></h2>
-      <p className={styles.bannerLede}>Core features, complete syntax, imports, every required and optional parameter with its type, and Simple, Hard and Complex code you can read in an editor, with the output of each file.</p>
+      <p className={styles.bannerLede}>Core features grouped by topic, complete syntax, imports, every required and optional parameter with its type, and Simple, Hard and Complex code you can read in an editor, with the output of each file. Every free API has a usage line or a worked example you can copy.</p>
       <ul className={styles.bannerStats}>
         <li><Layers size={14} aria-hidden="true" /><b>{count(data.technologyCount)}</b> technologies</li>
         <li><BookOpen size={14} aria-hidden="true" /><b>{count(data.identifierCount)}</b> APIs</li>

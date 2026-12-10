@@ -59,3 +59,16 @@ test("an API's Hard and Complex examples ride beside its Simple one for members;
   expect(free.every(e => !e.examples && e.example?.code && JSON.stringify(e.lockedLevels) === JSON.stringify(["hard", "complex"]))).toBe(true);
   jest.mocked(apiExamples).mockReset();
 });
+
+// User request 2026-12-10: a free API with no card or reference still opens with a worked example, never "being written".
+test("free APIs without a card open with their worked example and what to adjust", async () => {
+  jest.mocked(studyBuddyAccess).mockResolvedValue({ access: false, reason: "subscription_required" });
+  for (const pkg of ["crewai", "aws-s3", "selenium"]) {
+    const open = (await call(pkg)).entries.filter(e => !e.locked);
+    expect(open.filter(e => e.origin === "name").map(e => e.name)).toEqual([]);
+  }
+  const process = (await call("crewai")).entries.find(e => e.name === "Process")!;
+  expect(process.example).toMatchObject({ file: "crew.py", language: "python" });
+  expect(process.example!.code).toContain("Process.sequential");
+  expect(process.adjust?.length).toBeGreaterThanOrEqual(2);
+});

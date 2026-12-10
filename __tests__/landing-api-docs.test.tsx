@@ -84,7 +84,7 @@ test("choosing another technology replaces the sheet instead of stacking headers
   const { api } = landingProPreview(0);
   // /api/landing/api-guides: the other field guides in full (app/api/landing/api-guides/route.ts).
   const body = Object.fromEntries(api.featured.map(id => [id, fieldGuideCard(id)]));
-  const fetchMock = jest.fn(async (url: string) => url === "/api/landing/api-guides" ? { ok: true, json: async () => body } : { ok: false, status: 404, json: async () => ({}) });
+  const fetchMock = jest.fn(async (url: string) => url.startsWith("/api/landing/api-guides?v=") ? { ok: true, json: async () => body } : { ok: false, status: 404, json: async () => ({}) });
   (globalThis as { fetch?: unknown }).fetch = fetchMock;
   render(<LandingApiDocs data={api} />);
   const sheet = () => screen.getByRole("article", { name: "API Docs preview" });
@@ -99,15 +99,37 @@ test("choosing another technology replaces the sheet instead of stacking headers
     expect(screen.getAllByRole("img", { name: /: \d+/ })).toHaveLength(1);
   }
   // One request covers every technology.
-  expect(fetchMock.mock.calls.filter(([url]) => url === "/api/landing/api-guides")).toHaveLength(1);
+  expect(fetchMock.mock.calls.filter(([url]) => url.startsWith("/api/landing/api-guides?v="))).toHaveLength(1);
   delete (globalThis as { fetch?: unknown }).fetch;
+});
+
+test("the technology rail collapses to icons with tooltips and remembers the choice", () => {
+  localStorage.removeItem("masterclass:api-guide-rail");
+  const { api } = landingProPreview(0);
+  const { unmount } = render(<LandingApiDocs data={api} member={false} />);
+  const rail = screen.getByRole("group", { name: "Technologies" });
+  const toggle = within(rail).getByRole("button", { name: "Collapse technology list" });
+  expect(toggle).toHaveAttribute("aria-expanded", "true");
+  fireEvent.click(toggle);
+  expect(within(rail).getByRole("button", { name: "Expand technology list" })).toHaveAttribute("aria-expanded", "false");
+  expect(screen.getByRole("article", { name: "API Docs preview" })).toHaveAttribute("data-rail");
+  // Every row and category head keeps an accessible name and a tooltip while only its icon shows.
+  const iconOnly = within(rail).getAllByRole("button").filter(button => button.getAttribute("aria-controls") !== "api-docs-rail");
+  expect(iconOnly.every(button => button.getAttribute("data-tip") && button.getAttribute("aria-label"))).toBe(true);
+  expect(localStorage.getItem("masterclass:api-guide-rail")).toBe("1");
+  unmount();
+  render(<LandingApiDocs data={api} member={false} />);
+  expect(screen.getByRole("button", { name: "Expand technology list" })).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Expand technology list" }));
+  expect(localStorage.getItem("masterclass:api-guide-rail")).toBe("0");
 });
 
 test("Most popular lists its technologies in a category accordion, one group open at a time", () => {
   const { api } = landingProPreview(0);
   render(<LandingApiDocs data={api} member={false} />);
   const rail = screen.getByRole("group", { name: "Technologies" });
-  const heads = within(rail).getAllByRole("button").filter(button => button.hasAttribute("aria-expanded"));
+  // The rail's own collapse toggle also carries aria-expanded; the category heads are the rest.
+  const heads = within(rail).getAllByRole("button").filter(button => button.hasAttribute("aria-expanded") && button.getAttribute("aria-controls") !== "api-docs-rail");
   expect(heads.length).toBeGreaterThan(1);
   const expanded = () => heads.filter(head => head.getAttribute("aria-expanded") === "true");
   expect(expanded()).toEqual([heads[0]]);

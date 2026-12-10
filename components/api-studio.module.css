@@ -43,6 +43,7 @@
 .apiFacts dd { display: grid; margin: 2px 0 0; font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .apiFacts dd small { font-size: 11px; font-weight: 500; color: var(--muted); }
 .returnsShort { font-family: var(--mono); font-size: 14px !important; word-break: break-all; }
+.returnsShort small { font-family: var(--sans, inherit); word-break: normal; }
 .importRow { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 10px 14px; border: 1px solid var(--line); border-radius: 13px; background: var(--canvas); color: var(--muted); }
 .importRow code { flex: 1; min-width: 0; overflow-x: auto; white-space: nowrap; font-size: 13px; color: var(--ink); scrollbar-width: thin; }
 
@@ -199,19 +200,9 @@
 .related button { padding: 0; border: 0; background: none; cursor: pointer; }
 .related button code { background: var(--accent-soft); color: var(--accent); }
 
-.locked { position: relative; display: grid; min-height: 340px; overflow: hidden; border-radius: 16px; }
-.lockedGhost { position: absolute; inset: 0; display: grid; align-content: start; gap: 12px; padding: 22px; filter: blur(3px); opacity: .55; }
-.lockedGhost i { display: block; height: 14px; border-radius: 6px; background: linear-gradient(90deg, #e5e5ea, #f2f2f7); }
-.lockedGhost i:nth-child(1) { width: 40%; height: 22px; } .lockedGhost i:nth-child(2) { width: 85%; } .lockedGhost i:nth-child(3) { width: 70%; height: 90px; } .lockedGhost i:nth-child(4) { width: 92%; } .lockedGhost i:nth-child(5) { width: 60%; height: 120px; }
-.lockedCard { position: relative; z-index: 1; display: grid; justify-items: center; align-self: center; gap: 10px; max-width: 520px; margin: 24px auto; padding: 24px; border: 1px solid var(--line); border-radius: 18px; background: rgba(255, 255, 255, .92); text-align: center; box-shadow: 0 18px 40px -22px rgba(0, 0, 0, .35); backdrop-filter: blur(6px); }
-.lockedCard .apiName { justify-content: center; }
-.lockedIcon { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 50%; background: var(--ink); color: #fff; }
-.lockedText { margin: 0; font-size: 13.5px; line-height: 1.55; color: var(--read); }
-.lockedActions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
 .lockedCta { padding: 10px 18px; border-radius: 999px; background: var(--accent); font-size: 14px; font-weight: 650; color: #fff; text-decoration: none; }
 .lockedCta:hover { background: #0062c4; }
-.lockedGhostBtn { padding: 10px 16px; border: 1px solid var(--line); border-radius: 999px; background: var(--canvas); font-size: 14px; font-weight: 600; color: var(--ink); text-decoration: none; }
-.lockedCta:focus-visible, .lockedGhostBtn:focus-visible, .exUnlock:focus-visible { outline: 3px solid rgba(0, 113, 227, .45); outline-offset: 2px; }
+.lockedCta:focus-visible, .unlockSignIn:focus-visible, .exUnlock:focus-visible { outline: 3px solid rgba(0, 113, 227, .45); outline-offset: 2px; }
 
 @media (max-width: 900px) {
   .exGrid { grid-template-columns: minmax(0, 1fr); }
@@ -346,7 +337,6 @@
    dark; the doubled class wins in every state. */
 .exUnlock.exUnlock, .exUnlock.exUnlock:hover, .exUnlock.exUnlock:visited,
 .lockedCta.lockedCta, .lockedCta.lockedCta:hover, .lockedCta.lockedCta:visited { color: #fff; }
-.lockedGhostBtn.lockedGhostBtn, .lockedGhostBtn.lockedGhostBtn:hover, .lockedGhostBtn.lockedGhostBtn:visited { color: var(--ink); }
 
 /* ---------------------------------------------------------------- API page, in order (user request 2026-12-03):
    core features, syntax, import, return type with required and optional parameters, examples with a per-file output
@@ -357,9 +347,19 @@
 .stepN { display: inline-grid; place-items: center; min-width: 26px; height: 20px; padding: 0 6px; border-radius: 999px; background: #1d1d1f; color: #fff; font-family: var(--mono); font-size: 10.5px; font-weight: 700; letter-spacing: .02em; }
 
 .features { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 10px; margin: 0; padding: 0; list-style: none; }
-.features li { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; align-items: start; padding: 12px 14px; border: 1px solid var(--tl, var(--line)); border-radius: 14px; background: var(--tb, var(--canvas)); }
-.features li > span { display: grid; place-items: center; width: 22px; height: 22px; margin-top: 1px; border-radius: 50%; background: var(--tc, var(--accent)); color: #fff; }
-.features p { margin: 0; font-size: 13.75px; line-height: 1.55; color: var(--read); }
+/* Core features as numbered topic cards (user request 2026-12-10): an icon tile, a small "01 · Topic" kicker, an optional
+   bold headline, then the detail. A thin tone bar on the left ties the card to its colour. */
+.features li { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 12px; align-items: start; padding: 14px 16px 14px 15px; overflow: hidden; border: 1px solid var(--tl, var(--line)); border-radius: 14px; background: var(--tb, var(--canvas)); transition: transform .18s ease, box-shadow .18s ease; }
+.features li::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 3px; background: var(--tc, var(--accent)); opacity: .8; }
+.features li:hover { transform: translateY(-1px); box-shadow: 0 10px 22px -18px var(--tc, rgba(0, 0, 0, .4)); }
+.featureIcon { display: grid; place-items: center; width: 32px; height: 32px; border: 1px solid var(--tl, var(--line)); border-radius: 10px; background: #fff; color: var(--tc, var(--accent)); }
+.features li > div { display: grid; gap: 4px; min-width: 0; }
+.featureTopic { display: flex; align-items: center; gap: 7px; font-size: 11px !important; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: var(--tc, var(--muted)) !important; line-height: 1.3 !important; }
+.featureTopic b { padding: 1px 6px; border-radius: 999px; background: var(--tc, var(--accent)); color: #fff; font-size: 10.5px; letter-spacing: .02em; font-variant-numeric: tabular-nums; }
+.featureHead { font-size: 14.5px !important; font-weight: 650; line-height: 1.4 !important; color: var(--ink, #141413) !important; }
+.features p { margin: 0; font-size: 13.75px; line-height: 1.55; color: var(--read); overflow-wrap: anywhere; }
+.features code { padding: 0 5px; border: 1px solid var(--tl, var(--line)); border-radius: 5px; background: #fff; font: 12.5px/1.5 var(--mono); color: var(--tc, inherit); }
+@media (prefers-reduced-motion: reduce) { .features li { transition: none; } .features li:hover { transform: none; } }
 .features li[data-tone="blue"], .keyCard[data-tone="blue"] { --tc: var(--t-blue); --tb: var(--t-blue-bg); --tl: var(--t-blue-line); }
 .features li[data-tone="green"], .keyCard[data-tone="green"] { --tc: var(--t-green); --tb: var(--t-green-bg); --tl: var(--t-green-line); }
 .features li[data-tone="violet"], .keyCard[data-tone="violet"] { --tc: var(--t-violet); --tb: var(--t-violet-bg); --tl: var(--t-violet-line); }
@@ -419,10 +419,6 @@
 .detail p, .exDetail p, .features p, .keyCard li, .paramList p, .outputNote { text-align: left; hyphens: manual; }
 
 /* A members-only example level (LevelLock): ghost lines under a lock card, in the editor's place. */
-.levelLock { position: relative; display: grid; min-height: 300px; overflow: hidden; border: 1px solid var(--line); border-radius: 16px; background: var(--canvas); }
-.levelLockCard { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 10px; padding: 24px; text-align: center; background: radial-gradient(70% 70% at 50% 50%, rgba(255, 255, 255, .97) 35%, rgba(255, 255, 255, .75) 100%); }
-.levelLockTitle { margin: 0; font-size: 16px; font-weight: 600; color: var(--ink); }
-.levelLockTitle b { font-weight: 650; }
 .levels button[data-locked] { color: var(--muted); }
 .levels button[data-locked] svg { color: #b0892a; }
 .levels button[data-locked][aria-pressed="true"] { color: var(--ink); }
@@ -441,3 +437,34 @@
 .exList .exRow { display: flex; align-items: center; gap: 2px; padding-right: 4px; }
 .exList .exRow > button { flex: 1; min-width: 0; }
 .exInfo { display: inline-grid; flex: none; place-items: center; }
+
+/* Compact unlock card (user request 2026-12-10): one row, a tinted tile, kicker, title, one line, chips and the way in. */
+.unlock { --u: #5b3fa3; --u-bg: #f5f1fd; --u-line: #e4dcf8;
+  position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 16px 18px; overflow: hidden;
+  padding: 16px 18px; border: 1px solid var(--u-line); border-radius: 16px;
+  background: radial-gradient(60% 140% at 100% 0%, color-mix(in srgb, var(--u) 9%, transparent), transparent 60%), linear-gradient(135deg, #fff, var(--u-bg)); }
+.unlock::after { content: ""; position: absolute; right: -40px; bottom: -40px; width: 150px; height: 150px; border-radius: 50%; border: 1px dashed color-mix(in srgb, var(--u) 22%, transparent); pointer-events: none; }
+.unlock[data-tone="hard"] { --u: #9a5b0a; --u-bg: #fdf7ea; --u-line: #f2e2bd; }
+.unlock[data-tone="simple"] { --u: #1f7a4a; --u-bg: #eef8f1; --u-line: #d2eedc; }
+.unlock[data-tone="api"] { --u: #1d5fb8; --u-bg: #eff5fe; --u-line: #d6e6fb; }
+.unlockTile { position: relative; display: grid; place-items: center; width: 52px; height: 52px; border: 1px solid var(--u-line); border-radius: 14px; background: #fff; color: var(--u); box-shadow: 0 10px 20px -16px var(--u); }
+.unlockTile i { position: absolute; right: -6px; bottom: -6px; display: grid; place-items: center; width: 22px; height: 22px; border: 2px solid #fff; border-radius: 50%; background: var(--ink, #1d1d1f); color: #fff; }
+.unlockBody { display: grid; gap: 4px; min-width: 0; }
+.unlockKicker { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--u); }
+.unlockKicker em { display: inline-flex; align-items: center; gap: 4px; padding: 1px 7px; border-radius: 999px; background: var(--ink, #1d1d1f); color: #fff; font-size: 10px; font-style: normal; letter-spacing: .06em; }
+.unlockTitle { margin: 0; font-size: 16px; font-weight: 650; line-height: 1.35; color: var(--ink); overflow-wrap: anywhere; }
+.unlockTitle code { font: 600 15px/1.35 var(--mono, ui-monospace, monospace); }
+.unlockText { margin: 0; font-size: 13.5px; line-height: 1.5; color: var(--read); }
+.unlockText code { padding: 0 4px; border-radius: 4px; background: rgba(0, 0, 0, .05); font-family: var(--mono, ui-monospace, monospace); font-size: 12.5px; }
+.unlockPerks { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 0; padding: 0; list-style: none; }
+.unlockPerks li { display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px; border: 1px solid var(--u-line); border-radius: 999px; background: rgba(255, 255, 255, .85); font-size: 12px; font-weight: 600; color: var(--ink); }
+.unlockPerks svg { color: var(--u); }
+.unlockActions { position: relative; z-index: 1; display: grid; justify-items: stretch; gap: 6px; min-width: 190px; }
+.unlockActions .lockedCta { display: inline-flex; align-items: center; justify-content: center; gap: 7px; padding: 10px 16px; font-size: 14px; white-space: nowrap; box-shadow: 0 10px 20px -14px #0071e3; }
+.unlockSignIn { justify-self: center; font-size: 12.5px; font-weight: 600; color: var(--read); text-decoration: none; }
+.unlockSignIn:hover { color: var(--ink); text-decoration: underline; }
+.unlockSignIn:focus-visible { outline: 3px solid rgba(0, 113, 227, .45); outline-offset: 2px; border-radius: 4px; }
+@media (max-width: 720px) {
+  .unlock { grid-template-columns: auto minmax(0, 1fr); }
+  .unlockActions { grid-column: 1 / -1; min-width: 0; }
+}

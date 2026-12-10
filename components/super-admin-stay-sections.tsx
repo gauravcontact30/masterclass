@@ -1,6 +1,6 @@
 "use client";
 import { useMemo, useState } from "react";
-import { Clock, Crown, EyeOff, Hourglass, MapPin, Monitor, Radio, Search, ShieldCheck, Sparkles, Timer, UserRound, Users, X, type LucideIcon } from "lucide-react";
+import { Clock, Crown, EyeOff, Hourglass, MapPin, Monitor, Radio, Search, Sparkles, Timer, UserRound, Users, X, type LucideIcon } from "lucide-react";
 import type { StreamVisitor } from "@/lib/live-visits";
 import { staySections, type StayRow, type StaySection } from "@/lib/stay-sections";
 import { stayText } from "@/lib/time-on-site";
@@ -47,7 +47,6 @@ export function StaySections({ everyone, from, ownHosts, ready }: Readonly<{ eve
         </a>; })}
     </nav>
     {summary.sections.map(section => <Section key={section.id} section={section} total={summary.visitors} />)}
-    <p className={styles.note}><ShieldCheck size={14} aria-hidden="true" /><span><b>How the time is measured.</b> Time on site is the time the site&apos;s pages were visible on screen today (from 00:00 IST), across all of a visitor&apos;s visits: each page&apos;s leave beacon, plus the running clock of a page still open from its heartbeat. A hidden tab or a second window is not counted twice. Visit length runs from arrival to the last activity and includes hidden-tab time. The bands do not overlap: each visitor is in exactly one (1&ndash;5 min means at least 1 and under 5 minutes; 5&ndash;15 min means at least 5 and under 15), so the four counts add up to today&apos;s visitors. Crawlers, automated browsers and loads under a second are not counted. Everything comes from site_visits and site_presence in Supabase and updates as visits arrive.</span></p>
   </div>;
 }
 

@@ -3,6 +3,7 @@ import { moduleIndex } from "@/lib/server/api-modules";
 import { API_DETAILS } from "@/lib/api-docs-details";
 import { officialApiCard } from "@/lib/server/official-content";
 import { apiExamples } from "@/lib/server/api-examples";
+import { apiStarter } from "@/lib/api-starter-examples";
 import type { ExplorerEntry, ExplorerPayload } from "@/lib/api-studio/explorer";
 import { explorerSimpleOnly, freeExplorerNames, lockedEntry, studioViewer } from "@/lib/server/api-studio-access";
 
@@ -30,6 +31,12 @@ function entryOf(pkgId: string, pkgName: string, name: string, kind: string, sta
     example: detail.code ? { title: `${name} in use`, code: detail.code, language: detail.language, explanation: "" } : undefined,
     useCases: detail.useCases.map(title => ({ title, scenario: "" })), keyPoints: detail.notes, gotchas: [], since: "", related: detail.related,
     source: { title: `${pkgName} documentation`, host: host(detail.source) } };
+  // No card or reference yet, but a worked example (user request 2026-12-10: no API may stop at "being written").
+  const starter = apiStarter(pkgId, name);
+  const ext = starter?.file.split(".").pop()?.toLowerCase() ?? "";
+  if (starter) return { name, kind, status, origin: "reference", summary: starter.summary, explanation: "",
+    example: { title: `${name} in use`, code: starter.code, language: ext === "py" ? "python" : ext === "sh" ? "bash" : ext === "tsx" ? "tsx" : ext === "json" ? "json" : "ts", explanation: "", file: starter.file },
+    adjust: starter.adjust, useCases: [], keyPoints: [], gotchas: [], since: "", related: [], source: { title: `${pkgName} documentation`, host: "" } };
   return { name, kind, status, origin: "name" };
 }
 

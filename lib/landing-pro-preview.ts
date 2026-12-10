@@ -8,6 +8,8 @@ import { POLYGLOT, type PolyglotConcept } from "./landing-polyglot";
 import { TECHY_TOPICS, TECHY_VOCABULARY } from "./techy-content";
 import { publicShowcase, type ShowcaseSlide } from "./landing-api-showcase";
 import { apiModuleMap, apiPreview, apiWatchOuts } from "./server/api-previews";
+import { API_STARTERS } from "./api-starter-examples";
+import { API_DETAILS } from "./api-docs-details";
 
 export type LandingTechyTopic = { id: string; title: string; category: string; summary: string; feature: string; question: string; answer: string; questionNumber: number; questionCount: number };
 export type LandingPuzzle = { title: string; code: string; output: string; explanation: string };
@@ -15,7 +17,7 @@ export type LandingPuzzle = { title: string; code: string; output: string; expla
 export type LandingApiGuide = {
   id: string; name: string; logo: string; tagline: string; version?: string; install?: string; count: number;
   /** One free API per package/module accordion (user request 2026-12-09); `module` is the accordion's heading. */
-  free: { name: string; kind: string; summary: string; signature: string; module?: string; docParams?: DocParam[] }[];
+  free: { name: string; kind: string; summary: string; signature: string; module?: string; docParams?: DocParam[]; example?: { file: string; code: string; adjust: string[] } }[];
   locked: { name: string; kind: string }[];
   /** Free field-guide detail (lib/api-field-guides.ts): the idea, how to think about it, and the mistakes its docs warn about. */
   idea?: string; mentalModel?: string[]; pitfalls?: string[]; source?: string; checked?: string;
@@ -47,7 +49,8 @@ export type LandingApiTech = { id: string; name: string; logo: string | null; ic
 export type LandingProPreview = {
   techy: { topics: LandingTechyTopic[]; questionCount: number; vocabularyCount: number; puzzleCount: number; puzzles: LandingPuzzle[]; polyglot: PolyglotConcept };
   /** `guides` holds the guides sent in full (this week's pick); `featured` lists every field-guide technology, in order. */
-  api: { guides: LandingApiGuide[]; featured: string[]; starters: { name: string; tech: string }[]; technologies: LandingApiTech[]; categories: { id: string; label: string }[]; identifierCount: number; technologyCount: number; types: { k: string; label: string; c: string }[]; showcase: ShowcaseSlide[] };
+  /** `guidesVersion` changes whenever the free cards' content does; the rail's fetch carries it, so no cache serves stale cards. */
+  api: { guidesVersion: string; guides: LandingApiGuide[]; featured: string[]; starters: { name: string; tech: string }[]; technologies: LandingApiTech[]; categories: { id: string; label: string }[]; identifierCount: number; technologyCount: number; types: { k: string; label: string; c: string }[]; showcase: ShowcaseSlide[] };
 };
 
 /** The technologies with a field guide, in the order the section lists them: the core guides rotate weekly and come
@@ -57,9 +60,24 @@ export function featuredGuideIds(day = 0): string[] {
   return [...rotateDaily(core, day), ...aws].filter(guide => API_PACKAGES.some(pkg => pkg.id === guide.id)).map(guide => guide.id);
 }
 
+let version: string | undefined;
+/**
+ * A short fingerprint of what /api/landing/api-guides returns (user request 2026-12-10: fixed cards still showed "Its
+ * page is being written."). That response is cached for an hour in browsers and a week at the CDN, so the landing page
+ * asks for it under this version: new content gets a new URL, and every cache fetches it fresh. FNV-1a over the
+ * catalog's size, the hand-written references and the worked examples; computed once per server.
+ */
+export function guidesVersion(): string {
+  if (version) return version;
+  let hash = 0x811c9dc5;
+  const text = `${API_PACKAGES.reduce((n, pkg) => n + pkg.entries.length, 0)}|${Object.keys(API_DETAILS).length}|${JSON.stringify(API_STARTERS)}`;
+  for (let i = 0; i < text.length; i++) { hash ^= text.charCodeAt(i); hash = Math.imul(hash, 0x01000193); }
+  return (version = (hash >>> 0).toString(36));
+}
+
 /** The free API of each accordion, as the landing sheet lists them: a one-line usage, never a whole page. */
 export const landingFree = (pkg: (typeof API_PACKAGES)[number]): LandingApiGuide["free"] =>
-  apiPreview(pkg).map(({ name, kind, summary, signature, module, docParams }) => ({ name, kind, summary, signature: signature.trim(), ...(module ? { module } : {}), ...(docParams ? { docParams } : {}) }));
+  apiPreview(pkg).map(({ name, kind, summary, signature, module, docParams, example }) => ({ name, kind, summary, signature: signature.trim(), ...(module ? { module } : {}), ...(docParams ? { docParams } : {}), ...(example ? { example } : {}) }));
 
 /** One field guide as the landing API Docs section shows it; `day` turns over the sample of locked names. */
 export function fieldGuideCard(id: string, day = 0): LandingApiGuide | undefined {
@@ -98,6 +116,7 @@ export function landingProPreview(day = 0): LandingProPreview {
       puzzles: takeDaily(TECHY_PUZZLES, day, TECHY_PUZZLES.length).map(({ title, code, output, explanation }) => ({ title, code, output, explanation })),
     },
     api: {
+      guidesVersion: guidesVersion(),
       // Only this week's pick is sent in full (all 33 field guides were ~94 KB of the home page's RSC payload, ~30 KB
       // gzipped, 2026-12-04); the others arrive from /api/landing/api-guides when a visitor reaches for the rail.
       guides: featuredGuideIds(day).slice(0, 1).flatMap(id => fieldGuideCard(id, day) ?? []),

@@ -1,6 +1,6 @@
 "use client";
 import { createElement, useCallback, useEffect, useMemo, useState, type CSSProperties, type ReactNode } from "react";
-import { Anchor, ListOrdered, AtSign, BadgeCheck, BookOpen, Box, Braces, Check, ChevronRight, CodeXml, Component, Copy, CornerDownLeft, FileCode2, FlaskConical, Folder, Gauge, Globe, Layers, ListFilter, Lightbulb, Lock, Package, Play, Quote, Rocket, Search, ShieldCheck, SlidersHorizontal, Sparkles, SquareFunction, SquareTerminal, Target, TriangleAlert, Unlock, Workflow, X, type LucideIcon } from "lucide-react";
+import { Activity, Anchor, Cpu, Database, LogIn, Wrench, Zap, ListOrdered, AtSign, BadgeCheck, BookOpen, Box, Braces, Check, ChevronRight, CodeXml, Component, Copy, CornerDownLeft, FileCode2, FlaskConical, Folder, Gauge, Globe, Layers, ListFilter, Lightbulb, Lock, Package, Play, Quote, Rocket, Search, ShieldCheck, SlidersHorizontal, Sparkles, SquareFunction, SquareTerminal, Target, TriangleAlert, Unlock, Workflow, X, type LucideIcon } from "lucide-react";
 import Link from "@/components/site-link";
 import { STUDIO_APIS, loadStudio, type StudioResponse } from "@/lib/api-studio";
 import { highlight } from "@/lib/api-studio/highlight";
@@ -198,20 +198,39 @@ function ExampleSteps({ n, name, project, examples, locked = [], reason = null }
 
 type StudioReason = "signin_required" | "subscription_required" | null;
 
-/** A members-only example level: what it holds, under a lock, and the way in. No code: the page never received it. */
-function LevelLock({ name, level, title, reason }: { name: string; level: string; title?: string; reason: StudioReason }) {
-  return <div className={styles.levelLock} role="note" aria-label={`${level} example (members only)`}>
-    <div className={styles.lockedGhost} aria-hidden="true"><i /><i /><i /><i /><i /></div>
-    <div className={styles.levelLockCard}>
-      <span className={styles.lockedIcon} aria-hidden="true"><Lock size={18} /></span>
-      <p className={styles.levelLockTitle}>The {level} example{title ? <>: <b>{title}</b></> : null}</p>
-      <p className={styles.lockedText}>Simple is free for every API. The {level} example for <code>{name}</code>, with every file and its output, is for subscribers.</p>
-      <div className={styles.lockedActions}>
-        <Link className={styles.lockedCta} href="/subscribe">Subscribe to unlock</Link>
-        {reason !== "subscription_required" && <Link className={styles.lockedGhostBtn} href="/sign-in?next=%2F%23api-docs">Already a member? Sign in</Link>}
-      </div>
+/** What a locked card promises, as small chips: only what the page really holds once unlocked. */
+type Perk = { icon: LucideIcon; label: string };
+
+/**
+ * A compact unlock card (user request 2026-12-10: "more creative, compact and professional"): a tinted icon tile with a
+ * lock badge, a "members only" kicker, the title and one line on what it is, chips for what is inside, and the way in on
+ * the right. One row on wide screens, stacked on narrow ones. Used for a locked example level and a locked API.
+ */
+function UnlockCard({ tone, icon: Icon, kicker, title, text, perks, cta, reason, label }: {
+  tone: string; icon: LucideIcon; kicker: string; title: ReactNode; text: ReactNode; perks: Perk[]; cta: string; reason: StudioReason; label: string;
+}) {
+  return <div className={styles.unlock} data-tone={tone} role="note" aria-label={label}>
+    <span className={styles.unlockTile} aria-hidden="true"><Icon size={20} /><i><Lock size={11} /></i></span>
+    <div className={styles.unlockBody}>
+      <p className={styles.unlockKicker}><span>{kicker}</span><em><Lock size={10} aria-hidden="true" />Members only</em></p>
+      <p className={styles.unlockTitle}>{title}</p>
+      <p className={styles.unlockText}>{text}</p>
+      <ul className={styles.unlockPerks} aria-label="Included">{perks.map(({ icon: PerkIcon, label: perk }) => <li key={perk}><PerkIcon size={12} aria-hidden="true" />{perk}</li>)}</ul>
+    </div>
+    <div className={styles.unlockActions}>
+      <Link className={styles.lockedCta} href="/subscribe"><Unlock size={14} aria-hidden="true" />{cta}</Link>
+      {reason !== "subscription_required" && <Link className={styles.unlockSignIn} href="/sign-in?next=%2F%23api-docs">Already a member? Sign in</Link>}
     </div>
   </div>;
+}
+
+/** A members-only example level: what it holds, under a lock, and the way in. No code: the page never received it. */
+function LevelLock({ name, level, title, reason }: { name: string; level: string; title?: string; reason: StudioReason }) {
+  const look = LEVELS.find(item => item.label === level);
+  return <UnlockCard tone={look?.id ?? "complex"} icon={look?.icon ?? Rocket} kicker={`${level} example`} label={`${level} example (members only)`} reason={reason} cta="Subscribe to unlock"
+    title={title ?? `The ${level} example`}
+    text={<>The {level} example for <code>{name}</code>: {look?.hint.toLowerCase() ?? "a complete project"}. Simple stays free for every API.</>}
+    perks={[{ icon: FileCode2, label: "Every project file" }, { icon: Play, label: "Its run output" }, { icon: Layers, label: "Simple · Hard · Complex" }]} />;
 }
 
 /**
@@ -223,9 +242,54 @@ export function ApiCodeExamples({ name, project, examples, locked }: { name: str
   return <div className={styles.examplesFrame}><ExampleSteps n={1} name={name} project={project} examples={examples} locked={locked} reason={locked?.length ? "subscription_required" : null} /></div>;
 }
 
-/** Core features, pointwise, each with a tick. */
+/** What a feature is about, from its wording: a short label and an icon (first match wins, so the specific beats the general). */
+const FEATURE_TOPICS: [RegExp, string, LucideIcon][] = [
+  [/^(takes|accepts|receives)\b/i, "Inputs", LogIn],
+  [/checkpoint|memory|persist|session|cache[sd]? state/i, "State & memory", Database],
+  [/stream/i, "Streaming", Activity],
+  [/middleware|system prompt|structured output|response_format|hook|customi[sz]|configur/i, "Customise", SlidersHorizontal],
+  [/\bloop\b|reasons|orchestrat|workflow|graph|pipeline/i, "How it works", Workflow],
+  [/\btools?\b/i, "Tools", Wrench],
+  [/\bmodels?\b|provider|\bllm/i, "Models", Cpu],
+  [/error|retr(y|ies)|fail|timeout|fallback/i, "Reliability", ShieldCheck],
+  [/\btyp(e|ed|es|ing)\b|schema|validat/i, "Type safety", BadgeCheck],
+  [/async|parallel|concurren/i, "Concurrency", Zap],
+  [/cache|fast|perform|lazy|efficien/i, "Performance", Gauge],
+  [/secur|auth|permission|secret/i, "Security", Lock],
+];
+const featureTopic = (text: string): [string, LucideIcon] => {
+  const hit = FEATURE_TOPICS.find(([pattern]) => pattern.test(text));
+  return hit ? [hit[1], hit[2]] : ["Capability", Sparkles];
+};
+/** "Builds an agent loop: the model reasons..." → a headline and its detail; a sentence with no natural break stays whole. */
+function featureParts(text: string): [string, string] {
+  const colon = /^(.{12,80}?):\s+(.+)$/.exec(text);
+  if (colon) return [colon[1], colon[2].charAt(0).toUpperCase() + colon[2].slice(1)];
+  const so = /^(.{12,80}?),\s+so\s+(.+)$/.exec(text);
+  if (so) return [so[1], `So ${so[2]}`];
+  const dash = /^(.{12,80}?)\s+[—–]\s+(.+)$/.exec(text);
+  if (dash) return [dash[1], dash[2]];
+  return ["", text];
+}
+/** Identifiers inside prose set as code: "quoted", @decorators, snake_case and call() names. */
+const codeTerms = (text: string): ReactNode => text.includes("`") ? inlineCode(text)
+  : text.split(/("[^"\s]{2,40}"|@\w+|\b[a-z]+_[a-z_]+\b|\b\w+\(\))/).map((part, i) => i % 2 ? <code key={i}>{part.replace(/^"|"$/g, "")}</code> : part);
+
+/** Core features (user request 2026-12-10: "more meaningful, creative and professional"): each a numbered card with
+ *  its topic and icon, a bold headline when the sentence has one, and the identifiers in it set as code. */
 function Features({ items }: { items: string[] }) {
-  return <ul className={styles.features}>{items.map((item, i) => <li key={item} data-tone={TONES[i % TONES.length]}><span aria-hidden="true"><Check size={13} /></span><p>{item}</p></li>)}</ul>;
+  return <ol className={styles.features}>{items.map((item, i) => {
+    const [topic, Icon] = featureTopic(item);
+    const [headline, detail] = featureParts(item);
+    return <li key={item} data-tone={TONES[i % TONES.length]}>
+      <span className={styles.featureIcon} aria-hidden="true"><Icon size={15} /></span>
+      <div>
+        <p className={styles.featureTopic}><b aria-hidden="true">{String(i + 1).padStart(2, "0")}</b>{topic}</p>
+        {headline && <p className={styles.featureHead}>{codeTerms(headline)}</p>}
+        <p>{codeTerms(detail)}</p>
+      </div>
+    </li>;
+  })}</ol>;
 }
 
 const TONES = ["blue", "green", "violet", "amber", "pink", "teal"] as const;
@@ -263,6 +327,14 @@ function ApiDetail({ api, tech, reason }: { api: StudioApi; tech: string; reason
   const required = api.params.filter(p => p.required).length;
   const fileTotal = Object.values(api.examples).reduce((n, e) => n + e.files.length, 0);
   const source = api.importLine ? importSource(api.importLine) : undefined;
+  // The facts say what they count (user request 2026-12-10): the required parameters by name, what the return value is,
+  // and which example levels exist.
+  const requiredNames = api.params.filter(p => p.required).map(p => p.name);
+  const paramNote = !api.params.length ? "Called with no arguments"
+    : requiredNames.length ? `${requiredNames.slice(0, 2).join(", ")}${requiredNames.length > 2 ? ` +${requiredNames.length - 2}` : ""} required · ${api.params.length - required} optional`
+    : `All ${api.params.length} optional`;
+  const returnNote = clip(api.returns.description.split(/(?<=[.;:])\s|,\s(?:so|which|and)\s/)[0].replace(/[.;:]$/, ""), 48);
+  const levels = LEVELS.filter(({ id }) => api.examples[id] || api.lockedLevels?.includes(id));
   let n = 0;
   return <div className={styles.detail}>
     <header className={styles.apiHead}>
@@ -271,9 +343,9 @@ function ApiDetail({ api, tech, reason }: { api: StudioApi; tech: string; reason
         <p className={styles.apiSummary}>{api.summary}</p>
       </div>
       <dl className={styles.apiFacts}>
-        <div data-tone="blue"><dt><SlidersHorizontal size={13} aria-hidden="true" />Parameters</dt><dd>{api.params.length}<small>{required} required · {api.params.length - required} optional</small></dd></div>
-        <div data-tone="green"><dt><CornerDownLeft size={13} aria-hidden="true" />Returns</dt><dd className={styles.returnsShort}>{api.returns.type.split(/[<[(| ]/)[0]}</dd></div>
-        <div data-tone="violet"><dt><FlaskConical size={13} aria-hidden="true" />Examples</dt><dd>3<small>{fileTotal} files</small></dd></div>
+        <div data-tone="blue"><dt><SlidersHorizontal size={13} aria-hidden="true" />Parameters</dt><dd>{api.params.length}<small>{paramNote}</small></dd></div>
+        <div data-tone="green"><dt><CornerDownLeft size={13} aria-hidden="true" />Returns</dt><dd className={styles.returnsShort} title={api.returns.type}>{api.returns.type.split(/[<[(| ]/)[0] || "None"}{returnNote && <small>{returnNote}</small>}</dd></div>
+        <div data-tone="violet"><dt><FlaskConical size={13} aria-hidden="true" />Examples</dt><dd>{levels.length}<small>{levels.map(level => level.label).join(" · ")}{fileTotal ? ` · ${fileTotal} ${fileTotal === 1 ? "file" : "files"}` : ""}</small></dd></div>
       </dl>
     </header>
 
@@ -317,19 +389,10 @@ function ApiDetail({ api, tech, reason }: { api: StudioApi; tech: string; reason
 
 /** What a locked API shows: its name and summary, a blurred page, and the way to unlock it. */
 function LockedPanel({ name, summary, reason }: { name: string; summary?: string; reason: "signin_required" | "subscription_required" | null }) {
-  return <div className={styles.locked}>
-    <div className={styles.lockedGhost} aria-hidden="true"><i /><i /><i /><i /><i /></div>
-    <div className={styles.lockedCard}>
-      <span className={styles.lockedIcon} aria-hidden="true"><Lock size={18} /></span>
-      <p className={styles.apiName}><code>{name}</code></p>
-      {summary && <p className={styles.apiSummary}>{summary}</p>}
-      <p className={styles.lockedText}>Complete syntax, parameters with types, return type, notes and runnable Simple, Hard and Complex examples for this API are for subscribers.</p>
-      <div className={styles.lockedActions}>
-        <Link className={styles.lockedCta} href="/subscribe">Subscribe to unlock every API</Link>
-        {reason === "signin_required" && <Link className={styles.lockedGhostBtn} href="/sign-in?next=%2F%23api-docs">Already a member? Sign in</Link>}
-      </div>
-    </div>
-  </div>;
+  return <UnlockCard tone="api" icon={Braces} kicker="API reference" label={`${name} (members only)`} reason={reason} cta="Subscribe to unlock every API"
+    title={<code>{name}</code>}
+    text={summary || "Its full reference page: everything you need to use it correctly the first time."}
+    perks={[{ icon: Braces, label: "Complete syntax" }, { icon: Layers, label: "Parameters & return type" }, { icon: Rocket, label: "Simple · Hard · Complex code" }, { icon: Lightbulb, label: "Notes & gotchas" }]} />;
 }
 
 /* ---------------------------------------------------------------- Explorer: every API of the technology */
@@ -371,6 +434,7 @@ function keyCardsFor(entry: ExplorerEntry, name: string, kind: KindLook | undefi
       ...(params.length > required.length ? [<>{params.length - required.length} optional {params.length - required.length === 1 ? "setting" : "settings"} tune its behaviour</>] : []),
       ...(entry.returns ? [<>It gives back {inlineCode(clip(entry.returns, 140))}</>] : []),
     ] },
+    { title: "What you can adjust", icon: SlidersHorizontal, items: (entry.adjust ?? []).map(point => inlineCode(point)) },
     { title: "In real code", icon: CodeXml, items: usage.length ? [
       ...usage.map(line => <code key={line} className={styles.keyCode}>{line}</code>),
       ...(entry.example?.title ? [<>From the example: {entry.example.title}</>] : []),
@@ -412,7 +476,7 @@ function ExplorerDetail({ entry, tech, kindOf, onRelated, has, reason }: { entry
         {entry.parameters?.length ? <ParamGroups params={entry.parameters.map(p => ({ ...p, required: !isOptional(p, entry.syntax) }))} /> : null}
       </Step> : null}
       {entry.example && <ExampleSteps n={++n} name={entry.name} project={tech} examples={{
-        simple: { title: entry.example.title, summary: entry.example.explanation, files: [{ path: `example.${lang === "py" ? "py" : lang === "bash" ? "sh" : lang}`, lang, code: entry.example.code }] },
+        simple: { title: entry.example.title, summary: entry.example.explanation, files: [{ path: entry.example.file ?? `example.${lang === "py" ? "py" : lang === "bash" ? "sh" : lang}`, lang, code: entry.example.code }] },
         hard: entry.examples?.hard, complex: entry.examples?.complex,
       }} locked={entry.lockedLevels} reason={reason} />}
       <Step n={++n} icon={Lightbulb} title="Key API details" wide>

@@ -15,7 +15,7 @@ import { Input } from "@/components/ui/input";
 import { useCallback, useEffect, useState, useRef } from "react";
 import Link from "@/components/site-link";
 import { useRouter } from "next/navigation";
-import { Clock, Trophy, Briefcase, GraduationCap, Landmark, School, CalendarDays, Gauge, Radio as RadioIcon, Sparkles, MessageSquarePlus, Newspaper, Radar, Activity, HeartPulse, ArrowLeft, Bot, Layers, Receipt, LifeBuoy, Megaphone, MousePointerClick, TrendingUp, ChevronDown, ChevronRight, CreditCard, Database, ExternalLink, LogOut, RefreshCw, PanelLeftClose, PanelLeftOpen, Server, ShieldCheck, UploadCloud, UserRound, Users } from "lucide-react";
+import { Hourglass, Clock, Trophy, Briefcase, GraduationCap, Landmark, School, CalendarDays, Gauge, Radio as RadioIcon, Sparkles, MessageSquarePlus, Newspaper, Radar, Activity, HeartPulse, ArrowLeft, Bot, Layers, Receipt, LifeBuoy, Megaphone, MousePointerClick, TrendingUp, ChevronDown, ChevronRight, CreditCard, Database, ExternalLink, LogOut, RefreshCw, PanelLeftClose, PanelLeftOpen, Server, ShieldCheck, UploadCloud, UserRound, Users } from "lucide-react";
 import { SidebarTooltips } from "./sidebar-tooltips";
 import { DashboardPageHeader } from "./dashboard-page-header";
 import { LiveVisitorsBadge } from "./super-admin-traffic-sources";
@@ -90,11 +90,11 @@ type SectionItem = (typeof groups)[number]["items"][number];
  * people) is on User activities, so the two pages never repeat each other (user requests 2026-11-24 and 2026-11-28).
  */
 const OVERVIEW_NAV = [
-  { id: "ov-engaged", label: "Engaged audience", icon: Users }, { id: "ov-3days", label: "3-day visitors", icon: CalendarDays }, { id: "ov-glance", label: "Today", icon: Gauge }, { id: "ov-live", label: "Right now", icon: RadioIcon },
+  { id: "ov-engaged", label: "Engaged audience", icon: Users }, { id: "ov-today-users", label: "Signed-in today", icon: UserRound }, { id: "ov-today-visitors", label: "Visitors today", icon: Users }, { id: "ov-3days", label: "3-day visitors", icon: CalendarDays }, { id: "ov-glance", label: "Today", icon: Gauge }, { id: "ov-live", label: "Right now", icon: RadioIcon },
   { id: "ov-engaging", label: "Engaging content", icon: Sparkles }, { id: "ov-content", label: "Top content", icon: Trophy }, { id: "ov-first", label: "New & returning", icon: Sparkles },
   { id: "ov-countries", label: "Countries", icon: Users }, { id: "ov-stay", label: "Time on site", icon: Clock }, { id: "ov-routes", label: "Routes & pages", icon: Activity },
   { id: "ov-hours", label: "By hour", icon: Clock }, { id: "ov-days", label: "3 days", icon: CalendarDays }, { id: "ov-leaders", label: "Leaderboard", icon: Trophy },
-  { id: "ov-stream", label: "Visitor stream", icon: Activity }, { id: "ov-pulse", label: "Live tracking", icon: RadioIcon }, { id: "ov-brief", label: "10 s – 1 min", icon: Clock },
+  { id: "ov-pulse", label: "Live tracking", icon: RadioIcon }, { id: "ov-brief", label: "10 s – 1 min", icon: Clock },
 ];
 const sections: readonly SectionItem[] = groups.flatMap((group): readonly SectionItem[] => group.items);
 type Section = typeof sections[number]["id"];
@@ -108,6 +108,22 @@ function Table({ title, rows, columns, query, note }: { title: string; rows: Row
   return <AdminTable title={title} rows={rows} columns={columns} query={query} note={note} />;
 }
 function Metric({ label, value, note }: { label: string; value: string | number; note: string }) { return <Card className={styles.metric}><span>{label}</span><strong>{value}</strong><small>{note}</small></Card>; }
+/** The facts behind a page's figures, as chips under its header (user request 2026-12-10), instead of one long paragraph. */
+const HEADER_HIGHLIGHTS: Partial<Record<string, { icon: React.ReactNode; label: string }[]>> = {
+  overview: [
+    { icon: <Clock />, label: "Today runs from 00:00 IST" },
+    { icon: <Hourglass />, label: "Engaged: more than 1 min on screen" },
+    { icon: <UserRound />, label: "Every signed-in user and visitor today, in full" },
+    { icon: <ShieldCheck />, label: "Bots and automated sessions excluded" },
+    { icon: <Database />, label: "Live from your Supabase visit records" },
+  ],
+  activity: [
+    { icon: <Hourglass />, label: "Engaged: more than 1 min on screen" },
+    { icon: <CalendarDays />, label: "Pick the reporting window below" },
+    { icon: <RadioIcon />, label: "Live visitors are on the Overview" },
+    { icon: <Database />, label: "From your Supabase visit records" },
+  ],
+};
 /** `isOwner` unlocks Upload Learning, which only the owner account may use (the API enforces it as well). */
 export function SuperAdminDashboard({ userId = "admin", isOwner = false }: { userId?: string; isOwner?: boolean }) {
   const router = useRouter();
@@ -207,7 +223,7 @@ export function SuperAdminDashboard({ userId = "admin", isOwner = false }: { use
         </DropdownMenu>
       </div>
     </header>
-      <PageBack /><main className={styles.main}><DashboardPageHeader actions={section === "overview" || section === "activity" ? undefined : <LiveVisitorsBadge />} eyebrow={section === "tech-buzz" ? "Content · Blogs" : section === "upload-learning" ? "Content · Publishing" : section === "notepad" ? "Writing workspace" : section === "suggestions" ? "People · Feedback" : section === "seo-audit" ? "Growth · Search & AI visibility" : "Application monitoring"} title={section === "overview" ? "Your visitors, live." : sections.find(s => s.id === section)?.label} description={section === "tech-buzz" ? "Track /tech-buzz end to end: every page and section, the daily 5:00 AM edition, Community favourites topics and every story's reactions." : section === "upload-learning" ? "Publish your Notepad documents to any page of the Learning Dashboard, the landing page, sign in, sign up or this console, and add your own Learning Dashboard pages." : section === "notepad" ? "Write, format and export documents. Drafts autosave in this browser every two minutes." : section === "suggestions" ? "Listen, triage and keep contributors informed. Replies appear in each contributor’s private tracking view." : section === "seo-audit" ? "Make the site discoverable in search and AI answers: audit every page, track rankings, research keywords and backlinks with Ahrefs, watch competitors and see when AI search cites you." : isCopilotPage(section) ? COPILOT_META[section].description : section === "overview" ? "Engaged visitors only: people with more than a minute on screen. Who is here now, how today is going, who they are and what they read, counted live from your Supabase visit records." : section === "activity" ? "Engaged visitors only (more than a minute on screen) across the reporting window: who they are, how they came and returned, how long they stayed, where from and on what. Live visitors are on the Overview." : "Keep a pulse on your learners, subscriptions, and platform."} icon={section === "tech-buzz" ? <Newspaper/> : section === "suggestions" ? <MessageSquarePlus/> : section === "upload-learning" ? <UploadCloud/> : <ShieldCheck/>}/>
+      <PageBack /><main className={styles.main}><DashboardPageHeader variant="hero" live={section === "overview" || section === "activity"} highlights={HEADER_HIGHLIGHTS[section]} actions={section === "overview" || section === "activity" ? undefined : <LiveVisitorsBadge />} eyebrow={section === "tech-buzz" ? "Content · Blogs" : section === "upload-learning" ? "Content · Publishing" : section === "notepad" ? "Writing workspace" : section === "suggestions" ? "People · Feedback" : section === "seo-audit" ? "Growth · Search & AI visibility" : "Application monitoring"} title={section === "overview" ? "Your visitors, live." : sections.find(s => s.id === section)?.label} description={section === "tech-buzz" ? "Track /tech-buzz end to end: every page and section, the daily 5:00 AM edition, Community favourites topics and every story's reactions." : section === "upload-learning" ? "Publish your Notepad documents to any page of the Learning Dashboard, the landing page, sign in, sign up or this console, and add your own Learning Dashboard pages." : section === "notepad" ? "Write, format and export documents. Drafts autosave in this browser every two minutes." : section === "suggestions" ? "Listen, triage and keep contributors informed. Replies appear in each contributor’s private tracking view." : section === "seo-audit" ? "Make the site discoverable in search and AI answers: audit every page, track rankings, research keywords and backlinks with Ahrefs, watch competitors and see when AI search cites you." : isCopilotPage(section) ? COPILOT_META[section].description : section === "overview" ? "Who is on the site right now, how today is going, who your visitors are and what they read: one live view of your audience, from the first visit after midnight to this second." : section === "activity" ? "Your engaged audience across the reporting window: who they are, how they came and returned, how long they stayed, where they are from and what they read." : "Keep a pulse on your learners, subscriptions, and platform."} icon={section === "tech-buzz" ? <Newspaper/> : section === "suggestions" ? <MessageSquarePlus/> : section === "upload-learning" ? <UploadCloud/> : <ShieldCheck/>}/>
       <LearningSlot surface="super_admin" page={section} section="top" />
       {section !== "suggestions" && section !== "overview" && !writing && <div className={styles.toolbar}><div className={styles.reportFilter}><Label htmlFor="admin-report-window">Reporting window</Label><AdminSelect id="admin-report-window" label="Reporting window" value={String(days)} onValueChange={value=>setDays(Number(value))} options={[{value:"1",label:"Last 24 hours"},{value:"7",label:"Last 7 days"},{value:"30",label:"Last 30 days"},{value:"90",label:"Last 90 days"}]} /></div><SmartSearch type="text" as={Input} aria-label="Search displayed records" placeholder="Search displayed records…" value={query} onChange={e => setQuery(e.target.value)} /></div>}
       {accountError && <Alert variant="destructive" className={styles.error}><AlertDescription>{accountError}</AlertDescription></Alert>}

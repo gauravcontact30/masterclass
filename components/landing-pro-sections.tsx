@@ -1,17 +1,17 @@
 "use client";
 
-import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
+import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type KeyboardEvent } from "react";
 import dynamic from "next/dynamic";
 import Image from "@/components/responsive-image";
 import Link from "@/components/site-link";
-import { ArrowRight, ArrowUpRight, Braces, Check, ChevronDown, ChevronLeft, ChevronRight, Code2, Copy, FileCode2, Layers, Lightbulb, Lock, Pause, Play, Puzzle, Search, ShieldCheck, Sparkles, Star, Tags, Terminal, TriangleAlert, Waypoints, X, type LucideIcon } from "lucide-react";
+import { ArrowRight, ArrowUpRight, Braces, Check, ChevronDown, ChevronLeft, ChevronRight, Code2, Copy, FileCode2, Layers, Lightbulb, Lock, PanelLeftClose, PanelLeftOpen, Pause, Play, Puzzle, Search, ShieldCheck, Sparkles, Star, Tags, Terminal, TriangleAlert, Waypoints, X, type LucideIcon } from "lucide-react";
 import type { ApiKindCount, LandingApiGuide, LandingApiGuideEntry, LandingApiTech, LandingProPreview } from "@/lib/landing-pro-preview";
 import { ExpandedText } from "./expanded-text";
 import { useLanguage } from "./language-provider";
 import { useVisiblePlayback } from "./use-visible-playback";
 import { codeCased } from "@/lib/api-code-case";
 import { PillPager } from "./pill-pager";
-import { PagedCards, SignatureBlock } from "./api-signature-block";
+import { PagedCards, SignatureBlock, StarterBlock } from "./api-signature-block";
 import { useStudyBuddyAccess } from "@/lib/study-buddy-access";
 import { CodeFiles } from "./code-files";
 import { ApiStudio } from "./api-studio";
@@ -37,6 +37,23 @@ const CARDS_PER_PAGE = 6;
 const AUTOPLAY_MS = 9000;
 const LANGUAGE_MS = 4500;
 const API_TABS_PER_PAGE = 4;
+
+/** The technology rail's collapsed state, kept across visits and shared by every category tab (user request 2026-12-10).
+ *  Read through useSyncExternalStore so the server render (expanded) and the stored choice never mismatch. */
+const RAIL_KEY = "masterclass:api-guide-rail";
+const railListeners = new Set<() => void>();
+function subscribeRail(listener: () => void) {
+  railListeners.add(listener);
+  window.addEventListener("storage", listener);
+  return () => { railListeners.delete(listener); window.removeEventListener("storage", listener); };
+}
+function readRail() {
+  try { return localStorage.getItem(RAIL_KEY) === "1"; } catch { return false; }
+}
+function writeRail(collapsed: boolean) {
+  try { localStorage.setItem(RAIL_KEY, collapsed ? "1" : "0"); } catch {}
+  railListeners.forEach(listener => listener());
+}
 
 function useText() {
   const { language } = useLanguage();
@@ -262,15 +279,18 @@ function FreeApiCard({ item, index, type }: Readonly<{ item: LandingApiGuide["fr
     </header>
     <p className={styles.guideModule} title={item.module}><Layers size={12} aria-hidden="true" /><span>{item.module ?? "Core"}</span></p>
     {item.summary ? <p className={styles.freeWhat} title={item.summary}>{item.summary}</p> : <p className={styles.freeWhat} data-empty="">Its page is being written.</p>}
-    {item.signature && <SignatureBlock signature={item.signature} docParams={item.docParams} action={<CopyCode text={item.signature} label={`Copy the ${item.name} signature`} />} />}
+    {item.signature
+      ? <SignatureBlock signature={item.signature} docParams={item.docParams} action={<CopyCode text={item.signature} label={`Copy the ${item.name} signature`} />} />
+      : item.example && <StarterBlock name={label} example={item.example} />}
   </li>;
 }
+
 
 type GuideTabId = "dsa" | "start" | "how" | "watch" | "topics";
 /** One line under the tab bar saying what the open tab teaches (user request 2026-12-09: "structured learning contents"). */
 const TAB_LEAD: Record<GuideTabId, (guide: LandingApiGuide) => string> = {
   dsa: () => "The core data structures and algorithms, each with a program in C++, Java and Python.",
-  start: guide => `One free API in each module, with its usage and every parameter explained. ${guide.free.length > 6 ? "Six to a page." : ""}`.trim(),
+  start: guide => `One free API in each module: its usage with every parameter explained, or a short worked example with what you can adjust. ${guide.free.length > 6 ? "Six to a page." : ""}`.trim(),
   how: guide => `The idea behind ${guide.name} and the mental model to use it well, in ${guide.mentalModel?.length ?? 0} steps.`,
   watch: guide => `What goes wrong with ${guide.name}: the rule to follow, what happens otherwise, and warnings API by API.`,
   topics: guide => `What ${guide.name} covers and how its ${guide.count.toLocaleString("en-IN")} APIs are organised into modules.`,
@@ -444,7 +464,7 @@ export function LandingApiDocs({ data, member: known }: Readonly<{ data: Landing
     if (extra || loading.current) return;
     loading.current = true;
     setFailed(false);
-    fetch("/api/landing/api-guides").then(response => response.ok ? response.json() : Promise.reject(new Error("api guides"))).then(setExtra, () => setFailed(true)).finally(() => { loading.current = false; });
+    fetch(`/api/landing/api-guides?v=${data.guidesVersion}`).then(response => response.ok ? response.json() : Promise.reject(new Error("api guides"))).then(setExtra, () => setFailed(true)).finally(() => { loading.current = false; });
   };
   const choose = (id: string) => {
     setGuideId(id);
@@ -477,6 +497,7 @@ export function LandingApiDocs({ data, member: known }: Readonly<{ data: Landing
   const typeOf = (k: string) => data.types.find(type => type.k === k);
   const entryHref = (name: string) => `/learning/api-docs/${encodeURIComponent(guideId ?? "")}/${encodeURIComponent(name)}`;
   const count = (value: number) => value.toLocaleString("en-IN");
+  const railCollapsed = useSyncExternalStore(subscribeRail, readRail, () => false);
   const heroLogos = useMemo(() => Object.fromEntries(data.technologies.map(item => [item.id, item.logo])), [data.technologies]);
   return <section ref={section} id="api-docs" className={frame.section} data-ground="paper" aria-labelledby="landing-api-title"><div className={home.inner}>
     <LandingApiHero showcase={data.showcase} member={member} reason={access === "subscription_required" ? "subscription_required" : "signin_required"} identifierCount={data.identifierCount} technologyCount={data.technologyCount} logoOf={heroLogos} />
@@ -499,20 +520,30 @@ export function LandingApiDocs({ data, member: known }: Readonly<{ data: Landing
       </div>
       <PillPager className={styles.guideCatPager} page={tabPage} pages={tabPages} total={tabs.length} perPage={API_TABS_PER_PAGE} onPage={setTabPage} label="Technology categories" noun="categories" controls="api-docs-tabs" />
     </div>
-    <article ref={sheet} className={styles.guide} aria-label="API Docs preview">
-      <div className={styles.guideRail} role="group" aria-label="Technologies" onPointerEnter={warm} onFocus={warm}>
+    <article ref={sheet} className={styles.guide} data-rail={railCollapsed || undefined} aria-label="API Docs preview">
+      <div id="api-docs-rail" className={styles.guideRail} role="group" aria-label="Technologies" onPointerEnter={warm} onFocus={warm}>
+        <div className={styles.guideRailTop}>
+          {!railCollapsed && <span>Technologies</span>}
+          <button type="button" className={styles.guideRailToggle} aria-expanded={!railCollapsed} aria-controls="api-docs-rail"
+            aria-label={railCollapsed ? "Expand technology list" : "Collapse technology list"} data-tip={railCollapsed ? "Expand list" : "Collapse list"}
+            onClick={() => writeRail(!railCollapsed)}>
+            {railCollapsed ? <PanelLeftOpen size={16} aria-hidden="true" /> : <PanelLeftClose size={16} aria-hidden="true" />}
+          </button>
+        </div>
         {railGroups.map(group => {
           const look = API_TAB_LOOK[group.id];
           const Icon = look?.icon ?? FileCode2;
           const accordion = category === "popular";
           const open = !accordion || group.id === shownGroup;
           const head = `api-rail-${group.id}`; const panel = `api-rail-${group.id}-list`;
-          const rows = group.items.map(item => <button type="button" key={item.id} aria-pressed={item.id === guideId} onClick={() => choose(item.id)}>
+          const rows = group.items.map(item => <button type="button" key={item.id} aria-pressed={item.id === guideId} onClick={() => choose(item.id)}
+            aria-label={railCollapsed ? `${item.name}, ${count(item.count)} APIs` : undefined} data-tip={railCollapsed ? `${item.name} · ${count(item.count)} APIs` : undefined}>
             {item.logo ? <Image src={item.logo} alt={`${item.name} logo`} aria-hidden="true" width={22} height={22} loading="lazy" unoptimized={item.logo.endsWith(".svg")} /> : <em aria-hidden="true">{item.icon}</em>}<span>{item.name}</span><small>{count(item.count)}</small>
           </button>);
           if (!accordion) return <div key={group.id} className={styles.guideRailGroup} role="group" aria-label={group.label}>{rows}</div>;
           return <div key={group.id} className={styles.guideRailGroup} data-accordion="" data-tone={look?.tone} data-open={open || undefined}>
-            <button type="button" id={head} className={styles.guideRailHead} data-tone={look?.tone} aria-expanded={open} aria-controls={panel} title={group.label}
+            <button type="button" id={head} className={styles.guideRailHead} data-tone={look?.tone} aria-expanded={open} aria-controls={panel} title={railCollapsed ? undefined : group.label}
+              aria-label={railCollapsed ? `${group.label}, ${group.items.length} technologies` : undefined} data-tip={railCollapsed ? `${group.label} · ${group.items.length} technologies` : undefined}
               onClick={() => setOpenGroup(open ? "" : group.id)}>
               <Icon size={14} aria-hidden="true" /><span>{look?.short ?? group.label}</span><small aria-label={`${group.items.length} technologies`}>{group.items.length}</small><ChevronDown className={styles.guideRailChevron} size={15} aria-hidden="true" />
             </button>

@@ -7,7 +7,7 @@ import { CHECKED_AT, type FieldGuide } from "@/lib/api-field-guides";
 import { readableDate } from "@/lib/seo";
 import type { ApiMapRow, ApiPreview } from "@/lib/server/api-previews";
 import { ApiGuideMap } from "./api-guide-map";
-import { PagedCards, SignatureBlock } from "./api-signature-block";
+import { PagedCards, SignatureBlock, StarterBlock } from "./api-signature-block";
 import { ApiMemberNotice } from "./api-member-notice";
 import { DashboardPageHeader } from "./dashboard-page-header";
 import styles from "./api-tech-guide.module.css";
@@ -46,7 +46,7 @@ export function ApiTechGuide({ pkg, guide, free, rows, member, modules, headingP
           <span className={styles.essentialHead}><Link href={entryHref(pkg, item.name)}><code>{item.name}</code></Link><small style={{ color: type?.c }}>{type?.label}</small></span>
           <span className={styles.essentialModule} title={item.module}>{item.module ?? "Core"}</span>
           <span className={styles.essentialText} title={item.summary}>{item.summary || "Its page is being written."}</span>
-          {item.signature && <SignatureBlock signature={item.signature} docParams={item.docParams} />}
+          {item.signature ? <SignatureBlock signature={item.signature} docParams={item.docParams} /> : item.example && <StarterBlock name={item.name} example={item.example} className={styles.starter} />}
           <Link className={styles.open} href={entryHref(pkg, item.name)}>Open full page<ArrowUpRight size={14} aria-hidden="true" /></Link>
         </li>;
       })}</PagedCards>

@@ -14,9 +14,11 @@ import { shortDefinition } from "@/lib/notes-study";
 import { officialApiCard } from "./official-content";
 import type { DocParam } from "@/lib/api-signature";
 import { moduleIndex } from "./api-modules";
+import { apiStarter, type ApiStarter } from "@/lib/api-starter-examples";
 
 /** A free API as a non-member sees it; `module` is the accordion it opens in. */
-export type ApiPreview = ApiEntry & { summary: string; signature: string; module?: string; /** The documented parameters, in order: name, type and what each is for, from the official docs. */ docParams?: DocParam[] };
+export type ApiPreview = ApiEntry & { summary: string; signature: string; module?: string; /** The documented parameters, in order: name, type and what each is for, from the official docs. */ docParams?: DocParam[];
+  /** A short worked example and what to adjust, for an API with no signature of its own (lib/api-starter-examples.ts). */ example?: Omit<ApiStarter, "summary"> };
 export type ApiGuideCard = { id: string; name: string; logo: string; tagline: string; version?: string; count: number };
 export type AgenticIndex = Record<string, { sections: string[]; of: Record<string, string> }>;
 export type ApiMapRow = ApiEntry & { summary: string; module: string; path?: { from: string; full: string }; /** Open to everyone: the free API of its accordion. */ free?: boolean };
@@ -94,8 +96,11 @@ export function apiPreview(pkg: ApiPackage): ApiPreview[] {
   return pkg.entries.filter(entry => free.has(entry.name)).sort((a, b) => order(a) - order(b)).map(entry => {
     const item = guide?.essentials.find(essential => essential.name === entry.name);
     const documented = docParams(pkg, entry.name);
-    return { ...entry, module: modules.of[entry.name] ?? "More APIs", summary: item?.summary ?? storedSummary(pkg, entry.name), ...(documented ? { docParams: documented } : {}),
-      signature: item?.signature ?? (API_DETAILS[`${pkg.id}:${entry.name}`]?.signature || officialApiCard(pkg.id, entry.name)?.syntax.split("\n")[0] || "") };
+    const signature = item?.signature ?? (API_DETAILS[`${pkg.id}:${entry.name}`]?.signature || officialApiCard(pkg.id, entry.name)?.syntax.split("\n")[0] || "");
+    // A card with no signature would be nearly empty: give it a worked example and what to adjust (user request 2026-12-10).
+    const starter = signature.trim() ? undefined : apiStarter(pkg.id, entry.name);
+    return { ...entry, module: modules.of[entry.name] ?? "More APIs", summary: item?.summary || storedSummary(pkg, entry.name) || starter?.summary || "", ...(documented ? { docParams: documented } : {}),
+      signature, ...(starter ? { example: { file: starter.file, code: starter.code, adjust: starter.adjust } } : {}) };
   });
 }
 

@@ -229,10 +229,33 @@
 @media (max-width: 560px) { .guideCats button { gap: 7px; padding: 0 8px 0 6px; font-size: 13.5px; } .guideCats button small { display: none; } }
 @media (max-width: 370px) { .guideCats { grid-template-columns: minmax(0, 1fr); } }
 @media (prefers-reduced-motion: reduce) { .guideCats { animation: none; } .guideCats button, .guideCats button::after { transition: none; } .guideCats button:hover { transform: none; } }
+/* Collapsible technology rail (2026-12-10): a toggle shrinks it to an icon strip; tooltips name each icon. */
+.guide { transition: grid-template-columns .25s ease; }
+.guideRailTop { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 34px; padding: 0 2px 6px 10px; }
+.guideRailTop > span { font-size: 11.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--nb-muted); }
+.guideRail .guideRailToggle { display: grid; place-items: center; grid-template-columns: none; width: 32px; min-height: 32px; padding: 0; border: 1px solid var(--nb-rule); border-radius: 8px; color: var(--nb-muted); }
+.guideRail .guideRailToggle:hover { color: var(--nb-text); }
+.guideRail .guideRailToggle:focus-visible { outline: 2px solid var(--nb-ink); outline-offset: 1px; }
+.guideRail [data-tip] { position: relative; }
+.guideRail [data-tip]::after { content: attr(data-tip); position: absolute; top: 50%; left: calc(100% + 10px); z-index: 20; padding: 5px 9px; border-radius: 6px; background: var(--nb-graphite); color: var(--nb-sheet); font-size: 12.5px; font-weight: 500; letter-spacing: 0; text-transform: none; white-space: nowrap; pointer-events: none; opacity: 0; transform: translate(-4px, -50%); transition: opacity .12s ease, transform .12s ease; }
+.guideRail [data-tip]:hover::after, .guideRail [data-tip]:focus-visible::after { opacity: 1; transform: translate(0, -50%); }
+@media (min-width: 761px) {
+  .guide[data-rail] { grid-template-columns: 62px minmax(0, 1fr); }
+  .guide[data-rail] .guideRail { padding: 10px 7px; }
+  .guide[data-rail] .guideRailTop { justify-content: center; padding: 0 0 6px; }
+  .guide[data-rail] .guideRail button { grid-template-columns: minmax(0, 1fr); justify-items: center; gap: 0; padding: 8px 0; }
+  .guide[data-rail] .guideRail button > span, .guide[data-rail] .guideRail button > small, .guide[data-rail] .guideRailChevron { display: none; }
+  .guide[data-rail] .guideRail .guideRailHead { grid-template-columns: minmax(0, 1fr); padding: 8px 0; }
+  .guide[data-rail] .guideRail .guideRailToggle { justify-self: center; width: 32px; padding: 0; }
+  .guide[data-rail] .guideRail button[aria-pressed="true"] { box-shadow: inset 0 0 0 1px var(--nb-rule-2), inset 0 -2px 0 var(--nb-ink); }
+}
+@media (prefers-reduced-motion: reduce) { .guide { transition: none; } .guideRail [data-tip]::after { transition: none; } }
 @media (max-width: 760px) {
   .guide { grid-template-columns: minmax(0, 1fr); }
   .guideRail { grid-template-columns: repeat(auto-fill, minmax(min(100%, 140px), 1fr)); border-right: 0; border-bottom: 1px solid var(--nb-rule); }
   .guideRail .guideRailGroup[data-accordion] .guideRailPanel:not([hidden]) { grid-template-columns: repeat(auto-fill, minmax(min(100%, 140px), 1fr)); }
+  /* Stacked above the sheet the rail is already a compact grid, so it does not collapse. */
+  .guideRailTop { display: none; }
 }
 
 /* ---------- API Docs, richer sheet (2026-11-30): header with logo and install, API anatomy, and four tabs. ---------- */
