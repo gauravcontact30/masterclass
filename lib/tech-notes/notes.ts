@@ -21,6 +21,11 @@ import PATHS_A from "./paths/a";
 import PATHS_B from "./paths/b";
 import PATHS_C from "./paths/c";
 import PATHS_D from "./paths/d";
+import { enrich, type EnrichPack } from "./enrich/source";
+import ENRICH_FRONTEND from "./enrich/frontend";
+import ENRICH_BACKEND from "./enrich/backend";
+import ENRICH_DATA from "./enrich/data";
+import ENRICH_AUTH from "./enrich/auth";
 import { VOCAB, vocabFor } from "./vocab";
 import { prepFor } from "./prep";
 import { industryCases } from "./industry-cases";
@@ -29,6 +34,8 @@ import { techQuestions } from "./interview-bank";
 const PROFILES = { ...PROFILES_A, ...PROFILES_B, ...PROFILES_C, ...PROFILES_D };
 /** Each technology's learning path (prerequisites, outcomes, projects, cheat sheet), user request 2026-12-10. */
 const PATHS = { ...PATHS_A, ...PATHS_B, ...PATHS_C, ...PATHS_D };
+/** In-depth study material by topic title (user request 2026-12-10), one pack per category as it is written. */
+export const ENRICH: EnrichPack[] = [ENRICH_FRONTEND, ENRICH_BACKEND, ENRICH_DATA, ENRICH_AUTH];
 export const techProfile = (tech: TechId): TechProfile => PROFILES[tech] ?? { overview: "", features: [], takeaways: [], cases: [] };
 
 /*
@@ -102,7 +109,8 @@ export function buildTopic(src: TopicSrc, index: number, techIndex = 0): TechTop
 export async function loadTechBook(tech: TechId): Promise<TechBook> {
   const pack = (await PACKS[techInfo(tech).category]()).default;
   // The in-depth topics first, then the rest of the syllabus; units keep the order they first appear in.
-  const all = [...(pack[tech] ?? []), ...(OUTLINE_A[tech] ?? []), ...(OUTLINE_B[tech] ?? []), ...MORE.flatMap(more => more[tech] ?? [])];
+  const extra = Object.assign({}, ...ENRICH.map(e => e[tech] ?? {})) as Record<string, Parameters<typeof enrich>[1]>;
+  const all = [...(pack[tech] ?? []), ...(OUTLINE_A[tech] ?? []), ...(OUTLINE_B[tech] ?? []), ...MORE.flatMap(more => more[tech] ?? [])].map(src => enrich(src, extra[src.t]));
   const unitOrder = [...new Set(all.map(t => t.u))];
   const topics = all.map((src, n) => ({ src, n })).sort((x, y) => unitOrder.indexOf(x.src.u) - unitOrder.indexOf(y.src.u) || x.n - y.n).map(({ src }, index) => buildTopic(src, index, TECH_IDS.indexOf(tech)));
   const units = [...new Set(topics.map(t => t.unit))];
