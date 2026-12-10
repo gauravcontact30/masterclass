@@ -26,6 +26,11 @@ import ENRICH_FRONTEND from "./enrich/frontend";
 import ENRICH_BACKEND from "./enrich/backend";
 import ENRICH_DATA from "./enrich/data";
 import ENRICH_AUTH from "./enrich/auth";
+import ENRICH_AUTOMATION from "./enrich/automation";
+import ENRICH_FOUNDATIONS from "./enrich/foundations";
+import ENRICH_AITESTING from "./enrich/aitesting";
+import ENRICH_TESTING from "./enrich/testing";
+import ENRICH_AGENTIC from "./enrich/agentic";
 import { VOCAB, vocabFor } from "./vocab";
 import { prepFor } from "./prep";
 import { industryCases } from "./industry-cases";
@@ -35,7 +40,7 @@ const PROFILES = { ...PROFILES_A, ...PROFILES_B, ...PROFILES_C, ...PROFILES_D };
 /** Each technology's learning path (prerequisites, outcomes, projects, cheat sheet), user request 2026-12-10. */
 const PATHS = { ...PATHS_A, ...PATHS_B, ...PATHS_C, ...PATHS_D };
 /** In-depth study material by topic title (user request 2026-12-10), one pack per category as it is written. */
-export const ENRICH: EnrichPack[] = [ENRICH_FRONTEND, ENRICH_BACKEND, ENRICH_DATA, ENRICH_AUTH];
+export const ENRICH: EnrichPack[] = [ENRICH_FRONTEND, ENRICH_BACKEND, ENRICH_DATA, ENRICH_AUTH, ENRICH_AUTOMATION, ENRICH_FOUNDATIONS, ENRICH_AITESTING, ENRICH_TESTING, ENRICH_AGENTIC];
 export const techProfile = (tech: TechId): TechProfile => PROFILES[tech] ?? { overview: "", features: [], takeaways: [], cases: [] };
 
 /*

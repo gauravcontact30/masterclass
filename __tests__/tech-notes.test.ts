@@ -155,7 +155,8 @@ describe("structured notes, the IDE codebase and more interview questions (2026-
     expect(JSON.parse(files.find(f => f.path === "/package.json")!.code).scripts.start).toContain("node");
     const java = (await loadTechBook("selenium")).topics.find(t => t.code.some(c => c.lang === "java"));
     if (java) expect(topicCodebase("Selenium", java).files.some(f => f.path === "/pom.xml")).toBe(true);
-    const concept = (await loadTechBook("langchain")).topics.find(t => !t.code.length)!;
+    // A concept topic without code opens on its README (enrichment gave every LangChain topic code, so build one).
+    const concept = { ...(await loadTechBook("langchain")).topics[0], code: [] };
     expect(topicCodebase("LangChain", concept)).toMatchObject({ entry: "/README.md" });
     for (const file of files) { expect(file.path).toMatch(/^\/[\w./-]+$/); expect(file.code.length).toBeLessThanOrEqual(6000); }
   });

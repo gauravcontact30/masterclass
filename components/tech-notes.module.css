@@ -426,3 +426,88 @@
   .heroSide { animation: heroRise .7s cubic-bezier(.2, .7, .2, 1) .15s both; }
 }
 @keyframes heroRise { from { opacity: 0; translate: 0 10px; } to { opacity: 1; translate: 0 0; } }
+
+/* ── Syllabus sidebar (redesigned on user request 2026-12-10): unit cards with a numbered badge and a progress ring,
+   topics on a timeline with numbered stops, and the open topic's key ideas in a compact numbered card. Scoped to Tech
+   Notes: the shared subject-notes tree styles stay as they are for the exam notes. ── */
+.nav { gap: 8px; }
+.nav .navUnit { gap: 0; padding: 4px; border: 1px solid var(--line); border-radius: 14px; background: #fff; transition: border-color .18s ease, box-shadow .18s ease; }
+.nav .navUnit:has(> .navHead[aria-expanded="true"]) { border-color: var(--s-edge); box-shadow: 0 10px 22px -20px rgba(20, 20, 30, .5); }
+.nav .navUnit[data-flat] { padding: 4px 0; border: 0; background: transparent; box-shadow: none; }
+
+.nav .navHead { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: 9px; padding: 7px 8px; border-radius: 10px; color: var(--muted); cursor: pointer; transition: background-color .15s ease; }
+.nav .navHead:hover { background: var(--wash); }
+.nav .navHead[aria-expanded="true"] { background: linear-gradient(100deg, var(--s-soft), transparent 85%); }
+.nav .navHead:focus-visible { outline: 2px solid var(--s); outline-offset: 1px; }
+.nav .navHead svg { rotate: none; }
+.nav .navHead > svg:last-child { color: var(--muted); transition: rotate .2s ease; }
+.nav .navHead[aria-expanded="true"] > svg:last-child { rotate: 90deg; color: var(--s); }
+.navNo { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 9px; background: linear-gradient(140deg, var(--s), color-mix(in srgb, var(--s) 70%, #000)); color: #fff; font-size: 11px; font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: .02em; box-shadow: 0 6px 12px -8px var(--s); }
+.navUnit[data-complete] .navNo { background: linear-gradient(140deg, var(--right), color-mix(in srgb, var(--right) 70%, #000)); box-shadow: 0 6px 12px -8px var(--right); }
+.navName { display: grid; gap: 1px; min-width: 0; }
+.nav .navName b { overflow: hidden; font-size: 13px; font-weight: 700; line-height: 1.25; color: var(--ink); text-overflow: ellipsis; white-space: nowrap; }
+.nav .navName small { margin: 0; font-size: 11px; font-weight: 600; color: var(--muted); font-variant-numeric: tabular-nums; }
+.navRing { --p: 0; display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: conic-gradient(var(--right) calc(var(--p) * 1%), var(--line) 0); -webkit-mask: radial-gradient(circle, transparent 5px, #000 5.5px); mask: radial-gradient(circle, transparent 5px, #000 5.5px); }
+.navUnit[data-complete] .navRing { background: var(--right); color: #fff; -webkit-mask: none; mask: none; }
+
+/* Topics: a timeline of numbered stops. */
+.nav .navUnit ol { position: relative; gap: 2px; margin: 4px 0 2px; padding: 0 2px; border-left: 0; }
+.nav .navUnit ol::before { content: ""; position: absolute; top: 14px; bottom: 14px; left: 22px; width: 0; border-left: 1.5px dashed var(--line-2, var(--line)); }
+.nav .navUnit[data-flat] ol::before { display: none; }
+.nav .navUnit ol > li > button { grid-template-columns: 24px minmax(0, 1fr) auto; align-items: start; gap: 9px; padding: 8px 9px 8px 8px; border-radius: 11px; font-size: 13px; line-height: 1.32; transition: background-color .15s ease, box-shadow .15s ease, translate .15s ease; }
+.nav .navUnit ol > li > button::after { display: none; }
+.nav .navUnit ol > li > button:hover { background: var(--wash); }
+.nav .navUnit ol > li > button:hover > span:first-child { border-color: var(--s-edge); color: var(--s); }
+.nav .navUnit ol > li > button:focus-visible { outline: 2px solid var(--s); outline-offset: 1px; }
+.nav .navUnit ol > li > button > span:first-child { position: relative; z-index: 1; width: 24px; height: 24px; margin-top: -1px; border: 1px solid var(--line); background: #fff; color: var(--muted); font-size: 10.5px; transition: border-color .15s ease, color .15s ease, box-shadow .15s ease; }
+.nav .navUnit ol > li > button[data-done] > span:first-child { border-color: var(--right); background: var(--right); color: #fff; }
+.nav .navUnit ol > li > button[aria-current] { background: linear-gradient(100deg, var(--s-soft), #fff 92%); color: var(--ink); font-weight: 600; box-shadow: inset 0 0 0 1px var(--s-edge), 0 8px 18px -16px var(--s); }
+.nav .navUnit ol > li > button[aria-current]::before { content: ""; position: absolute; top: 9px; bottom: 9px; left: -2px; width: 3px; border-radius: 3px; background: var(--s); }
+.nav .navUnit ol > li > button[aria-current] > span:first-child { border-color: var(--s); background: var(--s); color: #fff; box-shadow: 0 0 0 3px color-mix(in srgb, var(--s) 18%, transparent); }
+.nav .navUnit ol > li > button[data-locked] > span:first-child { border-color: transparent; background: var(--wash); }
+.nav .navUnit ol > li > button[aria-current] [class*="chapterTitle"] { font-weight: 700; }
+.nav [class*="topicMeta"] { gap: 4px 6px; margin-top: 1px; }
+.nav .hot { padding: 0 6px; border-radius: 99px; background: #fdeee6 !important; font-size: 10px; }
+.navCount { display: inline-flex; align-items: center; gap: 3px; }
+.navCount svg { color: var(--s); opacity: .8; }
+
+/* The open topic's key ideas. */
+.peek { margin: 3px 6px 8px 38px; padding: 9px 10px 10px; border: 1px solid var(--s-edge); border-radius: 12px; background: linear-gradient(180deg, var(--s-soft), #fff 75%); animation: peekIn .22s ease both; }
+.peek:not([data-open]) { border-style: dashed; background: #fff; }
+.peekHead { display: flex; align-items: center; gap: 5px; margin: 0 0 7px; font-size: 10.5px; font-weight: 750; letter-spacing: .06em; text-transform: uppercase; color: var(--s); }
+.peekHead b { margin-left: auto; padding: 0 7px; border-radius: 99px; background: #fff; box-shadow: inset 0 0 0 1px var(--s-edge); font-size: 10.5px; letter-spacing: 0; font-variant-numeric: tabular-nums; }
+.peekList { display: grid; gap: 7px; margin: 0; padding: 0; list-style: none; }
+.peekList li { display: grid; grid-template-columns: 17px minmax(0, 1fr); align-items: start; gap: 7px; }
+.peekList span { display: grid; place-items: center; width: 17px; height: 17px; margin-top: 1px; border-radius: 6px; background: #fff; box-shadow: inset 0 0 0 1px var(--s-edge); color: var(--s); font-size: 9.5px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.peekList p { display: -webkit-box; margin: 0; overflow: hidden; font-size: 12px; line-height: 1.45; color: var(--read); -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
+.peekList li:hover p { -webkit-line-clamp: unset; }
+@keyframes peekIn { from { opacity: 0; translate: 0 -4px; } to { opacity: 1; translate: 0 0; } }
+@media (prefers-reduced-motion: reduce) { .peek { animation: none; } .nav .navHead > svg:last-child, .nav .navUnit ol > li > button { transition: none; } }
+
+/* Walkthrough levels (user request 2026-12-10): Simple, Hard and Complex as an Apple-style segmented control, each
+   opening a complete project in the light IDE. Level colours: green, amber, purple, as macOS system tints. */
+.levels { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; padding: 4px; border-radius: 14px; background: #f0f1f5; border: 1px solid #e4e7ee; }
+.level { --tint: #30a46c; display: grid; grid-template-columns: auto 1fr; align-items: center; column-gap: 8px; row-gap: 1px; padding: 9px 12px; border: 0; border-radius: 10px; background: transparent; color: #3a3f4a; text-align: left; cursor: pointer; transition: background .18s ease, box-shadow .18s ease, color .18s ease; }
+.level[data-level="hard"] { --tint: #d97a00; }
+.level[data-level="complex"] { --tint: #8e4ec6; }
+.level b { font-size: 14px; font-weight: 650; letter-spacing: -.01em; }
+.level small { grid-column: 2; font-size: 12px; color: #6e7480; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.levelDot { grid-row: span 2; width: 10px; height: 10px; border-radius: 50%; background: var(--tint); opacity: .45; box-shadow: 0 0 0 3px color-mix(in srgb, var(--tint) 16%, transparent); transition: opacity .18s ease; }
+.level:hover { background: rgba(255, 255, 255, .6); }
+.level[aria-selected="true"] { background: #fff; color: #1d1d1f; box-shadow: 0 1px 2px rgba(16, 24, 40, .08), 0 6px 16px -10px rgba(16, 24, 40, .35); }
+.level[aria-selected="true"] .levelDot { opacity: 1; }
+.level:focus-visible { outline: 2px solid #0a84ff; outline-offset: 1px; }
+.levelPanel { display: grid; gap: 10px; animation: levelIn .22s ease; }
+.levelInfo { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 10px 14px; border-radius: 12px; border: 1px solid #e8eaf0; background: #fff; border-left: 3px solid #30a46c; }
+.levelPanel[data-level="hard"] .levelInfo { border-left-color: #d97a00; }
+.levelPanel[data-level="complex"] .levelInfo { border-left-color: #8e4ec6; }
+.levelInfo p { margin: 0; font-size: 14px; line-height: 1.55; color: #555b66; }
+.levelInfo p b { display: block; margin-bottom: 2px; font-size: 14.5px; font-weight: 650; color: #1d1d1f; }
+.levelMeta { flex: none; padding: 3px 9px; border-radius: 999px; background: #f2f3f7; font-size: 12px; font-variant-numeric: tabular-nums; color: #555b66; white-space: nowrap; }
+.walkExplainToggle { justify-self: start; display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px; border: 1px solid #e4e7ee; border-radius: 999px; background: #fff; font-size: 13.5px; font-weight: 550; color: #0a64d6; cursor: pointer; }
+.walkExplainToggle:hover { background: #f5f8ff; }
+.walkExplainToggle svg { transition: transform .18s ease; }
+.walkExplainToggle svg[data-open] { transform: rotate(90deg); }
+@keyframes levelIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+@media (max-width: 640px) { .level small { display: none; } .levelInfo { flex-direction: column; } }
+@media (prefers-reduced-motion: reduce) { .levelPanel { animation: none; } .level, .walkExplainToggle svg { transition: none; } }

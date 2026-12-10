@@ -32,12 +32,16 @@ function imports(code: string, family: Kind["family"]) {
   return [];
 }
 
-export function topicCodebase(techName: string, topic: Pick<TechTopic, "title" | "unit" | "code" | "notes" | "tips">): { files: AnswerFile[]; entry: string } {
+/** A code block; `file` (e.g. "chain.py") keeps an authored file name instead of one made from the title. */
+type Block = TechTopic["code"][number] & { file?: string };
+
+export function topicCodebase(techName: string, topic: Pick<TechTopic, "title" | "unit" | "notes" | "tips"> & { code: Block[] }): { files: AnswerFile[]; entry: string } {
   const used = new Set<string>();
   const sources = topic.code.map((block, index) => {
     const kind = KIND[block.lang.toLowerCase()] ?? { ext: "txt", dir: "src", family: "other" as const };
+    const named = block.file && /^[\w.-]+$/.test(block.file) ? block.file : null;
     const base = kind.family === "java" ? (block.src.match(/\bclass\s+(\w+)/)?.[1] ?? `${pascal(block.title)}Test`) : kind.family === "rust" && index === 0 && /fn main\s*\(/.test(block.src) ? "main" : slug(block.title);
-    let path = `/${kind.dir}/${base}.${kind.ext}`;
+    let path = named ? `/${kind.dir}/${named}` : `/${kind.dir}/${base}.${kind.ext}`;
     for (let n = 2; used.has(path); n++) path = `/${kind.dir}/${base}-${n}.${kind.ext}`;
     used.add(path);
     return { path, code: block.src, note: block.title.slice(0, 200), kind, title: block.title };

@@ -14,8 +14,13 @@ const FRONTEND: TechId[] = ["react", "nextjs", "vue", "zustand", "redux-toolkit"
 const BACKEND: TechId[] = ["nodejs", "nestjs", "fastapi", "graphql", "pydantic", "zod", "conform"];
 const DATA: TechId[] = ["numpy", "pandas", "redis", "upstash", "neon", "supabase"];
 const AUTH: TechId[] = ["clerk", "kinde", "better-auth", "arcjet"];
+const AUTOMATION: TechId[] = ["n8n", "inngest", "celery"];
+const FOUNDATIONS: TechId[] = ["system-design", "dsa"];
+const AITESTING: TechId[] = ["applitools", "mabl", "testim"];
+const TESTING: TechId[] = ["jest", "vitest", "rtl", "playwright", "cypress", "selenium", "rest-assured", "appium", "junit5", "pytest", "robot-framework"];
+const AGENTIC: TechId[] = ["langchain"];
 /** Categories whose every topic has been written in depth. */
-const DONE: TechId[] = [...FRONTEND, ...BACKEND, ...DATA, ...AUTH];
+const DONE: TechId[] = [...FRONTEND, ...BACKEND, ...DATA, ...AUTH, ...AUTOMATION, ...FOUNDATIONS, ...AITESTING, ...TESTING, ...AGENTIC];
 
 test("every topic of a finished category has structured notes, tips, code, a quiz and interview questions", async () => {
   const gaps: string[] = [];

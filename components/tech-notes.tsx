@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import Link from "@/components/site-link";
 import { toast } from "sonner";
@@ -14,6 +14,7 @@ import { CodeFiles } from "./code-files";
 import { topicCodebase } from "@/lib/tech-notes/codebase";
 import { highlightLines } from "@/lib/code-highlight";
 import type { Walkthrough } from "@/lib/tech-notes/walkthroughs";
+import type { WalkLevel, WalkProject } from "@/lib/tech-notes/walk-projects";
 import { SmartSearch } from "./smart-search";
 import { JumpNav } from "./section-jump-nav";
 import { TechNotesPath } from "./tech-notes-path";
@@ -274,23 +275,30 @@ function Tree({ units, topics, all, current, done, marked, onOpen, searching, fr
         <span className={styles.topicMeta} aria-hidden="true">
           <span className={styles.miniStars} data-stars={x.stars}>{[1, 2, 3, 4, 5].map(n => <Star key={n} size={10} data-on={n <= x.stars || undefined} />)}</span>
           {x.asked === "most" && <em className={own.hot}><Flame size={10} />{t("Most asked", "सबसे ज़्यादा")}</em>}
-          {!x.locked && <small>{x.interview.length + x.mcqs.length} {t("questions", "प्रश्न")}</small>}
+          {!x.locked && <small className={own.navCount}><MessagesSquare size={10} aria-hidden="true" />{x.interview.length + x.mcqs.length}</small>}
           {x.branch && <em>{x.branch}</em>}{x.id === free && <em className={styles.freeTag}>{t("Free", "मुफ़्त")}</em>}
         </span>
       </span>
       {marked(x.id) && <BookmarkCheck size={14} className={styles.markIcon} aria-label={t("Bookmarked", "बुकमार्क")} />}
     </button>
-    {(isOpen || searching) && x.ideas.length > 0 && <ul className={styles.points}>{x.ideas.map((idea, i) => <li key={`${i}:${idea}`}>{idea}</li>)}</ul>}
+    {/* The open topic's key ideas as a compact numbered card under its row (redesigned on user request 2026-12-10). */}
+    {(isOpen || searching) && x.ideas.length > 0 && <div className={own.peek} data-open={isOpen || undefined}>
+      <p className={own.peekHead}><Lightbulb size={12} aria-hidden="true" />{t("Key ideas", "मुख्य विचार")}<b>{x.ideas.length}</b></p>
+      <ol className={own.peekList}>{x.ideas.map((idea, i) => <li key={`${i}:${idea}`}><span aria-hidden="true">{i + 1}</span><p>{idea}</p></li>)}</ol>
+    </div>}
   </li>; };
-  if (flat) return <div className={styles.tree}><section className={styles.unit} data-flat=""><ol>{topics.map(row)}</ol></section></div>;
-  return <div className={styles.tree}>
+  if (flat) return <div className={`${styles.tree} ${own.nav}`}><section className={`${styles.unit} ${own.navUnit}`} data-flat=""><ol>{topics.map(row)}</ol></section></div>;
+  return <div className={`${styles.tree} ${own.nav}`}>
     {units.filter(unit => topics.some(x => x.unit === unit)).map(unit => {
       const closed = shut.has(unit) && !searching;
       const total = all.filter(x => x.unit === unit).length, finished = all.filter(x => x.unit === unit && done(x.id)).length;
-      return <section key={unit} className={styles.unit}>
-        <button type="button" className={styles.unitHead} aria-expanded={!closed} onClick={() => setShut(s => { const n = new Set(s); if (n.has(unit)) n.delete(unit); else n.add(unit); return n; })}>
-          <ChevronRight size={14} aria-hidden="true" /><b>{unit}</b>
-          <small><span className={styles.unitBar} aria-hidden="true"><i style={{ width: `${total ? finished / total * 100 : 0}%` }} /></span>{finished}/{total}</small>
+      const pct = total ? Math.round(finished / total * 100) : 0;
+      return <section key={unit} className={`${styles.unit} ${own.navUnit}`} data-complete={total > 0 && finished === total || undefined}>
+        <button type="button" className={`${styles.unitHead} ${own.navHead}`} aria-expanded={!closed} onClick={() => setShut(s => { const n = new Set(s); if (n.has(unit)) n.delete(unit); else n.add(unit); return n; })}>
+          <span className={own.navNo} aria-hidden="true">{String(units.indexOf(unit) + 1).padStart(2, "0")}</span>
+          <span className={own.navName}><b>{unit}</b><small>{finished}/{total} {t("done", "पूरे")}</small></span>
+          <span className={own.navRing} style={{ "--p": pct } as React.CSSProperties} role="img" aria-label={t(`${pct}% done`, `${pct}% पूरा`)}>{finished === total && total > 0 && <Check size={11} aria-hidden="true" />}</span>
+          <ChevronRight size={14} aria-hidden="true" />
         </button>
         {!closed && <ol>{topics.filter(x => x.unit === unit).map(row)}</ol>}
       </section>;
@@ -426,7 +434,7 @@ function Sheet({ techId, techName, profile, words, questions, all, topic, number
 
     <section id="tn-prep" className={styles.part} aria-labelledby="tn-prep-title">
       <h3 id="tn-prep-title"><GraduationCap size={17} aria-hidden="true" />{t("Interview prep for top companies", "शीर्ष कंपनियों के इंटरव्यू की तैयारी")}</h3>
-      <Prep key={techName} techId={techId} profile={profile} techName={techName} onOpenTopic={title => { const hit = all.find(x => x.title === title); if (hit) onOpen(hit.id); }} />
+      <Prep key={techName} techId={techId} profile={profile} techName={techName} topics={all} onOpenTopic={title => { const hit = all.find(x => x.title === title); if (hit) onOpen(hit.id); }} />
     </section>
 
     <section id="tn-cases" className={styles.part} aria-labelledby="tn-cases-title">
@@ -701,7 +709,7 @@ function Subjective({ rows }: { rows: (TechTopic["interview"][number] & { from?:
  * Step by step interview preparation (user request 2026-12-09): the most-asked topics to master first (each opens its
  * notes), the steps in order, and what well-known employers' interview loops tend to focus on.
  */
-function Prep({ techId, profile, techName, onOpenTopic }: { techId: string; profile: TechProfile | null; techName: string; onOpenTopic: (title: string) => void }) {
+function Prep({ techId, profile, techName, topics, onOpenTopic }: { techId: string; profile: TechProfile | null; techName: string; topics: TechTopic[]; onOpenTopic: (title: string) => void }) {
   const { t } = useT();
   const prep = profile?.prep;
   if (!prep) return <p className={styles.note}>{t("The prep guide for this technology is on its way.", "इस तकनीक की तैयारी गाइड जल्द आएगी।")}</p>;
@@ -710,7 +718,7 @@ function Prep({ techId, profile, techName, onOpenTopic }: { techId: string; prof
       <p className={own.prepHead}><Target size={14} aria-hidden="true" />{t(`Master these ${techName} topics first`, `पहले ये ${techName} विषय पक्के करें`)}</p>
       <ol>{prep.focus.map((title, i) => <li key={title}><button type="button" onClick={() => onOpenTopic(title)}><span aria-hidden="true">{i + 1}</span>{title}</button></li>)}</ol>
     </div>
-    <Walkthroughs techId={techId} techName={techName} />
+    <Walkthroughs techId={techId} techName={techName} topics={topics} />
     <div className={own.prepCompanies}>
       <p className={own.prepHead}><Route size={14} aria-hidden="true" />{t("What top companies' interviews focus on", "शीर्ष कंपनियों के इंटरव्यू किस पर ध्यान देते हैं")}</p>
       <ul>{prep.companies.map(c => <li key={c.name}><b>{c.name}</b><span>{c.focus}</span></li>)}</ul>
@@ -724,23 +732,80 @@ function Prep({ techId, profile, techName, onOpenTopic }: { techId: string; prof
  * the technology in a light Apple-style editor, every line beside its explanation. Loaded on demand. Pointing at or
  * focusing a line highlights it; the switch hides the notes to practise explaining the code yourself.
  */
-function Walkthroughs({ techId, techName }: { techId: string; techName: string }) {
+function Walkthroughs({ techId, techName, topics }: { techId: string; techName: string; topics: TechTopic[] }) {
   const { t } = useT();
-  const [walks, setWalks] = useState<Walkthrough[] | null>(null);
+  type Loaded = { walks: Walkthrough[]; build: typeof import("@/lib/tech-notes/walk-projects").walkProjects | null };
+  const [loaded, setLoaded] = useState<Loaded | null>(null);
   useEffect(() => {
     let live = true;
-    import("@/lib/tech-notes/walkthroughs").then(m => { if (live) setWalks(m.walkthroughsFor(techId)); }, () => { if (live) setWalks([]); });
+    Promise.all([import("@/lib/tech-notes/walkthroughs"), import("@/lib/tech-notes/walk-projects")]).then(
+      ([w, p]) => { if (live) setLoaded({ walks: w.walkthroughsFor(techId), build: p.walkProjects }); },
+      () => { if (live) setLoaded({ walks: [], build: null }); });
     return () => { live = false; };
   }, [techId]);
-  if (walks === null) return <p className={styles.note} aria-busy="true">{t("Loading code walkthroughs…", "कोड वॉकथ्रू लोड हो रहे हैं…")}</p>;
-  if (!walks.length) return null;
+  const projects = useMemo(() => loaded?.build ? loaded.walks.map(walk => loaded.build!(techId, techName, walk, topics)) : [], [loaded, techId, techName, topics]);
+  if (loaded === null) return <p className={styles.note} aria-busy="true">{t("Loading code walkthroughs…", "कोड वॉकथ्रू लोड हो रहे हैं…")}</p>;
+  if (!loaded.walks.length) return null;
   return <div className={own.walks}>
-    <p className={own.prepHead}><Code2 size={14} aria-hidden="true" />{t(`${techName} interview code, line by line`, `${techName} इंटरव्यू कोड, पंक्ति दर पंक्ति`)}</p>
-    {walks.map(walk => <WalkCard key={walk.title} walk={walk} />)}
+    <p className={own.prepHead}><Code2 size={14} aria-hidden="true" />{t(`${techName} interview code: Simple, Hard and Complex projects`, `${techName} इंटरव्यू कोड: सरल, कठिन और जटिल प्रोजेक्ट`)}</p>
+    {loaded.walks.map((walk, i) => <WalkCard key={walk.title} walk={walk} projects={projects[i] ?? []} />)}
   </div>;
 }
 
-function WalkCard({ walk }: { walk: Walkthrough }) {
+const LEVEL_TEXT: Record<WalkLevel, { en: string; hi: string; hintEn: string; hintHi: string }> = {
+  simple: { en: "Simple", hi: "सरल", hintEn: "The core idea, runnable", hintHi: "मूल विचार, चलाने योग्य" },
+  hard: { en: "Hard", hi: "कठिन", hintEn: "Features working together", hintHi: "कई फ़ीचर एक साथ" },
+  complex: { en: "Complex", hi: "जटिल", hintEn: "Production-shaped codebase", hintHi: "प्रोडक्शन जैसा कोडबेस" },
+};
+
+/**
+ * One interview task as three complete projects (user request 2026-12-10): Simple, Hard and Complex tabs, each opening
+ * its codebase in the light Apple-style IDE with a file sidebar and file tabs. The line-by-line explanation of the
+ * interview file stays one click away.
+ */
+function WalkCard({ walk, projects }: { walk: Walkthrough; projects: WalkProject[] }) {
+  const { t } = useT();
+  const id = useId();
+  const [level, setLevel] = useState<WalkLevel>("simple");
+  const [explain, setExplain] = useState(false);
+  const tabRefs = useRef<Record<string, HTMLButtonElement | null>>({});
+  const project = projects.find(p => p.level === level) ?? projects[0];
+  const onTabKey = (event: React.KeyboardEvent, index: number) => {
+    const next = event.key === "ArrowRight" ? (index + 1) % projects.length : event.key === "ArrowLeft" ? (index + projects.length - 1) % projects.length : event.key === "Home" ? 0 : event.key === "End" ? projects.length - 1 : null;
+    if (next === null) return;
+    event.preventDefault(); setLevel(projects[next].level); tabRefs.current[projects[next].level]?.focus();
+  };
+  const sources = project ? project.files.filter(f => !/(?:^|\/)(?:readme\.md|notes\.md|\.env\.example|requirements\.txt|package\.json|pyproject\.toml|pom\.xml|cargo\.toml|dockerfile)$/i.test(f.path)).length : 0;
+  return <article className={own.walk}>
+    <header className={own.walkHead}>
+      <span className={own.walkBadge} aria-hidden="true"><FileCode2 size={18} /></span>
+      <div><h4>{walk.title}</h4><p>{walk.intro}</p></div>
+    </header>
+    {project && <>
+      <div className={own.levels} role="tablist" aria-label={t(`${walk.title}: example level`, `${walk.title}: उदाहरण का स्तर`)}>
+        {projects.map((p, index) => { const text = LEVEL_TEXT[p.level]; return <button key={p.level} type="button" role="tab" id={`${id}-${p.level}`} aria-controls={`${id}-panel`}
+          aria-selected={p.level === level} tabIndex={p.level === level ? 0 : -1} data-level={p.level} className={own.level}
+          ref={el => { tabRefs.current[p.level] = el; }} onClick={() => setLevel(p.level)} onKeyDown={event => onTabKey(event, index)}>
+          <span className={own.levelDot} aria-hidden="true" /><b>{t(text.en, text.hi)}</b><small>{t(text.hintEn, text.hintHi)}</small>
+        </button>; })}
+      </div>
+      <div className={own.levelPanel} id={`${id}-panel`} role="tabpanel" aria-labelledby={`${id}-${level}`} data-level={level}>
+        <div className={own.levelInfo}>
+          <p><b>{project.title}</b>{project.summary}</p>
+          <span className={own.levelMeta}>{t(`${project.files.length} files · ${sources} source`, `${project.files.length} फ़ाइलें · ${sources} सोर्स`)}</span>
+        </div>
+        <CodeFiles key={`${walk.title}:${level}`} files={project.files} initialPath={project.entry} skin="apple" annotate={false} label={`${walk.title} · ${t(LEVEL_TEXT[level].en, LEVEL_TEXT[level].hi)}`} className={own.ide} />
+      </div>
+    </>}
+    <button type="button" className={own.walkExplainToggle} aria-expanded={explain} onClick={() => setExplain(v => !v)}>
+      <ChevronRight size={14} aria-hidden="true" data-open={explain || undefined} />{t(`Explain ${walk.file} line by line`, `${walk.file} को पंक्ति दर पंक्ति समझें`)}
+    </button>
+    {explain && <WalkLines walk={walk} />}
+    <div className={own.walkTakeaway}><span className={own.walkTakeIcon} aria-hidden="true"><Lightbulb size={15} /></span><div><b>{t("Quick help · say this in the interview", "त्वरित सहायता · इंटरव्यू में यह कहें")}</b><p>{walk.takeaway}</p></div></div>
+  </article>;
+}
+
+function WalkLines({ walk }: { walk: Walkthrough }) {
   const { t } = useT();
   const noted = useMemo(() => walk.lines.flatMap(([, note], i) => note ? [i] : []), [walk]);
   const [line, setLine] = useState(noted[0] ?? 0);
@@ -757,12 +822,7 @@ function WalkCard({ walk }: { walk: Walkthrough }) {
   const copy = async () => { try { await navigator.clipboard.writeText(code); setCopied(true); setTimeout(() => setCopied(false), 1800); } catch { /* clipboard blocked */ } };
   const lang = walk.file.split(".").pop()?.toUpperCase() ?? "";
   const note = walk.lines[line]?.[1] ?? "";
-  return <article className={own.walk}>
-    <header className={own.walkHead}>
-      <span className={own.walkBadge} aria-hidden="true"><FileCode2 size={18} /></span>
-      <div><h4>{walk.title}</h4><p>{walk.intro}</p></div>
-    </header>
-    <div className={own.walkIde} data-inspector={inspector || undefined}>
+  return <div className={own.walkIde} data-inspector={inspector || undefined}>
       <div className={own.walkBar}>
         <span className={own.walkLights} aria-hidden="true"><i /><i /><i /></span>
         <span className={own.walkTab}><FileCode2 size={13} aria-hidden="true" />{walk.file}</span>
@@ -790,9 +850,7 @@ function WalkCard({ walk }: { walk: Walkthrough }) {
         </aside>}
       </div>
       <div className={own.walkStatus} aria-hidden="true"><span>{lang}</span><span>UTF-8</span><span>{t(`Ln ${line + 1}`, `पंक्ति ${line + 1}`)}</span></div>
-    </div>
-    <div className={own.walkTakeaway}><span className={own.walkTakeIcon} aria-hidden="true"><Lightbulb size={15} /></span><div><b>{t("Quick help · say this in the interview", "त्वरित सहायता · इंटरव्यू में यह कहें")}</b><p>{walk.takeaway}</p></div></div>
-  </article>;
+    </div>;
 }
 
 const PanelRightIcon = ({ open }: { open: boolean }) => open ? <PanelLeftOpen size={13} aria-hidden="true" style={{ rotate: "180deg" }} /> : <PanelLeftClose size={13} aria-hidden="true" style={{ rotate: "180deg" }} />;
