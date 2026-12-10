@@ -767,34 +767,44 @@ function WalkCard({ walk, projects }: { walk: Walkthrough; projects: WalkProject
   const { t } = useT();
   const id = useId();
   const [level, setLevel] = useState<WalkLevel>("simple");
+  const [picked, setPicked] = useState<Record<WalkLevel, number>>({ simple: 0, hard: 0, complex: 0 });
   const [explain, setExplain] = useState(false);
   const tabRefs = useRef<Record<string, HTMLButtonElement | null>>({});
-  const project = projects.find(p => p.level === level) ?? projects[0];
-  const onTabKey = (event: React.KeyboardEvent, index: number) => {
-    const next = event.key === "ArrowRight" ? (index + 1) % projects.length : event.key === "ArrowLeft" ? (index + projects.length - 1) % projects.length : event.key === "Home" ? 0 : event.key === "End" ? projects.length - 1 : null;
+  const current = projects.find(p => p.level === level) ?? projects[0];
+  const examples = current?.examples ?? [];
+  const index = Math.min(picked[current?.level ?? "simple"], Math.max(0, examples.length - 1));
+  const example = examples[index];
+  const onTabKey = (event: React.KeyboardEvent, at: number) => {
+    const next = event.key === "ArrowRight" ? (at + 1) % projects.length : event.key === "ArrowLeft" ? (at + projects.length - 1) % projects.length : event.key === "Home" ? 0 : event.key === "End" ? projects.length - 1 : null;
     if (next === null) return;
     event.preventDefault(); setLevel(projects[next].level); tabRefs.current[projects[next].level]?.focus();
   };
-  const sources = project ? project.files.filter(f => !/(?:^|\/)(?:readme\.md|notes\.md|\.env\.example|requirements\.txt|package\.json|pyproject\.toml|pom\.xml|cargo\.toml|dockerfile)$/i.test(f.path)).length : 0;
+  const sources = example ? example.files.filter(f => !/(?:^|\/)(?:readme\.md|notes\.md|\.env\.example|requirements\.txt|package\.json|pyproject\.toml|pom\.xml|cargo\.toml|dockerfile)$/i.test(f.path)).length : 0;
   return <article className={own.walk}>
     <header className={own.walkHead}>
       <span className={own.walkBadge} aria-hidden="true"><FileCode2 size={18} /></span>
       <div><h4>{walk.title}</h4><p>{walk.intro}</p></div>
     </header>
-    {project && <>
+    {current && example && <>
       <div className={own.levels} role="tablist" aria-label={t(`${walk.title}: example level`, `${walk.title}: उदाहरण का स्तर`)}>
-        {projects.map((p, index) => { const text = LEVEL_TEXT[p.level]; return <button key={p.level} type="button" role="tab" id={`${id}-${p.level}`} aria-controls={`${id}-panel`}
+        {projects.map((p, at) => { const text = LEVEL_TEXT[p.level]; return <button key={p.level} type="button" role="tab" id={`${id}-${p.level}`} aria-controls={`${id}-panel`}
           aria-selected={p.level === level} tabIndex={p.level === level ? 0 : -1} data-level={p.level} className={own.level}
-          ref={el => { tabRefs.current[p.level] = el; }} onClick={() => setLevel(p.level)} onKeyDown={event => onTabKey(event, index)}>
-          <span className={own.levelDot} aria-hidden="true" /><b>{t(text.en, text.hi)}</b><small>{t(text.hintEn, text.hintHi)}</small>
+          ref={el => { tabRefs.current[p.level] = el; }} onClick={() => setLevel(p.level)} onKeyDown={event => onTabKey(event, at)}>
+          <span className={own.levelDot} aria-hidden="true" /><b>{t(text.en, text.hi)}<span className={own.levelCount}>{p.examples.length}</span></b><small>{t(text.hintEn, text.hintHi)}</small>
         </button>; })}
       </div>
       <div className={own.levelPanel} id={`${id}-panel`} role="tabpanel" aria-labelledby={`${id}-${level}`} data-level={level}>
+        {examples.length > 1 && <div className={own.examples} role="group" aria-label={t(`${LEVEL_TEXT[level].en} examples`, `${LEVEL_TEXT[level].hi} उदाहरण`)}>
+          {examples.map((ex, at) => <button key={ex.title} type="button" className={own.example} aria-pressed={at === index}
+            onClick={() => setPicked(prev => ({ ...prev, [level]: at }))}>
+            <span className={own.exampleNo} aria-hidden="true">{at + 1}</span><span className={own.exampleTitle}>{ex.title}</span>
+          </button>)}
+        </div>}
         <div className={own.levelInfo}>
-          <p><b>{project.title}</b>{project.summary}</p>
-          <span className={own.levelMeta}>{t(`${project.files.length} files · ${sources} source`, `${project.files.length} फ़ाइलें · ${sources} सोर्स`)}</span>
+          <p><b>{t(`Example ${index + 1} of ${examples.length}`, `उदाहरण ${index + 1} / ${examples.length}`)} · {example.title}</b>{example.summary}</p>
+          <span className={own.levelMeta}>{t(`${example.files.length} files · ${sources} source`, `${example.files.length} फ़ाइलें · ${sources} सोर्स`)}</span>
         </div>
-        <CodeFiles key={`${walk.title}:${level}`} files={project.files} initialPath={project.entry} skin="apple" annotate={false} label={`${walk.title} · ${t(LEVEL_TEXT[level].en, LEVEL_TEXT[level].hi)}`} className={own.ide} />
+        <CodeFiles key={`${walk.title}:${level}:${index}`} files={example.files} initialPath={example.entry} skin="apple" annotate={false} label={`${example.title} · ${t(LEVEL_TEXT[level].en, LEVEL_TEXT[level].hi)}`} className={own.ide} />
       </div>
     </>}
     <button type="button" className={own.walkExplainToggle} aria-expanded={explain} onClick={() => setExplain(v => !v)}>

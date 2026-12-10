@@ -1,5 +1,6 @@
 import type { AnswerFile } from "@/lib/pro-learn/types";
 import type { AuthoredProject, WalkLevel } from "./walk-projects";
+import { complexGuarded, complexSupervisor, hardRouter, hardToolLoop, simpleExtract, simpleResilient } from "./walk-projects-langchain-more";
 
 /*
  * LangChain at three levels, written for this site against LangChain v1 (langchain, langchain-core, langgraph).
@@ -787,5 +788,10 @@ docker build -t support-agent . && docker run -p 8000:8000 --env-file .env suppo
   ],
 };
 
-const projects: Record<WalkLevel, AuthoredProject> = { simple, hard, complex };
+/** Three examples per level, the interview example first. */
+const projects: Record<WalkLevel, AuthoredProject[]> = {
+  simple: [simple, simpleExtract, simpleResilient],
+  hard: [hard, hardRouter, hardToolLoop],
+  complex: [complex, complexSupervisor, complexGuarded],
+};
 export default projects;
