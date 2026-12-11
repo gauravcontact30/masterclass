@@ -1,15 +1,17 @@
 import type { VocabWord } from "./meta";
+import { EXAM_ROWS } from "./vocab-exam";
 
 /*
  * Tech Notes vocabulary (user request 2026-12-08): the English that engineers use every day in stand-ups, design
  * reviews, interviews and docs. Each word has a meaning, two example sentences, synonyms, antonyms, an idiom and a
- * common phrase, and a Hindi side for the page's English/Hindi toggle. Every topic shows five of these, chosen in
- * lib/tech-notes/notes.ts so neighbouring topics get different words.
+ * common phrase, and a Hindi side for the page's English/Hindi toggle. Every topic shows twenty words (twelve of these and
+ * eight exam favourites), chosen in lib/tech-notes/notes.ts so neighbouring topics get different words; the section's
+ * search also covers the whole bank.
  */
-type Row = [word: string, say: string, pos: string, meaning: string, examples: [string, string], synonyms: string[], antonyms: string[],
+export type VocabRow = [word: string, say: string, pos: string, meaning: string, examples: [string, string], synonyms: string[], antonyms: string[],
   idioms: [[string, string], [string, string]], hi: [word: string, meaning: string, example: string, idioms: [string, string]]];
 
-const ROWS: Row[] = [
+const ROWS: VocabRow[] = [
   ["scalable", "SKAY-luh-bul", "adjective", "Able to handle more users or data by adding resources, without a redesign.", ["We chose a scalable queue so traffic spikes don't slow checkout.", "Is this design scalable to ten million users?"], ["expandable", "extensible", "elastic"], ["rigid", "limited"],
     [["scale up", "to grow something to a larger size or capacity"], ["highly scalable", "able to grow a great deal with little extra effort"]], ["मापनीय / स्केलेबल", "जो ज़्यादा उपयोगकर्ता या डेटा को संसाधन जोड़कर संभाल सके, बिना दोबारा डिज़ाइन किए।", "हमने स्केलेबल क्यू चुनी ताकि ट्रैफ़िक बढ़ने पर चेकआउट धीमा न हो।", ["किसी चीज़ को बड़े स्तर पर ले जाना", "बहुत आसानी से बढ़ाया जा सकने वाला"]]],
   ["robust", "roh-BUST", "adjective", "Strong and reliable; keeps working when things go wrong.", ["The parser is robust against malformed input.", "We need a robust retry strategy for the payment API."], ["sturdy", "resilient", "reliable"], ["fragile", "flimsy"],
@@ -115,13 +117,19 @@ const ROWS: Row[] = [
 ];
 
 const slug = (w: string) => w.toLowerCase().replace(/[^a-z]+/g, "-");
-export const VOCAB: VocabWord[] = ROWS.map(([word, say, pos, meaning, examples, synonyms, antonyms, idioms, [hw, hm, he, hidioms]]) => ({
-  id: slug(word), word, say, pos, meaning, examples, synonyms, antonyms,
+const toWord = (kind: VocabWord["kind"]) => ([word, say, pos, meaning, examples, synonyms, antonyms, idioms, [hw, hm, he, hidioms]]: VocabRow): VocabWord => ({
+  id: slug(word), word, say, pos, meaning, examples, synonyms, antonyms, kind,
   idioms: idioms.map(([phrase, m]) => ({ phrase, meaning: m })),
   hi: { word: hw, meaning: hm, example: he, idioms: hidioms },
-}));
-/** Five words per topic: a different window of the list for each topic, shifted per technology. */
-export function vocabFor(techIndex: number, topicIndex: number, count = 5): string[] {
-  const start = (techIndex * 11 + topicIndex * count) % VOCAB.length;
-  return Array.from({ length: count }, (_, n) => VOCAB[(start + n) % VOCAB.length].id);
+});
+/** Workplace words, then the exam favourites (lib/tech-notes/vocab-exam.ts). */
+export const VOCAB: VocabWord[] = [...ROWS.map(toWord("work")), ...EXAM_ROWS.map(toWord("exam"))];
+const WORK = VOCAB.filter(w => w.kind === "work"), EXAM = VOCAB.filter(w => w.kind === "exam");
+/** Twenty words per topic, twelve workplace and eight exam favourites: a different window of each list per topic, shifted per technology. */
+export function vocabFor(techIndex: number, topicIndex: number, work = 12, exam = 8): string[] {
+  const take = (list: VocabWord[], count: number, shift: number) => {
+    const start = (techIndex * shift + topicIndex * count) % list.length;
+    return Array.from({ length: count }, (_, n) => list[(start + n) % list.length].id);
+  };
+  return [...take(WORK, work, 11), ...take(EXAM, exam, 7)];
 }

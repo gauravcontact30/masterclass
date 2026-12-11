@@ -4,14 +4,13 @@ import { createPortal } from "react-dom";
 import Link from "@/components/site-link";
 import { toast } from "sonner";
 import { Bot, ChevronLeft, Copy, FileCode2, Database, FlaskConical, LayoutTemplate, Network, Server, ShieldCheck, Workflow, ArrowDownWideNarrow, Flame, ListOrdered, PanelLeftClose, PanelLeftOpen, Search, Bookmark, BookmarkCheck, BookOpenText, Check, CheckCircle2, ChevronDown, ChevronRight, CircleHelp, Clock3, Code2, Eye, EyeOff, Layers, Lightbulb, ListChecks,
-  Lock, LockKeyhole, LockOpen, Maximize2, Minimize2, NotebookPen, RotateCcw, Sparkles, Star, Target, XCircle, Award, Briefcase, GraduationCap, ScanEye, Route, Gem, MessagesSquare, SpellCheck, Volume2, Languages, Quote, Footprints, ArrowRightLeft } from "lucide-react";
+  Lock, LockKeyhole, LockOpen, Maximize2, Minimize2, NotebookPen, RotateCcw, Sparkles, Star, Target, XCircle, Award, Briefcase, GraduationCap, ScanEye, Route, Gem, MessagesSquare, SpellCheck, Volume2, Languages, Quote, Footprints, ArrowRightLeft, X, Library, SlidersHorizontal } from "lucide-react";
 import { TECH_CATEGORIES, TECHNOLOGIES, techInfo, type Level, type TechBook, type TechCategoryId, type TechId, type TechProfile, type TechTopic, type Asked, type VocabWord } from "@/lib/tech-notes/meta";
 import { speak, speakHindi } from "./english-speech";
 import { requestJson } from "@/lib/client";
 import { useLanguage } from "./language-provider";
 import { PillPager } from "./pill-pager";
 import { CodeFiles } from "./code-files";
-import { topicCodebase } from "@/lib/tech-notes/codebase";
 import { highlightLines } from "@/lib/code-highlight";
 import type { Walkthrough } from "@/lib/tech-notes/walkthroughs";
 import type { WalkLevel, WalkProject } from "@/lib/tech-notes/walk-projects";
@@ -37,8 +36,15 @@ const STORE = "mc:tech-notes:v1";
 const CATEGORY_ICON: Record<TechCategoryId, typeof Bot> = { agentic: Bot, languages: Code2, frontend: LayoutTemplate, backend: Server, data: Database, auth: ShieldCheck, testing: FlaskConical, aitesting: ScanEye, automation: Workflow, foundations: Network };
 /** Whether this browser keeps the topic sidebar collapsed to its icon rail. */
 const RAIL_STORE = "mc:tech-notes:rail";
-/** Questions a page in the interview and quiz lists. */
+/** Questions a page in the quiz and question-bank lists. */
 const Q_PAGE = 10;
+/**
+ * Cards a page in the topic's study sections (user request 2026-12-11): study notes, core features, worth remembering,
+ * key takeaways, code, interview questions, the prep steps, company focus and real use cases show two cards a page,
+ * one card a row.
+ */
+const CARD_PAGE = 2;
+const NO_EXAMPLES: NonNullable<TechBook["examples"]> = [];
 const ASKED: Record<Asked, [string, string]> = { most: ["Most asked in interviews", "इंटरव्यू में सबसे ज़्यादा पूछा जाता"], often: ["Often asked in interviews", "इंटरव्यू में अक्सर पूछा जाता"], sometimes: ["Sometimes asked", "कभी-कभी पूछा जाता"] };
 const ASKED_RANK: Record<Asked, number> = { most: 3, often: 2, sometimes: 1 };
 type Sort = "syllabus" | "popular";
@@ -72,6 +78,14 @@ function usePageTips() {
   return { handlers, node };
 }
 const LIST_PAGE = 10;
+
+/** The pager under a two-card section; turning a page brings the section back into view. */
+function CardPager({ paged, anchor, label, per = CARD_PAGE }: { paged: ReturnType<typeof usePaged<unknown>>; anchor: string; label: string; per?: number }) {
+  const { t } = useT();
+  if (paged.pages <= 1) return null;
+  return <PillPager className={styles.listPager} page={paged.page} pages={paged.pages} total={paged.total} perPage={per} label={label} noun={t("page", "पृष्ठ")} of={t("of", "में से")} compact
+    onPage={next => { paged.setPage(next); document.getElementById(anchor)?.scrollIntoView({ behavior: "smooth", block: "start" }); }} />;
+}
 const LETTERS = ["A", "B", "C", "D", "E"];
 const SECTIONS = [["overview", "Overview", "सार"], ["notes", "Study notes", "अध्ययन नोट्स"], ["features", "Core features", "मुख्य विशेषताएँ"], ["remember", "Worth remembering", "याद रखें"], ["takeaways", "Key takeaways", "मुख्य सीख"],
   ["code", "Code", "कोड"], ["interview", "Interview questions", "इंटरव्यू प्रश्न"], ["bank", "Question bank", "प्रश्न बैंक"], ["prep", "Interview prep", "इंटरव्यू तैयारी"], ["cases", "Real use cases", "वास्तविक उपयोग"], ["vocab", "Vocabulary", "शब्दावली"]] as const;
@@ -246,7 +260,7 @@ export function TechNotes({ initial }: { initial?: { tech?: string } }) {
       <main id="tech-notes-workspace" className={styles.workspace} aria-live="polite" aria-busy={!loaded}>
         {!topic ? (loaded ? <p className={styles.empty}>{t("No topics here yet.", "यहाँ अभी कोई विषय नहीं है।")}</p> : <div className={styles.workspaceSkeleton} aria-hidden="true"><span /><span /><span /></div>)
           : topic.locked ? <Locked topic={topic} number={index + 1} total={topics.length} free={loaded?.topics.find(x => x.id === freeId) ?? null} onOpen={open} />
-          : <Sheet key={`${tech}:${topic.id}`} techId={tech} techName={info.name} profile={loaded?.profile ?? null} words={loaded?.words ?? []} questions={loaded?.questions ?? []} all={topics} topic={topic} number={index + 1} focus={focus} onFocus={() => setFocus(f => !f)}
+          : <Sheet key={`${tech}:${topic.id}`} techId={tech} techName={info.name} profile={loaded?.profile ?? null} words={loaded?.words ?? []} questions={loaded?.questions ?? []} objective={loaded?.objective ?? []} examples={loaded?.examples ?? NO_EXAMPLES} essentials={loaded?.essentials ?? null} all={topics} topic={topic} number={index + 1} focus={focus} onFocus={() => setFocus(f => !f)}
               done={isDone(topic.id)} marked={isMarked(topic.id)}
               onDone={() => { if (toggle("done", topic.id)) toast.success(t("Topic marked done", "विषय पूरा हुआ")); }}
               onMark={() => { const now = toggle("marked", topic.id); toast.success(now ? t("Bookmarked for revision", "दोहराने के लिए बुकमार्क किया") : t("Bookmark removed", "बुकमार्क हटाया")); }}
@@ -334,10 +348,10 @@ const HERO_CHIPS: [typeof Code2, string, string][] = [
   [BookOpenText, "Study notes", "अध्ययन नोट्स"], [Code2, "Code", "कोड"], [NotebookPen, "Interview questions", "इंटरव्यू प्रश्न"], [MessagesSquare, "Question bank", "प्रश्न बैंक"],
   [GraduationCap, "Interview prep", "इंटरव्यू तैयारी"], [Briefcase, "Real use cases", "वास्तविक उपयोग"], [Languages, "Vocabulary", "शब्दावली"],
 ];
-type SheetProps = { techId: string; techName: string; profile: TechProfile | null; words: VocabWord[]; questions: TechTopic["interview"]; all: TechTopic[]; topic: TechTopic; number: number; focus: boolean; onFocus: () => void; done: boolean; marked: boolean; onDone: () => void; onMark: () => void; prev: TechTopic | null; next: TechTopic | null; onOpen: (id: string) => void };
+type SheetProps = { techId: string; techName: string; profile: TechProfile | null; words: VocabWord[]; questions: TechTopic["interview"]; objective: TechTopic["mcqs"]; examples: NonNullable<TechBook["examples"]>; essentials: TechBook["essentials"] | null; all: TechTopic[]; topic: TechTopic; number: number; focus: boolean; onFocus: () => void; done: boolean; marked: boolean; onDone: () => void; onMark: () => void; prev: TechTopic | null; next: TechTopic | null; onOpen: (id: string) => void };
 
 /** One topic's study sheet: the nine parts, with jump links that follow the reading. */
-function Sheet({ techId, techName, profile, words, questions, all, topic, number, focus, onFocus, done, marked, onDone, onMark, prev, next, onOpen }: SheetProps) {
+function Sheet({ techId, techName, profile, words, questions, objective, examples, essentials, all, topic, number, focus, onFocus, done, marked, onDone, onMark, prev, next, onOpen }: SheetProps) {
   const { hi, t } = useT();
   const [active, setActive] = useState("overview");
   const root = useRef<HTMLDivElement>(null);
@@ -349,7 +363,6 @@ function Sheet({ techId, techName, profile, words, questions, all, topic, number
   }, []);
   const tone = topic.stars >= 5 ? "high" : topic.stars === 4 ? "mid" : "core";
   const weight = topic.stars >= 5 ? t("Must know", "ज़रूर जानें") : topic.stars === 4 ? t("Often asked", "अक्सर पूछा जाता") : t("Good to know", "जानना अच्छा");
-  const codebase = useMemo(() => topicCodebase(techName, topic), [techName, topic]);
 
   return <div ref={root} className={styles.sheet}>
     <header className={styles.opener}>
@@ -383,11 +396,7 @@ function Sheet({ techId, techName, profile, words, questions, all, topic, number
           <p className={styles.lead}>{topic.ideas[0]}</p>
           <p className={styles.ovStats}><span><Stars count={topic.stars} />{t("Topic rating", "विषय रेटिंग")}</span><span><b>{topic.ideas.length}</b>{t("key ideas", "मुख्य विचार")}</span><span><b>{topic.interview.length}</b>{t("interview questions", "इंटरव्यू प्रश्न")}</span></p>
         </div>
-        {profile?.overview && <div className={own.about}>
-          <p className={own.aboutKicker}><Layers size={13} aria-hidden="true" />{t(`About ${techName}`, `${techName} के बारे में`)}</p>
-          <Points text={profile.overview} />
-          {profile.features.length > 0 && <ul className={own.featureChips} aria-label={t(`What ${techName} gives you`, `${techName} क्या देता है`)}>{profile.features.map(f => <li key={f}><Check size={13} aria-hidden="true" />{f}</li>)}</ul>}
-        </div>}
+        {profile?.overview && <About techId={techId} techName={techName} profile={profile} topics={all.length} questions={questions.length + objective.length} />}
       </div>
     </section>
 
@@ -397,29 +406,25 @@ function Sheet({ techId, techName, profile, words, questions, all, topic, number
     </section>
 
     <section id="tn-features" className={styles.part} aria-labelledby="tn-features-title">
-      <h3 id="tn-features-title"><Gem size={17} aria-hidden="true" />{t("Core features", "मुख्य विशेषताएँ")}<small className={styles.partCount}>{topic.ideas.length}</small></h3>
-      <ol className={own.highlights}>{topic.ideas.map((idea, i) => <li key={`${i}:${idea}`} data-first={i === 0 || undefined}><span aria-hidden="true">{String(i + 1).padStart(2, "0")}</span><p>{idea}</p></li>)}</ol>
+      <h3 id="tn-features-title"><Gem size={17} aria-hidden="true" />{t("Core features", "मुख्य विशेषताएँ")}<small className={styles.partCount}>{topic.ideas.length + (essentials?.features.length ?? 0)}</small></h3>
+      <Features key={topic.id} ideas={topic.ideas} extra={essentials?.features ?? []} techName={techName} />
     </section>
 
     <section id="tn-remember" className={styles.part} aria-labelledby="tn-remember-title">
-      <h3 id="tn-remember-title"><Lightbulb size={17} aria-hidden="true" />{t("Worth remembering", "याद रखने योग्य")}</h3>
-      <div className={styles.callout}>
-        <ol className={styles.recallGrid}>{topic.keys.map((row, i) => <li key={`${i}:${row.q}`} data-stars={row.stars}>
-          <span className={styles.recallNo} aria-hidden="true">{String(i + 1).padStart(2, "0")}</span>
-          <div className={styles.recallBody}><p className={styles.recallMeta}><Stars count={row.stars} /><em>{row.stars >= 5 ? t("Must know", "ज़रूर जानें") : row.stars === 4 ? t("Often asked", "अक्सर पूछा जाता") : t("Good to know", "जानना अच्छा")}</em></p><h4>{row.q}</h4><Points text={row.a} /></div>
-        </li>)}</ol>
-      </div>
+      <h3 id="tn-remember-title"><Lightbulb size={17} aria-hidden="true" />{t("Worth remembering", "याद रखने योग्य")}<small className={styles.partCount}>{topic.keys.length + (essentials?.facts.length ?? 0)}</small></h3>
+      <Remember key={topic.id} keys={topic.keys} extra={essentials?.facts ?? []} techName={techName} />
     </section>
 
     <section id="tn-takeaways" className={styles.part} aria-labelledby="tn-takeaways-title">
-      <h3 id="tn-takeaways-title"><Award size={17} aria-hidden="true" />{t("Key takeaways", "मुख्य सीख")}</h3>
-      <Takeaways topic={topic} techName={techName} profile={profile} />
+      <h3 id="tn-takeaways-title"><Award size={17} aria-hidden="true" />{t("Key takeaways", "मुख्य सीख")}<small className={styles.partCount}>{uniqueTakeaways(topic.tips, profile?.takeaways ?? []).length}</small></h3>
+      <Takeaways key={topic.id} topic={topic} techName={techName} profile={profile} />
     </section>
 
     <section id="tn-code" className={styles.part} aria-labelledby="tn-code-title">
-      <h3 id="tn-code-title"><Code2 size={17} aria-hidden="true" />{t("Code", "कोड")}<small className={styles.partCount}>{codebase.files.length}</small></h3>
+      <h3 id="tn-code-title"><Code2 size={17} aria-hidden="true" />{t("Code", "कोड")}<small className={styles.partCount}>3</small></h3>
       {!topic.code.length && <p className={styles.note}>{t("This topic is about concepts, so its project holds the structured notes: the key points and interview questions cover the rest.", "यह विषय अवधारणाओं का है, इसलिए इसके प्रोजेक्ट में संरचित नोट्स हैं: बाकी मुख्य बिंदु और इंटरव्यू प्रश्नों में है।")}</p>}
-      <CodeFiles key={topic.id} files={codebase.files} initialPath={codebase.entry} skin="apple" annotate={false} label={`${techName} · ${topic.title}`} className={own.ide} />
+      <p className={own.codeFilesHead}><FileCode2 size={14} aria-hidden="true" />{t("The topic as a project", "प्रोजेक्ट के रूप में विषय")}<small>{t("Simple, Hard and Complex codebases", "सरल, कठिन और जटिल कोडबेस")}</small></p>
+      <CodeLevels key={topic.id} techId={techId} techName={techName} topic={topic} topics={all} examples={examples} />
     </section>
 
     <section id="tn-interview" className={styles.part} aria-labelledby="tn-interview-title">
@@ -429,7 +434,7 @@ function Sheet({ techId, techName, profile, words, questions, all, topic, number
 
     <section id="tn-bank" className={styles.part} aria-labelledby="tn-bank-title">
       <h3 id="tn-bank-title"><MessagesSquare size={17} aria-hidden="true" />{t("Question bank", "प्रश्न बैंक")}</h3>
-      <Bank topic={topic} all={all} techName={techName} />
+      <Bank topic={topic} all={all} techName={techName} bank={questions} objectiveBank={objective} />
     </section>
 
     <section id="tn-prep" className={styles.part} aria-labelledby="tn-prep-title">
@@ -444,7 +449,7 @@ function Sheet({ techId, techName, profile, words, questions, all, topic, number
 
     <section id="tn-vocab" className={styles.part} aria-labelledby="tn-vocab-title">
       <h3 id="tn-vocab-title"><SpellCheck size={17} aria-hidden="true" />{t("Vocabulary", "शब्दावली")}<small className={styles.partCount}>{topic.vocab.length}</small></h3>
-      <Vocabulary words={topic.vocab.map(id => words.find(w => w.id === id)).filter((w): w is VocabWord => !!w)} />
+      <Vocabulary key={topic.id} words={topic.vocab.map(id => words.find(w => w.id === id)).filter((w): w is VocabWord => !!w)} bank={words} />
     </section>
 
     <nav className={styles.pager} aria-label={t("Other topics", "अन्य विषय")}>
@@ -456,6 +461,61 @@ function Sheet({ techId, techName, profile, words, questions, all, topic, number
 
 /** A paragraph split at sentence ends; each sentence a point with a styled bullet (user request 2026-12-09). */
 const sentences = (text: string) => text.split(/(?<=[.!?])\s+(?=[A-Z0-9"“(])/).map(x => x.trim()).filter(Boolean);
+/** An icon for a feature, by what it is about. */
+function featureIcon(text: string) {
+  const f = text.toLowerCase();
+  if (/rout|navigat|page|layout/.test(f)) return Route;
+  if (/cach|stor|database|sql|state|memory|persist/.test(f)) return Database;
+  if (/secur|auth|proxy|middleware|permission|guard|safe/.test(f)) return ShieldCheck;
+  if (/api|handler|endpoint|http|request|network|fetch/.test(f)) return Network;
+  if (/server|backend|runtime|deploy/.test(f)) return Server;
+  if (/test|assert|mock|debug/.test(f)) return FlaskConical;
+  if (/agent|model|llm|ai\b|prompt/.test(f)) return Bot;
+  if (/workflow|pipeline|job|queue|event|schedul/.test(f)) return Workflow;
+  if (/type|syntax|compil|code|language/.test(f)) return Code2;
+  if (/image|font|optimi|perform|fast|speed/.test(f)) return Flame;
+  if (/component|ui|view|render/.test(f)) return LayoutTemplate;
+  return Gem;
+}
+/** "Title: detail" features split into a bold title and a detail line. */
+const splitFeature = (text: string): [string, string] => { const at = text.indexOf(": "); return at > 0 && at < 48 ? [text.slice(0, at), text.slice(at + 2)] : [text, ""]; };
+
+/**
+ * About the technology (user request 2026-12-11: more creative and professional): its badge, name, category and
+ * tagline; the first sentence of the overview as a lead, the rest as numbered points; the features as an icon grid;
+ * and a footer of what the technology's notes hold.
+ */
+function About({ techId, techName, profile, topics, questions }: { techId: string; techName: string; profile: TechProfile; topics: number; questions: number }) {
+  const { t } = useT();
+  const info = TECHNOLOGIES.find(x => x.id === techId);
+  const category = TECH_CATEGORIES.find(c => c.id === info?.category)?.name;
+  const [lead, ...rest] = sentences(profile.overview);
+  return <article className={own.about} aria-labelledby="tn-about-title">
+    <header className={own.aboutHead}>
+      <span className={own.aboutMark} aria-hidden="true">{info?.mark ?? techName[0]}</span>
+      <div>
+        <p className={own.aboutKicker}><Layers size={12} aria-hidden="true" />{t("About the technology", "तकनीक के बारे में")}{category && <span>{category}</span>}</p>
+        <h4 id="tn-about-title">{techName}</h4>
+        {info?.line && <p className={own.aboutLine}>{info.line}</p>}
+      </div>
+    </header>
+    {lead && <p className={own.aboutLead}>{lead}</p>}
+    {rest.length > 0 && <ol className={own.aboutPoints}>{rest.map((x, i) => <li key={`${i}:${x}`}><span aria-hidden="true">{String(i + 1).padStart(2, "0")}</span><p>{x}</p></li>)}</ol>}
+    {profile.features.length > 0 && <>
+      <p className={own.aboutSub}><Sparkles size={13} aria-hidden="true" />{t(`What ${techName} gives you`, `${techName} क्या देता है`)}<small>{profile.features.length}</small></p>
+      <ul className={own.aboutFeatures}>{profile.features.map(f => { const Icon = featureIcon(f), [title, detail] = splitFeature(f); return <li key={f}>
+        <span className={own.aboutIcon} aria-hidden="true"><Icon size={16} /></span>
+        <div><b>{title}</b>{detail && <span>{detail}</span>}</div>
+      </li>; })}</ul>
+    </>}
+    <footer className={own.aboutFoot}>
+      <span><BookOpenText size={14} aria-hidden="true" /><b>{topics}</b>{t("topics", "विषय")}</span>
+      <span><CircleHelp size={14} aria-hidden="true" /><b>{questions}</b>{t("bank questions", "बैंक प्रश्न")}</span>
+      <span><Briefcase size={14} aria-hidden="true" /><b>{profile.cases.length}</b>{t("real use cases", "वास्तविक उपयोग")}</span>
+    </footer>
+  </article>;
+}
+
 function Points({ text }: { text: string }) {
   const parts = sentences(text);
   return <ul className={own.bullets}>{parts.map((part, i) => <li key={`${i}:${part}`}>{part}</li>)}</ul>;
@@ -481,10 +541,11 @@ function noteIcon(heading: string) {
 function StudyNotes({ topic }: { topic: TechTopic }) {
   const { t } = useT();
   const sections = useMemo(() => topic.notes.map(section => ({ h: section.h, points: section.points.flatMap(sentences) })), [topic.notes]);
+  const paged = usePaged(sections, CARD_PAGE);
   if (!sections.length) return <p className={styles.note}>{t("Notes for this topic are on their way.", "इस विषय के नोट्स जल्द आएँगे।")}</p>;
   const points = sections.reduce((sum, section) => sum + section.points.length, 0);
   const check = topic.interview[0];
-  const go = (i: number) => document.getElementById(`tn-note-${topic.id}-${i}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
+  const go = (i: number) => { paged.setPage(Math.floor(i / CARD_PAGE)); requestAnimationFrame(() => document.getElementById(`tn-note-${topic.id}-${i}`)?.scrollIntoView({ behavior: "smooth", block: "center" })); };
   return <div className={own.studyWrap}>
     <div className={own.studyTop}>
       <div>
@@ -492,11 +553,21 @@ function StudyNotes({ topic }: { topic: TechTopic }) {
         <p className={own.studyTitle}>{topic.title}</p>
         <p className={own.studyMeta}><span><Layers size={12} aria-hidden="true" />{t(`${sections.length} parts`, `${sections.length} भाग`)}</span><span><ListChecks size={12} aria-hidden="true" />{t(`${points} key points`, `${points} मुख्य बिंदु`)}</span><span><Clock3 size={12} aria-hidden="true" />{t(`~${Math.max(1, Math.round(points * 0.4))} min`, `~${Math.max(1, Math.round(points * 0.4))} मिनट`)}</span></p>
       </div>
-      <nav className={own.studyOutline} aria-label={t("Outline", "रूपरेखा")}>
-        {sections.map((section, i) => <button key={`${i}:${section.h}`} type="button" onClick={() => go(i)}><i aria-hidden="true">{i + 1}</i>{section.h}</button>)}
-      </nav>
     </div>
-    <ol className={own.study}>{sections.map((section, i) => {
+    {/* The whole outline on one page (user request 2026-12-11): every part at once, the parts on the open page marked. */}
+    <nav className={own.studyPages} aria-label={t("Outline", "रूपरेखा")}>
+      <div className={own.studyPagesHead}>
+        <p><ListOrdered size={14} aria-hidden="true" />{t("All parts", "सभी भाग")}<span>{sections.length}</span></p>
+        {paged.pages > 1 && <small>{t(`Reading parts ${paged.offset + 1}–${paged.offset + paged.rows.length}`, `भाग ${paged.offset + 1}–${paged.offset + paged.rows.length} पढ़ रहे हैं`)}</small>}
+      </div>
+      <ol className={own.studyPageList}>
+        {sections.map((section, i) => { const open = Math.floor(i / CARD_PAGE) === paged.page; return <li key={`${i}:${section.h}`}>
+          <button type="button" aria-current={open ? "true" : undefined} onClick={() => go(i)}><i aria-hidden="true">{i + 1}</i><span>{section.h}</span>{open && <Eye size={13} aria-hidden="true" />}</button>
+        </li>; })}
+      </ol>
+    </nav>
+    <ol className={own.study}>{paged.rows.map((section, at) => {
+      const i = paged.offset + at;
       const Icon = noteIcon(section.h);
       const [lead, ...rest] = section.points;
       return <li key={`${i}:${section.h}`} id={`tn-note-${topic.id}-${i}`}>
@@ -512,6 +583,7 @@ function StudyNotes({ topic }: { topic: TechTopic }) {
         </article>
       </li>;
     })}</ol>
+    <CardPager paged={paged} anchor="tn-notes" label={t("Study notes", "अध्ययन नोट्स")} />
     {check && <details className={own.studyCheck}>
       <summary><CircleHelp size={15} aria-hidden="true" /><span><small>{t("Check yourself", "खुद को जाँचें")}</small>{check.q}</span><ChevronDown size={15} aria-hidden="true" /></summary>
       <Points text={check.a} />
@@ -543,7 +615,7 @@ function Interview({ topic, all, bank, techName }: { topic: TechTopic; all: Tech
     const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
     return pool.filter(q => (level === "all" || q.level === level) && (!words.length || words.every(w => `${q.q} ${q.a} ${q.from ?? ""}`.toLowerCase().includes(w))));
   }, [pool, level, query]);
-  const paged = usePaged(rows);
+  const paged = usePaged(rows, Q_PAGE);
   const reset = () => paged.setPage(0);
   const count = (x: Level) => pool.filter(q => q.level === x).length;
   const lockedCount = all.filter(x => x.locked).length;
@@ -568,12 +640,11 @@ function Interview({ topic, all, bank, techName }: { topic: TechTopic; all: Tech
     {scope === "all" && lockedCount > 0 && <p className={styles.note}>{t(`Questions from the ${lockedCount} locked topics and the full ${techName} bank join with a subscription.`, `लॉक किए गए ${lockedCount} विषयों और पूरे ${techName} बैंक के प्रश्न सदस्यता लेने पर जुड़ेंगे।`)}</p>}
     {!rows.length && <p className={styles.note}>{t("No questions match. Try another level, scope or search.", "कोई प्रश्न मेल नहीं खाता। दूसरा स्तर, दायरा या खोज आज़माएँ।")}</p>}
     <ol className={own.iqList}>{paged.rows.map((q, i) => <IQCard key={q.id} q={q} n={paged.offset + i + 1} reveal={revealAll} />)}</ol>
-    {paged.pages > 1 && <PillPager className={styles.listPager} page={paged.page} pages={paged.pages} total={paged.total} perPage={Q_PAGE} label={t("Questions", "प्रश्न")} noun={t("page", "पृष्ठ")} of={t("of", "में से")} compact
-      onPage={next => { paged.setPage(next); document.getElementById("tn-interview")?.scrollIntoView({ behavior: "smooth", block: "start" }); }} />}
+    <CardPager paged={paged} anchor="tn-interview" label={t("Questions", "प्रश्न")} per={Q_PAGE} />
   </div>;
 }
 
-/** One interview question: number, level, where it comes from, and the model answer as points. */
+/** One interview question: number, level, star rating (how often it is asked), where it comes from, and the model answer as points. */
 function IQCard({ q, n, reveal }: { q: IQ; n: number; reveal: boolean }) {
   const { hi, t } = useT();
   const [open, setOpen] = useState(false);
@@ -583,6 +654,7 @@ function IQCard({ q, n, reveal }: { q: IQ; n: number; reveal: boolean }) {
     <div className={own.iqBody}>
       <p className={own.iqMeta}>
         <span data-level={q.level}>{hi ? LEVEL[q.level][1] : LEVEL[q.level][0]}</span>
+        {q.stars && <span className={own.qStars} title={t(`${q.stars} of 5: how often it is asked`, `5 में से ${q.stars}: कितनी बार पूछा जाता है`)}><Stars count={q.stars} /></span>}
         {q.mine && <span data-kind="here">{t("This topic", "यह विषय")}</span>}
         {q.from && !q.mine && <span data-kind="from">{q.from}</span>}
       </p>
@@ -600,7 +672,7 @@ function InterviewQ({ q, n, from }: { q: TechTopic["interview"][number]; n: numb
   return <article className={styles.boardQ} data-open={open || undefined}>
     <div className={styles.boardQHead}>
       <span className={styles.qNo}>Q{n}</span>
-      <h4>{q.q}{from && <small className={own.from}>{from}</small>}</h4>
+      <h4>{q.q}{from && <small className={own.from}>{from}</small>}{q.stars && <span className={own.qStars}><Stars count={q.stars} /></span>}</h4>
       <span className={styles.marks} data-marks={marks}>{hi ? hindi : en}</span>
     </div>
     <button type="button" className={styles.reveal} aria-expanded={open} onClick={() => setOpen(o => !o)}>{open ? <EyeOff size={15} aria-hidden="true" /> : <Eye size={15} aria-hidden="true" />}{open ? t("Hide model answer", "आदर्श उत्तर छिपाएँ") : t("View model answer", "आदर्श उत्तर देखें")}</button>
@@ -628,7 +700,7 @@ function Quiz({ mcqs, anchor }: { mcqs: Mcq[]; anchor: string }) {
     <ol className={styles.mcqs} start={paged.offset + 1}>{paged.rows.map((m, at) => { const i = paged.offset + at;
       const mine = answers[m.id]; const shown = mine !== undefined || reveal;
       return <li key={m.id} data-result={mine === undefined ? undefined : mine === m.correct ? "right" : "wrong"}>
-        <p className={styles.mcqQ}><span>{i + 1}</span>{m.q}{m.from && <small className={own.from}>{m.from}</small>}</p>
+        <p className={styles.mcqQ}><span>{i + 1}</span>{m.q}{m.from && <small className={own.from}>{m.from}</small>}{m.stars && <span className={own.qStars}><Stars count={m.stars} /></span>}</p>
         <div className={styles.options} role="group" aria-label={t(`Question ${i + 1} options`, `प्रश्न ${i + 1} के विकल्प`)}>
           {m.options.map((option, n) => { const state = !shown ? undefined : n === m.correct ? "correct" : n === mine ? "wrong" : "rest";
             return <button key={n} type="button" data-state={state} disabled={mine !== undefined} aria-pressed={mine === n} onClick={() => setAnswers(a => ({ ...a, [m.id]: n }))}>
@@ -647,20 +719,103 @@ function Quiz({ mcqs, anchor }: { mcqs: Mcq[]; anchor: string }) {
   </div>;
 }
 
-/** The topic's own good practice and pitfalls, then the technology's essentials. */
+/** Key takeaways a page (user request 2026-12-11). */
+const TAKE_PAGE = 5;
+/** Lower-case words of a takeaway, for spotting repeats that differ only in wording or punctuation. */
+const takeWords = (text: string) => new Set(text.toLowerCase().replace(/[^a-z0-9ऀ-ॿ ]+/g, " ").split(/\s+/).filter(w => w.length > 2));
+/** True when two takeaways say the same thing: most of the shorter one's words appear in the longer one. */
+function sameTakeaway(a: Set<string>, b: Set<string>) {
+  const [small, big] = a.size <= b.size ? [a, b] : [b, a];
+  if (!small.size) return false;
+  let shared = 0;
+  for (const w of small) if (big.has(w)) shared++;
+  return shared / small.size >= 0.75;
+}
+
+type Ribbon = "avoid" | "check" | "do";
+/** What a takeaway asks of the reader, from its wording: something to avoid, to check or measure, or to do. */
+const ribbonKind = (text: string): Ribbon => /\b(never|avoid|don't|do not|not |no |instead of|without)\b/i.test(text) ? "avoid" : /\b(test|measure|trace|log|monitor|check|verify|review|validate|profile)/i.test(text) ? "check" : "do";
+const RIBBON: Record<Ribbon, { en: string; hi: string; icon: typeof Check }> = {
+  do: { en: "Do", hi: "करें", icon: CheckCircle2 },
+  avoid: { en: "Avoid", hi: "बचें", icon: XCircle },
+  check: { en: "Check", hi: "जाँचें", icon: ScanEye },
+};
+
+/** The topic's tips, then the technology's takeaways, without repeats. */
+function uniqueTakeaways(tips: string[], essentials: string[]) {
+  const kept: { text: string; tech: boolean; words: Set<string> }[] = [];
+  for (const [text, tech] of [...tips.map(x => [x, false] as const), ...essentials.map(x => [x, true] as const)]) {
+    const words = takeWords(text);
+    if (!text.trim() || kept.some(k => sameTakeaway(k.words, words))) continue;
+    kept.push({ text: text.trim(), tech, words });
+  }
+  return kept;
+}
+
+/**
+ * The topic's own good practice and pitfalls, then the technology's essentials, five a page. Repeats across the
+ * topic, the technology and its category are dropped (user request 2026-12-11), and each group is named once by a
+ * heading instead of on every card.
+ */
 function Takeaways({ topic, techName, profile }: { topic: TechTopic; techName: string; profile: TechProfile | null }) {
   const { t } = useT();
-  const essentials = profile?.takeaways ?? [];
-  return <div className={own.takeaways}>
-    {topic.tips.length > 0 && <div className={own.takeGroup}>
-      <h4><CircleHelp size={14} aria-hidden="true" />{t("From this topic: pitfalls and good practice", "इस विषय से: गलतियाँ और अच्छे तरीके")}</h4>
-      <ul>{topic.tips.map((tip, i) => <li key={`${i}:${tip}`}><Check size={14} aria-hidden="true" />{tip}</li>)}</ul>
-    </div>}
-    {essentials.length > 0 && <div className={own.takeGroup} data-kind="tech">
-      <h4><Award size={14} aria-hidden="true" />{t(`${techName} essentials`, `${techName} की ज़रूरी बातें`)}</h4>
-      <ul>{essentials.map((x, i) => <li key={`${i}:${x}`}><Check size={14} aria-hidden="true" />{x}</li>)}</ul>
-    </div>}
-    {!topic.tips.length && !essentials.length && <p className={styles.note}>{t("The worth-remembering points above are this topic's takeaways.", "ऊपर याद रखने योग्य बिंदु ही इस विषय की मुख्य सीख हैं।")}</p>}
+  const rows = useMemo(() => uniqueTakeaways(topic.tips, profile?.takeaways ?? []), [topic.tips, profile]);
+  const paged = usePaged(rows, TAKE_PAGE);
+  if (!rows.length) return <p className={styles.note}>{t("The worth-remembering points above are this topic's takeaways.", "ऊपर याद रखने योग्य बिंदु ही इस विषय की मुख्य सीख हैं।")}</p>;
+  // Consecutive rows of one kind form a group with a single heading.
+  const groups: { tech: boolean; items: { text: string; n: number }[] }[] = [];
+  paged.rows.forEach((row, at) => {
+    const last = groups.at(-1), item = { text: row.text, n: paged.offset + at + 1 };
+    if (last && last.tech === row.tech) last.items.push(item); else groups.push({ tech: row.tech, items: [item] });
+  });
+  const mine = rows.filter(r => !r.tech).length, essentials = rows.length - mine;
+  return <div className={own.cardStack}>
+    {groups.map(group => <div key={`${group.tech}:${group.items[0].n}`} className={own.takeGroupBox} data-kind={group.tech ? "tech" : undefined}>
+      <p className={own.takeGroupHead}>
+        {group.tech ? <Award size={14} aria-hidden="true" /> : <Lightbulb size={14} aria-hidden="true" />}
+        <span>{group.tech ? t(`${techName} essentials`, `${techName} की ज़रूरी बातें`) : t("From this topic: pitfalls and good practice", "इस विषय से: गलतियाँ और अच्छे तरीके")}</span>
+        <small>{group.tech ? essentials : mine}</small>
+      </p>
+      <ol className={own.ribbons}>{group.items.map(item => { const kind = ribbonKind(item.text), meta = RIBBON[kind], Icon = meta.icon; return <li key={`${item.n}:${item.text}`} data-ribbon={kind}>
+        <span className={own.ribbonTag}><Icon size={14} aria-hidden="true" /><b>{t(meta.en, meta.hi)}</b></span>
+        <p>{item.text}</p>
+        <span className={own.ribbonNo} aria-hidden="true">{String(item.n).padStart(2, "0")}</span>
+      </li>; })}</ol>
+    </div>)}
+    <CardPager paged={paged} anchor="tn-takeaways" label={t("Key takeaways", "मुख्य सीख")} per={TAKE_PAGE} />
+  </div>;
+}
+
+/** The topic's key ideas, then the technology's core features, all on one page (user requests 2026-12-11). */
+function Features({ ideas, extra, techName }: { ideas: string[]; extra: { name: string; detail: string }[]; techName: string }) {
+  const { t } = useT();
+  return <div className={own.cardStack}>
+    {ideas.length > 0 && <ol className={`${own.highlights} ${own.oneCol}`}>{ideas.map((idea, i) => <li key={`${i}:${idea}`} data-first={i === 0 || undefined}><span aria-hidden="true">{String(i + 1).padStart(2, "0")}</span><p>{idea}</p></li>)}</ol>}
+    {extra.length > 0 && <>
+      <p className={own.groupHead}><Layers size={14} aria-hidden="true" /><span>{t(`Across ${techName}`, `पूरे ${techName} में`)}</span><small>{extra.length}</small></p>
+      <ul className={own.featureGrid}>{extra.map((f, i) => { const Icon = featureIcon(`${f.name} ${f.detail}`); return <li key={f.name}>
+        <span className={own.featureIcon} aria-hidden="true"><Icon size={17} /></span>
+        <div><p className={own.featureNo}>{String(ideas.length + i + 1).padStart(2, "0")}</p><h4>{f.name}</h4><p>{f.detail}</p></div>
+      </li>; })}</ul>
+    </>}
+  </div>;
+}
+
+type Fact = { q: string; a: string; stars: 3 | 4 | 5 };
+/** The topic's facts, then the technology's, with their star rating, all on one page (user requests 2026-12-11). */
+function Remember({ keys, extra, techName }: { keys: TechTopic["keys"]; extra: Fact[]; techName: string }) {
+  const { t } = useT();
+  if (!keys.length && !extra.length) return <p className={styles.note}>{t("The interview questions below cover this topic's facts.", "नीचे के इंटरव्यू प्रश्न इस विषय के तथ्य बताते हैं।")}</p>;
+  const card = (row: Fact, i: number) => <li key={`${i}:${row.q}`} data-stars={row.stars}>
+    <span className={styles.recallNo} aria-hidden="true">{String(i + 1).padStart(2, "0")}</span>
+    <div className={styles.recallBody}><p className={styles.recallMeta}><Stars count={row.stars} /><em>{row.stars >= 5 ? t("Must know", "ज़रूर जानें") : row.stars === 4 ? t("Often asked", "अक्सर पूछा जाता") : t("Good to know", "जानना अच्छा")}</em></p><h4>{row.q}</h4><Points text={row.a} /></div>
+  </li>;
+  return <div className={styles.callout}>
+    {keys.length > 0 && <ol className={`${styles.recallGrid} ${own.oneCol}`}>{keys.map((row, i) => card(row as Fact, i))}</ol>}
+    {extra.length > 0 && <>
+      <p className={own.groupHead}><Award size={14} aria-hidden="true" /><span>{t(`${techName} facts to know`, `${techName} के ज़रूरी तथ्य`)}</span><small>{extra.length}</small></p>
+      <ol className={`${styles.recallGrid} ${own.oneCol}`}>{extra.map((row, i) => card(row, keys.length + i))}</ol>
+    </>}
   </div>;
 }
 
@@ -670,13 +825,15 @@ type Scope = "topic" | "all";
  * The question bank: subjective questions with model answers, or objective questions with options and answers, from
  * this topic or from every open topic of the technology (most asked first). Ten a page.
  */
-function Bank({ topic, all, techName }: { topic: TechTopic; all: TechTopic[]; techName: string }) {
+function Bank({ topic, all, techName, bank, objectiveBank }: { topic: TechTopic; all: TechTopic[]; techName: string; bank: TechTopic["interview"]; objectiveBank: TechTopic["mcqs"] }) {
   const { t } = useT();
   const [kind, setKind] = useState<Kind>("subjective");
   const [scope, setScope] = useState<Scope>("all");
   const pool = useMemo(() => scope === "topic" ? [topic] : all.filter(x => !x.locked).sort((a, b) => b.stars - a.stars || ASKED_RANK[b.asked] - ASKED_RANK[a.asked]), [scope, topic, all]);
-  const subjective = useMemo(() => pool.flatMap(x => x.interview.map(q => ({ ...q, from: scope === "all" ? x.title : undefined }))), [pool, scope]);
-  const objective = useMemo<Mcq[]>(() => pool.flatMap(x => x.mcqs.map(m => ({ ...m, from: scope === "all" ? x.title : undefined }))), [pool, scope]);
+  // The whole technology adds its own most-asked subjective and objective questions after the topics' (user request 2026-12-11).
+  const essentials = t(`${techName} essentials`, `${techName} की ज़रूरी बातें`);
+  const subjective = useMemo(() => [...pool.flatMap(x => x.interview.map(q => ({ ...q, stars: q.stars ?? x.stars, from: scope === "all" ? x.title : undefined }))), ...(scope === "all" ? bank.map(q => ({ ...q, from: essentials })) : [])], [pool, scope, bank, essentials]);
+  const objective = useMemo<Mcq[]>(() => [...pool.flatMap(x => x.mcqs.map(m => ({ ...m, stars: m.stars ?? x.stars, from: scope === "all" ? x.title : undefined }))), ...(scope === "all" ? objectiveBank.map(m => ({ ...m, from: essentials })) : [])], [pool, scope, objectiveBank, essentials]);
   const lockedCount = all.filter(x => x.locked).length;
   return <div className={own.bank}>
     <div className={own.bankBar}>
@@ -718,11 +875,143 @@ function Prep({ techId, profile, techName, topics, onOpenTopic }: { techId: stri
       <p className={own.prepHead}><Target size={14} aria-hidden="true" />{t(`Master these ${techName} topics first`, `पहले ये ${techName} विषय पक्के करें`)}</p>
       <ol>{prep.focus.map((title, i) => <li key={title}><button type="button" onClick={() => onOpenTopic(title)}><span aria-hidden="true">{i + 1}</span>{title}</button></li>)}</ol>
     </div>
+    <PrepSteps key={`${techId}:steps`} steps={prep.steps} />
     <Walkthroughs techId={techId} techName={techName} topics={topics} />
-    <div className={own.prepCompanies}>
-      <p className={own.prepHead}><Route size={14} aria-hidden="true" />{t("What top companies' interviews focus on", "शीर्ष कंपनियों के इंटरव्यू किस पर ध्यान देते हैं")}</p>
-      <ul>{prep.companies.map(c => <li key={c.name}><b>{c.name}</b><span>{c.focus}</span></li>)}</ul>
+    <div className={own.prepCompanies} id="tn-companies">
+      <p className={own.prepHead}><Route size={14} aria-hidden="true" />{t("What top companies' interviews focus on", "शीर्ष कंपनियों के इंटरव्यू किस पर ध्यान देते हैं")}<small className={own.tally}>{prep.companies.length}</small></p>
+      <Companies key={`${techId}:companies`} companies={prep.companies} />
       <p className={styles.note}>{t("General patterns from publicly known interview formats; every company's loop varies by team, level and year.", "सार्वजनिक रूप से ज्ञात इंटरव्यू प्रारूपों के सामान्य पैटर्न; हर कंपनी की प्रक्रिया टीम, स्तर और वर्ष के अनुसार बदलती है।")}</p>
+    </div>
+  </div>;
+}
+
+/** The prep plan, every step on one page (user request 2026-12-11): when, what to do, what to study and the outcome. */
+function PrepSteps({ steps }: { steps: NonNullable<TechProfile["prep"]>["steps"] }) {
+  const { t } = useT();
+  if (!steps.length) return null;
+  return <div className={own.cardStack} id="tn-prep-steps">
+    <p className={own.prepHead}><Footprints size={14} aria-hidden="true" />{t("Your preparation plan, step by step", "आपकी तैयारी की योजना, चरण दर चरण")}<small className={own.tally}>{steps.length}</small></p>
+    <ol className={own.stepCards}>{steps.map((step, i) => { return <li key={`${i}:${step.title}`}>
+      <span className={own.cardNo} aria-hidden="true">{String(i + 1).padStart(2, "0")}</span>
+      <div>
+        <p className={own.cardKicker}>{t(`Step ${i + 1} of ${steps.length}`, `चरण ${i + 1} / ${steps.length}`)}{step.when && <em>{step.when}</em>}</p>
+        <h4>{step.title}</h4>
+        <p>{step.detail}</p>
+        {step.tasks?.length ? <><p className={own.stepLabel}>{t("Do", "करें")}</p><ul>{step.tasks.map(x => <li key={x}><Check size={13} aria-hidden="true" />{x}</li>)}</ul></> : null}
+        {step.learn?.length ? <><p className={own.stepLabel}>{t("Study", "पढ़ें")}</p><ul className={own.stepChips}>{step.learn.map(x => <li key={x}>{x}</li>)}</ul></> : null}
+        {step.outcome && <p className={own.stepOutcome}><Target size={13} aria-hidden="true" />{step.outcome}</p>}
+      </div>
+    </li>; })}</ol>
+  </div>;
+}
+
+/** Company cards a page (user request 2026-12-11). */
+const COMPANY_PAGE = 4;
+type Round = { id: string; en: string; hi: string; test: RegExp; tip: [string, string] };
+/** The interview rounds a company's focus mentions, each with how to prepare for it. */
+const ROUNDS: Round[] = [
+  { id: "coding", en: "Coding / DSA", hi: "कोडिंग / DSA", test: /coding|dsa|problem|algorithm|leetcode|data structure/i, tip: ["Solve 2–3 timed problems a day by pattern; say the approach and complexity before you code.", "रोज़ पैटर्न के अनुसार 2–3 समयबद्ध प्रश्न हल करें; कोड से पहले तरीका और जटिलता बताएँ।"] },
+  { id: "design", en: "System design", hi: "सिस्टम डिज़ाइन", test: /design|scal|architect|distributed|large-scale/i, tip: ["Practise requirements → API → data → architecture → trade-offs in 45 minutes, out loud.", "45 मिनट में ज़रूरतें → API → डेटा → आर्किटेक्चर → ट्रेड-ऑफ़ ज़ोर से बोलकर अभ्यास करें।"] },
+  { id: "machine", en: "Machine coding", hi: "मशीन कोडिंग", test: /machine[- ]coding|build (?:a|something)|widget|craft|take-home|working program|live/i, tip: ["Build a small working app in 90 minutes: clean structure first, then features, then tests.", "90 मिनट में छोटा चालू ऐप बनाएँ: पहले साफ़ ढाँचा, फिर फ़ीचर, फिर टेस्ट।"] },
+  { id: "domain", en: `Tech deep-dive`, hi: "तकनीकी गहराई", test: /fundamental|framework|api|security|idempoten|token|oauth|sql|cach|rag|guardrail|evaluat|test|locator|ci/i, tip: ["Revise this technology's most-asked topics and explain one real bug you fixed with it.", "इस तकनीक के सबसे ज़्यादा पूछे गए विषय दोहराएँ और इससे ठीक किया एक असली बग समझाएँ।"] },
+  { id: "behaviour", en: "Behavioural", hi: "व्यवहार", test: /behaviou?r|leadership|values|stories|hiring[- ]manager|hr\b|culture|communicat|explain/i, tip: ["Prepare 6–8 STAR stories with numbers: ownership, conflict, failure, a hard bug.", "आँकड़ों के साथ 6–8 STAR कहानियाँ तैयार करें: ज़िम्मेदारी, मतभेद, असफलता, कठिन बग।"] },
+  { id: "aptitude", en: "Aptitude", hi: "एप्टीट्यूड", test: /aptitude|nqt|online test|core cs|oop|dbms|\bos\b|networks/i, tip: ["Take timed aptitude sets and revise OOP, DBMS, OS and networks basics.", "समयबद्ध एप्टीट्यूड सेट हल करें और OOP, DBMS, OS व नेटवर्क की बुनियादी बातें दोहराएँ।"] },
+];
+const roundsOf = (focus: string) => { const hit = ROUNDS.filter(r => r.test.test(focus)); return hit.length ? hit : [ROUNDS[3]]; };
+
+/**
+ * What well-known employers' interview loops focus on, four a page (user request 2026-12-11: more creative and
+ * professional, with guidance): a short guide to using the list, then per company the rounds its loop is known for,
+ * the focus as points and how to prepare for its main rounds.
+ */
+function Companies({ companies }: { companies: NonNullable<TechProfile["prep"]>["companies"] }) {
+  const { hi, t } = useT();
+  const paged = usePaged(companies, COMPANY_PAGE);
+  // How often each round type appears across every company listed, most common first.
+  const legend = ROUNDS.map(r => [r, companies.filter(c => roundsOf(c.focus).includes(r)).length] as const).filter(([, n]) => n > 0).sort((x, y) => y[1] - x[1]);
+  const guide: [React.ComponentType<{ size?: number; "aria-hidden"?: boolean }>, string, string][] = [
+    [Target, "Shortlist 3–5 companies and read their recent interview experiences.", "3–5 कंपनियाँ चुनें और उनके हाल के इंटरव्यू अनुभव पढ़ें।"],
+    [ListChecks, "Ask the recruiter for the exact rounds, their order and the language allowed.", "रिक्रूटर से सटीक राउंड, उनका क्रम और अनुमत भाषा पूछें।"],
+    [MessagesSquare, "Practise thinking aloud: interviewers score your reasoning, not just the answer.", "ज़ोर से सोचने का अभ्यास करें: अंक आपकी सोच पर भी मिलते हैं, सिर्फ़ उत्तर पर नहीं।"],
+    [RotateCcw, "After every mock, log your misses and re-attempt them three days later.", "हर मॉक के बाद गलतियाँ लिखें और तीन दिन बाद दोबारा हल करें।"],
+  ];
+  return <div className={own.coWrap}>
+    <ul className={own.coGuide} aria-label={t("How to use this", "इसका उपयोग कैसे करें")}>{guide.map(([Icon, en, hindi], i) => <li key={en}>
+      <span aria-hidden="true"><Icon size={15} aria-hidden={true} /></span><p><b>{t(`Tip ${i + 1}`, `सुझाव ${i + 1}`)}</b>{t(en, hindi)}</p>
+    </li>)}</ul>
+    {legend.length > 0 && <div className={own.coLegend}>
+      <p><Route size={14} aria-hidden="true" />{t("Rounds you will meet most", "सबसे ज़्यादा मिलने वाले राउंड")}</p>
+      <ul>{legend.map(([r, n]) => <li key={r.id} data-round={r.id}><b>{n}</b>{hi ? r.hi : r.en}<small>{t(`of ${companies.length} companies`, `${companies.length} कंपनियों में से`)}</small></li>)}</ul>
+    </div>}
+    <ol className={own.coCards}>{paged.rows.map((c, at) => { const n = paged.offset + at + 1, rounds = roundsOf(c.focus); return <li key={c.name}>
+      <header>
+        <span className={own.coRank} aria-hidden="true">{String(n).padStart(2, "0")}</span>
+        <div><h4><Briefcase size={15} aria-hidden="true" />{c.name}</h4>
+          <ul className={own.coRounds} aria-label={t("Rounds to expect", "अपेक्षित राउंड")}>{rounds.map(r => <li key={r.id} data-round={r.id}>{hi ? r.hi : r.en}</li>)}</ul></div>
+      </header>
+      <div className={own.coBody}>
+        <div className={own.coFocus}><p className={own.coLabel}><Target size={13} aria-hidden="true" />{t("What they focus on", "किस पर ध्यान देते हैं")}</p><Points text={c.focus} /></div>
+        <div className={own.coPrep}><p className={own.coLabel}><Footprints size={13} aria-hidden="true" />{t("How to prepare", "कैसे तैयारी करें")}</p>
+          <ul>{rounds.slice(0, 3).map(r => <li key={r.id}><b>{hi ? r.hi : r.en}</b><span>{hi ? r.tip[1] : r.tip[0]}</span></li>)}</ul></div>
+      </div>
+    </li>; })}</ol>
+    <CardPager paged={paged} anchor="tn-companies" label={t("Companies", "कंपनियाँ")} per={COMPANY_PAGE} />
+  </div>;
+}
+
+/** File tabs shown at a time in the Code section's editor (user request 2026-12-11). */
+const FILE_TABS = 5;
+/**
+ * The Code section (user request 2026-12-11): Simple, Hard and Complex tabs, each with several complete codebases
+ * (lib/tech-notes/code-levels.ts) in the light Apple-style editor, its file tabs on one row with paging.
+ */
+function CodeLevels({ techId, techName, topic, topics, examples }: { techId: string; techName: string; topic: TechTopic; topics: TechTopic[]; examples: NonNullable<TechBook["examples"]> }) {
+  const { t } = useT();
+  const id = useId();
+  type Loaded = { walks: Walkthrough[]; build: typeof import("@/lib/tech-notes/walk-projects").walkProjects | null; levels: typeof import("@/lib/tech-notes/code-levels").codeLevels };
+  const [loaded, setLoaded] = useState<Loaded | null>(null);
+  const [level, setLevel] = useState<WalkLevel>("simple");
+  const [picked, setPicked] = useState<Record<WalkLevel, number>>({ simple: 0, hard: 0, complex: 0 });
+  const tabRefs = useRef<Record<string, HTMLButtonElement | null>>({});
+  useEffect(() => {
+    let live = true;
+    Promise.all([import("@/lib/tech-notes/walkthroughs"), import("@/lib/tech-notes/walk-projects"), import("@/lib/tech-notes/code-levels")]).then(
+      ([w, p, c]) => { if (live) setLoaded({ walks: w.walkthroughsFor(techId), build: p.walkProjects, levels: c.codeLevels }); },
+      () => { if (live) setLoaded(null); });
+    return () => { live = false; };
+  }, [techId]);
+  const projects = useMemo(() => loaded ? loaded.levels(techName, topic, topics, examples, loaded.build ? loaded.walks.map(walk => loaded.build!(techId, techName, walk, topics)) : []) : [], [loaded, techId, techName, topic, topics, examples]);
+  if (!loaded) return <p className={styles.note} aria-busy="true">{t("Loading code examples…", "कोड उदाहरण लोड हो रहे हैं…")}</p>;
+  const current = projects.find(p => p.level === level) ?? projects[0];
+  const list = current?.examples ?? [];
+  const index = Math.min(picked[current?.level ?? "simple"], Math.max(0, list.length - 1));
+  const example = list[index];
+  if (!current || !example) return null;
+  const onTabKey = (event: React.KeyboardEvent, at: number) => {
+    const next = event.key === "ArrowRight" ? (at + 1) % projects.length : event.key === "ArrowLeft" ? (at + projects.length - 1) % projects.length : event.key === "Home" ? 0 : event.key === "End" ? projects.length - 1 : null;
+    if (next === null) return;
+    event.preventDefault(); setLevel(projects[next].level); tabRefs.current[projects[next].level]?.focus();
+  };
+  return <div className={own.codeLevels}>
+    <div className={own.levels} role="tablist" aria-label={t("Code example level", "कोड उदाहरण का स्तर")}>
+      {projects.map((p, at) => { const text = LEVEL_TEXT[p.level]; return <button key={p.level} type="button" role="tab" id={`${id}-${p.level}`} aria-controls={`${id}-panel`}
+        aria-selected={p.level === level} tabIndex={p.level === level ? 0 : -1} data-level={p.level} className={own.level}
+        ref={el => { tabRefs.current[p.level] = el; }} onClick={() => setLevel(p.level)} onKeyDown={event => onTabKey(event, at)}>
+        <span className={own.levelDot} aria-hidden="true" /><b>{t(text.en, text.hi)}<span className={own.levelCount}>{p.examples.length}</span></b><small>{t(text.hintEn, text.hintHi)}</small>
+      </button>; })}
+    </div>
+    <div className={own.levelPanel} id={`${id}-panel`} role="tabpanel" aria-labelledby={`${id}-${level}`} data-level={level}>
+      {list.length > 1 && <div className={own.examples} role="group" aria-label={t(`${LEVEL_TEXT[level].en} examples`, `${LEVEL_TEXT[level].hi} उदाहरण`)}>
+        {list.map((ex, at) => <button key={ex.title} type="button" className={own.example} aria-pressed={at === index} onClick={() => setPicked(prev => ({ ...prev, [level]: at }))}>
+          <span className={own.exampleNo} aria-hidden="true">{at + 1}</span><span className={own.exampleTitle}>{ex.title}</span>
+        </button>)}
+      </div>}
+      <div className={own.levelInfo}>
+        <p><b>{t(`Example ${index + 1} of ${list.length}`, `उदाहरण ${index + 1} / ${list.length}`)} · {example.title}</b>{example.summary}</p>
+        <span className={own.levelMeta}>{t(`${example.files.length} files`, `${example.files.length} फ़ाइलें`)}</span>
+      </div>
+      <CodeFiles key={`${topic.id}:${level}:${index}`} files={example.files} initialPath={example.entry} skin="apple" annotate={false} tabsPerPage={FILE_TABS}
+        label={`${example.title} · ${t(LEVEL_TEXT[level].en, LEVEL_TEXT[level].hi)}`} className={own.ide} />
     </div>
   </div>;
 }
@@ -868,9 +1157,9 @@ const PanelRightIcon = ({ open }: { open: boolean }) => open ? <PanelLeftOpen si
 /**
  * How real organisations use the technology, each with end-to-end implementation steps: named public cases, then
  * industry patterns for big tech, banks, railways, the share market, universities, startups, film and more
- * (user request 2026-12-09), filtered by industry, four to a page.
+ * (user request 2026-12-09), filtered by industry, two to a page (user request 2026-12-11).
  */
-const CASE_PAGE = 4;
+const CASE_PAGE = CARD_PAGE;
 function Cases({ profile, techName }: { profile: TechProfile | null; techName: string }) {
   const { t } = useT();
   const [industry, setIndustry] = useState("all");
@@ -885,7 +1174,7 @@ function Cases({ profile, techName }: { profile: TechProfile | null; techName: s
       <button type="button" aria-pressed={industry === "all"} onClick={() => pick("all")}>{t("All", "सभी")}<small>{all.length}</small></button>
       {industries.map(name => <button key={name} type="button" aria-pressed={industry === name} onClick={() => pick(name)}>{name}<small>{all.filter(c => (c.industry ?? t("Companies", "कंपनियाँ")) === name).length}</small></button>)}
     </div>
-    <div className={own.cases}>
+    <div className={`${own.cases} ${own.oneCol}`}>
     {paged.rows.map((c, i) => <article key={`${c.org}:${c.title}`} className={own.case} data-kind={c.kind}>
       <header>
         <span className={own.caseOrg}><span className={own.caseNo} aria-hidden="true">{paged.offset + i + 1}</span><Briefcase size={15} aria-hidden="true" />{c.org}</span>
@@ -905,26 +1194,121 @@ function Cases({ profile, techName }: { profile: TechProfile | null; techName: s
   </div>;
 }
 
+/** A vocabulary word as shown: capital first letter (user request 2026-12-11). */
+const capital = (word: string) => word.charAt(0).toUpperCase() + word.slice(1);
+/** Vocabulary cards a page: two rows of two (user request 2026-12-11). */
+const VOCAB_PAGE = 4;
+type VocabKind = "all" | VocabWord["kind"];
+type VocabPos = "any" | "noun" | "verb" | "adjective";
+const fold = (text: string) => text.toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "");
+/** How well a word matches the search: the word itself first, then synonyms, then meanings and examples (0 = no match). */
+function vocabScore(w: VocabWord, q: string) {
+  if (!q) return 1;
+  const word = fold(w.word);
+  if (word === q) return 6;
+  if (word.startsWith(q)) return 5;
+  if (word.includes(q)) return 4;
+  if (w.synonyms.some(x => fold(x).startsWith(q)) || w.antonyms.some(x => fold(x).startsWith(q))) return 3;
+  if (fold(w.hi.word).includes(q) || fold(w.meaning).includes(q) || fold(w.hi.meaning).includes(q)) return 2;
+  if ([...w.examples, ...w.idioms.map(x => x.phrase)].some(x => fold(x).includes(q))) return 1;
+  return 0;
+}
+
 /**
- * Workplace and interview English for this topic: each word with pronunciation audio, meaning, examples, synonyms,
- * antonyms, an idiom and a phrase. The switch shows the Hindi side (meaning, example, idiom meanings); it starts in
- * the dashboard's language.
+ * Workplace, interview and exam English: the topic's twenty words, or the whole bank, two rows of two a page. A search
+ * box with suggestions (arrow keys and Enter to pick, Escape or the clear button to reset) and icon filters for the
+ * scope, the kind of word and the part of speech. Each word has pronunciation audio, meaning, examples, synonyms,
+ * antonyms, an idiom and a phrase; the switch shows the Hindi side and starts in the dashboard's language.
  */
-function Vocabulary({ words }: { words: VocabWord[] }) {
+function Vocabulary({ words, bank }: { words: VocabWord[]; bank: VocabWord[] }) {
   const { hi: dashboardHi, t } = useT();
   const [hindi, setHindi] = useState(dashboardHi);
-  if (!words.length) return <p className={styles.note}>{t("No vocabulary for this topic yet.", "इस विषय की शब्दावली अभी नहीं है।")}</p>;
+  const [query, setQuery] = useState("");
+  const [scope, setScope] = useState<"topic" | "all">("topic");
+  const [kind, setKind] = useState<VocabKind>("all");
+  const [pos, setPos] = useState<VocabPos>("any");
+  const [open, setOpen] = useState(false);
+  const [active, setActive] = useState(-1);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const listId = useId();
+  const q = fold(query.trim());
+  const pool = scope === "all" ? bank : words;
+  const fits = (w: VocabWord) => (kind === "all" || w.kind === kind) && (pos === "any" || w.pos.includes(pos));
+  const rows = pool.map(w => ({ w, score: vocabScore(w, q) })).filter(x => x.score > 0 && fits(x.w))
+    .sort((a, b) => q ? b.score - a.score || a.w.word.localeCompare(b.w.word) : 0).map(x => x.w);
+  // Suggestions come from the whole bank, so a word outside this topic is one pick away.
+  const suggestions = q ? bank.map(w => ({ w, score: vocabScore(w, q) })).filter(x => x.score >= 2).sort((a, b) => b.score - a.score || a.w.word.localeCompare(b.w.word)).slice(0, 6).map(x => x.w) : [];
+  const paged = usePaged(rows, VOCAB_PAGE);
+  const showList = open && suggestions.length > 0;
+  const reset = () => paged.setPage(0);
+  const pick = (w: VocabWord) => { setQuery(w.word); setOpen(false); setActive(-1); if (!words.some(x => x.id === w.id)) setScope("all"); reset(); };
+  const clear = () => { setQuery(""); setOpen(false); setActive(-1); reset(); inputRef.current?.focus(); };
+  const onKey = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === "ArrowDown" && suggestions.length) { e.preventDefault(); setOpen(true); setActive(a => (a + 1) % suggestions.length); }
+    else if (e.key === "ArrowUp" && suggestions.length) { e.preventDefault(); setOpen(true); setActive(a => (a <= 0 ? suggestions.length : a) - 1); }
+    else if (e.key === "Enter" && showList && active >= 0) { e.preventDefault(); pick(suggestions[active]); }
+    else if (e.key === "Escape") { if (showList) setOpen(false); else if (query) clear(); }
+  };
+  const filters = kind !== "all" || pos !== "any";
+  const kinds: [VocabKind, React.ComponentType<{ size?: number; "aria-hidden"?: boolean }>, string, string][] = [
+    ["all", Layers, "All words", "सभी शब्द"], ["work", Briefcase, "Workplace and interview words", "कार्यस्थल और इंटरव्यू के शब्द"], ["exam", GraduationCap, "Most asked in exams", "परीक्षाओं में सबसे ज़्यादा पूछे गए"]];
+  const parts: [VocabPos, string, string, string][] = [["any", "Aa", "Any part of speech", "कोई भी शब्द-भेद"], ["noun", "N", "Nouns", "संज्ञा"], ["verb", "V", "Verbs", "क्रिया"], ["adjective", "Adj", "Adjectives", "विशेषण"]];
+  const count = (k: VocabKind) => pool.filter(w => (k === "all" || w.kind === k) && vocabScore(w, q) > 0).length;
+  if (!words.length && !bank.length) return <p className={styles.note}>{t("No vocabulary for this topic yet.", "इस विषय की शब्दावली अभी नहीं है।")}</p>;
   return <div className={own.vocab}>
     <div className={own.vocabBar}>
-      <p>{hindi ? "कार्यस्थल और इंटरव्यू में सबसे ज़्यादा इस्तेमाल होने वाले अंग्रेज़ी शब्द। सुनने के लिए स्पीकर दबाएँ।" : "English words used most at work and in interviews. Press the speaker to hear them."}</p>
+      <p>{hindi ? "कार्यस्थल, इंटरव्यू और परीक्षाओं में सबसे ज़्यादा इस्तेमाल होने वाले अंग्रेज़ी शब्द। सुनने के लिए स्पीकर दबाएँ।" : "English words used most at work, in interviews and in exams. Press the speaker to hear them."}</p>
       <button type="button" role="switch" aria-checked={hindi} className={own.langSwitch} onClick={() => setHindi(h => !h)} aria-label={t("Show Hindi", "हिन्दी दिखाएँ")}>
         <Languages size={14} aria-hidden="true" /><span data-on={!hindi || undefined}>English</span><span data-on={hindi || undefined}>हिन्दी</span>
       </button>
     </div>
-    <ol className={own.words}>{words.map((w, i) => <li key={w.id} className={own.word} lang="en">
+
+    <div className={own.vocabTools}>
+      <div className={own.vocabSearch} data-open={showList || undefined}>
+        <Search size={16} aria-hidden="true" />
+        <input ref={inputRef} type="search" role="combobox" aria-expanded={showList} aria-controls={listId} aria-autocomplete="list"
+          aria-activedescendant={showList && active >= 0 ? `${listId}-${active}` : undefined} aria-label={t("Search vocabulary", "शब्दावली खोजें")}
+          placeholder={t("Search a word, synonym or meaning…", "शब्द, समानार्थी या अर्थ खोजें…")} value={query} autoComplete="off" spellCheck={false}
+          onChange={e => { setQuery(e.target.value); setOpen(true); setActive(-1); reset(); }} onFocus={() => setOpen(true)} onBlur={() => setOpen(false)} onKeyDown={onKey} />
+        {query && <button type="button" className={own.vocabClear} onClick={clear} aria-label={t("Clear search", "खोज साफ़ करें")} data-tip={t("Clear search", "खोज साफ़ करें")} data-tip-side="bottom"><X size={15} aria-hidden="true" /></button>}
+        {showList && <ul id={listId} role="listbox" className={own.vocabSuggest} aria-label={t("Suggestions", "सुझाव")}>
+          {suggestions.map((w, i) => <li key={w.id} id={`${listId}-${i}`} role="option" aria-selected={i === active} onPointerDown={e => { e.preventDefault(); pick(w); }} onPointerEnter={() => setActive(i)}>
+            <b lang="en">{capital(w.word)}</b><em>{w.pos}</em><span lang={hindi ? "hi" : "en"}>{hindi ? w.hi.word : w.meaning}</span>
+            {w.kind === "exam" && <i className={own.vocabTag}>{t("Exam", "परीक्षा")}</i>}
+          </li>)}
+        </ul>}
+      </div>
+      <div className={own.vocabScope} role="group" aria-label={t("Which words", "कौन-से शब्द")}>
+        <button type="button" aria-pressed={scope === "topic"} onClick={() => { setScope("topic"); reset(); }} data-tip={t("Words of this topic", "इस विषय के शब्द")} data-tip-side="bottom"><BookOpenText size={15} aria-hidden="true" /><span>{t("This topic", "यह विषय")}</span><small>{words.length}</small></button>
+        <button type="button" aria-pressed={scope === "all"} onClick={() => { setScope("all"); reset(); }} data-tip={t("The whole vocabulary bank", "पूरा शब्द भंडार")} data-tip-side="bottom"><Library size={15} aria-hidden="true" /><span>{t("All words", "सभी शब्द")}</span><small>{bank.length}</small></button>
+      </div>
+    </div>
+
+    <div className={own.vocabFilters} role="toolbar" aria-label={t("Filter vocabulary", "शब्दावली फ़िल्टर करें")}>
+      <span className={own.vocabFilterIcon} aria-hidden="true"><SlidersHorizontal size={15} /></span>
+      <div role="group" aria-label={t("Kind of word", "शब्द का प्रकार")}>
+        {kinds.map(([k, Icon, en, hiLabel]) => <button key={k} type="button" className={own.vocabIcon} aria-pressed={kind === k} aria-label={`${t(en, hiLabel)} (${count(k)})`} data-tip={`${t(en, hiLabel)} · ${count(k)}`} data-tip-side="bottom" onClick={() => { setKind(k); reset(); }}><Icon size={15} aria-hidden={true} /></button>)}
+      </div>
+      <i className={own.vocabDivider} aria-hidden="true" />
+      <div role="group" aria-label={t("Part of speech", "शब्द-भेद")}>
+        {parts.map(([k, mark, en, hiLabel]) => <button key={k} type="button" className={own.vocabIcon} aria-pressed={pos === k} aria-label={t(en, hiLabel)} data-tip={t(en, hiLabel)} data-tip-side="bottom" onClick={() => { setPos(k); reset(); }}><b aria-hidden="true">{mark}</b></button>)}
+      </div>
+      {filters && <button type="button" className={own.vocabReset} onClick={() => { setKind("all"); setPos("any"); reset(); }}><RotateCcw size={13} aria-hidden="true" />{t("Reset filters", "फ़िल्टर हटाएँ")}</button>}
+      <p className={own.vocabCount} aria-live="polite">{rows.length
+        ? t(`${paged.offset + 1}–${paged.offset + paged.rows.length} of ${rows.length} words`, `${rows.length} में से ${paged.offset + 1}–${paged.offset + paged.rows.length} शब्द`)
+        : t("No words match", "कोई शब्द नहीं मिला")}</p>
+    </div>
+
+    {rows.length === 0 ? <div className={own.vocabEmpty}>
+      <p>{q ? t(`No words match “${query.trim()}”${scope === "topic" ? " in this topic" : ""}.`, `“${query.trim()}” से मिलता कोई शब्द${scope === "topic" ? " इस विषय में" : ""} नहीं मिला।`) : t("No words match these filters.", "इन फ़िल्टरों से कोई शब्द नहीं मिला।")}</p>
+      <div>
+        {scope === "topic" && <button type="button" onClick={() => { setScope("all"); reset(); }}><Library size={14} aria-hidden="true" />{t("Search all words", "सभी शब्दों में खोजें")}</button>}
+        {(q || filters) && <button type="button" onClick={() => { setQuery(""); setKind("all"); setPos("any"); reset(); }}><RotateCcw size={14} aria-hidden="true" />{t("Clear search and filters", "खोज और फ़िल्टर हटाएँ")}</button>}
+      </div>
+    </div> : <ol className={`${own.words} ${own.wordsGrid}`} style={{ ["--from" as string]: paged.offset }}>{paged.rows.map((w, n) => { const i = paged.offset + n; return <li key={w.id} className={own.word} lang="en">
       <header>
         <span className={own.wordNo} aria-hidden="true">{String(i + 1).padStart(2, "0")}</span>
-        <div><h4><span className={own.srOnly}>{i + 1}. </span>{w.word}</h4><p className={own.say}><span>/{w.say}/</span><em>{w.pos}</em>{hindi && <b lang="hi">{w.hi.word}</b>}</p></div>
+        <div><h4><span className={own.srOnly}>{i + 1}. </span>{capital(w.word)}{w.kind === "exam" && <i className={own.vocabTag}><GraduationCap size={11} aria-hidden="true" />{hindi ? "परीक्षा में पूछा जाता" : "Exam favourite"}</i>}</h4><p className={own.say}><span>/{w.say}/</span><em>{w.pos}</em>{hindi && <b lang="hi">{w.hi.word}</b>}</p></div>
         <button type="button" className={own.speak} onClick={() => speak(w.word, 0.8)} aria-label={`Pronounce ${w.word}`} data-tip={hindi ? "उच्चारण सुनें" : "Hear pronunciation"} data-tip-side="bottom"><Volume2 size={16} aria-hidden="true" /></button>
       </header>
       <p className={own.meaning} lang={hindi ? "hi" : "en"}>
@@ -941,12 +1325,13 @@ function Vocabulary({ words }: { words: VocabWord[] }) {
       </dl>
       <div className={own.idioms}>
         <p className={own.idiomsHead}>{hindi ? "मुहावरे और वाक्यांश" : "Idioms and phrases"}</p>
-        <ul>{w.idioms.map((x, i) => <li key={x.phrase}>
+        <ul>{w.idioms.map((x, j) => <li key={x.phrase}>
           <button type="button" className={own.speakInline} onClick={() => speak(x.phrase)} aria-label={`${hindi ? "सुनें" : "Hear"}: ${x.phrase}`}><Volume2 size={13} aria-hidden="true" /></button>
-          <b>{x.phrase}</b><span lang={hindi ? "hi" : "en"}>{hindi ? w.hi.idioms[i] : x.meaning}</span>
+          <b>{x.phrase}</b><span lang={hindi ? "hi" : "en"}>{hindi ? w.hi.idioms[j] : x.meaning}</span>
         </li>)}</ul>
       </div>
-    </li>)}</ol>
+    </li>; })}</ol>}
+    <CardPager paged={paged} anchor="tn-vocab" label={t("Vocabulary pages", "शब्दावली पृष्ठ")} per={VOCAB_PAGE} />
   </div>;
 }
 

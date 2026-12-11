@@ -231,3 +231,15 @@
 .wrap[data-skin="apple"] .tab[aria-selected="true"] svg { color: #0071e3; }
 /* Apple skin (landing page): the header reads in sentence case, as written, never forced to capitals (2026-11-01). */
 .wrap[data-skin="apple"] .disclose { font-size: 13px; font-weight: 400; letter-spacing: normal; text-transform: none; }
+
+/* Paged file tabs on one row (tabsPerPage; user request 2026-12-11). Without it the row is the plain tab strip. */
+.tabRow { display: flex; align-items: flex-end; gap: 6px; min-width: 0; border-bottom: 1px solid var(--code-border); background: var(--code-chrome-2); }
+.tabRow > .tabs { flex: 1; border-bottom: 0; }
+.tabRow[data-paged] { padding-right: 10px; }
+.tabRow[data-paged] > .tabs { flex-wrap: nowrap; overflow: hidden; }
+.tabRow[data-paged] .tab { flex: 0 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; overflow-wrap: normal; }
+.tabPage { flex: none; align-self: center; display: inline-grid; place-items: center; width: 28px; height: 28px; margin: 8px 0 0 8px; border: 1px solid var(--code-border); border-radius: 8px; background: var(--code-bg); color: inherit; cursor: pointer; }
+.tabRow > .tabs + .tabPage { margin-left: 0; }
+.tabPage:hover { border-color: #0071e3; color: #0071e3; }
+.tabPage:focus-visible { outline: 2px solid #0071e3; outline-offset: 2px; }
+.tabCount { flex: none; align-self: center; margin-top: 8px; font-size: 11.5px; font-variant-numeric: tabular-nums; color: var(--code-muted, #6b7280); white-space: nowrap; }

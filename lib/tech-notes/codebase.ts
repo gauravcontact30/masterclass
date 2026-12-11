@@ -35,7 +35,10 @@ function imports(code: string, family: Kind["family"]) {
 /** A code block; `file` (e.g. "chain.py") keeps an authored file name instead of one made from the title. */
 type Block = TechTopic["code"][number] & { file?: string };
 
-export function topicCodebase(techName: string, topic: Pick<TechTopic, "title" | "unit" | "notes" | "tips"> & { code: Block[] }): { files: AnswerFile[]; entry: string } {
+/** A worked example for the technology, added under examples/ (lib/tech-notes/code-examples.ts). */
+type Example = { file: string; title: string; lang: string; src: string };
+
+export function topicCodebase(techName: string, topic: Pick<TechTopic, "title" | "unit" | "notes" | "tips"> & { code: Block[]; interview?: TechTopic["interview"] }, examples: Example[] = []): { files: AnswerFile[]; entry: string } {
   const used = new Set<string>();
   const sources = topic.code.map((block, index) => {
     const kind = KIND[block.lang.toLowerCase()] ?? { ext: "txt", dir: "src", family: "other" as const };
@@ -61,6 +64,11 @@ export function topicCodebase(techName: string, topic: Pick<TechTopic, "title" |
     ...topic.notes.flatMap(section => [`## ${section.h}`, ...section.points.map(point => `- ${point}`), ""]),
   ].join("\n").slice(0, 6000);
   const files: AnswerFile[] = [...sources.map(({ path, code, note }) => ({ path, code: code.slice(0, 6000), note })), ...manifests, { path: "/README.md", code: readme, note: "" }];
+  // Worked examples for the technology (user request 2026-12-11), then practice tasks from the topic's questions.
+  for (const example of examples) if (/^[\w.-]+$/.test(example.file)) files.push({ path: `/examples/${example.file}`, code: example.src.slice(0, 8000), note: example.title.slice(0, 200) });
+  if (examples.length) files.push({ path: "/examples/README.md", code: [`# ${techName}: worked examples`, "", "Short, complete files in the style of the official documentation. Read the comments, run them, then change one thing and predict the result.", "", ...examples.map(example => `- \`${example.file}\`: ${example.title}`), ""].join("\n"), note: "" });
+  const tasks = (topic.interview ?? []).slice(0, 6);
+  if (tasks.length) files.push({ path: "/EXERCISES.md", code: [`# Practise: ${topic.title}`, "", "Answer each aloud in under two minutes, then build or change the code to prove it.", "", ...tasks.map((q, i) => `${i + 1}. ${q.q}`), "", "## Build it", "", `1. Re-create the main example from memory, without looking.`, `2. Add one test for the happy path and one for a failure.`, `3. Explain one trade-off of this approach in ${techName} in a README section.`, ""].join("\n"), note: "" });
   if (topic.tips.length) files.push({ path: "/NOTES.md", code: [`# Pitfalls and good practice`, "", ...topic.tips.map((tip, i) => `${i + 1}. ${tip}`), ""].join("\n").slice(0, 6000), note: "" });
   return { files, entry: sources[0]?.path ?? "/README.md" };
 }

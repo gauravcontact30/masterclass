@@ -125,8 +125,9 @@ export type TechTopic = {
   notes: { h: string; points: string[] }[];
   code: { title: string; lang: string; src: string }[];
   /** Authored questions first, then ones drawn from the topic's facts and MCQs ("derived": true). */
-  interview: { id: string; q: string; a: string; level: Level; derived?: boolean }[];
-  mcqs: { id: string; q: string; options: string[]; correct: number; why: string }[];
+  /** Each with a star rating: how often it is asked, 3 to 5 (user request 2026-12-11). */
+  interview: { id: string; q: string; a: string; level: Level; derived?: boolean; stars?: Stars }[];
+  mcqs: { id: string; q: string; options: string[]; correct: number; why: string; stars?: Stars }[];
   /** Ids of this topic's vocabulary words (TechBook.words). */
   vocab: string[];
   /** Served without its notes: the account has no membership. */
@@ -156,12 +157,18 @@ export type LearningPath = {
   /** By the end you can… */ outcomes: string[];
   /** Starter, builder and pro projects: title and brief. */ projects: [title: string, brief: string][];
   /** Everyday calls: code and what it does. */ cheats: [code: string, does: string][];
+  /** Practice milestones beyond the notes, in order (Foundations, Core skills, then Advanced), shown on the Roadmap. */
+  milestones?: [title: string, detail: string][];
 };
 export type TechProfile = { overview: string; features: string[]; takeaways: string[]; cases: UseCase[]; prep?: PrepGuide; path?: LearningPath };
 /** A word for workplace and interview English, with a Hindi side for the vocabulary toggle. */
 export type VocabWord = {
   id: string; word: string; say: string; pos: string; meaning: string; examples: string[]; synonyms: string[]; antonyms: string[];
+  /** work: workplace and interview English; exam: asked most in exam vocabulary sections and IELTS. */ kind: "work" | "exam";
   idioms: { phrase: string; meaning: string }[];
   hi: { word: string; meaning: string; example: string; idioms: string[] };
 };
-export type TechBook = { tech: TechId; topics: TechTopic[]; units: string[]; branches: string[]; profile: TechProfile; words: VocabWord[]; /** The technology's most-asked questions as a whole (lib/tech-notes/interview-bank.ts). */ questions: TechTopic["interview"] };
+export type TechBook = { tech: TechId; topics: TechTopic[]; units: string[]; branches: string[]; profile: TechProfile; words: VocabWord[]; /** The technology's most-asked questions as a whole (lib/tech-notes/interview-bank.ts). */ questions: TechTopic["interview"];
+  /** Objective questions about the technology as a whole, for the question bank (lib/tech-notes/interview-bank.ts). */ objective?: TechTopic["mcqs"];
+  /** Worked code examples for the Code section's project (lib/tech-notes/code-examples.ts). */ examples?: { file: string; title: string; lang: string; src: string }[];
+  /** Technology-wide core features and facts shown in every topic (lib/tech-notes/essentials.ts). */ essentials?: { features: { name: string; detail: string }[]; facts: { q: string; a: string; stars: Stars }[]; takeaways: string[] } };

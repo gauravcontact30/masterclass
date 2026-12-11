@@ -1,4 +1,5 @@
 import type { PrepGuide, TechCategoryId, TechInfo } from "./meta";
+import { MORE_COMPANIES } from "./interview-bank-more";
 
 /*
  * Step by step interview preparation for top companies (user request 2026-12-09). Every technology gets a guide from
@@ -117,7 +118,7 @@ export function prepFor(tech: TechInfo, focus: string[], custom?: PrepGuide): Pr
   const c = BY_CATEGORY[tech.category], name = tech.name;
   return {
     focus,
-    companies: c.companies,
+    companies: [...c.companies, ...MORE_COMPANIES[tech.category].filter(m => !c.companies.some(x => x.name === m.name))],
     // Short, to-the-point steps (user request 2026-12-09): one line each, three actions, what to study, the goal.
     steps: [
       { title: "Map the role", when: "Day 1–2", detail: `Find out what your target companies expect of ${name}.`,

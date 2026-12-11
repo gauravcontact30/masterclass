@@ -50,3 +50,33 @@ Promotional Tracking has a separate Daily visitor locations table (email, city, 
 Promotional Tracking also covers Medium, Pinterest and Coursera (migration `0038_promotions_publishing_platforms.sql`). Visits are attributed from `utm_source` (`medium`, `pinterest`, `coursera`) or the referrer (`*.medium.com`, Pinterest country domains and `pin.it`, `coursera.org`). Promotions on those platforms take the figures only that platform reports — Medium views, reads, claps, responses, member reading time and earnings; Pinterest saves, Pin clicks, outbound clicks and video views; Coursera enrolments, active learners, completions, ratings and revenue — and each platform card shows them with read ratio, save and outbound-click rates, or completion rate.
 
 Location comes from Vercel's `x-vercel-ip-city`, `x-vercel-ip-country-region`, and `x-vercel-ip-country` request headers already saved by `/api/track`. These describe the public IP location, not GPS, a street address, or verified residence. Region values may be ISO subdivision codes. VPNs, proxies, and mobile networks affect accuracy; local development and older records may have no location. No browser geolocation prompt or external geocoding service was added. Header reference: https://vercel.com/docs/headers/request-headers
+
+## Buddy - Mail Play
+
+Growth → **Buddy - Mail Play** is a Gmail-style mail room: All mail, Starred, Important, Scheduled, Sent, Drafts, Failed and Trash; a composer with a rich-text editor, Cc/Bcc, personalisation tokens (`{{first_name}}`, `{{name}}`, `{{email}}`, `{{today}}`, `{{site_url}}`), attachments, inline images, autosave, test sends and scheduled sends; templates (39 starters grouped by audience, saved ones and AI-generated); an Audience view of everyone who signed up or signed in today or on any day (India time); and an Art studio that draws banners, greeting cards, promotional ads and invites, plus one-page PDF flyers.
+
+Setup:
+
+1. Apply `supabase/migrations/0064_mail_play.sql` (tables `mail_messages`, `mail_templates`, `mail_deliveries` and the `admin_mail_signins` function).
+2. Set `RESEND_API_KEY` and `MAIL_FROM` (for example `MasterClass Buddy <hello@your-domain>`, on a domain verified in Resend). `MAIL_REPLY_TO` is optional. Without them, drafts, templates, the audience and artwork work, and sending stays off.
+3. Optional: point a scheduler at `GET /api/cron/mail-play` with `Authorization: Bearer $CRON_SECRET` every few minutes. Opening Mail Play also sends anything due, so without a scheduler a scheduled mail goes out the next time the page is opened.
+
+### Lists, unsubscribes and tracking (migration 0065)
+
+Apply `supabase/migrations/0065_mail_play_engagement.sql` to turn these on. Until then the mailbox keeps working without them, and each new view says the migration is needed.
+
+- **Insights and the KPI strip.** These show delivered, open rate, click rate, unsubscribes and contacts for the last 7 to 365 days. They also include emails delivered per day, the best campaigns by open rate and a live feed of opens, clicks and unsubscribes. Opens and clicks count unique people.
+- **Tracking.** Individual sends get per-recipient signed links:
+  - `/mail/o` is the open pixel;
+  - `/mail/c` is the click redirect, which only follows destinations signed by the server;
+  - `/mail/u` is the unsubscribe page, with a confirmation step and RFC 8058 one-click `List-Unsubscribe-Post`.
+
+  These routes sit outside `/api` so the bot shield does not block mail providers. The composer can turn tracking off for a message; the unsubscribe link is always added. Mail sent "Together" is not tracked.
+- **Contact lists.** Saved groups filled from Audience ("Save as list"), from pasted text or from a CSV file with an `email` column (and optionally `name`). A list holds up to 20,000 contacts. The composer's **Lists** button adds a whole list to the recipients.
+- **Unsubscribes and blocked addresses.** Every send skips these addresses and records them as `suppressed`. Admins can block addresses by hand or allow them again.
+- **Audience filters.** Filter by portal (Tech Pro, Board Exams, Govt. & Competitive, IELTS) and by plan (members, or free and trial). Unsubscribed people are flagged and left unselected.
+- **Template gallery.** Groups: Tech Pro, Board Exams, Govt. & Competitive, IELTS, Welcome, Engagement, Membership, Offers, Announcements, Events, Newsletters and Greetings. The gallery has search and a full preview. Exam-specific text is written as `[Placeholders]`; the composer lists any still unfilled and asks before sending.
+
+Signing key: `MAIL_SIGNING_SECRET` (16+ characters). Without it, a key is derived from `SUPABASE_SERVICE_ROLE_KEY`. Changing either key invalidates the tracking and unsubscribe links in mail already sent.
+
+Limits: 2,000 recipients per send; 250 when the mail carries files (one request per person, since Resend's batch endpoint takes no attachments); 50 for "Together" mode. Images and files live in the public Supabase Storage bucket `mail-play`, created on first upload, because recipients' mail clients must be able to load them. Sign-ins come from the Auth audit log; with it off, only each account's latest sign-in is counted, and the page says so.

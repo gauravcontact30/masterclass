@@ -21,6 +21,11 @@ import PATHS_A from "./paths/a";
 import PATHS_B from "./paths/b";
 import PATHS_C from "./paths/c";
 import PATHS_D from "./paths/d";
+import EXTRA_A from "./paths/extra-a";
+import EXTRA_B from "./paths/extra-b";
+import EXTRA_C from "./paths/extra-c";
+import EXTRA_D from "./paths/extra-d";
+import { withExtra } from "./paths/source";
 import { enrich, type EnrichPack } from "./enrich/source";
 import ENRICH_FRONTEND from "./enrich/frontend";
 import ENRICH_BACKEND from "./enrich/backend";
@@ -34,11 +39,17 @@ import ENRICH_AGENTIC from "./enrich/agentic";
 import { VOCAB, vocabFor } from "./vocab";
 import { prepFor } from "./prep";
 import { industryCases } from "./industry-cases";
-import { techQuestions } from "./interview-bank";
+import { techObjective, techQuestions } from "./interview-bank";
+import { MORE_TAKEAWAYS } from "./interview-bank-more";
+import { examplesFor } from "./code-examples";
+import { essentialsFor } from "./essentials";
 
 const PROFILES = { ...PROFILES_A, ...PROFILES_B, ...PROFILES_C, ...PROFILES_D };
 /** Each technology's learning path (prerequisites, outcomes, projects, cheat sheet), user request 2026-12-10. */
-const PATHS = { ...PATHS_A, ...PATHS_B, ...PATHS_C, ...PATHS_D };
+const BASE_PATHS = { ...PATHS_A, ...PATHS_B, ...PATHS_C, ...PATHS_D };
+/** …with more milestones, outcomes, projects and cheats for every technology (user request 2026-12-11). */
+const EXTRAS = { ...EXTRA_A, ...EXTRA_B, ...EXTRA_C, ...EXTRA_D };
+const PATHS = Object.fromEntries(Object.entries(BASE_PATHS).map(([tech, path]) => [tech, path && withExtra(path, EXTRAS[tech as TechId])])) as typeof BASE_PATHS;
 /** In-depth study material by topic title (user request 2026-12-10), one pack per category as it is written. */
 export const ENRICH: EnrichPack[] = [ENRICH_FRONTEND, ENRICH_BACKEND, ENRICH_DATA, ENRICH_AUTH, ENRICH_AUTOMATION, ENRICH_FOUNDATIONS, ENRICH_AITESTING, ENRICH_TESTING, ENRICH_AGENTIC];
 export const techProfile = (tech: TechId): TechProfile => PROFILES[tech] ?? { overview: "", features: [], takeaways: [], cases: [] };
@@ -79,17 +90,19 @@ const sameQuestion = (x: string) => x.toLowerCase().replace(/[^a-z0-9]+/g, " ").
  * each MCQ asked as an open question with its full answer, without repeating a question already in the list.
  */
 function interviewFor(id: string, src: TopicSrc, keys: [string, string, TechTopic["stars"]?][]): TechTopic["interview"] {
-  const rows: TechTopic["interview"] = src.q.map(([q, a, level], n) => ({ id: `${id}-q${n + 1}`, q, a, level: level ?? "mid" }));
+  // Star ratings (user request 2026-12-11): an authored rating, else the topic's; a fact keeps its own; an MCQ the topic's.
+  const topicStars = src.s ?? 4;
+  const rows: TechTopic["interview"] = src.q.map(([q, a, level, stars], n) => ({ id: `${id}-q${n + 1}`, q, a, level: level ?? "mid", stars: stars ?? topicStars }));
   const seen = new Set(rows.map(row => sameQuestion(row.q)));
-  const add = (q: string, a: string, level: TechTopic["interview"][number]["level"]) => {
+  const add = (q: string, a: string, level: TechTopic["interview"][number]["level"], stars: TechTopic["stars"]) => {
     if (seen.has(sameQuestion(q))) return;
     seen.add(sameQuestion(q));
-    rows.push({ id: `${id}-d${rows.length + 1}`, q, a, level, derived: true });
+    rows.push({ id: `${id}-d${rows.length + 1}`, q, a, level, derived: true, stars });
   };
-  for (const [q, a, stars] of keys) add(q, a, (stars ?? 4) >= 5 ? "mid" : "basic");
-  for (const [q, options, correct, why] of src.m ?? []) {
+  for (const [q, a, stars] of keys) add(q, a, (stars ?? 4) >= 5 ? "mid" : "basic", stars ?? topicStars);
+  for (const [q, options, correct, why, stars] of src.m ?? []) {
     const ask = /[?…:]$/.test(q.trim()) ? q.trim() : `${q.trim()}?`;
-    add(ask, `${options[correct]}. ${why}`, "basic");
+    add(ask, `${options[correct]}. ${why}`, "basic", stars ?? topicStars);
   }
   return rows;
 }
@@ -106,7 +119,7 @@ export function buildTopic(src: TopicSrc, index: number, techIndex = 0): TechTop
     notes: studyNotes(src, keys),
     code: (src.c ?? []).map(([title, lang, code]) => ({ title, lang, src: code.replace(/^\n|\n\s*$/g, "") })),
     interview: interviewFor(id, src, keys),
-    mcqs: (src.m ?? []).map(([q, options, correct, why], n) => ({ id: `${id}-m${n + 1}`, q, options, correct, why })),
+    mcqs: (src.m ?? []).map(([q, options, correct, why, stars], n) => ({ id: `${id}-m${n + 1}`, q, options, correct, why, stars: stars ?? src.s ?? 4 })),
     vocab: vocabFor(techIndex, index),
   };
 }
@@ -126,7 +139,11 @@ export async function loadTechBook(tech: TechId): Promise<TechBook> {
   const profile = techProfile(tech);
   // Named public cases first, then the industry patterns (banks, railways, the share market, universities, film…).
   const cases = [...profile.cases, ...industryCases(techInfo(tech)).filter(c => !profile.cases.some(x => x.title === c.title))];
-  return { tech, topics, units, branches, profile: { ...profile, cases, prep: prepFor(techInfo(tech), focus, profile.prep), path: PATHS[tech] }, words: VOCAB.filter(w => used.has(w.id)), questions: techQuestions(techInfo(tech)) };
+  const info = techInfo(tech);
+  const fill = (text: string) => text.replace(/\bT\b/g, info.name);
+  const essentials = essentialsFor(tech);
+  const takeaways = [...new Set([...profile.takeaways, ...essentials.takeaways, ...(MORE_TAKEAWAYS[info.category] ?? []).map(fill)])];
+  return { tech, topics, units, branches, profile: { ...profile, takeaways, cases, prep: prepFor(info, focus, profile.prep), path: PATHS[tech] }, words: [...VOCAB.filter(w => used.has(w.id)), ...VOCAB.filter(w => !used.has(w.id))], questions: techQuestions(info), objective: techObjective(info), examples: examplesFor(tech), essentials };
 }
 
 export function lockTechBook(book: TechBook): TechBook & { free: string | null } {
@@ -134,5 +151,5 @@ export function lockTechBook(book: TechBook): TechBook & { free: string | null }
   const topics = book.topics.map(topic => topic.id === free ? topic : { ...topic, ideas: [], keys: [], tips: [], notes: [], code: [], interview: [], mcqs: [], vocab: [], locked: true });
   const used = new Set(topics.flatMap(t => t.vocab));
   // Without a membership, a preview of the technology's question bank.
-  return { ...book, free, topics, words: book.words.filter(w => used.has(w.id)), questions: book.questions.slice(0, 5) };
+  return { ...book, free, topics, words: book.words.filter(w => used.has(w.id)), questions: book.questions.slice(0, 5), objective: book.objective?.slice(0, 3), examples: book.examples?.slice(0, 1) };
 }

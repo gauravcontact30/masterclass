@@ -22,6 +22,12 @@ export const env = createEnv({
     ARCJET_KEY: z.string().optional(),
     RAZORPAY_KEY_ID: z.string().optional(),
     RAZORPAY_KEY_SECRET: z.string().optional(),
+    // Buddy - Mail Play (super admin email): Resend API key and the verified sender, e.g. "MasterClass Buddy <hello@example.com>".
+    RESEND_API_KEY: z.string().optional(),
+    MAIL_FROM: z.string().optional(),
+    MAIL_REPLY_TO: z.string().optional(),
+    // Signs Mail Play open/click/unsubscribe links; derived from the service-role key when unset.
+    MAIL_SIGNING_SECRET: z.string().min(16).optional(),
   },
   client: {
     NEXT_PUBLIC_APP_URL: z.string().url().optional(),
@@ -42,6 +48,10 @@ export const env = createEnv({
     ARCJET_KEY: process.env.ARCJET_KEY,
     RAZORPAY_KEY_ID: process.env.RAZORPAY_KEY_ID,
     RAZORPAY_KEY_SECRET: process.env.RAZORPAY_KEY_SECRET,
+    RESEND_API_KEY: process.env.RESEND_API_KEY,
+    MAIL_FROM: process.env.MAIL_FROM,
+    MAIL_REPLY_TO: process.env.MAIL_REPLY_TO,
+    MAIL_SIGNING_SECRET: process.env.MAIL_SIGNING_SECRET,
     NEXT_PUBLIC_APP_URL: process.env.NEXT_PUBLIC_APP_URL,
   },
   skipValidation: !!process.env.SKIP_ENV_VALIDATION || process.env.NODE_ENV === "test",

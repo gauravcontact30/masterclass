@@ -2,7 +2,7 @@
 import { AccordionChevron } from "@/components/ui/accordion-chevron";
 
 import { useId, useMemo, useRef, useState } from "react";
-import { Copy, Check, File, Folder } from "lucide-react";
+import { Copy, Check, ChevronLeft, ChevronRight, File, Folder } from "lucide-react";
 import { highlightLines } from "@/lib/code-highlight";
 import { inferLanguage, languageLabel } from "@/lib/code-run";
 import type { AnswerFile } from "@/lib/pro-learn/types";
@@ -36,7 +36,8 @@ function buildTree(files: AnswerFile[]): TreeRow[] {
   return rows;
 }
 
-export function CodeFiles({ files, label = "Code example", className, annotate = true, lineComments = annotate, includeConfigTabs = true, explainFormatting = true, hoverComments = false, skin, initialPath }: { files: AnswerFile[]; label?: string; /** The file open first (the tab this example is about); otherwise the first tab. */ initialPath?: string; className?: string; annotate?: boolean; lineComments?: boolean; includeConfigTabs?: boolean; explainFormatting?: boolean; hoverComments?: boolean; /** "apple": the neutral light Xcode look, with plain tabs instead of pastel ones. */ skin?: "apple" }) {
+export function CodeFiles({ files, label = "Code example", className, annotate = true, lineComments = annotate, includeConfigTabs = true, explainFormatting = true, hoverComments = false, skin, initialPath, tabsPerPage }: { files: AnswerFile[]; label?: string; /** The file open first (the tab this example is about); otherwise the first tab. */ initialPath?: string; className?: string; annotate?: boolean; lineComments?: boolean; includeConfigTabs?: boolean; explainFormatting?: boolean; hoverComments?: boolean; /** "apple": the neutral light Xcode look, with plain tabs instead of pastel ones. */ skin?: "apple";
+  /** Keep the file tabs on one row, this many at a time, with previous and next (user request 2026-12-11). */ tabsPerPage?: number }) {
   const id = useId();
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const [active, setActive] = useState(() => { const chosen = initialPath ? files.findIndex(file => file.path === initialPath) : -1; return chosen >= 0 ? chosen : Math.max(0, files.findIndex(file => isCodeExampleTab(file.path, includeConfigTabs))); });
@@ -44,9 +45,16 @@ export function CodeFiles({ files, label = "Code example", className, annotate =
   const [copyFailed, setCopyFailed] = useState(false);
   const [open, setOpen] = useState(true);
   const [hoveredLine, setHoveredLine] = useState<number | null>(null);
+  const [tabPage, setTabPage] = useState<number | null>(null);
   const rows = useMemo(() => buildTree(files), [files]);
   const tabs = files.map((entry, index) => ({ entry, index })).filter(({ entry }) => isCodeExampleTab(entry.path, includeConfigTabs));
   const file = files[Math.min(active, files.length - 1)];
+  // Paged tabs: the page holding the open file, unless the reader turned the page themselves.
+  const per = tabsPerPage && tabsPerPage > 0 ? tabsPerPage : tabs.length || 1;
+  const tabPages = Math.max(1, Math.ceil(tabs.length / per));
+  const activePos = Math.max(0, tabs.findIndex(tab => tab.index === active));
+  const shownPage = Math.min(tabPage ?? Math.floor(activePos / per), tabPages - 1);
+  const shownTabs = tabsPerPage ? tabs.slice(shownPage * per, (shownPage + 1) * per) : tabs;
   const language = useMemo(() => {
     const byPath = fileLanguage(file?.code ?? "", file?.path ?? "");
     // Java and C++ read as JavaScript to the content sniffer, so their extension always wins.
@@ -62,7 +70,7 @@ export function CodeFiles({ files, label = "Code example", className, annotate =
     catch { setCopyFailed(true); }
   }
 
-  function selectFile(index: number) { setActive(index); setCopied(false); setCopyFailed(false); setHoveredLine(null); }
+  function selectFile(index: number) { setActive(index); setTabPage(null); setCopied(false); setCopyFailed(false); setHoveredLine(null); }
 
   return <figure className={className ? `${styles.wrap} ${className}` : styles.wrap} aria-label={label} data-skin={skin}>
     <figcaption className={styles.bar}>
@@ -77,18 +85,25 @@ export function CodeFiles({ files, label = "Code example", className, annotate =
       {/* Tabs name the open file the way an editor does: the tree is for
           finding a file in the project, the tabs for moving between the ones
           this example actually spans. */}
-      {tabs.length > 0 && <div className={styles.tabs} role="tablist" aria-label={`${label} files`}>
-        {tabs.map(({ entry, index }, position) => <button key={`${entry.path}:${index}`} type="button" role="tab"
+      {tabs.length > 0 && <div className={styles.tabRow} data-paged={tabsPerPage ? "true" : undefined}>
+      {tabsPerPage && tabPages > 1 && <button type="button" className={styles.tabPage} onClick={() => setTabPage((shownPage - 1 + tabPages) % tabPages)} aria-label={`Previous files of ${label}`}><ChevronLeft size={14} aria-hidden="true" /></button>}
+      <div className={styles.tabs} role="tablist" aria-label={`${label} files`}>
+        {shownTabs.map(({ entry, index }) => { const position = tabs.findIndex(tab => tab.index === index); return <button key={`${entry.path}:${index}`} type="button" role="tab"
           id={`${id}-tab-${index}`} aria-controls={`${id}-panel`} ref={element => { tabRefs.current[index] = element; }}
           className={styles.tab} aria-selected={index === active} tabIndex={index === active || (!isCodeExampleTab(file.path, includeConfigTabs) && position === 0) ? 0 : -1}
           onClick={() => selectFile(index)} onKeyDown={event => {
             const nextPosition = event.key === "ArrowRight" ? (position + 1) % tabs.length : event.key === "ArrowLeft" ? (position + tabs.length - 1) % tabs.length : event.key === "Home" ? 0 : event.key === "End" ? tabs.length - 1 : null;
             const next = nextPosition === null ? null : tabs[nextPosition].index;
             if (next === null) return;
-            event.preventDefault(); selectFile(next); tabRefs.current[next]?.focus();
+            event.preventDefault(); selectFile(next); requestAnimationFrame(() => tabRefs.current[next]?.focus());
           }}>
           <File size={12} aria-hidden="true" />{entry.path.replace(/^\/+/, "").split("/").at(-1) || entry.path}
-        </button>)}
+        </button>; })}
+      </div>
+      {tabsPerPage && tabPages > 1 && <>
+        <button type="button" className={styles.tabPage} onClick={() => setTabPage((shownPage + 1) % tabPages)} aria-label={`Next files of ${label}`}><ChevronRight size={14} aria-hidden="true" /></button>
+        <span className={styles.tabCount} role="status">{shownPage * per + 1}–{Math.min((shownPage + 1) * per, tabs.length)} of {tabs.length}</span>
+      </>}
       </div>}
       <div className={styles.body}>
       <nav className={styles.tree} aria-label="Example files">

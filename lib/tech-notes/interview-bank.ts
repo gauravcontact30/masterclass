@@ -1,4 +1,5 @@
 import type { Level, TechCategoryId, TechInfo, TechTopic } from "./meta";
+import { MORE_SUBJECTIVE, OBJECTIVE, type SubjectiveQ } from "./interview-bank-more";
 
 /*
  * The most-asked interview questions for a technology as a whole (user request 2026-12-09: 50+ questions with answers
@@ -258,5 +259,13 @@ const COMMON: Q[] = [
 /** The technology's question bank, its name filled in, with ids unique to the technology. */
 export function techQuestions(tech: Pick<TechInfo, "id" | "name" | "category">): TechTopic["interview"] {
   const fill = (text: string) => text.replace(/\bT\b/g, tech.name);
-  return [...(BANK[tech.category] ?? []), ...COMMON].map(([q, a, level], n) => ({ id: `${tech.id}-bank-${n + 1}`, q: fill(q), a: fill(a), level }));
+  // Star rating = how often interviews ask it: the category's first questions are its classics.
+  const base = [...(BANK[tech.category] ?? []), ...COMMON].map(([q, a, level], n): SubjectiveQ => [q, a, level, n < 8 ? 5 : n < 20 ? 4 : 3]);
+  return [...base, ...(MORE_SUBJECTIVE[tech.category] ?? [])].map(([q, a, level, stars], n) => ({ id: `${tech.id}-bank-${n + 1}`, q: fill(q), a: fill(a), level, stars }));
+}
+
+/** Objective (multiple-choice) questions about the technology's field, its name filled in. */
+export function techObjective(tech: Pick<TechInfo, "id" | "name" | "category">): TechTopic["mcqs"] {
+  const fill = (text: string) => text.replace(/\bT\b/g, tech.name);
+  return (OBJECTIVE[tech.category] ?? []).map(([q, options, correct, why, stars], n) => ({ id: `${tech.id}-obj-${n + 1}`, q: fill(q), options: options.map(fill), correct, why: fill(why), stars }));
 }

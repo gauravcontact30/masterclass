@@ -94,8 +94,9 @@ describe("Tech Notes content", () => {
     expect(playwright.units).toEqual(expect.arrayContaining(["Playwright for Java", "React & Next.js testing"]));
   });
 
-  test("the vocabulary bank is complete in English and Hindi, and every topic gets five distinct words", async () => {
-    expect(VOCAB.length).toBeGreaterThanOrEqual(40);
+  test("the vocabulary bank is complete in English and Hindi, and every topic gets twenty distinct words (twelve workplace, eight exam)", async () => {
+    expect(VOCAB.length).toBeGreaterThanOrEqual(90);
+    expect(VOCAB.filter(w => w.kind === "exam").length).toBeGreaterThanOrEqual(40);
     expect(new Set(VOCAB.map(w => w.id)).size).toBe(VOCAB.length);
     for (const w of VOCAB) {
       expect(w.examples).toHaveLength(2);
@@ -107,7 +108,8 @@ describe("Tech Notes content", () => {
     }
     const book = await loadTechBook("nextjs");
     const ids = new Set(book.words.map(w => w.id));
-    for (const topic of book.topics) { expect(new Set(topic.vocab).size).toBe(5); for (const id of topic.vocab) expect(ids.has(id)).toBe(true); }
+    for (const topic of book.topics) { expect(new Set(topic.vocab).size).toBe(20);
+      expect(topic.vocab.filter(id => VOCAB.find(w => w.id === id)?.kind === "exam")).toHaveLength(8); for (const id of topic.vocab) expect(ids.has(id)).toBe(true); }
     expect(new Set(book.topics.map(t => t.vocab.join())).size).toBeGreaterThan(1);
   });
 });

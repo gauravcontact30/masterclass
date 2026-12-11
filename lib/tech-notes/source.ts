@@ -14,8 +14,8 @@ export type TopicSrc = {
   /** How often interviews ask it; defaults from the stars (5 most, 4 often, 3 sometimes). */ a?: Asked;
   /** Pitfalls and good practice. */ tip?: string[];
   /** Code: title, language, source. */ c?: [string, string, string][];
-  /** Interview questions: question, answer, level (default mid). */ q: [string, string, Level?][];
-  /** MCQs: question, options, index of the correct one, why. */ m?: [string, string[], number, string][];
+  /** Interview questions: question, answer, level (default mid), star rating (default the topic's). */ q: [string, string, Level?, Stars?][];
+  /** MCQs: question, options, index of the correct one, why, star rating (default the topic's). */ m?: [string, string[], number, string, Stars?][];
   /** Structured study notes: heading and its points, in reading order (user request 2026-12-09). */ n?: [string, string[]][];
 };
 export type ContentPack = Partial<Record<TechId, TopicSrc[]>>;

@@ -1,6 +1,6 @@
 "use client";
 import { useMemo, useState } from "react";
-import { ArrowRight, Check, CheckCircle2, ChevronDown, Clock, Copy, Flag, GraduationCap, Hammer, Layers, ListChecks, Map as MapIcon, Rocket, Sparkles, Star, Target, TerminalSquare } from "lucide-react";
+import { ArrowRight, Check, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, Clock, Copy, Flag, GraduationCap, Hammer, Layers, ListChecks, Map as MapIcon, Rocket, Sparkles, Star, Target, TerminalSquare } from "lucide-react";
 import type { LearningPath, TechTopic } from "@/lib/tech-notes/meta";
 import { highlightLines } from "@/lib/code-highlight";
 import { useLanguage } from "./language-provider";
@@ -15,13 +15,15 @@ import styles from "./tech-notes-path.module.css";
  * - Outcomes: what to know before starting and what the learner can do at the end.
  * - Projects: three graded projects that prove the skill.
  * - Cheat sheet: the calls used every day, highlighted, each with a copy button.
- * The roadmap is built from the syllabus; the rest is authored per technology (lib/tech-notes/paths). Collapsible,
- * remembered in this browser.
+ * The roadmap is built from the syllabus, followed by practice milestones beyond the notes; the rest is authored per
+ * technology (lib/tech-notes/paths, with more of each tab in paths/extra-*.ts, user request 2026-12-11). Every tab pages
+ * through its items. Collapsible, remembered in this browser.
  */
 type Tab = "roadmap" | "outcomes" | "projects" | "cheats";
 const OPEN_STORE = "mc:tech-notes:path-open";
-/** Modules shown before "Show all". */
-const MODULES_SHOWN = 8;
+/** Items per page in each tab. */
+/** Every tab shows one row of four cards per page. */
+const PAGE_SIZE: Record<Tab, number> = { roadmap: 4, outcomes: 4, projects: 4, cheats: 4 };
 const STAGES: [string, string][] = [["Foundations", "बुनियाद"], ["Core skills", "मुख्य कौशल"], ["Advanced", "उन्नत"]];
 const PROJECT_LEVEL: [string, string][] = [["Starter", "शुरुआती"], ["Builder", "बिल्डर"], ["Pro", "प्रो"]];
 const PROJECT_ICON = [Flag, Hammer, Rocket];
@@ -36,7 +38,7 @@ export function TechNotesPath({ techName, units, topics, path, isDone, onOpen }:
   const t = (en: string, hindi: string) => hi ? hindi : en;
   const [open, setOpen] = useState(() => { try { return typeof window === "undefined" || localStorage.getItem(OPEN_STORE) !== "0"; } catch { return true; } });
   const [tab, setTab] = useState<Tab>("roadmap");
-  const [all, setAll] = useState(false);
+  const [pages, setPages] = useState<Record<Tab, number>>({ roadmap: 0, outcomes: 0, projects: 0, cheats: 0 });
   const toggle = () => setOpen(v => { try { localStorage.setItem(OPEN_STORE, v ? "0" : "1"); } catch { /* private mode */ } return !v; });
 
   const modules = useMemo(() => units.map((unit, i) => {
@@ -50,7 +52,18 @@ export function TechNotesPath({ techName, units, topics, path, isDone, onOpen }:
   const hours = Math.max(1, Math.round(topics.reduce((sum, x) => sum + x.minutes, 0) / 60));
   const next = topics.find(x => !isDone(x.id)) ?? null;
   const percent = total ? Math.round(doneAll / total * 100) : 0;
-  const shown = all ? modules : modules.slice(0, MODULES_SHOWN);
+  // Practice milestones follow the syllabus modules on the roadmap: one Foundations, one Core, the rest Advanced.
+  const milestones = (path?.milestones ?? []).map(([title, detail], i) => ({ title, detail, n: modules.length + i + 1, stage: Math.min(2, i) }));
+  const stageCount = (stage: number) => modules.filter(m => m.stage === stage).length + milestones.filter(m => m.stage === stage).length;
+  const roadmap = [...modules.map(m => ({ kind: "module" as const, ...m })), ...milestones.map(m => ({ kind: "milestone" as const, ...m }))];
+  /** The current page of a tab's list, clamped, with where it starts. */
+  const pageOf = <T,>(id: Tab, list: T[]) => { const count = Math.max(1, Math.ceil(list.length / PAGE_SIZE[id])); const page = Math.min(pages[id], count - 1); const from = page * PAGE_SIZE[id]; return { items: list.slice(from, from + PAGE_SIZE[id]), from, page, count, total: list.length }; };
+  const turn = (id: Tab, page: number) => setPages(current => ({ ...current, [id]: page }));
+  const roadmapPage = pageOf("roadmap", roadmap);
+  const outcomePage = pageOf("outcomes", path?.outcomes ?? []);
+  const projectPage = pageOf("projects", path?.projects ?? []);
+  const cheatPage = pageOf("cheats", path?.cheats ?? []);
+  const graded = (path?.projects.length ?? 0) > 3;
 
   const tabs: [Tab, string, typeof MapIcon][] = [["roadmap", t("Roadmap", "रोडमैप"), MapIcon], ["outcomes", t("Outcomes", "परिणाम"), Target], ["projects", t("Projects", "प्रोजेक्ट"), Hammer], ["cheats", t("Cheat sheet", "चीट शीट"), TerminalSquare]];
   const available = tabs.filter(([id]) => id === "roadmap" || path);
@@ -60,7 +73,7 @@ export function TechNotesPath({ techName, units, topics, path, isDone, onOpen }:
       <span className={styles.badge} aria-hidden="true"><GraduationCap size={20} /></span>
       <div className={styles.title}>
         <p className={styles.kicker}><Sparkles size={13} aria-hidden="true" />{t("Structured learning path", "व्यवस्थित सीखने का रास्ता")}</p>
-        <h2 id="tn-path-title">{t(`Learn ${techName}, step by step`, `${techName} सीखें, कदम दर कदम`)}</h2>
+        <h2 id="tn-path-title"><span className={styles.titleMain}>{t(`Learn ${techName},`, `${techName} सीखें,`)}</span> <span className={styles.titleSub}>{t("step by step", "कदम दर कदम")}</span></h2>
       </div>
       <ul className={styles.stats} aria-label={t("At a glance", "एक नज़र में")}>
         <li><Layers size={14} aria-hidden="true" /><b>{modules.length}</b><small>{t("modules", "मॉड्यूल")}</small></li>
@@ -86,10 +99,19 @@ export function TechNotesPath({ techName, units, topics, path, isDone, onOpen }:
 
       {tab === "roadmap" && <div id="tn-path-panel-roadmap" role="tabpanel" aria-labelledby="tn-path-tab-roadmap" className={styles.panel}>
         <ol className={styles.stageKey} aria-label={t("Stages", "चरण")}>
-          {STAGES.map(([en, hindi], i) => modules.some(m => m.stage === i) && <li key={en} data-stage={i}><i aria-hidden="true" />{t(en, hindi)}<small>{modules.filter(m => m.stage === i).length}</small></li>)}
+          {STAGES.map(([en, hindi], i) => stageCount(i) > 0 && <li key={en} data-stage={i}><i aria-hidden="true" />{t(en, hindi)}<small>{stageCount(i)}</small></li>)}
         </ol>
         <ol className={styles.modules}>
-          {shown.map(m => { const pct = Math.round(m.done / m.list.length * 100); const state = m.done === m.list.length ? "done" : m.done ? "doing" : "todo"; return <li key={m.unit} data-stage={m.stage} data-state={state} style={{ ["--i" as string]: m.n - 1 }}>
+          {roadmapPage.items.map(item => { if (item.kind === "milestone") return <li key={`ms-${item.title}`} data-stage={item.stage} data-milestone="" style={{ ["--i" as string]: item.n - 1 }}>
+            <div className={styles.moduleTop}>
+              <span className={styles.moduleNo} aria-hidden="true">{String(item.n).padStart(2, "0")}</span>
+              <span className={styles.stageTag}>{t(...STAGES[item.stage])}</span>
+            </div>
+            <h3>{item.title}</h3>
+            <p className={styles.milestoneDetail}>{item.detail}</p>
+            <p className={styles.milestoneFoot}><Flag size={12} aria-hidden="true" />{t("Practice milestone · beyond the notes", "अभ्यास पड़ाव · नोट्स से आगे")}</p>
+          </li>;
+            const m = item; const pct = Math.round(m.done / m.list.length * 100); const state = m.done === m.list.length ? "done" : m.done ? "doing" : "todo"; return <li key={m.unit} data-stage={m.stage} data-state={state} style={{ ["--i" as string]: m.n - 1 }}>
             <div className={styles.moduleTop}>
               <span className={styles.moduleNo} aria-hidden="true">{state === "done" ? <Check size={15} /> : String(m.n).padStart(2, "0")}</span>
               <span className={styles.stageTag}>{t(...STAGES[m.stage])}</span>
@@ -108,39 +130,51 @@ export function TechNotesPath({ techName, units, topics, path, isDone, onOpen }:
             </div>
           </li>; })}
         </ol>
-        {modules.length > MODULES_SHOWN && <button type="button" className={styles.showAll} aria-expanded={all} onClick={() => setAll(v => !v)}>
-          {all ? t("Show fewer modules", "कम मॉड्यूल दिखाएँ") : t(`Show all ${modules.length} modules`, `सभी ${modules.length} मॉड्यूल दिखाएँ`)}<ChevronDown size={14} aria-hidden="true" />
-        </button>}
+        <Pager label={t("Roadmap pages", "रोडमैप पेज")} {...roadmapPage} size={PAGE_SIZE.roadmap} onPage={page => turn("roadmap", page)} />
       </div>}
 
       {tab === "outcomes" && path && <div id="tn-path-panel-outcomes" role="tabpanel" aria-labelledby="tn-path-tab-outcomes" className={`${styles.panel} ${styles.outcomes}`}>
         <div className={styles.before}>
-          <h3><Flag size={15} aria-hidden="true" />{t("Know this first", "पहले यह जानें")}</h3>
+          <h3><Flag size={14} aria-hidden="true" />{t("Know this first", "पहले यह जानें")}</h3>
           <ul>{path.prereq.map(x => <li key={x}>{x}</li>)}</ul>
         </div>
-        <div className={styles.after}>
-          <h3><Target size={15} aria-hidden="true" />{t(`By the end, you can`, "अंत तक, आप कर पाएँगे")}</h3>
-          <ol>{path.outcomes.map((x, i) => <li key={x} style={{ ["--i" as string]: i }}>{x}</li>)}</ol>
-        </div>
+        <h3 className={styles.afterHead}><Target size={14} aria-hidden="true" />{t(`By the end, you can`, "अंत तक, आप कर पाएँगे")}</h3>
+        <ol className={styles.after} style={{ counterReset: `out ${outcomePage.from}` }}>{outcomePage.items.map((x, i) => <li key={x} style={{ ["--i" as string]: i }}><Target size={16} aria-hidden="true" />{x}</li>)}</ol>
+        <Pager label={t("Outcome pages", "परिणाम पेज")} {...outcomePage} size={PAGE_SIZE.outcomes} onPage={page => turn("outcomes", page)} />
       </div>}
 
       {tab === "projects" && path && <div id="tn-path-panel-projects" role="tabpanel" aria-labelledby="tn-path-tab-projects" className={styles.panel}>
         <ol className={styles.projects}>
-          {path.projects.map(([title, brief], i) => { const Icon = PROJECT_ICON[i] ?? Hammer; return <li key={title} data-level={i} style={{ ["--i" as string]: i }}>
+          {projectPage.items.map(([title, brief], k) => { const at = projectPage.from + k; const i = graded ? Math.min(2, Math.floor(at / 2)) : Math.min(2, at); const Icon = PROJECT_ICON[i] ?? Hammer; return <li key={title} data-level={i} style={{ ["--i" as string]: i }}>
             <span className={styles.projectIcon} aria-hidden="true"><Icon size={18} /></span>
-            <span className={styles.projectLevel}>{t(...(PROJECT_LEVEL[i] ?? PROJECT_LEVEL[2]))}<span aria-hidden="true">{"●".repeat(i + 1)}{"○".repeat(Math.max(0, 2 - i))}</span></span>
+            <span className={styles.projectLevel}>{String(at + 1).padStart(2, "0")} · {t(...(PROJECT_LEVEL[i] ?? PROJECT_LEVEL[2]))}<span aria-hidden="true">{"●".repeat(i + 1)}{"○".repeat(Math.max(0, 2 - i))}</span></span>
             <h3>{title}</h3>
             <p>{brief}</p>
           </li>; })}
         </ol>
+        <Pager label={t("Project pages", "प्रोजेक्ट पेज")} {...projectPage} size={PAGE_SIZE.projects} onPage={page => turn("projects", page)} />
         <p className={styles.hint}>{t("Build them in order: each one uses what the modules before it teach.", "इन्हें क्रम से बनाएँ: हर प्रोजेक्ट पिछले मॉड्यूल की सीख पर बनता है।")}</p>
       </div>}
 
       {tab === "cheats" && path && <div id="tn-path-panel-cheats" role="tabpanel" aria-labelledby="tn-path-tab-cheats" className={styles.panel}>
-        <ol className={styles.cheats}>{path.cheats.map(([code, does]) => <Cheat key={code} code={code} does={does} lang={path.lang} />)}</ol>
+        <ol className={styles.cheats} style={{ ["--from" as string]: cheatPage.from }}>{cheatPage.items.map(([code, does]) => <Cheat key={code} code={code} does={does} lang={path.lang} />)}</ol>
+        <Pager label={t("Cheat sheet pages", "चीट शीट पेज")} {...cheatPage} size={PAGE_SIZE.cheats} onPage={page => turn("cheats", page)} />
       </div>}
     </div>}
   </section>;
+}
+
+/** Previous, numbered and next page buttons with "1–6 of 14"; nothing when everything fits on one page. */
+function Pager({ label, page, count, total, from, size, onPage }: { label: string; page: number; count: number; total: number; from: number; size: number; onPage: (page: number) => void }) {
+  const { language } = useLanguage(); const hi = language === "hi";
+  if (count <= 1) return null;
+  const to = Math.min(total, from + size);
+  return <nav className={styles.pager} aria-label={label}>
+    <span className={styles.pagerCount}>{hi ? `${total} में से ${from + 1}–${to}` : `${from + 1}–${to} of ${total}`}</span>
+    <button type="button" onClick={() => onPage(page - 1)} disabled={page === 0} aria-label={hi ? "पिछला पेज" : "Previous page"}><ChevronLeft size={14} aria-hidden="true" /></button>
+    {Array.from({ length: count }, (_, i) => <button key={i} type="button" onClick={() => onPage(i)} aria-current={i === page ? "page" : undefined} aria-label={hi ? `पेज ${i + 1}` : `Page ${i + 1}`}>{i + 1}</button>)}
+    <button type="button" onClick={() => onPage(page + 1)} disabled={page === count - 1} aria-label={hi ? "अगला पेज" : "Next page"}><ChevronRight size={14} aria-hidden="true" /></button>
+  </nav>;
 }
 
 function Cheat({ code, does, lang }: { code: string; does: string; lang: LearningPath["lang"] }) {

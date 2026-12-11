@@ -267,6 +267,7 @@ export const en = {
   "growth": "Growth",
   "promotionalTracking": "Promotional Tracking",
   "seoAudit": "SEO Audit",
+  "mailPlay": "Buddy - Mail Play",
   "revenue": "Revenue",
   "revenueAndBilling": "Revenue & billing",
   "transactions": "Transactions",

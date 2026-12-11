@@ -12,9 +12,12 @@ test("every technology has a complete learning path in its book", async () => {
     const path = (await loadTechBook(tech.id)).profile.path;
     expect(path).toBeDefined();
     expect(path!.prereq.length).toBeGreaterThanOrEqual(3);
-    expect(path!.outcomes.length).toBeGreaterThanOrEqual(4);
-    expect(path!.projects).toHaveLength(3);
-    expect(path!.cheats.length).toBeGreaterThanOrEqual(5);
+    // With the extra content of 2026-12-11: six graded projects, more outcomes and cheats, and roadmap milestones.
+    expect(path!.outcomes.length).toBeGreaterThanOrEqual(8);
+    expect(path!.projects).toHaveLength(6);
+    expect(new Set(path!.projects.map(([title]) => title)).size).toBe(6);
+    expect(path!.cheats.length).toBeGreaterThanOrEqual(9);
+    expect(path!.milestones).toHaveLength(4);
     // Learning stays on this site: no outside links anywhere in the path.
     expect(JSON.stringify(path)).not.toMatch(/https?:\/\/(?!localhost)/);
   }
@@ -47,4 +50,39 @@ test("the roadmap groups topics into modules and opens the next topic to study",
 
   fireEvent.click(screen.getByRole("button", { name: "Hide" }));
   expect(screen.queryByRole("tablist")).toBeNull();
+});
+
+test("every tab pages through its items, and the roadmap ends with practice milestones", () => {
+  // An earlier test pressed Hide, which this browser remembers.
+  localStorage.clear();
+  const units = Array.from({ length: 5 }, (_, i) => `Unit ${i + 1}`);
+  const topics = units.map((unit, i) => topic(String(i), unit));
+  render(<LanguageProvider><TechNotesPath techName="Demo" units={units} topics={topics} isDone={() => false} onOpen={jest.fn()}
+    path={{ lang: "text", prereq: ["p1"], outcomes: Array.from({ length: 8 }, (_, i) => `outcome ${i + 1}`),
+      projects: Array.from({ length: 6 }, (_, i) => [`Project ${i + 1}`, "brief"] as [string, string]),
+      cheats: Array.from({ length: 7 }, (_, i) => [`call${i}()`, `does ${i}`] as [string, string]),
+      milestones: [["Milestone A", "a"], ["Milestone B", "b"], ["Milestone C", "c"]] }} /></LanguageProvider>);
+
+  // 5 modules + 3 milestones = 8 cards, four per page: one row on each of two pages.
+  expect(screen.getByText("1–4 of 8")).toBeInTheDocument();
+  expect(screen.getAllByRole("listitem").filter(li => li.querySelector("h3"))).toHaveLength(4);
+  expect(screen.queryByRole("heading", { name: "Milestone B" })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Next page" }));
+  expect(screen.getByRole("heading", { name: "Milestone B" })).toBeInTheDocument();
+  expect(screen.getByText("5–8 of 8")).toBeInTheDocument();
+
+  fireEvent.click(screen.getByRole("tab", { name: "Projects" }));
+  expect(screen.getByRole("heading", { name: "Project 4" })).toBeInTheDocument();
+  expect(screen.queryByRole("heading", { name: "Project 5" })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Page 2" }));
+  expect(screen.getByRole("heading", { name: "Project 6" })).toBeInTheDocument();
+
+  fireEvent.click(screen.getByRole("tab", { name: "Outcomes" }));
+  expect(screen.getByText("1–4 of 8")).toBeInTheDocument();
+  expect(screen.queryByText("outcome 5")).toBeNull();
+  fireEvent.click(screen.getByRole("tab", { name: "Cheat sheet" }));
+  expect(screen.getByText("1–4 of 7")).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Next page" }));
+  expect(screen.getByText("does 6")).toBeInTheDocument();
+  expect(screen.queryByText("does 3")).toBeNull();
 });
