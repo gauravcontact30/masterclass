@@ -1,7 +1,9 @@
 "use client";
 import { createElement, useCallback, useEffect, useMemo, useState, type CSSProperties, type ReactNode } from "react";
+import { MessageCircleQuestionMark, Star, ChevronDown } from "lucide-react";
 import { Activity, Anchor, Cpu, Database, LogIn, Wrench, Zap, ListOrdered, AtSign, BadgeCheck, BookOpen, Box, Braces, Check, ChevronRight, CodeXml, Component, Copy, CornerDownLeft, FileCode2, FlaskConical, Folder, Gauge, Globe, Layers, ListFilter, Lightbulb, Lock, Package, Play, Quote, Rocket, Search, ShieldCheck, SlidersHorizontal, Sparkles, SquareFunction, SquareTerminal, Target, TriangleAlert, Unlock, Workflow, X, type LucideIcon } from "lucide-react";
 import Link from "@/components/site-link";
+import { LevelLock as SharedLevelLock } from "./level-lock";
 import { STUDIO_APIS, loadStudio, type StudioResponse } from "@/lib/api-studio";
 import { highlight } from "@/lib/api-studio/highlight";
 import type { ExampleLevel, StudioApi, StudioExample, StudioFile, StudioLang, StudioTech } from "@/lib/api-studio/types";
@@ -12,6 +14,8 @@ import { SmartSearch } from "./smart-search";
 import { codeCased } from "@/lib/api-code-case";
 import { KIND_CODE_ICON, KindCodeIcon } from "./api-kind-icon";
 import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuGroup, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger } from "./ui/dropdown-menu";
+import { answerParts, apiQuestions, interviewBankFor, interviewQuestions, mergeQuestions, type ApiQuestion } from "@/lib/api-studio/questions";
+import { hasInterviewBank, loadInterviewBank } from "@/lib/interview-bank";
 import styles from "./api-studio.module.css";
 
 /*
@@ -224,13 +228,11 @@ function UnlockCard({ tone, icon: Icon, kicker, title, text, perks, cta, reason,
   </div>;
 }
 
-/** A members-only example level: what it holds, under a lock, and the way in. No code: the page never received it. */
+/** A members-only example level: the shared lock (components/level-lock.tsx). No code: the page never received it. */
 function LevelLock({ name, level, title, reason }: { name: string; level: string; title?: string; reason: StudioReason }) {
   const look = LEVELS.find(item => item.label === level);
-  return <UnlockCard tone={look?.id ?? "complex"} icon={look?.icon ?? Rocket} kicker={`${level} example`} label={`${level} example (members only)`} reason={reason} cta="Subscribe to unlock"
-    title={title ?? `The ${level} example`}
-    text={<>The {level} example for <code>{name}</code>: {look?.hint.toLowerCase() ?? "a complete project"}. Simple stays free for every API.</>}
-    perks={[{ icon: FileCode2, label: "Every project file" }, { icon: Play, label: "Its run output" }, { icon: Layers, label: "Simple · Hard · Complex" }]} />;
+  return <SharedLevelLock level={look?.id === "hard" ? "hard" : "complex"} subject={name} title={title} reason={reason}
+    perks={[{ icon: FileCode2, label: "Every project file" }, { icon: Play, label: "Its run output" }]} />;
 }
 
 /**
@@ -349,6 +351,10 @@ function ApiDetail({ api, tech, reason }: { api: StudioApi; tech: string; reason
       </dl>
     </header>
 
+    <PopularQuestions name={api.name} techId={tech} docs={apiQuestions({ name: api.name, summary: api.summary, returns: api.returns.description ? `${api.returns.type}: ${api.returns.description}` : api.returns.type,
+      params: api.params, keyPoints: api.notes, example: { title: api.examples.simple?.title, explanation: api.examples.simple?.summary, code: api.examples.simple?.files[0]?.code }, syntax: api.syntax,
+      path: api.importLine ? { from: importSource(api.importLine) ?? "", full: `${importSource(api.importLine) ?? ""}.${api.name}` } : undefined })} />
+
     {api.features?.length ? <Step n={++n} icon={Sparkles} title="Core features"><Features items={api.features} /></Step> : null}
 
     <Step n={++n} icon={Braces} title="Complete syntax" wide action={<CopyButton text={api.syntax} label={`Copy ${api.name} syntax`} />}>
@@ -452,6 +458,70 @@ function keyCardsFor(entry: ExplorerEntry, name: string, kind: KindLook | undefi
 }
 
 /** One API from the official card (or the hand-written reference), in the deep dive's order: features, syntax, types, example, details. */
+/** An answer with its `code` spans set in code type. */
+const answerText = (text: string) => text.split(/(`[^`]+`)/).map((part, i) => part.length > 2 && part.startsWith("`") && part.endsWith("`") ? <code key={i}>{part.slice(1, -1)}</code> : part);
+
+/** Five stars, `n` filled: how often interviewers ask the question. */
+function Stars({ n }: { n: number }) {
+  return <span className={styles.faqStars} role="img" aria-label={`Interview rating: ${n} of 5`} title={`Interview rating: ${n} of 5`}>
+    {[1, 2, 3, 4, 5].map(k => <Star key={k} size={13} aria-hidden="true" data-on={k <= n || undefined} />)}
+  </span>;
+}
+const STAR_WORD = ["", "Rarely asked", "Sometimes asked", "Often asked", "Very often asked", "Asked almost every time"];
+
+/**
+ * The most asked questions about the open API as an accordion (user requests 2026-12-11): one question open at a time,
+ * each in its own light tint, with its interview rating, a one-line answer and the points behind it. Questions from the
+ * technology's interview bank that are about this API come first (loaded only when there is a bank), then questions
+ * answered from the API's own page (lib/api-studio/questions.ts). Companies show only with a public report's link.
+ */
+function PopularQuestions({ name, techId, docs }: { name: string; techId: string; docs: ApiQuestion[] }) {
+  const bankId = interviewBankFor(techId, hasInterviewBank);
+  const [bank, setBank] = useState<{ id: string; items: ApiQuestion[] } | null>(null);
+  useEffect(() => {
+    if (!bankId) return;
+    let live = true;
+    loadInterviewBank(bankId).then(set => { if (live) setBank({ id: `${bankId}:${name}`, items: interviewQuestions(set, name) }); }, () => {});
+    return () => { live = false; };
+  }, [bankId, name]);
+  // One open at a time, held here (not the browser's details name=…, which closed every item when the interview
+  // questions arrived and moved the open one); the first is open until the reader chooses.
+  const [chosen, setChosen] = useState<{ key: string; id: string | null } | null>(null);
+  const items = mergeQuestions(bank?.id === `${bankId}:${name}` ? bank.items : [], docs);
+  if (!items.length) return null;
+  const openId = chosen?.key === name ? chosen.id : items[0].id;
+  const fromBank = items.filter(item => item.source === "interview").length;
+  return <section className={styles.faq} aria-label={`Most asked questions about ${name}`}>
+    <header className={styles.faqHead}>
+      <span className={styles.faqIcon} aria-hidden="true"><MessageCircleQuestionMark size={17} /></span>
+      <div>
+        <p className={styles.faqKicker}>Most asked</p>
+        <h4>Interview questions on <code>{name}</code></h4>
+      </div>
+      <small>{items.length} {items.length === 1 ? "question" : "questions"}{fromBank ? ` · ${fromBank} from interviews` : ""}</small>
+    </header>
+    <div className={styles.faqList}>
+      {items.map((item, index) => { const { lead, points } = answerParts(item.answer); return <details key={item.id} open={openId === item.id} data-tone={index % 6} className={styles.faqItem}>
+        <summary onClick={event => { event.preventDefault(); setChosen({ key: name, id: openId === item.id ? null : item.id }); }}>
+          <span className={styles.faqNo} aria-hidden="true">Q{index + 1}</span>
+          <span className={styles.faqQ}>{answerText(item.question)}</span>
+          <span className={styles.faqMeta}><Stars n={item.stars} /><ChevronDown className={styles.faqChevron} size={15} aria-hidden="true" /></span>
+        </summary>
+        <div className={styles.faqBody}>
+          <p className={styles.faqRating}>
+            <span data-source={item.source}>{item.source === "interview" ? "Interview question" : "From the docs"}</span>
+            <b>{STAR_WORD[item.stars]}</b>
+          </p>
+          <p className={styles.faqLead}><span>In short</span>{answerText(lead)}</p>
+          {points.length > 0 && <ul className={styles.faqPoints}>{points.map(point => <li key={point}>{answerText(point)}</li>)}</ul>}
+          {item.companies?.length ? <p className={styles.faqCompanies}><span>Reported at</span>{item.companies.map(c => <a key={c.url} href={c.url} target="_blank" rel="noopener noreferrer">{c.company}</a>)}</p> : null}
+        </div>
+      </details>; })}
+    </div>
+    <p className={styles.faqNote}><Star size={11} aria-hidden="true" />Stars show how often interviewers ask it: from MCB&apos;s interview bank for interview questions, MCB&apos;s estimate for docs questions. A company appears only with a public report.</p>
+  </section>;
+}
+
 function ExplorerDetail({ entry, tech, kindOf, onRelated, has, reason }: { entry: ExplorerEntry; tech: string; kindOf: (k: string) => KindLook | undefined; onRelated: (name: string) => void; has: (name: string) => boolean; reason: ExplorerPayload["reason"] }) {
   const kind = kindOf(entry.kind);
   const lang = studioLang(entry.example?.language);
@@ -467,6 +537,9 @@ function ExplorerDetail({ entry, tech, kindOf, onRelated, has, reason }: { entry
     {entry.origin === "name" ? <p className={styles.exEmpty}>The full {entry.name} page is being written. Its kind and status are in the catalog today; members can prepare the complete page in API Docs.</p> : <>
       {entry.summary && <p className={styles.apiSummary}>{entry.summary}</p>}
       {entry.explanation && <p className={styles.exText}>{entry.explanation}</p>}
+      <PopularQuestions name={displayName} techId={tech} docs={apiQuestions({ name: displayName, summary: entry.summary, returns: entry.returns,
+        params: entry.parameters?.map(p => ({ name: p.name, type: p.type, description: p.description, required: !isOptional(p, entry.syntax) })),
+        useCases: entry.useCases, gotchas: entry.gotchas, keyPoints: entry.keyPoints, example: entry.example, adjust: entry.adjust, related: entry.related, syntax: entry.syntax, path: entry.path })} />
       {entry.keyPoints?.length ? <Step n={++n} icon={Sparkles} title="Core features"><Features items={entry.keyPoints} /></Step> : null}
       {entry.syntax && <Step n={++n} icon={Braces} title="Complete syntax" wide action={<CopyButton text={entry.syntax} label={`Copy ${entry.name} syntax`} />}>
         <div className={styles.syntaxCard}><Code code={entry.syntax} lang={lang} label={`${entry.name} syntax`} /></div>

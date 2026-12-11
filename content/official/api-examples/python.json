@@ -12219,6 +12219,55 @@
   },
   "checkedAt": "2026-12-04T15:10:25.845Z"
  },
+ "len": {
+  "hard": {
+   "title": "Measuring sized objects and handling unsized ones",
+   "summary": "Applies len to built-in containers, a custom __len__ class, a generator (which has no length and raises TypeError), and strings where the code-point count differs from the visible character count.",
+   "files": [
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "import unicodedata\nfrom collections.abc import Sized\n\n\nclass Playlist:\n    \"\"\"A custom container: defining __len__ makes it work with len().\"\"\"\n\n    def __init__(self, *tracks):\n        self._tracks = list(tracks)\n\n    def __len__(self):\n        return len(self._tracks)\n\n\ndef describe(label, obj):\n    # len() accepts anything Sized; anything else raises TypeError.\n    try:\n        print(f\"{label}: len={len(obj)}\")\n    except TypeError as exc:\n        print(f\"{label}: no length ({exc})\")\n\n\ndescribe(\"list\", [3, 1, 4])\ndescribe(\"empty tuple\", ())\ndescribe(\"dict (counts keys)\", {\"a\": 1, \"b\": 2})\ndescribe(\"set (duplicates collapse)\", {1, 1, 2})\ndescribe(\"range(0, 10, 3)\", range(0, 10, 3))\ndescribe(\"custom Playlist\", Playlist(\"Intro\", \"Outro\"))\n\n# A generator yields items lazily, so it has no known length.\nsquares = (n * n for n in range(5))\ndescribe(\"generator\", squares)\nprint(\"generator is Sized:\", isinstance(squares, Sized))\n# If you need a count, materialise it first (this consumes the generator).\ndescribe(\"list(generator)\", list(squares))\n\n# Strings count code points, not user-perceived characters.\nprecomposed = \"\\u00e9\"   # é as a single code point\ndecomposed = \"e\\u0301\"   # e followed by a combining acute accent\nprint(\"identical on screen:\", precomposed, decomposed)\ndescribe(\"precomposed é\", precomposed)\ndescribe(\"decomposed é\", decomposed)\n# NFC normalisation merges the pair back into one code point.\ndescribe(\"decomposed é after NFC\", unicodedata.normalize(\"NFC\", decomposed))\n# Three people joined by two zero-width joiners: one visible glyph, five code points.\ndescribe(\"family emoji\", \"\\U0001F468\\u200D\\U0001F469\\u200D\\U0001F467\")\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "list: len=3\nempty tuple: len=0\ndict (counts keys): len=2\nset (duplicates collapse): len=2\nrange(0, 10, 3): len=4\ncustom Playlist: len=2\ngenerator: no length (object of type 'generator' has no len())\ngenerator is Sized: False\nlist(generator): len=5\nidentical on screen: é é\nprecomposed é: len=1\ndecomposed é: len=2\ndecomposed é after NFC: len=1\nfamily emoji: len=5"
+  },
+  "complex": {
+   "title": "Signup form validator with length limits",
+   "summary": "Uses len inside a real validation feature: it enforces configured text limits on normalised strings, counts tags (including ones that arrive as a generator), and reports the number of errors through a report class that implements __len__.",
+   "files": [
+    {
+     "path": "config/limits.json",
+     "lang": "json",
+     "code": "{\n  \"username\": {\"min\": 3, \"max\": 16},\n  \"bio\": {\"max\": 40},\n  \"tags\": {\"max_items\": 3}\n}\n"
+    },
+    {
+     "path": "src/report.py",
+     "lang": "py",
+     "code": "class ValidationReport:\n    \"\"\"Collects error messages; len(report) is the number of problems found.\"\"\"\n\n    def __init__(self, field_count):\n        self.field_count = field_count\n        self._errors = []\n\n    def add(self, field, message):\n        self._errors.append(f\"{field}: {message}\")\n\n    def __len__(self):\n        return len(self._errors)\n\n    def __iter__(self):\n        return iter(self._errors)\n"
+    },
+    {
+     "path": "src/validator.py",
+     "lang": "py",
+     "code": "import json\nimport unicodedata\nfrom pathlib import Path\n\nfrom src.report import ValidationReport\n\n\ndef load_limits(path):\n    return json.loads(Path(path).read_text(encoding=\"utf-8\"))\n\n\ndef text_length(value):\n    # len() counts code points. NFC merges \"e\" + combining accent into one\n    # code point, so text that looks the same is measured the same way.\n    return len(unicodedata.normalize(\"NFC\", value))\n\n\ndef validate(form, limits):\n    report = ValidationReport(field_count=len(form))\n\n    username = form.get(\"username\", \"\")\n    n = text_length(username)\n    rule = limits[\"username\"]\n    if n < rule[\"min\"]:\n        report.add(\"username\", f\"too short ({n} < {rule['min']})\")\n    elif n > rule[\"max\"]:\n        report.add(\"username\", f\"too long ({n} > {rule['max']})\")\n\n    bio = form.get(\"bio\", \"\")\n    n = text_length(bio)\n    if n > limits[\"bio\"][\"max\"]:\n        report.add(\"bio\", f\"{n} characters, limit {limits['bio']['max']}\")\n\n    # Tags may come from a lazy parser (a generator), which has no len();\n    # convert to a list first so it can be counted.\n    tags = list(form.get(\"tags\", []))\n    unique = set(tags)\n    if len(unique) != len(tags):\n        report.add(\"tags\", f\"{len(tags) - len(unique)} duplicate(s)\")\n    if len(unique) > limits[\"tags\"][\"max_items\"]:\n        report.add(\"tags\", f\"{len(unique)} tags, limit {limits['tags']['max_items']}\")\n\n    return report\n"
+    },
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "from src.validator import load_limits, validate\n\nlimits = load_limits(\"config/limits.json\")\n\nsubmissions = [\n    {\"username\": \"ada\", \"bio\": \"Writes analytical engines.\", \"tags\": [\"math\", \"code\"]},\n    {\"username\": \"jo\", \"bio\": \"x\" * 45, \"tags\": [\"a\", \"b\", \"c\", \"d\"]},\n    # Decomposed accent: 6 code points as typed, 5 after normalisation.\n    {\"username\": \"Rene\\u0301e\", \"bio\": \"Caf\\u00e9 owner\", \"tags\": (t for t in [\"food\", \"food\"])},\n]\n\nfor form in submissions:\n    report = validate(form, limits)\n    # Compare len() explicitly so the intent (an error count) is clear.\n    status = \"OK\" if len(report) == 0 else f\"{len(report)} error(s)\"\n    print(f\"{form['username']}: checked {report.field_count} fields -> {status}\")\n    for message in report:\n        print(\"   \", message)\n"
+    },
+    {
+     "path": "tests/test_validator.py",
+     "lang": "py",
+     "code": "import unittest\n\nfrom src.report import ValidationReport\nfrom src.validator import text_length, validate\n\nLIMITS = {\"username\": {\"min\": 3, \"max\": 16}, \"bio\": {\"max\": 40}, \"tags\": {\"max_items\": 3}}\n\n\nclass LengthTests(unittest.TestCase):\n    def test_decomposed_text_counts_like_precomposed(self):\n        self.assertEqual(len(\"e\\u0301\"), 2)\n        self.assertEqual(text_length(\"e\\u0301\"), 1)\n\n    def test_report_len_counts_errors(self):\n        report = ValidationReport(field_count=1)\n        report.add(\"x\", \"bad\")\n        self.assertEqual(len(report), 1)\n\n    def test_generator_tags_are_counted(self):\n        report = validate({\"username\": \"ada\", \"tags\": (t for t in \"abcd\")}, LIMITS)\n        self.assertEqual(list(report), [\"tags: 4 tags, limit 3\"])\n\n\nif __name__ == \"__main__\":\n    unittest.main()\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "ada: checked 3 fields -> OK\njo: checked 3 fields -> 3 error(s)\n    username: too short (2 < 3)\n    bio: 45 characters, limit 40\n    tags: 4 tags, limit 3\nRenée: checked 3 fields -> 1 error(s)\n    tags: 1 duplicate(s)"
+  },
+  "checkedAt": "2026-12-11T16:21:48.990Z"
+ },
  "list": {
   "hard": {
    "title": "Copy semantics and mutator return values",
@@ -21766,6 +21815,50 @@
    "output": "id: start=0 stop=4 step=None\nname: start=4 stop=12 step=None\ncode: start=12 stop=None step=2\n{'id': '0001', 'name': 'Alice', 'code': 'ABC'}\n{'id': '0002', 'name': 'Bob', 'code': 'XYZ'}\n{'id': '0003', 'name': 'Eve', 'code': ''}\n[0, 1, 2, 3]"
   },
   "checkedAt": "2026-12-04T15:13:20.905Z"
+ },
+ "sorted": {
+  "hard": {
+   "title": "Order report with stable multi-key sorting and error handling",
+   "summary": "Uses key and reverse together, relies on stability for a two-pass multi-key sort, shows that the input list is left unchanged, and handles edge cases: empty and generator inputs, mixed types, and passing key positionally.",
+   "files": [
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "from operator import itemgetter\n\norders = [\n    {\"id\": \"A1\", \"region\": \"EU\", \"total\": 120},\n    {\"id\": \"B7\", \"region\": \"US\", \"total\": 75},\n    {\"id\": \"C3\", \"region\": \"EU\", \"total\": 75},\n    {\"id\": \"D9\", \"region\": \"APAC\", \"total\": 200},\n]\n\ndef ids(rows):\n    return [row[\"id\"] for row in rows]\n\n# Ascending by total. B7 and C3 tie at 75, and stability keeps their input order.\nby_total = sorted(orders, key=itemgetter(\"total\"))\nprint(\"asc: \", ids(by_total))\n\n# reverse=True flips the order but equal items still keep their input order.\ndesc = sorted(orders, key=itemgetter(\"total\"), reverse=True)\nprint(\"desc:\", ids(desc))\n\n# Multi-key sort by stability: sort on the secondary key first, then on the primary key.\n# The result is grouped by region, with the highest total first inside each region.\nby_region = sorted(desc, key=itemgetter(\"region\"))\nprint(\"region then total desc:\", ids(by_region))\n\n# sorted returns a new list and does not touch the input.\nprint(\"input untouched:\", ids(orders), \"| new list:\", by_total is not orders)\n\n# Edge cases: any iterable works (here a generator), empty input gives [], key=None is the default.\nprint(\"generator:\", sorted(len(w) for w in [\"pear\", \"fig\", \"banana\"]))\nprint(\"empty:\", sorted([]))\nprint(\"key=None:\", sorted(\"bca\", key=None))\n\n# Values that cannot be compared with each other raise TypeError.\nmixed = [3, \"2\", 1]\ntry:\n    sorted(mixed)\nexcept TypeError as exc:\n    print(\"mixed types:\", exc)\n    # A key that maps every item to a comparable value fixes the problem.\n    print(\"with key=int:\", sorted(mixed, key=int))\n\n# key and reverse are keyword-only (after * in the signature), so passing key positionally fails.\ntry:\n    sorted(orders, itemgetter(\"total\"))\nexcept TypeError as exc:\n    print(\"positional key:\", exc)\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "asc:  ['B7', 'C3', 'A1', 'D9']\ndesc: ['D9', 'A1', 'B7', 'C3']\nregion then total desc: ['D9', 'A1', 'C3', 'B7']\ninput untouched: ['A1', 'B7', 'C3', 'D9'] | new list: True\ngenerator: [3, 4, 6]\nempty: []\nkey=None: ['a', 'b', 'c']\nmixed types: '<' not supported between instances of 'str' and 'int'\nwith key=int: [1, '2', 3]\npositional key: sorted expected 1 argument, got 2"
+  },
+  "complex": {
+   "title": "Game leaderboard with configurable ranking",
+   "summary": "A small project where sorted ranks players by score, breaks ties on finish time using a stable two-pass sort, and builds a case-insensitive roster. The sort direction and leaderboard size come from a config file, and unit tests check the behaviour.",
+   "files": [
+    {
+     "path": "ranking.py",
+     "lang": "py",
+     "code": "from dataclasses import dataclass\nfrom typing import Iterable\n\n\n@dataclass(frozen=True)\nclass Entry:\n    player: str\n    score: int\n    seconds: float\n\n\ndef rank(entries: Iterable[Entry], descending: bool = True) -> list[Entry]:\n    \"\"\"Order entries by score. On a tied score, the faster finish time ranks first.\"\"\"\n    # Pass 1 sorts on the secondary key (time, always ascending).\n    by_time = sorted(entries, key=lambda e: e.seconds)\n    # Pass 2 sorts on the primary key. Stability keeps the time order inside each score.\n    return sorted(by_time, key=lambda e: e.score, reverse=descending)\n\n\ndef top_n(entries: Iterable[Entry], n: int, descending: bool = True) -> list[Entry]:\n    if n < 0:\n        raise ValueError(f\"n must be >= 0, got {n}\")\n    return rank(entries, descending)[:n]\n\n\ndef roster(entries: Iterable[Entry]) -> list[str]:\n    # casefold() as the key gives alphabetical order that ignores case ('bob' sorts between 'Ada' and 'Cy').\n    return [e.player for e in sorted(entries, key=lambda e: e.player.casefold())]\n"
+    },
+    {
+     "path": "config.json",
+     "lang": "json",
+     "code": "{\n  \"top\": 3,\n  \"descending\": true\n}\n"
+    },
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "import json\nfrom pathlib import Path\n\nfrom ranking import Entry, roster, top_n\n\nENTRIES = [\n    Entry(\"Ada\", 90, 41.2),\n    Entry(\"Lin\", 95, 38.0),\n    Entry(\"bob\", 90, 37.5),\n    Entry(\"Cy\", 70, 50.0),\n    Entry(\"Dee\", 95, 45.1),\n]\n\n\ndef main() -> None:\n    # Load config.json from the script's own folder so the working directory does not matter.\n    config = json.loads(Path(__file__).with_name(\"config.json\").read_text())\n    leaders = top_n(ENTRIES, config[\"top\"], config[\"descending\"])\n\n    print(f\"Top {config['top']}:\")\n    for place, e in enumerate(leaders, start=1):\n        print(f\"{place}. {e.player:<4}{e.score:>4}{e.seconds:>7.1f}s\")\n\n    print(\"Roster:\", \", \".join(roster(ENTRIES)))\n    # sorted never changes ENTRIES, so the original submission order is still intact.\n    print(\"Input unchanged:\", \", \".join(e.player for e in ENTRIES))\n\n\nif __name__ == \"__main__\":\n    main()\n"
+    },
+    {
+     "path": "test_ranking.py",
+     "lang": "py",
+     "code": "import unittest\n\nfrom ranking import Entry, rank, roster, top_n\n\nDATA = [\n    Entry(\"Ada\", 90, 41.2),\n    Entry(\"Lin\", 95, 38.0),\n    Entry(\"bob\", 90, 37.5),\n]\n\n\nclass RankingTests(unittest.TestCase):\n    def test_tie_broken_by_time(self):\n        self.assertEqual([e.player for e in rank(DATA)], [\"Lin\", \"bob\", \"Ada\"])\n\n    def test_ascending(self):\n        self.assertEqual([e.player for e in rank(DATA, descending=False)], [\"bob\", \"Ada\", \"Lin\"])\n\n    def test_input_not_modified(self):\n        original = list(DATA)\n        rank(DATA)\n        self.assertEqual(DATA, original)\n\n    def test_empty_and_negative(self):\n        self.assertEqual(top_n([], 3), [])\n        with self.assertRaises(ValueError):\n            top_n(DATA, -1)\n\n    def test_roster_ignores_case(self):\n        self.assertEqual(roster(DATA), [\"Ada\", \"bob\", \"Lin\"])\n\n\nif __name__ == \"__main__\":\n    unittest.main()\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "Top 3:\n1. Lin   95   38.0s\n2. Dee   95   45.1s\n3. bob   90   37.5s\nRoster: Ada, bob, Cy, Dee, Lin\nInput unchanged: Ada, Lin, bob, Cy, Dee"
+  },
+  "checkedAt": "2026-12-11T16:21:54.506Z"
  },
  "sqlite3": {
   "hard": {

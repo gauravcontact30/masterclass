@@ -101,7 +101,7 @@ const withCode = (text: string) => text.split(/(`[^`]+`)/).map((part, index) => 
 export function StarterBlock({ name, example, className }: Readonly<{ name: string; example: StarterExample; className?: string }>) {
   return <div className={[styles.starter, className].filter(Boolean).join(" ")} tabIndex={0} role="region" aria-label={`${name}: example and what to adjust`}>
     <SignatureBlock signature={example.code} file={example.file} action={<CopyExample text={example.code} label={`Copy the ${name} example`} />} />
-    <p className={styles.adjustHead}><SlidersHorizontal size={13} aria-hidden="true" />What you can adjust</p>
+    <p className={styles.adjustHead}><SlidersHorizontal size={13} aria-hidden="true" />What you can adjust<span>{example.adjust.length}</span></p>
     <ul className={styles.adjust}>{example.adjust.map(point => <li key={point}>{withCode(point)}</li>)}</ul>
   </div>;
 }

@@ -19587,6 +19587,99 @@
   },
   "checkedAt": "2026-12-05T02:15:04.048Z"
  },
+ "np.ma.anom": {
+  "hard": {
+   "title": "Flattened vs per-axis anomalies with dtype and masked values",
+   "summary": "Compares the flattened default with axis=0 and axis=1 on a 2-D integer array, sets dtype explicitly, checks float32 input, and handles masked values and an invalid axis.",
+   "files": [
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "import numpy as np\n\na = np.ma.array([[1, 2, 3], [4, 5, 9]])\n\n# Gotcha: with no axis, one mean (24 / 6 = 4.0) is used for every element\nflat = a.anom()\nprint(\"flattened:\", flat.tolist())\nprint(\"shape kept:\", flat.shape == a.shape)\n\n# axis=0: each column's own mean is the reference\nprint(\"axis=0:\", a.anom(axis=0).tolist())\n\n# axis=1: each row's own mean is the reference\nprint(\"axis=1:\", a.anom(axis=1).tolist())\n\n# Gotcha: integer input defaults to float32 internally; ask for float64 explicitly\nwide = a.anom(dtype=np.float64)\nprint(\"dtype=float64:\", wide.dtype)\n\n# Floating-point input keeps its own type when dtype is omitted\nf32 = np.ma.array([1.5, 2.5, 3.5], dtype=np.float32)\nf32_anom = f32.anom()\nprint(\"float32 input:\", f32_anom.dtype, f32_anom.tolist())\n\n# Masked entries are left out of the mean and stay masked in the result\nm = np.ma.array([[1, 2, 3], [4, 5, 9]], mask=[[0, 0, 0], [0, 0, 1]])\n# tolist() renders masked entries as None\nprint(\"masked:\", m.anom().tolist())\n\n# An axis the array does not have is rejected\ntry:\n    a.anom(axis=2)\nexcept ValueError as exc:  # AxisError subclasses ValueError\n    print(\"axis=2 rejected:\", exc)\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "flattened: [[-3.0, -2.0, -1.0], [0.0, 1.0, 5.0]]\nshape kept: True\naxis=0: [[-1.5, -1.5, -3.0], [1.5, 1.5, 3.0]]\naxis=1: [[-1.0, 0.0, 1.0], [-2.0, -1.0, 3.0]]\ndtype=float64: float64\nfloat32 input: float32 [-1.0, 0.0, 1.0]\nmasked: [[-2.0, -1.0, 0.0], [1.0, 2.0, None]]\naxis=2 rejected: axis 2 is out of bounds for array of dimension 2"
+  },
+  "complex": {
+   "title": "Weather-station temperature outlier detector",
+   "summary": "Builds a small project in which anom(axis=1, dtype=...) measures each station against its own mean, with missing readings masked, so that hourly outliers can be flagged and tested.",
+   "files": [
+    {
+     "path": "config.json",
+     "lang": "json",
+     "code": "{\n  \"missing_value\": -999,\n  \"threshold\": 3.0,\n  \"dtype\": \"float64\",\n  \"stations\": [\"north\", \"south\", \"east\"],\n  \"readings\": [\n    [10, 11, 12, -999, 17],\n    [20, 21, 19, 20, 20],\n    [5, -999, 6, 1, 8]\n  ]\n}\n"
+    },
+    {
+     "path": "src/anomaly.py",
+     "lang": "py",
+     "code": "import numpy as np\n\n\ndef load_readings(rows, missing_value):\n    \"\"\"Turn raw integer rows into a masked array, hiding sentinel values.\"\"\"\n    data = np.array(rows, dtype=np.int64)\n    return np.ma.masked_equal(data, missing_value)\n\n\ndef station_anomalies(readings, dtype=np.float64):\n    \"\"\"Deviation of each hour from that station's own mean.\n\n    axis=1 makes each row (station) its own reference. Without it, one\n    network-wide mean would be used and a warm station would look anomalous\n    all day.\n    \"\"\"\n    return readings.anom(axis=1, dtype=dtype)\n\n\ndef flag_outliers(anoms, threshold):\n    \"\"\"Return (station_idx, hour_idx, anomaly) for |anomaly| > threshold.\"\"\"\n    # Masked (missing) hours become False, so they are never flagged\n    over = (np.ma.abs(anoms) > threshold).filled(False)\n    return [\n        (int(s), int(h), float(anoms[s, h]))\n        for s, h in np.argwhere(over)\n    ]\n"
+    },
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "import json\nfrom pathlib import Path\n\nimport numpy as np\n\nfrom src.anomaly import flag_outliers, load_readings, station_anomalies\n\n\ndef main():\n    cfg = json.loads(Path(\"config.json\").read_text())\n    readings = load_readings(cfg[\"readings\"], cfg[\"missing_value\"])\n\n    # Integer readings would default to float32; the config asks for float64\n    anoms = station_anomalies(readings, dtype=np.dtype(cfg[\"dtype\"]))\n\n    for name, row in zip(cfg[\"stations\"], anoms):\n        # tolist() shows missing hours as None\n        print(f\"{name}: {row.tolist()}\")\n\n    threshold = cfg[\"threshold\"]\n    print(f\"Flagged (|anomaly| > {threshold}):\")\n    for s, h, value in flag_outliers(anoms, threshold):\n        print(f\"  {cfg['stations'][s]} hour {h}: {value:+.1f}\")\n\n\nif __name__ == \"__main__\":\n    main()\n"
+    },
+    {
+     "path": "tests/test_anomaly.py",
+     "lang": "py",
+     "code": "import numpy as np\n\nfrom src.anomaly import flag_outliers, load_readings, station_anomalies\n\nROWS = [[10, 11, 12, -999, 17], [5, -999, 6, 1, 8]]\n\n\ndef test_shape_is_preserved():\n    readings = load_readings(ROWS, -999)\n    assert station_anomalies(readings).shape == readings.shape\n\n\ndef test_missing_values_stay_masked():\n    anoms = station_anomalies(load_readings(ROWS, -999))\n    assert anoms.mask[0, 3] and anoms.mask[1, 1]\n\n\ndef test_each_station_centres_on_zero():\n    anoms = station_anomalies(load_readings(ROWS, -999))\n    # Deviations from a row's own mean sum to zero over its valid hours\n    assert np.allclose(anoms.sum(axis=1), 0.0)\n\n\ndef test_outliers_are_flagged():\n    anoms = station_anomalies(load_readings(ROWS, -999))\n    assert flag_outliers(anoms, 3.0) == [(0, 4, 4.5), (1, 3, -4.0)]\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "north: [-2.5, -1.5, -0.5, None, 4.5]\nsouth: [0.0, 1.0, -1.0, 0.0, 0.0]\neast: [0.0, None, 1.0, -4.0, 3.0]\nFlagged (|anomaly| > 3.0):\n  north hour 4: +4.5\n  east hour 3: -4.0"
+  },
+  "checkedAt": "2026-12-11T15:52:24.838Z"
+ },
+ "np.ma.anomalies": {
+  "hard": {
+   "title": "Flattened vs per-axis anomalies with dtype, masks and bad axes",
+   "summary": "Goes beyond a single call: it compares axis=None against axis=0/1 on a 2-D integer array, passes dtype, keeps masked entries masked, and catches an out-of-range axis.",
+   "files": [
+    {
+     "path": "anomalies_demo.py",
+     "lang": "py",
+     "code": "import numpy as np\n\n# Integer input: the card says integers default to float32 for the calculation,\n# so we pass dtype explicitly to get predictable float64 precision.\ndata = np.ma.array([[1, 2, 3],\n                    [4, 5, 6]])\n\n# axis=None -> ONE reference mean from the flattened array (3.5), not one per row/column.\nflat = data.anomalies(dtype=np.float64)\nprint(\"axis=None (flattened mean 3.5):\")\nprint(flat)\nprint(\"shape preserved:\", flat.shape == data.shape, \"| dtype:\", flat.dtype)\n\n# axis=0 -> each column is compared with its own column mean (2.5, 3.5, 4.5).\ncols = np.ma.anomalies(data, axis=0, dtype=np.float64)\nprint(\"axis=0 (column means):\")\nprint(cols)\n\n# axis=1 -> each row is compared with its own row mean (2.0, 5.0).\nrows = np.ma.anomalies(data, axis=1, dtype=np.float64)\nprint(\"axis=1 (row means):\")\nprint(rows)\n\n# Edge case: a missing value. The mean is taken over the unmasked values only\n# (10, 20, 30 -> 20.0) and the result is still a masked array, so the gap stays masked.\nseries = np.ma.array([10.0, 20.0, 99.0, 30.0], mask=[False, False, True, False])\nseries_anoms = series.anomalies()\nprint(\"masked input:\", series_anoms, \"| still masked array:\", isinstance(series_anoms, np.ma.MaskedArray))\n\n# Edge case: an axis that does not exist for a 2-D array.\n# NumPy's AxisError subclasses both ValueError and IndexError.\ntry:\n    data.anomalies(axis=2)\nexcept (ValueError, IndexError) as exc:\n    print(f\"axis=2 rejected -> {type(exc).__name__}: {exc}\")\n"
+    }
+   ],
+   "run": "python anomalies_demo.py",
+   "output": "axis=None (flattened mean 3.5):\n[[-2.5 -1.5 -0.5]\n [ 0.5  1.5  2.5]]\nshape preserved: True | dtype: float64\naxis=0 (column means):\n[[-1.5 -1.5 -1.5]\n [ 1.5  1.5  1.5]]\naxis=1 (row means):\n[[-1.  0.  1.]\n [-1.  0.  1.]]\nmasked input: [-10.0 0.0 -- 10.0] | still masked array: True\naxis=2 rejected -> AxisError: axis 2 is out of bounds for array of dimension 2"
+  },
+  "complex": {
+   "title": "Sensor spike report from hourly readings with gaps",
+   "summary": "Uses np.ma.anomalies inside a small project: config-driven sensor data with missing readings is turned into per-sensor deviations (axis=1), spikes above a threshold are flagged, and tests pin down the per-row vs flattened behaviour.",
+   "files": [
+    {
+     "path": "config.json",
+     "lang": "json",
+     "code": "{\n  \"threshold\": 3.0,\n  \"sensors\": [\"A\", \"B\", \"C\"],\n  \"hours\": [\"06:00\", \"07:00\", \"08:00\", \"09:00\", \"10:00\"],\n  \"readings\": [\n    [20, 21, null, 23, 21],\n    [18, 18, 18, 30, 16],\n    [null, 25, 25, 25, 25]\n  ]\n}\n"
+    },
+    {
+     "path": "sensors/loader.py",
+     "lang": "py",
+     "code": "import json\nfrom pathlib import Path\n\nimport numpy as np\n\n\ndef load_config(path):\n    return json.loads(Path(path).read_text())\n\n\ndef to_masked(rows):\n    \"\"\"Turn rows containing None (a missing reading) into a masked float array.\"\"\"\n    # The 0.0 placeholder is hidden by the mask, so it never affects the mean.\n    values = [[0.0 if v is None else float(v) for v in row] for row in rows]\n    mask = [[v is None for v in row] for row in rows]\n    return np.ma.array(values, mask=mask)\n"
+    },
+    {
+     "path": "sensors/anomaly.py",
+     "lang": "py",
+     "code": "import numpy as np\n\n\ndef per_sensor_anomalies(readings):\n    \"\"\"Deviation of every reading from its own sensor's mean.\"\"\"\n    # axis=1: each row (sensor) gets its own reference mean. With axis=None the\n    # mean would come from the flattened array, mixing all sensors together.\n    return np.ma.anomalies(readings, axis=1, dtype=np.float64)\n\n\ndef find_spikes(readings, threshold):\n    \"\"\"Return the anomaly array plus (row, col, deviation) for big deviations.\"\"\"\n    anoms = per_sensor_anomalies(readings)\n    # Comparing a masked array gives a masked bool array; missing slots never flag.\n    over = (np.ma.abs(anoms) > threshold).filled(False)\n    spikes = [(int(r), int(c), float(anoms[r, c])) for r, c in zip(*np.nonzero(over))]\n    return anoms, spikes\n"
+    },
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "from pathlib import Path\n\nimport numpy as np\n\nfrom sensors.anomaly import find_spikes\nfrom sensors.loader import load_config, to_masked\n\n\ndef fmt_row(values, mask):\n    # Fixed-width cells so masked gaps line up with numbers.\n    return \" \".join(\"    --\" if m else f\"{v:+6.2f}\" for v, m in zip(values, mask))\n\n\ndef main():\n    cfg = load_config(Path(__file__).parent / \"config.json\")\n    readings = to_masked(cfg[\"readings\"])\n    anoms, spikes = find_spikes(readings, cfg[\"threshold\"])\n\n    # anomalies keeps the input shape, so rows/cols still map to sensors/hours.\n    assert anoms.shape == readings.shape\n    means = readings.mean(axis=1)\n    mask = np.ma.getmaskarray(anoms)\n\n    print(f\"Hourly anomaly report (threshold ±{cfg['threshold']})\")\n    print(\" \" * 14 + \" \".join(f\"{h:>6}\" for h in cfg[\"hours\"]))\n    for i, name in enumerate(cfg[\"sensors\"]):\n        print(f\"{name} mean={means[i]:5.2f} |{fmt_row(anoms[i].filled(0), mask[i])}\")\n\n    if not spikes:\n        print(\"No spikes.\")\n    for r, c, dev in spikes:\n        sensor, hour = cfg[\"sensors\"][r], cfg[\"hours\"][c]\n        print(f\"SPIKE {sensor} at {hour}: reading={readings[r, c]:.1f} deviation={dev:+.2f}\")\n    print(f\"{len(spikes)} spike(s) across {len(cfg['sensors'])} sensors\")\n\n\nif __name__ == \"__main__\":\n    main()\n"
+    },
+    {
+     "path": "tests/test_anomaly.py",
+     "lang": "py",
+     "code": "# Run from the project root with: python -m pytest\nimport numpy as np\n\nfrom sensors.anomaly import find_spikes, per_sensor_anomalies\nfrom sensors.loader import to_masked\n\n\ndef test_shape_and_mask_preserved():\n    readings = to_masked([[1, None, 3], [4, 5, 6]])\n    anoms = per_sensor_anomalies(readings)\n    assert anoms.shape == (2, 3)\n    assert anoms.mask[0, 1]  # the missing reading stays missing\n    assert np.allclose(anoms[1].filled(0), [-1.0, 0.0, 1.0])\n\n\ndef test_row_means_differ_from_flattened_mean():\n    readings = to_masked([[0, 2], [10, 12]])\n    # Per-row means 1 and 11 -> each row deviates by +/-1.\n    assert np.allclose(per_sensor_anomalies(readings).filled(0), [[-1, 1], [-1, 1]])\n    # No axis -> one flattened mean of 6 for everything.\n    assert np.allclose(readings.anomalies().filled(0), [[-6, -4], [4, 6]])\n\n\ndef test_spike_detection():\n    readings = to_masked([[18, 18, 18, 30, 16]])\n    _, spikes = find_spikes(readings, 3.0)\n    assert [(c, d) for _, c, d in spikes] == [(3, 10.0), (4, -4.0)]\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "Hourly anomaly report (threshold ±3.0)\n                06:00  07:00  08:00  09:00  10:00\nA mean=21.25 | -1.25  -0.25     --  +1.75  -0.25\nB mean=20.00 | -2.00  -2.00  -2.00 +10.00  -4.00\nC mean=25.00 |    --  +0.00  +0.00  +0.00  +0.00\nSPIKE B at 09:00: reading=30.0 deviation=+10.00\nSPIKE B at 10:00: reading=16.0 deviation=-4.00\n2 spike(s) across 3 sensors"
+  },
+  "checkedAt": "2026-12-11T15:53:20.180Z"
+ },
  "np.ma.any": {
   "hard": {
    "title": "Sensor alarm check per axis with masked readings",
@@ -19630,6 +19723,94 @@
    "output": "any alert: True\npress: ok\nlathe: ALERT\nmill: ok\nsensor flags: [[False True False]]"
   },
   "checkedAt": "2026-12-05T02:15:12.878Z"
+ },
+ "np.ma.append": {
+  "hard": {
+   "title": "Appending masked grids along rows, columns and flattened",
+   "summary": "Goes beyond the flattened default: it uses the axis parameter for both dimensions, shows that masks survive, catches the ValueError raised when shapes don't match off-axis, and confirms the input array is left unchanged.",
+   "files": [
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "import numpy.ma as ma\n\n# 2x3 grid where the value 5 marks a bad reading, so it is masked\na = ma.masked_values([[1, 2, 3], [4, 5, 6]], 5)\n\n# Extra row (shape 1x3) with 8 masked, and extra column (shape 2x1) with its 2nd entry masked\nrow = ma.masked_values([[7, 8, 9]], 8)\ncol = ma.array([[10], [11]], mask=[[False], [True]])\n\n# axis=0: b must match a in every dimension except dimension 0\nprint(\"axis=0:\")\nprint(ma.append(a, row, axis=0))\n\n# axis=1: now only dimension 0 (the 2 rows) has to match\nprint(\"axis=1:\")\nprint(ma.append(a, col, axis=1))\n\n# axis omitted: both inputs are flattened first, so col's shape does not matter\nflat = ma.append(a, col)\nprint(\"axis=None:\", flat, flat.shape)\n\n# Edge case from the card: off-axis dimensions that differ are rejected\ncases = [(\"row on axis=1\", row, 1), (\"col on axis=0\", col, 0)]\nfor label, other, axis in cases:\n    try:\n        ma.append(a, other, axis=axis)\n    except ValueError:\n        print(f\"{label}: ValueError (shapes {a.shape} vs {other.shape})\")\n\n# The result is always a new array; the original a is untouched\nprint(\"a unchanged:\", a.shape, \"valid:\", a.count())\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "axis=0:\n[[1 2 3]\n [4 -- 6]\n [7 -- 9]]\naxis=1:\n[[1 2 3 10]\n [4 -- 6 --]]\naxis=None: [1 2 3 4 -- 6 10 --] (8,)\nrow on axis=1: ValueError (shapes (2, 3) vs (1, 2))\ncol on axis=0: ValueError (shapes (2, 3) vs (2, 1))\na unchanged: (2, 3) valid: 5"
+  },
+  "complex": {
+   "title": "Sensor log that accumulates batches with missing readings",
+   "summary": "Uses np.ma.append in a small project. A log class grows row by row with axis=0 and keeps sentinel-marked gaps masked. It turns shape mismatches into clear errors and merges two logs without changing either one, and pytest checks this behaviour.",
+   "files": [
+    {
+     "path": "config.json",
+     "lang": "json",
+     "code": "{\n  \"channels\": [\"temp\", \"humidity\"],\n  \"missing_sentinel\": -999.0\n}\n"
+    },
+    {
+     "path": "src/sensor_log.py",
+     "lang": "py",
+     "code": "import numpy as np\nimport numpy.ma as ma\n\n\nclass SensorLog:\n    \"\"\"Accumulates rows of readings; each column is one channel.\"\"\"\n\n    def __init__(self, channels, sentinel):\n        self.channels = list(channels)\n        self.sentinel = sentinel\n        # Start with zero rows so every batch can be appended along axis 0\n        self.data = ma.masked_all((0, len(self.channels)))\n\n    def add_batch(self, rows):\n        # Readings equal to the sentinel become masked (missing) values\n        batch = ma.masked_values(np.asarray(rows, dtype=float), self.sentinel)\n        try:\n            # axis=0: batch must match the log in every dimension except rows\n            self.data = ma.append(self.data, batch, axis=0)\n        except ValueError as exc:\n            raise ValueError(\n                f\"rejected batch with shape {batch.shape}: \"\n                f\"expected (n, {len(self.channels)})\"\n            ) from exc\n\n    def merged_with(self, other):\n        # ma.append returns a new array, so neither log is modified\n        combined = SensorLog(self.channels, self.sentinel)\n        combined.data = ma.append(self.data, other.data, axis=0)\n        return combined\n\n    def summary(self):\n        means = self.data.mean(axis=0)  # masked entries are ignored\n        counts = self.data.count(axis=0)\n        result = {}\n        for i, name in enumerate(self.channels):\n            mean = means[i]\n            result[name] = (None if mean is ma.masked else float(mean), int(counts[i]))\n        return result\n"
+    },
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "import json\n\nfrom src.sensor_log import SensorLog\n\n\ndef print_summary(log):\n    for name, (mean, valid) in log.summary().items():\n        shown = \"n/a\" if mean is None else f\"{mean:.2f}\"\n        print(f\"{name}: mean={shown} valid={valid}\")\n\n\nwith open(\"config.json\") as fh:\n    config = json.load(fh)\n\nday = SensorLog(config[\"channels\"], config[\"missing_sentinel\"])\nday.add_batch([[21.5, 40.0], [-999.0, 42.0]])\nday.add_batch([[22.5, -999.0]])\n\n# A batch with three columns cannot be appended to a two-channel log\ntry:\n    day.add_batch([[1.0, 2.0, 3.0]])\nexcept ValueError as exc:\n    print(exc)\n\nprint(\"day log:\")\nprint(day.data)\nprint_summary(day)\n\nnight = SensorLog(config[\"channels\"], config[\"missing_sentinel\"])\nnight.add_batch([[18.0, 55.0]])\n\nfull = day.merged_with(night)\nprint(f\"merged rows: {full.data.shape[0]} (day log still has {day.data.shape[0]})\")\nprint_summary(full)\n"
+    },
+    {
+     "path": "tests/test_sensor_log.py",
+     "lang": "py",
+     "code": "# Run from the project root with: python -m pytest\nimport pytest\n\nfrom src.sensor_log import SensorLog\n\n\ndef make_log():\n    log = SensorLog([\"temp\", \"humidity\"], -999.0)\n    log.add_batch([[20.0, -999.0], [22.0, 50.0]])\n    return log\n\n\ndef test_sentinel_values_are_masked():\n    log = make_log()\n    assert log.data.shape == (2, 2)\n    assert log.summary()[\"humidity\"] == (50.0, 1)\n\n\ndef test_wrong_width_is_rejected():\n    log = make_log()\n    with pytest.raises(ValueError, match=\"expected\"):\n        log.add_batch([[1.0, 2.0, 3.0]])\n    assert log.data.shape == (2, 2)\n\n\ndef test_merge_leaves_inputs_unchanged():\n    a, b = make_log(), make_log()\n    merged = a.merged_with(b)\n    assert merged.data.shape == (4, 2)\n    assert a.data.shape == (2, 2)\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "rejected batch with shape (1, 3): expected (n, 2)\nday log:\n[[21.5 40.0]\n [-- 42.0]\n [22.5 --]]\ntemp: mean=22.00 valid=2\nhumidity: mean=41.00 valid=2\nmerged rows: 4 (day log still has 3)\ntemp: mean=20.67 valid=3\nhumidity: mean=45.67 valid=3"
+  },
+  "checkedAt": "2026-12-11T15:52:56.896Z"
+ },
+ "np.ma.apply_along_axis": {
+  "hard": {
+   "title": "Masked sensor grid: scalar and vector results with axis checks",
+   "summary": "Passes extra positional and keyword arguments to func1d and contrasts a scalar result, which removes the axis, with a vector result, which puts its shape at that axis. It also handles fully masked slices and rejects an invalid axis before calling apply_along_axis.",
+   "files": [
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "import numpy as np\n\n\ndef scaled_mean(row, scale, ndigits=2):\n    # A fully masked slice has no valid values, so return NaN instead of the masked constant\n    if row.count() == 0:\n        return np.nan\n    # row is a masked slice, so mean() skips the masked entries\n    return round(float(row.mean()) * scale, ndigits)\n\n\ndef min_max_count(col):\n    # Always return 3 values so that every slice adds the same shape at the axis\n    if col.count() == 0:\n        return np.array([np.nan, np.nan, 0.0])\n    return np.array([float(col.min()), float(col.max()), float(col.count())])\n\n\ndef safe_apply(func1d, axis, arr, *args, **kwargs):\n    # Check the axis ourselves so that a bad value gives a clear message\n    if not -arr.ndim <= axis < arr.ndim:\n        raise ValueError(f\"axis {axis} is out of range for a {arr.ndim}-D array\")\n    return np.ma.apply_along_axis(func1d, axis, arr, *args, **kwargs)\n\n\nraw = np.array([\n    [1.0, 2.0, np.nan, 4.0],\n    [10.0, np.nan, 30.0, 50.0],\n    [np.nan, np.nan, np.nan, np.nan],  # a sensor with no readings at all\n])\nreadings = np.ma.masked_invalid(raw)\nprint(\"input shape:\", readings.shape)\n\n# Scalar result: axis 1 is removed, leaving one value per row.\n# 0.1 goes to the positional 'scale' parameter and ndigits goes through as a keyword argument.\nrow_means = safe_apply(scaled_mean, 1, readings, 0.1, ndigits=2)\nprint(\"row means shape:\", row_means.shape)\nprint(\"row means:\", row_means.tolist())\n\n# Vector result: axis 0 is replaced by the (3,) shape of each result\ncol_stats = safe_apply(min_max_count, 0, readings)\nprint(\"column stats shape:\", col_stats.shape)\nprint(\"mins:  \", col_stats[0].tolist())\nprint(\"maxs:  \", col_stats[1].tolist())\nprint(\"counts:\", col_stats[2].tolist())\n\ntry:\n    safe_apply(scaled_mean, 2, readings, 0.1)\nexcept ValueError as exc:\n    print(\"error:\", exc)\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "input shape: (3, 4)\nrow means shape: (3,)\nrow means: [0.23, 3.0, nan]\ncolumn stats shape: (3, 4)\nmins:   [1.0, 2.0, 30.0, 4.0]\nmaxs:   [10.0, 2.0, 30.0, 50.0]\ncounts: [2.0, 1.0, 1.0, 2.0]\nerror: axis 2 is out of range for a 2-D array"
+  },
+  "complex": {
+   "title": "Weather station daily QC report",
+   "summary": "Uses apply_along_axis in a small project. Hourly 3-D masked data becomes a (station, day, 4) summary through a vector-returning function. A second call with a scalar-returning function counts valid days per station. Settings come from a config file, and tests pin down the output shapes.",
+   "files": [
+    {
+     "path": "config.json",
+     "lang": "json",
+     "code": "{\n  \"min_coverage\": 0.5,\n  \"stations\": [\"north\", \"south\"],\n  \"readings\": [\n    [[10, 12, 14, 12], [8, null, 12, null]],\n    [[null, null, null, 20], [15, 15, 17, 17]]\n  ]\n}\n"
+    },
+    {
+     "path": "src/qc.py",
+     "lang": "py",
+     "code": "import numpy as np\n\n# Field order of each daily summary vector\nFIELDS = (\"mean\", \"min\", \"max\", \"coverage\")\n\n\ndef load_readings(nested):\n    # JSON null becomes NaN with a float dtype; masked_invalid then hides those gaps\n    return np.ma.masked_invalid(np.array(nested, dtype=float))\n\n\ndef daily_summary(hourly, min_coverage):\n    # hourly is a 1-D masked slice: one station on one day\n    coverage = hourly.count() / hourly.size\n    if coverage < min_coverage:\n        # Keep the same length so every slice adds a (4,) shape\n        return np.array([np.nan, np.nan, np.nan, coverage])\n    return np.array([\n        float(hourly.mean()),\n        float(hourly.min()),\n        float(hourly.max()),\n        coverage,\n    ])\n\n\ndef summarize(readings, min_coverage):\n    # Input (stations, days, hours) -> output (stations, days, 4): the hours axis becomes FIELDS\n    return np.ma.apply_along_axis(\n        daily_summary, 2, readings, min_coverage=min_coverage\n    )\n\n\ndef valid_day_count(day_means):\n    # Scalar result: the days axis is removed\n    return int(np.count_nonzero(~np.isnan(np.asarray(day_means))))\n\n\ndef valid_days(summary):\n    means = summary[..., FIELDS.index(\"mean\")]  # shape (stations, days)\n    return np.ma.apply_along_axis(valid_day_count, 1, means)\n"
+    },
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "import json\n\nimport numpy as np\n\nfrom src.qc import load_readings, summarize, valid_days\n\nwith open(\"config.json\") as fh:\n    config = json.load(fh)\n\nreadings = load_readings(config[\"readings\"])\nsummary = summarize(readings, config[\"min_coverage\"])\nprint(\"summary shape:\", summary.shape)\n\nfor s, name in enumerate(config[\"stations\"]):\n    for d in range(summary.shape[1]):\n        mean, low, high, cov = summary[s, d].tolist()\n        if np.isnan(mean):\n            print(f\"{name} day {d + 1}: insufficient data (coverage={cov:.0%})\")\n        else:\n            print(\n                f\"{name} day {d + 1}: mean={mean:.1f} min={low:.1f} \"\n                f\"max={high:.1f} coverage={cov:.0%}\"\n            )\n\ncounts = valid_days(summary)\nprint(\"valid days per station:\", {\n    name: int(c) for name, c in zip(config[\"stations\"], counts.tolist())\n})\n"
+    },
+    {
+     "path": "tests/test_qc.py",
+     "lang": "py",
+     "code": "import numpy as np\n\nfrom src.qc import load_readings, summarize, valid_days\n\nDATA = [\n    [[10, 12, 14, 12], [8, None, 12, None]],\n    [[None, None, None, 20], [15, 15, 17, 17]],\n]\n\n\ndef test_vector_result_replaces_hour_axis():\n    summary = summarize(load_readings(DATA), 0.5)\n    # The hours axis (length 4) is replaced by the 4 summary fields\n    assert summary.shape == (2, 2, 4)\n    assert summary[0, 0].tolist() == [12.0, 10.0, 14.0, 1.0]\n\n\ndef test_low_coverage_day_is_nan():\n    summary = summarize(load_readings(DATA), 0.5)\n    assert np.isnan(summary[1, 0, 0])\n    assert summary[1, 0, 3] == 0.25\n\n\ndef test_scalar_result_removes_day_axis():\n    counts = valid_days(summarize(load_readings(DATA), 0.5))\n    assert counts.shape == (2,)\n    assert counts.tolist() == [2, 1]\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "summary shape: (2, 2, 4)\nnorth day 1: mean=12.0 min=10.0 max=14.0 coverage=100%\nnorth day 2: mean=10.0 min=8.0 max=12.0 coverage=50%\nsouth day 1: insufficient data (coverage=25%)\nsouth day 2: mean=16.0 min=15.0 max=17.0 coverage=100%\nvalid days per station: {'north': 2, 'south': 1}"
+  },
+  "checkedAt": "2026-12-11T15:53:16.108Z"
  },
  "np.ma.arange": {
   "hard": {
@@ -39131,6 +39312,55 @@
   },
   "checkedAt": "2026-12-05T02:51:41.068Z"
  },
+ "np.strings.slice": {
+  "hard": {
+   "title": "Slicing bounds, broadcasting and gotchas across string dtypes",
+   "summary": "Uses start, stop and step as scalars and broadcast arrays, and shows the single-argument gotcha, negative indexes and reversal on str_, bytes_ and StringDType inputs.",
+   "files": [
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "import numpy as np\n\nwords = np.array([\"numpy\", \"slicing\", \"ok\", \"\"])\n\n# Gotcha: one bound is treated as STOP, so this keeps the first 3 characters\nprint(\"only start  :\", np.strings.slice(words, 3))\n\n# With start and stop, slicing works like word[1:4]\nprint(\"start, stop :\", np.strings.slice(words, 1, 4))\n\n# Negative indexes follow Python rules. stop=None means 'to the end'\nprint(\"negative    :\", np.strings.slice(words, -2, None))\n\n# A step of -1 reverses each string, like word[::-1]\nprint(\"reversed    :\", np.strings.slice(words, None, None, -1))\n\n# Bounds past the end are clipped the way Python slices are. Short and empty strings stay valid\nprint(\"past the end:\", np.strings.slice(words, 4, 100))\n\n# Array bounds: each element gets its own start and stop\nstarts = np.array([0, 1, 0, 0])\nstops = np.array([2, 3, 1, 0])\nprint(\"per element :\", np.strings.slice(words, starts, stops))\n\n# The step can also vary per element\nabc = np.array([\"abcdef\", \"abcdef\", \"abcdef\"])\nprint(\"per step    :\", np.strings.slice(abc, 0, None, np.array([1, 2, 3])))\n\n# Broadcasting: a (2,) stop array is applied to every row of a (2, 2) input\ncodes = np.array([[\"AB-123\", \"CD-456\"], [\"EF-789\", \"GH-000\"]])\nprint(\"broadcast stop:\")\nprint(np.strings.slice(codes, 0, np.array([2, 6])))\n\n# A bytes input gives a bytes result\nraw = np.array([b\"GET /index\", b\"PUT /upload\"])\nprint(\"bytes       :\", np.strings.slice(raw, 0, 3))\n\n# A StringDType input gives a StringDType result\nnames = np.array([\"alpha\", \"beta\"], dtype=np.dtypes.StringDType())\ntails = np.strings.slice(names, -3, None)\nprint(\"stringdtype :\", tails, tails.dtype)\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "only start  : ['num' 'sli' 'ok' '']\nstart, stop : ['ump' 'lic' 'k' '']\nnegative    : ['py' 'ng' 'ok' '']\nreversed    : ['ypmun' 'gnicils' 'ko' '']\npast the end: ['y' 'cing' '' '']\nper element : ['nu' 'li' 'o' '']\nper step    : ['abcdef' 'ace' 'ad']\nbroadcast stop:\n[['AB' 'CD-456']\n ['EF' 'GH-000']]\nbytes       : [b'GET' b'PUT']\nstringdtype : ['pha' 'eta'] StringDType()"
+  },
+  "complex": {
+   "title": "Fixed-width bank statement parser",
+   "summary": "Splits fixed-width transaction records into columns in one vectorized call. It broadcasts per-field start and stop arrays over all lines, then reuses slicing to reformat dates, mask account numbers and truncate memos.",
+   "files": [
+    {
+     "path": "fixedwidth/__init__.py",
+     "lang": "py",
+     "code": "from fixedwidth.layout import FIELDS\nfrom fixedwidth.parser import split_fields, iso_dates, mask_accounts, preview\n\n__all__ = [\"FIELDS\", \"split_fields\", \"iso_dates\", \"mask_accounts\", \"preview\"]\n"
+    },
+    {
+     "path": "fixedwidth/layout.py",
+     "lang": "py",
+     "code": "from dataclasses import dataclass\n\n\n@dataclass(frozen=True)\nclass Field:\n    name: str\n    start: int\n    stop: int\n\n\n# Column layout of one statement record (character offsets, stop exclusive)\nFIELDS = (\n    Field(\"date\", 0, 8),        # YYYYMMDD\n    Field(\"account\", 8, 16),    # 8-digit account number\n    Field(\"kind\", 16, 17),      # C = credit, D = debit\n    Field(\"amount\", 17, 27),    # right-aligned decimal\n    Field(\"memo\", 27, 47),      # left-aligned free text\n)\n\nRECORD_WIDTH = FIELDS[-1].stop\n"
+    },
+    {
+     "path": "fixedwidth/parser.py",
+     "lang": "py",
+     "code": "import numpy as np\n\nfrom fixedwidth.layout import FIELDS\n\n\ndef split_fields(lines):\n    \"\"\"Cut every line into named, whitespace-stripped columns.\"\"\"\n    arr = np.asarray(lines, dtype=np.dtypes.StringDType())\n    starts = np.array([f.start for f in FIELDS])\n    stops = np.array([f.stop for f in FIELDS])\n    # arr[:, None] has shape (n, 1) and the bounds have shape (k,),\n    # so the result broadcasts to (n, k): one cell per line and field\n    cells = np.strings.slice(arr[:, np.newaxis], starts, stops)\n    cells = np.strings.strip(cells)\n    return {f.name: cells[:, i] for i, f in enumerate(FIELDS)}\n\n\ndef iso_dates(dates):\n    \"\"\"Turn YYYYMMDD into YYYY-MM-DD.\"\"\"\n    # Year, month and day bounds broadcast over every date at once\n    parts = np.strings.slice(dates[:, np.newaxis], np.array([0, 4, 6]), np.array([4, 6, 8]))\n    out = np.strings.add(parts[:, 0], \"-\")\n    out = np.strings.add(out, parts[:, 1])\n    out = np.strings.add(out, \"-\")\n    return np.strings.add(out, parts[:, 2])\n\n\ndef mask_accounts(accounts):\n    \"\"\"Keep only the last four digits. A negative start counts from the end.\"\"\"\n    return np.strings.add(\"****\", np.strings.slice(accounts, -4, None))\n\n\ndef preview(text, width):\n    \"\"\"Truncate text. A single bound acts as stop, so this means text[:width].\"\"\"\n    return np.strings.slice(text, width)\n"
+    },
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "import numpy as np\n\nfrom fixedwidth import split_fields, iso_dates, mask_accounts, preview\n\nrecords = [\n    (\"20240105\", \"12345678\", \"C\", \"1250.00\", \"Salary\"),\n    (\"20240107\", \"87654321\", \"D\", \"89.99\", \"Groceries\"),\n    (\"20240112\", \"12345678\", \"D\", \"15.50\", \"Coffee beans\"),\n]\n# Build fixed-width lines exactly as the bank export would\nlines = [f\"{d:8}{a:8}{k:1}{amt:>10}{m:<20}\" for d, a, k, amt, m in records]\n\ncols = split_fields(lines)\ndates = iso_dates(cols[\"date\"])\naccounts = mask_accounts(cols[\"account\"])\namounts = cols[\"amount\"].astype(np.float64)\n# Debits reduce the balance\nsigned = np.where(cols[\"kind\"] == \"D\", -amounts, amounts)\nmemos = preview(cols[\"memo\"], 10)\n\nfor d, a, s, m in zip(dates, accounts, signed, memos):\n    print(f\"{d} {a} {s:>9.2f} {m}\")\nprint(f\"Balance: {signed.sum():.2f}\")\n"
+    },
+    {
+     "path": "tests/test_parser.py",
+     "lang": "py",
+     "code": "import numpy as np\n\nfrom fixedwidth import split_fields, iso_dates, mask_accounts, preview\n\n\ndef test_split_fields():\n    line = f\"{'20240301':8}{'11112222':8}{'D':1}{'7.25':>10}{'Tea':<20}\"\n    cols = split_fields([line])\n    assert cols[\"date\"][0] == \"20240301\"\n    assert cols[\"kind\"][0] == \"D\"\n    assert cols[\"amount\"][0] == \"7.25\"\n    assert cols[\"memo\"][0] == \"Tea\"\n\n\ndef test_helpers():\n    dt = np.dtypes.StringDType()\n    assert iso_dates(np.array([\"20240301\"], dtype=dt))[0] == \"2024-03-01\"\n    assert mask_accounts(np.array([\"11112222\"], dtype=dt))[0] == \"****2222\"\n    # Short strings are not padded, and the single bound acts as stop\n    assert preview(np.array([\"Tea\", \"Groceries\"], dtype=dt), 4).tolist() == [\"Tea\", \"Groc\"]\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "2024-01-05 ****5678   1250.00 Salary\n2024-01-07 ****4321    -89.99 Groceries\n2024-01-12 ****5678    -15.50 Coffee bea\nBalance: 1144.51"
+  },
+  "checkedAt": "2026-12-11T15:53:00.064Z"
+ },
  "np.strings.startswith": {
   "hard": {
    "title": "Prefix checks with per-element prefixes and start/end",
@@ -39306,6 +39536,99 @@
    "output": "'aLICE' collides with existing user 'Alice'\n'Bob' collides with existing user 'bOB'\n'dave' collides with existing user 'DAVE'\n'CAROL' collides with existing user 'carol'"
   },
   "checkedAt": "2026-12-05T02:52:03.415Z"
+ },
+ "np.strings.title": {
+  "hard": {
+   "title": "Title-casing across str_, bytes_ and StringDType inputs",
+   "summary": "Goes beyond the basic call: it covers all three documented string dtypes and shows that each one carries through to the result. It also covers plain nested lists, quirks of Python's title rule, ASCII-only bytes to avoid the locale gotcha, and rejection of non-string input.",
+   "files": [
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "import numpy as np\nfrom numpy.dtypes import StringDType\n\n\ndef report(label, values):\n    result = np.strings.title(values)\n    # The result dtype follows the input: str_ -> str_, bytes_ -> bytes_, StringDType -> StringDType\n    print(f\"{label} -> dtype {result.dtype}\")\n    print(result)\n\n\n# str_ (Unicode) input. Python's str.title treats the apostrophe as a word break,\n# so \"they're\" becomes \"They'Re\". The empty string passes through unchanged.\nunicode_vals = np.array([\"hello world\", \"nUMPY rocks\", \"they're here\", \"\"])\nreport(\"str_\", unicode_vals)\n\n# bytes_ input. Results for 8-bit strings can depend on the active locale,\n# so this example keeps to plain ASCII, which gives predictable output.\nbyte_vals = np.array([b\"abc def\", b\"x-ray 2go\"])\nreport(\"bytes_\", byte_vals)\n\n# StringDType input handles non-ASCII text with variable-width storage.\nvariable_vals = np.array([\"élan vital\", \"ÉCOLE normale\"], dtype=StringDType())\nreport(\"StringDType\", variable_vals)\n\n# Any array-like input works. A nested list becomes a 2-D str_ array, and its shape is kept.\nnested = np.strings.title([[\"a b\", \"c\"], [\"d e\", \"f\"]])\nprint(f\"nested list -> shape {nested.shape}, dtype {nested.dtype}\")\nprint(nested)\n\n# The input must use a string dtype. An integer array is rejected.\ntry:\n    np.strings.title(np.array([1, 2, 3]))\nexcept TypeError as exc:\n    print(f\"integer input rejected: {type(exc).__name__}\")\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "str_ -> dtype <U12\n['Hello World' 'Numpy Rocks' \"They'Re Here\" '']\nbytes_ -> dtype |S9\n[b'Abc Def' b'X-Ray 2Go']\nStringDType -> dtype StringDType()\n['Élan Vital' 'École Normale']\nnested list -> shape (2, 2), dtype <U3\n[['A B' 'C']\n ['D E' 'F']]\ninteger input rejected: TypeError"
+  },
+  "complex": {
+   "title": "Product catalog name normalizer",
+   "summary": "Puts np.strings.title inside a real cleanup pipeline for messy product names. Whitespace is collapsed first, then the names are title-cased together as one StringDType array. Afterwards the code fixes Python's possessive quirk, restores acronyms listed in a config file, and covers the behaviour with unit tests.",
+   "files": [
+    {
+     "path": "catalog/normalize.py",
+     "lang": "py",
+     "code": "import json\nimport re\nfrom pathlib import Path\n\nimport numpy as np\nfrom numpy.dtypes import StringDType\n\nCONFIG_PATH = Path(__file__).with_name(\"config.json\")\n\n# str.title starts a new word after an apostrophe, so \"kid's\" becomes \"Kid'S\". This pattern repairs it.\n_POSSESSIVE = re.compile(r\"'S\\b\")\n\n\ndef load_acronyms(path=CONFIG_PATH):\n    with open(path, encoding=\"utf-8\") as fh:\n        return {word.upper() for word in json.load(fh)[\"acronyms\"]}\n\n\ndef normalize_names(raw_names, acronyms):\n    # Collapse runs of whitespace and trim the ends before title-casing\n    cleaned = [\" \".join(name.split()) for name in raw_names]\n    # StringDType avoids fixed-width str_ sizing, and the result keeps that dtype\n    titled = np.strings.title(np.array(cleaned, dtype=StringDType()))\n    result = []\n    for name in titled.tolist():\n        name = _POSSESSIVE.sub(\"'s\", name)\n        # title() lowercases everything after the first letter, so acronyms are restored here\n        words = [w.upper() if w.upper() in acronyms else w for w in name.split(\" \")]\n        result.append(\" \".join(words))\n    return result\n"
+    },
+    {
+     "path": "catalog/config.json",
+     "lang": "json",
+     "code": "{\n  \"acronyms\": [\"USB\", \"LED\", \"HDMI\"]\n}\n"
+    },
+    {
+     "path": "data/products.json",
+     "lang": "json",
+     "code": "[\n  {\"sku\": \"SKU-1\", \"name\": \"  wireless   usb MOUSE \"},\n  {\"sku\": \"SKU-2\", \"name\": \"kid's led night-light\"},\n  {\"sku\": \"SKU-3\", \"name\": \"o'reilly python guide\"},\n  {\"sku\": \"SKU-4\", \"name\": \"4k hdmi cable 2m\"}\n]\n"
+    },
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "import json\nfrom pathlib import Path\n\nfrom catalog.normalize import load_acronyms, normalize_names\n\nDATA_PATH = Path(__file__).parent / \"data\" / \"products.json\"\n\n\ndef main():\n    products = json.loads(DATA_PATH.read_text(encoding=\"utf-8\"))\n    raw = [p[\"name\"] for p in products]\n    # Normalize every name in one vectorized call instead of looping over str.title\n    normalized = normalize_names(raw, load_acronyms())\n    changed = 0\n    for product, new_name in zip(products, normalized):\n        if new_name != product[\"name\"]:\n            changed += 1\n        print(f\"{product['sku']}: {new_name}\")\n    print(f\"changed: {changed} of {len(products)}\")\n\n\nif __name__ == \"__main__\":\n    main()\n"
+    },
+    {
+     "path": "tests/test_normalize.py",
+     "lang": "py",
+     "code": "import unittest\n\nfrom catalog.normalize import load_acronyms, normalize_names\n\n\nclass NormalizeNamesTest(unittest.TestCase):\n    def setUp(self):\n        self.acronyms = load_acronyms()\n\n    def test_collapses_whitespace_and_restores_acronyms(self):\n        self.assertEqual(normalize_names([\"  wireless   usb MOUSE \"], self.acronyms), [\"Wireless USB Mouse\"])\n\n    def test_fixes_possessive_but_keeps_name_apostrophe(self):\n        result = normalize_names([\"kid's lamp\", \"o'reilly book\"], self.acronyms)\n        self.assertEqual(result, [\"Kid's Lamp\", \"O'Reilly Book\"])\n\n    def test_digits_start_new_cased_word(self):\n        # str.title treats digits as uncased, so the following letter is uppercased\n        self.assertEqual(normalize_names([\"4k hdmi cable\"], self.acronyms), [\"4K HDMI Cable\"])\n\n    def test_empty_input(self):\n        self.assertEqual(normalize_names([], self.acronyms), [])\n\n\nif __name__ == \"__main__\":\n    unittest.main()\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "SKU-1: Wireless USB Mouse\nSKU-2: Kid's LED Night-Light\nSKU-3: O'Reilly Python Guide\nSKU-4: 4K HDMI Cable 2M\nchanged: 4 of 4"
+  },
+  "checkedAt": "2026-12-11T15:53:14.585Z"
+ },
+ "np.strings.translate": {
+  "hard": {
+   "title": "Cleaning byte codes and Unicode labels with translate",
+   "summary": "Uses a 256-byte table with deletechars on a bytes_ array, removes characters from a str_ array through the table itself, and handles a wrong-length table and non-string input.",
+   "files": [
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "import numpy as np\n\n# Bytes input: bytes.maketrans returns a table of exactly 256 entries,\n# which is the length the translation table must have.\ncodes = np.array([b\"ab-12 c\", b\"c-ba 21\", b\"a b c\"])\ntable = bytes.maketrans(b\"abc\", b\"ABC\")\nprint(\"table length:\", len(table))\n\n# deletechars removes '-' and ' ' from every element.\n# The table then maps a/b/c to A/B/C.\nclean = np.strings.translate(codes, table, b\"- \")\nprint(\"bytes in :\", codes)\n# The result keeps the bytes dtype of the input.\nprint(\"bytes out:\", clean, clean.dtype)\n\n# Edge case from the gotchas: a table that is not 256 long is rejected.\ntry:\n    np.strings.translate(codes, b\"ABC\")\nexcept ValueError as exc:\n    print(\"bad table:\", exc)\n\n# Unicode input: str.maketrans maps characters given in its third\n# argument to None, so the table itself removes those characters.\nwords = np.array([\"café-au-lait\", \"crème brûlée\", \"naïve\"])\nfold = str.maketrans(\"éèêûï\", \"eeeui\", \"-\")\nplain = np.strings.translate(words, fold)\n# The output is a Unicode string array.\nprint(\"str out:\", plain, plain.dtype)\n\n# translate returns new copies. The input array is not changed.\nprint(\"original kept:\", words[0])\n\n# Edge case: the input must have bytes_ or str_ dtype.\ntry:\n    np.strings.translate(np.array([1, 2, 3]), table)\nexcept TypeError as exc:\n    print(\"non-string input:\", type(exc).__name__)\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "table length: 256\nbytes in : [b'ab-12 c' b'c-ba 21' b'a b c']\nbytes out: [b'AB12C' b'CBA21' b'ABC'] |S7\nbad table: translation table must be 256 characters long\nstr out: ['cafeaulait' 'creme brulee' 'naive'] <U12\noriginal kept: café-au-lait\nnon-string input: TypeError"
+  },
+  "complex": {
+   "title": "Inventory deduplicator for hand-typed part numbers",
+   "summary": "Builds a small catalog-cleaning feature. np.strings.translate removes separators and fixes mistyped digits in bytes part numbers, and it folds accents in product names so that duplicate rows can be merged.",
+   "files": [
+    {
+     "path": "src/config.py",
+     "lang": "py",
+     "code": "# Part numbers contain digits only. A typed O/o is really 0, and a typed I/l is really 1.\nSKU_CONFUSABLES_FROM = b\"oOlI\"\nSKU_CONFUSABLES_TO = b\"0011\"\n# Separators that people type between digit groups. They are removed.\nSKU_SEPARATORS = b\" -_./\"\n\n# Accent folding for product names (same length on both sides).\nNAME_FOLD_FROM = \"àáâäçèéêëìíîïñòóôöùúûü\"\nNAME_FOLD_TO = \"aaaaceeeeiiiinoooouuuu\"\n# Trademark symbols are removed from names.\nNAME_DROP = \"™®\"\n"
+    },
+    {
+     "path": "src/normalize.py",
+     "lang": "py",
+     "code": "import numpy as np\n\nfrom src import config\n\n# bytes.maketrans always returns a 256-entry table, as translate requires.\nSKU_TABLE = bytes.maketrans(config.SKU_CONFUSABLES_FROM, config.SKU_CONFUSABLES_TO)\n# Characters in the third argument map to None, so they are removed from str_ data.\nNAME_TABLE = str.maketrans(config.NAME_FOLD_FROM, config.NAME_FOLD_TO, config.NAME_DROP)\n\n\ndef normalize_part_numbers(raw):\n    \"\"\"Return canonical part numbers as a str array.\"\"\"\n    # Part numbers are ASCII, so they are stored as bytes_.\n    # On bytes_ data, deletechars removes the separators.\n    arr = np.asarray(raw, dtype=np.bytes_)\n    cleaned = np.strings.translate(arr, SKU_TABLE, config.SKU_SEPARATORS)\n    return np.strings.decode(cleaned, \"ascii\")\n\n\ndef fold_names(names):\n    \"\"\"Return lowercase, accent-free product names.\"\"\"\n    arr = np.asarray(names, dtype=np.str_)\n    folded = np.strings.translate(arr, NAME_TABLE)\n    return np.strings.lower(folded)\n"
+    },
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "import numpy as np\n\nfrom src.normalize import fold_names, normalize_part_numbers\n\n# Rows typed in by hand at two warehouses. Each product appears twice.\nrows = [\n    (\"12-34O-5l\", \"Crème Brûlée Mix™\"),\n    (\"1234-051\", \"creme brulee mix\"),\n    (\"98_76_54\", \"Café Noir®\"),\n    (\"98.7654\", \"Cafe Noir\"),\n]\n\nparts = normalize_part_numbers([r[0] for r in rows])\nnames = fold_names([r[1] for r in rows])\n\n# Merge duplicate rows by canonical part number.\n# The name shown for each part comes from its first occurrence.\nunique_parts, first_idx, counts = np.unique(parts, return_index=True, return_counts=True)\n\nprint(f\"{'part':<10} {'name':<20} rows\")\nfor part, idx, count in zip(unique_parts, first_idx, counts):\n    print(f\"{part:<10} {names[idx]:<20} {count}\")\n"
+    },
+    {
+     "path": "tests/test_normalize.py",
+     "lang": "py",
+     "code": "import numpy as np\n\nfrom src.normalize import SKU_TABLE, fold_names, normalize_part_numbers\n\n\ndef test_table_has_required_length():\n    assert len(SKU_TABLE) == 256\n\n\ndef test_separators_removed_and_confusables_fixed():\n    out = normalize_part_numbers([\"12-34O-5l\", \"98.76 54\"])\n    assert out.tolist() == [\"1234051\", \"987654\"]\n\n\ndef test_names_folded_and_symbols_dropped():\n    out = fold_names([\"Café Noir®\", \"Naïve™\"])\n    assert out.tolist() == [\"cafe noir\", \"naive\"]\n\n\ndef test_input_not_modified():\n    raw = np.array([\"Café\"])\n    fold_names(raw)\n    assert raw[0] == \"Café\"\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "part       name                 rows\n1234051    creme brulee mix     2\n987654     cafe noir            2"
+  },
+  "checkedAt": "2026-12-11T15:53:22.954Z"
  },
  "np.strings.upper": {
   "hard": {

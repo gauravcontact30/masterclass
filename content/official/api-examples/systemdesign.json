@@ -1,0 +1,863 @@
+{
+ "Availability": {
+  "hard": {
+   "title": "Availability calculator: sequence, parallel and load balancer redundancy",
+   "summary": "Turns the card's formulas into checked functions. It reports nines and yearly downtime, rejects out-of-range values, shows that a single load balancer limits the gain from redundant servers, and shows how much data a fail-over could lose.",
+   "files": [
+    {
+     "path": "availability_calc.py",
+     "lang": "py",
+     "code": "import math\n\nHOURS_PER_YEAR = 365 * 24\n\n\ndef check(a):\n    # Availability is a fraction of uptime, so it must lie in [0, 1].\n    if not 0.0 <= a <= 1.0:\n        raise ValueError(f\"availability must be between 0 and 1, got {a}\")\n    return a\n\n\ndef in_sequence(*parts):\n    # Every component must work, so multiply the availabilities.\n    total = 1.0\n    for a in parts:\n        total *= check(a)\n    return total\n\n\ndef in_parallel(*parts):\n    # The tier fails only if all components fail: 1 - product of unavailability.\n    unavailable = 1.0\n    for a in parts:\n        unavailable *= 1.0 - check(a)\n    return 1.0 - unavailable\n\n\ndef nines(a):\n    if a >= 1.0:\n        return math.inf\n    # Rounding absorbs float noise, e.g. 0.999999 -> 5.99999999999 nines.\n    return math.floor(round(-math.log10(1.0 - a), 6))\n\n\ndef report(label, a):\n    hours = (1.0 - a) * HOURS_PER_YEAR\n    print(f\"{label:<26} {a:.6%}  nines={nines(a)}  downtime={hours:.2f} h/yr\")\n\n\nAPP, DB, LB = 0.999, 0.999, 0.999\n\nreport(\"app -> db (sequence)\", in_sequence(APP, DB))\napps = in_parallel(APP, APP)\nreport(\"2 apps (parallel)\", apps)\n\n# Gotcha: a single load balancer is still a single point of failure.\nreport(\"1 LB -> 2 apps -> db\", in_sequence(LB, apps, DB))\n# Two load balancers remove that SPOF, but the setup becomes more complex.\nreport(\"2 LBs -> 2 apps -> db\", in_sequence(in_parallel(LB, LB), apps, DB))\n\ntry:\n    in_sequence(1.2, DB)\nexcept ValueError as err:\n    print(\"rejected:\", err)\n\n# Gotcha: fail-over loses writes that were not replicated before the active node failed.\nacked_writes, replicated_writes = 120, 117\nlost = acked_writes - replicated_writes\nprint(f\"fail-over now would lose {lost} unreplicated writes\")\n"
+    }
+   ],
+   "run": "python availability_calc.py",
+   "output": "app -> db (sequence)       99.800100%  nines=2  downtime=17.51 h/yr\n2 apps (parallel)          99.999900%  nines=6  downtime=0.01 h/yr\n1 LB -> 2 apps -> db       99.800000%  nines=2  downtime=17.52 h/yr\n2 LBs -> 2 apps -> db      99.899800%  nines=2  downtime=8.78 h/yr\nrejected: availability must be between 0 and 1, got 1.2\nfail-over now would lose 3 unreplicated writes"
+  },
+  "complex": {
+   "title": "Deployment topology SLO checker",
+   "summary": "Applies the availability formulas to a real deployment described in JSON. Each tier runs replicas in parallel and the tiers chain in sequence. The checker compares the total with an SLO target, flags single points of failure and async fail-over risk, tries a redundancy fix, and covers the maths with unit tests.",
+   "files": [
+    {
+     "path": "src/availability.py",
+     "lang": "py",
+     "code": "import math\n\nHOURS_PER_YEAR = 365 * 24\n\n\ndef _check(a):\n    if not 0.0 <= a <= 1.0:\n        raise ValueError(f\"availability must be between 0 and 1, got {a}\")\n    return a\n\n\ndef in_sequence(values):\n    # Sequential dependencies: all must be up, so availabilities multiply.\n    total = 1.0\n    for a in values:\n        total *= _check(a)\n    return total\n\n\ndef in_parallel(values):\n    # Parallel components: down only when every one is down.\n    unavailable = 1.0\n    for a in values:\n        unavailable *= 1.0 - _check(a)\n    return 1.0 - unavailable\n\n\ndef nines(a):\n    if a >= 1.0:\n        return math.inf\n    return math.floor(round(-math.log10(1.0 - a), 6))\n\n\ndef downtime_hours_per_year(a):\n    return (1.0 - _check(a)) * HOURS_PER_YEAR\n"
+    },
+    {
+     "path": "src/topology.py",
+     "lang": "py",
+     "code": "import json\nfrom dataclasses import dataclass\n\nfrom src.availability import in_parallel, in_sequence\n\n\n@dataclass(frozen=True)\nclass Tier:\n    name: str\n    availability: float\n    replicas: int\n    async_replication: bool = False\n\n    def effective(self):\n        if self.replicas < 1:\n            raise ValueError(f\"{self.name}: replicas must be >= 1\")\n        # Identical replicas inside a tier sit in parallel.\n        return in_parallel([self.availability] * self.replicas)\n\n\ndef load(path):\n    with open(path) as f:\n        data = json.load(f)\n    return data[\"target\"], [Tier(**t) for t in data[\"tiers\"]]\n\n\ndef total(tiers):\n    # A request passes through every tier, so the tiers are in sequence.\n    return in_sequence([t.effective() for t in tiers])\n\n\ndef warnings(tiers):\n    out = []\n    for t in tiers:\n        if t.replicas == 1:\n            out.append(f\"{t.name} is a single point of failure\")\n        elif t.async_replication:\n            out.append(f\"{t.name} fails over with async replication; recent writes may be lost\")\n    return out\n"
+    },
+    {
+     "path": "config/topology.json",
+     "lang": "json",
+     "code": "{\n  \"target\": 0.999,\n  \"tiers\": [\n    {\"name\": \"load_balancer\", \"availability\": 0.999, \"replicas\": 1},\n    {\"name\": \"web\", \"availability\": 0.99, \"replicas\": 3},\n    {\"name\": \"database\", \"availability\": 0.999, \"replicas\": 2, \"async_replication\": true}\n  ]\n}\n"
+    },
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "from dataclasses import replace\nfrom pathlib import Path\n\nfrom src.availability import downtime_hours_per_year, nines\nfrom src.topology import load, total, warnings\n\ntarget, tiers = load(Path(__file__).parent / \"config\" / \"topology.json\")\n\nfor t in tiers:\n    print(f\"Tier {t.name:<14} x{t.replicas}  {t.effective():.4%}\")\n\noverall = total(tiers)\nverdict = \"PASS\" if overall >= target else \"FAIL\"\nprint(\n    f\"Total: {overall:.4%} ({nines(overall)} nines), \"\n    f\"downtime {downtime_hours_per_year(overall):.2f} h/yr, \"\n    f\"target {target:.4%} -> {verdict}\"\n)\n\nfor w in warnings(tiers):\n    print(\"WARNING:\", w)\n\n# What-if: duplicate each single-replica tier and recompute the total.\nfor i, t in enumerate(tiers):\n    if t.replicas == 1:\n        fixed = tiers[:i] + [replace(t, replicas=2)] + tiers[i + 1:]\n        a = total(fixed)\n        status = \"PASS\" if a >= target else \"FAIL\"\n        print(f\"What-if {t.name} x2: {a:.4%} ({nines(a)} nines) -> {status}\")\n"
+    },
+    {
+     "path": "tests/test_availability.py",
+     "lang": "py",
+     "code": "import unittest\n\nfrom src.availability import in_parallel, in_sequence, nines\nfrom src.topology import Tier\n\n\nclass AvailabilityTest(unittest.TestCase):\n    def test_sequence_multiplies(self):\n        self.assertAlmostEqual(in_sequence([0.999, 0.999]), 0.998001)\n\n    def test_parallel_uses_unavailability(self):\n        self.assertAlmostEqual(in_parallel([0.999, 0.999]), 0.999999)\n\n    def test_nines(self):\n        self.assertEqual(nines(0.999), 3)\n\n    def test_rejects_out_of_range(self):\n        with self.assertRaises(ValueError):\n            in_sequence([1.5])\n\n    def test_rejects_zero_replicas(self):\n        with self.assertRaises(ValueError):\n            Tier(\"web\", 0.99, 0).effective()\n\n\nif __name__ == \"__main__\":\n    unittest.main()\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "Tier load_balancer  x1  99.9000%\nTier web            x3  99.9999%\nTier database       x2  99.9999%\nTotal: 99.8998% (2 nines), downtime 8.78 h/yr, target 99.9000% -> FAIL\nWARNING: load_balancer is a single point of failure\nWARNING: database fails over with async replication; recent writes may be lost\nWhat-if load_balancer x2: 99.9997% (5 nines) -> PASS"
+  },
+  "checkedAt": "2026-12-11T15:54:13.067Z"
+ },
+ "Cache": {
+  "hard": {
+   "title": "Search cache with LRU eviction and expiration",
+   "summary": "Adds a configurable MAX_SIZE, eviction logging, expiration for stale results, a guard for an invalid size, and correct handling of empty results that should still count as hits.",
+   "files": [
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "from collections import OrderedDict\n\nMAX_SIZE = 2  # maximum number of entries the cache can hold\n\n\nclass LRUCache:\n    def __init__(self, max_size, ttl, clock):\n        if max_size < 1:\n            raise ValueError(\"MAX_SIZE must be at least 1\")\n        self.max_size = max_size\n        self.ttl = ttl  # seconds before a stored result counts as stale\n        self.clock = clock\n        self.data = OrderedDict()  # head = newest, tail = least recently used\n\n    def get(self, query):\n        entry = self.data.get(query)\n        if entry is None:\n            return None\n        results, stored_at = entry\n        if self.clock() - stored_at > self.ttl:\n            # Stale data: drop it and report a miss so the caller recomputes.\n            del self.data[query]\n            return None\n        self.data.move_to_end(query, last=False)  # mark as recently used\n        return results\n\n    def set(self, query, results):\n        self.data.pop(query, None)  # an update replaces the old entry\n        self.data[query] = (results, self.clock())\n        self.data.move_to_end(query, last=False)\n        if len(self.data) > self.max_size:\n            evicted, _ = self.data.popitem(last=True)  # evict from the tail\n            print(f\"evicted {evicted!r}\")\n\n\nnow = [0]  # fake clock so the example is deterministic\nbackend_calls = 0\n\n\ndef backend(query):\n    global backend_calls\n    backend_calls += 1\n    return [] if query == \"zzz\" else [f\"doc:{query}\"]\n\n\ndef search(cache, query):\n    results = cache.get(query)\n    # Compare with None: an empty list is a real cached result, not a miss.\n    if results is not None:\n        print(f\"{query}: hit {results}\")\n        return results\n    results = backend(query)\n    cache.set(query, results)\n    print(f\"{query}: miss {results}\")\n    return results\n\n\ntry:\n    LRUCache(0, ttl=60, clock=lambda: now[0])\nexcept ValueError as error:\n    print(\"config error:\", error)\n\ncache = LRUCache(MAX_SIZE, ttl=60, clock=lambda: now[0])\nfor q in [\"cat\", \"cat\", \"dog\", \"cat\", \"fish\", \"dog\"]:\n    search(cache, q)\n\nnow[0] = 100  # past the 60s ttl\nprint(\"-- 100s later --\")\nsearch(cache, \"dog\")\nsearch(cache, \"zzz\")\nsearch(cache, \"zzz\")\nprint(f\"backend calls: {backend_calls}\")\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "config error: MAX_SIZE must be at least 1\ncat: miss ['doc:cat']\ncat: hit ['doc:cat']\ndog: miss ['doc:dog']\ncat: hit ['doc:cat']\nevicted 'dog'\nfish: miss ['doc:fish']\nevicted 'cat'\ndog: miss ['doc:dog']\n-- 100s later --\ndog: miss ['doc:dog']\nevicted 'fish'\nzzz: miss []\nzzz: hit []\nbackend calls: 6"
+  },
+  "complex": {
+   "title": "Sharded query cache for a search service",
+   "summary": "Runs LRU caches as a cluster that uses consistent hashing and compares it with unrouted per-machine caches, then keeps results fresh by putting an index version in each cache key.",
+   "files": [
+    {
+     "path": "src/config.py",
+     "lang": "py",
+     "code": "# Per-node capacity: the maximum number of entries each cache machine holds.\nMAX_SIZE = 100\n\n# Cache machines in the cluster.\nCACHE_NODES = [\"cache-a\", \"cache-b\", \"cache-c\"]\n\n# Ring points per node, so keys spread evenly across machines.\nVIRTUAL_NODES = 50\n"
+    },
+    {
+     "path": "src/lru_cache.py",
+     "lang": "py",
+     "code": "from collections import OrderedDict\n\n\nclass LRUCache:\n    \"\"\"One cache machine: hash-table lookup plus recency order.\"\"\"\n\n    def __init__(self, max_size):\n        if max_size < 1:\n            raise ValueError(\"MAX_SIZE must be at least 1\")\n        self.max_size = max_size\n        self.data = OrderedDict()  # head = most recent, tail = least recent\n\n    def get(self, query):\n        if query not in self.data:\n            return None\n        self.data.move_to_end(query, last=False)  # mark as recently used\n        return self.data[query]\n\n    def set(self, query, results):\n        self.data.pop(query, None)\n        self.data[query] = results\n        self.data.move_to_end(query, last=False)\n        if len(self.data) > self.max_size:\n            self.data.popitem(last=True)  # evict least recently used from tail\n\n    def __len__(self):\n        return len(self.data)\n"
+    },
+    {
+     "path": "src/cache_cluster.py",
+     "lang": "py",
+     "code": "import bisect\nimport hashlib\nfrom itertools import cycle\n\nfrom src.lru_cache import LRUCache\n\n\ndef _hash(key):\n    return int(hashlib.md5(key.encode()).hexdigest(), 16)\n\n\nclass ShardedCache:\n    \"\"\"Uses consistent hashing so each query always goes to the same node.\"\"\"\n\n    def __init__(self, node_names, max_size, virtual_nodes):\n        self.nodes = {name: LRUCache(max_size) for name in node_names}\n        self.ring = sorted(\n            (_hash(f\"{name}#{i}\"), name)\n            for name in node_names\n            for i in range(virtual_nodes)\n        )\n        self.points = [point for point, _ in self.ring]\n\n    def _node_for(self, query):\n        # First ring point clockwise from the key's hash; wrap to the start.\n        index = bisect.bisect(self.points, _hash(query)) % len(self.ring)\n        return self.nodes[self.ring[index][1]]\n\n    def get(self, query):\n        return self._node_for(query).get(query)\n\n    def set(self, query, results):\n        self._node_for(query).set(query, results)\n\n    def total_entries(self):\n        return sum(len(node) for node in self.nodes.values())\n\n\nclass RoundRobinCache:\n    \"\"\"Separate data per node with no routing, so a repeat query can miss.\"\"\"\n\n    def __init__(self, node_names, max_size):\n        self.nodes = [LRUCache(max_size) for _ in node_names]\n        self._next = cycle(self.nodes)\n        self._current = self.nodes[0]\n\n    def get(self, query):\n        self._current = next(self._next)  # load balancer picks the next node\n        return self._current.get(query)\n\n    def set(self, query, results):\n        # Store on the node that just served the miss.\n        self._current.set(query, results)\n"
+    },
+    {
+     "path": "src/search_service.py",
+     "lang": "py",
+     "code": "class SearchService:\n    def __init__(self, cache, documents):\n        self.cache = cache\n        self.documents = dict(documents)\n        self.index_version = 1\n        self.backend_calls = 0\n        self.hits = 0\n\n    def _cache_key(self, query):\n        # The index version is part of the key. After a reindex, old entries\n        # can no longer be reached, and LRU eviction removes them later.\n        return f\"v{self.index_version}:{query.strip().lower()}\"\n\n    def _run_backend(self, query):\n        self.backend_calls += 1  # the expensive work the cache avoids\n        term = query.strip().lower()\n        return sorted(\n            doc_id for doc_id, text in self.documents.items() if term in text.split()\n        )\n\n    def search(self, query):\n        key = self._cache_key(query)\n        results = self.cache.get(key)\n        if results is not None:  # [] is a valid cached result\n            self.hits += 1\n            return results\n        results = self._run_backend(query)\n        self.cache.set(key, results)\n        return results\n\n    def add_document(self, doc_id, text):\n        self.documents[doc_id] = text\n        self.index_version += 1  # content changed: cached results are now stale\n"
+    },
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "from src.cache_cluster import RoundRobinCache, ShardedCache\nfrom src.config import CACHE_NODES, MAX_SIZE, VIRTUAL_NODES\nfrom src.search_service import SearchService\n\nDOCUMENTS = {\"doc1\": \"cat food\", \"doc2\": \"cat toys\", \"doc3\": \"dog leash\"}\nTRAFFIC = [\"cat\", \"dog\", \"cat\", \"dog\", \"cat\", \"dog\"]\n\n\ndef replay(label, cache):\n    service = SearchService(cache, DOCUMENTS)\n    for query in TRAFFIC:\n        service.search(query)\n    print(f\"{label}: hits={service.hits} backend_calls={service.backend_calls}\")\n    return service\n\n\nreplay(\"round-robin\", RoundRobinCache(CACHE_NODES, MAX_SIZE))\ncluster = ShardedCache(CACHE_NODES, MAX_SIZE, VIRTUAL_NODES)\nservice = replay(\"consistent-hash\", cluster)\n\nprint(\"cat ->\", service.search(\"Cat \"))  # normalized key, so this is a hit\nservice.add_document(\"doc4\", \"cat bed\")\nprint(\"after reindex, cat ->\", service.search(\"cat\"))\nprint(\"bird ->\", service.search(\"bird\"))\nprint(\"bird ->\", service.search(\"bird\"), \"(cached empty result)\")\nprint(f\"backend_calls={service.backend_calls} entries={cluster.total_entries()}\")\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "round-robin: hits=0 backend_calls=6\nconsistent-hash: hits=4 backend_calls=2\ncat -> ['doc1', 'doc2']\nafter reindex, cat -> ['doc1', 'doc2', 'doc4']\nbird -> []\nbird -> [] (cached empty result)\nbackend_calls=4 entries=4"
+  },
+  "checkedAt": "2026-12-11T15:55:02.436Z"
+ },
+ "CDN": {
+  "hard": {
+   "title": "Pull vs push CDN with TTL, origin misses and cost",
+   "summary": "Adds a pull mode with TTL expiry, a push mode where the origin sends content ahead of time, and an origin-request counter. It also covers three edge cases: a slow first request, an origin 404 and a rough egress-cost estimate.",
+   "files": [
+    {
+     "path": "main.ts",
+     "lang": "ts",
+     "code": "type Mode = \"pull\" | \"push\";\ninterface Entry { body: string; expiresAt: number }\n\nlet originRequests = 0;\nconst originFiles: Record<string, string> = { \"/app.js\": \"console.log('v1')\", \"/logo.png\": \"<png>\" };\n\nfunction fetchFromOrigin(path: string): string {\n  originRequests++; // every miss costs the origin a request\n  const body = originFiles[path];\n  if (body === undefined) throw new Error(`404 at origin: ${path}`);\n  return body;\n}\n\nclass Cdn {\n  private cache = new Map<string, Entry>();\n  constructor(private mode: Mode, private ttlMs: number) {}\n\n  // Push delivery: the origin sends new or changed content to the CDN before anyone asks\n  push(path: string, body: string): void {\n    if (this.mode !== \"push\") throw new Error(\"push() is only valid for a push CDN\");\n    this.cache.set(path, { body, expiresAt: Infinity });\n  }\n\n  get(path: string, now: number): string {\n    const hit = this.cache.get(path);\n    if (hit && hit.expiresAt > now) return `HIT ${path} (~5ms)`;\n    // A push CDN never goes back to the origin, so unpushed content is simply missing\n    if (this.mode === \"push\") return `MISS ${path}: not pushed to CDN`;\n    // Pull delivery: the first request (or one after the TTL) must go to the origin, so it is slower\n    const body = fetchFromOrigin(path);\n    this.cache.set(path, { body, expiresAt: now + this.ttlMs });\n    return `${hit ? \"EXPIRED\" : \"MISS\"} ${path} -> origin (~120ms)`;\n  }\n}\n\nconst pull = new Cdn(\"pull\", 60_000); // entries stay cached for a 60s TTL\nconsole.log(pull.get(\"/app.js\", 0));\nconsole.log(pull.get(\"/app.js\", 10_000));\nconsole.log(pull.get(\"/app.js\", 61_000));\ntry {\n  pull.get(\"/missing.css\", 62_000);\n} catch (e) {\n  console.log(`error: ${(e as Error).message}`);\n}\n\nconst push = new Cdn(\"push\", 0);\npush.push(\"/logo.png\", originFiles[\"/logo.png\"]);\nconsole.log(push.get(\"/logo.png\", 999_999));\nconsole.log(push.get(\"/app.js\", 0));\n\nconsole.log(`origin requests: ${originRequests}`);\n\n// High traffic can make a CDN expensive; this rate is an assumed example figure\nconst GB_SERVED = 5000;\nconst PRICE_PER_GB = 0.08;\nconsole.log(`est. CDN cost for ${GB_SERVED} GB: $${(GB_SERVED * PRICE_PER_GB).toFixed(2)}`);\n"
+    }
+   ],
+   "run": "npx tsx main.ts",
+   "output": "MISS /app.js -> origin (~120ms)\nHIT /app.js (~5ms)\nEXPIRED /app.js -> origin (~120ms)\nerror: 404 at origin: /missing.css\nHIT /logo.png (~5ms)\nMISS /app.js: not pushed to CDN\norigin requests: 3\nest. CDN cost for 5000 GB: $400.00"
+  },
+  "complex": {
+   "title": "Multi-region CDN serving a deployed JS bundle",
+   "summary": "Models a small project with an origin, edge locations routed by user region, and a deploy. It shows that a pull CDN keeps serving stale content until the TTL ends, while a push CDN updates every edge at once.",
+   "files": [
+    {
+     "path": "src/config.ts",
+     "lang": "ts",
+     "code": "export const cdnConfig = {\n  ttlMs: 5 * 60_000, // pull-CDN entries remain cached for 5 minutes\n  edgeLatencyMs: 10, // nearby edge location\n  originLatencyMs: 150, // extra round trip to the far-away origin\n  edges: [\n    { id: \"fra\", region: \"eu\" },\n    { id: \"iad\", region: \"us\" },\n    { id: \"sin\", region: \"asia\" },\n  ],\n  pricePerGB: 0.08, // assumed example rate, used for a cost estimate only\n};\n"
+    },
+    {
+     "path": "src/origin.ts",
+     "lang": "ts",
+     "code": "type Listener = (path: string, body: string) => void;\n\nexport class Origin {\n  requests = 0;\n  private files = new Map<string, string>();\n  private listeners: Listener[] = [];\n\n  // A push CDN subscribes here so the origin can send it new or changed content\n  onChange(listener: Listener): void {\n    this.listeners.push(listener);\n  }\n\n  publish(path: string, body: string): void {\n    this.files.set(path, body);\n    for (const l of this.listeners) l(path, body);\n  }\n\n  get(path: string): string {\n    this.requests++;\n    const body = this.files.get(path);\n    if (body === undefined) throw new Error(`origin 404: ${path}`);\n    return body;\n  }\n}\n"
+    },
+    {
+     "path": "src/cdn.ts",
+     "lang": "ts",
+     "code": "import { Origin } from \"./origin\";\n\nexport type Mode = \"pull\" | \"push\";\n\nexport interface CdnOptions {\n  mode: Mode;\n  ttlMs: number;\n  edgeLatencyMs: number;\n  originLatencyMs: number;\n  edges: { id: string; region: string }[];\n}\n\ninterface Entry { body: string; expiresAt: number }\n\nexport interface CdnResponse {\n  body: string;\n  edge: string;\n  status: \"HIT\" | \"MISS\" | \"EXPIRED\";\n  latencyMs: number;\n}\n\nexport class Cdn {\n  bytesServed = 0;\n  private caches = new Map<string, Map<string, Entry>>();\n\n  constructor(private origin: Origin, private opts: CdnOptions) {\n    for (const e of opts.edges) this.caches.set(e.id, new Map());\n    if (opts.mode === \"push\") origin.onChange((path, body) => this.pushToEdges(path, body));\n  }\n\n  // Route each user to the edge in their region, which shortens the distance to the content\n  private edgeFor(region: string): string {\n    return (this.opts.edges.find((e) => e.region === region) ?? this.opts.edges[0]).id;\n  }\n\n  private pushToEdges(path: string, body: string): void {\n    for (const cache of this.caches.values()) cache.set(path, { body, expiresAt: Infinity });\n  }\n\n  get(region: string, path: string, now: number): CdnResponse {\n    const edge = this.edgeFor(region);\n    const cache = this.caches.get(edge)!;\n    const entry = cache.get(path);\n    if (entry && entry.expiresAt > now) {\n      return this.serve(entry.body, edge, \"HIT\", this.opts.edgeLatencyMs);\n    }\n    if (this.opts.mode === \"push\") throw new Error(`${path} was never pushed to ${edge}`);\n    // Pull delivery: a miss or an expired entry goes to the origin, so that request is slower\n    const body = this.origin.get(path);\n    cache.set(path, { body, expiresAt: now + this.opts.ttlMs });\n    const latency = this.opts.edgeLatencyMs + this.opts.originLatencyMs;\n    return this.serve(body, edge, entry ? \"EXPIRED\" : \"MISS\", latency);\n  }\n\n  private serve(body: string, edge: string, status: CdnResponse[\"status\"], latencyMs: number): CdnResponse {\n    this.bytesServed += body.length;\n    return { body, edge, status, latencyMs };\n  }\n}\n"
+    },
+    {
+     "path": "src/main.ts",
+     "lang": "ts",
+     "code": "import { Origin } from \"./origin\";\nimport { Cdn, Mode } from \"./cdn\";\nimport { cdnConfig } from \"./config\";\n\nfunction run(mode: Mode): void {\n  console.log(`--- ${mode} CDN ---`);\n  const origin = new Origin();\n  const cdn = new Cdn(origin, { ...cdnConfig, mode });\n  origin.publish(\"/app.js\", \"bundle-v1\");\n\n  const visit = (region: string, at: number, path = \"/app.js\") => {\n    try {\n      const r = cdn.get(region, path, at);\n      console.log(`t=${at / 1000}s ${region.padEnd(4)} ${r.edge} ${r.status.padEnd(7)} ${r.latencyMs}ms ${r.body}`);\n    } catch (e) {\n      console.log(`t=${at / 1000}s ${region} error: ${(e as Error).message}`);\n    }\n  };\n\n  visit(\"eu\", 0);\n  visit(\"eu\", 1_000);\n  visit(\"us\", 2_000);\n  origin.publish(\"/app.js\", \"bundle-v2\"); // deploy a new bundle\n  visit(\"eu\", 60_000); // a pull CDN still serves v1 until the TTL ends\n  visit(\"eu\", 301_000);\n  visit(\"asia\", 302_000, \"/missing.css\");\n  console.log(`origin requests: ${origin.requests}, served ${cdn.bytesServed} bytes`);\n}\n\nrun(\"pull\");\nrun(\"push\");\n\n// Heavy traffic can add substantial cost\nconst monthlyGB = 20_000;\nconsole.log(`est. monthly CDN cost for ${monthlyGB} GB: $${(monthlyGB * cdnConfig.pricePerGB).toFixed(2)}`);\n"
+    }
+   ],
+   "run": "npx tsx src/main.ts",
+   "output": "--- pull CDN ---\nt=0s eu   fra MISS    160ms bundle-v1\nt=1s eu   fra HIT     10ms bundle-v1\nt=2s us   iad MISS    160ms bundle-v1\nt=60s eu   fra HIT     10ms bundle-v1\nt=301s eu   fra EXPIRED 160ms bundle-v2\nt=302s asia error: origin 404: /missing.css\norigin requests: 4, served 45 bytes\n--- push CDN ---\nt=0s eu   fra HIT     10ms bundle-v1\nt=1s eu   fra HIT     10ms bundle-v1\nt=2s us   iad HIT     10ms bundle-v1\nt=60s eu   fra HIT     10ms bundle-v2\nt=301s eu   fra HIT     10ms bundle-v2\nt=302s asia error: /missing.css was never pushed to sin\norigin requests: 0, served 45 bytes\nest. monthly CDN cost for 20000 GB: $1600.00"
+  },
+  "checkedAt": "2026-12-11T15:55:44.751Z"
+ },
+ "Connection Pooling": {
+  "hard": {
+   "title": "Bounded pool that queues callers and survives failed queries",
+   "summary": "Builds the card's Pool({ max }) / connect() / query() / release() pattern by hand. It bounds the pool size, makes extra callers wait for a released connection instead of opening new ones, and always releases in finally so a failing query does not leak a connection.",
+   "files": [
+    {
+     "path": "main.ts",
+     "lang": "ts",
+     "code": "import { setTimeout as sleep } from \"node:timers/promises\";\n\n// A simulated connection. Opening one is the expensive step that pooling avoids repeating.\nclass Client {\n  constructor(public id: number, private pool: Pool) {}\n\n  async query(sql: string): Promise<string> {\n    await sleep(20); // simulated network round trip\n    if (sql.includes(\"FAIL\")) throw new Error(`query failed on conn ${this.id}`);\n    return `conn ${this.id}: ${sql}`;\n  }\n\n  release(): void {\n    this.pool.giveBack(this);\n  }\n}\n\nclass Pool {\n  opened = 0;\n  private idle: Client[] = [];\n  private waiters: ((c: Client) => void)[] = [];\n\n  constructor(private opts: { max: number }) {\n    // Every open connection consumes resources, so the pool must be bounded.\n    if (!Number.isInteger(opts.max) || opts.max < 1) throw new RangeError(\"max must be a positive integer\");\n  }\n\n  async connect(): Promise<Client> {\n    const reused = this.idle.pop();\n    if (reused) return reused;\n    if (this.opened < this.opts.max) {\n      const id = ++this.opened; // reserve the slot before awaiting so concurrent callers cannot exceed max\n      await sleep(50); // simulated handshake cost\n      return new Client(id, this);\n    }\n    // The pool is full, so wait for a release instead of opening another connection.\n    return new Promise((resolve) => this.waiters.push(resolve));\n  }\n\n  giveBack(client: Client): void {\n    const next = this.waiters.shift();\n    if (next) next(client); // hand the connection straight to the oldest waiting caller\n    else this.idle.push(client);\n  }\n}\n\nconst pool = new Pool({ max: 3 });\n\nasync function run(sql: string): Promise<string> {\n  const client = await pool.connect();\n  try {\n    return await client.query(sql);\n  } finally {\n    client.release(); // this runs even when the query throws, so no connection leaks\n  }\n}\n\nasync function main() {\n  const jobs = Array.from({ length: 10 }, (_, i) => (i === 4 ? \"SELECT FAIL\" : `SELECT ${i}`));\n  const results = await Promise.allSettled(jobs.map(run));\n  for (const r of results) console.log(r.status === \"fulfilled\" ? r.value : `error: ${r.reason.message}`);\n  console.log(`10 queries, ${pool.opened} connections opened (max 3)`);\n}\n\nmain();\n"
+    }
+   ],
+   "run": "npx tsx main.ts",
+   "output": "conn 1: SELECT 0\nconn 2: SELECT 1\nconn 3: SELECT 2\nconn 1: SELECT 3\nerror: query failed on conn 2\nconn 3: SELECT 5\nconn 1: SELECT 6\nconn 2: SELECT 7\nconn 3: SELECT 8\nconn 1: SELECT 9\n10 queries, 3 connections opened (max 3)"
+  },
+  "complex": {
+   "title": "Web-server threads sharing a pooled memcached-style cache",
+   "summary": "Applies connection pooling to the card's scenario: many web-server threads use a few connections to a memcached-like cache to serve product lookups. It reports how many connections were opened, peak usage and the estimated memory the pool holds.",
+   "files": [
+    {
+     "path": "src/config.ts",
+     "lang": "ts",
+     "code": "// Pool size is deliberately smaller than the thread count: each open connection costs memory.\nexport const config = {\n  pool: { max: 4 },\n  serverThreads: 8,\n  totalRequests: 24,\n  connectCostMs: 40, // simulated handshake time paid once per connection\n  bytesPerConnection: 64 * 1024, // rough per-connection buffer cost for the memory estimate\n};\n"
+    },
+    {
+     "path": "src/cacheServer.ts",
+     "lang": "ts",
+     "code": "import { setTimeout as sleep } from \"node:timers/promises\";\n\nconst store = new Map<string, string>();\nexport const serverStats = { openConnections: 0, handshakes: 0 };\n\n// A connection-oriented link to a memcached-style key/value server.\nexport class CacheConnection {\n  private closed = false;\n\n  static async open(costMs: number): Promise<CacheConnection> {\n    await sleep(costMs); // setup cost that pooling amortises\n    serverStats.handshakes++;\n    serverStats.openConnections++;\n    return new CacheConnection();\n  }\n\n  async send(command: string): Promise<string> {\n    if (this.closed) throw new Error(\"connection closed\");\n    await sleep(5);\n    const [op, key, ...rest] = command.split(\" \");\n    if (op === \"get\") return store.get(key) ?? \"MISS\";\n    if (op === \"set\") {\n      store.set(key, rest.join(\" \"));\n      return \"STORED\";\n    }\n    throw new Error(`unknown command: ${op}`);\n  }\n\n  close(): void {\n    if (this.closed) return;\n    this.closed = true;\n    serverStats.openConnections--;\n  }\n}\n"
+    },
+    {
+     "path": "src/pool.ts",
+     "lang": "ts",
+     "code": "import { CacheConnection } from \"./cacheServer\";\nimport { config } from \"./config\";\n\nexport class PooledClient {\n  constructor(private conn: CacheConnection, private pool: Pool) {}\n  query(command: string): Promise<string> {\n    return this.conn.send(command);\n  }\n  release(): void {\n    this.pool.giveBack(this);\n  }\n  close(): void {\n    this.conn.close();\n  }\n}\n\nexport class Pool {\n  private all: PooledClient[] = [];\n  private idle: PooledClient[] = [];\n  private waiters: ((c: PooledClient) => void)[] = [];\n  private opening = 0;\n  inUse = 0;\n  peakInUse = 0;\n\n  constructor(private opts: { max: number }) {\n    if (!Number.isInteger(opts.max) || opts.max < 1) throw new RangeError(\"max must be a positive integer\");\n  }\n\n  // Count connections still being opened so concurrent callers cannot exceed max.\n  get size(): number {\n    return this.all.length + this.opening;\n  }\n\n  async connect(): Promise<PooledClient> {\n    let client = this.idle.pop();\n    if (!client && this.size < this.opts.max) {\n      this.opening++;\n      try {\n        client = new PooledClient(await CacheConnection.open(config.connectCostMs), this);\n        this.all.push(client);\n      } finally {\n        this.opening--;\n      }\n    }\n    // The pool is full, so queue until another caller releases a connection.\n    if (!client) client = await new Promise<PooledClient>((resolve) => this.waiters.push(resolve));\n    this.inUse++;\n    this.peakInUse = Math.max(this.peakInUse, this.inUse);\n    return client;\n  }\n\n  giveBack(client: PooledClient): void {\n    this.inUse--;\n    const next = this.waiters.shift();\n    if (next) next(client);\n    else this.idle.push(client);\n  }\n\n  end(): void {\n    for (const c of this.all) c.close();\n    this.all = [];\n    this.idle = [];\n  }\n}\n"
+    },
+    {
+     "path": "src/productService.ts",
+     "lang": "ts",
+     "code": "import { setTimeout as sleep } from \"node:timers/promises\";\nimport { Pool } from \"./pool\";\n\nasync function loadFromDatabase(id: number): Promise<string> {\n  await sleep(30); // a slow source of truth that the cache protects\n  return JSON.stringify({ id, name: `Product ${id}` });\n}\n\nexport async function getProduct(pool: Pool, id: number): Promise<{ source: \"cache\" | \"db\"; data: string }> {\n  const client = await pool.connect();\n  try {\n    const cached = await client.query(`get product:${id}`);\n    if (cached !== \"MISS\") return { source: \"cache\", data: cached };\n    const data = await loadFromDatabase(id);\n    await client.query(`set product:${id} ${data}`);\n    return { source: \"db\", data };\n  } finally {\n    client.release(); // always return the connection, including on errors\n  }\n}\n"
+    },
+    {
+     "path": "main.ts",
+     "lang": "ts",
+     "code": "import { config } from \"./src/config\";\nimport { Pool } from \"./src/pool\";\nimport { getProduct } from \"./src/productService\";\nimport { serverStats } from \"./src/cacheServer\";\n\n// Each simulated web-server thread handles its requests one after another.\nasync function serverThread(pool: Pool, ids: number[]): Promise<string[]> {\n  const sources: string[] = [];\n  for (const id of ids) sources.push((await getProduct(pool, id)).source);\n  return sources;\n}\n\nasync function main() {\n  const pool = new Pool({ max: config.pool.max });\n  const requestIds = Array.from({ length: config.totalRequests }, (_, i) => (i % 5) + 1);\n  // Thread t handles requests t, t + threads, t + 2 * threads and so on.\n  const threads = Array.from({ length: config.serverThreads }, (_, t) =>\n    serverThread(pool, requestIds.filter((_, i) => i % config.serverThreads === t)),\n  );\n  const sources = (await Promise.all(threads)).flat();\n  const hits = sources.filter((s) => s === \"cache\").length;\n\n  console.log(`${sources.length} requests from ${config.serverThreads} threads: ${hits} cache hits, ${sources.length - hits} database loads`);\n  console.log(`connections opened: ${serverStats.handshakes} (pool max ${config.pool.max}), peak in use: ${pool.peakInUse}`);\n  console.log(`estimated pool memory: ${(pool.size * config.bytesPerConnection) / 1024} KiB`);\n  pool.end();\n  console.log(`open connections after shutdown: ${serverStats.openConnections}`);\n}\n\nmain();\n"
+    }
+   ],
+   "run": "npx tsx main.ts",
+   "output": "24 requests from 8 threads: 16 cache hits, 8 database loads\nconnections opened: 4 (pool max 4), peak in use: 4\nestimated pool memory: 256 KiB\nopen connections after shutdown: 0"
+  },
+  "checkedAt": "2026-12-11T15:56:23.217Z"
+ },
+ "DNS": {
+  "hard": {
+   "title": "Inspect a domain's A, NS and MX records with TTLs and error handling",
+   "summary": "Goes beyond a single lookup. It times the lookup to show the delay a lookup adds and reads A records with their TTL to show how long caches may hold stale data. It also lists NS and MX records and turns missing-name and DNS-outage errors into clear messages.",
+   "files": [
+    {
+     "path": "main.ts",
+     "lang": "ts",
+     "code": "import { promises as dns } from 'node:dns';\n\n// Codes that point to a failing or unreachable DNS server rather than a bad name.\nconst OUTAGE_CODES = new Set(['ETIMEOUT', 'ESERVFAIL', 'ECONNREFUSED']);\n\nfunction describe(err: unknown): string {\n  const code = (err as NodeJS.ErrnoException).code ?? 'UNKNOWN';\n  if (code === 'ENOTFOUND') return `${code}: name does not exist`;\n  if (code === 'ENODATA') return `${code}: name exists but has no record of this type`;\n  if (OUTAGE_CODES.has(code)) return `${code}: DNS server failing, site unreachable by name`;\n  return code;\n}\n\n// Runs one query and reports a failure instead of throwing, so the other record types still run.\nasync function safe<T>(label: string, query: () => Promise<T>): Promise<T | null> {\n  try {\n    return await query();\n  } catch (err) {\n    console.log(`${label} failed: ${describe(err)}`);\n    return null;\n  }\n}\n\nasync function inspect(domain: string): Promise<void> {\n  console.log(`== ${domain}`);\n\n  // lookup() uses the operating system resolver, which may answer from its cache.\n  const start = performance.now();\n  const found = await safe('lookup', () => dns.lookup(domain));\n  if (found) {\n    const ms = (performance.now() - start).toFixed(1);\n    console.log(`lookup: ${found.address} (IPv${found.family}) in ${ms} ms`);\n  }\n\n  // { ttl: true } returns each A record together with its remaining TTL in seconds.\n  const aRecords = await safe('A', () => dns.resolve4(domain, { ttl: true }));\n  if (aRecords && aRecords.length > 0) {\n    for (const r of aRecords) console.log(`A ${r.address} ttl=${r.ttl}s`);\n    const minTtl = Math.min(...aRecords.map((r) => r.ttl));\n    console.log(`caches may serve these for up to ${minTtl}s after a DNS change`);\n  }\n\n  const ns = await safe('NS', () => dns.resolveNs(domain));\n  if (ns) console.log(`NS ${ns.join(', ')}`);\n\n  const mx = await safe('MX', () => dns.resolveMx(domain));\n  if (mx) {\n    // A lower priority number means that mail server is tried first.\n    mx.sort((a, b) => a.priority - b.priority);\n    for (const m of mx) console.log(`MX ${m.priority} ${m.exchange || '.'}`);\n  }\n}\n\nasync function main(): Promise<void> {\n  for (const domain of ['example.com', 'no-such-host.invalid']) {\n    await inspect(domain);\n  }\n}\n\nmain();\n"
+    }
+   ],
+   "run": "npx tsx main.ts",
+   "output": "== example.com\nlookup: 23.192.228.80 (IPv4) in 21.7 ms\nA 23.192.228.80 ttl=284s\nA 23.215.0.136 ttl=284s\ncaches may serve these for up to 284s after a DNS change\nNS a.iana-servers.net, b.iana-servers.net\nMX 0 .\n== no-such-host.invalid\nlookup failed: ENOTFOUND: name does not exist\nA failed: ENOTFOUND: name does not exist\nNS failed: ENOTFOUND: name does not exist\nMX failed: ENOTFOUND: name does not exist"
+  },
+  "complex": {
+   "title": "Signup email-domain checker with a TTL-respecting DNS cache",
+   "summary": "Puts DNS to work in a signup feature. Each email domain must have MX records to accept mail. A records are cached for exactly their TTL, so repeat lookups skip the delay. During a DNS outage the checker serves the expired entry and flags it as stale.",
+   "files": [
+    {
+     "path": "src/dnsCache.ts",
+     "lang": "ts",
+     "code": "import { promises as dns } from 'node:dns';\n\nexport interface CachedAddresses {\n  addresses: string[];\n  source: 'dns' | 'cache' | 'stale-cache';\n}\n\ninterface Entry {\n  addresses: string[];\n  expiresAt: number;\n}\n\nconst OUTAGE_CODES = new Set(['ETIMEOUT', 'ESERVFAIL', 'ECONNREFUSED']);\n\nexport class DnsCache {\n  private entries = new Map<string, Entry>();\n\n  constructor(private maxTtlSeconds: number) {}\n\n  async resolveA(host: string): Promise<CachedAddresses> {\n    const cached = this.entries.get(host);\n    if (cached && cached.expiresAt > Date.now()) {\n      return { addresses: cached.addresses, source: 'cache' };\n    }\n    try {\n      const records = await dns.resolve4(host, { ttl: true });\n      // Respect the shortest TTL, capped so a huge TTL cannot pin a stale address for days.\n      const ttl = Math.min(this.maxTtlSeconds, ...records.map((r) => r.ttl));\n      const addresses = records.map((r) => r.address);\n      this.entries.set(host, { addresses, expiresAt: Date.now() + ttl * 1000 });\n      return { addresses, source: 'dns' };\n    } catch (err) {\n      const code = (err as NodeJS.ErrnoException).code ?? '';\n      // If the DNS provider is down, an old answer is better than no answer at all.\n      if (cached && OUTAGE_CODES.has(code)) {\n        return { addresses: cached.addresses, source: 'stale-cache' };\n      }\n      throw err;\n    }\n  }\n}\n"
+    },
+    {
+     "path": "src/emailDomainCheck.ts",
+     "lang": "ts",
+     "code": "import { promises as dns } from 'node:dns';\n\nexport type DomainVerdict =\n  | { ok: true; mailServers: string[] }\n  | { ok: false; reason: string };\n\nexport async function checkEmailDomain(email: string): Promise<DomainVerdict> {\n  const domain = email.split('@')[1]?.trim().toLowerCase();\n  if (!domain) return { ok: false, reason: 'missing domain' };\n\n  try {\n    const mx = await dns.resolveMx(domain);\n    // An empty exchange is a null MX: the domain explicitly accepts no mail.\n    const servers = mx\n      .filter((m) => m.exchange !== '')\n      .sort((a, b) => a.priority - b.priority)\n      .map((m) => m.exchange);\n    if (servers.length === 0) return { ok: false, reason: 'domain accepts no mail' };\n    return { ok: true, mailServers: servers };\n  } catch (err) {\n    const code = (err as NodeJS.ErrnoException).code;\n    if (code === 'ENOTFOUND') return { ok: false, reason: 'domain does not exist' };\n    if (code === 'ENODATA') return { ok: false, reason: 'no MX records' };\n    // Outages are not the user's fault, so the caller can retry later.\n    return { ok: false, reason: `DNS unavailable (${code}), try again` };\n  }\n}\n"
+    },
+    {
+     "path": "src/main.ts",
+     "lang": "ts",
+     "code": "import { readFileSync } from 'node:fs';\nimport { DnsCache } from './dnsCache';\nimport { checkEmailDomain } from './emailDomainCheck';\n\ninterface Config {\n  maxTtlSeconds: number;\n  signups: string[];\n  apiHost: string;\n}\n\nasync function main(): Promise<void> {\n  const config: Config = JSON.parse(readFileSync('config.json', 'utf8'));\n\n  console.log('-- signup email checks');\n  for (const email of config.signups) {\n    const verdict = await checkEmailDomain(email);\n    const detail = verdict.ok ? `mail via ${verdict.mailServers[0]}` : verdict.reason;\n    console.log(`${verdict.ok ? 'ACCEPT' : 'REJECT'} ${email}: ${detail}`);\n  }\n\n  console.log('-- API host resolution');\n  const cache = new DnsCache(config.maxTtlSeconds);\n  // The second call should come from the cache and skip the lookup delay.\n  for (let i = 0; i < 2; i++) {\n    const start = performance.now();\n    const result = await cache.resolveA(config.apiHost);\n    const ms = (performance.now() - start).toFixed(1);\n    console.log(`${config.apiHost} -> ${result.addresses.join(', ')} [${result.source}, ${ms} ms]`);\n  }\n}\n\nmain();\n"
+    },
+    {
+     "path": "config.json",
+     "lang": "json",
+     "code": "{\n  \"maxTtlSeconds\": 300,\n  \"apiHost\": \"example.com\",\n  \"signups\": [\n    \"ada@gmail.com\",\n    \"bob@example.com\",\n    \"eve@no-such-host.invalid\"\n  ]\n}\n"
+    }
+   ],
+   "run": "npx tsx src/main.ts",
+   "output": "-- signup email checks\nACCEPT ada@gmail.com: mail via gmail-smtp-in.l.google.com\nREJECT bob@example.com: domain accepts no mail\nREJECT eve@no-such-host.invalid: domain does not exist\n-- API host resolution\nexample.com -> 23.192.228.80, 23.215.0.136 [dns, 24.3 ms]\nexample.com -> 23.192.228.80, 23.215.0.136 [cache, 0.1 ms]"
+  },
+  "checkedAt": "2026-12-11T15:56:29.202Z"
+ },
+ "Failover": {
+  "hard": {
+   "title": "Active-passive failover: hot vs cold standby and lost writes",
+   "summary": "Builds on the heartbeat check by counting missed heartbeats, moving the active IP to the standby, comparing hot and cold standby downtime, and reporting the edge cases the gotchas name: writes that never reached the passive server and a standby that is itself down.",
+   "files": [
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "\"\"\"Active-passive failover simulation: heartbeats, IP takeover, hot vs cold standby.\"\"\"\n\nVIP = \"10.0.0.10\"          # the active IP address clients connect to\nHEARTBEAT_INTERVAL_S = 1\nMAX_MISSED = 3              # missed heartbeats before the standby declares failure\nCOLD_BOOT_S = 45            # a cold standby must start up before it can serve\n\n\nclass Server:\n    def __init__(self, name, standby=\"hot\"):\n        self.name = name\n        self.standby = standby\n        self.alive = True\n        self.ip = None\n        self.writes = []\n\n\ndef failover(active, passive):\n    missed = 0\n    # The standby listens for heartbeats; any heartbeat resets detection\n    while missed < MAX_MISSED:\n        if active.alive:\n            return f\"{active.name} healthy, no failover\"\n        missed += 1\n    # Edge case: the failover design has no working server left\n    if not passive.alive:\n        return f\"FAILED: {passive.name} is down too; {VIP} has no server\"\n    active.ip, passive.ip = None, VIP  # passive takes over the active IP\n    boot = 0 if passive.standby == \"hot\" else COLD_BOOT_S\n    downtime = missed * HEARTBEAT_INTERVAL_S + boot\n    # Gotcha: writes the active accepted but never replicated are gone\n    lost = [w for w in active.writes if w not in passive.writes]\n    return (f\"{passive.name} ({passive.standby}) now owns {VIP}; \"\n            f\"downtime ~{downtime}s; lost writes: {lost}\")\n\n\ndef scenario(standby, active_alive=False, passive_alive=True):\n    active, passive = Server(\"db-1\"), Server(\"db-2\", standby)\n    active.ip = VIP\n    for w in [\"order-1\", \"order-2\"]:\n        active.writes.append(w)\n        passive.writes.append(w)  # replicated to the standby\n    active.writes.append(\"order-3\")  # active crashes before replicating this\n    active.alive = active_alive\n    passive.alive = passive_alive\n    print(f\"[{standby} standby] {failover(active, passive)}\")\n\n\nif __name__ == \"__main__\":\n    scenario(\"hot\")\n    scenario(\"cold\")\n    scenario(\"hot\", active_alive=True)\n    scenario(\"hot\", passive_alive=False)\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "[hot standby] db-2 (hot) now owns 10.0.0.10; downtime ~3s; lost writes: ['order-3']\n[cold standby] db-2 (cold) now owns 10.0.0.10; downtime ~48s; lost writes: ['order-3']\n[hot standby] db-1 healthy, no failover\n[hot standby] FAILED: db-2 is down too; 10.0.0.10 has no server"
+  },
+  "complex": {
+   "title": "Order service with active-passive and active-active failover",
+   "summary": "Turns failover into a reusable module driven by a config file. An order service routes real requests through an active-passive pair that fails requests during detection and then hands the IP to the standby. It also uses an active-active pool that shares the load, and it audits shared components for a single point of failure.",
+   "files": [
+    {
+     "path": "config.json",
+     "lang": "json",
+     "code": "{\n  \"virtual_ip\": \"10.0.0.10\",\n  \"heartbeat_interval_s\": 1,\n  \"max_missed_heartbeats\": 3,\n  \"cold_boot_s\": 45,\n  \"standby\": \"hot\",\n  \"shared_components\": {\n    \"load_balancer\": 2,\n    \"session_store\": 1\n  }\n}\n"
+    },
+    {
+     "path": "failover.py",
+     "lang": "py",
+     "code": "\"\"\"Simulated failover building blocks: active-passive pair and active-active pool.\"\"\"\nimport json\n\n\nclass Server:\n    def __init__(self, name, standby=\"hot\"):\n        self.name = name\n        self.standby = standby\n        self.alive = True\n        self.handled = 0\n        self.log = []  # writes durably stored on this server\n\n    def handle(self, request):\n        self.handled += 1\n        self.log.append(request)\n        return f\"{self.name} served {request}\"\n\n\ndef load_config(path):\n    with open(path) as f:\n        return json.load(f)\n\n\ndef single_points_of_failure(config):\n    # A component with fewer than two instances defeats the whole failover design\n    return [name for name, count in config[\"shared_components\"].items() if count < 2]\n\n\nclass ActivePassive:\n    def __init__(self, active, passive, config):\n        self.active, self.passive = active, passive\n        self.vip = config[\"virtual_ip\"]\n        self.interval = config[\"heartbeat_interval_s\"]\n        self.max_missed = config[\"max_missed_heartbeats\"]\n        self.cold_boot = config[\"cold_boot_s\"]\n        self.missed = 0\n        self.unreplicated = []  # writes the standby has not received yet\n\n    def handle(self, request, replicate=True):\n        # Only the IP owner serves traffic; the passive server stays idle\n        if not self.active.alive:\n            raise ConnectionError(f\"{self.vip} unreachable\")\n        result = self.active.handle(request)\n        if replicate and self.passive.alive:\n            self.passive.log.append(request)\n        else:\n            self.unreplicated.append(request)\n        return result\n\n    def heartbeat_tick(self):\n        \"\"\"Run one heartbeat check; return a failover event or None.\"\"\"\n        if self.active.alive:\n            self.missed = 0\n            return None\n        self.missed += 1\n        if self.missed < self.max_missed:\n            return None\n        if not self.passive.alive:\n            raise RuntimeError(\"standby also down: no server can take over\")\n        boot = 0 if self.passive.standby == \"hot\" else self.cold_boot\n        event = {\n            \"new_active\": self.passive.name,\n            \"downtime_s\": self.missed * self.interval + boot,\n            \"lost\": list(self.unreplicated),\n        }\n        # The passive server takes over the active IP and becomes active\n        self.active, self.passive = self.passive, self.active\n        self.unreplicated, self.missed = [], 0\n        return event\n\n\nclass ActiveActive:\n    def __init__(self, servers):\n        self.servers = servers\n        self.next = 0\n\n    def handle(self, request):\n        # Every healthy server takes a share of the traffic\n        healthy = [s for s in self.servers if s.alive]\n        if not healthy:\n            raise ConnectionError(\"all servers down\")\n        server = healthy[self.next % len(healthy)]\n        self.next += 1\n        return server.handle(request)\n"
+    },
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "\"\"\"Order service that survives server crashes through failover.\"\"\"\nfrom failover import ActiveActive, ActivePassive, Server, load_config, single_points_of_failure\n\nconfig = load_config(\"config.json\")\n\nspof = single_points_of_failure(config)\nif spof:\n    print(f\"WARNING single point of failure: {', '.join(spof)}\")\n\nprint(\"== active-passive orders ==\")\napp1, app2 = Server(\"app-1\"), Server(\"app-2\", config[\"standby\"])\ncluster = ActivePassive(app1, app2, config)\nprint(cluster.handle(\"order-1\"))\ncluster.handle(\"order-2\", replicate=False)  # replication still in flight\napp1.alive = False  # active server crashes\n\ntry:\n    cluster.handle(\"order-x\")\nexcept ConnectionError as err:\n    print(f\"request failed during detection: {err}\")\n\nfor tick in range(1, 5):\n    event = cluster.heartbeat_tick()\n    if event:\n        print(f\"tick {tick}: {event['new_active']} took over {cluster.vip}, downtime ~{event['downtime_s']}s\")\n        print(f\"lost unreplicated writes: {event['lost']}\")\n        break\n    print(f\"tick {tick}: missed heartbeat {cluster.missed}/{cluster.max_missed}\")\n\nprint(cluster.handle(\"order-3\"))\nprint(f\"app-2 log: {app2.log}\")\n\nprint(\"== active-active web tier ==\")\nweb = [Server(\"web-1\"), Server(\"web-2\")]\npool = ActiveActive(web)\nfor i in range(1, 5):\n    if i == 3:\n        web[0].alive = False\n        print(\"web-1 crashed\")\n    print(pool.handle(f\"req-{i}\"))\nprint(\"handled:\", {s.name: s.handled for s in web})\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "WARNING single point of failure: session_store\n== active-passive orders ==\napp-1 served order-1\nrequest failed during detection: 10.0.0.10 unreachable\ntick 1: missed heartbeat 1/3\ntick 2: missed heartbeat 2/3\ntick 3: app-2 took over 10.0.0.10, downtime ~3s\nlost unreplicated writes: ['order-2']\napp-2 served order-3\napp-2 log: ['order-1', 'order-3']\n== active-active web tier ==\nweb-1 served req-1\nweb-2 served req-2\nweb-1 crashed\nweb-2 served req-3\nweb-2 served req-4\nhandled: {'web-1': 1, 'web-2': 3}"
+  },
+  "checkedAt": "2026-12-11T15:58:28.965Z"
+ },
+ "Health Check": {
+  "hard": {
+   "title": "Healthy instance lookup with error handling",
+   "summary": "Builds on the simple Consul query by taking the service name as a parameter and handling an unreachable Consul, non-200 responses, missing tools and the case where no instance passes its health checks, then prints each healthy instance's address and port.",
+   "files": [
+    {
+     "path": "find-healthy.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\n# Lists instances of a service whose Consul health checks pass.\n# Usage: ./find-healthy.sh [service-name]\nset -euo pipefail\n\nconsul_addr=\"${CONSUL_ADDR:-http://127.0.0.1:8500}\"\nservice_name=\"${1:-load-balancer}\"\n\nfor tool in curl jq; do\n  if ! command -v \"$tool\" >/dev/null 2>&1; then\n    echo \"error: $tool is required\" >&2\n    exit 2\n  fi\ndone\n\nresponse_file=$(mktemp)\ntrap 'rm -f \"$response_file\"' EXIT\n\n# -w prints only the HTTP status so the body (in the file) and the status can be checked separately.\n# passing=true asks Consul to drop instances whose health checks are not passing.\nif ! status=$(curl -sS -o \"$response_file\" -w '%{http_code}' --max-time 5 \\\n  \"$consul_addr/v1/health/service/$service_name?passing=true\"); then\n  echo \"error: cannot reach Consul at $consul_addr\" >&2\n  exit 1\nfi\n\nif [ \"$status\" != \"200\" ]; then\n  echo \"error: Consul returned HTTP $status for '$service_name'\" >&2\n  exit 1\nfi\n\ncount=$(jq 'length' \"$response_file\")\n\n# A registered service can still have zero working instances: do not hand callers an empty target.\nif [ \"$count\" -eq 0 ]; then\n  echo \"no healthy instances of '$service_name'\" >&2\n  exit 3\nfi\n\necho \"healthy $service_name instances: $count\"\n# An empty service address means the instance uses its node's address.\njq -r '.[] | \"  \\(.Service.ID)  \\(if .Service.Address == \"\" then .Node.Address else .Service.Address end):\\(.Service.Port)\"' \\\n  \"$response_file\"\n"
+    }
+   ],
+   "run": "bash find-healthy.sh load-balancer",
+   "output": "healthy load-balancer instances: 2\n  load-balancer-1  10.0.1.11:8080\n  load-balancer-2  10.0.1.12:8080"
+  },
+  "complex": {
+   "title": "Health-aware request router",
+   "summary": "Uses Consul's passing health checks inside a small routing tool that discovers instances, re-checks each candidate's own HTTP health endpoint just before use, falls back to the next instance and only then sends the real request.",
+   "files": [
+    {
+     "path": "config/discovery.env",
+     "lang": "bash",
+     "code": "# Discovery settings; each can be overridden from the environment.\nCONSUL_ADDR=\"${CONSUL_ADDR:-http://127.0.0.1:8500}\"\nSERVICE_NAME=\"${SERVICE_NAME:-load-balancer}\"\n# HTTP health endpoint exposed by every instance of the service.\nAPP_HEALTH_PATH=\"${APP_HEALTH_PATH:-/health}\"\nCURL_TIMEOUT=\"${CURL_TIMEOUT:-3}\"\n"
+    },
+    {
+     "path": "lib/discovery.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\n# Helpers for finding a working instance through Consul.\n# Expects config/discovery.env to be sourced first.\n\n# Prints one \"address:port\" line per instance whose Consul health checks pass.\nhealthy_instances() {\n  local service=\"$1\" body\n  if ! body=$(curl -sSf --max-time \"$CURL_TIMEOUT\" \\\n    \"$CONSUL_ADDR/v1/health/service/$service?passing=true\"); then\n    echo \"discovery: Consul query for '$service' failed\" >&2\n    return 1\n  fi\n  # An empty service address means the instance listens on its node's address.\n  jq -r '.[] | \"\\(if .Service.Address == \"\" then .Node.Address else .Service.Address end):\\(.Service.Port)\"' <<<\"$body\"\n}\n\n# Calls the instance's own HTTP health endpoint right before use,\n# because it may have failed since Consul last checked it.\ninstance_is_up() {\n  local target=\"$1\"\n  curl -sf -o /dev/null --max-time \"$CURL_TIMEOUT\" \"http://$target$APP_HEALTH_PATH\"\n}\n\n# Prints the first instance, in random order, that answers its health endpoint.\n# Return codes: 1 Consul error, 2 no passing instances, 3 all failed the direct check.\nchoose_instance() {\n  local service=\"$1\" instances target\n  instances=$(healthy_instances \"$service\") || return 1\n\n  if [ -z \"$instances\" ]; then\n    echo \"discovery: no passing instances of '$service'\" >&2\n    return 2\n  fi\n\n  # Shuffling spreads load across instances instead of always hitting the first.\n  while read -r target; do\n    if instance_is_up \"$target\"; then\n      echo \"$target\"\n      return 0\n    fi\n    echo \"discovery: $target failed $APP_HEALTH_PATH, trying next\" >&2\n  done < <(shuf <<<\"$instances\")\n\n  echo \"discovery: every instance of '$service' failed its health endpoint\" >&2\n  return 3\n}\n"
+    },
+    {
+     "path": "bin/send-request.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\n# Sends a GET request to a healthy instance of the configured service.\n# Usage: bin/send-request.sh [path]\nset -euo pipefail\n\nroot=\"$(cd \"$(dirname \"$0\")/..\" && pwd)\"\nsource \"$root/config/discovery.env\"\nsource \"$root/lib/discovery.sh\"\n\npath=\"${1:-/}\"\n\nfor tool in curl jq shuf; do\n  if ! command -v \"$tool\" >/dev/null 2>&1; then\n    echo \"error: $tool is required\" >&2\n    exit 2\n  fi\ndone\n\n# Discovery adds a moving part: if Consul or every instance is down, fail clearly instead of guessing an address.\nif ! target=$(choose_instance \"$SERVICE_NAME\"); then\n  echo \"request to $SERVICE_NAME aborted\" >&2\n  exit 1\nfi\n\necho \"routing GET $path -> $target\"\ncurl -sS --max-time \"$CURL_TIMEOUT\" \"http://$target$path\"\necho\n"
+    },
+    {
+     "path": "test/smoke.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\n# Smoke test: Consul is reachable and at least one instance passes both checks.\nset -euo pipefail\n\nroot=\"$(cd \"$(dirname \"$0\")/..\" && pwd)\"\nsource \"$root/config/discovery.env\"\nsource \"$root/lib/discovery.sh\"\n\ninstances=$(healthy_instances \"$SERVICE_NAME\") || { echo \"FAIL: Consul unreachable\"; exit 1; }\npassing=$(grep -c . <<<\"$instances\" || true)\necho \"Consul reports $passing passing instance(s) of $SERVICE_NAME\"\n\nif target=$(choose_instance \"$SERVICE_NAME\"); then\n  echo \"PASS: $target answers $APP_HEALTH_PATH\"\nelse\n  echo \"FAIL: no instance answered $APP_HEALTH_PATH\"\n  exit 1\nfi\n"
+    }
+   ],
+   "run": "bash bin/send-request.sh /status",
+   "output": "discovery: 10.0.1.12:8080 failed /health, trying next\nrouting GET /status -> 10.0.1.11:8080\n{\"status\":\"ok\",\"instance\":\"load-balancer-1\"}"
+  },
+  "checkedAt": "2026-12-11T15:57:06.076Z"
+ },
+ "HTTP": {
+  "hard": {
+   "title": "Users resource across every HTTP method, including failures",
+   "summary": "Runs a local users resource and calls it with GET, PUT, POST, PATCH and DELETE using `METHOD /resource` requests. It reads each response's completion status, repeats PUT and POST to show which one is idempotent, and handles a missing resource and a failed network connection.",
+   "files": [
+    {
+     "path": "main.ts",
+     "lang": "ts",
+     "code": "import { createServer } from \"node:http\";\nimport type { AddressInfo } from \"node:net\";\n\ntype User = { id: string; name?: string; role?: string };\nconst users = new Map<string, User>([[\"42\", { id: \"42\", name: \"Ada\" }]]);\nlet nextId = 100;\n\n// Tiny in-memory server so the example runs on its own\nconst server = createServer((req, res) => {\n  let raw = \"\";\n  req.on(\"data\", (chunk) => (raw += chunk));\n  req.on(\"end\", () => {\n    const id = (req.url ?? \"/\").split(\"/\")[2] ?? \"\"; // \"/users/42\" -> \"42\"\n    const input = raw ? JSON.parse(raw) : {};\n    const send = (status: number, data?: unknown) => {\n      res.writeHead(status, { \"content-type\": \"application/json\" });\n      res.end(data === undefined ? \"\" : JSON.stringify(data));\n    };\n    const found = users.get(id);\n    if (req.method === \"GET\") return found ? send(200, found) : send(404, { error: \"not found\" });\n    if (req.method === \"PUT\") { users.set(id, { id, ...input }); return send(200, users.get(id)); }\n    if (req.method === \"POST\") { const newId = String(nextId++); users.set(newId, { id: newId, ...input }); return send(201, users.get(newId)); }\n    if (req.method === \"PATCH\") { if (!found) return send(404, { error: \"not found\" }); users.set(id, { ...found, ...input }); return send(200, users.get(id)); }\n    if (req.method === \"DELETE\") { users.delete(id); return send(204); }\n    send(405, { error: \"method not allowed\" });\n  });\n});\n\nasync function call(base: string, method: string, resource: string, body?: unknown) {\n  try {\n    const response = await fetch(base + resource, {\n      method,\n      headers: body ? { \"content-type\": \"application/json\" } : undefined,\n      body: body ? JSON.stringify(body) : undefined,\n    });\n    const text = await response.text(); // 204 responses carry no content\n    console.log(`${method} ${resource} -> ${response.status} ${text || \"(no content)\"}`);\n  } catch (err) {\n    // HTTP relies on lower-level network protocols; if the connection fails, there is no status to read\n    console.log(`${method} ${resource} -> network error: ${(err as Error).message}`);\n  }\n}\n\nasync function main() {\n  await new Promise<void>((resolve) => server.listen(0, resolve));\n  const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;\n\n  await call(base, \"GET\", \"/users/42\");\n  await call(base, \"GET\", \"/users/7\"); // missing resource\n  await call(base, \"PUT\", \"/users/7\", { name: \"Linus\" });\n  await call(base, \"PUT\", \"/users/7\", { name: \"Linus\" }); // repeated PUT: same final state\n  await call(base, \"POST\", \"/users\", { name: \"Grace\" });\n  await call(base, \"POST\", \"/users\", { name: \"Grace\" }); // POST is not idempotent: a second user\n  await call(base, \"PATCH\", \"/users/42\", { role: \"admin\" }); // partial change\n  await call(base, \"DELETE\", \"/users/42\");\n  await call(base, \"GET\", \"/users/42\");\n\n  server.closeAllConnections();\n  await new Promise((resolve) => server.close(resolve));\n  await call(base, \"GET\", \"/users/7\"); // nobody is listening now\n}\n\nmain();\n"
+    }
+   ],
+   "run": "npx tsx main.ts",
+   "output": "GET /users/42 -> 200 {\"id\":\"42\",\"name\":\"Ada\"}\nGET /users/7 -> 404 {\"error\":\"not found\"}\nPUT /users/7 -> 200 {\"id\":\"7\",\"name\":\"Linus\"}\nPUT /users/7 -> 200 {\"id\":\"7\",\"name\":\"Linus\"}\nPOST /users -> 201 {\"id\":\"100\",\"name\":\"Grace\"}\nPOST /users -> 201 {\"id\":\"101\",\"name\":\"Grace\"}\nPATCH /users/42 -> 200 {\"id\":\"42\",\"name\":\"Ada\",\"role\":\"admin\"}\nDELETE /users/42 -> 204 (no content)\nGET /users/42 -> 404 {\"error\":\"not found\"}\nGET /users/7 -> network error: fetch failed"
+  },
+  "complex": {
+   "title": "User API client with safe retries and GET caching",
+   "summary": "Builds a reusable client module around HTTP. It retries only the idempotent methods (GET, PUT, DELETE) after a dropped connection, never retries POST or PATCH, caches GET responses and clears the cache on writes, and turns error statuses into typed errors.",
+   "files": [
+    {
+     "path": "src/server.ts",
+     "lang": "ts",
+     "code": "import { createServer, type Server } from \"node:http\";\nimport type { AddressInfo } from \"node:net\";\n\nexport type User = { id: string; name?: string; role?: string };\n\nexport async function startServer(options: { dropFirstRequest?: boolean } = {}): Promise<{ base: string; server: Server; hits: () => number }> {\n  const users = new Map<string, User>();\n  let nextId = 1;\n  let requests = 0;\n  let drop = options.dropFirstRequest ?? false;\n\n  const server = createServer((req, res) => {\n    requests++;\n    // Simulate a lower-level connection loss: the client receives no HTTP response at all\n    if (drop) { drop = false; req.socket.destroy(); return; }\n    let raw = \"\";\n    req.on(\"data\", (chunk) => (raw += chunk));\n    req.on(\"end\", () => {\n      const [, collection, id = \"\"] = (req.url ?? \"/\").split(\"/\");\n      const send = (status: number, data?: unknown) => {\n        res.writeHead(status, { \"content-type\": \"application/json\" });\n        res.end(data === undefined ? \"\" : JSON.stringify(data));\n      };\n      if (collection !== \"users\") return send(404, { error: \"unknown resource\" });\n      const input = raw ? JSON.parse(raw) : {};\n      const existing = users.get(id);\n      switch (req.method) {\n        case \"GET\":\n          return existing ? send(200, existing) : send(404, { error: `user ${id} not found` });\n        case \"POST\": {\n          const user = { ...input, id: String(nextId++) };\n          users.set(user.id, user);\n          return send(201, user);\n        }\n        case \"PUT\": {\n          const user = { ...input, id }; // full replacement\n          users.set(id, user);\n          return send(200, user);\n        }\n        case \"PATCH\": {\n          if (!existing) return send(404, { error: `user ${id} not found` });\n          const user = { ...existing, ...input, id }; // partial change\n          users.set(id, user);\n          return send(200, user);\n        }\n        case \"DELETE\":\n          users.delete(id);\n          return send(204);\n        default:\n          return send(405, { error: \"method not allowed\" });\n      }\n    });\n  });\n\n  await new Promise<void>((resolve) => server.listen(0, resolve));\n  const { port } = server.address() as AddressInfo;\n  return { base: `http://127.0.0.1:${port}`, server, hits: () => requests };\n}\n"
+    },
+    {
+     "path": "src/client.ts",
+     "lang": "ts",
+     "code": "import type { User } from \"./server\";\n\nexport class HttpError extends Error {\n  constructor(public status: number, message: string) {\n    super(message);\n  }\n}\n\n// Only these can be repeated without changing the outcome; POST and PATCH are never retried\nconst IDEMPOTENT = new Set([\"GET\", \"PUT\", \"DELETE\"]);\n\nexport class UserClient {\n  private cache = new Map<string, User>();\n\n  constructor(private base: string, private retries = 1) {}\n\n  private async request<T>(method: string, resource: string, body?: unknown): Promise<T | undefined> {\n    const attempts = IDEMPOTENT.has(method) ? this.retries + 1 : 1;\n    for (let attempt = 1; ; attempt++) {\n      let response: Response;\n      try {\n        response = await fetch(this.base + resource, {\n          method,\n          headers: body ? { \"content-type\": \"application/json\" } : undefined,\n          body: body ? JSON.stringify(body) : undefined,\n        });\n      } catch (err) {\n        if (attempt >= attempts) throw err;\n        console.log(`  retrying ${method} ${resource} after network error`);\n        continue;\n      }\n      if (!response.ok) {\n        const data = await response.json().catch(() => ({}));\n        throw new HttpError(response.status, data.error ?? response.statusText);\n      }\n      return response.status === 204 ? undefined : ((await response.json()) as T);\n    }\n  }\n\n  async get(id: string): Promise<User> {\n    const resource = `/users/${id}`;\n    const cached = this.cache.get(resource); // GET is safe, so its response can be cached\n    if (cached) return cached;\n    const user = (await this.request<User>(\"GET\", resource))!;\n    this.cache.set(resource, user);\n    return user;\n  }\n\n  async create(input: Omit<User, \"id\">): Promise<User> {\n    return (await this.request<User>(\"POST\", \"/users\", input))!;\n  }\n\n  async replace(id: string, input: Omit<User, \"id\">): Promise<User> {\n    const user = (await this.request<User>(\"PUT\", `/users/${id}`, input))!;\n    this.cache.set(`/users/${id}`, user); // the write returns the fresh state\n    return user;\n  }\n\n  async update(id: string, changes: Partial<Omit<User, \"id\">>): Promise<User> {\n    const user = (await this.request<User>(\"PATCH\", `/users/${id}`, changes))!;\n    this.cache.set(`/users/${id}`, user);\n    return user;\n  }\n\n  async remove(id: string): Promise<void> {\n    await this.request(\"DELETE\", `/users/${id}`);\n    this.cache.delete(`/users/${id}`);\n  }\n}\n"
+    },
+    {
+     "path": "src/main.ts",
+     "lang": "ts",
+     "code": "import { startServer } from \"./server\";\nimport { UserClient, HttpError } from \"./client\";\n\nconst { base, server, hits } = await startServer({ dropFirstRequest: true });\nconst client = new UserClient(base);\n\ntry {\n  // The first connection is dropped; PUT is idempotent, so the client retries it\n  console.log(\"PUT /users/42 ->\", await client.replace(\"42\", { name: \"Ada\" }));\n  await client.replace(\"42\", { name: \"Ada\" });\n  console.log(\"repeated PUT, same user:\", await client.get(\"42\"));\n\n  const a = await client.create({ name: \"Grace\" });\n  const b = await client.create({ name: \"Grace\" });\n  console.log(`POST twice -> two users: ${a.id}, ${b.id}`);\n\n  console.log(\"PATCH /users/42 ->\", await client.update(\"42\", { role: \"admin\" }));\n\n  const before = hits();\n  await client.get(\"42\");\n  await client.get(\"42\");\n  console.log(`2 GETs, ${hits() - before} reached the server (cached)`);\n\n  await client.remove(\"42\");\n  console.log(\"DELETE /users/42 -> done\");\n  await client.get(\"42\"); // the cache was cleared, so this goes to the server\n} catch (err) {\n  if (err instanceof HttpError) console.log(`HTTP ${err.status}: ${err.message}`);\n  else throw err;\n} finally {\n  server.closeAllConnections();\n  server.close();\n}\n"
+    },
+    {
+     "path": "package.json",
+     "lang": "json",
+     "code": "{\n  \"name\": \"http-user-client\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"scripts\": {\n    \"start\": \"tsx src/main.ts\"\n  },\n  \"devDependencies\": {\n    \"tsx\": \"^4.7.0\",\n    \"typescript\": \"^5.4.0\"\n  }\n}\n"
+    }
+   ],
+   "run": "npx tsx src/main.ts",
+   "output": "  retrying PUT /users/42 after network error\nPUT /users/42 -> { name: 'Ada', id: '42' }\nrepeated PUT, same user: { name: 'Ada', id: '42' }\nPOST twice -> two users: 1, 2\nPATCH /users/42 -> { name: 'Ada', id: '42', role: 'admin' }\n2 GETs, 0 reached the server (cached)\nDELETE /users/42 -> done\nHTTP 404: user 42 not found"
+  },
+  "checkedAt": "2026-12-11T15:58:14.830Z"
+ },
+ "Latency": {
+  "hard": {
+   "title": "Batch latency vs throughput report with a latency budget",
+   "summary": "Measures every action's latency with Date.now(), derives throughput for the whole batch, and flags slow actions so that a high throughput figure cannot hide unacceptable latency. It also guards against empty batches and zero elapsed time.",
+   "files": [
+    {
+     "path": "main.ts",
+     "lang": "ts",
+     "code": "// Blocks the thread for ms milliseconds so the timings are repeatable.\nfunction sleepMs(ms: number): void {\n  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);\n}\n\nfunction doWork(costMs: number): string {\n  sleepMs(costMs);\n  return `done(${costMs})`;\n}\n\n// Same pattern as the official example: start, act, subtract.\nfunction measure(costMs: number): { result: string; latencyMs: number } {\n  const start = Date.now();\n  const result = doWork(costMs);\n  const latencyMs = Date.now() - start;\n  return { result, latencyMs };\n}\n\nfunction runBatch(costs: number[], budgetMs: number): void {\n  if (costs.length === 0) {\n    throw new Error(\"Cannot measure latency or throughput of an empty batch\");\n  }\n  const batchStart = Date.now();\n  const latencies = costs.map((c) => measure(c).latencyMs);\n  const totalMs = Date.now() - batchStart;\n\n  // Throughput is actions per unit of time. If no time passed, report n/a instead of dividing by zero.\n  const throughput = totalMs > 0 ? (latencies.length / (totalMs / 1000)).toFixed(1) : \"n/a\";\n  const avg = latencies.reduce((a, b) => a + b, 0) / latencies.length;\n  const max = Math.max(...latencies);\n  const slow = latencies.filter((l) => l > budgetMs).length;\n\n  console.log(`actions:     ${latencies.length}`);\n  console.log(`throughput:  ${throughput} actions/s`);\n  console.log(`avg latency: ${avg.toFixed(1)} ms`);\n  console.log(`max latency: ${max} ms (budget ${budgetMs} ms)`);\n  // Gotcha: a good throughput number does not make latency irrelevant.\n  if (slow > 0) {\n    console.log(`WARNING: ${slow} action(s) exceeded the latency budget`);\n  } else {\n    console.log(\"OK: all actions within the latency budget\");\n  }\n}\n\nconsole.log(\"--- batch with one slow action ---\");\nrunBatch([5, 5, 5, 5, 120, 5, 5, 5, 5, 5], 50);\n\nconsole.log(\"--- empty batch ---\");\ntry {\n  runBatch([], 50);\n} catch (err) {\n  console.log(`error: ${(err as Error).message}`);\n}\n"
+    }
+   ],
+   "run": "npx tsx main.ts",
+   "output": "--- batch with one slow action ---\nactions:     10\nthroughput:  60.6 actions/s\navg latency: 16.5 ms\nmax latency: 120 ms (budget 50 ms)\nWARNING: 1 action(s) exceeded the latency budget\n--- empty batch ---\nerror: Cannot measure latency or throughput of an empty batch"
+  },
+  "complex": {
+   "title": "Order service: performance problem vs scalability problem",
+   "summary": "Uses latency measurement inside a small project to show that an order service can be fast for one user yet run into a scalability problem under concurrent load: throughput holds steady while queueing pushes latency past the budget.",
+   "files": [
+    {
+     "path": "src/config.ts",
+     "lang": "ts",
+     "code": "export const config = {\n  // Time the service spends processing one order.\n  workMs: 20,\n  // Highest latency per order that users will accept.\n  latencyBudgetMs: 100,\n  singleUserOrders: 5,\n  concurrentUsers: 20,\n};\n"
+    },
+    {
+     "path": "src/latency.ts",
+     "lang": "ts",
+     "code": "export interface Timed<T> {\n  result: T;\n  latencyMs: number;\n}\n\n// Latency = time from the start of an action until it produces a result.\nexport async function timed<T>(action: () => Promise<T>): Promise<Timed<T>> {\n  const start = Date.now();\n  const result = await action();\n  const latencyMs = Date.now() - start;\n  return { result, latencyMs };\n}\n\nexport interface Report {\n  count: number;\n  avgMs: number;\n  maxMs: number;\n  throughput: string;\n  overBudget: number;\n}\n\nexport function summarize(latencies: number[], totalMs: number, budgetMs: number): Report {\n  if (latencies.length === 0) throw new Error(\"No latency samples to summarize\");\n  const avgMs = latencies.reduce((a, b) => a + b, 0) / latencies.length;\n  return {\n    count: latencies.length,\n    avgMs,\n    maxMs: Math.max(...latencies),\n    // Throughput = results completed per second. Guard against zero elapsed time.\n    throughput: totalMs > 0 ? (latencies.length / (totalMs / 1000)).toFixed(1) : \"n/a\",\n    overBudget: latencies.filter((l) => l > budgetMs).length,\n  };\n}\n"
+    },
+    {
+     "path": "src/orderService.ts",
+     "lang": "ts",
+     "code": "const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));\n\n// A service with a single worker. Orders are processed one after another.\nexport class OrderService {\n  private tail: Promise<void> = Promise.resolve();\n\n  constructor(private readonly workMs: number) {}\n\n  placeOrder(id: number): Promise<string> {\n    // Each order waits for the previous one. Under load, this queue wait counts toward latency.\n    const run = this.tail.then(async () => {\n      await sleep(this.workMs);\n      return `order-${id}`;\n    });\n    this.tail = run.then(() => undefined);\n    return run;\n  }\n}\n"
+    },
+    {
+     "path": "src/main.ts",
+     "lang": "ts",
+     "code": "import { config } from \"./config\";\nimport { timed, summarize, Report } from \"./latency\";\nimport { OrderService } from \"./orderService\";\n\nfunction print(label: string, r: Report): void {\n  console.log(`[${label}] orders=${r.count} throughput=${r.throughput}/s ` +\n    `avg=${r.avgMs.toFixed(0)}ms max=${r.maxMs}ms overBudget=${r.overBudget}`);\n}\n\nasync function singleUser(service: OrderService): Promise<Report> {\n  const latencies: number[] = [];\n  const start = Date.now();\n  // One user places orders one at a time, so there is never a queue.\n  for (let i = 0; i < config.singleUserOrders; i++) {\n    latencies.push((await timed(() => service.placeOrder(i))).latencyMs);\n  }\n  return summarize(latencies, Date.now() - start, config.latencyBudgetMs);\n}\n\nasync function underLoad(service: OrderService): Promise<Report> {\n  const start = Date.now();\n  // All users place orders at the same moment.\n  const results = await Promise.all(\n    Array.from({ length: config.concurrentUsers }, (_, i) => timed(() => service.placeOrder(100 + i))),\n  );\n  return summarize(results.map((r) => r.latencyMs), Date.now() - start, config.latencyBudgetMs);\n}\n\nasync function main(): Promise<void> {\n  const service = new OrderService(config.workMs);\n  const solo = await singleUser(service);\n  print(\"1 user\", solo);\n  const load = await underLoad(service);\n  print(`${config.concurrentUsers} users`, load);\n\n  if (solo.overBudget > 0) {\n    console.log(\"Diagnosis: performance problem (slow even for one user)\");\n  } else if (load.overBudget > 0) {\n    // Throughput is similar, but latency grows with load.\n    console.log(\"Diagnosis: scalability problem (fast for one user, too slow under load)\");\n  } else {\n    console.log(\"Diagnosis: latency acceptable at both load levels\");\n  }\n}\n\nmain().catch((err) => {\n  console.error(`error: ${(err as Error).message}`);\n  process.exit(1);\n});\n"
+    }
+   ],
+   "run": "npx tsx src/main.ts",
+   "output": "[1 user] orders=5 throughput=47.2/s avg=21ms max=22ms overBudget=0\n[20 users] orders=20 throughput=47.8/s avg=220ms max=418ms overBudget=16\nDiagnosis: scalability problem (fast for one user, too slow under load)"
+  },
+  "checkedAt": "2026-12-11T15:57:41.750Z"
+ },
+ "Load Balancer": {
+  "hard": {
+   "title": "Weighted, health-aware proxy with failure handling",
+   "summary": "Goes beyond plain round robin. It uses weighted round robin and forwards the real request and response. It marks a backend unhealthy when it fails, routes later requests around it, and returns 503 when no healthy backend remains.",
+   "files": [
+    {
+     "path": "main.ts",
+     "lang": "ts",
+     "code": "import http from 'node:http';\nimport { once } from 'node:events';\n\ntype Backend = { port: number; weight: number; healthy: boolean };\nconst backends: Backend[] = [\n  { port: 3001, weight: 2, healthy: true },\n  { port: 3002, weight: 1, healthy: true },\n];\n// Weighted round robin: weight 2 means the backend appears twice per cycle.\nconst schedule = backends.flatMap((b) => Array<Backend>(b.weight).fill(b));\nlet next = 0;\n\nfunction pick(): Backend | undefined {\n  // Walk at most one full cycle and skip unhealthy backends.\n  for (let i = 0; i < schedule.length; i++) {\n    const b = schedule[next];\n    next = (next + 1) % schedule.length;\n    if (b.healthy) return b;\n  }\n  return undefined;\n}\n\nconst balancer = http.createServer((req, res) => {\n  const target = pick();\n  if (!target) return void res.writeHead(503).end('no healthy backend');\n  // agent:false gives one connection per request, so a stopped backend fails right away.\n  const upstream = http.request(\n    { port: target.port, path: req.url, method: req.method, headers: req.headers, agent: false },\n    (up) => { res.writeHead(up.statusCode ?? 502, up.headers); up.pipe(res); },\n  );\n  upstream.on('error', () => {\n    target.healthy = false; // passive health check: later requests avoid this backend\n    res.writeHead(502).end(`backend ${target.port} failed`);\n  });\n  req.pipe(upstream);\n});\n\nconst servers = backends.map((b) =>\n  http.createServer((_req, res) => res.end(`hello from ${b.port}`)).listen(b.port));\n\nfunction get(): Promise<string> {\n  return new Promise((resolve) => {\n    http.get({ port: 8080, path: '/', agent: false }, (r) => {\n      let body = '';\n      r.on('data', (c) => (body += c));\n      r.on('end', () => resolve(`${r.statusCode} ${body}`));\n    });\n  });\n}\n\nasync function main() {\n  balancer.listen(8080);\n  await Promise.all([...servers, balancer].map((s) => once(s, 'listening')));\n  let n = 0;\n  for (let i = 0; i < 3; i++) console.log(`request ${++n}: ${await get()}`);\n  await new Promise((r) => servers[1].close(r)); // simulate a crash of backend 3002\n  for (let i = 0; i < 4; i++) console.log(`request ${++n}: ${await get()}`);\n  backends[0].healthy = false; // the last backend goes down too\n  console.log(`request ${++n}: ${await get()}`);\n  balancer.close();\n  servers[0].close();\n}\nmain();\n"
+    }
+   ],
+   "run": "npx tsx main.ts",
+   "output": "request 1: 200 hello from 3001\nrequest 2: 200 hello from 3001\nrequest 3: 200 hello from 3002\nrequest 4: 200 hello from 3001\nrequest 5: 200 hello from 3001\nrequest 6: 502 backend 3002 failed\nrequest 7: 200 hello from 3001\nrequest 8: 503 no healthy backend"
+  },
+  "complex": {
+   "title": "Layer 7 balancer with health checks and sticky sessions",
+   "summary": "Builds a small balancer project. A backend pool runs active health checks, and a layer 7 proxy pins clients to a backend with a cookie, because the app servers keep session state in memory. The demo shows failover when the pinned backend goes down, and the session state that failover loses.",
+   "files": [
+    {
+     "path": "src/config.ts",
+     "lang": "ts",
+     "code": "export interface BackendConfig { id: string; port: number; weight: number }\n\nexport const config = {\n  listenPort: 8080,\n  healthPath: '/health',\n  healthIntervalMs: 1000,\n  stickyCookie: 'lb_backend',\n  backends: [\n    { id: 'app-a', port: 4001, weight: 2 },\n    { id: 'app-b', port: 4002, weight: 1 },\n  ] as BackendConfig[],\n};\n"
+    },
+    {
+     "path": "src/pool.ts",
+     "lang": "ts",
+     "code": "import http from 'node:http';\nimport type { BackendConfig } from './config';\n\nexport interface Backend extends BackendConfig { healthy: boolean }\n\nexport class BackendPool {\n  readonly backends: Backend[];\n  private schedule: Backend[];\n  private next = 0;\n  private timer?: NodeJS.Timeout;\n\n  constructor(configs: BackendConfig[], private healthPath: string) {\n    this.backends = configs.map((c) => ({ ...c, healthy: true }));\n    // Weighted round robin: a weight-2 backend gets two slots per cycle.\n    this.schedule = this.backends.flatMap((b) => Array<Backend>(b.weight).fill(b));\n  }\n\n  // Find a backend by id. Returns undefined if it is unknown or unhealthy, which drops a stale sticky pin.\n  byId(id: string | undefined): Backend | undefined {\n    return this.backends.find((b) => b.id === id && b.healthy);\n  }\n\n  pick(): Backend | undefined {\n    for (let i = 0; i < this.schedule.length; i++) {\n      const b = this.schedule[this.next];\n      this.next = (this.next + 1) % this.schedule.length;\n      if (b.healthy) return b;\n    }\n    return undefined;\n  }\n\n  setHealth(b: Backend, healthy: boolean): void {\n    if (b.healthy !== healthy) console.log(`[health] ${b.id} is now ${healthy ? 'UP' : 'DOWN'}`);\n    b.healthy = healthy;\n  }\n\n  async checkAll(): Promise<void> {\n    await Promise.all(this.backends.map((b) => this.check(b)));\n  }\n\n  private check(b: Backend): Promise<void> {\n    return new Promise((resolve) => {\n      const req = http.get({ port: b.port, path: this.healthPath, agent: false, timeout: 500 }, (res) => {\n        res.resume(); // drain the body so the socket is released\n        this.setHealth(b, res.statusCode === 200);\n        resolve();\n      });\n      req.on('timeout', () => req.destroy()); // a slow backend counts as unhealthy\n      req.on('error', () => { this.setHealth(b, false); resolve(); });\n    });\n  }\n\n  start(intervalMs: number): void {\n    this.timer = setInterval(() => void this.checkAll(), intervalMs);\n    this.timer.unref();\n  }\n\n  stop(): void {\n    clearInterval(this.timer);\n  }\n}\n"
+    },
+    {
+     "path": "src/balancer.ts",
+     "lang": "ts",
+     "code": "import http from 'node:http';\nimport type { BackendPool } from './pool';\n\nfunction readCookie(header: string | undefined, name: string): string | undefined {\n  const pair = header?.split(';').map((p) => p.trim().split('=')).find(([k]) => k === name);\n  return pair?.[1];\n}\n\nexport function createBalancer(pool: BackendPool, stickyCookie: string): http.Server {\n  return http.createServer((req, res) => {\n    // Layer 7: inspect the cookie to keep a client on the server holding its session.\n    const pinned = pool.byId(readCookie(req.headers.cookie, stickyCookie));\n    const target = pinned ?? pool.pick();\n    if (!target) return void res.writeHead(503).end('no healthy backend');\n\n    const upstream = http.request(\n      { port: target.port, path: req.url, method: req.method, headers: req.headers, agent: false },\n      (up) => {\n        const headers: http.OutgoingHttpHeaders = { ...up.headers, 'x-backend': target.id };\n        // Set or refresh the pin whenever the balancer chose a new backend.\n        if (!pinned) headers['set-cookie'] = `${stickyCookie}=${target.id}; Path=/`;\n        res.writeHead(up.statusCode ?? 502, headers);\n        up.pipe(res);\n      },\n    );\n    upstream.on('error', () => {\n      pool.setHealth(target, false);\n      if (!res.headersSent) res.writeHead(502).end(`${target.id} unreachable`);\n    });\n    req.pipe(upstream);\n  });\n}\n"
+    },
+    {
+     "path": "src/backend.ts",
+     "lang": "ts",
+     "code": "import http from 'node:http';\n\nexport function startApp(id: string, port: number) {\n  const state = { healthy: true, visits: new Map<string, number>() };\n  const server = http.createServer((req, res) => {\n    if (req.url === '/health') return void res.writeHead(state.healthy ? 200 : 503).end();\n    // Session state lives only in this process, which is why the balancer must be sticky.\n    const user = String(req.headers['x-user'] ?? 'anon');\n    const count = (state.visits.get(user) ?? 0) + 1;\n    state.visits.set(user, count);\n    res.end(`${id}: ${user} visit #${count}`);\n  }).listen(port);\n  return { server, state };\n}\n"
+    },
+    {
+     "path": "main.ts",
+     "lang": "ts",
+     "code": "import http from 'node:http';\nimport { once } from 'node:events';\nimport { config } from './src/config';\nimport { BackendPool } from './src/pool';\nimport { createBalancer } from './src/balancer';\nimport { startApp } from './src/backend';\n\nfunction send(user: string, cookie?: string): Promise<{ text: string; cookie?: string }> {\n  return new Promise((resolve, reject) => {\n    const headers: http.OutgoingHttpHeaders = { 'x-user': user };\n    if (cookie) headers.cookie = cookie;\n    http.get({ port: config.listenPort, path: '/cart', headers, agent: false }, (res) => {\n      let body = '';\n      res.on('data', (c) => (body += c));\n      res.on('end', () => resolve({\n        text: `${res.statusCode} ${body}`,\n        cookie: res.headers['set-cookie']?.[0]?.split(';')[0],\n      }));\n    }).on('error', reject);\n  });\n}\n\nasync function main() {\n  const apps = config.backends.map((b) => startApp(b.id, b.port));\n  const pool = new BackendPool(config.backends, config.healthPath);\n  const lb = createBalancer(pool, config.stickyCookie).listen(config.listenPort);\n  await Promise.all([...apps.map((a) => a.server), lb].map((s) => once(s, 'listening')));\n  pool.start(config.healthIntervalMs);\n\n  // New clients are spread by weight: app-a gets two of every three.\n  const sessions: Record<string, string | undefined> = {};\n  for (const user of ['ann', 'bob', 'cat']) {\n    const r = await send(user);\n    sessions[user] = r.cookie;\n    console.log(`${user} first: ${r.text}`);\n  }\n  // Returning clients send their cookie and stay on the same server.\n  for (const user of ['ann', 'cat']) {\n    console.log(`${user} again: ${(await send(user, sessions[user])).text}`);\n  }\n\n  // app-b fails its health check, so cat's pin is ignored and cat is re-balanced.\n  apps[1].state.healthy = false;\n  await pool.checkAll();\n  console.log(`cat after failover: ${(await send('cat', sessions.cat)).text}`);\n\n  pool.stop();\n  lb.close();\n  apps.forEach((a) => a.server.close());\n}\nmain();\n"
+    }
+   ],
+   "run": "npx tsx main.ts",
+   "output": "ann first: 200 app-a: ann visit #1\nbob first: 200 app-a: bob visit #1\ncat first: 200 app-b: cat visit #1\nann again: 200 app-a: ann visit #2\ncat again: 200 app-b: cat visit #2\n[health] app-b is now DOWN\ncat after failover: 200 app-a: cat visit #1"
+  },
+  "checkedAt": "2026-12-11T15:59:57.833Z"
+ },
+ "Master-Slave Replication": {
+  "hard": {
+   "title": "Simulated master-slave tree with failover and lost writes",
+   "summary": "The card is concept-only and its example is plain text, which is not an allowed language, so this models the pattern in Python: a write-and-read master, read-only slaves in a tree, reads that keep working after the master fails, manual promotion, and a write lost because it was never copied.",
+   "files": [
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "class ReadOnlyError(Exception):\n    pass\n\n\nclass NodeDown(Exception):\n    pass\n\n\nclass Node:\n    def __init__(self, name, role):\n        self.name, self.role = name, role\n        self.data, self.children, self.pending, self.up = {}, [], [], True\n\n    def read(self, key):\n        if not self.up:\n            raise NodeDown(self.name)\n        return self.data.get(key)\n\n    def write(self, key, value):\n        if not self.up:\n            raise NodeDown(self.name)\n        if self.role != \"master\":\n            raise ReadOnlyError(f\"{self.name} is a read-only slave\")\n        self.data[key] = value\n        self.pending.append((key, value))  # written here, not yet copied anywhere\n\n    def replicate(self):\n        # Copy queued writes to the children. Each child then forwards them\n        # to its own children, which forms the tree.\n        for key, value in self.pending:\n            for child in self.children:\n                child.data[key] = value\n                child.pending.append((key, value))\n        self.pending.clear()\n        for child in self.children:\n            child.replicate()\n\n\nmaster = Node(\"master\", \"master\")\ns1, s2, s3 = Node(\"slave-1\", \"slave\"), Node(\"slave-2\", \"slave\"), Node(\"slave-1a\", \"slave\")\nmaster.children = [s1, s2]\ns1.children = [s3]  # slave-1 forwards replication to slave-1a\n\nmaster.write(\"user:1\", \"alice\")\nmaster.replicate()\nprint(\"slave-1a (via slave-1):\", s3.read(\"user:1\"))\n\ntry:\n    s1.write(\"user:1\", \"eve\")\nexcept ReadOnlyError as e:\n    print(\"rejected:\", e)\n\n# The master accepts a write and then crashes before it replicates.\nmaster.write(\"user:2\", \"bob\")\nlost = list(master.pending)\nmaster.up = False\ntry:\n    master.read(\"user:1\")\nexcept NodeDown as e:\n    print(\"master down:\", e)\nprint(\"read from slave-2 while master is down:\", s2.read(\"user:1\"))\n\n# Failover needs its own logic: promote slave-1 and re-attach slave-2 under it.\ns1.role = \"master\"\ns1.children = [s3, s2]\nprint(\"promoted:\", s1.name, \"| lost writes:\", lost)\nprint(\"user:2 on new master:\", s1.read(\"user:2\"))\ns1.write(\"user:2\", \"bob\")\ns1.replicate()\nprint(\"slave-2 after re-write:\", s2.read(\"user:2\"))\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "slave-1a (via slave-1): alice\nrejected: slave-1 is a read-only slave\nmaster down: master\nread from slave-2 while master is down: alice\npromoted: slave-1 | lost writes: [('user:2', 'bob')]\nuser:2 on new master: None\nslave-2 after re-write: bob"
+  },
+  "complex": {
+   "title": "Profile service on a replicated cluster",
+   "summary": "A config-driven replication tree with a numbered log. A read router moves reads away from slaves that are busy applying many writes. Failover promotes the most up-to-date slave and reports which writes were lost.",
+   "files": [
+    {
+     "path": "config.json",
+     "lang": "json",
+     "code": "{\n  \"master\": \"db-a\",\n  \"slaves\": {\"db-b\": \"db-a\", \"db-c\": \"db-a\", \"db-d\": \"db-b\"},\n  \"busy_threshold\": 3\n}\n"
+    },
+    {
+     "path": "src/replication.py",
+     "lang": "py",
+     "code": "class ReadOnlyError(Exception):\n    pass\n\n\nclass NodeDown(Exception):\n    pass\n\n\nclass Node:\n    def __init__(self, name, role):\n        self.name = name\n        self.role = role\n        self.up = True\n        self.data = {}\n        self.log = []  # (seq, key, value) entries applied here, in order\n        self.children = []\n        self.recent_applies = 0  # replicated writes applied since the last load reset\n\n    @property\n    def last_seq(self):\n        return self.log[-1][0] if self.log else 0\n\n    def check_up(self):\n        if not self.up:\n            raise NodeDown(self.name)\n\n    def read(self, key):\n        self.check_up()\n        return self.data.get(key)\n\n    def write(self, key, value):\n        self.check_up()\n        if self.role != \"master\":\n            raise ReadOnlyError(f\"{self.name} is read-only\")\n        self.apply((self.last_seq + 1, key, value))\n\n    def apply(self, entry):\n        _, key, value = entry\n        self.data[key] = value\n        self.log.append(entry)\n\n    def ship(self, max_entries=None):\n        \"\"\"Copy entries a child is missing, then let that child forward them down the tree.\"\"\"\n        for child in self.children:\n            if not child.up:\n                continue\n            missing = [e for e in self.log if e[0] > child.last_seq]\n            # max_entries simulates replication lag: only part of the backlog arrives\n            for entry in missing[:max_entries]:\n                child.apply(entry)\n                child.recent_applies += 1\n            child.ship(max_entries)\n"
+    },
+    {
+     "path": "src/cluster.py",
+     "lang": "py",
+     "code": "import json\n\nfrom src.replication import Node, NodeDown\n\n\nclass Cluster:\n    def __init__(self, config_path):\n        with open(config_path) as f:\n            cfg = json.load(f)\n        self.busy_threshold = cfg[\"busy_threshold\"]\n        self.nodes = {cfg[\"master\"]: Node(cfg[\"master\"], \"master\")}\n        for name in cfg[\"slaves\"]:\n            self.nodes[name] = Node(name, \"slave\")\n        # Each slave names its parent, so a slave can feed other slaves\n        for name, parent in cfg[\"slaves\"].items():\n            self.nodes[parent].children.append(self.nodes[name])\n        self.master = self.nodes[cfg[\"master\"]]\n\n    def write(self, key, value):\n        self.master.write(key, value)\n\n    def replicate(self, max_entries=None):\n        self.master.ship(max_entries)\n\n    def reset_load(self):\n        for node in self.nodes.values():\n            node.recent_applies = 0\n\n    def read(self, key):\n        slaves = [n for n in self.nodes.values() if n.role == \"slave\" and n.up]\n        # Slaves that are applying many writes have less capacity for reads\n        idle = sorted((n for n in slaves if n.recent_applies < self.busy_threshold),\n                      key=lambda n: n.recent_applies)\n        candidates = idle or ([self.master] if self.master.up else slaves)\n        if not candidates:\n            raise NodeDown(\"no readable node\")\n        node = candidates[0]\n        return node.name, node.read(key)\n\n    def failover(self):\n        \"\"\"Promote the most up-to-date live slave and return the writes it never received.\"\"\"\n        old = self.master\n        live = [n for n in self.nodes.values() if n.role == \"slave\" and n.up]\n        if not live:\n            raise NodeDown(\"no slave available to promote\")\n        new = max(live, key=lambda n: n.last_seq)\n        lost = [e for e in old.log if e[0] > new.last_seq]\n        old.role, old.children = \"dead\", []\n        new.role = \"master\"\n        for node in live:\n            node.children = []\n        new.children = [n for n in live if n is not new]  # re-attach under the new master\n        self.master = new\n        return new.name, lost\n"
+    },
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "from src.cluster import Cluster\nfrom src.replication import NodeDown, ReadOnlyError\n\ncluster = Cluster(\"config.json\")\n\n\ndef save_profile(user, bio):\n    cluster.write(f\"profile:{user}\", bio)\n\n\ndef show_profile(user):\n    node, bio = cluster.read(f\"profile:{user}\")\n    print(f\"  read profile:{user} from {node}: {bio}\")\n\n\nprint(\"1. Normal operation\")\nsave_profile(\"alice\", \"likes rust\")\nsave_profile(\"bob\", \"likes go\")\ncluster.replicate()\nshow_profile(\"alice\")\ncluster.reset_load()\n\nprint(\"2. Bulk import: slaves busy applying writes\")\nfor i in range(5):\n    cluster.write(f\"import:{i}\", \"row\")\ncluster.replicate()\nshow_profile(\"alice\")  # every slave is over the threshold, so the master serves the read\ncluster.reset_load()\n\nprint(\"3. Writes to a slave are rejected\")\ntry:\n    cluster.nodes[\"db-c\"].write(\"profile:alice\", \"hacked\")\nexcept ReadOnlyError as e:\n    print(\"  rejected:\", e)\n\nprint(\"4. Master fails before full replication\")\nsave_profile(\"carol\", \"likes zig\")\nsave_profile(\"dave\", \"likes c\")\ncluster.replicate(max_entries=1)  # only carol's write reaches the slaves\ncluster.master.up = False\nshow_profile(\"carol\")\nshow_profile(\"dave\")\ntry:\n    save_profile(\"erin\", \"likes ocaml\")\nexcept NodeDown as e:\n    print(f\"  write rejected: master {e} is down\")\n\nprint(\"5. Failover\")\nnew_master, lost = cluster.failover()\nprint(f\"  promoted {new_master}; lost writes: {lost}\")\nsave_profile(\"dave\", \"likes c\")  # the client retries the lost write\ncluster.replicate()\nshow_profile(\"dave\")\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "1. Normal operation\n  read profile:alice from db-b: likes rust\n2. Bulk import: slaves busy applying writes\n  read profile:alice from db-a: likes rust\n3. Writes to a slave are rejected\n  rejected: db-c is read-only\n4. Master fails before full replication\n  read profile:carol from db-b: likes zig\n  read profile:dave from db-b: None\n  write rejected: master db-a is down\n5. Failover\n  promoted db-b; lost writes: [(9, 'profile:dave', 'likes c')]\n  read profile:dave from db-c: likes c"
+  },
+  "checkedAt": "2026-12-11T15:58:55.731Z"
+ },
+ "Message Queue": {
+  "hard": {
+   "title": "Bounded job queue with retries, duplicates and delayed work",
+   "summary": "Adds the behaviour the gotchas call for: back pressure that rejects jobs when the queue is full, retries for failed jobs, skipping of duplicate deliveries, and delayed jobs.",
+   "files": [
+    {
+     "path": "main.ts",
+     "lang": "ts",
+     "code": "type Job = { id: string; task: string; runAt: number; attempts: number };\n\nconst CAPACITY = 3; // bounded so the queue cannot grow until memory runs out\nconst MAX_ATTEMPTS = 2;\nconst queue: Job[] = [];\nconst done = new Set<string>(); // ids already processed, so duplicate deliveries are ignored\nlet smtpFailsOnce = true;\n\nfunction publish(id: string, task: string, delayMs = 0): boolean {\n  // Back pressure: refuse new work when full; the client must retry later\n  if (queue.length >= CAPACITY) {\n    console.log(`Rejected ${id}: queue full, retry later`);\n    return false;\n  }\n  queue.push({ id, task, runAt: Date.now() + delayMs, attempts: 0 });\n  console.log(`Accepted ${id}: processing is ongoing`);\n  return true;\n}\n\nfunction handle(job: Job): void {\n  if (job.task === \"send-email\" && smtpFailsOnce) {\n    smtpFailsOnce = false;\n    throw new Error(\"SMTP timeout\");\n  }\n  console.log(`Processed ${job.id} (${job.task})`);\n}\n\nconst worker = setInterval(() => {\n  // Take the first job whose planned time has arrived; delayed jobs wait\n  const idx = queue.findIndex((j) => j.runAt <= Date.now());\n  if (idx === -1) return;\n  const [job] = queue.splice(idx, 1);\n  if (done.has(job.id)) {\n    console.log(`Skipped duplicate ${job.id}`);\n    return;\n  }\n  try {\n    handle(job);\n    done.add(job.id);\n  } catch (err) {\n    job.attempts++;\n    if (job.attempts < MAX_ATTEMPTS) {\n      console.log(`Retry ${job.id} after: ${(err as Error).message}`);\n      queue.push(job);\n    } else {\n      console.log(`Gave up on ${job.id}`);\n    }\n  }\n}, 100);\n\npublish(\"j1\", \"resize-image\");\npublish(\"j2\", \"send-email\");\npublish(\"j1\", \"resize-image\"); // simulated duplicate delivery (SQS may deliver twice)\npublish(\"j3\", \"nightly-report\"); // rejected: queue is full\n// The client retries later and asks for the report to run 300ms from now\nsetTimeout(() => publish(\"j3\", \"nightly-report\", 300), 150);\n\nsetTimeout(() => {\n  clearInterval(worker);\n  console.log(`Done: ${[...done].join(\", \")}`);\n}, 1000);\n"
+    }
+   ],
+   "run": "npx tsx main.ts",
+   "output": "Accepted j1: processing is ongoing\nAccepted j2: processing is ongoing\nAccepted j1: processing is ongoing\nRejected j3: queue full, retry later\nProcessed j1 (resize-image)\nAccepted j3: processing is ongoing\nRetry j2 after: SMTP timeout\nSkipped duplicate j1\nProcessed j2 (send-email)\nProcessed j3 (nightly-report)\nDone: j1, j2, j3"
+  },
+  "complex": {
+   "title": "Signup flow that queues welcome and digest emails",
+   "summary": "Splits the queue, the worker and the request handler into modules. A signup request returns 202 at once or 503 with a retry hint. The worker retries flaky jobs, runs delayed jobs and safely skips jobs it sees twice.",
+   "files": [
+    {
+     "path": "src/queue.ts",
+     "lang": "ts",
+     "code": "export type Job = {\n  id: string; // stable id so a duplicate delivery can be detected\n  type: string;\n  payload: Record<string, string>;\n  runAt: number;\n  attempts: number;\n};\n\nexport class QueueFullError extends Error {\n  constructor(public retryAfterMs: number) {\n    super(\"queue full\");\n  }\n}\n\nexport class JobQueue {\n  private jobs: Job[] = [];\n\n  constructor(private capacity: number, private retryAfterMs: number) {}\n\n  publish(job: Pick<Job, \"id\" | \"type\" | \"payload\">, delayMs = 0): void {\n    // Back pressure: reject instead of growing without limit\n    if (this.jobs.length >= this.capacity) throw new QueueFullError(this.retryAfterMs);\n    this.jobs.push({ ...job, runAt: Date.now() + delayMs, attempts: 0 });\n  }\n\n  // Retries skip the capacity check because the job was already admitted\n  requeue(job: Job, delayMs: number): void {\n    job.runAt = Date.now() + delayMs;\n    this.jobs.push(job);\n  }\n\n  take(now = Date.now()): Job | undefined {\n    const i = this.jobs.findIndex((j) => j.runAt <= now);\n    return i === -1 ? undefined : this.jobs.splice(i, 1)[0];\n  }\n\n  get size(): number {\n    return this.jobs.length;\n  }\n}\n"
+    },
+    {
+     "path": "src/worker.ts",
+     "lang": "ts",
+     "code": "import { Job, JobQueue } from \"./queue\";\n\nexport type Handler = (job: Job) => void;\nexport type WorkerOptions = { pollMs: number; maxAttempts: number; retryDelayMs: number };\n\nexport function startWorker(queue: JobQueue, handlers: Record<string, Handler>, opts: WorkerOptions) {\n  const completed = new Set<string>();\n\n  const timer = setInterval(() => {\n    const job = queue.take();\n    if (!job) return;\n    // The same job can arrive twice, so handling it must be idempotent\n    if (completed.has(job.id)) {\n      console.log(`[worker] skip duplicate ${job.id}`);\n      return;\n    }\n    try {\n      const handler = handlers[job.type];\n      if (!handler) throw new Error(`no handler for ${job.type}`);\n      handler(job);\n      completed.add(job.id);\n      console.log(`[worker] done ${job.id}`);\n    } catch (err) {\n      job.attempts += 1;\n      const msg = (err as Error).message;\n      if (job.attempts < opts.maxAttempts) {\n        console.log(`[worker] retry ${job.id} (attempt ${job.attempts}): ${msg}`);\n        queue.requeue(job, opts.retryDelayMs);\n      } else {\n        console.log(`[worker] failed ${job.id} after ${job.attempts} attempts: ${msg}`);\n      }\n    }\n  }, opts.pollMs);\n\n  return { stop: () => clearInterval(timer), completed };\n}\n"
+    },
+    {
+     "path": "src/signup.ts",
+     "lang": "ts",
+     "code": "import { Job, JobQueue, QueueFullError } from \"./queue\";\n\nexport type Response = { status: number; body: string; retryAfterMs?: number };\n\n// The request handler only publishes work, so the user does not wait for email delivery\nexport function handleSignup(queue: JobQueue, email: string): Response {\n  try {\n    queue.publish({ id: `welcome:${email}`, type: \"welcome-email\", payload: { email } });\n    // A delayed job: the digest runs later, not during this request\n    queue.publish({ id: `digest:${email}`, type: \"digest\", payload: { email } }, 450);\n    return { status: 202, body: `signup ok for ${email}; emails are being prepared` };\n  } catch (err) {\n    // If only the first publish succeeded, a client retry sends a duplicate. The worker skips it by id.\n    if (err instanceof QueueFullError) {\n      return { status: 503, body: `busy, retry after ${err.retryAfterMs}ms`, retryAfterMs: err.retryAfterMs };\n    }\n    throw err;\n  }\n}\n\nlet smtpFlaky = true; // the first send fails, which exercises the retry path\n\nexport const jobHandlers: Record<string, (job: Job) => void> = {\n  \"welcome-email\": (job) => {\n    if (smtpFlaky) {\n      smtpFlaky = false;\n      throw new Error(\"SMTP timeout\");\n    }\n    console.log(`[mail] welcome -> ${job.payload.email}`);\n  },\n  digest: (job) => console.log(`[mail] digest scheduled -> ${job.payload.email}`),\n};\n"
+    },
+    {
+     "path": "src/main.ts",
+     "lang": "ts",
+     "code": "import { JobQueue } from \"./queue\";\nimport { startWorker } from \"./worker\";\nimport { handleSignup, jobHandlers } from \"./signup\";\n\nconst queue = new JobQueue(3, 350); // small capacity so back pressure shows up\nconst worker = startWorker(queue, jobHandlers, { pollMs: 100, maxAttempts: 3, retryDelayMs: 150 });\n\nfunction request(email: string): void {\n  const res = handleSignup(queue, email);\n  console.log(`[http] ${res.status} ${res.body}`);\n  // The client honours the retry hint instead of failing the signup\n  if (res.status === 503 && res.retryAfterMs) setTimeout(() => request(email), res.retryAfterMs);\n}\n\nrequest(\"ana@example.com\");\nrequest(\"bo@example.com\");\n\nsetTimeout(() => {\n  worker.stop();\n  console.log(`[main] completed: ${[...worker.completed].join(\", \")}; still queued: ${queue.size}`);\n}, 1200);\n"
+    }
+   ],
+   "run": "npx tsx src/main.ts",
+   "output": "[http] 202 signup ok for ana@example.com; emails are being prepared\n[http] 503 busy, retry after 350ms\n[worker] retry welcome:ana@example.com (attempt 1): SMTP timeout\n[mail] welcome -> bo@example.com\n[worker] done welcome:bo@example.com\n[mail] welcome -> ana@example.com\n[worker] done welcome:ana@example.com\n[http] 202 signup ok for bo@example.com; emails are being prepared\n[worker] skip duplicate welcome:bo@example.com\n[mail] digest scheduled -> ana@example.com\n[worker] done digest:ana@example.com\n[mail] digest scheduled -> bo@example.com\n[worker] done digest:bo@example.com\n[main] completed: welcome:bo@example.com, welcome:ana@example.com, digest:ana@example.com, digest:bo@example.com; still queued: 0"
+  },
+  "checkedAt": "2026-12-11T15:59:19.897Z"
+ },
+ "Read Replicas": {
+  "hard": {
+   "title": "Write/read router with lag checks and failover",
+   "summary": "Builds on round-robin reads: it separates writes from reads, simulates replication lag, falls back to the primary when every replica is too stale, rejects writes sent to the read path, and shows recent writes lost when the primary fails.",
+   "files": [
+    {
+     "path": "main.ts",
+     "lang": "ts",
+     "code": "type Row = { id: number; name: string };\ntype Node = { name: string; rows: Map<number, Row>; applied: number };\n\nconst primary: Node = { name: \"primary\", rows: new Map(), applied: 0 };\nconst log: Row[] = []; // ordered writes that replicas replay\nconst replicas: Node[] = [\"reader-1\", \"reader-2\"].map((name) => ({ name, rows: new Map(), applied: 0 }));\nlet next = 0;\n\n// The application has to tell writes apart from reads before routing them.\nconst isWrite = (sql: string) => /^\\s*(INSERT|UPDATE|DELETE)/i.test(sql);\n\nfunction write(sql: string, row: Row) {\n  primary.rows.set(row.id, row);\n  log.push(row);\n  console.log(`Write ${sql} on primary (log=${log.length})`);\n}\n\n// Each replica replays at most `max` writes per call, which simulates replication lag.\nfunction replicate(max: number) {\n  for (const r of replicas) {\n    const end = Math.min(log.length, r.applied + max);\n    for (; r.applied < end; r.applied++) r.rows.set(log[r.applied].id, log[r.applied]);\n  }\n}\n\nfunction read(sql: string, id: number, maxLag = Infinity) {\n  if (isWrite(sql)) throw new Error(`Writes must go to primary: ${sql}`);\n  // Try each replica once, in round-robin order, and skip any that lag too far behind.\n  for (let i = 0; i < replicas.length; i++) {\n    const r = replicas[next++ % replicas.length];\n    const lag = log.length - r.applied;\n    if (lag <= maxLag) {\n      console.log(`Read ${sql} from ${r.name} (lag=${lag}) -> ${r.rows.get(id)?.name ?? \"not found\"}`);\n      return;\n    }\n  }\n  console.log(`Read ${sql} from primary (replicas too stale) -> ${primary.rows.get(id)?.name}`);\n}\n\nwrite(\"INSERT users id=1\", { id: 1, name: \"Ada\" });\nreplicate(1);\nwrite(\"INSERT users id=2\", { id: 2, name: \"Bob\" });\nwrite(\"UPDATE users id=1\", { id: 1, name: \"Ada L.\" });\n\nread(\"SELECT users id=2\", 2); // stale: the replica has not replayed the insert yet\nread(\"SELECT users id=2\", 2, 0); // needs fresh data, so it falls back to the primary\n\ntry {\n  read(\"DELETE FROM users WHERE id=2\", 2);\n} catch (e) {\n  console.log((e as Error).message);\n}\n\nreplicate(1);\n// Primary failure: writes that no replica has replayed yet are lost.\nconst best = replicas.reduce((a, b) => (b.applied > a.applied ? b : a));\nconsole.log(`Primary failed: ${log.length - best.applied} unreplicated write(s) lost; promoting ${best.name}`);\nconsole.log(`users id=1 after failover: ${best.rows.get(1)?.name}`);\n"
+    }
+   ],
+   "run": "npx tsx main.ts",
+   "output": "Write INSERT users id=1 on primary (log=1)\nWrite INSERT users id=2 on primary (log=2)\nWrite UPDATE users id=1 on primary (log=3)\nRead SELECT users id=2 from reader-1 (lag=2) -> not found\nRead SELECT users id=2 from primary (replicas too stale) -> Bob\nWrites must go to primary: DELETE FROM users WHERE id=2\nPrimary failed: 1 unreplicated write(s) lost; promoting reader-1\nusers id=1 after failover: Ada"
+  },
+  "complex": {
+   "title": "Profile service on a replicated user database",
+   "summary": "A small project where a user service sends profile writes to the primary and spreads profile views across load-balanced replicas. It gives authors read-your-writes consistency, skips unhealthy replicas, and counts how replication work grows with the number of replicas.",
+   "files": [
+    {
+     "path": "src/config.ts",
+     "lang": "ts",
+     "code": "export const config = {\n  // Each extra replica must replay every write, so it adds replication work.\n  replicas: [\"reader-1\", \"reader-2\", \"reader-3\"],\n  // The number of writes a replica can replay per tick. A lower number means more lag.\n  replayPerTick: 2,\n};\n"
+    },
+    {
+     "path": "src/db.ts",
+     "lang": "ts",
+     "code": "export type User = { id: number; name: string; bio: string };\ntype Node = { name: string; rows: Map<number, User>; applied: number; healthy: boolean };\n\nconst makeNode = (name: string): Node => ({ name, rows: new Map(), applied: 0, healthy: true });\n\nexport class ReplicatedDb {\n  private primary = makeNode(\"primary\");\n  private log: User[] = [];\n  private replicas: Node[];\n  private next = 0;\n  stats = { primaryReads: 0, replicaReads: 0, replayOps: 0 };\n\n  constructor(replicaNames: string[], private replayPerTick: number) {\n    this.replicas = replicaNames.map(makeNode);\n  }\n\n  // Writes always go to the primary. The returned log position lets callers demand fresh reads.\n  write(user: User): number {\n    this.primary.rows.set(user.id, user);\n    this.log.push(user);\n    return this.log.length;\n  }\n\n  // One replication round: each healthy replica replays a limited batch of writes.\n  tick() {\n    for (const r of this.replicas) {\n      if (!r.healthy) continue;\n      const end = Math.min(this.log.length, r.applied + this.replayPerTick);\n      for (; r.applied < end; r.applied++) {\n        const row = this.log[r.applied];\n        r.rows.set(row.id, row);\n        this.stats.replayOps++;\n      }\n    }\n  }\n\n  setHealthy(name: string, healthy: boolean) {\n    const r = this.replicas.find((n) => n.name === name);\n    if (!r) throw new Error(`Unknown replica ${name}`);\n    r.healthy = healthy;\n  }\n\n  // Round-robin load balancer. Use a replica only if it is healthy and has replayed up to minPosition.\n  read(id: number, minPosition = 0): { user?: User; servedBy: string } {\n    for (let i = 0; i < this.replicas.length; i++) {\n      const r = this.replicas[this.next++ % this.replicas.length];\n      if (r.healthy && r.applied >= minPosition) {\n        this.stats.replicaReads++;\n        return { user: r.rows.get(id), servedBy: r.name };\n      }\n    }\n    this.stats.primaryReads++;\n    return { user: this.primary.rows.get(id), servedBy: \"primary\" };\n  }\n}\n"
+    },
+    {
+     "path": "src/userService.ts",
+     "lang": "ts",
+     "code": "import { ReplicatedDb, User } from \"./db\";\n\nexport class UserService {\n  // userId -> log position of that user's latest write\n  private lastWrite = new Map<number, number>();\n\n  constructor(private db: ReplicatedDb) {}\n\n  saveProfile(user: User): number {\n    const pos = this.db.write(user);\n    this.lastWrite.set(user.id, pos);\n    return pos;\n  }\n\n  // Authors must see their own edits, so they get a minimum position.\n  // Other viewers accept eventual consistency and may get slightly stale data.\n  viewProfile(viewerId: number, profileId: number) {\n    const min = viewerId === profileId ? this.lastWrite.get(viewerId) ?? 0 : 0;\n    return this.db.read(profileId, min);\n  }\n}\n"
+    },
+    {
+     "path": "src/main.ts",
+     "lang": "ts",
+     "code": "import { config } from \"./config\";\nimport { ReplicatedDb } from \"./db\";\nimport { UserService } from \"./userService\";\n\nconst db = new ReplicatedDb(config.replicas, config.replayPerTick);\nconst users = new UserService(db);\nconst names: Record<number, string> = { 1: \"Ada\", 2: \"Bob\" };\n\nfunction view(viewerId: number, profileId: number) {\n  const { user, servedBy } = users.viewProfile(viewerId, profileId);\n  console.log(`${names[viewerId]} sees ${user?.name}: \"${user?.bio}\" via ${servedBy}`);\n}\n\nusers.saveProfile({ id: 1, name: \"Ada\", bio: \"New here\" });\nusers.saveProfile({ id: 2, name: \"Bob\", bio: \"Hi\" });\ndb.tick();\nconsole.log(`Seeded 2 users; replay ops so far: ${db.stats.replayOps}`);\n\nconst pos = users.saveProfile({ id: 1, name: \"Ada\", bio: \"Loves compilers\" });\nconsole.log(`Ada saved bio (log position ${pos})`);\nview(1, 1); // no replica has replayed position 3 yet, so the read goes to the primary\nview(2, 1); // Bob reads from a lagging replica and gets the old bio\n\ndb.tick(); // replicas catch up\ndb.setHealthy(\"reader-2\", false); // the load balancer now skips reader-2\nview(2, 1);\nview(1, 1);\nview(2, 1);\n\n// 3 replicas x 3 writes = 9 replay operations, because every replica replays every write.\nconsole.log(`Stats: ${JSON.stringify(db.stats)}`);\n"
+    }
+   ],
+   "run": "npx tsx src/main.ts",
+   "output": "Seeded 2 users; replay ops so far: 6\nAda saved bio (log position 3)\nAda sees Ada: \"Loves compilers\" via primary\nBob sees Ada: \"New here\" via reader-1\nBob sees Ada: \"Loves compilers\" via reader-3\nAda sees Ada: \"Loves compilers\" via reader-1\nBob sees Ada: \"Loves compilers\" via reader-3\nStats: {\"primaryReads\":1,\"replicaReads\":4,\"replayOps\":9}"
+  },
+  "checkedAt": "2026-12-11T15:59:52.843Z"
+ },
+ "Replication": {
+  "hard": {
+   "title": "Chained master-slave replication with lag and failover loss",
+   "summary": "Simulates the master-slave pattern from the card: writes go only to the master, reads are spread across replicas, one replica copies onward to another, and a master failure loses writes that were not yet replicated.",
+   "files": [
+    {
+     "path": "main.ts",
+     "lang": "ts",
+     "code": "// The card describes a pattern, not an API, so this file simulates master-slave replication.\ntype Write = [key: string, value: string];\n\nclass Node {\n  data = new Map<string, string>();\n  pending: Write[] = []; // writes held here that have not been copied downstream yet\n  downstream: Node[] = [];\n  alive = true;\n  constructor(public name: string) {}\n}\n\n// Only the master accepts writes.\nfunction write(master: Node, key: string, value: string): void {\n  if (!master.alive) throw new Error(`${master.name} is down: writes unavailable`);\n  master.data.set(key, value);\n  master.pending.push([key, value]);\n}\n\n// One replication tick. It returns the number of copy operations.\n// More replicas means more replication work, which is the lag gotcha.\nfunction replicate(node: Node): number {\n  const batch = node.pending.splice(0);\n  let copies = 0;\n  for (const replica of node.downstream) {\n    for (const [k, v] of batch) {\n      replica.data.set(k, v);\n      replica.pending.push([k, v]); // the replica can copy onward (chaining)\n      copies++;\n    }\n  }\n  return copies;\n}\n\n// Reads are spread round-robin across the replicas.\nfunction read(replicas: Node[], key: string, i: number): string {\n  const r = replicas[i % replicas.length];\n  return `${r.name}=${r.data.get(key) ?? \"(missing)\"}`;\n}\n\nconst master = new Node(\"master\");\nconst r1 = new Node(\"replica1\");\nconst r2 = new Node(\"replica2\");\nmaster.downstream.push(r1);\nr1.downstream.push(r2); // replica2 copies from replica1, not from the master\nconst replicas = [r1, r2];\n\nwrite(master, \"user:1\", \"alice\");\nconsole.log(\"copies tick 1:\", replicate(master));\nconsole.log(\"after tick 1:\", read(replicas, \"user:1\", 0), read(replicas, \"user:1\", 1));\nreplicate(r1);\nconsole.log(\"after tick 2:\", read(replicas, \"user:1\", 1));\n\nwrite(master, \"user:2\", \"bob\"); // the master accepts this write but has not replicated it\nmaster.alive = false;\nconsole.log(\"master failed, unreplicated writes lost:\", master.pending.length);\ntry {\n  write(master, \"user:3\", \"carol\");\n} catch (e) {\n  console.log(\"write rejected:\", (e as Error).message);\n}\n// Reads keep working on the replicas, but user:2 never reached them.\nconsole.log(\"replica1 has user:2?\", r1.data.has(\"user:2\"));\nconsole.log(\"reads still served:\", read(replicas, \"user:1\", 0));\n"
+    }
+   ],
+   "run": "npx tsx main.ts",
+   "output": "copies tick 1: 1\nafter tick 1: replica1=alice replica2=(missing)\nafter tick 2: replica2=alice\nmaster failed, unreplicated writes lost: 1\nwrite rejected: master is down: writes unavailable\nreplica1 has user:2? false\nreads still served: replica1=alice"
+  },
+  "complex": {
+   "title": "Multi-region user-settings service on master-master replication",
+   "summary": "Builds a two-master settings store with network delay, where concurrent writes conflict and are resolved, reads can be stale, and one master fails while the other keeps serving reads and writes but loses that master's unshipped write.",
+   "files": [
+    {
+     "path": "src/config.ts",
+     "lang": "ts",
+     "code": "// Cluster layout. A higher delay or more write nodes makes conflicts more likely.\nexport const config = {\n  masters: [\"us-east\", \"eu-west\"],\n  networkDelayMs: 50,\n};\n"
+    },
+    {
+     "path": "src/replication.ts",
+     "lang": "ts",
+     "code": "// Simulated master-master replication. The card defines a pattern, not a library API.\nexport interface Versioned {\n  value: string;\n  ts: number;\n  origin: string;\n}\n\ninterface Message {\n  key: string;\n  v: Versioned;\n  to: string;\n  deliverAt: number;\n}\n\nexport class MasterNode {\n  data = new Map<string, Versioned>();\n  alive = true;\n  conflicts = 0;\n  constructor(public name: string) {}\n\n  // Coordinate writes with last-writer-wins. A timestamp tie goes to the higher origin name.\n  apply(key: string, v: Versioned): void {\n    const cur = this.data.get(key);\n    if (cur && cur.origin !== v.origin && cur.value !== v.value) this.conflicts++;\n    const wins = !cur || v.ts > cur.ts || (v.ts === cur.ts && v.origin > cur.origin);\n    if (wins) this.data.set(key, v);\n  }\n}\n\nexport class Cluster {\n  nodes: MasterNode[];\n  now = 0;\n  lostWrites = 0;\n  private inflight: Message[] = [];\n\n  constructor(names: string[], private delayMs: number) {\n    this.nodes = names.map((n) => new MasterNode(n));\n  }\n\n  // Route to the requested master, or to any live master if it is down.\n  private route(name: string): MasterNode {\n    const preferred = this.nodes.find((n) => n.name === name);\n    if (preferred?.alive) return preferred;\n    const fallback = this.nodes.find((n) => n.alive);\n    if (!fallback) throw new Error(\"no master available\");\n    return fallback;\n  }\n\n  // Every master accepts writes, so return which one actually served the request.\n  write(via: string, key: string, value: string): string {\n    const node = this.route(via);\n    const v: Versioned = { value, ts: this.now, origin: node.name };\n    node.data.set(key, v);\n    for (const peer of this.nodes) {\n      if (peer !== node) {\n        this.inflight.push({ key, v, to: peer.name, deliverAt: this.now + this.delayMs });\n      }\n    }\n    return node.name;\n  }\n\n  read(via: string, key: string): { servedBy: string; value: string } {\n    const node = this.route(via);\n    return { servedBy: node.name, value: node.data.get(key)?.value ?? \"(missing)\" };\n  }\n\n  // Writes from the failed master that were not yet replicated are lost.\n  fail(name: string): void {\n    this.route(name).alive = false;\n    const before = this.inflight.length;\n    this.inflight = this.inflight.filter((m) => m.v.origin !== name);\n    this.lostWrites += before - this.inflight.length;\n  }\n\n  // Advance time and deliver the replication messages whose delay has elapsed.\n  advance(ms: number): void {\n    this.now += ms;\n    const due = this.inflight.filter((m) => m.deliverAt <= this.now);\n    this.inflight = this.inflight.filter((m) => m.deliverAt > this.now);\n    for (const m of due) {\n      const target = this.nodes.find((n) => n.name === m.to);\n      if (target?.alive) target.apply(m.key, m.v);\n    }\n  }\n}\n"
+    },
+    {
+     "path": "src/main.ts",
+     "lang": "ts",
+     "code": "import { config } from \"./config\";\nimport { Cluster } from \"./replication\";\n\nconst cluster = new Cluster(config.masters, config.networkDelayMs);\nconst key = \"settings:42:theme\";\nconst show = (via: string) => {\n  const r = cluster.read(via, key);\n  return `${r.value} (served by ${r.servedBy})`;\n};\n\n// 1. Normal replication: a write in us-east becomes readable in eu-west after the delay.\ncluster.write(\"us-east\", key, \"dark\");\ncluster.advance(60);\nconsole.log(`t=${cluster.now} eu-west reads ${show(\"eu-west\")}`);\n\n// 2. Concurrent writes on both masters conflict, and both masters converge on one value.\ncluster.write(\"us-east\", key, \"light\");\ncluster.write(\"eu-west\", key, \"blue\");\ncluster.advance(60);\nconst conflicts = cluster.nodes.reduce((sum, n) => sum + n.conflicts, 0);\nconsole.log(`t=${cluster.now} converged: us-east=${show(\"us-east\")}, eu-west=${show(\"eu-west\")}`);\nconsole.log(`conflicts resolved: ${conflicts}`);\n\n// 3. Replication lag: eu-west still serves the old value right after a us-east write.\ncluster.write(\"us-east\", key, \"sepia\");\nconsole.log(`t=${cluster.now} stale read in eu-west: ${show(\"eu-west\")}`);\n\n// 4. us-east fails before shipping \"sepia\". eu-west keeps serving reads and writes.\ncluster.fail(\"us-east\");\nconsole.log(`us-east failed, lost writes: ${cluster.lostWrites}`);\nconst servedBy = cluster.write(\"us-east\", key, \"mint\");\nconsole.log(`write routed to ${servedBy}, read via us-east: ${show(\"us-east\")}`);\n"
+    }
+   ],
+   "run": "npx tsx src/main.ts",
+   "output": "t=60 eu-west reads dark (served by eu-west)\nt=120 converged: us-east=light (served by us-east), eu-west=light (served by eu-west)\nconflicts resolved: 2\nt=120 stale read in eu-west: light (served by eu-west)\nus-east failed, lost writes: 1\nwrite routed to eu-west, read via us-east: mint (served by eu-west)"
+  },
+  "checkedAt": "2026-12-11T16:00:12.599Z"
+ },
+ "Reverse Proxy": {
+  "hard": {
+   "title": "Reverse proxy with caching, gzip, failover and a fallback error page",
+   "summary": "Goes beyond a bare proxy_pass. It load-balances two real backends, caches and compresses responses, hides backend server details, and retries a healthy backend when one dies. It shows a friendly 502 page when every backend is down and demonstrates that stopping the single proxy stops all traffic.",
+   "files": [
+    {
+     "path": "reverse-proxy-demo.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\n# Reverse proxy (nginx) in front of two Python backends: forwarding, caching, gzip, failover, 502 page.\nset -euo pipefail\nDIR=\"$(mktemp -d)\"; cd \"$DIR\"\nmkdir -p a b static logs tmp\necho \"hello from backend A\" > a/index.html\necho \"hello from backend B\" > b/index.html\necho \"<h1>Service unavailable, try again soon</h1>\" > static/50x.html\npython3 -m http.server 9001 --directory a >/dev/null 2>&1 & PID_A=$!\npython3 -m http.server 9002 --directory b >/dev/null 2>&1 & PID_B=$!\nsleep 1\n# Quoted heredoc so nginx variables like $upstream_cache_status are written literally.\ncat > nginx.conf <<'EOF'\npid logs/nginx.pid;\nerror_log logs/error.log;\nevents {}\nhttp {\n  access_log off;\n  # Relative paths resolve against the -p prefix, so no root privileges are needed.\n  client_body_temp_path tmp/body; proxy_temp_path tmp/proxy;\n  fastcgi_temp_path tmp/fcgi; uwsgi_temp_path tmp/uwsgi; scgi_temp_path tmp/scgi;\n  proxy_cache_path tmp/cache keys_zone=pages:1m;\n  upstream app_servers {\n    server 127.0.0.1:9001;\n    server 127.0.0.1:9002;\n  }\n  server {\n    listen 8080;\n    server_tokens off;   # clients see only \"nginx\"; the backend's Server header is hidden by default\n    gzip on; gzip_types text/plain text/html; gzip_min_length 1;\n    location / {\n      proxy_pass http://app_servers;\n      proxy_next_upstream error timeout;   # if one backend refuses, retry the other one\n      proxy_connect_timeout 2s;\n    }\n    location /cached/ {\n      proxy_pass http://app_servers/;      # trailing slash strips the /cached/ prefix\n      proxy_cache pages;\n      proxy_cache_valid 200 10s;\n      add_header X-Cache $upstream_cache_status;\n    }\n    error_page 502 504 /50x.html;          # served by the proxy itself when no backend answers\n    location = /50x.html { root static; }\n  }\n}\nEOF\nNGX=(nginx -p \"$DIR/\" -c \"$DIR/nginx.conf\")\ntrap 'kill $PID_A $PID_B 2>/dev/null; \"${NGX[@]}\" -s stop 2>/dev/null; true' EXIT\n\"${NGX[@]}\" -q -t   # validate first: a broken config on the only proxy would take everything down\n\"${NGX[@]}\"; sleep 0.5\n\necho \"1) round robin:\"; for i in 1 2; do curl -s localhost:8080/; done\necho \"2) cache:\"; for i in 1 2; do curl -s -o /dev/null -D - localhost:8080/cached/ | grep -i '^x-cache'; done\necho \"3) gzip and hidden backend:\"\ncurl -s -H 'Accept-Encoding: gzip' -o /dev/null -D - localhost:8080/ | grep -i -e '^server' -e '^content-encoding'\nkill $PID_A; sleep 0.5\necho \"4) backend A down:\"; for i in 1 2; do curl -s localhost:8080/; done\nkill $PID_B; sleep 0.5\necho \"5) all backends down:\"; curl -s -w ' [%{http_code}]\\n' localhost:8080/\n\"${NGX[@]}\" -s stop; sleep 0.5\necho \"6) proxy down:\"\ncurl -s localhost:8080/ || echo \"connection refused - the proxy is a single point of failure\"\n"
+    }
+   ],
+   "run": "bash reverse-proxy-demo.sh",
+   "output": "1) round robin:\nhello from backend A\nhello from backend B\n2) cache:\nX-Cache: MISS\nX-Cache: HIT\n3) gzip and hidden backend:\nServer: nginx\nContent-Encoding: gzip\n4) backend A down:\nhello from backend B\nhello from backend B\n5) all backends down:\n<h1>Service unavailable, try again soon</h1>\n [502]\n6) proxy down:\nconnection refused - the proxy is a single point of failure"
+  },
+  "complex": {
+   "title": "HTTPS shop gateway: SSL termination, static frontend, cached API pool",
+   "summary": "Builds a realistic edge setup. It redirects HTTP to HTTPS, terminates SSL at the proxy, serves the static frontend itself, and load-balances a plain-HTTP API pool with forwarded client headers. It caches the slow product endpoint so that cache keeps it available during a full backend outage, and smoke tests check every behaviour.",
+   "files": [
+    {
+     "path": "services/api.py",
+     "lang": "py",
+     "code": "\"\"\"Internal API instance. Speaks plain HTTP only; TLS is handled by the reverse proxy.\"\"\"\nimport json\nimport sys\nimport time\nfrom http.server import BaseHTTPRequestHandler, ThreadingHTTPServer\n\nNAME, PORT = sys.argv[1], int(sys.argv[2])\nPRODUCTS = [{\"id\": 1, \"name\": \"Keyboard\"}, {\"id\": 2, \"name\": \"Mouse\"}]\n\n\nclass Handler(BaseHTTPRequestHandler):\n    def do_GET(self):\n        if self.path == \"/api/products\":\n            time.sleep(0.3)  # simulate a slow database query so proxy caching matters\n            body = {\"served_by\": NAME, \"products\": PRODUCTS}\n        elif self.path == \"/api/whoami\":\n            # These headers are added by the proxy; the backend never sees the client directly.\n            body = {\n                \"served_by\": NAME,\n                \"client_ip\": self.headers.get(\"X-Real-IP\"),\n                \"original_scheme\": self.headers.get(\"X-Forwarded-Proto\"),\n            }\n        else:\n            self.send_error(404)\n            return\n        data = json.dumps(body).encode()\n        self.send_response(200)\n        self.send_header(\"Content-Type\", \"application/json\")\n        self.send_header(\"Content-Length\", str(len(data)))\n        self.end_headers()\n        self.wfile.write(data)\n\n    def log_message(self, *args):\n        pass  # keep the demo output clean\n\n\nThreadingHTTPServer((\"127.0.0.1\", PORT), Handler).serve_forever()\n"
+    },
+    {
+     "path": "deploy/nginx-conf.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\n# Prints the reverse proxy config. Relative paths resolve against nginx's -p prefix.\ncat <<'EOF'\npid run/nginx.pid;\nerror_log run/error.log warn;\nevents {}\nhttp {\n  access_log off;\n  types { text/html html; text/css css; application/javascript js; application/json json; }\n  client_body_temp_path run/body; proxy_temp_path run/proxy;\n  fastcgi_temp_path run/fcgi; uwsgi_temp_path run/uwsgi; scgi_temp_path run/scgi;\n  proxy_cache_path run/cache keys_zone=api_cache:1m max_size=10m;\n\n  upstream api_servers {\n    server 127.0.0.1:9001;\n    server 127.0.0.1:9002;\n  }\n\n  server {                       # plain HTTP only redirects to HTTPS\n    listen 8080;\n    return 301 https://$host:8443$request_uri;\n  }\n\n  server {\n    listen 8443 ssl;             # SSL terminates here; backends stay plain HTTP\n    ssl_certificate certs/proxy.crt;\n    ssl_certificate_key certs/proxy.key;\n    server_tokens off;\n    gzip on; gzip_types application/json text/css application/javascript;\n\n    location / {                 # static frontend served by the proxy, no backend involved\n      root public;\n      try_files $uri /index.html;\n      expires 1h;\n    }\n\n    location /api/ {\n      proxy_pass http://api_servers;\n      proxy_set_header X-Real-IP $remote_addr;\n      proxy_set_header X-Forwarded-Proto $scheme;\n      proxy_next_upstream error timeout;   # one dead instance does not fail the request\n      proxy_connect_timeout 2s;\n    }\n\n    location = /api/products {   # slow, read-heavy endpoint: answer from cache\n      proxy_pass http://api_servers;\n      proxy_cache api_cache;\n      proxy_cache_valid 200 30s;\n      proxy_cache_use_stale error timeout;  # keep serving old data if all backends fail\n      add_header X-Cache $upstream_cache_status always;\n    }\n\n    error_page 502 503 504 = @api_down;\n    location @api_down {\n      default_type application/json;\n      return 503 '{\"error\":\"api temporarily unavailable\"}';\n    }\n  }\n}\nEOF\n"
+    },
+    {
+     "path": "tests/smoke-test.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\n# Exercises every proxy responsibility, then simulates a full backend outage.\nset -uo pipefail\nBASE=https://localhost:8443\nC=(curl -sk)   # -k: the certificate is self-signed\ncheck() { if [ \"$2\" = \"$3\" ]; then echo \"PASS $1\"; else echo \"FAIL $1 (expected '$3', got '$2')\"; fi; }\nfield() { python3 -c \"import json,sys; print(json.load(sys.stdin)['$1'])\"; }\nheader() { tr -d '\\r' | grep -i \"^$1:\"; }\nxcache() { \"${C[@]}\" -D - -o /dev/null $BASE/api/products | header x-cache | cut -d' ' -f2; }\n\ncheck \"http redirects to https\" \\\n  \"$(curl -s -o /dev/null -w '%{http_code} %{redirect_url}' http://localhost:8080/api/whoami)\" \\\n  \"301 https://localhost:8443/api/whoami\"\ncheck \"static page from proxy\" \"$(\"${C[@]}\" -o /dev/null -w '%{http_code} %{content_type}' $BASE/app.css)\" \"200 text/css\"\ncheck \"backend sees original https\" \"$(\"${C[@]}\" $BASE/api/whoami | field original_scheme)\" \"https\"\ncheck \"backend identity hidden\" \"$(\"${C[@]}\" -D - -o /dev/null $BASE/api/whoami | header server)\" \"Server: nginx\"\nSEEN=$(for i in 1 2; do \"${C[@]}\" $BASE/api/whoami | field served_by; done | sort -u | tr '\\n' ' ')\ncheck \"load balanced across backends\" \"$SEEN\" \"api-1 api-2 \"\ncheck \"products cached after first call\" \"$(xcache) $(xcache)\" \"MISS HIT\"\ncheck \"responses compressed\" \\\n  \"$(\"${C[@]}\" -H 'Accept-Encoding: gzip' -D - -o /dev/null $BASE/api/products | header content-encoding)\" \\\n  \"Content-Encoding: gzip\"\n\n# Outage: every API instance goes away.\nkill $API_PIDS; sleep 0.5\ncheck \"api down returns json 503\" \"$(\"${C[@]}\" -w ' %{http_code}' $BASE/api/whoami)\" '{\"error\":\"api temporarily unavailable\"} 503'\ncheck \"cache shields outage\" \"$(xcache)\" \"HIT\"\ncheck \"static still served during outage\" \"$(\"${C[@]}\" -o /dev/null -w '%{http_code}' $BASE/)\" \"200\"\n"
+    },
+    {
+     "path": "run.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\n# Entry point: builds the proxy prefix dir, starts two API instances behind nginx, runs smoke tests.\nset -euo pipefail\nROOT=\"$(cd \"$(dirname \"$0\")\" && pwd)\"\nPREFIX=\"$ROOT/.proxy\"\nrm -rf \"$PREFIX\"; mkdir -p \"$PREFIX\"/{run,certs,public}\n\n# Self-signed certificate lives only on the proxy; backends never handle TLS.\nopenssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj \"/CN=localhost\" \\\n  -keyout \"$PREFIX/certs/proxy.key\" -out \"$PREFIX/certs/proxy.crt\" 2>/dev/null\n\n# Static frontend files the proxy serves itself.\ncat > \"$PREFIX/public/index.html\" <<'EOF'\n<!doctype html><title>Shop</title><link rel=\"stylesheet\" href=\"/app.css\"><h1>Shop</h1>\nEOF\necho \"h1 { color: teal; }\" > \"$PREFIX/public/app.css\"\nbash \"$ROOT/deploy/nginx-conf.sh\" > \"$PREFIX/nginx.conf\"\n\npython3 \"$ROOT/services/api.py\" api-1 9001 & A=$!\npython3 \"$ROOT/services/api.py\" api-2 9002 & B=$!\nNGX=(nginx -p \"$PREFIX/\" -c \"$PREFIX/nginx.conf\")\ncleanup() { kill $A $B 2>/dev/null || true; \"${NGX[@]}\" -s stop 2>/dev/null || true; }\ntrap cleanup EXIT\n\n# One proxy fronts all traffic, so refuse to start with a broken config.\n\"${NGX[@]}\" -q -t\n\"${NGX[@]}\"\nsleep 1\nAPI_PIDS=\"$A $B\" bash \"$ROOT/tests/smoke-test.sh\"\n"
+    }
+   ],
+   "run": "bash run.sh",
+   "output": "PASS http redirects to https\nPASS static page from proxy\nPASS backend sees original https\nPASS backend identity hidden\nPASS load balanced across backends\nPASS products cached after first call\nPASS responses compressed\nPASS api down returns json 503\nPASS cache shields outage\nPASS static still served during outage"
+  },
+  "checkedAt": "2026-12-11T16:01:38.078Z"
+ },
+ "Service Discovery": {
+  "hard": {
+   "title": "Health-checked registry with lookup errors",
+   "summary": "Goes beyond the conceptual description: a small in-memory discovery system records each service's name, address and port, runs HTTP health checks, and reports unregistered or unhealthy services as errors.",
+   "files": [
+    {
+     "path": "main.ts",
+     "lang": "ts",
+     "code": "import { createServer } from \"node:http\";\n\ntype Instance = { name: string; address: string; port: number; healthPath: string; healthy: boolean };\n\n// A toy discovery system: it records each instance's name, address and port.\nclass Registry {\n  private instances: Instance[] = [];\n\n  register(name: string, address: string, port: number, healthPath = \"/health\") {\n    // New instances stay unhealthy until a health check passes.\n    this.instances.push({ name, address, port, healthPath, healthy: false });\n  }\n\n  // Health check over an HTTP endpoint: a 2xx response means the instance is working.\n  async checkAll(timeoutMs = 500) {\n    await Promise.all(\n      this.instances.map(async (i) => {\n        try {\n          const res = await fetch(`http://${i.address}:${i.port}${i.healthPath}`, {\n            signal: AbortSignal.timeout(timeoutMs),\n          });\n          i.healthy = res.ok;\n        } catch {\n          i.healthy = false; // connection refused or timed out\n        }\n      }),\n    );\n  }\n\n  discover(name: string): Instance[] {\n    const all = this.instances.filter((i) => i.name === name);\n    if (all.length === 0) throw new Error(`service \"${name}\" is not registered`);\n    const healthy = all.filter((i) => i.healthy);\n    if (healthy.length === 0) throw new Error(`service \"${name}\" has no healthy instances`);\n    return healthy;\n  }\n}\n\n// One real service that answers its health endpoint.\nconst server = createServer((req, res) => {\n  res.statusCode = req.url === \"/health\" ? 200 : 404;\n  res.end();\n});\n\nserver.listen(4001, \"127.0.0.1\", async () => {\n  const registry = new Registry();\n  registry.register(\"orders\", \"127.0.0.1\", 4001);\n  registry.register(\"orders\", \"127.0.0.1\", 4999); // nothing listens here\n  registry.register(\"billing\", \"127.0.0.1\", 4001, \"/missing\"); // health endpoint returns 404\n\n  await registry.checkAll();\n\n  for (const name of [\"orders\", \"billing\", \"payments\"]) {\n    try {\n      const found = registry.discover(name).map((i) => `${i.address}:${i.port}`);\n      console.log(`${name} -> ${found.join(\", \")}`);\n    } catch (err) {\n      console.log(`${name} -> error: ${(err as Error).message}`);\n    }\n  }\n  server.closeAllConnections();\n  server.close();\n});\n"
+    }
+   ],
+   "run": "npx tsx main.ts",
+   "output": "orders -> 127.0.0.1:4001\nbilling -> error: service \"billing\" has no healthy instances\npayments -> error: service \"payments\" is not registered"
+  },
+  "complex": {
+   "title": "Checkout finding inventory through a discovery service",
+   "summary": "Runs discovery as its own HTTP service with health checks and a key-value config store; inventory instances register themselves, and checkout resolves them across crashes and a registry outage (the operational cost named in the gotcha).",
+   "files": [
+    {
+     "path": "package.json",
+     "lang": "json",
+     "code": "{\n  \"name\": \"discovery-demo\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"scripts\": {\n    \"start\": \"tsx src/main.ts\"\n  },\n  \"devDependencies\": {\n    \"tsx\": \"^4.7.0\"\n  }\n}\n"
+    },
+    {
+     "path": "src/registry.ts",
+     "lang": "ts",
+     "code": "import { createServer, type Server } from \"node:http\";\n\nexport type Instance = { name: string; address: string; port: number; healthy: boolean };\n\n// The discovery system runs as a separate service: one more thing to deploy and operate.\nexport function startRegistry(port: number): Promise<{ server: Server; checkHealth: () => Promise<void> }> {\n  const instances: Instance[] = [];\n  const kv = new Map<string, string>(); // shared configuration data\n\n  // Probe every instance's HTTP health endpoint.\n  async function checkHealth() {\n    await Promise.all(\n      instances.map(async (i) => {\n        try {\n          const res = await fetch(`http://${i.address}:${i.port}/health`, { signal: AbortSignal.timeout(300) });\n          i.healthy = res.ok;\n        } catch {\n          i.healthy = false;\n        }\n      }),\n    );\n  }\n\n  const server = createServer(async (req, res) => {\n    const url = new URL(req.url ?? \"/\", \"http://registry\");\n    let body = \"\";\n    for await (const chunk of req) body += chunk;\n    const [, kind, key] = url.pathname.split(\"/\");\n\n    if (req.method === \"POST\" && kind === \"register\") {\n      try {\n        const { name, address, port } = JSON.parse(body);\n        // Re-registering the same address and port replaces the old record.\n        const idx = instances.findIndex((i) => i.address === address && i.port === port);\n        if (idx >= 0) instances.splice(idx, 1);\n        instances.push({ name, address, port, healthy: false });\n        res.writeHead(201).end();\n      } catch {\n        res.writeHead(400).end(\"invalid registration\");\n      }\n    } else if (req.method === \"GET\" && kind === \"services\") {\n      // Only instances that passed their last health check are returned.\n      const healthy = instances.filter((i) => i.name === key && i.healthy);\n      res.writeHead(200, { \"content-type\": \"application/json\" }).end(JSON.stringify(healthy));\n    } else if (req.method === \"PUT\" && kind === \"kv\") {\n      kv.set(key, body);\n      res.writeHead(204).end();\n    } else if (req.method === \"GET\" && kind === \"kv\") {\n      if (kv.has(key)) res.writeHead(200).end(kv.get(key));\n      else res.writeHead(404).end();\n    } else {\n      res.writeHead(404).end();\n    }\n  });\n\n  return new Promise((resolve) => server.listen(port, \"127.0.0.1\", () => resolve({ server, checkHealth })));\n}\n"
+    },
+    {
+     "path": "src/client.ts",
+     "lang": "ts",
+     "code": "import type { Instance } from \"./registry\";\n\nexport class DiscoveryClient {\n  private cursor = new Map<string, number>();\n\n  constructor(private base: string) {}\n\n  // Every call goes over the network, so the registry itself can be down.\n  private async call(path: string, init?: RequestInit): Promise<Response> {\n    try {\n      return await fetch(this.base + path, { ...init, signal: AbortSignal.timeout(500) });\n    } catch {\n      throw new Error(`discovery system unreachable at ${this.base}`);\n    }\n  }\n\n  async register(name: string, address: string, port: number) {\n    const res = await this.call(\"/register\", { method: \"POST\", body: JSON.stringify({ name, address, port }) });\n    if (res.status !== 201) throw new Error(`registration of ${name} failed: ${res.status}`);\n  }\n\n  // Round-robin across the healthy instances of a service.\n  async resolve(name: string): Promise<string> {\n    const res = await this.call(`/services/${name}`);\n    const list = (await res.json()) as Instance[];\n    if (list.length === 0) throw new Error(`no healthy instances of \"${name}\"`);\n    const n = this.cursor.get(name) ?? 0;\n    this.cursor.set(name, n + 1);\n    const pick = list[n % list.length];\n    return `http://${pick.address}:${pick.port}`;\n  }\n\n  async setConfig(key: string, value: string) {\n    await this.call(`/kv/${key}`, { method: \"PUT\", body: value });\n  }\n\n  async getConfig(key: string, fallback: string): Promise<string> {\n    const res = await this.call(`/kv/${key}`);\n    return res.ok ? await res.text() : fallback;\n  }\n}\n"
+    },
+    {
+     "path": "src/inventory.ts",
+     "lang": "ts",
+     "code": "import { createServer, type Server } from \"node:http\";\nimport type { DiscoveryClient } from \"./client\";\n\n// An inventory instance that exposes a health endpoint and registers itself on startup.\nexport async function startInventory(port: number, discovery: DiscoveryClient): Promise<Server> {\n  const server = createServer((req, res) => {\n    if (req.url === \"/health\") return void res.writeHead(200).end(\"ok\");\n    if (req.url?.startsWith(\"/stock/\")) {\n      const body = JSON.stringify({ sku: req.url.slice(7), qty: 12, servedBy: port });\n      return void res.writeHead(200, { \"content-type\": \"application/json\" }).end(body);\n    }\n    res.writeHead(404).end();\n  });\n  await new Promise<void>((r) => server.listen(port, \"127.0.0.1\", () => r()));\n  await discovery.register(\"inventory\", \"127.0.0.1\", port);\n  return server;\n}\n"
+    },
+    {
+     "path": "src/main.ts",
+     "lang": "ts",
+     "code": "import type { Server } from \"node:http\";\nimport { startRegistry } from \"./registry\";\nimport { DiscoveryClient } from \"./client\";\nimport { startInventory } from \"./inventory\";\n\nfunction stop(server: Server) {\n  server.closeAllConnections(); // drop keep-alive sockets so probes fail immediately\n  server.close();\n}\n\nconst registry = await startRegistry(7000);\nconst discovery = new DiscoveryClient(\"http://127.0.0.1:7000\");\n\nconst a = await startInventory(7101, discovery);\nconst b = await startInventory(7102, discovery);\nawait discovery.setConfig(\"checkout.currency\", \"EUR\");\nawait registry.checkHealth();\n\n// Checkout never hard-codes the inventory address; it asks discovery each time.\nasync function checkout(sku: string) {\n  try {\n    const currency = await discovery.getConfig(\"checkout.currency\", \"USD\");\n    const base = await discovery.resolve(\"inventory\");\n    const stock = (await (await fetch(`${base}/stock/${sku}`)).json()) as { qty: number; servedBy: number };\n    console.log(`checkout ${sku}: qty ${stock.qty} via :${stock.servedBy}, prices in ${currency}`);\n  } catch (err) {\n    console.log(`checkout ${sku} failed: ${(err as Error).message}`);\n  }\n}\n\nawait checkout(\"sku-1\");\nawait checkout(\"sku-2\");\n\nstop(b); // simulate a crashed instance\nawait registry.checkHealth();\nawait checkout(\"sku-3\");\n\nstop(a);\nawait registry.checkHealth();\nawait checkout(\"sku-4\");\n\nstop(registry.server); // the discovery service itself goes down\nawait checkout(\"sku-5\");\n"
+    }
+   ],
+   "run": "npm install && npm start",
+   "output": "checkout sku-1: qty 12 via :7101, prices in EUR\ncheckout sku-2: qty 12 via :7102, prices in EUR\ncheckout sku-3: qty 12 via :7101, prices in EUR\ncheckout sku-4 failed: no healthy instances of \"inventory\"\ncheckout sku-5 failed: discovery system unreachable at http://127.0.0.1:7000"
+  },
+  "checkedAt": "2026-12-11T16:01:00.791Z"
+ },
+ "Throughput": {
+  "hard": {
+   "title": "Throughput check with a latency limit",
+   "summary": "Calculates throughput for several measured runs, rejects invalid intervals and counts, and flags any run whose high throughput comes with unacceptable latency.",
+   "files": [
+    {
+     "path": "main.ts",
+     "lang": "ts",
+     "code": "type Measurement = {\n  label: string;\n  completed: number; // requests that finished during the interval\n  seconds: number; // length of the measuring interval\n  latenciesMs: number[]; // time each sampled request took\n};\n\n// The gotcha from the card: high throughput alone is not enough.\nconst MAX_ACCEPTABLE_LATENCY_MS = 200;\n\nfunction throughput(completed: number, seconds: number): number {\n  // A zero or negative interval would give Infinity or a negative rate.\n  if (!Number.isFinite(seconds) || seconds <= 0) {\n    throw new RangeError(`interval must be > 0 seconds, got ${seconds}`);\n  }\n  if (!Number.isInteger(completed) || completed < 0) {\n    throw new RangeError(`completed must be a non-negative integer, got ${completed}`);\n  }\n  return completed / seconds;\n}\n\nfunction averageLatency(latenciesMs: number[]): number {\n  if (latenciesMs.length === 0) {\n    throw new RangeError(\"no latency samples\");\n  }\n  return latenciesMs.reduce((sum, ms) => sum + ms, 0) / latenciesMs.length;\n}\n\nconst runs: Measurement[] = [\n  { label: \"baseline\", completed: 1200, seconds: 60, latenciesMs: [80, 95, 110, 90] },\n  // Batching raises throughput but each request waits longer.\n  { label: \"batched\", completed: 6000, seconds: 60, latenciesMs: [350, 420, 380, 410] },\n  { label: \"broken timer\", completed: 500, seconds: 0, latenciesMs: [50] },\n];\n\nfor (const run of runs) {\n  try {\n    const rps = throughput(run.completed, run.seconds);\n    const avg = averageLatency(run.latenciesMs);\n    const verdict = avg <= MAX_ACCEPTABLE_LATENCY_MS ? \"acceptable\" : \"REJECT: latency too high\";\n    console.log(`${run.label}: ${rps.toFixed(1)} req/s, avg latency ${avg.toFixed(0)} ms -> ${verdict}`);\n  } catch (err) {\n    console.log(`${run.label}: skipped (${(err as Error).message})`);\n  }\n}\n"
+    }
+   ],
+   "run": "npx tsx main.ts",
+   "output": "baseline: 20.0 req/s, avg latency 94 ms -> acceptable\nbatched: 100.0 req/s, avg latency 390 ms -> REJECT: latency too high\nbroken timer: skipped (interval must be > 0 seconds, got 0)"
+  },
+  "complex": {
+   "title": "Load test report that finds the sustainable throughput",
+   "summary": "Simulates a worker-pool service under rising load, measures completed requests per second and p95 latency, and shows how heavy load exposes a scalability limit where throughput plateaus while latency explodes.",
+   "files": [
+    {
+     "path": "src/config.ts",
+     "lang": "ts",
+     "code": "export interface LoadTestConfig {\n  workers: number; // requests the service can process in parallel\n  serviceMs: number; // time one request needs on a worker\n  durationSeconds: number; // measuring interval for throughput\n  maxP95LatencyMs: number; // latency users can accept\n  loadLevelsRps: number[]; // offered load to try, in requests per second\n}\n\n// Capacity is workers / serviceMs = 4 / 0.05 s = 80 requests per second.\nexport const config: LoadTestConfig = {\n  workers: 4,\n  serviceMs: 50,\n  durationSeconds: 10,\n  maxP95LatencyMs: 250,\n  loadLevelsRps: [20, 60, 80, 120],\n};\n"
+    },
+    {
+     "path": "src/throughput.ts",
+     "lang": "ts",
+     "code": "// Throughput: completed actions divided by the length of the interval.\nexport function throughput(completed: number, seconds: number): number {\n  if (!Number.isFinite(seconds) || seconds <= 0) {\n    throw new RangeError(`interval must be > 0 seconds, got ${seconds}`);\n  }\n  if (!Number.isInteger(completed) || completed < 0) {\n    throw new RangeError(`completed must be a non-negative integer, got ${completed}`);\n  }\n  return completed / seconds;\n}\n\n// Latency is per request, so we summarise it with a percentile.\nexport function percentile(values: number[], p: number): number {\n  if (values.length === 0) {\n    throw new RangeError(\"no latency samples\");\n  }\n  const sorted = [...values].sort((a, b) => a - b);\n  const index = Math.ceil((p / 100) * sorted.length) - 1;\n  return sorted[Math.max(0, index)];\n}\n"
+    },
+    {
+     "path": "src/simulator.ts",
+     "lang": "ts",
+     "code": "import type { LoadTestConfig } from \"./config\";\n\nexport interface RunResult {\n  completedInWindow: number;\n  latenciesMs: number[];\n}\n\n// Deterministic simulation: requests arrive evenly and wait for the\n// earliest free worker, so queueing appears once load exceeds capacity.\nexport function simulateLoad(rps: number, cfg: LoadTestConfig): RunResult {\n  const windowMs = cfg.durationSeconds * 1000;\n  const totalRequests = rps * cfg.durationSeconds;\n  const workerFreeAt: number[] = new Array(cfg.workers).fill(0);\n  const latenciesMs: number[] = [];\n  let completedInWindow = 0;\n\n  for (let i = 0; i < totalRequests; i++) {\n    // Multiply before dividing to keep arrival times exact where possible.\n    const arrival = (i * 1000) / rps;\n\n    let worker = 0;\n    for (let w = 1; w < workerFreeAt.length; w++) {\n      if (workerFreeAt[w] < workerFreeAt[worker]) worker = w;\n    }\n\n    const start = Math.max(arrival, workerFreeAt[worker]);\n    const end = start + cfg.serviceMs;\n    workerFreeAt[worker] = end;\n\n    latenciesMs.push(end - arrival);\n    // Only work finished inside the interval counts toward throughput.\n    if (end <= windowMs) completedInWindow++;\n  }\n\n  return { completedInWindow, latenciesMs };\n}\n"
+    },
+    {
+     "path": "src/main.ts",
+     "lang": "ts",
+     "code": "import { config } from \"./config\";\nimport { simulateLoad } from \"./simulator\";\nimport { percentile, throughput } from \"./throughput\";\n\nlet best: { rps: number; achieved: number } | undefined;\n\nfor (const offered of config.loadLevelsRps) {\n  const result = simulateLoad(offered, config);\n  const achieved = throughput(result.completedInWindow, config.durationSeconds);\n  const p95 = percentile(result.latenciesMs, 95);\n\n  // High throughput only counts if latency stays acceptable.\n  const ok = p95 <= config.maxP95LatencyMs;\n  if (ok) best = { rps: offered, achieved };\n\n  console.log(\n    `offered ${String(offered).padStart(3)} rps -> ` +\n      `throughput ${achieved.toFixed(1).padStart(5)} rps, ` +\n      `p95 ${p95.toFixed(0).padStart(4)} ms  ${ok ? \"OK\" : \"LATENCY TOO HIGH\"}`\n  );\n}\n\nif (best) {\n  console.log(`Max sustainable load: ${best.rps} rps (throughput ${best.achieved.toFixed(1)} rps)`);\n} else {\n  console.log(\"No load level met the latency target\");\n}\n"
+    }
+   ],
+   "run": "npx tsx src/main.ts",
+   "output": "offered  20 rps -> throughput  20.0 rps, p95   50 ms  OK\noffered  60 rps -> throughput  59.8 rps, p95   50 ms  OK\noffered  80 rps -> throughput  79.7 rps, p95   50 ms  OK\noffered 120 rps -> throughput  79.7 rps, p95 4783 ms  LATENCY TOO HIGH\nMax sustainable load: 80 rps (throughput 79.7 rps)"
+  },
+  "checkedAt": "2026-12-11T16:01:57.084Z"
+ },
+ "TTL": {
+  "hard": {
+   "title": "TTL query cache with expiry boundary and failed loads",
+   "summary": "Adds typed entries, a controllable clock, the exact TTL boundary, removal of expired entries, and a failed load that is not cached.",
+   "files": [
+    {
+     "path": "main.ts",
+     "lang": "ts",
+     "code": "type Entry<V> = { value: V; time: number };\n\nconst TTL_MS = 60_000;\n// Fake clock so expiry is deterministic instead of depending on real time.\nlet now = 0;\nconst clock = () => now;\n\nconst cache = new Map<string, Entry<string>>();\nlet loads = 0;\n\nasync function getQuery(\n  query: string,\n  load: (q: string) => Promise<string>\n): Promise<string> {\n  const saved = cache.get(query);\n  // A result is usable only while its age is strictly below the TTL.\n  if (saved && clock() - saved.time < TTL_MS) return `${saved.value} (cache hit)`;\n  // Expired: drop the stale entry before refreshing it.\n  if (saved) cache.delete(query);\n\n  // If load throws, we never reach cache.set, so a failure is not cached.\n  const value = await load(query);\n  cache.set(query, { value, time: clock() });\n  return `${value} (loaded)`;\n}\n\nasync function db(q: string): Promise<string> {\n  loads++;\n  if (q === \"\") throw new Error(\"empty query\");\n  return `results for ${q} v${loads}`;\n}\n\nasync function main() {\n  console.log(await getQuery(\"cats\", db)); // miss: first load\n\n  now = 59_999;\n  console.log(await getQuery(\"cats\", db)); // 1 ms before the TTL: still fresh\n\n  now = 60_000;\n  console.log(await getQuery(\"cats\", db)); // age equals the TTL: refreshed\n\n  try {\n    await getQuery(\"\", db);\n  } catch (e) {\n    console.log(\"load failed:\", (e as Error).message, \"| cached:\", cache.has(\"\"));\n  }\n\n  console.log(\"loads:\", loads);\n}\n\nmain();\n"
+    }
+   ],
+   "run": "npx tsx main.ts",
+   "output": "results for cats v1 (loaded)\nresults for cats v1 (cache hit)\nresults for cats v2 (loaded)\nload failed: empty query | cached: false\nloads: 3"
+  },
+  "complex": {
+   "title": "Sharded cache-aside search service with TTL",
+   "summary": "Uses the TTL in a search service with a cache-aside read path, splits entries across shards instead of copying the full cache, and reports hits, database calls and shard sizes.",
+   "files": [
+    {
+     "path": "src/config.ts",
+     "lang": "ts",
+     "code": "export const config = {\n  // Maximum lifetime of a cached search result.\n  ttlMs: 60_000,\n  // Number of cache shards (stand-ins for separate cache machines).\n  shards: 3,\n};\n"
+    },
+    {
+     "path": "src/ttlCache.ts",
+     "lang": "ts",
+     "code": "type Entry<V> = { value: V; time: number };\n\nexport class TtlCache<V> {\n  private entries = new Map<string, Entry<V>>();\n\n  constructor(private ttlMs: number) {}\n\n  get(key: string, now: number): V | undefined {\n    const entry = this.entries.get(key);\n    if (!entry) return undefined;\n    // When the entry reaches the TTL, treat it as a miss and delete it.\n    if (now - entry.time >= this.ttlMs) {\n      this.entries.delete(key);\n      return undefined;\n    }\n    return entry.value;\n  }\n\n  set(key: string, value: V, now: number): void {\n    this.entries.set(key, { value, time: now });\n  }\n\n  get size(): number {\n    return this.entries.size;\n  }\n}\n"
+    },
+    {
+     "path": "src/shardedCache.ts",
+     "lang": "ts",
+     "code": "import { TtlCache } from \"./ttlCache\";\n\n// Each key lives on exactly one shard, so memory is split, not duplicated.\nexport class ShardedTtlCache<V> {\n  private shards: TtlCache<V>[];\n\n  constructor(count: number, ttlMs: number) {\n    this.shards = Array.from({ length: count }, () => new TtlCache<V>(ttlMs));\n  }\n\n  private shardFor(key: string): TtlCache<V> {\n    // Simple deterministic hash: sum of char codes modulo shard count.\n    let sum = 0;\n    for (const ch of key) sum += ch.charCodeAt(0);\n    return this.shards[sum % this.shards.length];\n  }\n\n  get(key: string, now: number): V | undefined {\n    return this.shardFor(key).get(key, now);\n  }\n\n  set(key: string, value: V, now: number): void {\n    this.shardFor(key).set(key, value, now);\n  }\n\n  shardSizes(): number[] {\n    return this.shards.map((s) => s.size);\n  }\n}\n"
+    },
+    {
+     "path": "src/searchService.ts",
+     "lang": "ts",
+     "code": "import { ShardedTtlCache } from \"./shardedCache\";\n\nexport type Db = (query: string) => Promise<string[]>;\n\nexport class SearchService {\n  hits = 0;\n  misses = 0;\n\n  constructor(\n    private cache: ShardedTtlCache<string[]>,\n    private db: Db,\n    private clock: () => number\n  ) {}\n\n  // Cache-aside: read the cache first, fill it from the database on a miss.\n  async search(query: string): Promise<string[]> {\n    // Normalize so \"Cats \" and \"cats\" share one cache entry.\n    const key = query.trim().toLowerCase();\n    const cached = this.cache.get(key, this.clock());\n    if (cached !== undefined) {\n      this.hits++;\n      return cached;\n    }\n    this.misses++;\n    const rows = await this.db(key);\n    this.cache.set(key, rows, this.clock());\n    return rows;\n  }\n}\n"
+    },
+    {
+     "path": "main.ts",
+     "lang": "ts",
+     "code": "import { config } from \"./src/config\";\nimport { ShardedTtlCache } from \"./src/shardedCache\";\nimport { SearchService } from \"./src/searchService\";\n\nlet now = 0; // simulated clock in ms\nconst dbCalls: string[] = [];\n\nconst fakeDb = async (q: string): Promise<string[]> => {\n  dbCalls.push(q);\n  // The call number shows which load produced a result.\n  return [`${q} #${dbCalls.length}`];\n};\n\nasync function main() {\n  const cache = new ShardedTtlCache<string[]>(config.shards, config.ttlMs);\n  const service = new SearchService(cache, fakeDb, () => now);\n\n  await service.search(\"cats\"); // miss\n  await service.search(\"Cats \"); // hit after normalization\n  await service.search(\"dogs\"); // miss\n  await service.search(\"birds\"); // miss\n\n  now = 30_000;\n  await service.search(\"dogs\"); // hit: 30s old, under the TTL\n\n  now = 61_000;\n  const fresh = await service.search(\"cats\"); // past the TTL: reloaded\n\n  console.log(\"cats after TTL:\", fresh.join(\", \"));\n  console.log(`hits=${service.hits} misses=${service.misses}`);\n  console.log(\"db calls:\", dbCalls.join(\", \"));\n  // Expired entries are removed only when read, so dogs and birds still count here.\n  console.log(\"entries per shard:\", cache.shardSizes().join(\", \"));\n}\n\nmain();\n"
+    }
+   ],
+   "run": "npx tsx main.ts",
+   "output": "cats after TTL: cats #4\nhits=2 misses=4\ndb calls: cats, dogs, birds, cats\nentries per shard: 1, 2, 0"
+  },
+  "checkedAt": "2026-12-11T16:02:11.124Z"
+ },
+ "Vertical Scaling": {
+  "hard": {
+   "title": "Metric-gated instance resize script",
+   "summary": "Resizes an EC2 instance only when CPU, memory, disk I/O or network metrics show a bottleneck. It validates its inputs, warns about cost and the lack of a backup server, and handles a failed resize.",
+   "files": [
+    {
+     "path": "scale_up.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\n# Scale one server up only when a measured resource is a bottleneck.\nset -euo pipefail\n\nif [ $# -ne 6 ]; then\n  echo \"usage: $0 INSTANCE_ID NEW_TYPE CPU% MEMORY% DISK_IO% NETWORK%\" >&2\n  exit 2\nfi\n\nINSTANCE_ID=$1\nNEW_TYPE=$2\nshift 2\nTHRESHOLD=${THRESHOLD:-80}   # percent use that counts as a bottleneck\n\nnames=(cpu memory disk_io network)\nvalues=(\"$@\")\nbottlenecks=()\n\nfor i in \"${!names[@]}\"; do\n  v=${values[$i]}\n  # Reject bad measurements: a resize decision based on them would be meaningless.\n  if ! [[ $v =~ ^[0-9]+$ ]] || (( v > 100 )); then\n    echo \"error: ${names[$i]} must be 0-100, got '$v'\" >&2\n    exit 2\n  fi\n  if (( v >= THRESHOLD )); then\n    bottlenecks+=(\"${names[$i]}=${v}%\")\n  fi\ndone\n\nif (( ${#bottlenecks[@]} == 0 )); then\n  echo \"No bottleneck (all metrics < ${THRESHOLD}%). Keeping current size.\"\n  exit 0\nfi\n\necho \"Bottleneck: ${bottlenecks[*]}\"\n# The card's gotchas: bigger servers cost much more, and one server has no backup.\necho \"Warning: larger instance types cost more; confirm the budget for $NEW_TYPE.\"\necho \"Warning: $INSTANCE_ID is still a single server - scaling up adds no failover.\"\n\n# Same JSON-wrapped value format as the official example.\nVALUE=\"{\\\"Value\\\":\\\"${NEW_TYPE}\\\"}\"\ncmd=(aws ec2 modify-instance-attribute --instance-id \"$INSTANCE_ID\" --instance-type \"$VALUE\")\n\nif [ \"${DRY_RUN:-0}\" = 1 ]; then\n  echo \"[dry run] ${cmd[*]}\"\n  exit 0\nfi\n\nif ! \"${cmd[@]}\"; then\n  echo \"error: resize of $INSTANCE_ID to $NEW_TYPE failed\" >&2\n  exit 1\nfi\necho \"Requested resize: $INSTANCE_ID -> $NEW_TYPE\"\n"
+    }
+   ],
+   "run": "DRY_RUN=1 bash scale_up.sh i-0123456789abcdef0 m7i.large 92 64 40 35",
+   "output": "Bottleneck: cpu=92%\nWarning: larger instance types cost more; confirm the budget for m7i.large.\nWarning: i-0123456789abcdef0 is still a single server - scaling up adds no failover.\n[dry run] aws ec2 modify-instance-attribute --instance-id i-0123456789abcdef0 --instance-type {\"Value\":\"m7i.large\"}"
+  },
+  "complex": {
+   "title": "Config-driven scale-up tool with size ladder and cost cap",
+   "summary": "Splits vertical scaling into a config, a metrics snapshot, a reusable library and tests. It applies per-resource limits, steps one size up a ladder, and enforces a cost cap.",
+   "files": [
+    {
+     "path": "config/scaling.conf",
+     "lang": "bash",
+     "code": "# The single server we run today.\nINSTANCE_ID=\"i-0123456789abcdef0\"\nCURRENT_TYPE=\"m7i.large\"\n\n# Allowed sizes, smallest to largest; we only ever step up one rung at a time.\nSIZE_LADDER=(m7i.large m7i.xlarge m7i.2xlarge)\n\n# Cost cap: bigger servers get expensive fast, so never go past this size.\nMAX_TYPE=\"m7i.xlarge\"\n\n# Percent use at which each resource counts as a bottleneck.\nCPU_LIMIT=80\nMEMORY_LIMIT=85\nDISK_IO_LIMIT=80\nNETWORK_LIMIT=75\n"
+    },
+    {
+     "path": "metrics/latest.env",
+     "lang": "bash",
+     "code": "# Latest monitoring snapshot (percent use), exported by the monitoring job.\nCPU=71\nMEMORY=91\nDISK_IO=40\nNETWORK=22\n"
+    },
+    {
+     "path": "lib/scaling.sh",
+     "lang": "bash",
+     "code": "# Vertical scaling helpers. Expects the config and metrics to be sourced first.\n\n# Print every resource whose use is at or above its limit.\nfind_bottlenecks() {\n  local out=()\n  if (( CPU >= CPU_LIMIT )); then out+=(\"cpu=${CPU}%>=${CPU_LIMIT}%\"); fi\n  if (( MEMORY >= MEMORY_LIMIT )); then out+=(\"memory=${MEMORY}%>=${MEMORY_LIMIT}%\"); fi\n  if (( DISK_IO >= DISK_IO_LIMIT )); then out+=(\"disk_io=${DISK_IO}%>=${DISK_IO_LIMIT}%\"); fi\n  if (( NETWORK >= NETWORK_LIMIT )); then out+=(\"network=${NETWORK}%>=${NETWORK_LIMIT}%\"); fi\n  echo \"${out[*]:-}\"\n}\n\n# Print the position of a type in SIZE_LADDER, or return 1 if it is unknown.\nsize_index() {\n  local i\n  for i in \"${!SIZE_LADDER[@]}\"; do\n    if [[ ${SIZE_LADDER[$i]} == \"$1\" ]]; then echo \"$i\"; return 0; fi\n  done\n  return 1\n}\n\n# Print the next larger size. Return 1 at the top of the ladder, 2 if unknown.\nnext_size() {\n  local i\n  i=$(size_index \"$1\") || return 2\n  if (( i + 1 >= ${#SIZE_LADDER[@]} )); then return 1; fi\n  echo \"${SIZE_LADDER[$((i + 1))]}\"\n}\n\n# Succeed only if the candidate size is within the MAX_TYPE cost cap.\nwithin_cap() {\n  local c m\n  c=$(size_index \"$1\") || return 1\n  m=$(size_index \"$MAX_TYPE\") || return 1\n  (( c <= m ))\n}\n\n# Change the instance size with the command from the official example.\nresize_instance() {\n  local cmd=(aws ec2 modify-instance-attribute --instance-id \"$1\" --instance-type \"{\\\"Value\\\":\\\"$2\\\"}\")\n  if [[ ${DRY_RUN:-0} == 1 ]]; then\n    echo \"[dry run] ${cmd[*]}\"\n    return 0\n  fi\n  \"${cmd[@]}\"\n}\n"
+    },
+    {
+     "path": "scale.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\n# Decide from metrics whether to scale the server up, then do it.\nset -euo pipefail\ncd \"$(dirname \"$0\")\"\n\nsource config/scaling.conf\nsource \"${METRICS_FILE:-metrics/latest.env}\"\nsource lib/scaling.sh\n\nbottlenecks=$(find_bottlenecks)\nif [[ -z $bottlenecks ]]; then\n  echo \"OK: no bottleneck on $INSTANCE_ID ($CURRENT_TYPE)\"\n  exit 0\nfi\necho \"Bottleneck on $INSTANCE_ID ($CURRENT_TYPE): $bottlenecks\"\n\n# '|| status=$?' keeps set -e from aborting so we can report the reason.\nstatus=0\ntarget=$(next_size \"$CURRENT_TYPE\") || status=$?\ncase $status in\n  1) echo \"error: $CURRENT_TYPE is already the largest size in SIZE_LADDER\" >&2; exit 1 ;;\n  2) echo \"error: $CURRENT_TYPE is not in SIZE_LADDER\" >&2; exit 2 ;;\nesac\n\nif ! within_cap \"$target\"; then\n  echo \"blocked: $target exceeds cost cap MAX_TYPE=$MAX_TYPE\" >&2\n  exit 3\nfi\n\necho \"Warning: still a single server - a failure of $INSTANCE_ID means downtime.\"\n\nif resize_instance \"$INSTANCE_ID\" \"$target\"; then\n  echo \"Resize requested: $INSTANCE_ID $CURRENT_TYPE -> $target\"\nelse\n  echo \"error: resize of $INSTANCE_ID failed\" >&2\n  exit 1\nfi\n"
+    },
+    {
+     "path": "test/test_scaling.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\n# Unit tests for lib/scaling.sh; these never call AWS.\nset -euo pipefail\ncd \"$(dirname \"$0\")/..\"\nsource config/scaling.conf\nsource lib/scaling.sh\n\nfails=0\ncheck() {\n  if [[ \"$2\" == \"$3\" ]]; then echo \"PASS $1\"; else echo \"FAIL $1: expected '$3' got '$2'\"; fails=$((fails + 1)); fi\n}\n\nCPU=50; MEMORY=50; DISK_IO=50; NETWORK=50\ncheck \"no bottleneck\" \"$(find_bottlenecks)\" \"\"\n\nMEMORY=91\ncheck \"memory bottleneck\" \"$(find_bottlenecks)\" \"memory=91%>=85%\"\n\ncheck \"next size\" \"$(next_size m7i.large)\" \"m7i.xlarge\"\ncheck \"top of ladder\" \"$(next_size m7i.2xlarge; echo $?)\" \"1\"\ncheck \"unknown size\" \"$(next_size t3.micro; echo $?)\" \"2\"\n\nif within_cap m7i.2xlarge; then r=allowed; else r=blocked; fi\ncheck \"cost cap\" \"$r\" \"blocked\"\n\nif (( fails == 0 )); then echo \"all tests passed\"; else exit 1; fi\n"
+    }
+   ],
+   "run": "bash test/test_scaling.sh && DRY_RUN=1 bash scale.sh",
+   "output": "PASS no bottleneck\nPASS memory bottleneck\nPASS next size\nPASS top of ladder\nPASS unknown size\nPASS cost cap\nall tests passed\nBottleneck on i-0123456789abcdef0 (m7i.large): memory=91%>=85%\nWarning: still a single server - a failure of i-0123456789abcdef0 means downtime.\n[dry run] aws ec2 modify-instance-attribute --instance-id i-0123456789abcdef0 --instance-type {\"Value\":\"m7i.xlarge\"}\nResize requested: i-0123456789abcdef0 m7i.large -> m7i.xlarge"
+  },
+  "checkedAt": "2026-12-11T16:02:37.835Z"
+ }
+}

@@ -8067,6 +8067,60 @@
   },
   "checkedAt": "2026-12-05T03:45:45.764Z"
  },
+ "MiddlewareConfig": {
+  "hard": {
+   "title": "Proxy with a static-asset-excluding matcher and a checker script",
+   "summary": "Pairs the literal matcher with a running proxy that tags responses, then probes pages, API routes and static files to show which paths the proxy actually ran on.",
+   "files": [
+    {
+     "path": "proxy.ts",
+     "lang": "ts",
+     "code": "import { NextResponse } from \"next/server\";\nimport type { NextRequest, MiddlewareConfig } from \"next/server\";\n\n// Next.js 16 runs this file (formerly middleware.ts) only for paths the matcher selects.\nexport function proxy(request: NextRequest) {\n  const { pathname } = request.nextUrl;\n  console.log(`[proxy] ${request.method} ${pathname}`);\n\n  const response = NextResponse.next();\n  // Marker header so scripts/check-matcher.ts can see which requests went through the proxy.\n  response.headers.set(\"x-proxy-ran\", \"1\");\n  return response;\n}\n\n// The matcher is read by the compiler at build time, so it must be a literal.\n// Do NOT write `matcher: [MY_PATTERN]` or build the string from a variable.\n// The proxy is skipped for API routes, Next's static and image output, the favicon,\n// and any image file, so it runs only for real pages.\nexport const config: MiddlewareConfig = {\n  matcher: [\n    \"/((?!api|_next/static|_next/image|favicon.ico|.*\\\\.(?:png|jpg|jpeg|svg|webp)$).*)\",\n  ],\n};\n"
+    },
+    {
+     "path": "scripts/check-matcher.ts",
+     "lang": "ts",
+     "code": "// Run this while `npm run dev` is serving on port 3000.\nconst BASE = \"http://localhost:3000\";\n\nconst paths = [\"/\", \"/about\", \"/api/health\", \"/favicon.ico\", \"/logo.png\"];\n\nasync function main() {\n  for (const path of paths) {\n    try {\n      const res = await fetch(BASE + path, { redirect: \"manual\" });\n      const ran = res.headers.get(\"x-proxy-ran\") === \"1\";\n      console.log(`${path.padEnd(14)} status=${res.status} proxy=${ran ? \"ran\" : \"skipped\"}`);\n    } catch (err) {\n      // Connection refused means the dev server is not running.\n      console.error(`${path}: request failed (${(err as Error).message})`);\n      process.exitCode = 1;\n      return;\n    }\n  }\n}\n\nmain();\n"
+    }
+   ],
+   "run": "npm run dev   # then in a second terminal: npx tsx scripts/check-matcher.ts",
+   "output": "/              status=200 proxy=ran\n/about         status=404 proxy=ran\n/api/health    status=404 proxy=skipped\n/favicon.ico   status=200 proxy=skipped\n/logo.png      status=404 proxy=skipped"
+  },
+  "complex": {
+   "title": "Session-gated dashboard with a scoped proxy",
+   "summary": "Uses a narrow, literal matcher so the proxy enforces login only on /dashboard and /login and leaves the login API and assets alone, inside a working sign-in flow.",
+   "files": [
+    {
+     "path": "proxy.ts",
+     "lang": "ts",
+     "code": "import { NextResponse } from \"next/server\";\nimport type { NextRequest, MiddlewareConfig } from \"next/server\";\nimport { SESSION_COOKIE, readSession } from \"./lib/session\";\n\nexport function proxy(request: NextRequest) {\n  const { pathname, search } = request.nextUrl;\n  const user = readSession(request.cookies.get(SESSION_COOKIE)?.value);\n\n  // A signed-out user on a protected page goes to login, carrying the original target.\n  if (pathname.startsWith(\"/dashboard\") && !user) {\n    const login = new URL(\"/login\", request.url);\n    login.searchParams.set(\"next\", pathname + search);\n    console.log(`[proxy] blocked ${pathname} -> /login`);\n    return NextResponse.redirect(login);\n  }\n\n  // A signed-in user has no reason to see the login form.\n  if (pathname === \"/login\" && user) {\n    return NextResponse.redirect(new URL(\"/dashboard\", request.url));\n  }\n\n  return NextResponse.next();\n}\n\n// The patterns are literals because the compiler reads them at build time.\n// /api/login is deliberately not listed, so the sign-in POST never runs through the proxy.\nexport const config: MiddlewareConfig = {\n  matcher: [\"/dashboard/:path*\", \"/login\"],\n};\n"
+    },
+    {
+     "path": "lib/session.ts",
+     "lang": "ts",
+     "code": "export const SESSION_COOKIE = \"session\";\n\n// Demo token format only (\"v1.<username>\"). Use signed tokens in production.\nexport function encodeSession(user: string): string {\n  return `v1.${user}`;\n}\n\nexport function readSession(value: string | undefined): string | null {\n  if (!value || !value.startsWith(\"v1.\")) return null;\n  const user = value.slice(3);\n  return /^[a-z0-9_-]{1,32}$/i.test(user) ? user : null;\n}\n\n// Only allow same-site relative paths as post-login targets (prevents open redirects).\nexport function safeNext(next: string | null | undefined): string {\n  return next && next.startsWith(\"/\") && !next.startsWith(\"//\") ? next : \"/dashboard\";\n}\n"
+    },
+    {
+     "path": "app/api/login/route.ts",
+     "lang": "ts",
+     "code": "import { NextResponse } from \"next/server\";\nimport { SESSION_COOKIE, encodeSession, readSession, safeNext } from \"../../../lib/session\";\n\nexport async function POST(request: Request) {\n  const form = await request.formData();\n  const username = String(form.get(\"username\") ?? \"\").trim();\n  const next = safeNext(String(form.get(\"next\") ?? \"\"));\n  const token = encodeSession(username);\n\n  // Reject invalid usernames by sending the user back to the form.\n  if (!readSession(token)) {\n    const back = new URL(\"/login\", request.url);\n    back.searchParams.set(\"error\", \"invalid\");\n    return NextResponse.redirect(back, 303);\n  }\n\n  // 303 makes the browser follow the redirect with GET after the POST.\n  const response = NextResponse.redirect(new URL(next, request.url), 303);\n  response.cookies.set(SESSION_COOKIE, token, { httpOnly: true, path: \"/\" });\n  console.log(`[login] ${username} -> ${next}`);\n  return response;\n}\n"
+    },
+    {
+     "path": "app/login/page.tsx",
+     "lang": "tsx",
+     "code": "export default async function LoginPage({\n  searchParams,\n}: {\n  searchParams: Promise<{ next?: string; error?: string }>;\n}) {\n  const { next, error } = await searchParams;\n\n  return (\n    <main>\n      <h1>Sign in</h1>\n      {error && <p style={{ color: \"crimson\" }}>Use 1-32 letters, digits, - or _.</p>}\n      <form action=\"/api/login\" method=\"post\">\n        <input name=\"username\" placeholder=\"username\" required />\n        {/* Carries the page the proxy blocked, so login can return there. */}\n        <input type=\"hidden\" name=\"next\" value={next ?? \"/dashboard\"} />\n        <button type=\"submit\">Continue</button>\n      </form>\n    </main>\n  );\n}\n"
+    },
+    {
+     "path": "app/dashboard/page.tsx",
+     "lang": "tsx",
+     "code": "import { cookies } from \"next/headers\";\nimport { SESSION_COOKIE, readSession } from \"../../lib/session\";\n\nexport default async function DashboardPage() {\n  // The proxy already guarantees a session here; reading it again gives the name.\n  const store = await cookies();\n  const user = readSession(store.get(SESSION_COOKIE)?.value);\n\n  return (\n    <main>\n      <h1>Dashboard</h1>\n      <p>Signed in as {user}.</p>\n    </main>\n  );\n}\n"
+    }
+   ],
+   "run": "npm run dev   # then open http://localhost:3000/dashboard",
+   "output": "Terminal:\n[proxy] blocked /dashboard -> /login\n[login] ada -> /dashboard\nBrowser: /dashboard redirects to /login?next=%2Fdashboard. After you submit \"ada\", the page shows \"Dashboard: Signed in as ada.\" If you visit /login again, you are sent back to /dashboard."
+  },
+  "checkedAt": "2026-12-11T16:20:45.210Z"
+ },
  "navigation": {
   "hard": {
    "title": "Product page with deferred reviews and params read after navigation()",
@@ -8836,6 +8890,55 @@
   },
   "checkedAt": "2026-12-05T03:46:41.274Z"
  },
+ "next/navigation": {
+  "hard": {
+   "title": "Prime report deferred behind a Suspense fallback",
+   "summary": "Moves `await navigation()` into a child component behind a `Suspense` boundary, so the prefetched App Shell shows a fallback. It also shows the Cache Components config that stops the call from throwing.",
+   "files": [
+    {
+     "path": "next.config.ts",
+     "lang": "ts",
+     "code": "import type { NextConfig } from 'next'\n\nconst nextConfig: NextConfig = {\n  // Required: navigation() throws when Cache Components is not enabled.\n  cacheComponents: true,\n  // Partial Prefetching must also be enabled globally or adopted by the\n  // routes that use navigation(). Configure it as your Next.js version documents.\n}\n\nexport default nextConfig\n"
+    },
+    {
+     "path": "app/page.tsx",
+     "lang": "tsx",
+     "code": "import { Suspense } from 'react'\nimport { navigation } from 'next/navigation'\n\n// Deliberately expensive and reusable: a sieve over a large range.\nfunction countPrimes(limit: number): number {\n  const composite = new Uint8Array(limit)\n  let count = 0\n  for (let i = 2; i < limit; i++) {\n    if (composite[i]) continue\n    count++\n    for (let j = i * i; j < limit; j += i) composite[j] = 1\n  }\n  return count\n}\n\nasync function PrimeReport() {\n  // Work below this await runs during client navigation,\n  // not while the App Shell is being prefetched.\n  // No return value is documented, so nothing is read from it.\n  await navigation()\n\n  const limit = 200_000\n  const count = countPrimes(limit)\n  return (\n    <p>\n      {count} primes below {limit.toLocaleString('en-US')}\n    </p>\n  )\n}\n\nexport default function Page() {\n  return (\n    <main>\n      {/* App Shell: always part of the prefetched output. */}\n      <h1>Prime report</h1>\n      {/* The nearest Suspense fallback can appear in prefetched output.\n          Edge case: a static prerender does not defer PrimeReport, so it\n          may still show up in a static prefetch. */}\n      <Suspense fallback={<p>Loading report…</p>}>\n        <PrimeReport />\n      </Suspense>\n    </main>\n  )\n}\n"
+    }
+   ],
+   "run": "npm run dev",
+   "output": "Navigating to / first shows the prefetched shell:\nPrime report\nLoading report…\nThen it shows:\nPrime report\n17984 primes below 200,000"
+  },
+  "complex": {
+   "title": "Product page with recommendations deferred until navigation",
+   "summary": "Builds a product route in which the costly tag-similarity recommendations run only after the user navigates. The product details and fallbacks stay in the staged, prefetched output.",
+   "files": [
+    {
+     "path": "next.config.ts",
+     "lang": "ts",
+     "code": "import type { NextConfig } from 'next'\n\nconst nextConfig: NextConfig = {\n  // navigation() throws unless Cache Components is enabled.\n  cacheComponents: true,\n  // Partial Prefetching must also be enabled globally or adopted by\n  // app/products/[id] before relying on navigation() deferral.\n}\n\nexport default nextConfig\n"
+    },
+    {
+     "path": "lib/catalog.ts",
+     "lang": "ts",
+     "code": "export type Product = { id: string; name: string; price: number; tags: string[] }\n\nexport const products: Product[] = [\n  { id: 'tent', name: 'Trail Tent', price: 249, tags: ['camping', 'outdoor', 'shelter'] },\n  { id: 'stove', name: 'Pocket Stove', price: 59, tags: ['camping', 'cooking', 'outdoor'] },\n  { id: 'mug', name: 'Steel Mug', price: 19, tags: ['cooking', 'kitchen'] },\n  { id: 'lamp', name: 'Lantern', price: 39, tags: ['camping', 'lighting', 'outdoor'] },\n  { id: 'pad', name: 'Sleeping Pad', price: 89, tags: ['camping', 'shelter', 'sleep'] },\n]\n\nexport function findProduct(id: string): Product | undefined {\n  return products.find((p) => p.id === id)\n}\n\n// Jaccard similarity between two tag sets.\nfunction similarity(a: string[], b: string[]): number {\n  const setB = new Set(b)\n  const shared = a.filter((t) => setB.has(t)).length\n  return shared / new Set([...a, ...b]).size\n}\n\n// Stands in for an expensive ranking job: scores every product against the target.\nexport function rankRecommendations(id: string, limit: number): Product[] {\n  const target = findProduct(id)\n  if (!target) return []\n  return products\n    .filter((p) => p.id !== id)\n    .map((p) => ({ p, score: similarity(target.tags, p.tags) }))\n    .sort((x, y) => y.score - x.score || x.p.name.localeCompare(y.p.name))\n    .slice(0, limit)\n    .map((x) => x.p)\n}\n"
+    },
+    {
+     "path": "app/products/[id]/recommendations.tsx",
+     "lang": "tsx",
+     "code": "import { navigation } from 'next/navigation'\nimport { rankRecommendations } from '@/lib/catalog'\n\nexport async function Recommendations({ params }: { params: Promise<{ id: string }> }) {\n  // Everything below runs during client navigation, so the ranking cost\n  // is paid after the user arrives, not while the App Shell is prefetched.\n  await navigation()\n\n  const { id } = await params\n  const recs = rankRecommendations(id, 3)\n  if (recs.length === 0) return <p>No recommendations.</p>\n\n  return (\n    <ul>\n      {recs.map((p) => (\n        <li key={p.id}>\n          {p.name} (${p.price})\n        </li>\n      ))}\n    </ul>\n  )\n}\n"
+    },
+    {
+     "path": "app/products/[id]/page.tsx",
+     "lang": "tsx",
+     "code": "import { Suspense } from 'react'\nimport { findProduct } from '@/lib/catalog'\nimport { Recommendations } from './recommendations'\n\nasync function ProductDetails({ params }: { params: Promise<{ id: string }> }) {\n  const { id } = await params\n  const product = findProduct(id)\n  if (!product) return <h2>Product not found</h2>\n  return (\n    <h2>\n      {product.name} (${product.price})\n    </h2>\n  )\n}\n\nexport default function ProductPage({ params }: { params: Promise<{ id: string }> }) {\n  return (\n    <main>\n      {/* App Shell content */}\n      <h1>Outdoor Store</h1>\n      <Suspense fallback={<h2>Loading product…</h2>}>\n        <ProductDetails params={params} />\n      </Suspense>\n      <section>\n        <h3>You might also like</h3>\n        {/* This fallback can be part of the prefetched output.\n            A static prerender would not defer the list, so it could appear early. */}\n        <Suspense fallback={<p>Finding recommendations…</p>}>\n          <Recommendations params={params} />\n        </Suspense>\n      </section>\n    </main>\n  )\n}\n"
+    }
+   ],
+   "run": "npm run dev",
+   "output": "Navigating to /products/tent first shows the prefetched shell:\nOutdoor Store\nLoading product…\nYou might also like\nFinding recommendations…\nThen it renders:\nOutdoor Store\nTrail Tent ($249)\nYou might also like\n- Sleeping Pad ($89)\n- Lantern ($39)\n- Pocket Stove ($59)"
+  },
+  "checkedAt": "2026-12-11T15:51:33.089Z"
+ },
  "next/og": {
   "hard": {
    "title": "OG image route with fonts, emoji, status and headers",
@@ -9032,6 +9135,114 @@
   },
   "checkedAt": "2026-12-05T03:46:53.151Z"
  },
+ "NextApiRequest": {
+  "hard": {
+   "title": "Note endpoint with a dynamic id, cookie check and body validation",
+   "summary": "Goes beyond a single GET by reading the dynamic [id] segment from req.query, gating writes on req.cookies, validating req.body at runtime because it may be null or the wrong shape, and returning 400/401/404/405 for each failure case.",
+   "files": [
+    {
+     "path": "pages/api/notes/[id].ts",
+     "lang": "ts",
+     "code": "import type { NextApiRequest, NextApiResponse } from 'next'\n\ntype Note = { id: string; text: string }\ntype Data = { note: Note } | { error: string }\n\n// In-memory data so the example runs without a database\nconst notes = new Map<string, Note>([['1', { id: '1', text: 'First note' }]])\n\nexport default function handler(req: NextApiRequest, res: NextApiResponse<Data>) {\n  // The [id] file segment arrives in req.query; ?id=a&id=b would make it a string[]\n  const { id } = req.query\n  if (typeof id !== 'string') {\n    res.status(400).json({ error: 'id must be a single value' })\n    return\n  }\n\n  if (req.method === 'GET') {\n    const note = notes.get(id)\n    if (!note) {\n      res.status(404).json({ error: `Note ${id} not found` })\n      return\n    }\n    res.status(200).json({ note })\n    return\n  }\n\n  if (req.method === 'PUT') {\n    // Writes require a session cookie; req.cookies is already parsed into an object\n    if (!req.cookies.session) {\n      res.status(401).json({ error: 'Missing session cookie' })\n      return\n    }\n    // req.body is null when no body was sent, and TypeScript does not check its shape\n    const body: unknown = req.body\n    const text = body !== null && typeof body === 'object' ? (body as { text?: unknown }).text : undefined\n    if (typeof text !== 'string' || text.trim() === '') {\n      res.status(400).json({ error: 'Body must be JSON like {\"text\": \"...\"}' })\n      return\n    }\n    const note = { id, text: text.trim() }\n    notes.set(id, note)\n    res.status(200).json({ note })\n    return\n  }\n\n  res.status(405).json({ error: `Method ${req.method} not allowed` })\n}\n"
+    },
+    {
+     "path": "requests.http",
+     "lang": "http",
+     "code": "### Existing note\nGET http://localhost:3000/api/notes/1\n\n### Unknown note\nGET http://localhost:3000/api/notes/99\n\n### Write without a session cookie\nPUT http://localhost:3000/api/notes/2\nContent-Type: application/json\n\n{\"text\": \"Second\"}\n\n### Write with an invalid body\nPUT http://localhost:3000/api/notes/2\nContent-Type: application/json\nCookie: session=abc\n\n{\"text\": 42}\n\n### Valid write\nPUT http://localhost:3000/api/notes/2\nContent-Type: application/json\nCookie: session=abc\n\n{\"text\": \"  Second note  \"}\n\n### Unsupported method\nDELETE http://localhost:3000/api/notes/1\n"
+    }
+   ],
+   "run": "npm run dev   # then send each request in requests.http (handler: pages/api/notes/[id].ts)",
+   "output": "200 {\"note\":{\"id\":\"1\",\"text\":\"First note\"}}\n404 {\"error\":\"Note 99 not found\"}\n401 {\"error\":\"Missing session cookie\"}\n400 {\"error\":\"Body must be JSON like {\\\"text\\\": \\\"...\\\"}\"}\n200 {\"note\":{\"id\":\"2\",\"text\":\"Second note\"}}\n405 {\"error\":\"Method DELETE not allowed\"}"
+  },
+  "complex": {
+   "title": "Per-user bookmarks API with shared request helpers",
+   "summary": "Builds a small feature across two API routes that share a store and request helpers: the user comes from req.cookies, filters and dynamic ids from req.query, new bookmarks from a runtime-validated req.body, and a smoke script exercises every path.",
+   "files": [
+    {
+     "path": "lib/bookmarks.ts",
+     "lang": "ts",
+     "code": "export type Bookmark = { id: string; url: string; tag: string; owner: string }\n\ntype Store = { items: Bookmark[]; nextId: number }\n\n// Each API route can be bundled separately in dev, so keep the store on globalThis\nconst g = globalThis as typeof globalThis & { bookmarkStore?: Store }\nconst store = (g.bookmarkStore ??= {\n  items: [{ id: 'b1', url: 'https://nextjs.org/docs', tag: 'docs', owner: 'ada' }],\n  nextId: 2,\n})\n\nexport function listBookmarks(owner: string, tag?: string): Bookmark[] {\n  return store.items.filter((b) => b.owner === owner && (!tag || b.tag === tag))\n}\n\nexport function addBookmark(owner: string, url: string, tag: string): Bookmark {\n  const bookmark = { id: `b${store.nextId++}`, url, tag, owner }\n  store.items.push(bookmark)\n  return bookmark\n}\n\nexport function findBookmark(id: string): Bookmark | undefined {\n  return store.items.find((b) => b.id === id)\n}\n\nexport function removeBookmark(id: string): void {\n  store.items = store.items.filter((b) => b.id !== id)\n}\n"
+    },
+    {
+     "path": "lib/request.ts",
+     "lang": "ts",
+     "code": "import type { NextApiRequest } from 'next'\n\n// req.query values are string | string[] | undefined; take the first value\nexport function queryString(req: NextApiRequest, key: string): string | undefined {\n  const value = req.query[key]\n  return Array.isArray(value) ? value[0] : value\n}\n\n// The signed-in user is identified by a plain 'user' cookie in this demo\nexport function currentUser(req: NextApiRequest): string | null {\n  return req.cookies.user ?? null\n}\n\nexport type BookmarkInput = { url: string; tag: string }\n\n// Runtime validation: req.body may be null or any shape, whatever the TS types say\nexport function parseBookmarkInput(body: unknown): BookmarkInput | string {\n  if (body === null || typeof body !== 'object') return 'JSON body required'\n  const { url, tag } = body as Record<string, unknown>\n  if (typeof url !== 'string' || !(url.startsWith('http://') || url.startsWith('https://'))) {\n    return 'url must start with http:// or https://'\n  }\n  if (tag !== undefined && typeof tag !== 'string') return 'tag must be a string'\n  return { url, tag: tag ?? 'general' }\n}\n"
+    },
+    {
+     "path": "pages/api/bookmarks/index.ts",
+     "lang": "ts",
+     "code": "import type { NextApiRequest, NextApiResponse } from 'next'\nimport { addBookmark, listBookmarks, type Bookmark } from '../../../lib/bookmarks'\nimport { currentUser, parseBookmarkInput, queryString } from '../../../lib/request'\n\ntype Data = { bookmarks: Bookmark[] } | { bookmark: Bookmark } | { error: string }\n\nexport default function handler(req: NextApiRequest, res: NextApiResponse<Data>) {\n  const user = currentUser(req)\n  if (!user) {\n    res.status(401).json({ error: 'Sign in first' })\n    return\n  }\n\n  if (req.method === 'GET') {\n    // GET /api/bookmarks?tag=docs filters by tag\n    res.status(200).json({ bookmarks: listBookmarks(user, queryString(req, 'tag')) })\n    return\n  }\n\n  if (req.method === 'POST') {\n    const input = parseBookmarkInput(req.body)\n    if (typeof input === 'string') {\n      res.status(400).json({ error: input })\n      return\n    }\n    res.status(201).json({ bookmark: addBookmark(user, input.url, input.tag) })\n    return\n  }\n\n  res.status(405).json({ error: `Method ${req.method} not allowed` })\n}\n"
+    },
+    {
+     "path": "pages/api/bookmarks/[id].ts",
+     "lang": "ts",
+     "code": "import type { NextApiRequest, NextApiResponse } from 'next'\nimport { findBookmark, removeBookmark, type Bookmark } from '../../../lib/bookmarks'\nimport { currentUser, queryString } from '../../../lib/request'\n\ntype Data = { bookmark: Bookmark } | { deleted: string } | { error: string }\n\nexport default function handler(req: NextApiRequest, res: NextApiResponse<Data>) {\n  const user = currentUser(req)\n  if (!user) {\n    res.status(401).json({ error: 'Sign in first' })\n    return\n  }\n\n  // The [id] segment of the file name is read through req.query\n  const id = queryString(req, 'id') ?? ''\n  const bookmark = findBookmark(id)\n  // Another user's bookmark answers 404 so its existence is not revealed\n  if (!bookmark || bookmark.owner !== user) {\n    res.status(404).json({ error: 'Bookmark not found' })\n    return\n  }\n\n  if (req.method === 'GET') {\n    res.status(200).json({ bookmark })\n    return\n  }\n\n  if (req.method === 'DELETE') {\n    removeBookmark(id)\n    res.status(200).json({ deleted: id })\n    return\n  }\n\n  res.status(405).json({ error: `Method ${req.method} not allowed` })\n}\n"
+    },
+    {
+     "path": "scripts/smoke.ts",
+     "lang": "ts",
+     "code": "// Calls the running dev server and prints status + JSON for each case\nconst base = 'http://localhost:3000/api/bookmarks'\nconst headers = { Cookie: 'user=ada', 'Content-Type': 'application/json' }\n\nasync function show(label: string, res: Response) {\n  console.log(label, res.status, JSON.stringify(await res.json()))\n}\n\nasync function main() {\n  await show('no cookie:', await fetch(base))\n  await show('list:', await fetch(`${base}?tag=docs`, { headers }))\n  await show('bad body:', await fetch(base, { method: 'POST', headers, body: JSON.stringify({ url: 'ftp://x' }) }))\n  await show('create:', await fetch(base, { method: 'POST', headers, body: JSON.stringify({ url: 'https://react.dev', tag: 'docs' }) }))\n  await show('other user:', await fetch(`${base}/b1`, { headers: { Cookie: 'user=bob' } }))\n  await show('delete:', await fetch(`${base}/b2`, { method: 'DELETE', headers }))\n}\n\nmain()\n"
+    }
+   ],
+   "run": "npm run dev   # in a second terminal: npx tsx scripts/smoke.ts",
+   "output": "no cookie: 401 {\"error\":\"Sign in first\"}\nlist: 200 {\"bookmarks\":[{\"id\":\"b1\",\"url\":\"https://nextjs.org/docs\",\"tag\":\"docs\",\"owner\":\"ada\"}]}\nbad body: 400 {\"error\":\"url must start with http:// or https://\"}\ncreate: 201 {\"bookmark\":{\"id\":\"b2\",\"url\":\"https://react.dev\",\"tag\":\"docs\",\"owner\":\"ada\"}}\nother user: 404 {\"error\":\"Bookmark not found\"}\ndelete: 200 {\"deleted\":\"b2\"}"
+  },
+  "checkedAt": "2026-12-11T15:51:52.618Z"
+ },
+ "NextApiResponse": {
+  "hard": {
+   "title": "Feedback endpoint with CORS, validation and per-method responses",
+   "summary": "Goes beyond a GET-only JSON route. It opts into CORS for one origin and answers preflight with `end`. It validates the untyped `req.body` at runtime, redirects GET requests, and returns 201, 400 or 405 JSON as appropriate.",
+   "files": [
+    {
+     "path": "pages/api/feedback.ts",
+     "lang": "ts",
+     "code": "import type { NextApiRequest, NextApiResponse } from 'next'\n\ntype Feedback = { id: number; rating: number; comment: string }\ntype Data = { feedback: Feedback } | { error: string }\n\nconst ALLOWED_ORIGIN = 'https://example.com'\n// In-memory store: fine for a demo, reset on every server restart\nconst store: Feedback[] = []\n\n// req.body is untyped at runtime, so check its shape before trusting it\nfunction parseFeedback(body: unknown): { rating: number; comment: string } | null {\n  if (typeof body !== 'object' || body === null) return null\n  const { rating, comment } = body as Record<string, unknown>\n  if (typeof rating !== 'number' || !Number.isInteger(rating) || rating < 1 || rating > 5) return null\n  if (typeof comment !== 'string' || comment.trim() === '') return null\n  return { rating, comment: comment.trim() }\n}\n\nexport default function handler(req: NextApiRequest, res: NextApiResponse<Data>) {\n  // Cross-origin calls are blocked by default; opt in for one trusted origin\n  res.setHeader('Access-Control-Allow-Origin', ALLOWED_ORIGIN)\n  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS')\n  res.setHeader('Access-Control-Allow-Headers', 'Content-Type')\n\n  if (req.method === 'OPTIONS') {\n    // Preflight only needs the headers above, so finish with an empty body\n    res.status(204).end()\n    return\n  }\n\n  if (req.method === 'GET') {\n    // Feedback is read on a page, not through this API\n    res.redirect(307, '/feedback')\n    return\n  }\n\n  if (req.method !== 'POST') {\n    res.setHeader('Allow', 'GET, POST, OPTIONS')\n    res.status(405).json({ error: `Method ${req.method} not allowed` })\n    return\n  }\n\n  const input = parseFeedback(req.body)\n  if (!input) {\n    res.status(400).json({ error: 'Expected { rating: integer 1-5, comment: non-empty string }' })\n    return\n  }\n\n  const feedback: Feedback = { id: store.length + 1, ...input }\n  store.push(feedback)\n  res.status(201).json({ feedback })\n}\n"
+    },
+    {
+     "path": "scripts/try-feedback.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\n# Exercises every branch of the handler against a running dev server\nBASE=http://localhost:3000/api/feedback\n\necho '--- POST valid'\ncurl -s -X POST \"$BASE\" -H 'Content-Type: application/json' -d '{\"rating\":5,\"comment\":\"Great docs\"}'; echo\n\necho '--- POST invalid'\ncurl -s -X POST \"$BASE\" -H 'Content-Type: application/json' -d '{\"rating\":\"five\"}'; echo\n\necho '--- GET (redirect)'\ncurl -s -o /dev/null -w '%{http_code} -> %{redirect_url}\\n' \"$BASE\"\n\necho '--- DELETE'\ncurl -s -X DELETE \"$BASE\"; echo\n\necho '--- OPTIONS preflight'\ncurl -s -o /dev/null -w '%{http_code}\\n' -X OPTIONS \"$BASE\"\n"
+    }
+   ],
+   "run": "npm run dev   # then, in a second terminal: bash scripts/try-feedback.sh",
+   "output": "--- POST valid\n{\"feedback\":{\"id\":1,\"rating\":5,\"comment\":\"Great docs\"}}\n--- POST invalid\n{\"error\":\"Expected { rating: integer 1-5, comment: non-empty string }\"}\n--- GET (redirect)\n307 -> http://localhost:3000/feedback\n--- DELETE\n{\"error\":\"Method DELETE not allowed\"}\n--- OPTIONS preflight\n204"
+  },
+  "complex": {
+   "title": "Blog post editor API with on-demand page revalidation",
+   "summary": "Uses `NextApiResponse` in a small CMS. A token-protected PUT saves a post and calls `res.revalidate` to regenerate the matching `getStaticProps` page, and it handles revalidation failure. A GET returns the post as Markdown text through `send`.",
+   "files": [
+    {
+     "path": "data/posts.json",
+     "lang": "json",
+     "code": "[\n  {\n    \"slug\": \"hello-world\",\n    \"title\": \"Hello World\",\n    \"body\": \"First post on the blog.\",\n    \"updatedAt\": \"2024-01-01T00:00:00.000Z\"\n  }\n]\n"
+    },
+    {
+     "path": "lib/posts.ts",
+     "lang": "ts",
+     "code": "import { promises as fs } from 'fs'\nimport path from 'path'\n\nexport type Post = { slug: string; title: string; body: string; updatedAt: string }\n\n// A JSON file stands in for a database, shared by the API route and the page\nconst FILE = path.join(process.cwd(), 'data', 'posts.json')\n\nexport async function readPosts(): Promise<Post[]> {\n  return JSON.parse(await fs.readFile(FILE, 'utf8')) as Post[]\n}\n\nexport async function getPost(slug: string): Promise<Post | null> {\n  return (await readPosts()).find((p) => p.slug === slug) ?? null\n}\n\nexport async function savePost(post: Post): Promise<void> {\n  const posts = await readPosts()\n  const next = posts.filter((p) => p.slug !== post.slug).concat(post)\n  await fs.writeFile(FILE, JSON.stringify(next, null, 2))\n}\n"
+    },
+    {
+     "path": "pages/api/posts/[slug].ts",
+     "lang": "ts",
+     "code": "import type { NextApiRequest, NextApiResponse } from 'next'\nimport { getPost, savePost, type Post } from '../../../lib/posts'\n\ntype Data = { post: Post; revalidated: boolean } | { error: string }\n\n// req.body is not guaranteed to match any type, so validate it at runtime\nfunction parseUpdate(body: unknown): { title: string; body: string } | null {\n  if (typeof body !== 'object' || body === null) return null\n  const { title, body: text } = body as Record<string, unknown>\n  if (typeof title !== 'string' || title.trim() === '') return null\n  if (typeof text !== 'string') return null\n  return { title: title.trim(), body: text }\n}\n\nexport default async function handler(req: NextApiRequest, res: NextApiResponse<Data | string>) {\n  const slug = req.query.slug\n  if (typeof slug !== 'string') {\n    res.status(400).json({ error: 'Invalid slug' })\n    return\n  }\n\n  if (req.method === 'GET') {\n    const post = await getPost(slug)\n    if (!post) {\n      res.status(404).json({ error: 'Post not found' })\n      return\n    }\n    // send() for a plain-text body instead of JSON\n    res.setHeader('Content-Type', 'text/markdown; charset=utf-8')\n    res.status(200).send(`# ${post.title}\\n\\n${post.body}\\n`)\n    return\n  }\n\n  if (req.method !== 'PUT') {\n    res.setHeader('Allow', 'GET, PUT')\n    res.status(405).json({ error: `Method ${req.method} not allowed` })\n    return\n  }\n\n  // Guard against a missing env var, which would otherwise match 'Bearer undefined'\n  const token = process.env.REVALIDATE_TOKEN\n  if (!token || req.headers.authorization !== `Bearer ${token}`) {\n    res.status(401).json({ error: 'Unauthorized' })\n    return\n  }\n\n  const existing = await getPost(slug)\n  if (!existing) {\n    res.status(404).json({ error: 'Post not found' })\n    return\n  }\n\n  const update = parseUpdate(req.body)\n  if (!update) {\n    res.status(400).json({ error: 'Expected { title: non-empty string, body: string }' })\n    return\n  }\n\n  const post: Post = { ...existing, ...update, updatedAt: new Date().toISOString() }\n  await savePost(post)\n\n  try {\n    // The path must be a string and must point to a getStaticProps page\n    await res.revalidate(`/posts/${slug}`)\n    res.status(200).json({ post, revalidated: true })\n  } catch {\n    // The data is saved, but the cached page stays stale until it regenerates\n    res.status(500).json({ error: 'Saved, but revalidation failed' })\n  }\n}\n"
+    },
+    {
+     "path": "pages/posts/[slug].tsx",
+     "lang": "tsx",
+     "code": "import type { GetStaticPaths, GetStaticProps } from 'next'\nimport { getPost, readPosts, type Post } from '../../lib/posts'\n\nexport const getStaticPaths: GetStaticPaths = async () => ({\n  paths: (await readPosts()).map((p) => ({ params: { slug: p.slug } })),\n  // Posts added after the build are rendered on their first request\n  fallback: 'blocking',\n})\n\n// No time-based revalidate: the page is rebuilt only when the API calls res.revalidate\nexport const getStaticProps: GetStaticProps<{ post: Post }> = async ({ params }) => {\n  const post = await getPost(String(params?.slug))\n  if (!post) return { notFound: true }\n  return { props: { post } }\n}\n\nexport default function PostPage({ post }: { post: Post }) {\n  return (\n    <article>\n      <h1>{post.title}</h1>\n      <p>{post.body}</p>\n      <small>Updated {post.updatedAt}</small>\n    </article>\n  )\n}\n"
+    },
+    {
+     "path": "scripts/update-post.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\n# Run against `next start`: on-demand revalidation only applies to production builds\nAPI=http://localhost:3000/api/posts/hello-world\nPAGE=http://localhost:3000/posts/hello-world\n\necho '--- page before'\ncurl -s \"$PAGE\" | grep -o '<h1>[^<]*</h1>'\n\necho '--- PUT with wrong token'\ncurl -s -X PUT \"$API\" -H 'Authorization: Bearer nope' -H 'Content-Type: application/json' -d '{\"title\":\"x\",\"body\":\"y\"}'; echo\n\necho '--- PUT with invalid body'\ncurl -s -X PUT \"$API\" -H 'Authorization: Bearer dev-secret' -H 'Content-Type: application/json' -d '{\"title\":42}'; echo\n\necho '--- PUT valid'\ncurl -s -X PUT \"$API\" -H 'Authorization: Bearer dev-secret' -H 'Content-Type: application/json' -d '{\"title\":\"Hello Again\",\"body\":\"Edited and revalidated.\"}'; echo\n\necho '--- page after'\ncurl -s \"$PAGE\" | grep -o '<h1>[^<]*</h1>'\n\necho '--- GET as Markdown'\ncurl -s \"$API\"\n"
+    }
+   ],
+   "run": "npm run build && REVALIDATE_TOKEN=dev-secret npm start   # then, in a second terminal: bash scripts/update-post.sh",
+   "output": "--- page before\n<h1>Hello World</h1>\n--- PUT with wrong token\n{\"error\":\"Unauthorized\"}\n--- PUT with invalid body\n{\"error\":\"Expected { title: non-empty string, body: string }\"}\n--- PUT valid\n{\"post\":{\"slug\":\"hello-world\",\"title\":\"Hello Again\",\"body\":\"Edited and revalidated.\",\"updatedAt\":\"2025-03-02T10:15:42.120Z\"},\"revalidated\":true}\n--- page after\n<h1>Hello Again</h1>\n--- GET as Markdown\n# Hello Again\n\nEdited and revalidated."
+  },
+  "checkedAt": "2026-12-11T15:52:04.315Z"
+ },
  "NextConfig": {
   "hard": {
    "title": "Typed config with env validation at build time",
@@ -9129,6 +9340,104 @@
    "output": "GET / -> 200, one analytics POST sent in background\nGET /admin/users -> 200, analytics POST and audit POST sent in background\nIf an endpoint fails: [tracking] /admin/users failed TypeError: fetch failed"
   },
   "checkedAt": "2026-12-05T03:46:58.304Z"
+ },
+ "NextMiddleware": {
+  "hard": {
+   "title": "Guarded middleware-to-proxy upgrade script",
+   "summary": "Wraps the official codemod with the checks an upgrade needs: it finds middleware.ts at the root or under src/, refuses to overwrite an existing proxy.ts or a dirty git tree, runs the codemod, then confirms the file and function were renamed and flags any leftover NextMiddleware type that should become NextProxy.",
+   "files": [
+    {
+     "path": "upgrade-to-proxy.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\n# Upgrade a pre-16 Next.js middleware (typed with NextMiddleware) to the Next.js 16 proxy convention.\nset -euo pipefail\n\nAPP_DIR=\"${1:-.}\"\ncd \"$APP_DIR\"\n\n# Middleware may live at the project root or under src/.\nSRC=\"\"\nfor candidate in middleware.ts src/middleware.ts; do\n  if [ -f \"$candidate\" ]; then SRC=\"$candidate\"; break; fi\ndone\n\nif [ -z \"$SRC\" ]; then\n  echo \"No middleware.ts found in $(pwd); nothing to migrate.\"\n  exit 0\nfi\n\nTARGET=\"$(dirname \"$SRC\")/proxy.ts\"\nif [ -f \"$TARGET\" ]; then\n  echo \"Error: $TARGET already exists; resolve it before running the codemod.\" >&2\n  exit 1\nfi\n\n# The codemod edits files in place, so start from a clean tree and review the diff afterwards.\nif git rev-parse --is-inside-work-tree >/dev/null 2>&1 && [ -n \"$(git status --porcelain)\" ]; then\n  echo \"Error: uncommitted changes; commit or stash them first.\" >&2\n  exit 1\nfi\n\necho \"Migrating $SRC -> $TARGET\"\n# Renames middleware.ts to proxy.ts and the middleware function to proxy.\nnpx @next/codemod@canary middleware-to-proxy .\n\nif [ ! -f \"$TARGET\" ]; then\n  echo \"Error: codemod did not create $TARGET\" >&2\n  exit 1\nfi\nif [ -f \"$SRC\" ]; then\n  echo \"Warning: $SRC still exists; Next.js 16 expects proxy.ts.\" >&2\nfi\n\nif grep -Eq \"export (const|function|async function) proxy\" \"$TARGET\"; then\n  echo \"OK: function renamed to proxy\"\nelse\n  echo \"Warning: no exported proxy function found in $TARGET\" >&2\nfi\n\n# NextMiddleware is the pre-16 type; in Next.js 16 the proxy is typed with NextProxy.\nif grep -n \"NextMiddleware\" \"$TARGET\"; then\n  echo \"Action needed: replace NextMiddleware with NextProxy in $TARGET\"\nelse\n  echo \"OK: no NextMiddleware references left\"\nfi\n"
+    }
+   ],
+   "run": "bash upgrade-to-proxy.sh .",
+   "output": "Migrating middleware.ts -> ./proxy.ts\n(codemod progress output)\nOK: function renamed to proxy\nOK: no NextMiddleware references left"
+  },
+  "complex": {
+   "title": "Migrating an auth-guard middleware to a Next.js 16 proxy",
+   "summary": "Puts the upgrade in a real app: an auth-guard middleware typed with NextMiddleware is moved to proxy.ts by the codemod, retyped with NextProxy, and checked by a separate verify script, all run through an npm script.",
+   "files": [
+    {
+     "path": "middleware.ts",
+     "lang": "ts",
+     "code": "// Pre-Next.js 16 auth guard, typed with NextMiddleware.\n// After the upgrade this file becomes proxy.ts and the function becomes proxy.\nimport { NextResponse } from 'next/server';\nimport type { NextMiddleware } from 'next/server';\n\nexport const middleware: NextMiddleware = (request) => {\n  const session = request.cookies.get('session');\n\n  // Send visitors without a session cookie to the login page.\n  if (!session) {\n    return NextResponse.redirect(new URL('/login', request.url));\n  }\n\n  return NextResponse.next();\n};\n\n// Only guard dashboard routes.\nexport const config = {\n  matcher: ['/dashboard/:path*'],\n};\n"
+    },
+    {
+     "path": "scripts/upgrade-to-proxy.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\n# Moves middleware.ts to the Next.js 16 proxy convention, then retypes it with NextProxy.\nset -euo pipefail\ncd \"$(dirname \"$0\")/..\"\n\nif [ ! -f middleware.ts ]; then\n  echo \"middleware.ts not found; already migrated?\"\n  exit 0\nfi\nif [ -f proxy.ts ]; then\n  echo \"Error: proxy.ts already exists next to middleware.ts\" >&2\n  exit 1\nfi\n\n# Keep the codemod's edits reviewable as a single diff.\nif [ -n \"$(git status --porcelain)\" ]; then\n  echo \"Error: commit or stash your changes before upgrading\" >&2\n  exit 1\nfi\n\necho \"Running middleware-to-proxy codemod\"\n# Renames middleware.ts to proxy.ts and the middleware function to proxy.\nnpx @next/codemod@canary middleware-to-proxy .\n\n# NextMiddleware is the pre-16 type; the proxy is typed with NextProxy.\nif grep -q \"NextMiddleware\" proxy.ts; then\n  # -i.bak works with both GNU and BSD sed; the backup is removed right after.\n  sed -i.bak 's/NextMiddleware/NextProxy/g' proxy.ts\n  rm -f proxy.ts.bak\n  echo \"Retyped proxy.ts with NextProxy\"\nfi\n\nbash scripts/verify-proxy.sh\n"
+    },
+    {
+     "path": "scripts/verify-proxy.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\n# Fails if the project still follows the pre-16 middleware convention.\nset -uo pipefail\ncd \"$(dirname \"$0\")/..\"\n\nstatus=0\n\ncheck() {\n  # $1 = description, $2 = command that must succeed\n  if eval \"$2\" >/dev/null 2>&1; then\n    echo \"PASS  $1\"\n  else\n    echo \"FAIL  $1\"\n    status=1\n  fi\n}\n\ncheck \"proxy.ts exists\" \"[ -f proxy.ts ]\"\ncheck \"middleware.ts removed\" \"[ ! -f middleware.ts ]\"\ncheck \"exports a proxy function\" \"grep -Eq 'export (const|function|async function) proxy' proxy.ts\"\ncheck \"no middleware export left\" \"! grep -Eq 'export (const|function|async function) middleware' proxy.ts\"\ncheck \"typed with NextProxy\" \"grep -q NextProxy proxy.ts\"\ncheck \"no NextMiddleware references\" \"! grep -q NextMiddleware proxy.ts\"\n\nexit $status\n"
+    },
+    {
+     "path": "package.json",
+     "lang": "json",
+     "code": "{\n  \"name\": \"dashboard-app\",\n  \"private\": true,\n  \"scripts\": {\n    \"dev\": \"next dev\",\n    \"build\": \"next build\",\n    \"upgrade:proxy\": \"bash scripts/upgrade-to-proxy.sh\",\n    \"verify:proxy\": \"bash scripts/verify-proxy.sh\"\n  },\n  \"dependencies\": {\n    \"next\": \"^16.0.0\",\n    \"react\": \"^19.0.0\",\n    \"react-dom\": \"^19.0.0\"\n  }\n}\n"
+    }
+   ],
+   "run": "npm run upgrade:proxy",
+   "output": "Running middleware-to-proxy codemod\n(codemod progress output)\nRetyped proxy.ts with NextProxy\nPASS  proxy.ts exists\nPASS  middleware.ts removed\nPASS  exports a proxy function\nPASS  no middleware export left\nPASS  typed with NextProxy\nPASS  no NextMiddleware references"
+  },
+  "checkedAt": "2026-12-11T16:20:57.987Z"
+ },
+ "NextProxy": {
+  "hard": {
+   "title": "Session gate with after-response tracking",
+   "summary": "Uses both proxy arguments: it checks the NextRequest for a session, avoids a redirect loop on /login, and passes event.waitUntil a tracking call whose failure is caught and cannot break the response.",
+   "files": [
+    {
+     "path": "proxy.ts",
+     "lang": "ts",
+     "code": "import type { NextProxy } from \"next/server\";\nimport { NextResponse } from \"next/server\";\n\nconst PUBLIC_PATHS = [\"/login\", \"/favicon.ico\"];\n\nexport const proxy: NextProxy = (request, event) => {\n  const { pathname, search } = request.nextUrl;\n\n  // Without this check, /login would redirect to itself forever.\n  if (PUBLIC_PATHS.includes(pathname)) {\n    return NextResponse.next();\n  }\n\n  // An empty cookie value is falsy, so it is treated like a missing cookie.\n  const session = request.cookies.get(\"session\")?.value;\n  if (!session) {\n    const loginUrl = new URL(\"/login\", request.url);\n    // Keep the original target so the login page can send the user back to it.\n    loginUrl.searchParams.set(\"from\", pathname + search);\n    console.log(`[proxy] no session for ${pathname}, redirecting to /login`);\n    return NextResponse.redirect(loginUrl);\n  }\n\n  // waitUntil runs this work after the response is sent, so it does not delay the page.\n  event.waitUntil(\n    fetch(new URL(\"/api/track\", request.url), {\n      method: \"POST\",\n      headers: { \"content-type\": \"application/json\" },\n      body: JSON.stringify({ pathname, at: new Date().toISOString() }),\n    })\n      .then((res) => console.log(`[proxy] tracked ${pathname} (${res.status})`))\n      // A failed tracking call is logged here. It never turns into a broken page.\n      .catch((err: Error) => console.error(`[proxy] tracking failed: ${err.message}`)),\n  );\n\n  return NextResponse.next();\n};\n\n// /api is excluded: the server-side tracking fetch has no cookie and would be redirected.\nexport const config = {\n  matcher: [\"/((?!api|_next/static|_next/image).*)\"],\n};\n"
+    },
+    {
+     "path": "app/api/track/route.ts",
+     "lang": "ts",
+     "code": "export async function POST(request: Request) {\n  const { pathname, at } = (await request.json()) as { pathname: string; at: string };\n  console.log(`[track] ${at} visit ${pathname}`);\n  return new Response(null, { status: 204 });\n}\n"
+    }
+   ],
+   "run": "npm run dev   # then: curl -I http://localhost:3000/dashboard ; curl -I -b session=abc http://localhost:3000/dashboard",
+   "output": "[proxy] no session for /dashboard, redirecting to /login\n[track] 2025-01-01T10:00:00.000Z visit /dashboard\n[proxy] tracked /dashboard (204)"
+  },
+  "complex": {
+   "title": "Role-based admin area with audit logging",
+   "summary": "Builds a small project around the proxy: a session parser that reports missing, malformed and expired cookies, role checks for /admin, user headers passed on to a server component, and audit entries sent through event.waitUntil to an API route.",
+   "files": [
+    {
+     "path": "lib/session.ts",
+     "lang": "ts",
+     "code": "export type Session = { user: string; role: \"admin\" | \"viewer\"; exp: number };\n\nexport type SessionResult =\n  | { ok: true; session: Session }\n  | { ok: false; reason: \"missing\" | \"malformed\" | \"expired\" };\n\n// The cookie holds base64-encoded JSON, for example {\"user\":\"ada\",\"role\":\"admin\",\"exp\":4102444800}.\nexport function readSession(raw: string | undefined, now = Date.now()): SessionResult {\n  if (!raw) return { ok: false, reason: \"missing\" };\n  try {\n    const data = JSON.parse(atob(raw)) as Partial<Session>;\n    const validRole = data.role === \"admin\" || data.role === \"viewer\";\n    if (typeof data.user !== \"string\" || !validRole || typeof data.exp !== \"number\") {\n      return { ok: false, reason: \"malformed\" };\n    }\n    // exp is in seconds, as in a JWT.\n    if (data.exp * 1000 <= now) return { ok: false, reason: \"expired\" };\n    return { ok: true, session: data as Session };\n  } catch {\n    // atob or JSON.parse threw: the cookie is not valid base64 JSON.\n    return { ok: false, reason: \"malformed\" };\n  }\n}\n"
+    },
+    {
+     "path": "lib/audit.ts",
+     "lang": "ts",
+     "code": "export type AuditEntry = {\n  user: string;\n  path: string;\n  decision: \"allow\" | \"deny\";\n  at: string;\n};\n\n// This never rejects. It runs inside waitUntil, so any error is logged here.\nexport async function sendAudit(entry: AuditEntry, origin: string): Promise<void> {\n  try {\n    const res = await fetch(new URL(\"/api/audit\", origin), {\n      method: \"POST\",\n      headers: { \"content-type\": \"application/json\" },\n      body: JSON.stringify(entry),\n    });\n    if (!res.ok) console.error(`[audit] rejected with status ${res.status}`);\n  } catch (err) {\n    console.error(`[audit] endpoint unreachable: ${(err as Error).message}`);\n  }\n}\n"
+    },
+    {
+     "path": "proxy.ts",
+     "lang": "ts",
+     "code": "import type { NextProxy } from \"next/server\";\nimport { NextResponse } from \"next/server\";\nimport { readSession } from \"./lib/session\";\nimport { sendAudit } from \"./lib/audit\";\n\nexport const proxy: NextProxy = (request, event) => {\n  const { pathname, search } = request.nextUrl;\n  const result = readSession(request.cookies.get(\"session\")?.value);\n\n  if (!result.ok) {\n    const login = new URL(\"/login\", request.url);\n    login.searchParams.set(\"from\", pathname + search);\n    login.searchParams.set(\"reason\", result.reason);\n    const res = NextResponse.redirect(login);\n    // Delete a malformed or expired cookie so the browser stops sending it.\n    if (result.reason !== \"missing\") res.cookies.delete(\"session\");\n    console.log(`[proxy] ${result.reason} session on ${pathname}`);\n    return res;\n  }\n\n  const { user, role } = result.session;\n  const isAdminArea = pathname.startsWith(\"/admin\");\n  const allowed = !isAdminArea || role === \"admin\";\n\n  if (isAdminArea) {\n    // The audit write runs after the response is sent, so the user does not wait for it.\n    event.waitUntil(\n      sendAudit(\n        { user, path: pathname, decision: allowed ? \"allow\" : \"deny\", at: new Date().toISOString() },\n        request.nextUrl.origin,\n      ),\n    );\n  }\n\n  if (!allowed) {\n    return new NextResponse(\"Forbidden: admin role required\", { status: 403 });\n  }\n\n  // Pass the user identity on to server components as request headers.\n  const headers = new Headers(request.headers);\n  headers.set(\"x-user\", user);\n  headers.set(\"x-role\", role);\n  return NextResponse.next({ request: { headers } });\n};\n\n// /login and /api are not matched, so the audit fetch and the login page are not gated.\nexport const config = {\n  matcher: [\"/dashboard/:path*\", \"/admin/:path*\"],\n};\n"
+    },
+    {
+     "path": "app/api/audit/route.ts",
+     "lang": "ts",
+     "code": "import type { AuditEntry } from \"../../../lib/audit\";\n\nexport async function POST(request: Request) {\n  const entry = (await request.json()) as AuditEntry;\n  console.log(`[audit] ${entry.at} ${entry.user} ${entry.decision.toUpperCase()} ${entry.path}`);\n  return new Response(null, { status: 204 });\n}\n"
+    },
+    {
+     "path": "app/admin/page.tsx",
+     "lang": "tsx",
+     "code": "import { headers } from \"next/headers\";\n\nexport default async function AdminPage() {\n  // These headers were set by proxy.ts through NextResponse.next({ request: { headers } }).\n  const h = await headers();\n  return (\n    <main>\n      <h1>Admin console</h1>\n      <p>\n        Signed in as {h.get(\"x-user\")} ({h.get(\"x-role\")})\n      </p>\n    </main>\n  );\n}\n"
+    }
+   ],
+   "run": "npm run dev   # then: curl -b \"session=$(echo -n '{\"user\":\"bob\",\"role\":\"viewer\",\"exp\":4102444800}' | base64)\" http://localhost:3000/admin",
+   "output": "Forbidden: admin role required\n\n(server log)\n[audit] 2025-01-01T10:00:00.000Z bob DENY /admin"
+  },
+  "checkedAt": "2026-12-11T16:21:13.090Z"
  },
  "NextRequest": {
   "hard": {
@@ -10314,6 +10623,60 @@
    "output": "GET /blog/hello-world -> 308 redirect to /blog/welcome\nGET /old-posts/nextjs-tips -> 308 redirect to /blog/nextjs-tips-2025\nGET /old-posts/missing -> 404 Not found\nGET /blog/welcome -> renders <h1>welcome</h1>"
   },
   "checkedAt": "2026-12-05T03:47:38.856Z"
+ },
+ "poweredByHeader": {
+  "hard": {
+   "title": "Env-controlled poweredByHeader with a header check script",
+   "summary": "Turns poweredByHeader into an environment-driven switch and adds a script that fetches the running app and reports whether x-powered-by is really gone, handling the case where the server is not reachable.",
+   "files": [
+    {
+     "path": "next.config.ts",
+     "lang": "ts",
+     "code": "import type { NextConfig } from \"next\";\n\n// Header is removed by default; set SHOW_POWERED_BY=true only for local debugging.\nconst showPoweredBy = process.env.SHOW_POWERED_BY === \"true\";\n\nconst nextConfig: NextConfig = {\n  // false removes the x-powered-by header from every response\n  poweredByHeader: showPoweredBy,\n};\n\nexport default nextConfig;\n"
+    },
+    {
+     "path": "scripts/check-header.ts",
+     "lang": "ts",
+     "code": "// Usage: npx tsx scripts/check-header.ts [url]\nconst url = process.argv[2] ?? \"http://localhost:3000/\";\n\nasync function main(): Promise<void> {\n  let res: Response;\n  try {\n    // redirect: \"manual\" so we inspect the app's own response, not a redirect target\n    res = await fetch(url, { redirect: \"manual\" });\n  } catch {\n    console.error(`Could not reach ${url}. Start the app first: npx next build && npx next start`);\n    process.exitCode = 1;\n    return;\n  }\n\n  const powered = res.headers.get(\"x-powered-by\");\n  console.log(`GET ${url} -> ${res.status}`);\n\n  if (powered === null) {\n    console.log(\"x-powered-by: (absent) - poweredByHeader: false is in effect\");\n  } else {\n    console.log(`x-powered-by: ${powered} - header is still being sent`);\n    process.exitCode = 1;\n  }\n\n  // Hiding the framework name is not a security fix on its own.\n  console.log(\"Reminder: this only hides the framework; keep dependencies patched.\");\n}\n\nmain();\n"
+    }
+   ],
+   "run": "npx next build && (npx next start &) && sleep 5 && npx tsx scripts/check-header.ts",
+   "output": "GET http://localhost:3000/ -> 200\nx-powered-by: (absent) - poweredByHeader: false is in effect\nReminder: this only hides the framework; keep dependencies patched."
+  },
+  "complex": {
+   "title": "Status page app with a header audit across routes",
+   "summary": "Builds a small app with a page and a JSON API route, all served without x-powered-by, plus an audit script that checks every route and fails the run if any response still names the framework.",
+   "files": [
+    {
+     "path": "next.config.ts",
+     "lang": "ts",
+     "code": "import type { NextConfig } from \"next\";\n\nconst nextConfig: NextConfig = {\n  // Applies to pages and route handlers alike: no x-powered-by header anywhere.\n  poweredByHeader: false,\n};\n\nexport default nextConfig;\n"
+    },
+    {
+     "path": "app/layout.tsx",
+     "lang": "tsx",
+     "code": "import type { ReactNode } from \"react\";\n\nexport const metadata = { title: \"Service Status\" };\n\nexport default function RootLayout({ children }: { children: ReactNode }) {\n  return (\n    <html lang=\"en\">\n      <body>{children}</body>\n    </html>\n  );\n}\n"
+    },
+    {
+     "path": "app/page.tsx",
+     "lang": "tsx",
+     "code": "export default function StatusPage() {\n  return (\n    <main>\n      <h1>Service Status</h1>\n      <p>All systems operational.</p>\n      <p>\n        Machine-readable status: <a href=\"/api/status\">/api/status</a>\n      </p>\n    </main>\n  );\n}\n"
+    },
+    {
+     "path": "app/api/status/route.ts",
+     "lang": "ts",
+     "code": "// Route handler: its responses also go out without x-powered-by.\nexport async function GET(): Promise<Response> {\n  return Response.json({\n    ok: true,\n    checkedAt: new Date().toISOString(),\n  });\n}\n"
+    },
+    {
+     "path": "scripts/audit-headers.ts",
+     "lang": "ts",
+     "code": "// Usage: npx tsx scripts/audit-headers.ts [baseUrl]\nconst baseUrl = process.argv[2] ?? \"http://localhost:3000\";\nconst routes = [\"/\", \"/api/status\", \"/does-not-exist\"]; // include a 404 page too\n\ntype Result = { route: string; status: number | null; poweredBy: string | null; error?: string };\n\nasync function audit(route: string): Promise<Result> {\n  try {\n    const res = await fetch(new URL(route, baseUrl), { redirect: \"manual\" });\n    return { route, status: res.status, poweredBy: res.headers.get(\"x-powered-by\") };\n  } catch (err) {\n    return { route, status: null, poweredBy: null, error: (err as Error).message };\n  }\n}\n\nasync function main(): Promise<void> {\n  const results = await Promise.all(routes.map(audit));\n  let failures = 0;\n\n  for (const r of results) {\n    if (r.error) {\n      failures++;\n      console.log(`FAIL ${r.route} unreachable (${r.error})`);\n    } else if (r.poweredBy !== null) {\n      failures++;\n      console.log(`FAIL ${r.route} ${r.status} x-powered-by: ${r.poweredBy}`);\n    } else {\n      console.log(`PASS ${r.route} ${r.status} no x-powered-by`);\n    }\n  }\n\n  console.log(`${results.length - failures}/${results.length} routes clean`);\n  // Hiding the header is only obscurity, not a security fix by itself.\n  if (failures > 0) process.exitCode = 1;\n}\n\nmain();\n"
+    }
+   ],
+   "run": "npx next build && (npx next start &) && sleep 5 && npx tsx scripts/audit-headers.ts",
+   "output": "PASS / 200 no x-powered-by\nPASS /api/status 200 no x-powered-by\nPASS /does-not-exist 404 no x-powered-by\n3/3 routes clean"
+  },
+  "checkedAt": "2026-12-11T16:20:46.195Z"
  },
  "preconnect": {
   "hard": {
@@ -13706,6 +14069,50 @@
   },
   "checkedAt": "2026-12-05T06:01:13.751Z"
  },
+ "unstable_after": {
+  "hard": {
+   "title": "Per-request render log with failure-safe callbacks",
+   "summary": "Builds on the simple example: the page opts into request-time rendering, because unstable_after alone does not make a route dynamic, and each scheduled callback catches its own errors so a broken side effect cannot affect the page that was already sent.",
+   "files": [
+    {
+     "path": "app/report/page.tsx",
+     "lang": "tsx",
+     "code": "import { headers } from 'next/headers'\nimport { unstable_after } from 'next/server'\n\n// Gotcha: unstable_after does NOT make a route dynamic. If this page used no\n// request-time API, Next.js could prerender it at build time. The callbacks\n// would then run once during `next build` instead of after each request.\n// Reading headers() makes Next.js render this page per request.\nasync function readUserAgent(): Promise<string> {\n  const h = await headers()\n  return h.get('user-agent') ?? 'unknown'\n}\n\n// Wraps unstable_after so every callback handles its own failures.\n// The card types the callback as () => void, so this wrapper stays synchronous.\nfunction scheduleLog(label: string, work: () => string): void {\n  unstable_after(() => {\n    try {\n      console.log(`[after] ${label}: ${work()}`)\n    } catch (error) {\n      // This code runs after the response finishes. The visitor already has the page,\n      // so the only thing left to do is record the failure.\n      const message = error instanceof Error ? error.message : String(error)\n      console.error(`[after] ${label} failed: ${message}`)\n    }\n  })\n}\n\nconst rows = [\n  { region: 'EU', sales: 42 },\n  { region: 'US', sales: 57 },\n  { region: 'APAC', sales: 19 },\n]\n\nexport default async function ReportPage() {\n  const startedAt = Date.now()\n  const userAgent = await readUserAgent()\n  const total = rows.reduce((sum, row) => sum + row.sales, 0)\n\n  // Date.now() runs inside the callback, so the log shows the time until the response finished.\n  scheduleLog('timing', () => `report finished ${Date.now() - startedAt}ms after start (ua=${userAgent})`)\n\n  // This side effect fails on purpose. The page still renders normally.\n  scheduleLog('threshold-alert', () => {\n    if (total > 100) throw new Error(`total ${total} exceeds alert limit 100`)\n    return `total ${total} within limit`\n  })\n\n  return (\n    <main>\n      <h1>Sales report</h1>\n      <ul>\n        {rows.map((row) => (\n          <li key={row.region}>\n            {row.region}: {row.sales}\n          </li>\n        ))}\n      </ul>\n      <p>Total: {total}</p>\n    </main>\n  )\n}\n"
+    }
+   ],
+   "run": "npm run dev  # then request the page: curl http://localhost:3000/report",
+   "output": "Browser/curl: the Sales report HTML with EU: 42, US: 57, APAC: 19, Total: 118\nServer terminal (illustrative; the timing number will vary):\n[after] timing: report finished 14ms after start (ua=curl/8.4.0)\n[after] threshold-alert failed: total 118 exceeds alert limit 100"
+  },
+  "complex": {
+   "title": "Product analytics that never delays the shop",
+   "summary": "Uses unstable_after across a small shop feature. A Server Component records product views, a Server Function records add-to-cart events and a Route Handler logs who read the stats. A shared analytics module keeps every side effect off the response path and isolates its failures.",
+   "files": [
+    {
+     "path": "lib/analytics.ts",
+     "lang": "ts",
+     "code": "// Minimal in-memory analytics store for one dev server process.\n// In production you would send these events to a real analytics service.\nexport type AnalyticsEvent = {\n  name: 'product_view' | 'add_to_cart'\n  productId: string\n  at: string\n}\n\nconst events: AnalyticsEvent[] = []\n\n// Every call site passes this to unstable_after, so this function runs after the response.\n// It catches its own errors because nothing is left to report them to the user.\nexport function track(name: AnalyticsEvent['name'], productId: string): void {\n  try {\n    if (!productId) throw new Error(`missing productId for ${name}`)\n    const event: AnalyticsEvent = { name, productId, at: new Date().toISOString() }\n    events.push(event)\n    console.log(`[analytics] ${event.name} product=${event.productId}`)\n  } catch (error) {\n    console.error(`[analytics] dropped event: ${error instanceof Error ? error.message : String(error)}`)\n  }\n}\n\nexport function summary(): Record<string, Record<string, number>> {\n  const result: Record<string, Record<string, number>> = {}\n  for (const event of events) {\n    result[event.productId] ??= {}\n    result[event.productId][event.name] = (result[event.productId][event.name] ?? 0) + 1\n  }\n  return result\n}\n"
+    },
+    {
+     "path": "app/products/[id]/actions.ts",
+     "lang": "ts",
+     "code": "'use server'\n\nimport { unstable_after } from 'next/server'\nimport { track } from '../../../lib/analytics'\n\n// Server Function: the cart update is the real work.\n// Analytics is scheduled so it does not slow down the form submission.\nexport async function addToCart(formData: FormData): Promise<void> {\n  const productId = String(formData.get('productId') ?? '')\n\n  console.log(`[cart] added ${productId}`)\n\n  unstable_after(() => {\n    track('add_to_cart', productId)\n  })\n}\n"
+    },
+    {
+     "path": "app/products/[id]/page.tsx",
+     "lang": "tsx",
+     "code": "import { unstable_after } from 'next/server'\nimport { track } from '../../../lib/analytics'\nimport { addToCart } from './actions'\n\nconst products: Record<string, { name: string; price: number }> = {\n  mug: { name: 'Coffee Mug', price: 12 },\n  shirt: { name: 'Logo T-Shirt', price: 25 },\n}\n\n// This dynamic segment has no generateStaticParams, so it renders per request.\n// Gotcha: unstable_after does not make a route dynamic by itself. If this page were\n// prerendered, the view event below would fire during the build, not on each visit.\nexport default async function ProductPage({ params }: { params: Promise<{ id: string }> }) {\n  const { id } = await params\n  const product = products[id]\n\n  // Unknown products are not tracked, so the stats contain no junk product ids.\n  if (!product) {\n    return <p>Product not found.</p>\n  }\n\n  unstable_after(() => {\n    track('product_view', id)\n  })\n\n  return (\n    <main>\n      <h1>{product.name}</h1>\n      <p>${product.price}</p>\n      <form action={addToCart}>\n        <input type=\"hidden\" name=\"productId\" value={id} />\n        <button type=\"submit\">Add to cart</button>\n      </form>\n    </main>\n  )\n}\n"
+    },
+    {
+     "path": "app/api/analytics/route.ts",
+     "lang": "ts",
+     "code": "import { unstable_after } from 'next/server'\nimport { summary } from '../../../lib/analytics'\n\n// Route Handler that exposes the collected counts.\n// The audit log about who read them is written after the JSON response is sent.\nexport async function GET(request: Request): Promise<Response> {\n  const body = summary()\n  const reader = request.headers.get('user-agent') ?? 'unknown'\n\n  unstable_after(() => {\n    console.log(`[audit] analytics summary read by ${reader}`)\n  })\n\n  return Response.json(body)\n}\n"
+    }
+   ],
+   "run": "npm run dev  # visit http://localhost:3000/products/mug twice and click Add to cart, then run: curl http://localhost:3000/api/analytics",
+   "output": "Server terminal (illustrative; your log order may vary):\n[analytics] product_view product=mug\n[analytics] product_view product=mug\n[cart] added mug\n[analytics] add_to_cart product=mug\n[audit] analytics summary read by curl/8.4.0\n\ncurl output (example):\n{\"mug\":{\"product_view\":2,\"add_to_cart\":1}}\n\nThe page may re-render after the form submission and record an extra product_view, so the exact counts can differ."
+  },
+  "checkedAt": "2026-12-11T15:52:01.215Z"
+ },
  "unstable_cache": {
   "hard": {
    "title": "Cached user lookup route with upstream error handling",
@@ -14387,6 +14794,60 @@
   },
   "checkedAt": "2026-12-05T03:50:43.884Z"
  },
+ "usePathname": {
+  "hard": {
+   "title": "Active navigation with null, rewrite and Suspense handling",
+   "summary": "Builds on the simple example by matching nested routes, handling a null pathname, deferring pathname text until after mount for rewrites, wrapping the hook in Suspense, and showing that the pathname excludes the query string.",
+   "files": [
+    {
+     "path": "components/active-nav.tsx",
+     "lang": "tsx",
+     "code": "'use client';\nimport { Suspense, useEffect, useState } from 'react';\nimport Link from 'next/link';\nimport { usePathname } from 'next/navigation';\n\nconst LINKS = [\n  { href: '/', label: 'Home' },\n  { href: '/dashboard', label: 'Dashboard' },\n  { href: '/dashboard/settings', label: 'Settings' },\n];\n\n// '/' must match exactly, or it would be active on every page.\nfunction isActive(pathname: string, href: string): boolean {\n  if (href === '/') return pathname === '/';\n  return pathname === href || pathname.startsWith(href + '/');\n}\n\nfunction ActiveNav() {\n  // No arguments. Returns e.g. '/dashboard/settings' for /dashboard/settings?tab=billing.\n  const pathname = usePathname();\n\n  // Rewrites can make the server and browser pathnames differ.\n  // Show the raw pathname only after mount to avoid a hydration mismatch.\n  const [mounted, setMounted] = useState(false);\n  useEffect(() => {\n    setMounted(true);\n  }, []);\n\n  // Pages Router compatibility: pathname can be null while the router initializes.\n  if (pathname === null) return <p>Router is initializing…</p>;\n\n  return (\n    <header>\n      <nav aria-label=\"Main\">\n        {LINKS.map((link) => (\n          <Link\n            key={link.href}\n            href={link.href}\n            aria-current={pathname === link.href ? 'page' : undefined}\n            style={{ marginRight: 12, fontWeight: isActive(pathname, link.href) ? 700 : 400 }}\n          >\n            {link.label}\n          </Link>\n        ))}\n      </nav>\n      <p>{mounted ? `Current pathname: ${pathname}` : 'Resolving location…'}</p>\n    </header>\n  );\n}\n\n// With Cache Components and unresolved dynamic params, the hook may need a Suspense boundary.\nexport function ActiveNavBoundary() {\n  return (\n    <Suspense fallback={<p>Loading navigation…</p>}>\n      <ActiveNav />\n    </Suspense>\n  );\n}\n"
+    },
+    {
+     "path": "app/layout.tsx",
+     "lang": "tsx",
+     "code": "import type { ReactNode } from 'react';\nimport { ActiveNavBoundary } from '../components/active-nav';\n\nexport default function RootLayout({ children }: { children: ReactNode }) {\n  return (\n    <html lang=\"en\">\n      <body>\n        <ActiveNavBoundary />\n        {children}\n      </body>\n    </html>\n  );\n}\n"
+    }
+   ],
+   "run": "npm run dev  # then open http://localhost:3000/dashboard/settings?tab=billing",
+   "output": "Home  **Dashboard**  **Settings**   (Settings has aria-current=\"page\")\nCurrent pathname: /dashboard/settings"
+  },
+  "complex": {
+   "title": "Dashboard shell: sidebar, breadcrumbs and page-view tracking",
+   "summary": "Uses the pathname in a real dashboard layout: pure route helpers drive sidebar active state and breadcrumbs, and an effect logs a page view each time client navigation changes the pathname.",
+   "files": [
+    {
+     "path": "lib/nav.ts",
+     "lang": "ts",
+     "code": "export type NavItem = { href: string; label: string };\nexport type Crumb = { href: string; label: string };\n\nexport const NAV_ITEMS: NavItem[] = [\n  { href: '/dashboard', label: 'Overview' },\n  { href: '/dashboard/projects', label: 'Projects' },\n  { href: '/dashboard/billing', label: 'Billing' },\n  { href: '/dashboard/settings', label: 'Settings' },\n];\n\n// 'page' = exact match, 'section' = a nested route under the item.\nexport function matchState(pathname: string, href: string): 'page' | 'section' | null {\n  if (pathname === href) return 'page';\n  // Overview is the dashboard root, so it should not light up for every child route.\n  if (href !== '/dashboard' && pathname.startsWith(href + '/')) return 'section';\n  return null;\n}\n\nconst LABELS: Record<string, string> = Object.fromEntries(\n  NAV_ITEMS.map((item) => [item.href, item.label]),\n);\n\n// '/dashboard/projects/acme-site' -> Overview / Projects / acme site\nexport function buildBreadcrumbs(pathname: string): Crumb[] {\n  const segments = pathname.split('/').filter(Boolean);\n  return segments.map((segment, i) => {\n    const href = '/' + segments.slice(0, i + 1).join('/');\n    return { href, label: LABELS[href] ?? decodeURIComponent(segment).replace(/-/g, ' ') };\n  });\n}\n"
+    },
+    {
+     "path": "components/sidebar.tsx",
+     "lang": "tsx",
+     "code": "'use client';\nimport Link from 'next/link';\nimport { usePathname } from 'next/navigation';\nimport { NAV_ITEMS, matchState } from '../lib/nav';\n\nexport function Sidebar() {\n  const pathname = usePathname();\n\n  return (\n    <aside>\n      <nav aria-label=\"Dashboard\">\n        <ul style={{ listStyle: 'none', padding: 0 }}>\n          {NAV_ITEMS.map((item) => {\n            // null only while a Pages Router-compatible router initializes: nothing is active yet.\n            const state = pathname ? matchState(pathname, item.href) : null;\n            return (\n              <li key={item.href}>\n                <Link\n                  href={item.href}\n                  aria-current={state === 'page' ? 'page' : state === 'section' ? 'true' : undefined}\n                  style={{ fontWeight: state ? 700 : 400 }}\n                >\n                  {item.label}\n                </Link>\n              </li>\n            );\n          })}\n        </ul>\n      </nav>\n    </aside>\n  );\n}\n"
+    },
+    {
+     "path": "components/breadcrumbs.tsx",
+     "lang": "tsx",
+     "code": "'use client';\nimport { useEffect, useState } from 'react';\nimport Link from 'next/link';\nimport { usePathname } from 'next/navigation';\nimport { buildBreadcrumbs } from '../lib/nav';\n\nexport function Breadcrumbs() {\n  const pathname = usePathname();\n  const [mounted, setMounted] = useState(false);\n  useEffect(() => {\n    setMounted(true);\n  }, []);\n\n  // Breadcrumbs echo raw URL segments, which can differ between server and browser under rewrites.\n  // Render a neutral placeholder until mount so hydration always matches.\n  if (!mounted || pathname === null) return <p aria-hidden=\"true\">&nbsp;</p>;\n\n  const crumbs = buildBreadcrumbs(pathname);\n  return (\n    <nav aria-label=\"Breadcrumb\">\n      <ol style={{ display: 'flex', gap: 8, listStyle: 'none', padding: 0 }}>\n        {crumbs.map((crumb, i) => {\n          const last = i === crumbs.length - 1;\n          return (\n            <li key={crumb.href}>\n              {last ? <span aria-current=\"page\">{crumb.label}</span> : <Link href={crumb.href}>{crumb.label}</Link>}\n              {!last && ' /'}\n            </li>\n          );\n        })}\n      </ol>\n    </nav>\n  );\n}\n"
+    },
+    {
+     "path": "components/page-view-tracker.tsx",
+     "lang": "tsx",
+     "code": "'use client';\nimport { useEffect } from 'react';\nimport { usePathname } from 'next/navigation';\n\nexport function PageViewTracker() {\n  const pathname = usePathname();\n\n  // Runs after each client navigation that changes the pathname.\n  // Query-only changes (?tab=...) do not re-run it, because the pathname excludes the query string.\n  useEffect(() => {\n    if (pathname === null) return;\n    console.info(`[pageview] ${pathname}`);\n  }, [pathname]);\n\n  return null;\n}\n"
+    },
+    {
+     "path": "app/dashboard/layout.tsx",
+     "lang": "tsx",
+     "code": "import { Suspense, type ReactNode } from 'react';\nimport { Sidebar } from '../../components/sidebar';\nimport { Breadcrumbs } from '../../components/breadcrumbs';\nimport { PageViewTracker } from '../../components/page-view-tracker';\n\nexport default function DashboardLayout({ children }: { children: ReactNode }) {\n  return (\n    <div style={{ display: 'grid', gridTemplateColumns: '200px 1fr', gap: 24 }}>\n      {/* With Cache Components and unresolved dynamic params, pathname readers may need Suspense. */}\n      <Suspense fallback={<aside>Loading menu…</aside>}>\n        <Sidebar />\n      </Suspense>\n      <main>\n        <Suspense fallback={null}>\n          <Breadcrumbs />\n          <PageViewTracker />\n        </Suspense>\n        {children}\n      </main>\n    </div>\n  );\n}\n"
+    }
+   ],
+   "run": "npm run dev  # then open http://localhost:3000/dashboard/projects/acme-site?tab=members",
+   "output": "Sidebar: Overview  **Projects** (aria-current=\"true\")  Billing  Settings\nBreadcrumbs: Overview / Projects / acme site\nBrowser console: [pageview] /dashboard/projects/acme-site"
+  },
+  "checkedAt": "2026-12-11T16:20:45.087Z"
+ },
  "userAgent": {
   "hard": {
    "title": "Proxy that tags requests and handles unknown browsers",
@@ -14479,6 +14940,55 @@
    "output": "Browser console (dev): [vitals] TTFB=38.2 (navigate)\nServer terminal after ~2s: [analytics] TTFB avg=38.2 n=1"
   },
   "checkedAt": "2026-12-05T03:50:39.400Z"
+ },
+ "useRouter": {
+  "hard": {
+   "title": "Guarded navigation console",
+   "summary": "Exercises every router method (push, replace, prefetch, back, forward, refresh) and rejects untrusted, user-typed URLs before they reach push or replace.",
+   "files": [
+    {
+     "path": "app/page.tsx",
+     "lang": "tsx",
+     "code": "'use client';\nimport { useState } from 'react';\nimport { useRouter } from 'next/navigation';\n\n// Accept only same-site, root-relative paths. Anything else is treated as untrusted.\nfunction toSafePath(raw: string): string | null {\n  const value = raw.trim();\n  // \"//evil.com\" and \"/\\\\evil.com\" are read by browsers as links to another host.\n  if (!value.startsWith('/') || value.startsWith('//') || value.includes('\\\\')) return null;\n  try {\n    const base = 'http://internal.invalid';\n    const url = new URL(value, base);\n    // If resolving the path changed the origin, it was not a local path.\n    return url.origin === base ? url.pathname + url.search + url.hash : null;\n  } catch {\n    return null;\n  }\n}\n\nexport default function NavConsole() {\n  const router = useRouter();\n  const [target, setTarget] = useState('/dashboard/techy');\n  const [status, setStatus] = useState('Ready');\n\n  function go(method: 'push' | 'replace' | 'prefetch') {\n    const safe = toSafePath(target);\n    if (!safe) {\n      setStatus(`Blocked unsafe target: ${JSON.stringify(target)}`);\n      return;\n    }\n    // push adds a history entry. replace overwrites the current entry. prefetch only warms the route.\n    router[method](safe);\n    setStatus(`${method}(${safe})`);\n  }\n\n  return (\n    <main>\n      <input value={target} onChange={(e) => setTarget(e.target.value)} aria-label=\"Target path\" />\n      <button onClick={() => go('push')}>Push</button>\n      <button onClick={() => go('replace')}>Replace</button>\n      <button onClick={() => go('prefetch')}>Prefetch</button>\n      <button onClick={() => { router.back(); setStatus('back()'); }}>Back</button>\n      <button onClick={() => { router.forward(); setStatus('forward()'); }}>Forward</button>\n      {/* refresh re-renders Server Components for the current route. Client state such as `target` is kept. */}\n      <button onClick={() => { router.refresh(); setStatus('refresh()'); }}>Refresh</button>\n      <p role=\"status\">{status}</p>\n    </main>\n  );\n}\n"
+    }
+   ],
+   "run": "npm run dev  # open http://localhost:3000 (app/page.tsx)",
+   "output": "Clicking Prefetch shows: prefetch(/dashboard/techy). After typing //evil.com and clicking Push, it shows: Blocked unsafe target: \"//evil.com\""
+  },
+  "complex": {
+   "title": "Login with a safe returnTo redirect",
+   "summary": "In a real sign-in flow, useRouter prefetches the destination, uses replace so Back does not return to the login form, and calls refresh so Server Components see the new session cookie. The returnTo value from the query string is validated on both server and client.",
+   "files": [
+    {
+     "path": "lib/safe-path.ts",
+     "lang": "ts",
+     "code": "export const FALLBACK_PATH = '/dashboard';\n\n// Turns an untrusted returnTo value into a same-site path, or falls back.\nexport function toSafeInternalPath(raw: string | null | undefined, fallback = FALLBACK_PATH): string {\n  if (!raw) return fallback;\n  // Protocol-relative (\"//host\") and backslash tricks would leave the site.\n  if (!raw.startsWith('/') || raw.startsWith('//') || raw.includes('\\\\')) return fallback;\n  try {\n    const base = 'http://internal.invalid';\n    const url = new URL(raw, base);\n    if (url.origin !== base) return fallback;\n    return url.pathname + url.search + url.hash;\n  } catch {\n    return fallback;\n  }\n}\n"
+    },
+    {
+     "path": "app/login/page.tsx",
+     "lang": "tsx",
+     "code": "import { toSafeInternalPath } from '@/lib/safe-path';\nimport { LoginForm } from './login-form';\n\nexport default async function LoginPage({\n  searchParams,\n}: {\n  searchParams: Promise<{ returnTo?: string | string[] }>;\n}) {\n  const { returnTo } = await searchParams;\n  const raw = Array.isArray(returnTo) ? returnTo[0] : returnTo;\n  return (\n    <main>\n      <h1>Sign in</h1>\n      {/* The value is cleaned on the server before it reaches the client component. */}\n      <LoginForm returnTo={toSafeInternalPath(raw)} />\n    </main>\n  );\n}\n"
+    },
+    {
+     "path": "app/login/login-form.tsx",
+     "lang": "tsx",
+     "code": "'use client';\nimport { useEffect, useState, type FormEvent } from 'react';\nimport Link from 'next/link';\nimport { useRouter } from 'next/navigation';\nimport { toSafeInternalPath } from '@/lib/safe-path';\n\nexport function LoginForm({ returnTo }: { returnTo: string }) {\n  const router = useRouter();\n  const [error, setError] = useState<string | null>(null);\n  const [pending, setPending] = useState(false);\n  // Check again on the client. Props are data, and push/replace must never receive raw input.\n  const destination = toSafeInternalPath(returnTo);\n\n  // Warm up the destination route while the user types.\n  useEffect(() => {\n    router.prefetch(destination);\n  }, [router, destination]);\n\n  async function onSubmit(event: FormEvent<HTMLFormElement>) {\n    event.preventDefault();\n    const form = new FormData(event.currentTarget);\n    setPending(true);\n    setError(null);\n    const res = await fetch('/api/session', {\n      method: 'POST',\n      headers: { 'Content-Type': 'application/json' },\n      body: JSON.stringify({ email: form.get('email'), password: form.get('password') }),\n    });\n    setPending(false);\n    if (!res.ok) {\n      const body = await res.json();\n      setError(body.error ?? 'Sign-in failed');\n      return;\n    }\n    // replace, not push: pressing Back after login should not show the login form again.\n    router.replace(destination);\n    // Re-run Server Components so they read the new session cookie.\n    router.refresh();\n  }\n\n  return (\n    <form onSubmit={onSubmit}>\n      <input name=\"email\" type=\"email\" placeholder=\"you@example.com\" required />\n      <input name=\"password\" type=\"password\" placeholder=\"demo\" required />\n      <button type=\"submit\" disabled={pending}>{pending ? 'Signing in…' : 'Sign in'}</button>\n      {error && <p role=\"alert\">{error}</p>}\n      <p>After sign-in you will go to {destination}</p>\n      {/* This is plain navigation, so it uses next/link instead of the router. */}\n      <Link href=\"/\">Back to home</Link>\n    </form>\n  );\n}\n"
+    },
+    {
+     "path": "app/api/session/route.ts",
+     "lang": "ts",
+     "code": "import { NextResponse } from 'next/server';\n\n// Demo authentication: any email works, and the password must be \"demo\".\nexport async function POST(request: Request) {\n  const { email, password } = await request.json();\n  if (typeof email !== 'string' || password !== 'demo') {\n    return NextResponse.json({ error: 'Invalid credentials' }, { status: 401 });\n  }\n  const res = NextResponse.json({ ok: true });\n  res.cookies.set('session', email, { httpOnly: true, sameSite: 'lax', path: '/' });\n  return res;\n}\n"
+    },
+    {
+     "path": "app/dashboard/page.tsx",
+     "lang": "tsx",
+     "code": "import Link from 'next/link';\nimport { cookies } from 'next/headers';\n\nexport default async function Dashboard() {\n  const session = (await cookies()).get('session')?.value;\n  if (!session) {\n    return <Link href=\"/login?returnTo=/dashboard\">Sign in to view the dashboard</Link>;\n  }\n  return <h1>Signed in as {session}</h1>;\n}\n"
+    }
+   ],
+   "run": "npm run dev  # open http://localhost:3000/login?returnTo=/dashboard (app/login/page.tsx)",
+   "output": "Signing in with password demo replaces /login with /dashboard, which shows \"Signed in as you@example.com\". With ?returnTo=//evil.com the form shows \"After sign-in you will go to /dashboard\". A wrong password shows \"Invalid credentials\"."
+  },
+  "checkedAt": "2026-12-11T16:20:21.650Z"
  },
  "useSearchParams": {
   "hard": {

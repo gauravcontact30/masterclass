@@ -33,7 +33,8 @@ test("one-API modules fold into their kind's heading, which comes after the modu
   expect(isKindHeading("pkg.one")).toBe(false);
 });
 
-test("the module accordions open the first heading, toggle, and open every heading while filtering", () => {
+// One heading open at a time (user request 2026-12-11), except while filtering, when every heading opens.
+test("the module accordions open the first heading, one at a time, and open every heading while filtering", () => {
   const items = [{ n: "zeros", m: "numpy · Array creation" }, { n: "norm", m: "numpy.linalg" }, { n: "inv", m: "numpy.linalg" }];
   const groups = byModule(items, item => item.m, ["numpy.linalg"]);
   expect(groups.map(group => group.name)).toEqual(["numpy.linalg", "numpy · Array creation"]);
@@ -44,8 +45,14 @@ test("the module accordions open the first heading, toggle, and open every headi
   expect(linalg).toHaveAttribute("aria-expanded", "true");
   expect(screen.getByText("norm")).toBeInTheDocument();
   expect(screen.queryByText("zeros")).not.toBeInTheDocument();
-  fireEvent.click(screen.getByRole("button", { name: /^numpy · Array creation\s*1$/ }));
+  const creation = screen.getByRole("button", { name: /^numpy · Array creation\s*1$/ });
+  fireEvent.click(creation);
   expect(screen.getByText("zeros")).toBeInTheDocument();
+  expect(linalg).toHaveAttribute("aria-expanded", "false");
+  expect(screen.queryByText("norm")).not.toBeInTheDocument();
+  fireEvent.click(linalg);
+  expect(screen.getByText("norm")).toBeInTheDocument();
+  expect(screen.queryByText("zeros")).not.toBeInTheDocument();
   fireEvent.click(linalg);
   expect(screen.queryByText("norm")).not.toBeInTheDocument();
   rerender(view(true));

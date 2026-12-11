@@ -2846,6 +2846,50 @@
   },
   "checkedAt": "2026-12-05T03:05:36.358Z"
  },
+ "ConfigDict.from_attributes": {
+  "hard": {
+   "title": "Validating plain objects, coercion and failure modes",
+   "summary": "Goes past the single happy-path call. It validates class instances, properties and SimpleNamespace objects. It shows lax coercion and that extra attributes are dropped. It catches the ValidationError raised for missing or bad attributes, and for a model that lacks from_attributes.",
+   "files": [
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "from types import SimpleNamespace\n\nfrom pydantic import BaseModel, ConfigDict, ValidationError\n\n\nclass UserRow:\n    \"\"\"Stands in for an ORM row: data lives in attributes, not dict keys.\"\"\"\n\n    def __init__(self, id, local_part, domain, password_hash):\n        self.id = id\n        self.local_part = local_part\n        self.domain = domain\n        self.password_hash = password_hash  # never declared on UserOut, so never exposed\n\n    @property\n    def email(self):\n        # Properties are attributes too, so from_attributes reads them like fields\n        return f\"{self.local_part}@{self.domain}\"\n\n\nclass UserOut(BaseModel):\n    model_config = ConfigDict(from_attributes=True)\n    id: int\n    email: str\n\n\nclass DictOnlyUser(BaseModel):\n    # No from_attributes: this model accepts dicts (or instances of itself) only\n    id: int\n    email: str\n\n\ndef try_validate(model, obj, label):\n    try:\n        result = model.model_validate(obj)\n        print(f\"{label}: OK -> {result!r}\")\n    except ValidationError as exc:\n        for err in exc.errors():\n            print(f\"{label}: FAIL {err['type']} at {err['loc']}\")\n\n\ntry_validate(UserOut, UserRow(1, \"ada\", \"example.com\", \"x9f\"), \"class instance\")\n# Lax mode still applies: the string \"42\" is coerced to int\ntry_validate(UserOut, SimpleNamespace(id=\"42\", email=\"bob@example.com\"), \"coerced id\")\n# A missing attribute is reported as a missing field\ntry_validate(UserOut, SimpleNamespace(id=3), \"missing email\")\ntry_validate(UserOut, SimpleNamespace(id=\"abc\", email=\"c@example.com\"), \"bad id\")\n# Dicts keep working when from_attributes is on\ntry_validate(UserOut, {\"id\": 5, \"email\": \"d@example.com\"}, \"plain dict\")\n# Without the config, an arbitrary object is rejected as a whole\ntry_validate(DictOnlyUser, UserRow(6, \"eve\", \"example.com\", \"h\"), \"no from_attributes\")\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "class instance: OK -> UserOut(id=1, email='ada@example.com')\ncoerced id: OK -> UserOut(id=42, email='bob@example.com')\nmissing email: FAIL missing at ('email',)\nbad id: FAIL int_parsing at ('id',)\nplain dict: OK -> UserOut(id=5, email='d@example.com')\nno from_attributes: FAIL model_type at ()"
+  },
+  "complex": {
+   "title": "Order API response built from SQLite-backed row objects",
+   "summary": "A repository loads nested row objects from SQLite. The from_attributes models turn them into response schemas, including the nested customer and item lists. Internal columns are filtered out, and rows with bad data are reported field by field.",
+   "files": [
+    {
+     "path": "app/models.py",
+     "lang": "py",
+     "code": "from dataclasses import dataclass, field\n\n\n# Row objects shaped like ORM entities: attribute access, nested relations.\n@dataclass\nclass CustomerRow:\n    id: int\n    name: str\n    email: str\n\n\n@dataclass\nclass OrderItemRow:\n    sku: str\n    quantity: int | None  # NULL in the database comes through as None\n    price_cents: int\n\n\n@dataclass\nclass OrderRow:\n    id: int\n    status: str\n    customer: CustomerRow\n    items: list[OrderItemRow] = field(default_factory=list)\n    internal_note: str = \"\"  # staff-only column, must not leak to clients\n"
+    },
+    {
+     "path": "app/repository.py",
+     "lang": "py",
+     "code": "import sqlite3\n\nfrom app.models import CustomerRow, OrderItemRow, OrderRow\n\nSCHEMA_AND_SEED = \"\"\"\nCREATE TABLE customers (id INTEGER PRIMARY KEY, name TEXT NOT NULL, email TEXT NOT NULL);\nCREATE TABLE orders (id INTEGER PRIMARY KEY, customer_id INTEGER, status TEXT, internal_note TEXT);\nCREATE TABLE order_items (id INTEGER PRIMARY KEY, order_id INTEGER, sku TEXT,\n                          quantity INTEGER, price_cents INTEGER);\nINSERT INTO customers VALUES (1, 'Ada', 'ada@example.com');\nINSERT INTO orders VALUES (10, 1, 'paid', 'VIP - comp shipping');\nINSERT INTO orders VALUES (11, 1, 'pending', 'imported from legacy system');\nINSERT INTO order_items VALUES (1, 10, 'KEYBOARD', 2, 4999);\nINSERT INTO order_items VALUES (2, 10, 'MOUSE', 1, 2599);\nINSERT INTO order_items VALUES (3, 11, 'CABLE', NULL, 999);\n\"\"\"\n\n\ndef connect() -> sqlite3.Connection:\n    conn = sqlite3.connect(\":memory:\")\n    conn.executescript(SCHEMA_AND_SEED)\n    return conn\n\n\ndef load_order(conn: sqlite3.Connection, order_id: int) -> OrderRow | None:\n    head = conn.execute(\n        \"SELECT o.id, o.status, o.internal_note, c.id, c.name, c.email \"\n        \"FROM orders o JOIN customers c ON c.id = o.customer_id WHERE o.id = ?\",\n        (order_id,),\n    ).fetchone()\n    if head is None:\n        return None\n    oid, status, note, cid, name, email = head\n    items = [\n        OrderItemRow(sku, qty, price)\n        for sku, qty, price in conn.execute(\n            \"SELECT sku, quantity, price_cents FROM order_items WHERE order_id = ? ORDER BY id\",\n            (order_id,),\n        )\n    ]\n    return OrderRow(oid, status, CustomerRow(cid, name, email), items, note)\n"
+    },
+    {
+     "path": "app/schemas.py",
+     "lang": "py",
+     "code": "from pydantic import BaseModel, ConfigDict\n\n\n# Each nested schema opts in too, so the nested row objects validate from attributes.\nclass CustomerOut(BaseModel):\n    model_config = ConfigDict(from_attributes=True)\n    id: int\n    name: str\n    email: str\n\n\nclass OrderItemOut(BaseModel):\n    model_config = ConfigDict(from_attributes=True)\n    sku: str\n    quantity: int\n    price_cents: int\n\n\nclass OrderOut(BaseModel):\n    model_config = ConfigDict(from_attributes=True)\n    id: int\n    status: str\n    customer: CustomerOut\n    items: list[OrderItemOut]\n    # internal_note is intentionally not declared, so it is never read or returned\n"
+    },
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "from pydantic import ValidationError\n\nfrom app.repository import connect, load_order\nfrom app.schemas import OrderOut\n\n\ndef render_order(conn, order_id: int) -> None:\n    row = load_order(conn, order_id)\n    if row is None:\n        print(f\"order {order_id}: not found\")\n        return\n    try:\n        # The whole object graph (order -> customer, items) is read via attributes\n        out = OrderOut.model_validate(row)\n    except ValidationError as exc:\n        for err in exc.errors():\n            print(f\"order {order_id}: invalid {err['loc']} ({err['type']})\")\n        return\n\n    total = sum(item.quantity * item.price_cents for item in out.items)\n    print(f\"order {out.id} [{out.status}] for {out.customer.name} <{out.customer.email}>\")\n    for item in out.items:\n        print(f\"  {item.quantity} x {item.sku} @ {item.price_cents / 100:.2f}\")\n    print(f\"  total: {total / 100:.2f}\")\n    print(f\"  fields exposed: {sorted(out.model_dump())}\")\n\n\nif __name__ == \"__main__\":\n    conn = connect()\n    for order_id in (10, 11, 99):\n        render_order(conn, order_id)\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "order 10 [paid] for Ada <ada@example.com>\n  2 x KEYBOARD @ 49.99\n  1 x MOUSE @ 25.99\n  total: 125.97\n  fields exposed: ['customer', 'id', 'items', 'status']\norder 11: invalid ('items', 0, 'quantity') (int_type)\norder 99: not found"
+  },
+  "checkedAt": "2026-12-11T16:23:57.175Z"
+ },
  "ConfigDict.hide_input_in_errors": {
   "hard": {
    "title": "Compare visible and hidden input in validation errors",
@@ -4029,6 +4073,55 @@
    "output": "Accepted 3 of 6 requests\n  P1 TEA-GREEN: 120 units (20 cases) -> bin 7\n  P2 MUG-BLUE: 48 units (8 cases) -> bin 12\n  P4 CUP-XL: 24 units (4 cases) -> bin 3\nRejected:\n  PLATE-WHT\n    - quantity: Input should be a multiple of 6\n  BOWL-RED\n    - bin: Input should be a valid integer\n  SPOON-SET\n    - quantity: Input should be less than or equal to 600\n    - bin: Input should be greater than or equal to 1\n    - priority: Input should be less than 5"
   },
   "checkedAt": "2026-12-04T04:34:53.328Z"
+ },
+ "conlist": {
+  "hard": {
+   "title": "Order validation with conlist length bounds",
+   "summary": "Uses conlist's item_type, min_length and max_length next to the recommended Annotated/Field form, and reports which inputs fail and why.",
+   "files": [
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "from typing import Annotated\n\nfrom pydantic import BaseModel, Field, ValidationError, conlist\n\n\nclass Order(BaseModel):\n    # conlist form: the item type, then keyword-only length bounds\n    quantities: conlist(int, min_length=1, max_length=3)\n    # The form recommended today for the same kind of constraint\n    tags: Annotated[list[str], Field(min_length=1, max_length=2)]\n\n\ndef try_order(label: str, data: dict) -> None:\n    try:\n        order = Order(**data)\n        print(f\"{label}: OK quantities={order.quantities} tags={order.tags}\")\n    except ValidationError as exc:\n        for err in exc.errors():\n            # loc holds the field name, plus the list index for item errors\n            loc = \".\".join(str(part) for part in err[\"loc\"])\n            print(f\"{label}: {loc} -> {err['type']}: {err['msg']}\")\n\n\n# Lax mode turns \"2\" into the int 2 before the length check runs\ntry_order(\"valid\", {\"quantities\": [1, \"2\"], \"tags\": [\"rush\"]})\n\n# Exactly max_length items is still allowed\ntry_order(\"boundary\", {\"quantities\": [1, 2, 3], \"tags\": [\"a\", \"b\"]})\n\n# Fewer items than min_length\ntry_order(\"empty\", {\"quantities\": [], \"tags\": [\"rush\"]})\n\n# More items than max_length\ntry_order(\"too_many\", {\"quantities\": [1, 2, 3, 4], \"tags\": [\"rush\"]})\n\n# Every item must still validate as item_type\ntry_order(\"bad_item\", {\"quantities\": [1, \"x\"], \"tags\": [\"rush\"]})\n\n# The Annotated form enforces its bounds the same way\ntry_order(\"tags_over\", {\"quantities\": [1], \"tags\": [\"a\", \"b\", \"c\"]})\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "valid: OK quantities=[1, 2] tags=['rush']\nboundary: OK quantities=[1, 2, 3] tags=['a', 'b']\nempty: quantities -> too_short: List should have at least 1 item after validation, not 0\ntoo_many: quantities -> too_long: List should have at most 3 items after validation, not 4\nbad_item: quantities.1 -> int_parsing: Input should be a valid integer, unable to parse string as an integer\ntags_over: tags -> too_long: List should have at most 2 items after validation, not 3"
+  },
+  "complex": {
+   "title": "Bulk price update endpoint with bounded batches",
+   "summary": "Puts conlist to work as a batch-size guard on nested models in a small price-update service, with the limit kept in config and pinned down by tests.",
+   "files": [
+    {
+     "path": "app/config.py",
+     "lang": "py",
+     "code": "# Largest batch a single bulk request may contain\nMAX_BATCH_SIZE = 3\n\n# Most reason codes a request may carry\nMAX_REASON_CODES = 2\n"
+    },
+    {
+     "path": "app/schemas.py",
+     "lang": "py",
+     "code": "from typing import Annotated\n\nfrom pydantic import BaseModel, Field, conlist\n\nfrom app.config import MAX_BATCH_SIZE, MAX_REASON_CODES\n\n\nclass PriceUpdate(BaseModel):\n    sku: str\n    price: float\n\n\nclass BulkPriceRequest(BaseModel):\n    # Each item is validated as a PriceUpdate, then the whole list is length-checked\n    updates: conlist(PriceUpdate, min_length=1, max_length=MAX_BATCH_SIZE)\n    # The recommended Annotated form, used for a simpler list of strings\n    reason_codes: Annotated[list[str], Field(min_length=1, max_length=MAX_REASON_CODES)]\n"
+    },
+    {
+     "path": "app/service.py",
+     "lang": "py",
+     "code": "from app.schemas import BulkPriceRequest\n\n\nclass PriceBook:\n    def __init__(self, prices: dict[str, float]) -> None:\n        self.prices = dict(prices)\n\n    def apply(self, request: BulkPriceRequest) -> tuple[list[str], list[str]]:\n        \"\"\"Apply a request that is already validated; return (updated, skipped).\"\"\"\n        updated: list[str] = []\n        skipped: list[str] = []\n        # The schema has already bounded the batch size, so this loop stays small\n        for item in request.updates:\n            if item.sku not in self.prices:\n                skipped.append(item.sku)\n                continue\n            self.prices[item.sku] = item.price\n            updated.append(f\"{item.sku}={item.price}\")\n        return updated, skipped\n"
+    },
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "from pydantic import ValidationError\n\nfrom app.schemas import BulkPriceRequest\nfrom app.service import PriceBook\n\nbook = PriceBook({\"A1\": 10.0, \"B2\": 11.0, \"C3\": 5.0})\n\npayloads = {\n    \"valid\": '{\"updates\": [{\"sku\": \"A1\", \"price\": 9.5}, {\"sku\": \"B2\", \"price\": \"12\"}], \"reason_codes\": [\"promo\"]}',\n    \"unknown_sku\": '{\"updates\": [{\"sku\": \"Z9\", \"price\": 1}], \"reason_codes\": [\"promo\"]}',\n    \"empty\": '{\"updates\": [], \"reason_codes\": [\"promo\"]}',\n    \"oversized\": '{\"updates\": [{\"sku\": \"A1\", \"price\": 1}, {\"sku\": \"A1\", \"price\": 2}, '\n                 '{\"sku\": \"A1\", \"price\": 3}, {\"sku\": \"A1\", \"price\": 4}], \"reason_codes\": [\"promo\"]}',\n    \"bad_item\": '{\"updates\": [{\"sku\": \"A1\", \"price\": \"cheap\"}], \"reason_codes\": [\"promo\"]}',\n}\n\nfor label, raw in payloads.items():\n    try:\n        request = BulkPriceRequest.model_validate_json(raw)\n    except ValidationError as exc:\n        # Turn each error into a path such as updates.0.price\n        problems = [\n            \".\".join(str(p) for p in err[\"loc\"]) + \" -> \" + err[\"type\"]\n            for err in exc.errors()\n        ]\n        print(f\"{label}: rejected {'; '.join(problems)}\")\n        continue\n    updated, skipped = book.apply(request)\n    print(f\"{label}: updated {', '.join(updated) or 'none'}; skipped {', '.join(skipped) or 'none'}\")\n\nprint(\"final prices:\", book.prices)\n"
+    },
+    {
+     "path": "tests/test_schemas.py",
+     "lang": "py",
+     "code": "import pytest\nfrom pydantic import ValidationError\n\nfrom app.config import MAX_BATCH_SIZE\nfrom app.schemas import BulkPriceRequest\n\n\ndef make(n: int) -> dict:\n    return {\n        \"updates\": [{\"sku\": f\"S{i}\", \"price\": 1.0} for i in range(n)],\n        \"reason_codes\": [\"promo\"],\n    }\n\n\ndef test_max_batch_is_accepted():\n    assert len(BulkPriceRequest(**make(MAX_BATCH_SIZE)).updates) == MAX_BATCH_SIZE\n\n\ndef test_over_max_is_rejected():\n    with pytest.raises(ValidationError) as info:\n        BulkPriceRequest(**make(MAX_BATCH_SIZE + 1))\n    assert info.value.errors()[0][\"type\"] == \"too_long\"\n\n\ndef test_empty_is_rejected():\n    with pytest.raises(ValidationError) as info:\n        BulkPriceRequest(**make(0))\n    assert info.value.errors()[0][\"type\"] == \"too_short\"\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "valid: updated A1=9.5, B2=12.0; skipped none\nunknown_sku: updated none; skipped Z9\nempty: rejected updates -> too_short\noversized: rejected updates -> too_long\nbad_item: rejected updates.0.price -> float_parsing\nfinal prices: {'A1': 9.5, 'B2': 12.0, 'C3': 5.0}"
+  },
+  "checkedAt": "2026-12-11T16:22:57.054Z"
  },
  "Coordinate": {
   "hard": {
@@ -13341,6 +13434,50 @@
   },
   "checkedAt": "2026-12-04T15:40:48.860Z"
  },
+ "model_dump_json": {
+  "hard": {
+   "title": "Order serialization with aliases, null filtering and a safe round trip",
+   "summary": "Uses model_dump_json's by_alias, exclude_none, exclude_unset, include and indent options on a model with UUID, date and Decimal fields, and shows the round trip with model_validate_json failing unless keys are written with their aliases.",
+   "files": [
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "from datetime import date\nfrom decimal import Decimal\nfrom typing import Optional\nfrom uuid import UUID\n\nfrom pydantic import BaseModel, Field, ValidationError\n\n\nclass Order(BaseModel):\n    # The field is order_id in Python but arrives as orderId over the wire\n    order_id: UUID = Field(alias=\"orderId\")\n    placed: date\n    total: Decimal\n    note: Optional[str] = None\n    coupon: Optional[str] = None\n\n\n# note is passed explicitly as None. coupon is never set.\norder = Order(\n    orderId=UUID(\"12345678-1234-5678-1234-567812345678\"),\n    placed=date(2026, 1, 5),\n    total=Decimal(\"19.90\"),\n    note=None,\n)\n\n# By default the output uses field names. UUID, date and Decimal become JSON strings.\nprint(\"default:     \", order.model_dump_json())\n\n# The output uses alias keys, and every None value is removed\nprint(\"alias/noNone:\", order.model_dump_json(by_alias=True, exclude_none=True))\n\n# exclude_unset keeps note (set explicitly, even to None) and drops coupon (never set)\nprint(\"unset only:  \", order.model_dump_json(exclude_unset=True))\n\n# include picks fields by field name. indent pretty-prints the result.\nprint(\"pretty subset:\")\nprint(order.model_dump_json(include={\"order_id\", \"total\"}, indent=2))\n\n# Edge case: the default output writes order_id, but validation expects orderId\ntry:\n    Order.model_validate_json(order.model_dump_json())\nexcept ValidationError as exc:\n    err = exc.errors()[0]\n    print(\"round trip without alias failed:\", err[\"type\"], err[\"loc\"])\n\n# Writing aliases makes the JSON valid input for model_validate_json again\nrestored = Order.model_validate_json(order.model_dump_json(by_alias=True))\nprint(\"round trip with alias ok:\", restored.model_dump() == order.model_dump())\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "default:      {\"order_id\":\"12345678-1234-5678-1234-567812345678\",\"placed\":\"2026-01-05\",\"total\":\"19.90\",\"note\":null,\"coupon\":null}\nalias/noNone: {\"orderId\":\"12345678-1234-5678-1234-567812345678\",\"placed\":\"2026-01-05\",\"total\":\"19.90\"}\nunset only:   {\"order_id\":\"12345678-1234-5678-1234-567812345678\",\"placed\":\"2026-01-05\",\"total\":\"19.90\",\"note\":null}\npretty subset:\n{\n  \"order_id\": \"12345678-1234-5678-1234-567812345678\",\n  \"total\": \"19.90\"\n}\nround trip without alias failed: missing ('orderId',)\nround trip with alias ok: True"
+  },
+  "complex": {
+   "title": "Invoice service: public API payloads, patch audit log and snapshots",
+   "summary": "Puts model_dump_json to work in a small invoice module. It builds camelCase public payloads that hide internal fields, writes an audit log of only the fields a PATCH sent, and saves indented snapshots that model_validate_json loads back.",
+   "files": [
+    {
+     "path": "src/models.py",
+     "lang": "py",
+     "code": "from datetime import date\nfrom decimal import Decimal\nfrom typing import Optional\nfrom uuid import UUID\n\nfrom pydantic import BaseModel, Field\n\n\nclass LineItem(BaseModel):\n    sku: str\n    quantity: int\n    unit_price: Decimal = Field(alias=\"unitPrice\")\n\n\nclass Invoice(BaseModel):\n    invoice_id: UUID = Field(alias=\"invoiceId\")\n    customer: str\n    issued: date\n    due: Optional[date] = None\n    items: list[LineItem]\n    # Only staff should see this field. It must never appear in public payloads.\n    internal_notes: Optional[str] = Field(default=None, alias=\"internalNotes\")\n\n\nclass InvoicePatch(BaseModel):\n    # Every field is optional. Which ones the client actually sent is what counts.\n    due: Optional[date] = None\n    internal_notes: Optional[str] = Field(default=None, alias=\"internalNotes\")\n"
+    },
+    {
+     "path": "src/export.py",
+     "lang": "py",
+     "code": "from pathlib import Path\nfrom uuid import UUID\n\nfrom .models import Invoice, InvoicePatch\n\n# Fields are named by their Python name, not their alias\nPUBLIC_EXCLUDE = {\"internal_notes\"}\n\n\ndef public_json(invoice: Invoice) -> str:\n    \"\"\"Payload for API clients: camelCase keys, no nulls, no internal fields.\"\"\"\n    return invoice.model_dump_json(\n        by_alias=True, exclude_none=True, exclude=PUBLIC_EXCLUDE\n    )\n\n\ndef summary_json(invoice: Invoice) -> str:\n    \"\"\"Short, readable summary used in reminder emails.\"\"\"\n    return invoice.model_dump_json(\n        include={\"invoice_id\", \"customer\", \"due\"}, by_alias=True, indent=2\n    )\n\n\ndef append_audit(path: Path, invoice_id: UUID, patch: InvoicePatch) -> str:\n    # exclude_unset logs only the fields the client sent. An explicit null\n    # (for example, clearing notes) is kept, which exclude_none would drop.\n    line = patch.model_dump_json(by_alias=True, exclude_unset=True)\n    with path.open(\"a\", encoding=\"utf-8\") as fh:\n        fh.write(f\"{invoice_id} {line}\\n\")\n    return line\n\n\ndef apply_patch(invoice: Invoice, patch: InvoicePatch) -> Invoice:\n    # Copy only the sent fields onto the invoice. Keys are field names.\n    return invoice.model_copy(update=patch.model_dump(exclude_unset=True))\n\n\ndef save_snapshot(path: Path, invoice: Invoice) -> None:\n    # Aliases are required here: the model validates input by alias\n    path.write_text(invoice.model_dump_json(by_alias=True, indent=2), encoding=\"utf-8\")\n\n\ndef load_snapshot(path: Path) -> Invoice:\n    # model_validate_json is the reverse of model_dump_json\n    return Invoice.model_validate_json(path.read_text(encoding=\"utf-8\"))\n"
+    },
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "from datetime import date\nfrom decimal import Decimal\nfrom pathlib import Path\nfrom uuid import UUID\n\nfrom src.export import (\n    append_audit,\n    apply_patch,\n    load_snapshot,\n    public_json,\n    save_snapshot,\n    summary_json,\n)\nfrom src.models import Invoice, InvoicePatch, LineItem\n\nout = Path(\"out\")\nout.mkdir(exist_ok=True)\naudit_log = out / \"audit.log\"\naudit_log.unlink(missing_ok=True)  # start each run with a fresh log\n\ninvoice = Invoice(\n    invoiceId=UUID(\"0f8fad5b-d9cb-469f-a165-70867728950e\"),\n    customer=\"Acme GmbH\",\n    issued=date(2026, 1, 5),\n    items=[LineItem(sku=\"KB-01\", quantity=2, unitPrice=Decimal(\"49.50\"))],\n    internalNotes=\"late payer\",\n)\n\n# due is None and internalNotes is excluded, so neither appears\nprint(\"public:\", public_json(invoice))\n\n# Two PATCH requests: one sets a due date, the other clears the notes\npatches = [InvoicePatch(due=date(2026, 2, 4)), InvoicePatch(internalNotes=None)]\nfor patch in patches:\n    print(\"audit:\", append_audit(audit_log, invoice.invoice_id, patch))\n    invoice = apply_patch(invoice, patch)\n\nprint(\"summary:\")\nprint(summary_json(invoice))\n\nsnapshot = out / \"invoice.json\"\nsave_snapshot(snapshot, invoice)\nrestored = load_snapshot(snapshot)\nprint(\"snapshot round-trip ok:\", restored.model_dump() == invoice.model_dump())\n"
+    },
+    {
+     "path": "tests/test_export.py",
+     "lang": "py",
+     "code": "# Run from the project root with: python -m pytest\nimport json\nfrom datetime import date\nfrom decimal import Decimal\nfrom uuid import UUID\n\nfrom src.export import append_audit, public_json\nfrom src.models import Invoice, InvoicePatch, LineItem\n\n\ndef make_invoice() -> Invoice:\n    return Invoice(\n        invoiceId=UUID(\"0f8fad5b-d9cb-469f-a165-70867728950e\"),\n        customer=\"Acme GmbH\",\n        issued=date(2026, 1, 5),\n        items=[LineItem(sku=\"KB-01\", quantity=1, unitPrice=Decimal(\"9.99\"))],\n        internalNotes=\"secret\",\n    )\n\n\ndef test_public_json_hides_internal_and_null_fields():\n    data = json.loads(public_json(make_invoice()))\n    assert \"internalNotes\" not in data\n    assert \"due\" not in data\n    assert data[\"items\"][0][\"unitPrice\"] == \"9.99\"\n\n\ndef test_audit_keeps_explicit_null(tmp_path):\n    line = append_audit(tmp_path / \"a.log\", UUID(int=1), InvoicePatch(internalNotes=None))\n    assert line == '{\"internalNotes\":null}'\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "public: {\"invoiceId\":\"0f8fad5b-d9cb-469f-a165-70867728950e\",\"customer\":\"Acme GmbH\",\"issued\":\"2026-01-05\",\"items\":[{\"sku\":\"KB-01\",\"quantity\":2,\"unitPrice\":\"49.50\"}]}\naudit: {\"due\":\"2026-02-04\"}\naudit: {\"internalNotes\":null}\nsummary:\n{\n  \"invoiceId\": \"0f8fad5b-d9cb-469f-a165-70867728950e\",\n  \"customer\": \"Acme GmbH\",\n  \"due\": \"2026-02-04\"\n}\nsnapshot round-trip ok: True"
+  },
+  "checkedAt": "2026-12-11T16:23:14.920Z"
+ },
  "model_dump(by_alias)": {
   "hard": {
    "title": "Alias-aware dump with input/output separation",
@@ -13379,6 +13516,94 @@
    "output": "response: {'customerId': 42, 'fullName': 'Grace Hopper', 'homeAddress': {'streetLine': '1 Navy Way', 'postalCode': '10001'}}\nbad input: {'error': [('customerId',), ('fullName',), ('homeAddress',)]}\ninternal: {'customer_id': 42, 'full_name': 'Grace Hopper', 'home_address': {'street_line': '1 Navy Way', 'postal_code': '10001'}, 'phone_number': None}\nattr: 10001"
   },
   "checkedAt": "2026-12-04T15:40:47.291Z"
+ },
+ "model_dump(exclude_none)": {
+  "hard": {
+   "title": "exclude_none vs. defaults, falsy values and nesting",
+   "summary": "Shows which values exclude_none=True drops and which it keeps. Explicit None is dropped, while falsy values like 0, '' and [] stay. It also covers nested models, an all-None model, and the contrast with exclude_unset from the card's key point.",
+   "files": [
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "from typing import Optional\n\nfrom pydantic import BaseModel\n\n\nclass Address(BaseModel):\n    city: str\n    zip: Optional[str] = None\n\n\nclass User(BaseModel):\n    id: int\n    nickname: Optional[str] = None\n    bio: str = \"\"\n    tags: list[str] = []\n    score: int = 0\n    address: Optional[Address] = None\n\n\nclass Patch(BaseModel):\n    name: Optional[str] = None\n    age: Optional[int] = None\n\n\n# nickname is explicitly set to None, so exclude_none still drops it\nu1 = User(id=1, nickname=None)\nprint(\"exclude_none :\", u1.model_dump(exclude_none=True))\n\n# Falsy values ('', [], 0) are NOT None, so they are kept\n# Contrast from the card: exclude_unset keeps the explicitly-set None\nprint(\"exclude_unset:\", u1.model_dump(exclude_unset=True))\n\n# Nested models: None fields inside Address are dropped too\nu2 = User(id=2, address=Address(city=\"Oslo\"))\nprint(\"plain        :\", u2.model_dump())\nprint(\"nested       :\", u2.model_dump(exclude_none=True))\n\n# Edge case: when every field is None the result is an empty dict\nempty = Patch().model_dump(exclude_none=True)\nprint(\"all None     :\", empty)\nif not empty:\n    print(\"-> nothing to send\")\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "exclude_none : {'id': 1, 'bio': '', 'tags': [], 'score': 0}\nexclude_unset: {'id': 1, 'nickname': None}\nplain        : {'id': 2, 'nickname': None, 'bio': '', 'tags': [], 'score': 0, 'address': {'city': 'Oslo', 'zip': None}}\nnested       : {'id': 2, 'bio': '', 'tags': [], 'score': 0, 'address': {'city': 'Oslo'}}\nall None     : {}\n-> nothing to send\n-> nothing to send"
+  },
+  "complex": {
+   "title": "PATCH payload builder for a profile API",
+   "summary": "Uses exclude_none=True in a small client so a PATCH body carries only the fields the user filled in. Blank form inputs are turned into None and stripped, False in a nested model survives, and empty updates are rejected. Tests cover all three behaviours.",
+   "files": [
+    {
+     "path": "src/models.py",
+     "lang": "py",
+     "code": "from typing import Optional\n\nfrom pydantic import BaseModel\n\n\nclass NotificationPrefs(BaseModel):\n    email: Optional[bool] = None\n    sms: Optional[bool] = None\n\n\nclass ProfileUpdate(BaseModel):\n    display_name: Optional[str] = None\n    email: Optional[str] = None\n    age: Optional[int] = None\n    notifications: Optional[NotificationPrefs] = None\n\n    @classmethod\n    def from_form(cls, form: dict) -> \"ProfileUpdate\":\n        # HTML forms send '' for untouched inputs; map them to None\n        # so model_dump(exclude_none=True) leaves them out of the PATCH\n        cleaned = {k: (None if v == \"\" else v) for k, v in form.items()}\n        return cls(**cleaned)\n"
+    },
+    {
+     "path": "src/client.py",
+     "lang": "py",
+     "code": "import json\n\nfrom src.models import ProfileUpdate\n\n\nclass RecordingTransport:\n    \"\"\"Stand-in for an HTTP session; records what would be sent.\"\"\"\n\n    def __init__(self) -> None:\n        self.sent: list[tuple[str, str, str]] = []\n\n    def send(self, method: str, path: str, body: str) -> dict:\n        self.sent.append((method, path, body))\n        return {\"status\": 200}\n\n\nclass ProfileClient:\n    def __init__(self, transport: RecordingTransport) -> None:\n        self.transport = transport\n\n    def build_body(self, update: ProfileUpdate) -> dict:\n        # None means \"don't touch this field\" on the server, so it must\n        # not appear in the body; nested None fields are dropped as well\n        return update.model_dump(exclude_none=True)\n\n    def update_profile(self, user_id: int, update: ProfileUpdate) -> dict:\n        body = self.build_body(update)\n        if not body:\n            # Every field was None -> exclude_none produced {}\n            raise ValueError(f\"nothing to update for user {user_id}\")\n        payload = json.dumps(body, sort_keys=True)\n        return self.transport.send(\"PATCH\", f\"/users/{user_id}\", payload)\n"
+    },
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "from src.client import ProfileClient, RecordingTransport\nfrom src.models import NotificationPrefs, ProfileUpdate\n\n\ndef main() -> None:\n    transport = RecordingTransport()\n    client = ProfileClient(transport)\n\n    updates = [\n        # Only the name was typed in; email and age were left blank\n        ProfileUpdate.from_form({\"display_name\": \"Ada\", \"email\": \"\", \"age\": \"\"}),\n        # Turning SMS off: False is not None, so it is kept\n        ProfileUpdate(notifications=NotificationPrefs(sms=False)),\n        # Submitted an empty form\n        ProfileUpdate.from_form({\"display_name\": \"\", \"email\": \"\"}),\n    ]\n\n    for update in updates:\n        try:\n            client.update_profile(7, update)\n        except ValueError as exc:\n            print(f\"skipped: {exc}\")\n            continue\n        method, path, body = transport.sent[-1]\n        print(method, path, body)\n\n    print(f\"Sent {len(transport.sent)} request(s)\")\n\n\nif __name__ == \"__main__\":\n    main()\n"
+    },
+    {
+     "path": "tests/test_client.py",
+     "lang": "py",
+     "code": "import pytest\n\nfrom src.client import ProfileClient, RecordingTransport\nfrom src.models import NotificationPrefs, ProfileUpdate\n\n\ndef make_client() -> ProfileClient:\n    return ProfileClient(RecordingTransport())\n\n\ndef test_blank_form_fields_are_dropped():\n    update = ProfileUpdate.from_form({\"display_name\": \"Ada\", \"age\": \"\"})\n    assert make_client().build_body(update) == {\"display_name\": \"Ada\"}\n\n\ndef test_explicit_none_is_dropped():\n    update = ProfileUpdate(email=None, age=30)\n    assert make_client().build_body(update) == {\"age\": 30}\n\n\ndef test_false_in_nested_model_is_kept():\n    update = ProfileUpdate(notifications=NotificationPrefs(sms=False))\n    assert make_client().build_body(update) == {\"notifications\": {\"sms\": False}}\n\n\ndef test_empty_update_is_rejected():\n    with pytest.raises(ValueError):\n        make_client().update_profile(1, ProfileUpdate())\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "PATCH /users/7 {\"display_name\": \"Ada\"}\nPATCH /users/7 {\"notifications\": {\"sms\": false}}\nskipped: nothing to update for user 7\nSent 2 request(s)"
+  },
+  "checkedAt": "2026-12-11T16:23:30.225Z"
+ },
+ "model_dump(exclude_unset)": {
+  "hard": {
+   "title": "Safe PATCH merge with explicit-null guard",
+   "summary": "Contrasts a plain model_dump() with model_dump(exclude_unset=True), then shows the edge cases: an explicit null still counts as set, an empty body yields {}, a JSON body works the same way, and a null for a required field is rejected before model_copy runs.",
+   "files": [
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "from typing import Optional\n\nfrom pydantic import BaseModel\n\n\nclass Item(BaseModel):\n    name: str\n    price: float\n    tags: list[str] = []\n    description: Optional[str] = None\n\n\nclass ItemUpdate(BaseModel):\n    # Every field is optional, so a client can send any subset of them\n    name: Optional[str] = None\n    price: Optional[float] = None\n    tags: Optional[list[str]] = None\n    description: Optional[str] = None\n\n\nREQUIRED = {\"name\", \"price\"}\n\n\ndef apply_patch(stored: Item, patch: ItemUpdate) -> Item:\n    changes = patch.model_dump(exclude_unset=True)\n    if not changes:\n        print(\"  nothing set -> item unchanged\")\n        return stored\n    # An explicit null counts as \"set\", so it survives exclude_unset.\n    # Block it for fields the stored model requires.\n    bad = sorted(k for k in REQUIRED if k in changes and changes[k] is None)\n    if bad:\n        raise ValueError(f\"cannot clear required field(s): {bad}\")\n    print(\"  changes:\", changes)\n    return stored.model_copy(update=changes)\n\n\nstored = Item(name=\"Lamp\", price=19.5, tags=[\"home\"], description=\"Desk lamp\")\n\npatch = ItemUpdate(name=\"Lamp Pro\")\n# Without exclude_unset, the defaults (None) would overwrite real data\nprint(\"model_dump():\", patch.model_dump())\nprint(\"model_dump(exclude_unset=True):\", patch.model_dump(exclude_unset=True))\n\ncases = [\n    (\"rename only\", ItemUpdate(name=\"Lamp Pro\")),\n    (\"explicit null\", ItemUpdate(description=None)),\n    (\"JSON body\", ItemUpdate.model_validate_json('{\"price\": 24.0, \"tags\": []}')),\n    (\"empty body\", ItemUpdate()),\n    (\"null required\", ItemUpdate(name=None)),\n]\n\nfor label, p in cases:\n    print(f\"\\n[{label}]\")\n    try:\n        result = apply_patch(stored, p)\n        print(\"  result:\", result)\n    except ValueError as exc:\n        print(\"  rejected:\", exc)\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "model_dump(): {'name': 'Lamp Pro', 'price': None, 'tags': None, 'description': None}\nmodel_dump(exclude_unset=True): {'name': 'Lamp Pro'}\n\n[rename only]\n  changes: {'name': 'Lamp Pro'}\n  result: name='Lamp Pro' price=19.5 tags=['home'] description='Desk lamp'\n\n[explicit null]\n  changes: {'description': None}\n  result: name='Lamp' price=19.5 tags=['home'] description=None\n\n[JSON body]\n  changes: {'price': 24.0, 'tags': []}\n  result: name='Lamp' price=24.0 tags=[] description='Desk lamp'\n\n[empty body]\n  nothing set -> item unchanged\n  result: name='Lamp' price=19.5 tags=['home'] description='Desk lamp'\n\n[null required]\n  rejected: cannot clear required field(s): ['name']"
+  },
+  "complex": {
+   "title": "Product PATCH service with validation and change tracking",
+   "summary": "Puts model_dump(exclude_unset=True) inside a small product service. The service validates raw JSON bodies, maps failures to 404/422-style errors, rejects nulls for non-nullable fields, diffs the patch against stored values, and saves only the fields that really changed.",
+   "files": [
+    {
+     "path": "app/models.py",
+     "lang": "py",
+     "code": "from typing import Annotated\n\nfrom pydantic import BaseModel, Field\n\n\nclass Product(BaseModel):\n    id: int\n    name: Annotated[str, Field(min_length=1)]\n    price: Annotated[float, Field(gt=0)]\n    stock: Annotated[int, Field(ge=0)] = 0\n    description: str | None = None\n\n\nclass ProductPatch(BaseModel):\n    # Same constraints as Product, but every field is optional for PATCH\n    name: Annotated[str, Field(min_length=1)] | None = None\n    price: Annotated[float, Field(gt=0)] | None = None\n    stock: Annotated[int, Field(ge=0)] | None = None\n    description: str | None = None\n\n\n# Fields that may be omitted from a patch but never set to null\nNOT_NULLABLE = {\"name\", \"price\", \"stock\"}\n"
+    },
+    {
+     "path": "app/repository.py",
+     "lang": "py",
+     "code": "from app.models import Product\n\n\nclass InMemoryProductRepo:\n    def __init__(self, products: list[Product]) -> None:\n        self._items = {p.id: p for p in products}\n\n    def get(self, product_id: int) -> Product | None:\n        return self._items.get(product_id)\n\n    def save(self, product: Product) -> None:\n        self._items[product.id] = product\n"
+    },
+    {
+     "path": "app/service.py",
+     "lang": "py",
+     "code": "from pydantic import ValidationError\n\nfrom app.models import NOT_NULLABLE, Product, ProductPatch\nfrom app.repository import InMemoryProductRepo\n\n\nclass PatchError(Exception):\n    def __init__(self, status: int, message: str) -> None:\n        super().__init__(message)\n        self.status = status\n        self.message = message\n\n\ndef patch_product(\n    repo: InMemoryProductRepo, product_id: int, body: str\n) -> tuple[Product, dict]:\n    product = repo.get(product_id)\n    if product is None:\n        raise PatchError(404, f\"product {product_id} not found\")\n\n    try:\n        patch = ProductPatch.model_validate_json(body)\n    except ValidationError as exc:\n        raise PatchError(422, f\"invalid body: {exc.error_count()} error(s)\")\n\n    # Only the keys the client actually sent; defaults never leak in\n    changes = patch.model_dump(exclude_unset=True)\n\n    # Explicit nulls are kept by exclude_unset, so check them here\n    nulls = sorted(f for f in NOT_NULLABLE if f in changes and changes[f] is None)\n    if nulls:\n        raise PatchError(422, f\"cannot be null: {', '.join(nulls)}\")\n\n    # Drop values identical to what is stored, so the audit shows real edits\n    actual = {k: v for k, v in changes.items() if getattr(product, k) != v}\n    if not actual:\n        return product, {}\n\n    updated = product.model_copy(update=actual)\n    repo.save(updated)\n    return updated, actual\n"
+    },
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "from app.models import Product\nfrom app.repository import InMemoryProductRepo\nfrom app.service import PatchError, patch_product\n\nrepo = InMemoryProductRepo(\n    [Product(id=1, name=\"Mug\", price=8.0, stock=40, description=\"Ceramic, 300ml\")]\n)\n\n# (product id, raw JSON body) pairs, as a PATCH endpoint would receive them\nrequests = [\n    (1, '{\"price\": 9.5}'),\n    (1, '{\"description\": null}'),\n    (1, '{\"name\": \"Mug\", \"stock\": 35}'),\n    (1, '{\"name\": null}'),\n    (1, '{\"price\": -5}'),\n    (2, '{\"price\": 1}'),\n    (1, '{\"colour\": \"red\"}'),\n]\n\nfor pid, body in requests:\n    try:\n        product, changed = patch_product(repo, pid, body)\n    except PatchError as err:\n        print(f\"PATCH /products/{pid} {body} -> {err.status} {err.message}\")\n        continue\n    summary = f\"changed={changed}\" if changed else \"no changes\"\n    print(f\"PATCH /products/{pid} {body} -> 200 {summary}\")\n\nprint(\"final:\", repo.get(1))\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "PATCH /products/1 {\"price\": 9.5} -> 200 changed={'price': 9.5}\nPATCH /products/1 {\"description\": null} -> 200 changed={'description': None}\nPATCH /products/1 {\"name\": \"Mug\", \"stock\": 35} -> 200 changed={'stock': 35}\nPATCH /products/1 {\"name\": null} -> 422 cannot be null: name\nPATCH /products/1 {\"price\": -5} -> 422 invalid body: 1 error(s)\nPATCH /products/2 {\"price\": 1} -> 404 product 2 not found\nPATCH /products/1 {\"colour\": \"red\"} -> 200 no changes\nfinal: id=1 name='Mug' price=9.5 stock=35 description=None"
+  },
+  "checkedAt": "2026-12-11T16:23:31.224Z"
  },
  "model_extra": {
   "hard": {
@@ -19417,6 +19642,50 @@
    "output": "[{\"orderId\":7,\"customer\":\"Zo\\u00eb\",\"items\":[{\"sku\":\"A1\",\"qty\":2,\"unitPrice\":9.5,\"coupon\":null,\"total\":19.0}]}]\n"
   },
   "checkedAt": "2026-12-05T03:42:57.596Z"
+ },
+ "TypeAdapter.dump_python": {
+  "hard": {
+   "title": "Python mode vs JSON mode for a list of users",
+   "summary": "Shows how mode=\"python\" keeps rich types like UUID, datetime and Decimal, which json.dumps rejects. It then shows how mode=\"json\" returns only JSON-compatible values, including for empty lists, plain dicts and optional types.",
+   "files": [
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "import json\nfrom datetime import datetime\nfrom decimal import Decimal\nfrom uuid import UUID\n\nfrom pydantic import BaseModel, TypeAdapter\n\n\nclass User(BaseModel):\n    id: UUID\n    name: str\n    joined: datetime\n    balance: Decimal\n    roles: tuple[str, ...]\n\n\nitems = [\n    User(\n        id=UUID(\"12345678-1234-5678-1234-567812345678\"),\n        name=\"Ada\",\n        joined=datetime(2024, 1, 5, 9, 30),\n        balance=Decimal(\"12.50\"),\n        roles=(\"admin\", \"dev\"),\n    ),\n]\n\nusers = TypeAdapter(list[User])\n\n# mode=\"python\" keeps the original Python types inside plain dicts/lists.\npy_data = users.dump_python(items, mode=\"python\")\nprint(\"python mode types:\", type(py_data[0][\"joined\"]).__name__, type(py_data[0][\"balance\"]).__name__)\n\n# Python-mode output is plain data, but it is not guaranteed to be JSON-safe.\ntry:\n    json.dumps(py_data)\nexcept TypeError as exc:\n    print(\"python mode not JSON-safe:\", exc)\n\n# mode=\"json\" returns only JSON-compatible types, so json.dumps always works.\njson_data = users.dump_python(items, mode=\"json\")\nprint(\"json mode:\", json.dumps(json_data[0]))\n\n# Edge case: an empty list still serializes cleanly.\nprint(\"empty:\", users.dump_python([], mode=\"json\"))\n\n# The adapter also works for non-model types, such as dicts and optional values.\nschedule = TypeAdapter(dict[str, datetime])\nprint(\"dict:\", schedule.dump_python({\"start\": datetime(2024, 6, 1, 8, 0)}, mode=\"json\"))\n\nmaybe_when = TypeAdapter(datetime | None)\nprint(\"optional None:\", maybe_when.dump_python(None, mode=\"json\"))\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "python mode types: datetime Decimal\npython mode not JSON-safe: Object of type UUID is not JSON serializable\njson mode: {\"id\": \"12345678-1234-5678-1234-567812345678\", \"name\": \"Ada\", \"joined\": \"2024-01-05T09:30:00\", \"balance\": \"12.50\", \"roles\": [\"admin\", \"dev\"]}\nempty: []\ndict: {'start': '2024-06-01T08:00:00'}\noptional None: None"
+  },
+  "complex": {
+   "title": "Order export and revenue report",
+   "summary": "Uses dump_python in a small project. mode=\"json\" writes an order export file, mode=\"python\" keeps Decimals and enums so revenue can be computed exactly, and a dict adapter turns the totals into a JSON-safe summary. A pytest file covers each path.",
+   "files": [
+    {
+     "path": "src/models.py",
+     "lang": "py",
+     "code": "from datetime import date\nfrom decimal import Decimal\nfrom enum import Enum\n\nfrom pydantic import BaseModel\n\n\nclass Status(str, Enum):\n    PAID = \"paid\"\n    PENDING = \"pending\"\n\n\nclass LineItem(BaseModel):\n    sku: str\n    qty: int\n    unit_price: Decimal\n\n\nclass Order(BaseModel):\n    id: int\n    placed: date\n    status: Status\n    items: list[LineItem]\n"
+    },
+    {
+     "path": "src/export.py",
+     "lang": "py",
+     "code": "import json\nfrom decimal import Decimal\nfrom pathlib import Path\n\nfrom pydantic import TypeAdapter\n\nfrom src.models import Order\n\n# Build the adapters once at import time and reuse them.\nORDERS = TypeAdapter(list[Order])\nSUMMARY = TypeAdapter(dict[str, Decimal])\n\n\ndef to_records(orders: list[Order]) -> list[dict]:\n    # Python mode keeps Decimal and Status enums for in-process calculations.\n    return ORDERS.dump_python(orders, mode=\"python\")\n\n\ndef write_json(orders: list[Order], path: Path) -> int:\n    # JSON mode gives str dates and decimals, so json.dumps cannot fail.\n    data = ORDERS.dump_python(orders, mode=\"json\")\n    path.parent.mkdir(parents=True, exist_ok=True)\n    path.write_text(json.dumps(data, indent=2))\n    return len(data)\n\n\ndef revenue_by_status(orders: list[Order]) -> dict[str, Decimal]:\n    totals: dict[str, Decimal] = {}\n    for record in to_records(orders):\n        key = record[\"status\"].value  # still a Status enum in python mode\n        line_total = sum(i[\"qty\"] * i[\"unit_price\"] for i in record[\"items\"])\n        totals[key] = totals.get(key, Decimal(\"0\")) + line_total\n    return totals\n\n\ndef summary_json(totals: dict[str, Decimal]) -> dict[str, str]:\n    # A non-model type: Decimal values become strings in JSON mode.\n    return SUMMARY.dump_python(totals, mode=\"json\")\n"
+    },
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "import json\nfrom datetime import date\nfrom decimal import Decimal\nfrom pathlib import Path\n\nfrom src.export import revenue_by_status, summary_json, write_json\nfrom src.models import LineItem, Order, Status\n\norders = [\n    Order(id=1, placed=date(2024, 3, 1), status=Status.PAID, items=[\n        LineItem(sku=\"A-100\", qty=2, unit_price=Decimal(\"9.99\")),\n        LineItem(sku=\"B-200\", qty=1, unit_price=Decimal(\"5.00\")),\n    ]),\n    Order(id=2, placed=date(2024, 3, 2), status=Status.PENDING, items=[\n        LineItem(sku=\"C-300\", qty=3, unit_price=Decimal(\"4.50\")),\n    ]),\n    Order(id=3, placed=date(2024, 3, 3), status=Status.PAID, items=[\n        LineItem(sku=\"A-100\", qty=1, unit_price=Decimal(\"9.99\")),\n    ]),\n]\n\nout = Path(\"out/orders.json\")\ncount = write_json(orders, out)\nprint(f\"Wrote {count} orders to {out.as_posix()}\")\n\nfirst = json.loads(out.read_text())[0]\nprint(\"First order on disk:\", first[\"placed\"], first[\"status\"])\n\ntotals = revenue_by_status(orders)\nprint(\"Revenue (python mode):\", totals)\nprint(\"Revenue (json mode):\", summary_json(totals))\n"
+    },
+    {
+     "path": "tests/test_export.py",
+     "lang": "py",
+     "code": "import json\nfrom datetime import date\nfrom decimal import Decimal\n\nfrom src.export import revenue_by_status, summary_json, to_records, write_json\nfrom src.models import LineItem, Order, Status\n\nORDER = Order(id=7, placed=date(2024, 5, 1), status=Status.PAID, items=[\n    LineItem(sku=\"X\", qty=2, unit_price=Decimal(\"1.25\")),\n])\n\n\ndef test_python_mode_keeps_rich_types():\n    record = to_records([ORDER])[0]\n    assert record[\"status\"] is Status.PAID\n    assert record[\"items\"][0][\"unit_price\"] == Decimal(\"1.25\")\n\n\ndef test_json_file_is_json_safe(tmp_path):\n    path = tmp_path / \"orders.json\"\n    assert write_json([ORDER], path) == 1\n    assert json.loads(path.read_text())[0][\"placed\"] == \"2024-05-01\"\n\n\ndef test_summary_uses_strings():\n    totals = revenue_by_status([ORDER])\n    assert summary_json(totals) == {\"paid\": \"2.50\"}\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "Wrote 3 orders to out/orders.json\nFirst order on disk: 2024-03-01 paid\nRevenue (python mode): {'paid': Decimal('34.97'), 'pending': Decimal('13.50')}\nRevenue (json mode): {'paid': '34.97', 'pending': '13.50'}"
+  },
+  "checkedAt": "2026-12-11T16:23:07.357Z"
  },
  "TypeAdapter.json_schema": {
   "hard": {

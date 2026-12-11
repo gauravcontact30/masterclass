@@ -993,6 +993,60 @@
   },
   "checkedAt": "2026-12-04T16:19:43.599Z"
  },
+ "test.pool": {
+  "hard": {
+   "title": "Env-selectable pool with validation and a thread check",
+   "summary": "Picks any of the four test.pool values from an environment variable, falls back to the forks default, rejects unknown values, and adds a test that checks which kind of worker it actually runs in.",
+   "files": [
+    {
+     "path": "vitest.config.ts",
+     "lang": "ts",
+     "code": "import { defineConfig } from \"vitest/config\";\n\n// The four values test.pool accepts, according to the card.\nconst POOLS = [\"forks\", \"threads\", \"vmThreads\", \"vmForks\"] as const;\ntype Pool = (typeof POOLS)[number];\n\nfunction resolvePool(raw: string | undefined): Pool {\n  // No override: keep forks, the default and the most compatible choice.\n  if (raw === undefined || raw === \"\") return \"forks\";\n  if ((POOLS as readonly string[]).includes(raw)) return raw as Pool;\n  // A typo should stop the run instead of quietly using the wrong pool.\n  throw new Error(\n    `Unknown VITEST_POOL \"${raw}\". Expected one of: ${POOLS.join(\", \")}`\n  );\n}\n\nconst pool = resolvePool(process.env.VITEST_POOL);\nconsole.log(`[vitest.config] pool = ${pool}`);\n\nexport default defineConfig({ test: { pool } });\n"
+    },
+    {
+     "path": "pool-check.test.ts",
+     "lang": "ts",
+     "code": "import { isMainThread } from \"node:worker_threads\";\nimport { test, expect } from \"vitest\";\n\ntest(\"runs inside the selected kind of worker\", () => {\n  const pool = process.env.VITEST_POOL || \"forks\";\n  // The thread-based pools run test files in worker threads.\n  // The fork-based pools run them on the main thread of a child process.\n  const inWorkerThread = !isMainThread;\n  console.log(`pool=${pool} workerThread=${inWorkerThread} pid=${process.pid}`);\n\n  if (pool === \"threads\" || pool === \"vmThreads\") {\n    expect(inWorkerThread).toBe(true);\n  } else {\n    expect(inWorkerThread).toBe(false);\n  }\n});\n"
+    }
+   ],
+   "run": "VITEST_POOL=threads npx vitest run pool-check.test.ts",
+   "output": "[vitest.config] pool = threads\n\nstdout | pool-check.test.ts > runs inside the selected kind of worker\npool=threads workerThread=true pid=48211\n\n ✓ pool-check.test.ts (1 test) 2ms\n\n Test Files  1 passed (1)\n      Tests  1 passed (1)"
+  },
+  "complex": {
+   "title": "Rate limiter suite with a pool policy that respects native modules",
+   "summary": "A small project where npm scripts switch test.pool between forks, threads and vmForks. The config falls back to forks whenever the project declares native modules, because those can break inside worker threads. Two test files show that each file starts with fresh module state, whichever pool runs it.",
+   "files": [
+    {
+     "path": "package.json",
+     "lang": "json",
+     "code": "{\n  \"name\": \"rate-limiter\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"scripts\": {\n    \"test\": \"vitest run\",\n    \"test:threads\": \"VITEST_POOL=threads vitest run\",\n    \"test:vm\": \"VITEST_POOL=vmForks vitest run\",\n    \"test:native\": \"VITEST_POOL=threads USES_NATIVE_MODULES=1 vitest run\"\n  },\n  \"devDependencies\": {\n    \"vitest\": \"^2.0.0\"\n  }\n}\n"
+    },
+    {
+     "path": "vitest.config.ts",
+     "lang": "ts",
+     "code": "import { defineConfig } from \"vitest/config\";\n\nconst POOLS = [\"forks\", \"threads\", \"vmThreads\", \"vmForks\"] as const;\ntype Pool = (typeof POOLS)[number];\n\nfunction pickPool(): Pool {\n  const requested = process.env.VITEST_POOL || \"forks\";\n  if (!(POOLS as readonly string[]).includes(requested)) {\n    throw new Error(`VITEST_POOL must be one of ${POOLS.join(\", \")}, got \"${requested}\"`);\n  }\n  const pool = requested as Pool;\n\n  // Some native modules break inside worker threads.\n  // When the project depends on them, use forks, the most compatible pool.\n  const threadBased = pool === \"threads\" || pool === \"vmThreads\";\n  if (threadBased && process.env.USES_NATIVE_MODULES === \"1\") {\n    console.warn(`[vitest.config] ${pool} requested, but native modules are in use: using forks`);\n    return \"forks\";\n  }\n  return pool;\n}\n\nconst pool = pickPool();\nconsole.log(`[vitest.config] pool = ${pool}`);\n\nexport default defineConfig({ test: { pool } });\n"
+    },
+    {
+     "path": "src/rateLimiter.ts",
+     "lang": "ts",
+     "code": "// Fixed-window rate limiter that keeps its counters in module-level state.\n// That shared state is the reason test files must be kept apart from each other.\nconst hits = new Map<string, { windowStart: number; count: number }>();\n\nexport function allow(key: string, limit: number, windowMs: number, now = Date.now()): boolean {\n  const entry = hits.get(key);\n  // Start a new window for an unseen key or when the old window has expired.\n  if (!entry || now - entry.windowStart >= windowMs) {\n    hits.set(key, { windowStart: now, count: 1 });\n    return true;\n  }\n  if (entry.count >= limit) return false;\n  entry.count += 1;\n  return true;\n}\n\nexport function trackedKeys(): number {\n  return hits.size;\n}\n"
+    },
+    {
+     "path": "src/rateLimiter.test.ts",
+     "lang": "ts",
+     "code": "import { isMainThread } from \"node:worker_threads\";\nimport { describe, it, expect } from \"vitest\";\nimport { allow, trackedKeys } from \"./rateLimiter\";\n\ndescribe(\"rate limiter: steady traffic\", () => {\n  it(\"starts with no keys in this file\", () => {\n    console.log(`steady: workerThread=${!isMainThread} pid=${process.pid}`);\n    expect(trackedKeys()).toBe(0);\n  });\n\n  it(\"allows requests up to the limit\", () => {\n    expect(allow(\"user-1\", 2, 1000, 0)).toBe(true);\n    expect(allow(\"user-1\", 2, 1000, 10)).toBe(true);\n    expect(allow(\"user-1\", 2, 1000, 20)).toBe(false);\n  });\n\n  it(\"resets once the window has passed\", () => {\n    expect(allow(\"user-1\", 2, 1000, 1000)).toBe(true);\n  });\n});\n"
+    },
+    {
+     "path": "src/rateLimiter.burst.test.ts",
+     "lang": "ts",
+     "code": "import { isMainThread } from \"node:worker_threads\";\nimport { describe, it, expect } from \"vitest\";\nimport { allow, trackedKeys } from \"./rateLimiter\";\n\ndescribe(\"rate limiter: burst from many clients\", () => {\n  it(\"does not see keys created by the other test file\", () => {\n    console.log(`burst: workerThread=${!isMainThread} pid=${process.pid}`);\n    // user-1 from rateLimiter.test.ts must not leak into this file.\n    expect(trackedKeys()).toBe(0);\n  });\n\n  it(\"tracks every client separately\", () => {\n    for (let i = 0; i < 50; i++) {\n      expect(allow(`client-${i}`, 1, 1000, 0)).toBe(true);\n    }\n    expect(allow(\"client-0\", 1, 1000, 5)).toBe(false);\n    expect(trackedKeys()).toBe(50);\n  });\n});\n"
+    }
+   ],
+   "run": "npm run test:native",
+   "output": "[vitest.config] threads requested, but native modules are in use: using forks\n[vitest.config] pool = forks\n\nstdout | src/rateLimiter.test.ts > rate limiter: steady traffic > starts with no keys in this file\nsteady: workerThread=false pid=51302\n\nstdout | src/rateLimiter.burst.test.ts > rate limiter: burst from many clients > does not see keys created by the other test file\nburst: workerThread=false pid=51303\n\n ✓ src/rateLimiter.test.ts (3 tests) 3ms\n ✓ src/rateLimiter.burst.test.ts (2 tests) 4ms\n\n Test Files  2 passed (2)\n      Tests  5 passed (5)"
+  },
+  "checkedAt": "2026-12-11T16:29:40.445Z"
+ },
  "test.reporters": {
   "hard": {
    "title": "Env-aware reporter config with defaults kept",
@@ -3627,6 +3681,50 @@
   },
   "checkedAt": "2026-12-04T16:24:19.674Z"
  },
+ "vitest --ui": {
+  "hard": {
+   "title": "Guarded launcher for the Vitest UI",
+   "summary": "Wraps `vitest --ui` in a script that installs the required @vitest/ui package if it is missing, keeps its version aligned with vitest, warns when there are no test files, and then opens the UI.",
+   "files": [
+    {
+     "path": "scripts/open-ui.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\n# Launch the Vitest web UI after checking that its prerequisites are present.\nset -euo pipefail\n\nif [ ! -f package.json ]; then\n  echo \"error: run this from the project root (no package.json found)\" >&2\n  exit 1\nfi\n\n# vitest itself must be installed before --ui can do anything\nif ! npm ls vitest >/dev/null 2>&1; then\n  echo \"vitest missing, installing...\"\n  npm install --save-dev vitest\nfi\n\n# Key point from the docs: --ui needs the separate @vitest/ui package\nif ! npm ls @vitest/ui >/dev/null 2>&1; then\n  echo \"@vitest/ui missing, installing...\"\n  npm install --save-dev @vitest/ui\nfi\n\n# Read versions straight from node_modules so package export maps don't interfere\nVITEST_VER=$(node -p \"require('./node_modules/vitest/package.json').version\")\nUI_VER=$(node -p \"require('./node_modules/@vitest/ui/package.json').version\")\n\n# The UI is published in lockstep with vitest, so pin it to the same version\nif [ \"$VITEST_VER\" != \"$UI_VER\" ]; then\n  echo \"aligning @vitest/ui $UI_VER -> $VITEST_VER\"\n  npm install --save-dev \"@vitest/ui@$VITEST_VER\"\n  UI_VER=$VITEST_VER\nfi\necho \"vitest $VITEST_VER, @vitest/ui $UI_VER\"\n\n# Edge case: the UI opens fine with no tests, but it would show an empty list\nFIRST_TEST=$(find . -path ./node_modules -prune -o \\( -name '*.test.*' -o -name '*.spec.*' \\) -print | head -n 1)\nif [ -z \"$FIRST_TEST\" ]; then\n  echo \"warning: no *.test.* or *.spec.* files found; the UI will be empty\" >&2\nfi\n\necho \"Starting Vitest UI...\"\n# exec hands the process over to vitest, so Ctrl+C stops the UI server directly\nexec npx vitest --ui\n"
+    }
+   ],
+   "run": "bash scripts/open-ui.sh",
+   "output": "@vitest/ui missing, installing...\n\nadded 9 packages in 3s\nvitest 2.1.8, @vitest/ui 2.1.8\nStarting Vitest UI...\n\n DEV  v2.1.8 /home/dev/app\n UI started at http://localhost:51204/__vitest__/\n\n ✓ src/sum.test.ts (2 tests) 3ms\n\n Test Files  1 passed (1)\n      Tests  2 passed (2)"
+  },
+  "complex": {
+   "title": "Shopping cart module browsed in the Vitest UI",
+   "summary": "Sets up a small cart project with a test suite, matching vitest and @vitest/ui dependencies, and an npm script that starts `vitest --ui`, so you can filter and rerun tests in the browser as the module changes.",
+   "files": [
+    {
+     "path": "package.json",
+     "lang": "json",
+     "code": "{\n  \"name\": \"shop-cart\",\n  \"version\": \"1.0.0\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"scripts\": {\n    \"test\": \"vitest\",\n    \"test:ui\": \"bash scripts/ui.sh\"\n  },\n  \"devDependencies\": {\n    \"@vitest/ui\": \"2.1.8\",\n    \"typescript\": \"^5.6.3\",\n    \"vitest\": \"2.1.8\"\n  }\n}\n"
+    },
+    {
+     "path": "src/cart.ts",
+     "lang": "ts",
+     "code": "export interface LineItem {\n  sku: string;\n  priceCents: number;\n  qty: number;\n}\n\n// Percentage off for each known discount code\nconst DISCOUNTS: Record<string, number> = { SAVE10: 10, HALF: 50 };\n\nexport class Cart {\n  private items = new Map<string, LineItem>();\n\n  add(sku: string, priceCents: number, qty = 1): void {\n    if (!Number.isInteger(qty) || qty <= 0) {\n      throw new RangeError(\"qty must be a positive integer\");\n    }\n    const existing = this.items.get(sku);\n    // Adding the same SKU again increases its quantity instead of adding a second line\n    if (existing) existing.qty += qty;\n    else this.items.set(sku, { sku, priceCents, qty });\n  }\n\n  remove(sku: string): void {\n    this.items.delete(sku);\n  }\n\n  lines(): LineItem[] {\n    return [...this.items.values()];\n  }\n\n  subtotalCents(): number {\n    return this.lines().reduce((sum, i) => sum + i.priceCents * i.qty, 0);\n  }\n\n  totalCents(code?: string): number {\n    const subtotal = this.subtotalCents();\n    if (!code) return subtotal;\n    const pct = DISCOUNTS[code];\n    if (pct === undefined) throw new Error(`unknown discount code: ${code}`);\n    // Prices are in integer cents, so round the discounted value\n    return Math.round((subtotal * (100 - pct)) / 100);\n  }\n}\n"
+    },
+    {
+     "path": "src/cart.test.ts",
+     "lang": "ts",
+     "code": "import { describe, it, expect, beforeEach } from \"vitest\";\nimport { Cart } from \"./cart\";\n\ndescribe(\"Cart\", () => {\n  let cart: Cart;\n\n  beforeEach(() => {\n    cart = new Cart();\n  });\n\n  it(\"starts empty\", () => {\n    expect(cart.lines()).toEqual([]);\n    expect(cart.subtotalCents()).toBe(0);\n  });\n\n  it(\"merges repeated SKUs\", () => {\n    cart.add(\"apple\", 50, 2);\n    cart.add(\"apple\", 50, 3);\n    expect(cart.lines()).toEqual([{ sku: \"apple\", priceCents: 50, qty: 5 }]);\n  });\n\n  it(\"rejects invalid quantities\", () => {\n    expect(() => cart.add(\"pear\", 80, 0)).toThrow(RangeError);\n    expect(() => cart.add(\"pear\", 80, 1.5)).toThrow(RangeError);\n  });\n\n  it(\"removes lines\", () => {\n    cart.add(\"apple\", 50);\n    cart.remove(\"apple\");\n    expect(cart.subtotalCents()).toBe(0);\n  });\n\n  describe(\"discounts\", () => {\n    it(\"applies a known code with rounding\", () => {\n      cart.add(\"mug\", 999);\n      expect(cart.totalCents(\"SAVE10\")).toBe(899);\n      expect(cart.totalCents(\"HALF\")).toBe(500);\n    });\n\n    it(\"throws on an unknown code\", () => {\n      cart.add(\"mug\", 999);\n      expect(() => cart.totalCents(\"FREE\")).toThrow(\"unknown discount code: FREE\");\n    });\n  });\n});\n"
+    },
+    {
+     "path": "scripts/ui.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\n# Starts the Vitest UI for this project. Run it with: npm run test:ui\nset -euo pipefail\n\n# The --ui flag depends on @vitest/ui, which is listed in package.json devDependencies\nif ! npm ls @vitest/ui >/dev/null 2>&1; then\n  echo \"dependencies not installed, running npm install...\"\n  npm install\nfi\n\n# Opens the browser UI. You can filter by name (for example \"discounts\") and\n# rerun one test or file. It reruns tests when src/ changes.\nexec npx vitest --ui\n"
+    }
+   ],
+   "run": "npm run test:ui",
+   "output": "> shop-cart@1.0.0 test:ui\n> bash scripts/ui.sh\n\n DEV  v2.1.8 /home/dev/shop-cart\n UI started at http://localhost:51204/__vitest__/\n\n ✓ src/cart.test.ts (6 tests) 4ms\n\n Test Files  1 passed (1)\n      Tests  6 passed (6)"
+  },
+  "checkedAt": "2026-12-11T16:29:50.910Z"
+ },
  "vitest bench": {
   "hard": {
    "title": "Compare sorting strategies with a guarded benchmark",
@@ -3676,6 +3774,55 @@
   },
   "checkedAt": "2026-12-04T16:24:04.762Z"
  },
+ "vitest related": {
+  "hard": {
+   "title": "Pre-commit guard that tests only staged source files",
+   "summary": "Wraps `vitest related <files...> --run` in a script that collects staged files, drops non-source and deleted paths, and skips Vitest when nothing is left.",
+   "files": [
+    {
+     "path": "scripts/related.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\n# Run only the tests that import the given files (directly or indirectly).\n# Usage: bash scripts/related.sh [file...]   (defaults to git-staged files)\nset -uo pipefail\n\nif [ \"$#\" -gt 0 ]; then\n  candidates=(\"$@\")\nelse\n  # Added/copied/modified/renamed files only: deleted files cannot be imported by tests.\n  mapfile -t candidates < <(git diff --cached --name-only --diff-filter=ACMR)\nfi\n\nfiles=()\n# The ${arr[@]+...} form avoids an 'unbound variable' error on an empty array under set -u.\nfor f in ${candidates[@]+\"${candidates[@]}\"}; do\n  case \"$f\" in\n    *.ts|*.tsx|*.mts|*.js|*.jsx|*.mjs) ;;\n    *) echo \"skip (not source): $f\"; continue ;;\n  esac\n  if [ ! -f \"$f\" ]; then\n    echo \"skip (missing): $f\"\n    continue\n  fi\n  files+=(\"$f\")\ndone\n\n# Nothing relevant changed: succeed without starting Vitest at all.\nif [ \"${#files[@]}\" -eq 0 ]; then\n  echo \"No source files to check - nothing to test.\"\n  exit 0\nfi\n\necho \"Running tests related to ${#files[@]} file(s): ${files[*]}\"\n\n# Same shape as the card: vitest related <files...> --run\n# --run makes it a single pass instead of watch mode, so the exit code is usable.\nnpx vitest related \"${files[@]}\" --run\nstatus=$?\n\nif [ \"$status\" -eq 0 ]; then\n  echo \"related tests passed\"\nelse\n  echo \"related tests failed (exit $status)\"\nfi\nexit \"$status\"\n"
+    }
+   ],
+   "run": "bash scripts/related.sh src/cart.ts README.md src/old-cart.ts",
+   "output": "skip (not source): README.md\nskip (missing): src/old-cart.ts\nRunning tests related to 1 file(s): src/cart.ts\n\n RUN  v1.6.0 /project\n\n ✓ src/cart.test.ts (3 tests) 4ms\n\n Test Files  1 passed (1)\n      Tests  3 passed (3)\nrelated tests passed"
+  },
+  "complex": {
+   "title": "Shopping cart with lint-staged running related tests",
+   "summary": "A small project where changing `price.ts` runs `cart.test.ts` through an indirect import, and lint-staged calls `vitest related` on every commit.",
+   "files": [
+    {
+     "path": "src/price.ts",
+     "lang": "ts",
+     "code": "// Prices are stored as integer cents to avoid floating-point drift.\nexport type Cents = number;\n\nexport function applyDiscount(amount: Cents, percent: number): Cents {\n  if (percent < 0 || percent > 100) {\n    throw new RangeError(`invalid discount: ${percent}`);\n  }\n  return Math.round((amount * (100 - percent)) / 100);\n}\n\nexport function formatPrice(amount: Cents): string {\n  return `$${(amount / 100).toFixed(2)}`;\n}\n"
+    },
+    {
+     "path": "src/cart.ts",
+     "lang": "ts",
+     "code": "import { applyDiscount, formatPrice, type Cents } from \"./price\";\n\nexport interface LineItem {\n  sku: string;\n  unitPrice: Cents;\n  qty: number;\n}\n\nexport class Cart {\n  private items = new Map<string, LineItem>();\n\n  add(item: LineItem): void {\n    const existing = this.items.get(item.sku);\n    // Adding the same SKU again increases the quantity instead of adding a second line.\n    if (existing) {\n      existing.qty += item.qty;\n    } else {\n      this.items.set(item.sku, { ...item });\n    }\n  }\n\n  subtotal(): Cents {\n    let sum = 0;\n    for (const { unitPrice, qty } of this.items.values()) sum += unitPrice * qty;\n    return sum;\n  }\n\n  total(discountPercent = 0): Cents {\n    return applyDiscount(this.subtotal(), discountPercent);\n  }\n\n  summary(discountPercent = 0): string {\n    return `${this.items.size} item(s), total ${formatPrice(this.total(discountPercent))}`;\n  }\n}\n"
+    },
+    {
+     "path": "src/cart.test.ts",
+     "lang": "ts",
+     "code": "import { describe, it, expect } from \"vitest\";\n// Only cart.ts is imported here. price.ts reaches this test indirectly,\n// so `vitest related src/price.ts` still selects this file.\nimport { Cart } from \"./cart\";\n\ndescribe(\"Cart\", () => {\n  it(\"merges quantities for the same sku\", () => {\n    const cart = new Cart();\n    cart.add({ sku: \"mug\", unitPrice: 1200, qty: 1 });\n    cart.add({ sku: \"mug\", unitPrice: 1200, qty: 2 });\n    expect(cart.subtotal()).toBe(3600);\n  });\n\n  it(\"applies a percentage discount\", () => {\n    const cart = new Cart();\n    cart.add({ sku: \"tee\", unitPrice: 2500, qty: 2 });\n    expect(cart.total(10)).toBe(4500);\n  });\n\n  it(\"rejects impossible discounts\", () => {\n    const cart = new Cart();\n    cart.add({ sku: \"tee\", unitPrice: 2500, qty: 1 });\n    expect(() => cart.total(150)).toThrow(RangeError);\n  });\n\n  it(\"formats a readable summary\", () => {\n    const cart = new Cart();\n    cart.add({ sku: \"mug\", unitPrice: 1200, qty: 1 });\n    cart.add({ sku: \"tee\", unitPrice: 2500, qty: 1 });\n    expect(cart.summary(20)).toBe(\"2 item(s), total $29.60\");\n  });\n});\n"
+    },
+    {
+     "path": "scripts/test-related.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\n# lint-staged appends the staged file paths as arguments.\n# This script puts them in the position the card's syntax uses:\n#   vitest related <files...> --run\nset -euo pipefail\n\nif [ \"$#\" -eq 0 ]; then\n  echo \"no files passed - skipping related tests\"\n  exit 0\nfi\n\n# --run gives a single pass with an exit code that can block the commit.\nnpx vitest related \"$@\" --run\n"
+    },
+    {
+     "path": "package.json",
+     "lang": "json",
+     "code": "{\n  \"name\": \"cart-shop\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"scripts\": {\n    \"test\": \"vitest\",\n    \"test:related\": \"bash scripts/test-related.sh\",\n    \"precommit\": \"lint-staged\"\n  },\n  \"lint-staged\": {\n    \"src/**/*.ts\": \"bash scripts/test-related.sh\"\n  },\n  \"devDependencies\": {\n    \"lint-staged\": \"^15.2.0\",\n    \"typescript\": \"^5.4.0\",\n    \"vitest\": \"^1.6.0\"\n  }\n}\n"
+    }
+   ],
+   "run": "bash scripts/test-related.sh src/price.ts",
+   "output": " RUN  v1.6.0 /cart-shop\n\n ✓ src/cart.test.ts (4 tests) 5ms\n\n Test Files  1 passed (1)\n      Tests  4 passed (4)\n   Duration  312ms"
+  },
+  "checkedAt": "2026-12-11T16:30:00.721Z"
+ },
  "vitest run": {
   "hard": {
    "title": "Sharded one-shot test run with filter and line number",
@@ -3724,5 +3871,59 @@
    "output": "> npx vitest run price\n\n ✓ src/price.test.ts (2 tests) 3ms\n\n Test Files  1 passed (1)\n      Tests  2 passed (2)\n\nCI step passed"
   },
   "checkedAt": "2026-12-04T16:24:09.268Z"
+ },
+ "vitest watch": {
+  "hard": {
+   "title": "Guarded watch launcher that reports which mode will run",
+   "summary": "Wraps `vitest watch` in a script that checks for missing tooling and predicts the mode: watch in an interactive terminal, or a single run in CI or when stdin is not a terminal.",
+   "files": [
+    {
+     "path": "scripts/watch.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\n# Start Vitest in watch mode and say up front whether it will actually keep watching.\nset -euo pipefail\n\n# Run from the project root so Vitest finds the config and the tests.\ncd \"$(dirname \"$0\")/..\"\n\nif ! command -v npx >/dev/null 2>&1; then\n  echo \"error: npx not found; install Node.js first\" >&2\n  exit 127\nfi\n\nif [ ! -x node_modules/.bin/vitest ]; then\n  echo \"error: vitest is not installed here; run: npm install -D vitest\" >&2\n  exit 1\nfi\n\n# vitest watch keeps running only in an interactive terminal.\n# In CI (CI is set) it runs the suite once and exits.\n# It also runs once when stdin is not a terminal, such as when input is piped.\nif [ -n \"${CI:-}\" ]; then\n  mode=\"single run (CI detected)\"\nelif [ ! -t 0 ]; then\n  mode=\"single run (stdin is not a terminal)\"\nelse\n  mode=\"watch (reruns affected tests when files change)\"\nfi\necho \"vitest watch -> expected mode: $mode\"\n\n# Turn off errexit for this command so we can report Vitest's exit status ourselves.\nset +e\nnpx vitest watch\nstatus=$?\nset -e\n\nif [ \"$status\" -ne 0 ]; then\n  echo \"vitest exited with status $status\" >&2\nfi\nexit \"$status\"\n"
+    },
+    {
+     "path": "src/sum.test.ts",
+     "lang": "ts",
+     "code": "import { describe, it, expect } from 'vitest'\n\n// A tiny suite so the launcher has something to run.\nconst sum = (a: number, b: number) => a + b\n\ndescribe('sum', () => {\n  it('adds two numbers', () => {\n    expect(sum(2, 3)).toBe(5)\n  })\n\n  it('handles negatives', () => {\n    expect(sum(-2, 2)).toBe(0)\n  })\n})\n"
+    }
+   ],
+   "run": "bash scripts/watch.sh",
+   "output": "vitest watch -> expected mode: watch (reruns affected tests when files change)\n\n DEV  /home/dev/demo\n\n ✓ src/sum.test.ts (2 tests) 2ms\n\n Test Files  1 passed (1)\n      Tests  2 passed (2)\n\n PASS  Waiting for file changes...\n       press h to show help, press q to quit"
+  },
+  "complex": {
+   "title": "Shop cart with targeted reruns in watch mode",
+   "summary": "In a small project, `vitest watch` uses Vite's module graph to rerun tests. Editing cart.ts reruns only cart.test.ts. Editing price.ts reruns both suites, because cart depends on price.",
+   "files": [
+    {
+     "path": "package.json",
+     "lang": "json",
+     "code": "{\n  \"name\": \"shop\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"scripts\": {\n    \"test:watch\": \"vitest watch\"\n  },\n  \"devDependencies\": {\n    \"vitest\": \"^1.6.0\"\n  }\n}\n"
+    },
+    {
+     "path": "src/price.ts",
+     "lang": "ts",
+     "code": "// Money is kept in integer cents to avoid floating-point drift.\nexport function applyDiscount(cents: number, percent: number): number {\n  if (percent < 0 || percent > 100) {\n    throw new RangeError(`discount must be 0-100, got ${percent}`)\n  }\n  return Math.round(cents * (1 - percent / 100))\n}\n\nexport function formatPrice(cents: number): string {\n  return `$${(cents / 100).toFixed(2)}`\n}\n"
+    },
+    {
+     "path": "src/price.test.ts",
+     "lang": "ts",
+     "code": "import { describe, it, expect } from 'vitest'\nimport { applyDiscount, formatPrice } from './price'\n\ndescribe('price', () => {\n  it('applies a percentage discount', () => {\n    expect(applyDiscount(1000, 25)).toBe(750)\n  })\n\n  it('rejects impossible discounts', () => {\n    expect(() => applyDiscount(1000, 120)).toThrow(RangeError)\n  })\n\n  it('formats cents as dollars', () => {\n    expect(formatPrice(1999)).toBe('$19.99')\n  })\n})\n"
+    },
+    {
+     "path": "src/cart.ts",
+     "lang": "ts",
+     "code": "// cart.ts imports price.ts. Vite's module graph records that link,\n// so a change to price.ts also reruns the tests that import cart.ts.\nimport { applyDiscount, formatPrice } from './price'\n\nexport interface LineItem {\n  name: string\n  cents: number\n  qty: number\n}\n\nexport class Cart {\n  private items: LineItem[] = []\n\n  add(item: LineItem): void {\n    if (item.qty <= 0) throw new Error(`invalid quantity for ${item.name}`)\n    const existing = this.items.find((i) => i.name === item.name)\n    if (existing) existing.qty += item.qty\n    else this.items.push({ ...item })\n  }\n\n  subtotal(): number {\n    return this.items.reduce((sum, i) => sum + i.cents * i.qty, 0)\n  }\n\n  total(discountPercent = 0): string {\n    return formatPrice(applyDiscount(this.subtotal(), discountPercent))\n  }\n}\n"
+    },
+    {
+     "path": "src/cart.test.ts",
+     "lang": "ts",
+     "code": "import { describe, it, expect } from 'vitest'\nimport { Cart } from './cart'\n\ndescribe('Cart', () => {\n  it('merges repeated items', () => {\n    const cart = new Cart()\n    cart.add({ name: 'mug', cents: 1200, qty: 1 })\n    cart.add({ name: 'mug', cents: 1200, qty: 2 })\n    expect(cart.subtotal()).toBe(3600)\n  })\n\n  it('formats a discounted total', () => {\n    const cart = new Cart()\n    cart.add({ name: 'tee', cents: 2000, qty: 2 })\n    expect(cart.total(10)).toBe('$36.00')\n  })\n\n  it('rejects zero quantity', () => {\n    const cart = new Cart()\n    expect(() => cart.add({ name: 'pen', cents: 100, qty: 0 })).toThrow()\n  })\n})\n"
+    }
+   ],
+   "run": "npm run test:watch",
+   "output": "> shop@ test:watch\n> vitest watch\n\n DEV  /home/dev/shop\n\n ✓ src/price.test.ts (3 tests) 2ms\n ✓ src/cart.test.ts (3 tests) 3ms\n\n Test Files  2 passed (2)\n      Tests  6 passed (6)\n\n PASS  Waiting for file changes...\n       press h to show help, press q to quit\n\n RERUN  src/cart.ts x1\n\n ✓ src/cart.test.ts (3 tests) 2ms\n\n Test Files  1 passed (1)\n      Tests  3 passed (3)\n\n PASS  Waiting for file changes..."
+  },
+  "checkedAt": "2026-12-11T16:29:48.492Z"
  }
 }

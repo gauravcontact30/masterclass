@@ -2003,6 +2003,45 @@
   },
   "checkedAt": "2026-12-05T05:22:31.421Z"
  },
+ "ColumnFiltersState": {
+  "hard": {
+   "title": "Immutable column filter updates with ColumnFiltersState",
+   "summary": "Builds a ColumnFiltersState through upsert and remove helpers. It keeps one entry per column, treats the state as an array of filters rather than one object, and narrows each unknown filter value before using it.",
+   "files": [
+    {
+     "path": "main.ts",
+     "lang": "ts",
+     "code": "import type { ColumnFiltersState } from '@tanstack/react-table'\n\n// Upsert a filter: one entry per column id.\n// An undefined or empty-string value removes that column's filter.\nfunction setColumnFilter(\n  state: ColumnFiltersState,\n  id: string,\n  value: unknown,\n): ColumnFiltersState {\n  // Drop any existing entry for this id, so ids never repeat\n  const rest = state.filter((f) => f.id !== id)\n  if (value === undefined || value === '') return rest\n  return [...rest, { id, value }]\n}\n\nfunction getFilterValue(state: ColumnFiltersState, id: string): unknown {\n  return state.find((f) => f.id === id)?.value\n}\n\n// Filter values are typed `unknown`, so narrow them before use\nfunction describe(state: ColumnFiltersState): string[] {\n  return state.map((f) => {\n    if (typeof f.value === 'string') return `${f.id} contains \"${f.value}\"`\n    if (typeof f.value === 'number') return `${f.id} >= ${f.value}`\n    return `${f.id} = ${JSON.stringify(f.value)}`\n  })\n}\n\n// Gotcha: this is an array, not one filter object. Start empty, then add entries.\nlet filters: ColumnFiltersState = []\nfilters = setColumnFilter(filters, 'status', 'active')\nfilters = setColumnFilter(filters, 'age', 18)\nconsole.log(`Active filters: ${filters.length}`)\n\n// Setting age again replaces the old entry instead of adding a duplicate\nfilters = setColumnFilter(filters, 'age', 21)\nconsole.log(describe(filters).join(' AND '))\n\n// An empty value clears only that column. Other filters stay active.\nfilters = setColumnFilter(filters, 'status', '')\nconsole.log(JSON.stringify(filters))\nconsole.log(`status filter: ${String(getFilterValue(filters, 'status'))}`)\n"
+    }
+   ],
+   "run": "npx tsx main.ts",
+   "output": "Active filters: 2\nstatus contains \"active\" AND age >= 21\n[{\"id\":\"age\",\"value\":21}]\nstatus filter: undefined"
+  },
+  "complex": {
+   "title": "User directory with URL-synced column filters",
+   "summary": "Uses ColumnFiltersState in a small project. Filters are parsed from a URL query, unknown columns are rejected, filters on several columns at once are applied to real rows, and the state is serialized back to a shareable URL.",
+   "files": [
+    {
+     "path": "src/columnFilters.ts",
+     "lang": "ts",
+     "code": "import type { ColumnFiltersState } from '@tanstack/react-table'\n\n// Upsert one filter per column id. An undefined or '' value removes it.\nexport function setColumnFilter(\n  state: ColumnFiltersState,\n  id: string,\n  value: unknown,\n): ColumnFiltersState {\n  const rest = state.filter((f) => f.id !== id)\n  if (value === undefined || value === '') return rest\n  return [...rest, { id, value }]\n}\n\n// Values are unknown, so JSON-encode them to keep numbers and strings distinct in the URL\nexport function serializeFilters(state: ColumnFiltersState): string {\n  const params = new URLSearchParams()\n  for (const f of state) params.set(f.id, JSON.stringify(f.value))\n  return params.toString()\n}\n\nexport function parseFilters(query: string): ColumnFiltersState {\n  const state: ColumnFiltersState = []\n  new URLSearchParams(query).forEach((raw, id) => {\n    let value: unknown\n    try {\n      value = JSON.parse(raw)\n    } catch {\n      // A hand-edited URL may hold a bare word. Keep it as a plain string.\n      value = raw\n    }\n    state.push({ id, value })\n  })\n  return state\n}\n"
+    },
+    {
+     "path": "src/users.ts",
+     "lang": "ts",
+     "code": "import type { ColumnFiltersState } from '@tanstack/react-table'\n\nexport type User = {\n  name: string\n  status: 'active' | 'invited' | 'disabled'\n  age: number\n}\n\nexport const users: User[] = [\n  { name: 'Ana', status: 'active', age: 34 },\n  { name: 'Ben', status: 'active', age: 17 },\n  { name: 'Carla', status: 'invited', age: 29 },\n  { name: 'Dan', status: 'active', age: 42 },\n  { name: 'Eve', status: 'disabled', age: 51 },\n]\n\ntype Predicate = (user: User, value: unknown) => boolean\n\n// One predicate per filterable column id. Each one narrows the unknown value itself.\nexport const predicates: Record<string, Predicate> = {\n  name: (u, v) =>\n    typeof v === 'string' && u.name.toLowerCase().includes(v.toLowerCase()),\n  status: (u, v) => u.status === v,\n  age: (u, v) => typeof v === 'number' && u.age >= v,\n}\n\nexport function unknownFilterIds(state: ColumnFiltersState): string[] {\n  return state.filter((f) => !(f.id in predicates)).map((f) => f.id)\n}\n\n// A row must pass every active filter (AND across columns)\nexport function applyColumnFilters(\n  rows: User[],\n  state: ColumnFiltersState,\n): User[] {\n  return rows.filter((row) =>\n    state.every((f) => predicates[f.id]?.(row, f.value) ?? true),\n  )\n}\n"
+    },
+    {
+     "path": "src/main.ts",
+     "lang": "ts",
+     "code": "import type { ColumnFiltersState } from '@tanstack/react-table'\nimport { parseFilters, serializeFilters, setColumnFilter } from './columnFilters'\nimport { applyColumnFilters, predicates, unknownFilterIds, users } from './users'\n\nconst names = (state: ColumnFiltersState) =>\n  applyColumnFilters(users, state).map((u) => u.name).join(', ')\n\n// Restore filters from a shared link. 'team' is not a column this table supports.\nlet filters: ColumnFiltersState = parseFilters('status=\"active\"&age=18&team=\"core\"')\n\nconst unknown = unknownFilterIds(filters)\nif (unknown.length > 0) {\n  console.log(`Ignoring unknown filter columns: ${unknown.join(', ')}`)\n  filters = filters.filter((f) => f.id in predicates)\n}\nconsole.log(`status + age>=18: ${names(filters)}`)\n\n// Add a third filter. The existing filters stay active alongside it.\nfilters = setColumnFilter(filters, 'name', 'an')\nconsole.log(`+ name contains \"an\": ${names(filters)}`)\n\n// Change one column's value. setColumnFilter replaces its entry.\nfilters = setColumnFilter(filters, 'age', 40)\nconsole.log(`age raised to 40: ${names(filters)}`)\n\nconst query = serializeFilters(filters)\nconsole.log(`URL: ?${query}`)\n\n// Round-trip check: the parsed URL gives the same filter results\nconsole.log(`Round-trip matches: ${names(parseFilters(query)) === names(filters)}`)\n"
+    }
+   ],
+   "run": "npx tsx src/main.ts",
+   "output": "Ignoring unknown filter columns: team\nstatus + age>=18: Ana, Dan\n+ name contains \"an\": Ana, Dan\nage raised to 40: Dan\nURL: ?status=%22active%22&name=%22an%22&age=40\nRound-trip matches: true"
+  },
+  "checkedAt": "2026-12-11T16:02:38.115Z"
+ },
  "columnOrderingFeature": {
   "hard": {
    "title": "Column-ordering table built for empty and populated data",
@@ -2511,6 +2550,50 @@
    "output": "[app] browser history injected\n[nav] resolved /\n(click Inbox, then Ada, then browser Back)\n[nav] resolved /inbox\n[nav] resolved /inbox/1\n[nav] resolved /inbox\n(after an HMR update)\n[history] browser history destroyed"
   },
   "checkedAt": "2026-12-04T05:07:24.771Z"
+ },
+ "createClientOnlyFn": {
+  "hard": {
+   "title": "Theme preference route with a server-safe fallback",
+   "summary": "Uses createClientOnlyFn with typed parameters and return values, and catches the error it throws when isomorphic code such as a route loader calls it during server rendering.",
+   "files": [
+    {
+     "path": "src/routes/preferences.tsx",
+     "lang": "tsx",
+     "code": "import { createFileRoute } from '@tanstack/react-router'\nimport { createClientOnlyFn } from '@tanstack/react-start'\nimport { useEffect, useState } from 'react'\n\n// Both wrapped functions run only in the browser. Calling them during server rendering throws.\nconst readPref = createClientOnlyFn((key: string): string | null => localStorage.getItem(key))\nconst savePref = createClientOnlyFn((key: string, value: string) => localStorage.setItem(key, value))\n\n// Loaders run on the server during SSR and in the browser on client navigation,\n// so this caller must survive the throw instead of crashing the render.\nfunction safeReadPref(key: string, fallback: string): string {\n  try {\n    return readPref(key) ?? fallback\n  } catch {\n    console.warn(`readPref(\"${key}\") is client-only; using \"${fallback}\" during SSR`)\n    return fallback\n  }\n}\n\nexport const Route = createFileRoute('/preferences')({\n  loader: () => ({ theme: safeReadPref('theme', 'light') }),\n  component: PreferencesPage,\n})\n\nfunction PreferencesPage() {\n  const { theme: initial } = Route.useLoaderData()\n  const [theme, setTheme] = useState(initial)\n\n  // Effects run only in the browser, so the stored value can be read here after hydration.\n  useEffect(() => {\n    setTheme(safeReadPref('theme', initial))\n  }, [initial])\n\n  // Event handlers also run only in the browser, so savePref can be called directly.\n  const toggle = () => {\n    const next = theme === 'light' ? 'dark' : 'light'\n    savePref('theme', next)\n    setTheme(next)\n  }\n\n  return (\n    <main>\n      <h1>Preferences</h1>\n      <p>Theme: {theme}</p>\n      <button onClick={toggle}>Switch to {theme === 'light' ? 'dark' : 'light'}</button>\n    </main>\n  )\n}\n"
+    }
+   ],
+   "run": "npm run dev  # then open http://localhost:3000/preferences (route file: src/routes/preferences.tsx)",
+   "output": "Server terminal on first load:\nreadPref(\"theme\") is client-only; using \"light\" during SSR\n\nBrowser: \"Theme: light\". After you click the button it shows \"Theme: dark\", and that value is still there after a reload."
+  },
+  "complex": {
+   "title": "Autosaving note drafts in localStorage",
+   "summary": "Builds a small note editor in which client-only functions load, autosave and discard drafts per note. The storage logic lives in a module and runs from a hook whose effects only fire in the browser, so the functions are never called during server rendering.",
+   "files": [
+    {
+     "path": "src/lib/drafts.ts",
+     "lang": "ts",
+     "code": "import { createClientOnlyFn } from '@tanstack/react-start'\n\nexport type Draft = { body: string; savedAt: number }\n\nconst keyFor = (noteId: string) => `draft:${noteId}`\n\n// All three functions touch localStorage, so they are wrapped to run only in the browser.\n// Calling any of them during server rendering throws.\nexport const loadDraft = createClientOnlyFn((noteId: string): Draft | null => {\n  const raw = localStorage.getItem(keyFor(noteId))\n  if (!raw) return null\n  try {\n    return JSON.parse(raw) as Draft\n  } catch {\n    // A corrupted entry should not break the editor; drop it and start fresh.\n    localStorage.removeItem(keyFor(noteId))\n    return null\n  }\n})\n\nexport const saveDraft = createClientOnlyFn((noteId: string, body: string): Draft => {\n  const draft: Draft = { body, savedAt: Date.now() }\n  localStorage.setItem(keyFor(noteId), JSON.stringify(draft))\n  return draft\n})\n\nexport const clearDraft = createClientOnlyFn((noteId: string) => {\n  localStorage.removeItem(keyFor(noteId))\n})\n"
+    },
+    {
+     "path": "src/hooks/useDraft.ts",
+     "lang": "ts",
+     "code": "import { useEffect, useRef, useState } from 'react'\nimport { clearDraft, loadDraft, saveDraft } from '../lib/drafts'\n\nexport function useDraft(noteId: string, delayMs = 800) {\n  const [body, setBody] = useState('')\n  const [savedAt, setSavedAt] = useState<number | null>(null)\n  // Holds the last body written to storage, so restoring a draft does not immediately re-save it.\n  const lastSaved = useRef<string | null>(null)\n\n  // useEffect never runs during SSR, so the client-only loadDraft is safe to call here.\n  useEffect(() => {\n    const draft = loadDraft(noteId)\n    lastSaved.current = draft?.body ?? ''\n    setBody(draft?.body ?? '')\n    setSavedAt(draft?.savedAt ?? null)\n  }, [noteId])\n\n  // Debounced autosave: wait until typing pauses for delayMs, then persist the draft.\n  useEffect(() => {\n    if (lastSaved.current === null || body === lastSaved.current) return\n    const timer = setTimeout(() => {\n      lastSaved.current = body\n      if (body.trim() === '') {\n        clearDraft(noteId)\n        setSavedAt(null)\n        return\n      }\n      setSavedAt(saveDraft(noteId, body).savedAt)\n    }, delayMs)\n    return () => clearTimeout(timer)\n  }, [noteId, body, delayMs])\n\n  const discard = () => {\n    clearDraft(noteId)\n    lastSaved.current = ''\n    setBody('')\n    setSavedAt(null)\n  }\n\n  return { body, setBody, savedAt, discard }\n}\n"
+    },
+    {
+     "path": "src/routes/notes.$noteId.tsx",
+     "lang": "tsx",
+     "code": "import { createFileRoute } from '@tanstack/react-router'\nimport { useDraft } from '../hooks/useDraft'\n\n// There is deliberately no loader here. A loader runs during SSR,\n// and calling loadDraft from it would throw on the server.\nexport const Route = createFileRoute('/notes/$noteId')({\n  component: NoteEditor,\n})\n\nfunction NoteEditor() {\n  const { noteId } = Route.useParams()\n  const { body, setBody, savedAt, discard } = useDraft(noteId)\n\n  return (\n    <main>\n      <h1>Note {noteId}</h1>\n      <textarea\n        value={body}\n        onChange={(e) => setBody(e.target.value)}\n        rows={10}\n        cols={60}\n        placeholder=\"Start typing; your draft autosaves locally\"\n      />\n      <p>\n        {savedAt\n          ? `Draft saved at ${new Date(savedAt).toLocaleTimeString()}`\n          : 'No draft saved'}\n      </p>\n      <button onClick={discard} disabled={body === ''}>\n        Discard draft\n      </button>\n    </main>\n  )\n}\n"
+    },
+    {
+     "path": "vite.config.ts",
+     "lang": "ts",
+     "code": "import { defineConfig } from 'vite'\nimport { tanstackStart } from '@tanstack/react-start/plugin/vite'\nimport viteReact from '@vitejs/plugin-react'\n\n// The TanStack Start plugin handles server and client builds,\n// including the client-only functions.\nexport default defineConfig({\n  plugins: [tanstackStart(), viteReact()],\n})\n"
+    }
+   ],
+   "run": "npm run dev  # starts vite (vite.config.ts); open http://localhost:3000/notes/42, rendered by src/routes/notes.$noteId.tsx",
+   "output": "Browser: \"Note 42\" with an empty textarea and \"No draft saved\". About a second after you stop typing it shows \"Draft saved at 10:14:07 AM\". Reloading the page restores the text, and \"Discard draft\" empties the textarea and shows \"No draft saved\" again."
+  },
+  "checkedAt": "2026-12-11T16:24:01.986Z"
  },
  "createColumnHelper": {
   "hard": {
@@ -3070,6 +3153,55 @@
   },
   "checkedAt": "2026-12-05T05:23:30.204Z"
  },
+ "createIsomorphicFn": {
+  "hard": {
+   "title": "Locale resolved on server and client, with safe fallbacks",
+   "summary": "Builds on the simple example by cleaning up the edge cases: a missing Accept-Language header, a wildcard, q-weights, malformed tags and an empty navigator.languages. It also shows which side the result came from.",
+   "files": [
+    {
+     "path": "src/routes/index.tsx",
+     "lang": "tsx",
+     "code": "import { useState } from \"react\";\nimport { createFileRoute } from \"@tanstack/react-router\";\nimport { createIsomorphicFn } from \"@tanstack/react-start\";\nimport { getRequestHeader } from \"@tanstack/react-start/server\";\n\nconst FALLBACK = \"en-US\";\n\n// Takes the first usable tag. Accept-Language may be absent, may be \"*\",\n// or may carry weights such as \"fr-CH;q=0.9\".\nfunction pickLocale(candidates: readonly (string | undefined)[]): string {\n  for (const raw of candidates) {\n    const tag = raw?.split(\";\")[0].trim();\n    if (!tag || tag === \"*\") continue;\n    try {\n      // Throws a RangeError for malformed tags like \"en_US!!\".\n      return Intl.getCanonicalLocales(tag)[0];\n    } catch {\n      continue;\n    }\n  }\n  return FALLBACK;\n}\n\n// Each build keeps only its own branch.\n// The browser bundle never contains getRequestHeader.\nexport const getLocale = createIsomorphicFn()\n  .server(() => pickLocale(getRequestHeader(\"accept-language\")?.split(\",\") ?? []))\n  .client(() =>\n    pickLocale(navigator.languages?.length ? navigator.languages : [navigator.language]),\n  );\n\nexport const Route = createFileRoute(\"/\")({\n  // The first request runs this loader on the server.\n  // Later client-side navigations run it in the browser.\n  loader: () => ({\n    locale: getLocale(),\n    where: typeof window === \"undefined\" ? \"server\" : \"client\",\n  }),\n  component: Home,\n});\n\nfunction Home() {\n  const { locale, where } = Route.useLoaderData();\n  const [clicked, setClicked] = useState<string | null>(null);\n\n  return (\n    <main>\n      <p>\n        Loader locale: {locale} (resolved on the {where})\n      </p>\n      {/* An event handler only runs in the browser, so this calls the .client() version. */}\n      <button onClick={() => setClicked(getLocale())}>Read locale in browser</button>\n      {clicked && <p>Client locale: {clicked}</p>}\n      <p>Sample: {new Intl.NumberFormat(locale).format(1234567.89)}</p>\n    </main>\n  );\n}\n"
+    }
+   ],
+   "run": "npm run dev  # then open http://localhost:3000/ (src/routes/index.tsx)",
+   "output": "Loader locale: fr-CH (resolved on the server)\n[Read locale in browser]\nSample: 1’234’567.89\n(after clicking) Client locale: fr-CH"
+  },
+  "complex": {
+   "title": "Localized product catalog with isomorphic locale detection",
+   "summary": "Turns locale detection into a shared module that a formatting service and a route loader rely on. Formatting happens in the loader so hydration never re-runs it with the other side's locale. The pure parsing logic has unit tests.",
+   "files": [
+    {
+     "path": "src/lib/pick-locale.ts",
+     "lang": "ts",
+     "code": "export const FALLBACK_LOCALE = \"en-US\";\n\n// Pure helper with no server or browser APIs, so it is easy to unit test.\n// Skips empty entries, \"*\", q-weights and malformed tags.\nexport function pickLocale(candidates: readonly (string | undefined)[]): string {\n  for (const raw of candidates) {\n    const tag = raw?.split(\";\")[0].trim();\n    if (!tag || tag === \"*\") continue;\n    try {\n      return Intl.getCanonicalLocales(tag)[0];\n    } catch {\n      // A RangeError means an invalid BCP 47 tag; try the next one.\n      continue;\n    }\n  }\n  return FALLBACK_LOCALE;\n}\n"
+    },
+    {
+     "path": "src/lib/locale.ts",
+     "lang": "ts",
+     "code": "import { createIsomorphicFn } from \"@tanstack/react-start\";\nimport { getRequestHeader } from \"@tanstack/react-start/server\";\nimport { pickLocale } from \"./pick-locale\";\n\n// One name with two implementations. Nothing is sent over the network:\n// on the server it reads the incoming request, and in the browser it reads navigator.\nexport const getLocale = createIsomorphicFn()\n  .server(() => pickLocale(getRequestHeader(\"accept-language\")?.split(\",\") ?? []))\n  .client(() =>\n    pickLocale(navigator.languages?.length ? navigator.languages : [navigator.language]),\n  );\n"
+    },
+    {
+     "path": "src/lib/format.ts",
+     "lang": "ts",
+     "code": "import { getLocale } from \"./locale\";\n\n// Callers never need to know which side they run on. getLocale picks the right branch.\nexport function formatPrice(cents: number, currency: string): string {\n  return new Intl.NumberFormat(getLocale(), { style: \"currency\", currency }).format(cents / 100);\n}\n\nexport function formatDate(iso: string): string {\n  // The time zone is fixed so the server and the browser print the same calendar day.\n  return new Intl.DateTimeFormat(getLocale(), { dateStyle: \"medium\", timeZone: \"UTC\" }).format(\n    new Date(iso),\n  );\n}\n"
+    },
+    {
+     "path": "src/routes/products.tsx",
+     "lang": "tsx",
+     "code": "import { createFileRoute } from \"@tanstack/react-router\";\nimport { getLocale } from \"../lib/locale\";\nimport { formatDate, formatPrice } from \"../lib/format\";\n\ntype Product = { id: number; name: string; cents: number; currency: string; addedAt: string };\n\nconst PRODUCTS: Product[] = [\n  { id: 1, name: \"Espresso grinder\", cents: 18900, currency: \"EUR\", addedAt: \"2024-03-02\" },\n  { id: 2, name: \"Pour-over kettle\", cents: 6450, currency: \"EUR\", addedAt: \"2024-05-17\" },\n  { id: 3, name: \"Milk frother\", cents: 2999, currency: \"EUR\", addedAt: \"2024-06-30\" },\n];\n\nexport const Route = createFileRoute(\"/products\")({\n  // Formatting happens here, not during render. Loader data is serialized into the SSR\n  // payload, so hydration reuses the server strings and does not call\n  // the client version, which could disagree.\n  loader: () => ({\n    locale: getLocale(),\n    rows: PRODUCTS.map((p) => ({\n      id: p.id,\n      name: p.name,\n      price: formatPrice(p.cents, p.currency),\n      added: formatDate(p.addedAt),\n    })),\n  }),\n  component: ProductsPage,\n});\n\nfunction ProductsPage() {\n  const { locale, rows } = Route.useLoaderData();\n  return (\n    <main>\n      <h1>Catalog ({locale})</h1>\n      <table>\n        <thead>\n          <tr>\n            <th>Product</th>\n            <th>Price</th>\n            <th>Added</th>\n          </tr>\n        </thead>\n        <tbody>\n          {rows.map((r) => (\n            <tr key={r.id}>\n              <td>{r.name}</td>\n              <td>{r.price}</td>\n              <td>{r.added}</td>\n            </tr>\n          ))}\n        </tbody>\n      </table>\n    </main>\n  );\n}\n"
+    },
+    {
+     "path": "src/lib/pick-locale.test.ts",
+     "lang": "ts",
+     "code": "import { describe, expect, it } from \"vitest\";\nimport { FALLBACK_LOCALE, pickLocale } from \"./pick-locale\";\n\ndescribe(\"pickLocale\", () => {\n  it(\"takes the first tag of an Accept-Language list\", () => {\n    expect(pickLocale(\"de-DE,de;q=0.9,en;q=0.8\".split(\",\"))).toBe(\"de-DE\");\n  });\n\n  it(\"strips q-weights and canonicalizes case\", () => {\n    expect(pickLocale([\"FR-ch;q=0.7\"])).toBe(\"fr-CH\");\n  });\n\n  it(\"skips wildcards and malformed tags\", () => {\n    expect(pickLocale([\"*\", \"en_US!!\", \"ja-JP\"])).toBe(\"ja-JP\");\n  });\n\n  it(\"falls back when nothing is usable\", () => {\n    expect(pickLocale([])).toBe(FALLBACK_LOCALE);\n    expect(pickLocale([undefined, \"\"])).toBe(FALLBACK_LOCALE);\n  });\n});\n"
+    }
+   ],
+   "run": "npm run dev  # then open http://localhost:3000/products (src/routes/products.tsx); tests: npx vitest run src/lib/pick-locale.test.ts",
+   "output": "Catalog (de-DE)\nEspresso grinder   189,00 €   02.03.2024\nPour-over kettle    64,50 €   17.05.2024\nMilk frother        29,99 €   30.06.2024\n\nvitest: ✓ src/lib/pick-locale.test.ts (4 tests)"
+  },
+  "checkedAt": "2026-12-11T16:23:50.688Z"
+ },
  "createLazyFileRoute": {
   "hard": {
    "title": "Posts list split into critical and lazy route files",
@@ -3255,6 +3387,50 @@
    "output": "tok-ana -> ana (admin), refund limit unlimited\ntok-sam -> sam (support), refund limit $50.00\ntok-vic -> rejected: vic (viewer) cannot issue refunds\ntok-bad -> rejected: unknown token \"tok-bad\"\n(none) -> rejected: missing token\nrefund chain has 3 middleware"
   },
   "checkedAt": "2026-12-04T05:08:00.299Z"
+ },
+ "createOptimisticAction": {
+  "hard": {
+   "title": "Optimistic like with automatic rollback on server failure",
+   "summary": "Uses onMutate and mutationFn on a real collection and shows a failing mutationFn rolling back the instant local change.",
+   "files": [
+    {
+     "path": "main.ts",
+     "lang": "ts",
+     "code": "import {\n  createCollection,\n  createOptimisticAction,\n  localOnlyCollectionOptions,\n} from \"@tanstack/db\";\n\ntype Post = { id: string; title: string; likes: number };\n\nconst posts = createCollection(\n  localOnlyCollectionOptions<Post>({\n    getKey: (p) => p.id,\n    initialData: [\n      { id: \"p1\", title: \"Hello world\", likes: 0 },\n      { id: \"p2\", title: \"Locked post\", likes: 5 },\n    ],\n  })\n);\n\nconst sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));\n\n// Fake server: liking p2 is always rejected so we can watch the rollback.\nconst api = {\n  async like(postId: string) {\n    await sleep(30);\n    if (postId === \"p2\") throw new Error(`server rejected like for ${postId}`);\n  },\n};\n\nconst likePost = createOptimisticAction<string>({\n  // Runs synchronously: the UI sees the new count immediately.\n  onMutate: (postId) => {\n    posts.update(postId, (p) => {\n      p.likes += 1;\n    });\n  },\n  // Persists the change. Re-throwing is what triggers the rollback.\n  mutationFn: async (postId) => {\n    try {\n      await api.like(postId);\n      console.log(`server saved like for ${postId}`);\n    } catch (err) {\n      console.log(`mutationFn failed: ${(err as Error).message}`);\n      throw err;\n    }\n  },\n});\n\n// The failed persistence is reported via a rejection; keep the demo alive.\nprocess.on(\"unhandledRejection\", () => {});\n\nasync function main() {\n  const before1 = posts.get(\"p1\")?.likes;\n  likePost(\"p1\");\n  console.log(`p1 optimistic: ${before1} -> ${posts.get(\"p1\")?.likes}`);\n  await sleep(60);\n\n  const before2 = posts.get(\"p2\")?.likes;\n  likePost(\"p2\");\n  console.log(`p2 optimistic: ${before2} -> ${posts.get(\"p2\")?.likes}`);\n  await sleep(60); // give mutationFn time to fail and the rollback to apply\n  console.log(`p2 after rollback: ${posts.get(\"p2\")?.likes}`);\n}\n\nmain();\n"
+    }
+   ],
+   "run": "npx tsx main.ts",
+   "output": "p1 optimistic: 0 -> 1\nserver saved like for p1\np2 optimistic: 5 -> 6\nmutationFn failed: server rejected like for p2\np2 after rollback: 5"
+  },
+  "complex": {
+   "title": "Post feed with likes spanning two collections",
+   "summary": "One optimistic action changes two collections at once (post counts and the user's liked list) and a server rejection rolls both back together.",
+   "files": [
+    {
+     "path": "src/collections.ts",
+     "lang": "ts",
+     "code": "import { createCollection, localOnlyCollectionOptions } from \"@tanstack/db\";\n\nexport type Post = { id: string; title: string; likes: number };\nexport type LikedPost = { postId: string };\n\nexport const posts = createCollection(\n  localOnlyCollectionOptions<Post>({\n    getKey: (p) => p.id,\n    initialData: [\n      { id: \"p1\", title: \"Shipping TanStack DB\", likes: 10 },\n      { id: \"p2\", title: \"Optimistic UI tips\", likes: 3 },\n      { id: \"p3\", title: \"Archived announcement\", likes: 7 },\n    ],\n  })\n);\n\n// Which posts the current user has liked; kept in sync with posts.likes.\nexport const likedPosts = createCollection(\n  localOnlyCollectionOptions<LikedPost>({\n    getKey: (l) => l.postId,\n    initialData: [{ postId: \"p2\" }],\n  })\n);\n"
+    },
+    {
+     "path": "src/api.ts",
+     "lang": "ts",
+     "code": "export const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));\n\n// In-memory stand-in for the backend.\nconst serverLikes = new Map<string, number>([\n  [\"p1\", 10],\n  [\"p2\", 3],\n  [\"p3\", 7],\n]);\nconst lockedPosts = new Set([\"p3\"]); // archived posts refuse new likes\n\nexport const api = {\n  async like(postId: string): Promise<number> {\n    await sleep(25);\n    if (lockedPosts.has(postId)) throw new Error(`post ${postId} is locked`);\n    const next = (serverLikes.get(postId) ?? 0) + 1;\n    serverLikes.set(postId, next);\n    return next;\n  },\n  async unlike(postId: string): Promise<number> {\n    await sleep(25);\n    const next = Math.max(0, (serverLikes.get(postId) ?? 0) - 1);\n    serverLikes.set(postId, next);\n    return next;\n  },\n  serverCount(postId: string) {\n    return serverLikes.get(postId);\n  },\n};\n"
+    },
+    {
+     "path": "src/actions.ts",
+     "lang": "ts",
+     "code": "import { createOptimisticAction } from \"@tanstack/db\";\nimport { posts, likedPosts } from \"./collections\";\nimport { api } from \"./api\";\n\nexport const likePost = createOptimisticAction<string>({\n  // Both writes belong to the same optimistic change, so they roll back together.\n  onMutate: (postId) => {\n    posts.update(postId, (p) => {\n      p.likes += 1;\n    });\n    likedPosts.insert({ postId });\n  },\n  mutationFn: async (postId) => {\n    try {\n      const count = await api.like(postId);\n      console.log(`[server] ${postId} liked, count=${count}`);\n    } catch (err) {\n      console.log(`[server] like failed: ${(err as Error).message}`);\n      throw err; // throwing rolls back both collections\n    }\n  },\n});\n\nexport const unlikePost = createOptimisticAction<string>({\n  onMutate: (postId) => {\n    posts.update(postId, (p) => {\n      p.likes -= 1;\n    });\n    likedPosts.delete(postId);\n  },\n  mutationFn: async (postId) => {\n    const count = await api.unlike(postId);\n    console.log(`[server] ${postId} unliked, count=${count}`);\n  },\n});\n"
+    },
+    {
+     "path": "src/main.ts",
+     "lang": "ts",
+     "code": "import { posts, likedPosts } from \"./collections\";\nimport { likePost, unlikePost } from \"./actions\";\nimport { api, sleep } from \"./api\";\n\n// Failed persistence surfaces as a rejection; the rollback is what we care about here.\nprocess.on(\"unhandledRejection\", () => {});\n\nfunction show(postId: string, label: string) {\n  const likes = posts.get(postId)?.likes;\n  const liked = likedPosts.get(postId) !== undefined;\n  console.log(`${label} ${postId}: likes=${likes} likedByMe=${liked}`);\n}\n\nasync function main() {\n  likePost(\"p1\");\n  show(\"p1\", \"optimistic\");\n\n  unlikePost(\"p2\");\n  show(\"p2\", \"optimistic\");\n\n  likePost(\"p3\");\n  show(\"p3\", \"optimistic\");\n\n  await sleep(80); // let every mutationFn settle\n\n  // p3 was rejected: count and liked flag are both restored.\n  show(\"p3\", \"after rollback\");\n  console.log(`server counts: p1=${api.serverCount(\"p1\")} p2=${api.serverCount(\"p2\")} p3=${api.serverCount(\"p3\")}`);\n}\n\nmain();\n"
+    }
+   ],
+   "run": "npx tsx src/main.ts",
+   "output": "optimistic p1: likes=11 likedByMe=true\noptimistic p2: likes=2 likedByMe=false\noptimistic p3: likes=8 likedByMe=true\n[server] p1 liked, count=11\n[server] p2 unliked, count=2\n[server] like failed: post p3 is locked\nafter rollback p3: likes=7 likedByMe=false\nserver counts: p1=11 p2=2 p3=7"
+  },
+  "checkedAt": "2026-12-11T16:24:49.601Z"
  },
  "createPaginatedRowModel": {
   "hard": {
@@ -3540,6 +3716,55 @@
   },
   "checkedAt": "2026-12-04T05:08:15.360Z"
  },
+ "createServerOnlyFn": {
+  "hard": {
+   "title": "Server-only secret with a guarded browser call",
+   "summary": "Adds a missing-env-var check, reaches the server-only helper from the client through createServerFn, and shows the error thrown when the helper is called directly in the browser.",
+   "files": [
+    {
+     "path": "src/lib/secrets.ts",
+     "lang": "ts",
+     "code": "import { createServerFn, createServerOnlyFn } from '@tanstack/react-start'\n\n// Runs only on the server. Calling it in the browser throws.\nexport const getApiSecret = createServerOnlyFn(() => {\n  const secret = process.env.API_SECRET\n  // Check explicitly instead of using `!`, so a missing value gets a clear error\n  if (!secret) throw new Error('API_SECRET is not set')\n  return secret\n})\n\n// createServerOnlyFn is not an RPC. The client reaches server code through createServerFn.\nexport const getSecretStatus = createServerFn({ method: 'GET' }).handler(async () => {\n  try {\n    const secret = getApiSecret() // fine: this handler runs on the server\n    return { configured: true, preview: secret.slice(0, 3) + '***' }\n  } catch (err) {\n    return { configured: false, preview: (err as Error).message }\n  }\n})\n"
+    },
+    {
+     "path": "src/routes/index.tsx",
+     "lang": "tsx",
+     "code": "import { useState } from 'react'\nimport { createFileRoute } from '@tanstack/react-router'\nimport { getApiSecret, getSecretStatus } from '../lib/secrets'\n\nexport const Route = createFileRoute('/')({\n  loader: () => getSecretStatus(),\n  component: Home,\n})\n\nfunction Home() {\n  const status = Route.useLoaderData()\n  const [clientResult, setClientResult] = useState('')\n\n  const tryInBrowser = () => {\n    try {\n      // Runs in the browser, so createServerOnlyFn throws here\n      getApiSecret()\n      setClientResult('unexpected: got the secret')\n    } catch (err) {\n      setClientResult('Blocked: ' + (err as Error).message)\n    }\n  }\n\n  return (\n    <main>\n      <p>Configured: {String(status.configured)} ({status.preview})</p>\n      <button onClick={tryInBrowser}>Read secret in browser</button>\n      <p>{clientResult}</p>\n    </main>\n  )\n}\n"
+    }
+   ],
+   "run": "API_SECRET=sk_live_123 npm run dev",
+   "output": "Page at http://localhost:3000/:\nConfigured: true (sk_***)\n[Read secret in browser]\nAfter the click: Blocked: <error thrown by createServerOnlyFn>"
+  },
+  "complex": {
+   "title": "GitHub repo dashboard with a server-only token",
+   "summary": "Keeps a GitHub token and its auth headers in server-only helpers, uses them in a createServerFn that fetches repo stats, and renders the results in a route. The token never reaches the client bundle path.",
+   "files": [
+    {
+     "path": "src/server/config.ts",
+     "lang": "ts",
+     "code": "import { createServerOnlyFn } from '@tanstack/react-start'\n\n// Reads secrets from the server environment. Calling it in the browser throws.\nexport const getGithubToken = createServerOnlyFn(() => {\n  const token = process.env.GITHUB_TOKEN\n  if (!token) throw new Error('GITHUB_TOKEN is not set')\n  return token\n})\n\n// Builds auth headers that include the token, so this is server-only as well\nexport const getGithubHeaders = createServerOnlyFn(() => ({\n  Authorization: `Bearer ${getGithubToken()}`,\n  Accept: 'application/vnd.github+json',\n  'User-Agent': 'repo-dashboard',\n}))\n\n// Plain config that is safe on either side\nexport const TRACKED_REPOS = ['TanStack/router', 'TanStack/query', 'TanStack/table']\n"
+    },
+    {
+     "path": "src/server/github.ts",
+     "lang": "ts",
+     "code": "import { createServerFn } from '@tanstack/react-start'\nimport { getGithubHeaders, TRACKED_REPOS } from './config'\n\nexport type RepoStat = {\n  name: string\n  stars: number | null\n  openIssues: number | null\n  error?: string\n}\n\nasync function fetchRepo(name: string, headers: Record<string, string>): Promise<RepoStat> {\n  const res = await fetch(`https://api.github.com/repos/${name}`, { headers })\n  if (!res.ok) {\n    return { name, stars: null, openIssues: null, error: `HTTP ${res.status}` }\n  }\n  const json = (await res.json()) as { stargazers_count: number; open_issues_count: number }\n  return { name, stars: json.stargazers_count, openIssues: json.open_issues_count }\n}\n\n// The RPC boundary: the client calls this, and it runs on the server, where\n// the server-only helpers may be used.\nexport const getRepoStats = createServerFn({ method: 'GET' }).handler(async () => {\n  let headers: Record<string, string>\n  try {\n    headers = getGithubHeaders()\n  } catch (err) {\n    // Return the config problem to the UI instead of crashing the page\n    return { ok: false as const, message: (err as Error).message, repos: [] as RepoStat[] }\n  }\n\n  const repos = await Promise.all(TRACKED_REPOS.map((name) => fetchRepo(name, headers)))\n  // Sort by star count, highest first; repos that failed to load go last\n  repos.sort((a, b) => (b.stars ?? -1) - (a.stars ?? -1))\n  return { ok: true as const, message: '', repos }\n})\n"
+    },
+    {
+     "path": "src/routes/repos.tsx",
+     "lang": "tsx",
+     "code": "import { createFileRoute } from '@tanstack/react-router'\nimport { getRepoStats } from '../server/github'\n\nexport const Route = createFileRoute('/repos')({\n  // The loader calls the server function. It does not call the server-only\n  // helpers directly, because those would throw in the browser during client navigation.\n  loader: () => getRepoStats(),\n  component: ReposPage,\n})\n\nfunction ReposPage() {\n  const data = Route.useLoaderData()\n\n  if (!data.ok) {\n    return <p role=\"alert\">Dashboard unavailable: {data.message}</p>\n  }\n\n  return (\n    <main>\n      <h1>Tracked repositories</h1>\n      <table>\n        <thead>\n          <tr><th>Repo</th><th>Stars</th><th>Open issues</th></tr>\n        </thead>\n        <tbody>\n          {data.repos.map((r) => (\n            <tr key={r.name}>\n              <td>{r.name}</td>\n              <td>{r.error ? r.error : r.stars}</td>\n              <td>{r.error ? '-' : r.openIssues}</td>\n            </tr>\n          ))}\n        </tbody>\n      </table>\n    </main>\n  )\n}\n"
+    },
+    {
+     "path": "package.json",
+     "lang": "json",
+     "code": "{\n  \"name\": \"repo-dashboard\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"scripts\": {\n    \"dev\": \"vite dev --port 3000\",\n    \"build\": \"vite build\"\n  },\n  \"dependencies\": {\n    \"@tanstack/react-router\": \"latest\",\n    \"@tanstack/react-start\": \"latest\",\n    \"react\": \"^19.0.0\",\n    \"react-dom\": \"^19.0.0\"\n  },\n  \"devDependencies\": {\n    \"typescript\": \"^5.6.0\",\n    \"vite\": \"^6.0.0\"\n  }\n}\n"
+    }
+   ],
+   "run": "GITHUB_TOKEN=ghp_yourtoken npm run dev",
+   "output": "Page at http://localhost:3000/repos:\nTracked repositories\nRepo | Stars | Open issues\n(one row per repo in TRACKED_REPOS, highest star count first, with live numbers from the GitHub API)\nWithout GITHUB_TOKEN: Dashboard unavailable: GITHUB_TOKEN is not set"
+  },
+  "checkedAt": "2026-12-11T16:23:43.481Z"
+ },
  "createSortedRowModel": {
   "hard": {
    "title": "Sorted row-model factory with a minimal sortFns registration",
@@ -3715,6 +3940,50 @@
    "output": "Export diagnostics\n------------------\nOK   dataTagErrorSymbol  type=symbol  stable=true\nheld value matches export: true"
   },
   "checkedAt": "2026-12-05T06:56:41.351Z"
+ },
+ "Debouncer": {
+  "hard": {
+   "title": "Leading vs trailing, cancel and flush in one script",
+   "summary": "Goes beyond a single trailing debounce: it compares trailing and leading-only modes on the same burst, drops a pending call with cancel(), forces one with flush(), and keeps a throwing callback from crashing the timer.",
+   "files": [
+    {
+     "path": "main.ts",
+     "lang": "ts",
+     "code": "import { Debouncer } from \"@tanstack/pacer\";\n\nconst sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));\n\n// The debounced fn runs later from a timer, so errors are caught here.\n// Otherwise they would surface as uncaught exceptions.\nconst logger = (label: string) => (value: string) => {\n  try {\n    if (value === \"\") throw new Error(\"empty value\");\n    console.log(`${label}: ran with \"${value}\"`);\n  } catch (err) {\n    console.log(`${label}: failed (${(err as Error).message})`);\n  }\n};\n\nasync function burst(d: Debouncer<(v: string) => void>, values: string[]) {\n  // Calls are 20ms apart, well under the 100ms wait, so they count as one burst.\n  for (const v of values) {\n    d.maybeExecute(v);\n    await sleep(20);\n  }\n  await sleep(150); // let the wait elapse\n}\n\nasync function main() {\n  // Default mode: only the last call of the burst runs, once the wait ends.\n  const trailing = new Debouncer(logger(\"trailing\"), { wait: 100 });\n  await burst(trailing, [\"a\", \"ab\", \"abc\"]);\n\n  // Leading only: the first call runs at once and the rest of the burst is ignored.\n  const leading = new Debouncer(logger(\"leading\"), { wait: 100, leading: true, trailing: false });\n  await burst(leading, [\"a\", \"ab\", \"abc\"]);\n\n  // cancel() drops the pending call, so the callback never runs.\n  const cancelled = new Debouncer(logger(\"cancelled\"), { wait: 100 });\n  cancelled.maybeExecute(\"never shown\");\n  cancelled.cancel();\n  await sleep(150);\n  console.log(\"cancel(): pending call dropped\");\n\n  // flush() runs the pending call now instead of after the 1s wait.\n  const flushed = new Debouncer(logger(\"flushed\"), { wait: 1000 });\n  flushed.maybeExecute(\"right away\");\n  flushed.flush();\n\n  // Edge case: the callback throws, and the logger's try/catch contains it.\n  const failing = new Debouncer(logger(\"failing\"), { wait: 50 });\n  failing.maybeExecute(\"\");\n  await sleep(100);\n}\n\nmain();\n"
+    }
+   ],
+   "run": "npx tsx main.ts",
+   "output": "trailing: ran with \"abc\"\nleading: ran with \"a\"\ncancel(): pending call dropped\nflushed: ran with \"right away\"\nfailing: failed (empty value)"
+  },
+  "complex": {
+   "title": "Debounced package search box with stale-result protection",
+   "summary": "Puts Debouncer inside a realistic search feature: typing is debounced, Enter submits immediately with flush(), clearing the input or disposing the box cancels the pending call with cancel(), and slow out-of-order responses and failures are handled.",
+   "files": [
+    {
+     "path": "src/searchService.ts",
+     "lang": "ts",
+     "code": "// Fake backend: longer queries take longer, so responses can arrive out of order.\nconst CATALOG = [\"react\", \"react-dom\", \"react-query\", \"redux\", \"remix\", \"rollup\", \"vite\", \"vitest\", \"vue\"];\n\nexport async function searchPackages(query: string): Promise<string[]> {\n  await new Promise((r) => setTimeout(r, query.length * 30));\n  if (query === \"boom\") throw new Error(\"upstream timeout\");\n  const q = query.toLowerCase();\n  return CATALOG.filter((name) => name.includes(q));\n}\n"
+    },
+    {
+     "path": "src/searchBox.ts",
+     "lang": "ts",
+     "code": "import { Debouncer } from \"@tanstack/pacer\";\nimport { searchPackages } from \"./searchService\";\n\nexport interface SearchBoxHandlers {\n  onResults: (query: string, results: string[]) => void;\n  onError: (query: string, error: Error) => void;\n  onStale: (query: string) => void;\n}\n\nexport function createSearchBox(handlers: SearchBoxHandlers, wait = 200) {\n  // Every request gets an id. Only the newest one may update the UI.\n  let latestId = 0;\n\n  const run = async (query: string) => {\n    const id = ++latestId;\n    try {\n      const results = await searchPackages(query);\n      if (id !== latestId) return handlers.onStale(query);\n      handlers.onResults(query, results);\n    } catch (err) {\n      if (id === latestId) handlers.onError(query, err as Error);\n    }\n  };\n\n  const debouncer = new Debouncer(run, { wait });\n\n  return {\n    // Called on every keystroke. Only the last value in a burst is searched.\n    type(value: string) {\n      const query = value.trim();\n      if (!query) {\n        debouncer.cancel(); // do not search for text the user already deleted\n        latestId++; // make any in-flight response stale\n        handlers.onResults(\"\", []);\n        return;\n      }\n      debouncer.maybeExecute(query);\n    },\n    // Enter key: skip the wait and search now.\n    submit(value: string) {\n      const query = value.trim();\n      if (!query) return;\n      debouncer.maybeExecute(query);\n      debouncer.flush();\n    },\n    // Component unmount: drop the pending call and ignore late responses.\n    dispose() {\n      debouncer.cancel();\n      latestId++;\n    },\n  };\n}\n"
+    },
+    {
+     "path": "src/main.ts",
+     "lang": "ts",
+     "code": "import { createSearchBox } from \"./searchBox\";\n\nconst sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));\n\nconst box = createSearchBox({\n  onResults: (q, results) =>\n    console.log(q ? `\"${q}\" -> ${results.join(\", \") || \"(no matches)\"}` : \"(cleared)\"),\n  onError: (q, err) => console.log(`search failed for \"${q}\": ${err.message}`),\n  onStale: (q) => console.log(`[stale] dropped late results for \"${q}\"`),\n});\n\nasync function main() {\n  // 1. Fast typing: three keystrokes lead to a single search.\n  for (const v of [\"re\", \"rea\", \"reac\"]) {\n    box.type(v);\n    await sleep(50);\n  }\n  await sleep(400);\n\n  // 2. The user types, then clears the box before the wait ends, so nothing is searched.\n  box.type(\"vit\");\n  box.type(\"\");\n  await sleep(300);\n\n  // 3. Enter flushes, so the search runs without the 200ms wait.\n  box.submit(\"vi\");\n  await sleep(200);\n\n  // 4. A slow request is followed by a fast one. The fast one wins and the slow one is stale.\n  box.submit(\"rollup\");\n  box.submit(\"vue\");\n  await sleep(300);\n\n  // 5. Backend failure is reported, not thrown.\n  box.submit(\"boom\");\n  await sleep(200);\n\n  box.dispose();\n}\n\nmain();\n"
+    },
+    {
+     "path": "package.json",
+     "lang": "json",
+     "code": "{\n  \"name\": \"debounced-search\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"scripts\": {\n    \"start\": \"tsx src/main.ts\"\n  },\n  \"dependencies\": {\n    \"@tanstack/pacer\": \"latest\"\n  },\n  \"devDependencies\": {\n    \"tsx\": \"^4.0.0\",\n    \"typescript\": \"^5.0.0\"\n  }\n}\n"
+    }
+   ],
+   "run": "npm start  # runs src/main.ts with tsx",
+   "output": "\"reac\" -> react, react-dom, react-query\n(cleared)\n\"vi\" -> vite, vitest\n\"vue\" -> vue\n[stale] dropped late results for \"rollup\"\nsearch failed for \"boom\": upstream timeout"
+  },
+  "checkedAt": "2026-12-11T16:24:43.123Z"
  },
  "deepCopy": {
   "hard": {
@@ -3984,6 +4253,55 @@
    "output": "payload: [{\"dehydratedAt\":1714557600000,\"queryKey\":[\"orders\"],\"queryHash\"...\nrestored date type: true\nsecrets restored: false"
   },
   "checkedAt": "2026-12-05T05:24:08.871Z"
+ },
+ "elementScroll": {
+  "hard": {
+   "title": "Animated scrollToFn with fallbacks to elementScroll",
+   "summary": "Adds typed scrollToFn parameters, honours options.behavior (animating only for 'smooth'), passes adjustments through, cancels an in-flight animation when a newer request arrives, guards against an unmounted scroll element, and shows each pixel offset the virtualizer asks for.",
+   "files": [
+    {
+     "path": "src/App.tsx",
+     "lang": "tsx",
+     "code": "import { useRef, useState } from 'react'\nimport { elementScroll, useVirtualizer, type Virtualizer } from '@tanstack/react-virtual'\n\ntype ScrollOptions = { adjustments?: number; behavior?: 'auto' | 'smooth' }\n\nexport default function App() {\n  const parentRef = useRef<HTMLDivElement>(null)\n  const frame = useRef<number | null>(null)\n  const [log, setLog] = useState('idle')\n\n  const scrollToFn = (offset: number, options: ScrollOptions, instance: Virtualizer<HTMLDivElement, Element>) => {\n    const el = parentRef.current\n    if (!el) return // no scroll element mounted yet, so there is nothing to scroll\n    if (frame.current !== null) cancelAnimationFrame(frame.current) // the newest request wins\n    // offset is a pixel position, not an item index\n    setLog(`target ${offset}px, behavior ${options.behavior ?? 'auto'}, adjustments ${options.adjustments ?? 0}`)\n    if (options.behavior !== 'smooth') {\n      elementScroll(offset, options, instance) // standard instant scroll\n      return\n    }\n    const start = el.scrollTop\n    const started = performance.now()\n    const run = () => {\n      const progress = Math.min((performance.now() - started) / 600, 1)\n      // We animate ourselves, so each step is applied instantly with behavior 'auto'\n      elementScroll(start + (offset - start) * progress, { ...options, behavior: 'auto' }, instance)\n      frame.current = progress < 1 ? requestAnimationFrame(run) : null\n    }\n    frame.current = requestAnimationFrame(run)\n  }\n\n  const virtualizer = useVirtualizer({\n    count: 10000,\n    getScrollElement: () => parentRef.current,\n    estimateSize: () => 35,\n    scrollToFn,\n  })\n\n  return (\n    <div>\n      <button onClick={() => virtualizer.scrollToIndex(5000, { align: 'start', behavior: 'smooth' })}>Smooth to row 5000</button>\n      <button onClick={() => virtualizer.scrollToIndex(0, { align: 'start', behavior: 'auto' })}>Jump to top</button>\n      <p>{log}</p>\n      <div ref={parentRef} style={{ height: 300, overflow: 'auto' }}>\n        <div style={{ height: virtualizer.getTotalSize(), position: 'relative' }}>\n          {virtualizer.getVirtualItems().map((item) => (\n            <div key={item.key} style={{ position: 'absolute', top: 0, height: item.size, width: '100%', transform: `translateY(${item.start}px)` }}>\n              Row {item.index}\n            </div>\n          ))}\n        </div>\n      </div>\n    </div>\n  )\n}\n"
+    }
+   ],
+   "run": "npm run dev",
+   "output": "Clicking \"Smooth to row 5000\" shows \"target 175000px, behavior smooth, adjustments 0\" and the list glides to Row 5000 over 600 ms; \"Jump to top\" shows \"target 0px, behavior auto, adjustments 0\" and snaps instantly."
+  },
+  "complex": {
+   "title": "Contacts directory with an animated A–Z jump bar",
+   "summary": "Moves the custom scrolling into a reusable module with easing, reduced-motion support and cancellation, then uses it in a Next.js contacts list where letter buttons drive smooth scrolls through elementScroll.",
+   "files": [
+    {
+     "path": "lib/animatedScroll.ts",
+     "lang": "ts",
+     "code": "import { elementScroll, type Virtualizer } from '@tanstack/react-virtual'\n\ntype ScrollOptions = { adjustments?: number; behavior?: 'auto' | 'smooth' }\nexport type ScrollRequest = { offset: number; behavior: 'auto' | 'smooth'; adjustments: number }\n\nconst easeInOutCubic = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2)\n\nexport function createAnimatedScrollToFn(\n  getElement: () => HTMLElement | null,\n  onRequest: (request: ScrollRequest) => void,\n  durationMs = 450,\n) {\n  let frame: number | null = null\n\n  return (offset: number, options: ScrollOptions, instance: Virtualizer<HTMLDivElement, Element>) => {\n    const el = getElement()\n    if (!el) return // the scroll element is not mounted, so no scrolling is possible\n    if (frame !== null) {\n      cancelAnimationFrame(frame) // a newer request replaces the running animation\n      frame = null\n    }\n    onRequest({ offset, behavior: options.behavior ?? 'auto', adjustments: options.adjustments ?? 0 })\n\n    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches\n    if (options.behavior !== 'smooth' || reduceMotion) {\n      elementScroll(offset, { ...options, behavior: 'auto' }, instance)\n      return\n    }\n\n    const start = el.scrollTop\n    const distance = offset - start\n    const started = performance.now()\n    const step = (now: number) => {\n      const progress = Math.min((now - started) / durationMs, 1)\n      // Our own easing drives the motion; each frame is applied instantly\n      elementScroll(start + distance * easeInOutCubic(progress), { ...options, behavior: 'auto' }, instance)\n      frame = progress < 1 ? requestAnimationFrame(step) : null\n    }\n    frame = requestAnimationFrame(step)\n  }\n}\n"
+    },
+    {
+     "path": "components/ContactList.tsx",
+     "lang": "tsx",
+     "code": "'use client'\nimport { useMemo, useRef, useState } from 'react'\nimport { useVirtualizer } from '@tanstack/react-virtual'\nimport { createAnimatedScrollToFn, type ScrollRequest } from '../lib/animatedScroll'\n\nconst LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('')\nconst ENDINGS = ['ash', 'ell', 'ord', 'ine', 'ton']\nconst CONTACTS = LETTERS.flatMap((letter) =>\n  Array.from({ length: 80 }, (_, i) => `${letter}${ENDINGS[i % 5]} #${i + 1}`),\n)\nconst ROW_HEIGHT = 40\n\nexport default function ContactList() {\n  const parentRef = useRef<HTMLDivElement>(null)\n  const [lastRequest, setLastRequest] = useState<ScrollRequest | null>(null)\n\n  // Create the scrollToFn once so its animation state survives re-renders\n  const scrollToFn = useMemo(\n    () => createAnimatedScrollToFn(() => parentRef.current, setLastRequest),\n    [],\n  )\n\n  const virtualizer = useVirtualizer({\n    count: CONTACTS.length,\n    getScrollElement: () => parentRef.current,\n    estimateSize: () => ROW_HEIGHT,\n    scrollToFn,\n  })\n\n  const jumpTo = (letter: string) => {\n    const index = CONTACTS.findIndex((name) => name.startsWith(letter))\n    if (index === -1) return\n    // The virtualizer turns the index into a pixel offset before calling scrollToFn\n    virtualizer.scrollToIndex(index, { align: 'start', behavior: 'smooth' })\n  }\n\n  return (\n    <section style={{ fontFamily: 'sans-serif', maxWidth: 420 }}>\n      <nav style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>\n        {LETTERS.map((letter) => (\n          <button key={letter} onClick={() => jumpTo(letter)}>{letter}</button>\n        ))}\n        <button onClick={() => virtualizer.scrollToIndex(0, { align: 'start', behavior: 'auto' })}>Top</button>\n      </nav>\n      <p>\n        {lastRequest\n          ? `Requested ${lastRequest.offset}px (${lastRequest.behavior}, adjustments ${lastRequest.adjustments})`\n          : 'No scroll requested yet'}\n      </p>\n      <div ref={parentRef} style={{ height: 400, overflow: 'auto', border: '1px solid #ccc' }}>\n        <div style={{ height: virtualizer.getTotalSize(), position: 'relative' }}>\n          {virtualizer.getVirtualItems().map((item) => (\n            <div\n              key={item.key}\n              style={{ position: 'absolute', top: 0, width: '100%', height: item.size, transform: `translateY(${item.start}px)`, padding: '8px 12px', boxSizing: 'border-box' }}\n            >\n              {CONTACTS[item.index]}\n            </div>\n          ))}\n        </div>\n      </div>\n    </section>\n  )\n}\n"
+    },
+    {
+     "path": "app/page.tsx",
+     "lang": "tsx",
+     "code": "import ContactList from '../components/ContactList'\n\nexport default function Page() {\n  return (\n    <main style={{ padding: 24 }}>\n      <h1>Contacts</h1>\n      <ContactList />\n    </main>\n  )\n}\n"
+    },
+    {
+     "path": "app/layout.tsx",
+     "lang": "tsx",
+     "code": "import type { ReactNode } from 'react'\n\nexport const metadata = { title: 'Contacts' }\n\nexport default function RootLayout({ children }: { children: ReactNode }) {\n  return (\n    <html lang=\"en\">\n      <body>{children}</body>\n    </html>\n  )\n}\n"
+    },
+    {
+     "path": "package.json",
+     "lang": "json",
+     "code": "{\n  \"name\": \"contacts-virtual\",\n  \"private\": true,\n  \"scripts\": {\n    \"dev\": \"next dev\"\n  },\n  \"dependencies\": {\n    \"@tanstack/react-virtual\": \"^3.0.0\",\n    \"next\": \"^14.2.0\",\n    \"react\": \"^18.3.0\",\n    \"react-dom\": \"^18.3.0\"\n  },\n  \"devDependencies\": {\n    \"@types/react\": \"^18.3.0\",\n    \"typescript\": \"^5.4.0\"\n  }\n}\n"
+    }
+   ],
+   "run": "npm run dev",
+   "output": "Next.js starts on http://localhost:3000. Clicking \"M\" shows \"Requested 38400px (smooth, adjustments 0)\" and the list eases down to \"Mash #1\"; clicking \"Top\" shows \"Requested 0px (auto, adjustments 0)\" and snaps back instantly."
+  },
+  "checkedAt": "2026-12-11T16:03:06.966Z"
  },
  "enabled": {
   "hard": {
@@ -5360,6 +5678,55 @@
   },
   "checkedAt": "2026-12-05T05:25:11.701Z"
  },
+ "Header": {
+  "hard": {
+   "title": "Checking Header's generic parameters and the TValue default",
+   "summary": "Goes beyond the bare alias declaration: it fills in all three generic parameters, proves at compile time that omitting TValue gives CellData, and handles empty or missing header lists in a generic helper.",
+   "files": [
+    {
+     "path": "main.ts",
+     "lang": "ts",
+     "code": "import type { CellData, Header, RowData, TableFeatures } from '@tanstack/table-core'\n\n// Compile-time equality helper. Assigning `true` to it fails to compile if A and B differ.\ntype Equal<A, B> =\n  (<T>() => T extends A ? 1 : 2) extends (<T>() => T extends B ? 1 : 2) ? true : false\n\ninterface Person {\n  firstName: string\n  age: number\n}\n\n// Use the TFeatures constraint itself, so every feature's header types are included.\ntype Features = TableFeatures\n\n// Gotcha from the card: if TValue is omitted, the alias uses CellData.\ntype ImplicitValueHeader = Header<Features, Person>\ntype ExplicitValueHeader = Header<Features, Person, CellData>\nconst defaultIsCellData: Equal<ImplicitValueHeader, ExplicitValueHeader> = true\n\n// A narrower value type is allowed because number extends CellData.\ntype AgeHeader = Header<Features, Person, number>\n\n// This helper repeats Header's constraints and default, so callers can leave out TValue.\nfunction summarize<\n  TFeatures extends TableFeatures,\n  TData extends RowData,\n  TValue extends CellData = CellData,\n>(label: string, headers: ReadonlyArray<Header<TFeatures, TData, TValue>>): string {\n  // Edge case: before a table produces headers, the list can be empty.\n  if (headers.length === 0) return `${label}: no headers yet`\n  return `${label}: ${headers.length} header(s)`\n}\n\nfunction firstOrNull<\n  TFeatures extends TableFeatures,\n  TData extends RowData,\n  TValue extends CellData = CellData,\n>(headers: ReadonlyArray<Header<TFeatures, TData, TValue>>): Header<TFeatures, TData, TValue> | null {\n  // Return an explicit null instead of undefined, so callers must handle the missing case.\n  return headers.length > 0 ? headers[0] : null\n}\n\nconst personHeaders: Array<ImplicitValueHeader> = []\nconst ageHeaders: Array<AgeHeader> = []\n\nconsole.log(`TValue defaults to CellData: ${defaultIsCellData}`)\nconsole.log(summarize('person headers', personHeaders))\nconsole.log(summarize('age headers', ageHeaders))\n\nconst first = firstOrNull(ageHeaders)\nconsole.log(`first age header: ${first === null ? 'none' : 'present'}`)\n"
+    }
+   ],
+   "run": "npx tsc --noEmit --strict main.ts && npx tsx main.ts",
+   "output": "TValue defaults to CellData: true\nperson headers: no headers yet\nage headers: no headers yet\nfirst age header: none"
+  },
+  "complex": {
+   "title": "Typed header-slot registry for a people table",
+   "summary": "Header is used throughout a small project: app-wide aliases, a generic registry that declares column slots and later binds typed headers, a compile-time check of the CellData default, and a script that reports which slots are still waiting for a table.",
+   "files": [
+    {
+     "path": "src/types.ts",
+     "lang": "ts",
+     "code": "import type { CellData, Header, RowData, TableFeatures } from '@tanstack/table-core'\n\nexport interface Person {\n  firstName: string\n  lastName: string\n  age: number\n}\n\n// One place to choose the feature set, so every header type in the app agrees on it.\nexport type AppFeatures = TableFeatures\n\n// App-level shortcut. Like Header, TValue defaults to CellData.\nexport type AppHeader<\n  TData extends RowData,\n  TValue extends CellData = CellData,\n> = Header<AppFeatures, TData, TValue>\n"
+    },
+    {
+     "path": "src/types.check.ts",
+     "lang": "ts",
+     "code": "import type { CellData, Header } from '@tanstack/table-core'\nimport type { AppFeatures, AppHeader, Person } from './types'\n\ntype Equal<A, B> =\n  (<T>() => T extends A ? 1 : 2) extends (<T>() => T extends B ? 1 : 2) ? true : false\n\n// The wrapper is the same type as Header with an explicit CellData value type.\nexport const appHeaderDefaultsToCellData: Equal<\n  AppHeader<Person>,\n  Header<AppFeatures, Person, CellData>\n> = true\n\n// Passing a narrower TValue through the wrapper keeps it.\nexport const appHeaderKeepsTValue: Equal<\n  AppHeader<Person, number>,\n  Header<AppFeatures, Person, number>\n> = true\n"
+    },
+    {
+     "path": "src/headerRegistry.ts",
+     "lang": "ts",
+     "code": "import type { CellData, Header, RowData, TableFeatures } from '@tanstack/table-core'\n\nexport interface HeaderSlot<\n  TFeatures extends TableFeatures,\n  TData extends RowData,\n  TValue extends CellData = CellData,\n> {\n  key: string\n  label: string\n  // null until the table produces a header for this slot\n  header: Header<TFeatures, TData, TValue> | null\n}\n\nexport class HeaderRegistry<\n  TFeatures extends TableFeatures,\n  TData extends RowData,\n  TValue extends CellData = CellData,\n> {\n  private slots = new Map<string, HeaderSlot<TFeatures, TData, TValue>>()\n\n  define(key: string, label: string): void {\n    if (this.slots.has(key)) {\n      throw new Error(`Header slot \"${key}\" is already defined`)\n    }\n    this.slots.set(key, { key, label, header: null })\n  }\n\n  // Only a header with the same features, data and value type as the registry fits here.\n  bind(key: string, header: Header<TFeatures, TData, TValue>): void {\n    const slot = this.slots.get(key)\n    if (!slot) throw new Error(`Unknown header slot \"${key}\"`)\n    slot.header = header\n  }\n\n  pending(): string[] {\n    return [...this.slots.values()].filter((s) => s.header === null).map((s) => s.key)\n  }\n\n  report(): string[] {\n    return [...this.slots.values()].map(\n      (s) => `${s.key} -> \"${s.label}\" (${s.header === null ? 'waiting for table' : 'bound'})`,\n    )\n  }\n}\n"
+    },
+    {
+     "path": "src/main.ts",
+     "lang": "ts",
+     "code": "import { HeaderRegistry } from './headerRegistry'\nimport { appHeaderDefaultsToCellData, appHeaderKeepsTValue } from './types.check'\nimport type { AppFeatures, Person } from './types'\n\n// TValue is omitted here, so the registry's headers use CellData.\nconst registry = new HeaderRegistry<AppFeatures, Person>()\n\nregistry.define('firstName', 'First name')\nregistry.define('lastName', 'Last name')\nregistry.define('age', 'Age')\n\ntry {\n  registry.define('age', 'Age (duplicate)')\n} catch (error) {\n  console.log(`Rejected: ${(error as Error).message}`)\n}\n\nconsole.log(`AppHeader defaults TValue to CellData: ${appHeaderDefaultsToCellData}`)\nconsole.log(`AppHeader keeps explicit TValue: ${appHeaderKeepsTValue}`)\n\nfor (const line of registry.report()) console.log(line)\n\nconst pending = registry.pending()\nconsole.log(pending.length === 0 ? 'All headers bound' : `Pending: ${pending.join(', ')}`)\n"
+    },
+    {
+     "path": "tsconfig.json",
+     "lang": "json",
+     "code": "{\n  \"compilerOptions\": {\n    \"target\": \"ES2020\",\n    \"module\": \"ESNext\",\n    \"moduleResolution\": \"Bundler\",\n    \"strict\": true,\n    \"noEmit\": true,\n    \"skipLibCheck\": true\n  },\n  \"include\": [\"src\"]\n}\n"
+    }
+   ],
+   "run": "npx tsc -p . && npx tsx src/main.ts",
+   "output": "Rejected: Header slot \"age\" is already defined\nAppHeader defaults TValue to CellData: true\nAppHeader keeps explicit TValue: true\nfirstName -> \"First name\" (waiting for table)\nlastName -> \"Last name\" (waiting for table)\nage -> \"Age\" (waiting for table)\nPending: firstName, lastName, age"
+  },
+  "checkedAt": "2026-12-11T16:04:05.930Z"
+ },
  "header.getContext": {
   "hard": {
    "title": "Header render context with missing templates",
@@ -5447,6 +5814,50 @@
    "output": "group band : 400px 210px\nleaf band  : 60px 200px 140px 100px 110px\ngroup widths: who=400, money=210\ntotal width: 610px, aligned: true"
   },
   "checkedAt": "2026-12-05T05:25:34.371Z"
+ },
+ "HeaderGroup": {
+  "hard": {
+   "title": "Typed header-group inspector with placeholder and empty-input handling",
+   "summary": "Goes beyond the bare type declaration by binding HeaderGroup to a concrete TFeatures/TData pair from a real table. It reads the core depth, id and headers members, and handles placeholder headers and an empty header-group list.",
+   "files": [
+    {
+     "path": "main.ts",
+     "lang": "ts",
+     "code": "import { constructTable, tableFeatures } from '@tanstack/table-core'\n// HeaderGroup is a type alias only, so it is imported with `import type` (no runtime value exists).\nimport type { ColumnDef, HeaderGroup, RowData, TableFeatures } from '@tanstack/table-core'\n\ninterface Person {\n  first: string\n  last: string\n  age: number\n}\n\n// An empty feature set still satisfies the TableFeatures constraint required by TFeatures.\nconst _features = tableFeatures({})\n\nconst columns: Array<ColumnDef<typeof _features, Person>> = [\n  { header: 'Name', columns: [{ accessorKey: 'first' }, { accessorKey: 'last' }] },\n  { accessorKey: 'age' }, // leaf at top level -> gets a placeholder in the upper header row\n]\n\nconst table = constructTable({\n  _features,\n  _rowModels: {},\n  columns,\n  data: [{ first: 'Ada', last: 'Lovelace', age: 36 }],\n})\n\n// Generic over the same constraints as the alias: TFeatures extends TableFeatures, TData extends RowData.\nfunction describeGroups<TFeatures extends TableFeatures, TData extends RowData>(\n  groups: Array<HeaderGroup<TFeatures, TData>>,\n): string[] {\n  // Edge case: nothing to describe.\n  if (groups.length === 0) return ['(no header groups)']\n  return groups.map((group) => {\n    if (group.headers.length === 0) return `depth ${group.depth} (id ${group.id}): (empty)`\n    const cells = group.headers.map((h) =>\n      // Placeholder headers fill the gap above a leaf column that has no parent group.\n      h.isPlaceholder\n        ? `${h.column.id}[placeholder span ${h.colSpan}]`\n        : `${h.column.id}[span ${h.colSpan}]`,\n    )\n    return `depth ${group.depth} (id ${group.id}): ${cells.join(', ')}`\n  })\n}\n\n// TFeatures and TData are inferred from the table, so each group is HeaderGroup<typeof _features, Person>.\nfor (const line of describeGroups(table.getHeaderGroups())) console.log(line)\n\n// An explicitly empty, still fully typed list exercises the guard.\nconst none: Array<HeaderGroup<typeof _features, Person>> = []\nconsole.log('empty:', describeGroups(none).join(''))\n"
+    }
+   ],
+   "run": "npx tsx main.ts",
+   "output": "depth 0 (id 0): Name[span 2], age[placeholder span 1]\ndepth 1 (id 1): first[span 1], last[span 1], age[span 1]\nempty: (no header groups)"
+  },
+  "complex": {
+   "title": "ASCII header renderer for a grouped employee table",
+   "summary": "Uses HeaderGroup as the contract of a reusable layout module that turns any table's header groups into validated, column-spanning text rows. A CLI entry point then renders a real nested-column table with it.",
+   "files": [
+    {
+     "path": "src/table.ts",
+     "lang": "ts",
+     "code": "import { constructTable, tableFeatures } from '@tanstack/table-core'\nimport type { ColumnDef } from '@tanstack/table-core'\n\nexport interface Employee {\n  first: string\n  last: string\n  title: string\n  salary: number\n}\n\n// The feature set becomes the TFeatures argument of every HeaderGroup this table produces.\nexport const _features = tableFeatures({})\n\nconst columns: Array<ColumnDef<typeof _features, Employee>> = [\n  {\n    header: 'Employee',\n    columns: [\n      { accessorKey: 'first', header: 'First' },\n      { accessorKey: 'last', header: 'Last' },\n    ],\n  },\n  {\n    header: 'Job',\n    columns: [\n      { accessorKey: 'title', header: 'Title' },\n      { accessorKey: 'salary', header: 'Salary' },\n    ],\n  },\n]\n\nexport function buildEmployeeTable(data: Employee[]) {\n  return constructTable({ _features, _rowModels: {}, columns, data })\n}\n"
+    },
+    {
+     "path": "src/headerLayout.ts",
+     "lang": "ts",
+     "code": "// Type-only import: HeaderGroup does not exist at runtime.\nimport type { HeaderGroup, RowData, TableFeatures } from '@tanstack/table-core'\n\nexport interface LayoutCell {\n  label: string\n  span: number\n}\n\nexport interface LayoutRow {\n  depth: number\n  cells: LayoutCell[]\n}\n\n// columnDef.header may be a string or a render function; fall back to the column id otherwise.\nfunction labelOf(header: unknown, fallback: string): string {\n  return typeof header === 'string' ? header : fallback\n}\n\n// Works for any table, because it is generic over the same constraints as the HeaderGroup alias.\nexport function toLayout<TFeatures extends TableFeatures, TData extends RowData>(\n  groups: Array<HeaderGroup<TFeatures, TData>>,\n): LayoutRow[] {\n  const rows = groups.map((group) => ({\n    depth: group.depth,\n    cells: group.headers.map((h) => ({\n      // Placeholder headers render as blank cells but keep their span.\n      label: h.isPlaceholder ? '' : labelOf(h.column.columnDef.header, h.column.id),\n      span: h.colSpan,\n    })),\n  }))\n\n  // Every row must cover the same number of leaf columns, or the grid would be misaligned.\n  const widths = rows.map((r) => r.cells.reduce((sum, c) => sum + c.span, 0))\n  if (new Set(widths).size > 1) {\n    throw new Error(`Inconsistent header spans per row: ${widths.join(', ')}`)\n  }\n  return rows\n}\n\nexport function renderAscii(rows: LayoutRow[], cellWidth = 10): string {\n  if (rows.length === 0) return '(no headers)'\n  const lines = rows.map((row) => {\n    // A cell spanning n columns absorbs the n - 1 separators (\" | \") between them.\n    const cells = row.cells.map((c) => c.label.padEnd(c.span * cellWidth + (c.span - 1) * 3))\n    return `| ${cells.join(' | ')} |`\n  })\n  const rule = '-'.repeat(lines[0].length)\n  return [rule, ...lines, rule].join('\\n')\n}\n"
+    },
+    {
+     "path": "src/main.ts",
+     "lang": "ts",
+     "code": "import { buildEmployeeTable } from './table'\nimport { renderAscii, toLayout } from './headerLayout'\n\nconst table = buildEmployeeTable([\n  { first: 'Ada', last: 'Lovelace', title: 'Engineer', salary: 120000 },\n  { first: 'Alan', last: 'Turing', title: 'Researcher', salary: 115000 },\n])\n\n// getHeaderGroups() yields HeaderGroup<typeof _features, Employee>[]; one entry per header depth.\nconst groups = table.getHeaderGroups()\nconsole.log(`header rows: ${groups.length}`)\n\ntry {\n  console.log(renderAscii(toLayout(groups)))\n} catch (err) {\n  console.error('layout failed:', (err as Error).message)\n  process.exitCode = 1\n}\n\n// The same generic functions accept an empty list without special casing by the caller.\nconsole.log(renderAscii(toLayout([])))\n"
+    },
+    {
+     "path": "package.json",
+     "lang": "json",
+     "code": "{\n  \"name\": \"header-group-ascii\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"scripts\": {\n    \"start\": \"tsx src/main.ts\"\n  },\n  \"dependencies\": {\n    \"@tanstack/table-core\": \"alpha\"\n  },\n  \"devDependencies\": {\n    \"tsx\": \"^4.7.0\",\n    \"typescript\": \"^5.4.0\"\n  }\n}\n"
+    }
+   ],
+   "run": "npx tsx src/main.ts",
+   "output": "header rows: 2\n-----------------------------------------------------\n| Employee                | Job                     |\n| First      | Last       | Title      | Salary     |\n-----------------------------------------------------\n(no headers)"
+  },
+  "checkedAt": "2026-12-11T16:03:04.529Z"
  },
  "HistoryState": {
   "hard": {
@@ -8403,6 +8814,50 @@
   },
   "checkedAt": "2026-12-04T05:15:26.810Z"
  },
+ "queryCollectionOptions": {
+  "hard": {
+   "title": "Project list with server-normalized inserts and duplicate rejection",
+   "summary": "Adds an onInsert handler to the basic setup. It shows the optimistic row, the refetched server row that replaces it, and a rollback when the server rejects a duplicate.",
+   "files": [
+    {
+     "path": "main.ts",
+     "lang": "ts",
+     "code": "import { QueryClient } from \"@tanstack/query-core\"\nimport { createCollection } from \"@tanstack/db\"\nimport { queryCollectionOptions } from \"@tanstack/query-db-collection\"\n\ntype Project = { id: string; name: string }\n\n// Fake server: it trims and lowercases names, and it rejects duplicates.\nconst server = new Map<string, Project>([[\"p1\", { id: \"p1\", name: \"website\" }]])\nlet fetchCount = 0\n\nasync function fetchProjects(): Promise<Project[]> {\n  fetchCount++\n  return [...server.values()].map((p) => ({ ...p }))\n}\n\nconst queryClient = new QueryClient()\n\nconst projects = createCollection(\n  queryCollectionOptions({\n    queryKey: [\"projects\"],\n    queryFn: fetchProjects,\n    queryClient,\n    getKey: (p: Project) => p.id,\n    onInsert: async ({ transaction }) => {\n      for (const m of transaction.mutations) {\n        const name = m.modified.name.trim().toLowerCase()\n        if ([...server.values()].some((p) => p.name === name)) {\n          // Throwing makes the insert fail, so the optimistic row is rolled back.\n          throw new Error(`Project \"${name}\" already exists`)\n        }\n        server.set(m.modified.id, { id: m.modified.id, name })\n      }\n      // After this resolves, the query refetches. The collection then holds the server's version.\n    },\n  })\n)\n\nconst names = () => projects.toArray.map((p) => JSON.stringify(p.name)).join(\", \")\n\nasync function main() {\n  await projects.preload()\n  console.log(`loaded (fetch #${fetchCount}): ${names()}`)\n\n  const ok = projects.insert({ id: \"p2\", name: \"  Mobile App \" })\n  console.log(`optimistic: ${names()}`)\n  await ok.isPersisted.promise\n  console.log(`after refetch (fetch #${fetchCount}): ${names()}`)\n\n  const dup = projects.insert({ id: \"p3\", name: \"WEBSITE\" })\n  try {\n    await dup.isPersisted.promise\n  } catch (err) {\n    console.log(`rejected: ${(err as Error).message}`)\n  }\n  console.log(`after rollback (fetch #${fetchCount}): ${names()}`)\n  process.exit(0)\n}\n\nmain()\n"
+    }
+   ],
+   "run": "npx tsx main.ts",
+   "output": "loaded (fetch #1): \"website\"\noptimistic: \"website\", \"  Mobile App \"\nafter refetch (fetch #2): \"website\", \"mobile app\"\nrejected: Project \"website\" already exists\nafter rollback (fetch #2): \"website\", \"mobile app\""
+  },
+  "complex": {
+   "title": "Task board synced to a REST-like API",
+   "summary": "Builds a full task feature with onInsert, onUpdate and onDelete against a separate API module. The refetch after each write brings in server-owned versions, and a rejected insert rolls back.",
+   "files": [
+    {
+     "path": "package.json",
+     "lang": "json",
+     "code": "{\n  \"name\": \"task-board\",\n  \"private\": true,\n  \"scripts\": {\n    \"start\": \"tsx src/main.ts\"\n  },\n  \"dependencies\": {\n    \"@tanstack/db\": \"latest\",\n    \"@tanstack/query-core\": \"latest\",\n    \"@tanstack/query-db-collection\": \"latest\"\n  },\n  \"devDependencies\": {\n    \"tsx\": \"latest\",\n    \"typescript\": \"latest\"\n  }\n}\n"
+    },
+    {
+     "path": "src/api.ts",
+     "lang": "ts",
+     "code": "export type Task = { id: string; title: string; done: boolean; version: number }\n\n// In-memory stand-in for a backend. Only the server bumps `version`.\nconst db = new Map<string, Task>()\nlet requests = 0\nconst latency = () => new Promise((r) => setTimeout(r, 20))\n\nexport const api = {\n  get requestCount() {\n    return requests\n  },\n  seed(tasks: Task[]) {\n    for (const t of tasks) db.set(t.id, t)\n  },\n  async list(): Promise<Task[]> {\n    requests++\n    await latency()\n    return [...db.values()].map((t) => ({ ...t }))\n  },\n  async create(input: { id: string; title: string; done: boolean }): Promise<void> {\n    requests++\n    await latency()\n    if (!input.title.trim()) throw new Error(\"400: title is required\")\n    db.set(input.id, { ...input, title: input.title.trim(), version: 1 })\n  },\n  async patch(id: string, changes: { title: string; done: boolean }): Promise<void> {\n    requests++\n    await latency()\n    const existing = db.get(id)\n    if (!existing) throw new Error(`404: task ${id} not found`)\n    db.set(id, { ...existing, ...changes, version: existing.version + 1 })\n  },\n  async remove(id: string): Promise<void> {\n    requests++\n    await latency()\n    db.delete(id)\n  },\n}\n"
+    },
+    {
+     "path": "src/tasksCollection.ts",
+     "lang": "ts",
+     "code": "import { QueryClient } from \"@tanstack/query-core\"\nimport { createCollection } from \"@tanstack/db\"\nimport { queryCollectionOptions } from \"@tanstack/query-db-collection\"\nimport { api, type Task } from \"./api\"\n\nexport const queryClient = new QueryClient()\n\nexport const tasks = createCollection(\n  queryCollectionOptions({\n    queryKey: [\"tasks\"],\n    queryFn: () => api.list(),\n    queryClient,\n    getKey: (t: Task) => t.id,\n    // Each handler only persists the change. The refetch that follows it\n    // replaces optimistic rows with what the server stored (for example, the new version).\n    onInsert: async ({ transaction }) => {\n      await Promise.all(\n        transaction.mutations.map((m) =>\n          api.create({ id: m.modified.id, title: m.modified.title, done: m.modified.done })\n        )\n      )\n    },\n    onUpdate: async ({ transaction }) => {\n      await Promise.all(\n        transaction.mutations.map((m) =>\n          api.patch(String(m.key), { title: m.modified.title, done: m.modified.done })\n        )\n      )\n    },\n    onDelete: async ({ transaction }) => {\n      await Promise.all(transaction.mutations.map((m) => api.remove(String(m.key))))\n    },\n  })\n)\n"
+    },
+    {
+     "path": "src/main.ts",
+     "lang": "ts",
+     "code": "import { api, type Task } from \"./api\"\nimport { tasks } from \"./tasksCollection\"\n\nfunction render(label: string) {\n  console.log(`-- ${label} (requests: ${api.requestCount})`)\n  const rows: Task[] = [...tasks.toArray].sort((a, b) => a.id.localeCompare(b.id))\n  for (const t of rows) console.log(`  [${t.done ? \"x\" : \" \"}] ${t.id} ${t.title} (v${t.version})`)\n}\n\nasync function main() {\n  api.seed([\n    { id: \"t1\", title: \"Write spec\", done: false, version: 1 },\n    { id: \"t2\", title: \"Review PR\", done: false, version: 3 },\n  ])\n  await tasks.preload()\n  render(\"loaded\")\n\n  // version 0 marks a row that has not been synced yet; the server assigns the real version.\n  const add = tasks.insert({ id: \"t3\", title: \" Ship release \", done: false, version: 0 })\n  render(\"optimistic insert\")\n  await add.isPersisted.promise\n  render(\"insert synced\")\n\n  await tasks.update(\"t1\", (draft) => {\n    draft.done = true\n  }).isPersisted.promise\n  await tasks.delete(\"t2\").isPersisted.promise\n  render(\"t1 completed, t2 deleted\")\n\n  // The server rejects this insert. The handler throws, so the row is rolled back and no refetch runs.\n  const bad = tasks.insert({ id: \"t4\", title: \"   \", done: false, version: 0 })\n  try {\n    await bad.isPersisted.promise\n  } catch (err) {\n    console.log(`insert failed: ${(err as Error).message}`)\n  }\n  render(\"after rollback\")\n  process.exit(0)\n}\n\nmain()\n"
+    }
+   ],
+   "run": "npm install && npm start   # runs npx tsx src/main.ts",
+   "output": "-- loaded (requests: 1)\n  [ ] t1 Write spec (v1)\n  [ ] t2 Review PR (v3)\n-- optimistic insert (requests: 1)\n  [ ] t1 Write spec (v1)\n  [ ] t2 Review PR (v3)\n  [ ] t3  Ship release  (v0)\n-- insert synced (requests: 3)\n  [ ] t1 Write spec (v1)\n  [ ] t2 Review PR (v3)\n  [ ] t3 Ship release (v1)\n-- t1 completed, t2 deleted (requests: 7)\n  [x] t1 Write spec (v2)\n  [ ] t3 Ship release (v1)\ninsert failed: 400: title is required\n-- after rollback (requests: 8)\n  [x] t1 Write spec (v2)\n  [ ] t3 Ship release (v1)"
+  },
+  "checkedAt": "2026-12-11T16:24:39.707Z"
+ },
  "QueryErrorResetBoundary": {
   "hard": {
    "title": "Retrying a flaky suspense query and a throwOnError query",
@@ -8505,6 +8960,94 @@
    "output": "Projects\n[Search projects]\nType to search\n• Apollo (active)\n• Borealis (archived)\n\nAfter typing \"apo\": 1 match(es): Apollo"
   },
   "checkedAt": "2026-12-04T05:16:15.512Z"
+ },
+ "Queuer": {
+  "hard": {
+   "title": "Paced JSON job processor with per-item error capture",
+   "summary": "Configures wait, maxSize and started, catches failures inside processItem so one bad item never stops the line, and prints a summary once every queued item has been handled.",
+   "files": [
+    {
+     "path": "main.ts",
+     "lang": "ts",
+     "code": "import { Queuer } from '@tanstack/pacer'\n\ntype Job = { id: number; payload: string }\n\nconst jobs: Job[] = [\n  { id: 1, payload: '{\"user\":\"ana\"}' },\n  { id: 2, payload: 'not json' },\n  { id: 3, payload: '{\"user\":\"ben\"}' },\n  { id: 4, payload: '   ' },\n]\n\nconst parsed: string[] = []\nconst failed: string[] = []\nlet handled = 0\nconst startedAt = Date.now()\n// Round to 100 ms so the log shows the pacing rather than timer jitter\nconst elapsed = () => Math.round((Date.now() - startedAt) / 100) * 100\n\nfunction processJob(job: Job): void {\n  try {\n    if (job.payload.trim() === '') throw new Error('empty payload')\n    const data = JSON.parse(job.payload) as { user: string }\n    parsed.push(data.user)\n    console.log(`[+${elapsed()}ms] job ${job.id} ok -> ${data.user}`)\n  } catch (err) {\n    // Plain Queuer has no error handling (that is AsyncQueuer's job),\n    // so failures are caught here and recorded instead of thrown\n    failed.push(`job ${job.id}: ${(err as Error).message}`)\n    console.log(`[+${elapsed()}ms] job ${job.id} failed`)\n  } finally {\n    handled++\n    // Every item is processed, so the count tells us when the queue is done\n    if (handled === jobs.length) {\n      console.log(`done: ${parsed.length} ok, ${failed.length} failed`)\n      failed.forEach((line) => console.log(`  ${line}`))\n    }\n  }\n}\n\nconst queuer = new Queuer(processJob, {\n  wait: 200, // pause 200 ms between items\n  maxSize: 10, // bounds the queue; this batch stays well below it\n  started: true, // begin processing as soon as items arrive\n})\n\njobs.forEach((job) => queuer.addItem(job))\n"
+    }
+   ],
+   "run": "npx tsx main.ts",
+   "output": "[+0ms] job 1 ok -> ana\n[+200ms] job 2 failed\n[+400ms] job 3 ok -> ben\n[+600ms] job 4 failed\ndone: 2 ok, 2 failed\n  job 2: Unexpected token 'o', \"not json\" is not valid JSON\n  job 4: empty payload"
+  },
+  "complex": {
+   "title": "Rate-paced welcome email sender with dead-letter list",
+   "summary": "Wraps Queuer in a reusable mail-queue module that paces sends, routes invalid messages to a dead-letter list, and exposes a whenIdle() promise so the app can report once every email has been handled.",
+   "files": [
+    {
+     "path": "src/mailer.ts",
+     "lang": "ts",
+     "code": "export type Email = { to: string; subject: string; body: string }\n\n// In-memory transport standing in for an SMTP client\nexport class Outbox {\n  readonly sent: Email[] = []\n\n  send(email: Email): void {\n    if (!/^[^@\\s]+@[^@\\s]+\\.[a-z]+$/i.test(email.to)) {\n      throw new Error(`invalid address \"${email.to}\"`)\n    }\n    this.sent.push(email)\n  }\n}\n"
+    },
+    {
+     "path": "src/mailQueue.ts",
+     "lang": "ts",
+     "code": "import { Queuer } from '@tanstack/pacer'\nimport type { Email, Outbox } from './mailer'\n\nexport type MailQueueOptions = { wait: number; maxSize: number }\nexport type DeadLetter = { email: Email; reason: string }\n\nexport function createMailQueue(outbox: Outbox, { wait, maxSize }: MailQueueOptions) {\n  let enqueued = 0\n  let handled = 0\n  const deadLetters: DeadLetter[] = []\n  let idleWaiters: Array<() => void> = []\n  const startedAt = Date.now()\n  const stamp = () => Math.round((Date.now() - startedAt) / 100) * 100\n\n  // Called after each item, success or failure, so whenIdle() always resolves\n  const settle = () => {\n    handled++\n    if (handled === enqueued) {\n      const waiters = idleWaiters\n      idleWaiters = []\n      waiters.forEach((resolve) => resolve())\n    }\n  }\n\n  const queuer = new Queuer(\n    (email: Email) => {\n      try {\n        outbox.send(email)\n        console.log(`[mail +${stamp()}ms] sent \"${email.subject}\" to ${email.to}`)\n      } catch (err) {\n        // One bad address must not block the rest of the queue\n        deadLetters.push({ email, reason: (err as Error).message })\n        console.log(`[mail +${stamp()}ms] FAILED ${email.to}`)\n      } finally {\n        settle()\n      }\n    },\n    { wait, maxSize, started: true },\n  )\n\n  return {\n    enqueue(email: Email): void {\n      // Count before adding: a started queuer may process the item right away\n      enqueued++\n      queuer.addItem(email)\n    },\n    whenIdle(): Promise<void> {\n      if (handled === enqueued) return Promise.resolve()\n      return new Promise((resolve) => idleWaiters.push(resolve))\n    },\n    stats() {\n      return { enqueued, handled, deadLetters: [...deadLetters] }\n    },\n  }\n}\n"
+    },
+    {
+     "path": "src/main.ts",
+     "lang": "ts",
+     "code": "import { Outbox } from './mailer'\nimport { createMailQueue } from './mailQueue'\n\nconst signups = [\n  { name: 'Ana', email: 'ana@example.com' },\n  { name: 'Bob', email: 'bob@example.com' },\n  { name: 'Carl', email: 'carl@example' },\n  { name: 'Dee', email: 'dee@example.org' },\n]\n\nasync function main(): Promise<void> {\n  const outbox = new Outbox()\n  // 300 ms between sends keeps us under the provider's rate limit;\n  // maxSize 50 is far above a normal signup batch\n  const mail = createMailQueue(outbox, { wait: 300, maxSize: 50 })\n\n  for (const user of signups) {\n    mail.enqueue({\n      to: user.email,\n      subject: 'Welcome!',\n      body: `Hi ${user.name}, thanks for signing up.`,\n    })\n  }\n\n  await mail.whenIdle()\n\n  const { enqueued, handled, deadLetters } = mail.stats()\n  console.log(`report: ${handled}/${enqueued} handled, ${outbox.sent.length} delivered`)\n  for (const dead of deadLetters) {\n    console.log(`  dead letter -> ${dead.email.to}: ${dead.reason}`)\n  }\n}\n\nmain()\n"
+    },
+    {
+     "path": "package.json",
+     "lang": "json",
+     "code": "{\n  \"name\": \"welcome-mailer\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"scripts\": {\n    \"start\": \"tsx src/main.ts\"\n  },\n  \"dependencies\": {\n    \"@tanstack/pacer\": \"latest\"\n  },\n  \"devDependencies\": {\n    \"tsx\": \"^4.0.0\",\n    \"typescript\": \"^5.0.0\"\n  }\n}\n"
+    }
+   ],
+   "run": "npm start  # runs tsx src/main.ts",
+   "output": "[mail +0ms] sent \"Welcome!\" to ana@example.com\n[mail +300ms] sent \"Welcome!\" to bob@example.com\n[mail +600ms] FAILED carl@example\n[mail +900ms] sent \"Welcome!\" to dee@example.org\nreport: 4/4 handled, 3 delivered\n  dead letter -> carl@example: invalid address \"carl@example\""
+  },
+  "checkedAt": "2026-12-11T16:25:25.047Z"
+ },
+ "RateLimiter": {
+  "hard": {
+   "title": "Fixed vs sliding window burst handling",
+   "summary": "Sets limit, window and windowType explicitly, detects rejected calls through maybeExecute returning false, and shows that rejected calls never reach the wrapped function until the window has passed.",
+   "files": [
+    {
+     "path": "main.ts",
+     "lang": "ts",
+     "code": "import { RateLimiter } from \"@tanstack/pacer\";\n\ntype WindowType = \"fixed\" | \"sliding\";\n\nconst sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));\n\nasync function demo(windowType: WindowType) {\n  const delivered: string[] = [];\n  const rejected: string[] = [];\n\n  // Allow at most 3 calls per 1 second window.\n  const limiter = new RateLimiter(\n    (msg: string) => {\n      delivered.push(msg);\n    },\n    { limit: 3, window: 1_000, windowType },\n  );\n\n  // Fire a burst of 5 calls at once: only the first 3 fit in the window.\n  for (let i = 1; i <= 5; i++) {\n    const msg = `msg-${i}`;\n    // maybeExecute returns false when the call is rejected,\n    // and the wrapped function is not run for that call.\n    if (limiter.maybeExecute(msg) === false) {\n      rejected.push(msg);\n    }\n  }\n\n  console.log(`[${windowType}] delivered: ${delivered.join(\", \")}`);\n  console.log(`[${windowType}] rejected:  ${rejected.join(\", \")}`);\n\n  // Wait until the window has passed, then try again.\n  await sleep(1_100);\n  const accepted = limiter.maybeExecute(\"msg-retry\") !== false;\n  console.log(`[${windowType}] retry after window accepted: ${accepted}`);\n  console.log(`[${windowType}] total delivered: ${delivered.length}`);\n}\n\nasync function main() {\n  await demo(\"fixed\");\n  await demo(\"sliding\");\n}\n\nmain().catch((err) => {\n  console.error(err);\n  process.exit(1);\n});\n"
+    }
+   ],
+   "run": "npx tsx main.ts",
+   "output": "[fixed] delivered: msg-1, msg-2, msg-3\n[fixed] rejected:  msg-4, msg-5\n[fixed] retry after window accepted: true\n[fixed] total delivered: 4\n[sliding] delivered: msg-1, msg-2, msg-3\n[sliding] rejected:  msg-4, msg-5\n[sliding] retry after window accepted: true\n[sliding] total delivered: 4"
+  },
+  "complex": {
+   "title": "Per-user chat send throttling",
+   "summary": "Builds a chat service that keeps a separate sliding-window RateLimiter for each user. Rejected sends become a 'rate_limited' result for the UI, and empty messages are filtered out before they use up any quota.",
+   "files": [
+    {
+     "path": "src/config.ts",
+     "lang": "ts",
+     "code": "// Each user may send 3 messages in any 2 second span.\n// \"sliding\" means the window moves with time, so there is no burst right at a fixed window boundary.\nexport const CHAT_LIMITS = {\n  limit: 3,\n  window: 2_000,\n  windowType: \"sliding\" as const,\n};\n"
+    },
+    {
+     "path": "src/fakeApi.ts",
+     "lang": "ts",
+     "code": "export interface Delivered {\n  user: string;\n  text: string;\n}\n\n// Stands in for a real HTTP backend.\nexport class FakeChatApi {\n  readonly delivered: Delivered[] = [];\n\n  post(user: string, text: string): void {\n    this.delivered.push({ user, text });\n    console.log(`  -> delivered ${user}: \"${text}\"`);\n  }\n}\n"
+    },
+    {
+     "path": "src/chatService.ts",
+     "lang": "ts",
+     "code": "import { RateLimiter } from \"@tanstack/pacer\";\nimport { CHAT_LIMITS } from \"./config\";\nimport { FakeChatApi } from \"./fakeApi\";\n\nexport type SendResult = \"sent\" | \"rate_limited\" | \"empty\";\n\nfunction createUserLimiter(api: FakeChatApi, user: string) {\n  return new RateLimiter((text: string) => api.post(user, text), {\n    limit: CHAT_LIMITS.limit,\n    window: CHAT_LIMITS.window,\n    windowType: CHAT_LIMITS.windowType,\n  });\n}\n\ntype UserLimiter = ReturnType<typeof createUserLimiter>;\n\nexport class ChatService {\n  // One limiter per user, so one noisy user cannot use up another user's quota.\n  private readonly limiters = new Map<string, UserLimiter>();\n\n  constructor(private readonly api: FakeChatApi) {}\n\n  private limiterFor(user: string): UserLimiter {\n    let limiter = this.limiters.get(user);\n    if (!limiter) {\n      limiter = createUserLimiter(this.api, user);\n      this.limiters.set(user, limiter);\n    }\n    return limiter;\n  }\n\n  send(user: string, raw: string): SendResult {\n    const text = raw.trim();\n    // Validate before calling the limiter, so blank messages don't use up the quota.\n    if (text.length === 0) return \"empty\";\n\n    // maybeExecute returns false when the call is rejected.\n    const accepted = this.limiterFor(user).maybeExecute(text) !== false;\n    return accepted ? \"sent\" : \"rate_limited\";\n  }\n}\n"
+    },
+    {
+     "path": "src/main.ts",
+     "lang": "ts",
+     "code": "import { ChatService, SendResult } from \"./chatService\";\nimport { FakeChatApi } from \"./fakeApi\";\n\nconst sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));\n\nconst api = new FakeChatApi();\nconst chat = new ChatService(api);\n\n// What the UI would do with each result.\nfunction report(user: string, text: string, result: SendResult) {\n  if (result === \"rate_limited\") {\n    console.log(`  [toast for ${user}] Slow down a little (\"${text}\" not sent)`);\n  } else if (result === \"empty\") {\n    console.log(`  [${user}] ignored empty message`);\n  }\n}\n\nfunction send(user: string, text: string) {\n  report(user, text, chat.send(user, text));\n}\n\nasync function main() {\n  console.log(\"alice spams 5 messages:\");\n  for (const text of [\"hi\", \"hello?\", \"anyone\", \"there\", \"!!!\"]) {\n    send(\"alice\", text);\n  }\n\n  console.log(\"bob is unaffected by alice's limit:\");\n  send(\"bob\", \"   \");\n  send(\"bob\", \"hey alice\");\n\n  // Wait for alice's sliding window to free up again.\n  await sleep(2_100);\n  console.log(\"alice after waiting:\");\n  send(\"alice\", \"sorry for the spam\");\n\n  console.log(`total delivered: ${api.delivered.length}`);\n}\n\nmain().catch((err) => {\n  console.error(err);\n  process.exit(1);\n});\n"
+    }
+   ],
+   "run": "npx tsx src/main.ts",
+   "output": "alice spams 5 messages:\n  -> delivered alice: \"hi\"\n  -> delivered alice: \"hello?\"\n  -> delivered alice: \"anyone\"\n  [toast for alice] Slow down a little (\"there\" not sent)\n  [toast for alice] Slow down a little (\"!!!\" not sent)\nbob is unaffected by alice's limit:\n  [bob] ignored empty message\n  -> delivered bob: \"hey alice\"\nalice after waiting:\n  -> delivered alice: \"sorry for the spam\"\ntotal delivered: 5"
+  },
+  "checkedAt": "2026-12-11T16:25:13.545Z"
  },
  "redirect": {
   "hard": {
@@ -9180,6 +9723,55 @@
    "output": "At http://localhost:5173 the page shows \"Loading posts...\" and then a list with \"Hello Router\" and \"Query + Router\". Clicking a title goes to /posts/1, shows \"Loading post...\" and then that post's heading and body. Visiting /posts/9 shows \"Post 9 not found\" once the query fails."
   },
   "checkedAt": "2026-12-04T05:17:40.213Z"
+ },
+ "Row": {
+  "hard": {
+   "title": "Validating untrusted JSON into typed Rows",
+   "summary": "Builds on the simple typed record by using both the explicit and the default `TExtensions` parameter. Because Row is only a type alias with no runtime check, it adds a hand-written type guard to filter malformed input.",
+   "files": [
+    {
+     "path": "main.ts",
+     "lang": "ts",
+     "code": "import type { Row } from \"@tanstack/db\"\n\n// Same extension shape as the official example\ntype UserRow = Row<{\n  name: string\n  age: number\n}>\n\n// With no type argument, TExtensions falls back to its default (never).\n// An empty object is still a valid string-keyed record.\nconst empty: Row = {}\nconsole.log(`default Row has ${Object.keys(empty).length} key(s)`)\n\n// Gotcha: Row is a type alias, not a class or function. It disappears at\n// runtime, so there is no `new Row()` or `x instanceof Row`.\n// Any runtime validation must be written by hand.\nfunction isUserRow(input: unknown): input is UserRow {\n  if (typeof input !== \"object\" || input === null || Array.isArray(input)) {\n    return false\n  }\n  const record = input as Record<string, unknown>\n  const name = record.name\n  const age = record.age\n  return typeof name === \"string\" && typeof age === \"number\" && Number.isFinite(age)\n}\n\n// Mixed input: one good row, then a missing field, an array, null and a wrong type\nconst raw = `[{\"name\":\"Ada\",\"age\":36},{\"name\":\"Grace\"},[\"Linus\",54],null,{\"name\":\"Alan\",\"age\":\"41\"}]`\nconst parsed: unknown = JSON.parse(raw)\n\nif (!Array.isArray(parsed)) {\n  throw new Error(\"expected a JSON array of rows\")\n}\n\nconst rows: UserRow[] = []\nconst rejected: string[] = []\n\nparsed.forEach((item: unknown, index: number) => {\n  if (isUserRow(item)) {\n    rows.push(item)\n  } else {\n    rejected.push(`#${index}: ${JSON.stringify(item)}`)\n  }\n})\n\nconsole.log(`accepted ${rows.length} row(s)`)\nfor (const row of rows) {\n  // Row keys are strings, so they can be enumerated and indexed dynamically\n  const fields = Object.keys(row).map((key) => `${key}=${String(row[key])}`)\n  console.log(`  ${fields.join(\", \")}`)\n}\n\nconsole.log(`rejected ${rejected.length} item(s)`)\nfor (const line of rejected) {\n  console.log(`  ${line}`)\n}\n"
+    }
+   ],
+   "run": "npx tsx main.ts",
+   "output": "default Row has 0 key(s)\naccepted 1 row(s)\n  name=Ada, age=36\nrejected 4 item(s)\n  #1: {\"name\":\"Grace\"}\n  #2: [\"Linus\",54]\n  #3: null\n  #4: {\"name\":\"Alan\",\"age\":\"41\"}"
+  },
+  "complex": {
+   "title": "In-memory user directory built on Row",
+   "summary": "Uses Row as the shared record type across a small project with a validator, a repository and an entry point. The feature validates incoming payloads, inserts or updates rows, lists them and computes a statistic.",
+   "files": [
+    {
+     "path": "src/rows.ts",
+     "lang": "ts",
+     "code": "import type { Row } from \"@tanstack/db\"\n\n// One shared row shape for the whole feature, following the card's example\nexport type UserRow = Row<{\n  name: string\n  age: number\n}>\n"
+    },
+    {
+     "path": "src/validate.ts",
+     "lang": "ts",
+     "code": "import type { UserRow } from \"./rows\"\n\nexport type ParseResult =\n  | { ok: true; row: UserRow }\n  | { ok: false; reason: string }\n\n// Row is only a type alias, so incoming data has to be checked by hand\n// before it can be trusted as a UserRow.\nexport function parseUserRow(input: unknown): ParseResult {\n  if (typeof input !== \"object\" || input === null || Array.isArray(input)) {\n    return { ok: false, reason: \"row must be a plain object\" }\n  }\n  const record = input as Record<string, unknown>\n  const name = record.name\n  const age = record.age\n\n  if (typeof name !== \"string\" || name.trim() === \"\") {\n    return { ok: false, reason: \"name must be a non-empty string\" }\n  }\n  if (typeof age !== \"number\" || !Number.isFinite(age)) {\n    return { ok: false, reason: \"age must be a finite number\" }\n  }\n\n  // Build a fresh object so unexpected extra keys are not stored\n  const row: UserRow = { name: name.trim(), age }\n  return { ok: true, row }\n}\n"
+    },
+    {
+     "path": "src/repository.ts",
+     "lang": "ts",
+     "code": "import type { UserRow } from \"./rows\"\n\nexport class UserRepository {\n  private readonly rows = new Map<string, UserRow>()\n\n  upsert(id: string, row: UserRow): \"created\" | \"updated\" {\n    const existed = this.rows.has(id)\n    // Store a copy so later changes by the caller do not leak into the store\n    this.rows.set(id, { ...row })\n    return existed ? \"updated\" : \"created\"\n  }\n\n  get(id: string): UserRow | undefined {\n    return this.rows.get(id)\n  }\n\n  list(): Array<[string, UserRow]> {\n    return [...this.rows.entries()].sort(([a], [b]) => a.localeCompare(b))\n  }\n\n  averageAge(): number | null {\n    let total = 0\n    let count = 0\n    for (const row of this.rows.values()) {\n      // Row values are typed as Value<TExtensions>, so narrow before doing math\n      const age = row.age\n      if (typeof age === \"number\") {\n        total += age\n        count++\n      }\n    }\n    return count === 0 ? null : total / count\n  }\n}\n"
+    },
+    {
+     "path": "src/main.ts",
+     "lang": "ts",
+     "code": "import { UserRepository } from \"./repository\"\nimport { parseUserRow } from \"./validate\"\n\n// Simulated incoming sync payloads, including bad ones and an update\nconst incoming: Array<{ id: string; data: unknown }> = [\n  { id: \"u1\", data: { name: \"Ada\", age: 36 } },\n  { id: \"u2\", data: { name: \"Grace\", age: 85 } },\n  { id: \"u3\", data: { name: \"Linus\" } },\n  { id: \"u1\", data: { name: \"Ada Lovelace\", age: 36 } },\n  { id: \"u4\", data: \"not an object\" },\n]\n\nconst repo = new UserRepository()\n\nfor (const { id, data } of incoming) {\n  const result = parseUserRow(data)\n  if (!result.ok) {\n    console.log(`rejected ${id}: ${result.reason}`)\n    continue\n  }\n  console.log(`${repo.upsert(id, result.row)} ${id}`)\n}\n\nconst users = repo.list()\nconsole.log(`users (${users.length}):`)\nfor (const [id, row] of users) {\n  console.log(`  ${id} ${String(row.name)} (${String(row.age)})`)\n}\n\nconst average = repo.averageAge()\nconsole.log(`average age: ${average === null ? \"n/a\" : average}`)\n"
+    },
+    {
+     "path": "package.json",
+     "lang": "json",
+     "code": "{\n  \"name\": \"row-user-directory\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"scripts\": {\n    \"start\": \"tsx src/main.ts\"\n  },\n  \"dependencies\": {\n    \"@tanstack/db\": \"latest\"\n  },\n  \"devDependencies\": {\n    \"tsx\": \"^4.0.0\",\n    \"typescript\": \"^5.0.0\"\n  }\n}\n"
+    }
+   ],
+   "run": "npx tsx src/main.ts",
+   "output": "created u1\ncreated u2\nrejected u3: age must be a finite number\nupdated u1\nrejected u4: row must be a plain object\nusers (2):\n  u1 Ada Lovelace (36)\n  u2 Grace (85)\naverage age: 60.5"
+  },
+  "checkedAt": "2026-12-11T16:03:27.629Z"
  },
  "row.getAllCells": {
   "hard": {
@@ -10604,6 +11196,50 @@
   },
   "checkedAt": "2026-12-05T06:56:46.405Z"
  },
+ "Throttler": {
+  "hard": {
+   "title": "Comparing leading and trailing modes on a burst of calls",
+   "summary": "Sends the same 10-call burst through three Throttler configurations built from the card's wait, leading and trailing options, and catches errors thrown by the throttled function so a bad trailing call cannot crash the process.",
+   "files": [
+    {
+     "path": "main.ts",
+     "lang": "ts",
+     "code": "import { Throttler } from \"@tanstack/pacer\";\n\nconst sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));\n\n// Only set the flags a mode really overrides. An explicit `undefined` could replace a default.\nconst modes = [\n  { label: \"default (leading + trailing)\", options: {} },\n  { label: \"leading only\", options: { trailing: false } },\n  { label: \"trailing only\", options: { leading: false } },\n];\n\nasync function burst(label: string, options: { leading?: boolean; trailing?: boolean }) {\n  const received: number[] = [];\n\n  const throttler = new Throttler(\n    (value: number) => {\n      // A trailing run happens later on a timer, outside any caller's try/catch,\n      // so the function handles its own errors.\n      try {\n        if (value < 0) throw new Error(`invalid value ${value}`);\n        received.push(value);\n      } catch (err) {\n        console.error(`  [${label}] rejected: ${(err as Error).message}`);\n      }\n    },\n    { wait: 200, ...options },\n  );\n\n  // 10 calls, 50 ms apart (about 450 ms in all). The final call sends a bad value.\n  for (let i = 0; i < 10; i++) {\n    throttler.maybeExecute(i === 9 ? -1 : i);\n    await sleep(50);\n  }\n\n  // Give any pending trailing run time to fire before reporting.\n  await sleep(300);\n  console.log(`${label}: 10 calls -> ran with [${received.join(\", \")}]`);\n}\n\nasync function main() {\n  for (const { label, options } of modes) {\n    await burst(label, options);\n  }\n\n  // Edge case: one isolated call with leading disabled still runs once the wait has passed.\n  const single = new Throttler((msg: string) => console.log(`single call ran: ${msg}`), {\n    wait: 200,\n    leading: false,\n  });\n  single.maybeExecute(\"hello\");\n  await sleep(300);\n}\n\nmain();\n"
+    }
+   ],
+   "run": "npx tsx main.ts",
+   "output": "  [default (leading + trailing)] rejected: invalid value -1\ndefault (leading + trailing): 10 calls -> ran with [0, 3, 7]\nleading only: 10 calls -> ran with [0, 4, 8]\n  [trailing only] rejected: invalid value -1\ntrailing only: 10 calls -> ran with [3, 7]\nsingle call ran: hello"
+  },
+  "complex": {
+   "title": "Batch importer with throttled progress and checkpointing",
+   "summary": "Two Throttlers with different wait periods do real work in a record importer: one limits console progress lines, the other limits checkpoint writes to disk. The trailing run ensures the final state is still reported and saved.",
+   "files": [
+    {
+     "path": "package.json",
+     "lang": "json",
+     "code": "{\n  \"name\": \"throttled-importer\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"scripts\": {\n    \"start\": \"tsx src/main.ts\"\n  },\n  \"dependencies\": {\n    \"@tanstack/pacer\": \"latest\"\n  },\n  \"devDependencies\": {\n    \"tsx\": \"latest\",\n    \"typescript\": \"latest\"\n  }\n}\n"
+    },
+    {
+     "path": "src/progressReporter.ts",
+     "lang": "ts",
+     "code": "import { Throttler } from \"@tanstack/pacer\";\n\n// Returns a report(done) function that is safe to call after every record.\n// It prints at most one line per `wait` ms, however often it is called.\nexport function createProgressReporter(total: number, wait = 250) {\n  const startedAt = Date.now();\n\n  const throttler = new Throttler(\n    (done: number) => {\n      const pct = Math.round((done / total) * 100);\n      const secs = ((Date.now() - startedAt) / 1000).toFixed(2);\n      console.log(`[progress] ${done}/${total} (${pct}%) after ${secs}s`);\n    },\n    // leading: print the first update at once. trailing: still print the last count.\n    { wait, leading: true, trailing: true },\n  );\n\n  return (done: number) => throttler.maybeExecute(done);\n}\n"
+    },
+    {
+     "path": "src/checkpointStore.ts",
+     "lang": "ts",
+     "code": "import { existsSync, readFileSync, writeFileSync } from \"node:fs\";\nimport { Throttler } from \"@tanstack/pacer\";\n\nexport interface Checkpoint {\n  lastId: number;\n  processed: number;\n  savedAt: string;\n}\n\nexport class CheckpointStore {\n  private writes = 0;\n  private requests = 0;\n\n  // Writing to disk on every record would be wasteful, so writes are throttled to one per 500 ms.\n  private readonly saver = new Throttler(\n    (cp: Checkpoint) => {\n      try {\n        writeFileSync(this.path, JSON.stringify(cp, null, 2));\n        this.writes++;\n      } catch (err) {\n        // Runs from a timer for trailing writes, so failures are reported here.\n        console.error(`[checkpoint] write failed: ${(err as Error).message}`);\n      }\n    },\n    { wait: 500 },\n  );\n\n  constructor(private readonly path: string) {}\n\n  load(): Checkpoint | null {\n    if (!existsSync(this.path)) return null;\n    try {\n      return JSON.parse(readFileSync(this.path, \"utf8\")) as Checkpoint;\n    } catch {\n      console.error(\"[checkpoint] unreadable file, starting fresh\");\n      return null;\n    }\n  }\n\n  save(cp: Checkpoint) {\n    this.requests++;\n    this.saver.maybeExecute(cp);\n  }\n\n  stats() {\n    return { requests: this.requests, writes: this.writes };\n  }\n}\n"
+    },
+    {
+     "path": "src/main.ts",
+     "lang": "ts",
+     "code": "import { rmSync } from \"node:fs\";\nimport { createProgressReporter } from \"./progressReporter.js\";\nimport { CheckpointStore } from \"./checkpointStore.js\";\n\nconst sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));\nconst CHECKPOINT_FILE = \"checkpoint.json\";\nconst TOTAL = 40;\n\n// Simulates importing one record, for example a slow API or database insert.\nasync function importRecord(id: number): Promise<number> {\n  await sleep(40);\n  return id * 2;\n}\n\nasync function main() {\n  // Start from a clean state so the demo is repeatable.\n  rmSync(CHECKPOINT_FILE, { force: true });\n\n  const store = new CheckpointStore(CHECKPOINT_FILE);\n  const resumeFrom = store.load()?.lastId ?? 0;\n  const report = createProgressReporter(TOTAL);\n\n  let sum = 0;\n  for (let id = resumeFrom + 1; id <= TOTAL; id++) {\n    sum += await importRecord(id);\n    // Both calls happen on every record. The throttlers decide how often they actually run.\n    report(id);\n    store.save({ lastId: id, processed: id, savedAt: new Date().toISOString() });\n  }\n\n  // Wait longer than the largest wait (500 ms) so the trailing runs fire.\n  await sleep(600);\n\n  const { requests, writes } = store.stats();\n  console.log(`[main] imported ${TOTAL} records, checksum=${sum}`);\n  console.log(`[main] ${requests} checkpoint requests -> ${writes} file writes`);\n  console.log(`[main] saved checkpoint lastId=${store.load()?.lastId}`);\n}\n\nmain();\n"
+    }
+   ],
+   "run": "npx tsx src/main.ts",
+   "output": "[progress] 1/40 (3%) after 0.04s\n[progress] 7/40 (18%) after 0.29s\n[progress] 13/40 (33%) after 0.54s\n[progress] 19/40 (48%) after 0.79s\n[progress] 25/40 (63%) after 1.04s\n[progress] 31/40 (78%) after 1.29s\n[progress] 37/40 (93%) after 1.54s\n[progress] 40/40 (100%) after 1.79s\n[main] imported 40 records, checksum=1640\n[main] 40 checkpoint requests -> 5 file writes\n[main] saved checkpoint lastId=40"
+  },
+  "checkedAt": "2026-12-11T16:25:06.051Z"
+ },
  "timeoutManager": {
   "hard": {
    "title": "Scoped timer provider with guaranteed restore",
@@ -11019,6 +11655,55 @@
    "output": "/settings -> \"Settings\" and \"Choose a section.\"\n/settings/profile -> \"Settings / Profile\" and \"Profile form\"\n/settings/billing/invoices -> \"Settings / Billing / Invoices (loading)\" while the loader runs, then \"Settings / Billing / Invoices\" and \"3 invoices\""
   },
   "checkedAt": "2026-12-04T05:19:09.539Z"
+ },
+ "useDebouncedValue": {
+  "hard": {
+   "title": "Debounced product search with loading, error and empty states",
+   "summary": "Builds on the simple example by trimming input before debouncing, showing a 'waiting' state while the debounced value catches up, cancelling stale requests, and handling the too-short, loading, error and no-results cases.",
+   "files": [
+    {
+     "path": "src/main.tsx",
+     "lang": "tsx",
+     "code": "import { useState } from \"react\";\nimport { createRoot } from \"react-dom/client\";\nimport { QueryClient, QueryClientProvider, useQuery } from \"@tanstack/react-query\";\nimport { useDebouncedValue } from \"@tanstack/react-pacer\";\n\ntype Product = { id: number; title: string; price: number };\n\nasync function search(term: string, signal: AbortSignal): Promise<Product[]> {\n  // React Query passes an AbortSignal, so a superseded request is cancelled.\n  const res = await fetch(`https://dummyjson.com/products/search?q=${encodeURIComponent(term)}`, { signal });\n  if (!res.ok) throw new Error(`Search failed with status ${res.status}`);\n  const data: { products: Product[] } = await res.json();\n  return data.products;\n}\n\nfunction Search() {\n  const [query, setQuery] = useState(\"\");\n  // Debounce the trimmed text so extra spaces alone never trigger a new request.\n  const [debounced] = useDebouncedValue(query.trim(), { wait: 300 });\n  const results = useQuery({\n    // The debounced value is the query key: one request per pause, not per keystroke.\n    queryKey: [\"search\", debounced],\n    queryFn: ({ signal }) => search(debounced, signal),\n    enabled: debounced.length > 1,\n  });\n  // The raw input is ahead of the debounced copy while the user is still typing.\n  const waiting = query.trim() !== debounced;\n\n  let body;\n  if (debounced.length <= 1) body = <p>Type at least 2 characters.</p>;\n  else if (results.isError) body = <p role=\"alert\">Error: {results.error.message}</p>;\n  else if (results.isPending) body = <p>Loading…</p>;\n  else if (results.data.length === 0) body = <p>No matches for \"{debounced}\".</p>;\n  else\n    body = (\n      <ul>\n        {results.data.map((p) => (\n          <li key={p.id}>{p.title} — ${p.price}</li>\n        ))}\n      </ul>\n    );\n\n  return (\n    <div>\n      <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder=\"Search products\" />\n      {waiting && <small> waiting for you to stop typing…</small>}\n      {body}\n    </div>\n  );\n}\n\nconst client = new QueryClient();\ncreateRoot(document.getElementById(\"root\")!).render(\n  <QueryClientProvider client={client}>\n    <Search />\n  </QueryClientProvider>\n);\n"
+    }
+   ],
+   "run": "npm run dev  (Vite serving src/main.tsx)",
+   "output": "The page shows a search box and \"Type at least 2 characters.\" Typing \"phone\" shows \"waiting for you to stop typing…\", then 300 ms after the last keystroke a single request runs and a list such as \"iPhone 9 — $549\" appears. A failed request shows \"Error: Search failed with status 500\", and an unknown term shows \"No matches for \"xyzzy\".\""
+  },
+  "complex": {
+   "title": "Product search feature with a reusable debounced-search hook",
+   "summary": "Splits the feature into config, an API module, a custom hook that owns the debounced value and the query, and a UI component that keeps the previous results visible while new ones load.",
+   "files": [
+    {
+     "path": "src/config.ts",
+     "lang": "ts",
+     "code": "// One place to tune how long the search waits after the last keystroke.\nexport const SEARCH_DEBOUNCE_MS = 300;\n// Queries shorter than this are not sent to the server.\nexport const MIN_QUERY_LENGTH = 2;\n"
+    },
+    {
+     "path": "src/api/products.ts",
+     "lang": "ts",
+     "code": "export type Product = { id: number; title: string; price: number; category: string };\n\nexport async function searchProducts(term: string, signal: AbortSignal): Promise<Product[]> {\n  const url = `https://dummyjson.com/products/search?q=${encodeURIComponent(term)}&limit=10`;\n  const res = await fetch(url, { signal });\n  if (!res.ok) throw new Error(`Product search failed (${res.status})`);\n  const data: { products: Product[] } = await res.json();\n  return data.products;\n}\n"
+    },
+    {
+     "path": "src/hooks/useProductSearch.ts",
+     "lang": "ts",
+     "code": "import { useState } from \"react\";\nimport { keepPreviousData, useQuery } from \"@tanstack/react-query\";\nimport { useDebouncedValue } from \"@tanstack/react-pacer\";\nimport { searchProducts } from \"../api/products\";\nimport { MIN_QUERY_LENGTH, SEARCH_DEBOUNCE_MS } from \"../config\";\n\nexport function useProductSearch() {\n  const [query, setQuery] = useState(\"\");\n  // Normalise before debouncing so \"Phone\" and \" phone \" share one cache entry.\n  const normalised = query.trim().toLowerCase();\n  const [debounced] = useDebouncedValue(normalised, { wait: SEARCH_DEBOUNCE_MS });\n  const tooShort = debounced.length < MIN_QUERY_LENGTH;\n\n  const results = useQuery({\n    // Keyed on the debounced value: typing does not fire a request per keystroke.\n    queryKey: [\"products\", \"search\", debounced],\n    queryFn: ({ signal }) => searchProducts(debounced, signal),\n    enabled: !tooShort,\n    // Keep showing the last results while the next search loads, so the list doesn't flash empty.\n    placeholderData: keepPreviousData,\n    staleTime: 60_000,\n  });\n\n  return {\n    query,\n    setQuery,\n    debounced,\n    tooShort,\n    // True while the user is still typing and the debounced copy has not caught up.\n    isTyping: normalised !== debounced,\n    results,\n  };\n}\n"
+    },
+    {
+     "path": "src/components/ProductSearch.tsx",
+     "lang": "tsx",
+     "code": "import { useProductSearch } from \"../hooks/useProductSearch\";\nimport { MIN_QUERY_LENGTH } from \"../config\";\n\nexport function ProductSearch() {\n  const { query, setQuery, debounced, tooShort, isTyping, results } = useProductSearch();\n  const { data, isError, error, isPending, isFetching, isPlaceholderData } = results;\n\n  return (\n    <section>\n      <label>\n        Search products{\" \"}\n        <input value={query} onChange={(e) => setQuery(e.target.value)} autoFocus />\n      </label>\n      <p aria-live=\"polite\">\n        {isTyping ? \"Typing…\" : isFetching ? `Searching for \"${debounced}\"…` : \"\\u00a0\"}\n      </p>\n\n      {tooShort ? (\n        <p>Enter at least {MIN_QUERY_LENGTH} characters.</p>\n      ) : isError ? (\n        <p role=\"alert\">{error.message}</p>\n      ) : isPending ? (\n        <p>Loading…</p>\n      ) : data.length === 0 ? (\n        <p>No products match \"{debounced}\".</p>\n      ) : (\n        // Dim old results while placeholder data from the previous search is shown.\n        <ul style={{ opacity: isPlaceholderData ? 0.5 : 1 }}>\n          {data.map((p) => (\n            <li key={p.id}>\n              <strong>{p.title}</strong> <em>({p.category})</em> — ${p.price}\n            </li>\n          ))}\n        </ul>\n      )}\n    </section>\n  );\n}\n"
+    },
+    {
+     "path": "src/main.tsx",
+     "lang": "tsx",
+     "code": "import { StrictMode } from \"react\";\nimport { createRoot } from \"react-dom/client\";\nimport { QueryClient, QueryClientProvider } from \"@tanstack/react-query\";\nimport { ProductSearch } from \"./components/ProductSearch\";\n\n// One retry is enough for a search box; the user will usually type again anyway.\nconst queryClient = new QueryClient({ defaultOptions: { queries: { retry: 1 } } });\n\ncreateRoot(document.getElementById(\"root\")!).render(\n  <StrictMode>\n    <QueryClientProvider client={queryClient}>\n      <ProductSearch />\n    </QueryClientProvider>\n  </StrictMode>\n);\n"
+    }
+   ],
+   "run": "npm run dev  (Vite serving src/main.tsx)",
+   "output": "The page shows \"Search products\" and \"Enter at least 2 characters.\" Typing \"lap\" shows \"Typing…\", then \"Searching for \"lap\"…\", then a list such as \"MacBook Pro (laptops) — $1749\". Typing on to \"laptop\" keeps the old list dimmed until the new results replace it, and the network tab shows one request per pause rather than one per keystroke."
+  },
+  "checkedAt": "2026-12-11T16:25:24.655Z"
  },
  "useField": {
   "hard": {
@@ -12567,6 +13252,50 @@
   },
   "checkedAt": "2026-12-05T05:31:20.724Z"
  },
+ "useServerFn": {
+  "hard": {
+   "title": "Login form that redirects on success and shows errors on failure",
+   "summary": "Builds on the simple form by validating the FormData on the server, returning a wrong-password message instead of throwing, and letting the router follow the thrown redirect to a real dashboard route.",
+   "files": [
+    {
+     "path": "src/routes/login.tsx",
+     "lang": "tsx",
+     "code": "import { useState } from 'react'\nimport { createFileRoute, redirect } from '@tanstack/react-router'\nimport { createServerFn, useServerFn } from '@tanstack/react-start'\n\nconst loginFn = createServerFn({ method: 'POST' })\n  .inputValidator((data: FormData) => {\n    const email = String(data.get('email') ?? '').trim()\n    const password = String(data.get('password') ?? '')\n    // Edge case: an empty form never reaches the handler\n    if (!email || !password) throw new Error('Email and password are required')\n    return { email, password }\n  })\n  .handler(async ({ data }) => {\n    if (data.password !== 'secret123') {\n      // A normal return value is what the component receives\n      return { message: `Wrong password for ${data.email}` }\n    }\n    // Thrown redirect: because the component calls this through useServerFn,\n    // the router performs the navigation instead of the call failing\n    throw redirect({ to: '/dashboard' })\n  })\n\nexport const Route = createFileRoute('/login')({ component: LoginPage })\n\nfunction LoginPage() {\n  const login = useServerFn(loginFn)\n  const [status, setStatus] = useState('')\n\n  return (\n    <form\n      onSubmit={async (e) => {\n        e.preventDefault()\n        setStatus('Signing in...')\n        try {\n          const result = await login({ data: new FormData(e.currentTarget) })\n          // Only a failed login gets here; success has already navigated away\n          setStatus(result?.message ?? '')\n        } catch (err) {\n          setStatus(err instanceof Error ? err.message : 'Login failed')\n        }\n      }}\n    >\n      <input name=\"email\" type=\"email\" placeholder=\"Email\" />\n      <input name=\"password\" type=\"password\" placeholder=\"Password\" />\n      <button type=\"submit\">Log in</button>\n      <p role=\"status\">{status}</p>\n    </form>\n  )\n}\n"
+    },
+    {
+     "path": "src/routes/dashboard.tsx",
+     "lang": "tsx",
+     "code": "import { createFileRoute } from '@tanstack/react-router'\n\n// Target of the redirect thrown by loginFn\nexport const Route = createFileRoute('/dashboard')({\n  component: () => <h1>Welcome to your dashboard</h1>,\n})\n"
+    }
+   ],
+   "run": "npm run dev",
+   "output": "At http://localhost:3000/login: submitting an empty form shows \"Email and password are required\", a bad password shows \"Wrong password for ada@example.com\", and password \"secret123\" navigates to /dashboard, which shows \"Welcome to your dashboard\"."
+  },
+  "complex": {
+   "title": "Project settings page with rename, archive and not-found handling",
+   "summary": "Uses useServerFn inside a realistic multi-route feature: one server function throws notFound for a missing project, another throws redirect after archiving, and the router handles both while ordinary validation errors appear in the form.",
+   "files": [
+    {
+     "path": "src/server/projects.ts",
+     "lang": "ts",
+     "code": "import { notFound, redirect } from '@tanstack/react-router'\nimport { createServerFn } from '@tanstack/react-start'\n\ntype Project = { id: string; name: string; archived: boolean }\n\n// In-memory store standing in for a database\nconst projects = new Map<string, Project>([\n  ['p1', { id: 'p1', name: 'Website redesign', archived: false }],\n  ['p2', { id: 'p2', name: 'Mobile app', archived: false }],\n])\n\nfunction findActive(id: string): Project {\n  const project = projects.get(id)\n  // Archived projects count as missing, so the router renders notFoundComponent\n  if (!project || project.archived) throw notFound()\n  return project\n}\n\nexport const listProjectsFn = createServerFn({ method: 'GET' }).handler(async () =>\n  [...projects.values()].filter((p) => !p.archived),\n)\n\nexport const getProjectFn = createServerFn({ method: 'GET' })\n  .inputValidator((id: string) => id)\n  .handler(async ({ data }) => findActive(data))\n\nexport const renameProjectFn = createServerFn({ method: 'POST' })\n  .inputValidator((data: FormData) => ({\n    id: String(data.get('id') ?? ''),\n    name: String(data.get('name') ?? '').trim(),\n  }))\n  .handler(async ({ data }) => {\n    const project = findActive(data.id)\n    if (data.name.length < 3) return { error: 'Name must be at least 3 characters' }\n    project.name = data.name\n    return { error: null }\n  })\n\nexport const archiveProjectFn = createServerFn({ method: 'POST' })\n  .inputValidator((id: string) => id)\n  .handler(async ({ data }) => {\n    findActive(data).archived = true\n    // After archiving there is nothing to show here, so send the user back to the list\n    throw redirect({ to: '/projects' })\n  })\n"
+    },
+    {
+     "path": "src/routes/projects.index.tsx",
+     "lang": "tsx",
+     "code": "import { createFileRoute, Link } from '@tanstack/react-router'\nimport { listProjectsFn } from '../server/projects'\n\nexport const Route = createFileRoute('/projects/')({\n  loader: () => listProjectsFn(),\n  component: ProjectList,\n})\n\nfunction ProjectList() {\n  const projects = Route.useLoaderData()\n  return (\n    <main>\n      <h1>Projects ({projects.length})</h1>\n      <ul>\n        {projects.map((p) => (\n          <li key={p.id}>\n            <Link to=\"/projects/$projectId\" params={{ projectId: p.id }}>\n              {p.name}\n            </Link>\n          </li>\n        ))}\n      </ul>\n    </main>\n  )\n}\n"
+    },
+    {
+     "path": "src/routes/projects.$projectId.tsx",
+     "lang": "tsx",
+     "code": "import { useState } from 'react'\nimport { createFileRoute, Link, useRouter } from '@tanstack/react-router'\nimport { useServerFn } from '@tanstack/react-start'\nimport { archiveProjectFn, getProjectFn, renameProjectFn } from '../server/projects'\n\nexport const Route = createFileRoute('/projects/$projectId')({\n  loader: ({ params }) => getProjectFn({ data: params.projectId }),\n  component: ProjectSettings,\n  notFoundComponent: () => (\n    <p>\n      This project does not exist. <Link to=\"/projects\">Back to projects</Link>\n    </p>\n  ),\n})\n\nfunction ProjectSettings() {\n  const project = Route.useLoaderData()\n  const router = useRouter()\n  // Wrapped so thrown redirect/notFound are handled by the router, not by our code\n  const rename = useServerFn(renameProjectFn)\n  const archive = useServerFn(archiveProjectFn)\n  const [message, setMessage] = useState('')\n\n  return (\n    <main>\n      <h1>{project.name}</h1>\n      <form\n        onSubmit={async (e) => {\n          e.preventDefault()\n          const result = await rename({ data: new FormData(e.currentTarget) })\n          if (result?.error) return setMessage(result.error)\n          setMessage('Saved')\n          // Re-run the loader so the heading shows the new name\n          await router.invalidate()\n        }}\n      >\n        <input type=\"hidden\" name=\"id\" value={project.id} />\n        <input name=\"name\" defaultValue={project.name} />\n        <button type=\"submit\">Rename</button>\n      </form>\n      <button\n        onClick={async () => {\n          // On success the server throws redirect and the router goes to /projects\n          await archive({ data: project.id })\n        }}\n      >\n        Archive project\n      </button>\n      <p role=\"status\">{message}</p>\n    </main>\n  )\n}\n"
+    }
+   ],
+   "run": "npm run dev",
+   "output": "At http://localhost:3000/projects: \"Projects (2)\". On /projects/p1, renaming to \"ab\" shows \"Name must be at least 3 characters\"; renaming to \"Site v2\" shows \"Saved\" and the new heading. \"Archive project\" redirects to /projects, which now shows \"Projects (1)\". Visiting /projects/p1 again renders \"This project does not exist.\""
+  },
+  "checkedAt": "2026-12-11T16:24:10.459Z"
+ },
  "useSuspenseInfiniteQuery": {
   "hard": {
    "title": "Paged log viewer with error boundary and guarded paging",
@@ -12850,6 +13579,55 @@
    "output": "A \"Team directory\" page listing Member 1 to Member 5 with their teams and \"Page 1 / 3\". Next shows Members 6-10, then Member 11. Choosing 10 in the Rows dropdown shows 2 pages. An empty list shows \"No members yet.\""
   },
   "checkedAt": "2026-12-05T05:31:34.049Z"
+ },
+ "useThrottledValue": {
+  "hard": {
+   "title": "Slider preview with a selectable wait",
+   "summary": "Passes the wait option from state, counts raw versus throttled updates, and remounts the throttled preview with a key whenever wait changes so each wait value starts from a fresh hook.",
+   "files": [
+    {
+     "path": "src/App.tsx",
+     "lang": "tsx",
+     "code": "import { useEffect, useState } from 'react';\nimport { useThrottledValue } from '@tanstack/react-pacer';\n\nconst WAIT_OPTIONS = [50, 100, 250, 500];\n\nfunction ThrottledPreview({ width, wait }: { width: number; wait: number }) {\n  // Only the throttled value is used. The throttler instance is left unused.\n  const [previewWidth] = useThrottledValue(width, { wait });\n  const [renders, setRenders] = useState(0);\n\n  // Counts how often the throttled copy actually changed.\n  useEffect(() => {\n    setRenders((n) => n + 1);\n  }, [previewWidth]);\n\n  return (\n    <div>\n      <p>Throttled width: {previewWidth}px (updated {renders} times)</p>\n      <div style={{ width: previewWidth, height: 40, background: '#4f46e5' }} />\n    </div>\n  );\n}\n\nexport default function App() {\n  const [width, setWidth] = useState(320);\n  const [wait, setWait] = useState(100);\n  const [rawChanges, setRawChanges] = useState(0);\n\n  return (\n    <main style={{ fontFamily: 'sans-serif', padding: 24 }}>\n      <label>\n        Wait:{' '}\n        <select value={wait} onChange={(e) => setWait(Number(e.target.value))}>\n          {WAIT_OPTIONS.map((ms) => (\n            <option key={ms} value={ms}>{ms} ms</option>\n          ))}\n        </select>\n      </label>\n      <input\n        type=\"range\"\n        min={100}\n        max={600}\n        value={width}\n        onChange={(e) => {\n          setWidth(Number(e.target.value));\n          setRawChanges((n) => n + 1);\n        }}\n      />\n      <p>Raw width: {width}px ({rawChanges} changes)</p>\n      {/* The key remounts the preview, so a new wait starts with a fresh hook. */}\n      <ThrottledPreview key={wait} width={width} wait={wait} />\n    </main>\n  );\n}\n"
+    },
+    {
+     "path": "src/main.tsx",
+     "lang": "tsx",
+     "code": "import { createRoot } from 'react-dom/client';\nimport App from './App';\n\ncreateRoot(document.getElementById('root')!).render(<App />);\n"
+    }
+   ],
+   "run": "npm run dev",
+   "output": "The page shows a wait selector and a slider. While you drag, 'Raw width' changes on every input event. 'Throttled width' and its bar change less often, at most once per selected wait. The throttled update count stays well below the raw change count."
+  },
+  "complex": {
+   "title": "Responsive grid width tester",
+   "summary": "Uses the throttled width to drive an expensive layout computation in a small Vite project, so the slider stays smooth while the grid recalculates at most once per wait period.",
+   "files": [
+    {
+     "path": "src/layout.ts",
+     "lang": "ts",
+     "code": "export interface GridLayout {\n  columns: number;\n  cardWidth: number;\n  breakpoint: 'mobile' | 'tablet' | 'desktop';\n}\n\nconst GAP = 12;\nconst MIN_CARD = 140;\n\n// Pure layout math. It is deliberately the 'expensive' step that we throttle.\nexport function computeLayout(containerWidth: number): GridLayout {\n  const width = Math.max(containerWidth, MIN_CARD);\n  const columns = Math.max(1, Math.floor((width + GAP) / (MIN_CARD + GAP)));\n  const cardWidth = Math.floor((width - GAP * (columns - 1)) / columns);\n  const breakpoint = width < 480 ? 'mobile' : width < 900 ? 'tablet' : 'desktop';\n  return { columns, cardWidth, breakpoint };\n}\n"
+    },
+    {
+     "path": "src/components/GridPreview.tsx",
+     "lang": "tsx",
+     "code": "import { useMemo } from 'react';\nimport { useThrottledValue } from '@tanstack/react-pacer';\nimport { computeLayout } from '../layout';\n\ninterface Props {\n  width: number;\n  items: string[];\n  wait: number;\n}\n\nexport function GridPreview({ width, items, wait }: Props) {\n  // The slider changes width continuously. The grid follows the throttled copy.\n  const [previewWidth] = useThrottledValue(width, { wait });\n\n  // Recomputes only when the throttled width changes, not on every slider tick.\n  const layout = useMemo(() => computeLayout(previewWidth), [previewWidth]);\n\n  return (\n    <section>\n      <p>\n        Preview {previewWidth}px: {layout.columns} columns, {layout.cardWidth}px cards ({layout.breakpoint})\n      </p>\n      <div\n        style={{\n          width: previewWidth,\n          display: 'grid',\n          gridTemplateColumns: `repeat(${layout.columns}, 1fr)`,\n          gap: 12,\n          border: '1px dashed #94a3b8',\n          padding: 8,\n        }}\n      >\n        {items.map((item) => (\n          <div key={item} style={{ background: '#e0e7ff', padding: 12, borderRadius: 6 }}>\n            {item}\n          </div>\n        ))}\n      </div>\n    </section>\n  );\n}\n"
+    },
+    {
+     "path": "src/App.tsx",
+     "lang": "tsx",
+     "code": "import { useState } from 'react';\nimport { GridPreview } from './components/GridPreview';\n\nconst PRODUCTS = ['Lamp', 'Desk', 'Chair', 'Shelf', 'Rug', 'Plant', 'Clock', 'Mirror'];\n\nexport default function App() {\n  const [width, setWidth] = useState(320);\n\n  return (\n    <main style={{ fontFamily: 'sans-serif', padding: 24 }}>\n      <h1>Grid width tester</h1>\n      <label>\n        Container width: {width}px\n        <input\n          type=\"range\"\n          min={200}\n          max={1100}\n          value={width}\n          onChange={(e) => setWidth(Number(e.target.value))}\n          style={{ display: 'block', width: 400 }}\n        />\n      </label>\n      {/* 100 ms keeps the grid responsive without recomputing on every pixel. */}\n      <GridPreview width={width} items={PRODUCTS} wait={100} />\n    </main>\n  );\n}\n"
+    },
+    {
+     "path": "src/main.tsx",
+     "lang": "tsx",
+     "code": "import { StrictMode } from 'react';\nimport { createRoot } from 'react-dom/client';\nimport App from './App';\n\ncreateRoot(document.getElementById('root')!).render(\n  <StrictMode>\n    <App />\n  </StrictMode>\n);\n"
+    }
+   ],
+   "run": "npm run dev",
+   "output": "The page shows 'Grid width tester' with a slider. The label follows the slider exactly. The line 'Preview 320px: 2 columns, 154px cards (mobile)' and the product grid update in steps, at most once every 100 ms. Dragging to 1100px ends at 'Preview 1100px: 7 columns, 146px cards (desktop)'."
+  },
+  "checkedAt": "2026-12-11T16:25:36.905Z"
  },
  "useVirtualizer": {
   "hard": {

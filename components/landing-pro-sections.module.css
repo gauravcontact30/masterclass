@@ -151,7 +151,9 @@
 .guideFree > li:nth-child(5n + 3) { --tone-bg: #fef5ee; --tone-edge: #f5dac6; --tone-ink: #8f3f23; }
 .guideFree > li:nth-child(5n + 4) { --tone-bg: #f6f2fc; --tone-edge: #e2d8f4; --tone-ink: #5b4388; }
 .guideFree > li:nth-child(5n + 5) { --tone-bg: #fdf8e8; --tone-edge: #f1e4b8; --tone-ink: #7a5c0c; }
-.guideFree > li > div { display: grid; align-content: start; gap: 5px; min-width: 0; }
+/* Not the free API cards: their worked example (StarterBlock) is a div too, and grid here squeezed its editor until the
+   code was cut off (user request 2026-12-11). */
+.guideFree > li:not(.freeCard) > div { display: grid; align-content: start; gap: 5px; min-width: 0; }
 .guideFree > li > p { margin: 0; font-size: 14.5px; line-height: 1.45; color: var(--nb-text); text-align: left; }
 .guideIndex { flex: none; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: #fff; color: var(--tone-ink); font-size: 13px; }
 .guideFree .guideApi { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 8px; }
@@ -355,15 +357,27 @@
 /* Two cards a row, six a page (PagedCards' perPage), one column on narrow screens (user request 2026-12-10). */
 .guideFree { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: stretch; }
 @media (max-width: 640px) { .guideFree { grid-template-columns: minmax(0, 1fr); } }
-.guideFree > li.freeCard { display: flex; flex-direction: column; gap: 9px; min-width: 0; padding: 14px 15px 12px; }
-.freeHead { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: start; gap: 9px; min-width: 0; }
-.freeName { min-width: 0; font: 600 15px/1.35 "JetBrains Mono", ui-monospace, Consolas, monospace; color: var(--tone-ink); overflow-wrap: anywhere; }
-.freeKind { padding: 2px 8px; border-radius: 999px; background: color-mix(in srgb, var(--badge) 12%, #fff); color: color-mix(in srgb, var(--badge) 72%, #141413); font-size: 11.5px; font-weight: 600; white-space: nowrap; }
-.freeCard .guideModule { margin: 0; }
+/* Redesigned (user request 2026-12-11): a white, corporate card. A strip and a faint wash in the kind's colour (--badge),
+   a two-digit index tile, the name over its module breadcrumb, and the kind as a dotted pill; it lifts on hover. */
+.guideFree > li.freeCard { position: relative; display: flex; flex-direction: column; gap: 11px; min-width: 0; padding: 16px 16px 14px; overflow: hidden;
+  border: 1px solid #e4e7ee; border-radius: 14px; background: linear-gradient(180deg, color-mix(in srgb, var(--badge) 6%, #fff) 0, #fff 110px);
+  box-shadow: 0 1px 2px rgba(16, 24, 40, .04); }
+.guideFree > li.freeCard::before { content: ""; position: absolute; inset: 0 0 auto; height: 3px; background: linear-gradient(90deg, var(--badge), color-mix(in srgb, var(--badge) 35%, #fff)); }
+.guideFree > li.freeCard:hover { border-color: color-mix(in srgb, var(--badge) 35%, #e4e7ee); box-shadow: 0 16px 30px -22px color-mix(in srgb, var(--badge) 70%, #101828); }
+.freeHead { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: start; gap: 11px; min-width: 0; }
+.freeNo { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 10px; background: color-mix(in srgb, var(--badge) 12%, #fff);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--badge) 22%, #fff); color: color-mix(in srgb, var(--badge) 80%, #101828); font: 700 12.5px/1 "JetBrains Mono", ui-monospace, Consolas, monospace; font-variant-numeric: tabular-nums; }
+.freeTitle { display: grid; gap: 4px; min-width: 0; }
+.freeName { min-width: 0; font: 650 15.5px/1.35 "JetBrains Mono", ui-monospace, Consolas, monospace; color: #101828; overflow-wrap: anywhere; }
+.guideFree .freeCrumb { margin: 0; padding: 0; background: none; color: #667085; font-size: 11.5px; }
+.freeCrumb svg { color: color-mix(in srgb, var(--badge) 75%, #667085); }
+.freeKind { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border: 1px solid color-mix(in srgb, var(--badge) 25%, #fff); border-radius: 999px; background: #fff;
+  color: color-mix(in srgb, var(--badge) 75%, #101828); font-size: 11.5px; font-weight: 650; white-space: nowrap; }
+.freeKind i { width: 7px; height: 7px; border-radius: 50%; background: var(--badge); box-shadow: 0 0 0 3px color-mix(in srgb, var(--badge) 18%, #fff); }
 .freeCard .guideModule span { min-width: 0; overflow-wrap: anywhere; }
 /* Cards in a row share a height; each shows its whole name, module and description (user request 2026-12-09), and the
    editor fills the rest: a fixed height with parameters, or the remaining space when it is the syntax alone. */
-.guideFree p.freeWhat { font-size: 14px; line-height: 1.5; color: var(--nb-text); overflow-wrap: anywhere; }
+.guideFree p.freeWhat { margin: 0; padding-left: 12px; border-left: 2px solid color-mix(in srgb, var(--badge) 30%, #eaecf0); font-size: 14px; line-height: 1.55; color: #475467; text-align: left; overflow-wrap: anywhere; }
 .freeCard > figure { margin-top: auto; flex: none; }
 .freeCard > figure[data-bare] { flex: 1 1 auto; min-height: 96px; }
 .guideFree p.freeWhat[data-empty] { font-style: italic; color: var(--nb-muted, #87867f); }
@@ -373,7 +387,10 @@
 .guideFree { grid-auto-rows: 1fr; }
 .freeCard > figure, .freeCard > figure[data-bare], .freeCard > figure[data-snippet] { flex: 1 1 0; height: 0; min-height: var(--ide-h, 320px); margin-top: 0; grid-template-rows: auto auto minmax(0, 1fr); }
 .freeCard > figure[data-bare] { min-height: 96px; grid-template-rows: auto minmax(0, 1fr); }
-.freeCard > figure[data-snippet] ol[tabindex] { max-height: none; }
+/* A multi-line snippet is shown whole (user request 2026-12-11: code was cut off): the editor grows to its code, and only
+   the parameter list below it scrolls. */
+.freeCard > figure[data-snippet] { flex: 1 0 auto; height: auto; grid-template-rows: auto auto minmax(0, 1fr); }
+.freeCard > figure[data-snippet] ol[tabindex] { max-height: 220px; }
 
 
 /* ---------- The four tabs, redesigned (user request 2026-12-09: "structured learning contents") ---------- */

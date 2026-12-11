@@ -420,7 +420,8 @@
 
 /* A members-only example level (LevelLock): ghost lines under a lock card, in the editor's place. */
 .levels button[data-locked] { color: var(--muted); }
-.levels button[data-locked] svg { color: #b0892a; }
+.levels button[data-locked] svg { color: #b4690e; }
+.levels button[data-locked][data-level="complex"] svg { color: #4f46e5; }
 .levels button[data-locked][aria-pressed="true"] { color: var(--ink); }
 
 /* The API list under module accordions (api-module-groups.tsx). The panel itself scrolls (user request 2026-12-04:
@@ -468,3 +469,58 @@
   .unlock { grid-template-columns: auto minmax(0, 1fr); }
   .unlockActions { grid-column: 1 / -1; min-width: 0; }
 }
+
+/* Popular questions about the open API (user request 2026-12-11): fills the column beside the API list. A light panel,
+   then each question as a ribbon in its own tint, a Q tag, gold stars for its importance and a short answer. */
+.faq { display: grid; gap: 12px; padding: 16px; border: 1px solid #e6e9f2; border-radius: 16px; background: linear-gradient(180deg, #f8f9ff 0%, #fff 70%); }
+.faqHead { display: flex; align-items: center; gap: 12px; }
+.faqHead > div { flex: 1; min-width: 0; }
+.faqHead h4 { margin: 0; font-size: 15.5px; font-weight: 650; line-height: 1.35; color: var(--ink); overflow-wrap: anywhere; }
+.faqHead h4 code { font: 600 14.5px/1.35 var(--mono, ui-monospace, monospace); color: #3b3fb6; }
+.faqHead small { flex: none; padding: 2px 9px; border: 1px solid #e0e3f3; border-radius: 999px; background: #fff; font-size: 11.5px; font-weight: 600; color: #5b6078; }
+.faqIcon { flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 11px; background: linear-gradient(135deg, #6d72f6, #4b4fd8); color: #fff; box-shadow: 0 8px 16px -10px #4b4fd8; }
+.faqKicker { margin: 0 0 1px; font-size: 10.5px; font-weight: 700; letter-spacing: .09em; text-transform: uppercase; color: #5a5fd6; }
+.faqList { display: grid; gap: 8px; }
+/* Each question is a light ribbon in its own tint; one open at a time (details name=…). */
+.faqItem { --q: #2f6fd6; --q-bg: #f3f7ff; --q-line: #dbe7fb;
+  position: relative; overflow: hidden; border: 1px solid var(--q-line); border-radius: 12px; background: var(--q-bg); transition: box-shadow .18s ease, border-color .18s ease; }
+.faqItem::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 3px; background: var(--q); }
+.faqItem[data-tone="1"] { --q: #1f8a55; --q-bg: #f2faf6; --q-line: #d3ecdf; }
+.faqItem[data-tone="2"] { --q: #7146c9; --q-bg: #f8f4fe; --q-line: #e6ddf8; }
+.faqItem[data-tone="3"] { --q: #b26a0b; --q-bg: #fff8ed; --q-line: #f3e2c2; }
+.faqItem[data-tone="4"] { --q: #c0396b; --q-bg: #fff4f8; --q-line: #f6d9e4; }
+.faqItem[data-tone="5"] { --q: #0f7f8c; --q-bg: #effafb; --q-line: #cdeaee; }
+.faqItem[open] { border-color: color-mix(in srgb, var(--q) 35%, var(--q-line)); box-shadow: 0 12px 24px -20px var(--q); }
+.faqItem summary { display: flex; align-items: flex-start; gap: 9px; padding: 11px 12px 11px 15px; cursor: pointer; list-style: none; }
+.faqItem summary::-webkit-details-marker { display: none; }
+.faqItem summary:hover { background: color-mix(in srgb, var(--q) 5%, transparent); }
+.faqItem summary:focus-visible { outline: 2px solid var(--q); outline-offset: -2px; border-radius: 12px; }
+.faqNo { flex: none; padding: 1px 7px; border-radius: 6px; background: #fff; box-shadow: inset 0 0 0 1px var(--q-line); color: var(--q); font: 700 11px/1.6 var(--mono, ui-monospace, monospace); }
+.faqQ { flex: 1; min-width: 0; font-size: 14px; font-weight: 650; line-height: 1.45; color: #1d2433; text-align: left; overflow-wrap: anywhere; }
+.faqQ code { font: 600 13px/1.45 var(--mono, ui-monospace, monospace); color: var(--q); }
+.faqMeta { flex: none; display: inline-flex; align-items: center; gap: 8px; padding-top: 2px; }
+.faqStars { display: inline-flex; gap: 1px; }
+.faqStars svg { color: #d5d8e2; fill: #eef0f5; }
+.faqStars svg[data-on] { color: #e5a00d; fill: #f8c23a; }
+.faqChevron { color: color-mix(in srgb, var(--q) 60%, #8e8e93); transition: rotate .2s ease; }
+.faqItem[open] .faqChevron { rotate: 180deg; }
+.faqBody { display: grid; gap: 9px; padding: 0 14px 13px 15px; animation: rise .2s ease-out; }
+.faqRating { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin: 0; font-size: 12px; color: #5b6078; }
+.faqRating span { padding: 1px 8px; border-radius: 999px; background: #fff; box-shadow: inset 0 0 0 1px var(--q-line); font-weight: 650; color: var(--q); }
+.faqRating span[data-source="interview"] { background: var(--q); box-shadow: none; color: #fff; }
+.faqRating b { font-weight: 600; color: #3a4155; }
+.faqLead { margin: 0; padding: 10px 12px; border: 1px solid var(--q-line); border-radius: 10px; background: #fff; font-size: 14px; line-height: 1.55; color: #1d2433; text-align: left; overflow-wrap: anywhere; }
+.faqLead span { display: block; margin-bottom: 2px; font-size: 10.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--q); }
+.faqPoints { display: grid; gap: 5px; margin: 0; padding: 0; list-style: none; }
+.faqPoints li { position: relative; padding-left: 18px; font-size: 13.5px; line-height: 1.55; color: #4a5164; text-align: left; overflow-wrap: anywhere; }
+.faqPoints li::before { content: ""; position: absolute; top: 8px; left: 5px; width: 6px; height: 6px; border-radius: 2px; background: var(--q); opacity: .7; }
+.faqLead code, .faqPoints code { padding: 1px 5px; border-radius: 5px; background: #fff; box-shadow: inset 0 0 0 1px var(--q-line); font: 12.5px/1.5 var(--mono, ui-monospace, monospace); color: #1d2433; overflow-wrap: anywhere; }
+.faqPoints code { background: rgba(255, 255, 255, .7); }
+.faqCompanies { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0; font-size: 12px; }
+.faqCompanies span { font-weight: 700; color: #5b6078; }
+.faqCompanies a { padding: 2px 9px; border: 1px solid var(--q-line); border-radius: 999px; background: #fff; font-weight: 600; color: var(--q); text-decoration: none; }
+.faqCompanies a:hover { text-decoration: underline; }
+.faqNote { display: flex; align-items: center; gap: 5px; margin: 0; font-size: 11.5px; color: #7a8194; }
+.faqNote svg { color: #e5a00d; fill: #f8c23a; }
+@media (max-width: 560px) { .faqItem summary { flex-wrap: wrap; } .faqMeta { width: 100%; justify-content: space-between; } }
+@media (prefers-reduced-motion: reduce) { .faqItem, .faqBody, .faqChevron { animation: none; transition: none; } }

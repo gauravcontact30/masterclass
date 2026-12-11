@@ -4,6 +4,7 @@ import { db } from "./db";
 import { HttpError } from "./http";
 import { adminError } from "./admin-rpc";
 import { allAuthUsers } from "./admin-users";
+import { trackedUsers } from "./tracking-exclusions";
 import { siteName, siteUrl } from "@/lib/seo";
 import { entitlementTier } from "@/lib/domain";
 import { pixelUrl, suppress, trackLinks, unsubscribeUrl } from "./mail-play-tracking";
@@ -302,7 +303,8 @@ export async function audience(query: AudienceQuery): Promise<AudienceReport> {
   const since = istStart(query.from), until = new Date(istStart(query.to).getTime() + DAY);
   if (Number.isNaN(since.getTime()) || Number.isNaN(until.getTime()) || until <= since) throw new HttpError(400, "invalid_range");
   if (until.getTime() - since.getTime() > 92 * DAY) throw new HttpError(400, "range_too_long");
-  const users = (await allAuthUsers()).filter(user => user.email);
+  // Today's sign-ups and sign-ins are an audience: the super admin's own account is not part of it (2026-12-11).
+  const users = trackedUsers(await allAuthUsers()).filter(user => user.email);
   const byId = new Map(users.map(user => [user.id, user]));
   const within = (value?: string | null) => !!value && Date.parse(value) >= since.getTime() && Date.parse(value) < until.getTime();
 

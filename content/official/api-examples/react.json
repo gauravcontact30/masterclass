@@ -1698,6 +1698,55 @@
   },
   "checkedAt": "2026-12-05T03:57:40.251Z"
  },
+ "ElementType": {
+  "hard": {
+   "title": "One builder for tags, function, class and special components",
+   "summary": "Passes several kinds of ElementType values (a tag name, a function component, a class component and Fragment) through one typed helper. It shows that key stays off props and that numbers, strings and plain objects are not React elements.",
+   "files": [
+    {
+     "path": "main.ts",
+     "lang": "ts",
+     "code": "import { Component, Fragment, createElement, isValidElement } from 'react';\nimport type { ElementType, ReactNode } from 'react';\nimport { renderToStaticMarkup } from 'react-dom/server';\n\nfunction Badge({ label }: { label: string }) {\n  return createElement('span', { className: 'badge' }, label);\n}\n\nclass Title extends Component<{ text: string }> {\n  render() {\n    return createElement('h1', null, this.props.text);\n  }\n}\n\n// One helper accepts any ElementType: a tag name, a function or class component, or a special component.\nfunction build(as: ElementType, props: Record<string, unknown> | null, ...children: ReactNode[]) {\n  return createElement(as, props, ...children);\n}\n\nconst cases: Array<[string, ElementType, Record<string, unknown> | null, ReactNode[]]> = [\n  ['html tag', 'button', { type: 'button', key: 'save' }, ['Save']],\n  ['function', Badge, { label: 'New' }, []],\n  ['class', Title, { text: 'Report' }, []],\n  ['special', Fragment, null, [createElement('em', null, 'draft')]],\n];\n\nfor (const [kind, type, props, children] of cases) {\n  const element = build(type, props, ...children);\n  // Fragment is not a function at runtime, so print it with String() instead of .name.\n  const name = typeof type === 'function' ? type.name : String(type);\n  // key is kept on element.key. It does not show up as a normal prop.\n  const propNames = Object.keys(element.props as object).join(',');\n  console.log(`${kind}: ${name} valid=${isValidElement(element)} key=${element.key} props=${propNames}`);\n  console.log(`  ${renderToStaticMarkup(element)}`);\n}\n\n// Gotcha: these can be valid React nodes or look like elements, but they are not React elements.\nconst lookalikes: unknown[] = [42, 'Save', { type: 'button', props: {} }];\nfor (const value of lookalikes) {\n  console.log(`${JSON.stringify(value)} isValidElement=${isValidElement(value)}`);\n}\n"
+    }
+   ],
+   "run": "npx tsx main.ts",
+   "output": "html tag: button valid=true key=save props=type,children\n  <button type=\"button\">Save</button>\nfunction: Badge valid=true key=null props=label\n  <span class=\"badge\">New</span>\nclass: Title valid=true key=null props=text\n  <h1>Report</h1>\nspecial: Symbol(react.fragment) valid=true key=null props=children\n  <em>draft</em>\n42 isValidElement=false\n\"Save\" isValidElement=false\n{\"type\":\"button\",\"props\":{}} isValidElement=false"
+  },
+  "complex": {
+   "title": "Polymorphic Box powering a navigation menu",
+   "summary": "Uses ElementType in a realistic polymorphic `as` prop. A menu picks a router component, an <a> tag or a <button> for each item at runtime, and one Box component renders all three.",
+   "files": [
+    {
+     "path": "package.json",
+     "lang": "json",
+     "code": "{\n  \"name\": \"element-type-menu\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"scripts\": {\n    \"start\": \"tsx src/main.ts\"\n  },\n  \"dependencies\": {\n    \"react\": \"^19.0.0\",\n    \"react-dom\": \"^19.0.0\"\n  },\n  \"devDependencies\": {\n    \"@types/react\": \"^19.0.0\",\n    \"@types/react-dom\": \"^19.0.0\",\n    \"tsx\": \"^4.19.0\",\n    \"typescript\": \"^5.6.0\"\n  }\n}\n"
+    },
+    {
+     "path": "src/Box.ts",
+     "lang": "ts",
+     "code": "import { createElement } from 'react';\nimport type { ElementType, ReactNode } from 'react';\n\nexport type BoxProps = {\n  // Any tag name or component that React can render as an element type.\n  as?: ElementType;\n  className?: string;\n  children?: ReactNode;\n  [prop: string]: unknown;\n};\n\nexport function Box({ as = 'div', className, children, ...rest }: BoxProps) {\n  const classes = ['box', className].filter(Boolean).join(' ');\n  // The same call works whether `as` is 'nav', 'button' or a component like RouterLink.\n  return createElement(as, { ...rest, className: classes }, children);\n}\n"
+    },
+    {
+     "path": "src/RouterLink.ts",
+     "lang": "ts",
+     "code": "import { createElement } from 'react';\nimport type { ReactNode } from 'react';\n\ntype RouterLinkProps = { to: string; className?: string; children?: ReactNode };\n\n// A custom component used as an element type in place of a plain tag.\nexport function RouterLink({ to, className, children }: RouterLinkProps) {\n  return createElement('a', { href: `/app${to}`, className, 'data-router': 'true' }, children);\n}\n"
+    },
+    {
+     "path": "src/menu.ts",
+     "lang": "ts",
+     "code": "import { createElement } from 'react';\nimport type { ElementType } from 'react';\nimport { Box } from './Box';\nimport { RouterLink } from './RouterLink';\n\nexport type MenuItem = { label: string; to?: string; href?: string };\n\n// Choose the element type for each item: an in-app route, an external link or an action.\nexport function itemType(item: MenuItem): ElementType {\n  if (item.to) return RouterLink;\n  if (item.href) return 'a';\n  return 'button';\n}\n\n// Each element type expects its own props.\nfunction itemProps(item: MenuItem): Record<string, unknown> {\n  if (item.to) return { to: item.to };\n  if (item.href) return { href: item.href, rel: 'noopener' };\n  return { type: 'button' };\n}\n\nexport function Menu({ items }: { items: MenuItem[] }) {\n  const children = items.map((item) =>\n    // key is used by React to track list items. Box never receives it as a prop.\n    createElement(\n      Box,\n      { key: item.label, as: itemType(item), className: 'nav-item', ...itemProps(item) },\n      item.label,\n    ),\n  );\n  return createElement(Box, { as: 'nav', className: 'menu' }, children);\n}\n"
+    },
+    {
+     "path": "src/main.ts",
+     "lang": "ts",
+     "code": "import { createElement } from 'react';\nimport { renderToStaticMarkup } from 'react-dom/server';\nimport { Menu, itemType, type MenuItem } from './menu';\n\nconst items: MenuItem[] = [\n  { label: 'Dashboard', to: '/dashboard' },\n  { label: 'Docs', href: 'https://docs.example.com' },\n  { label: 'Log out' },\n];\n\n// Show which element type each item resolved to.\nfor (const item of items) {\n  const type = itemType(item);\n  console.log(`${item.label} -> ${typeof type === 'string' ? `<${type}>` : type.name}`);\n}\n\nconsole.log(renderToStaticMarkup(createElement(Menu, { items })));\n"
+    }
+   ],
+   "run": "npx tsx src/main.ts",
+   "output": "Dashboard -> RouterLink\nDocs -> <a>\nLog out -> <button>\n<nav class=\"box menu\"><a href=\"/app/dashboard\" class=\"box nav-item\" data-router=\"true\">Dashboard</a><a href=\"https://docs.example.com\" rel=\"noopener\" class=\"box nav-item\">Docs</a><button type=\"button\" class=\"box nav-item\">Log out</button></nav>"
+  },
+  "checkedAt": "2026-12-11T14:49:49.838Z"
+ },
  "eslint-plugin-react-hooks": {
   "hard": {
    "title": "Custom effect Hook linting with additionalEffectHooks",
@@ -1751,6 +1800,55 @@
    "output": "src/BrokenPanel.tsx\n   4:21  error  React Hook \"useToggle\" cannot be called at the top level. React Hooks must be called in a React function component or a custom React Hook function  react-hooks/rules-of-hooks\n  11:16  error  React Hook \"useToggle\" is called conditionally. React Hooks must be called in the exact same order in every component render. Did you accidentally call a React Hook after an early return?  react-hooks/rules-of-hooks\n  14:29  error  React Hook \"useToggle\" cannot be called inside a callback. React Hooks must be called in a React function component or a custom React Hook function  react-hooks/rules-of-hooks\n\n✖ 3 problems (3 errors, 0 warnings)"
   },
   "checkedAt": "2026-12-05T03:57:52.082Z"
+ },
+ "ExoticComponent": {
+  "hard": {
+   "title": "Telling exotic components apart at runtime",
+   "summary": "Goes beyond a single memo() row. It types memo, forwardRef, lazy and Fragment results as ExoticComponent or NamedExoticComponent, uses the readonly $$typeof symbol from the card's syntax to tell these objects apart from plain function components and fakes, and contrasts legacy forwardRef with React 19's ref-as-a-prop.",
+   "files": [
+    {
+     "path": "main.tsx",
+     "lang": "tsx",
+     "code": "import {\n  memo,\n  forwardRef,\n  lazy,\n  Fragment,\n  type ExoticComponent,\n  type NamedExoticComponent,\n  type ReactNode,\n  type Ref,\n} from \"react\";\nimport { renderToString } from \"react-dom/server\";\n\nfunction Label({ text }: { text: string }) {\n  return <span>{text}</span>;\n}\n\n// memo() wraps a function in an object; its type is a NamedExoticComponent.\nconst MemoLabel: NamedExoticComponent<{ text: string }> = memo(Label);\n\n// Legacy style: forwardRef also returns an exotic object.\nconst OldInput = forwardRef<HTMLInputElement, { name: string }>((props, ref) => (\n  <input ref={ref} name={props.name} />\n));\n\n// React 19: ref is a regular prop, so a plain function works and no forwardRef is needed.\nfunction NewInput({ name, ref }: { name: string; ref?: Ref<HTMLInputElement> }) {\n  return <input ref={ref} name={name} />;\n}\n\nconst LazyLabel = lazy(async () => ({ default: Label }));\n\n// Fragment is typed as an ExoticComponent too.\nconst Group: ExoticComponent<{ children?: ReactNode }> = Fragment;\n\n// Type guard built from the card's shape: an object whose readonly $$typeof is a symbol.\nfunction isExotic(c: unknown): c is ExoticComponent<unknown> {\n  return (\n    typeof c === \"object\" &&\n    c !== null &&\n    typeof (c as { $$typeof?: unknown }).$$typeof === \"symbol\"\n  );\n}\n\nconst candidates: Record<string, unknown> = {\n  Label,\n  MemoLabel,\n  OldInput,\n  NewInput,\n  LazyLabel,\n  Fake: { $$typeof: \"react.memo\" }, // edge case: the tag is a string, not a symbol\n};\n\nfor (const [name, c] of Object.entries(candidates)) {\n  const tag = isExotic(c) ? String(c.$$typeof) : \"not exotic\";\n  console.log(`${name.padEnd(10)} exotic=${String(isExotic(c)).padEnd(5)} ${tag}`);\n}\n\n// Exotic and plain components render the same way in JSX.\nconsole.log(\n  renderToString(\n    <Group>\n      <MemoLabel text=\"hi\" />\n      <OldInput name=\"a\" />\n      <NewInput name=\"b\" />\n    </Group>\n  )\n);\n"
+    }
+   ],
+   "run": "npx tsx main.tsx",
+   "output": "Label      exotic=false not exotic\nMemoLabel  exotic=true  Symbol(react.memo)\nOldInput   exotic=true  Symbol(react.forward_ref)\nNewInput   exotic=false not exotic\nLazyLabel  exotic=true  Symbol(react.lazy)\nFake       exotic=false not exotic\n<span>hi</span><input name=\"a\"/><input name=\"b\"/>"
+  },
+  "complex": {
+   "title": "Product catalog with memoized rows and a lazy details panel",
+   "summary": "Puts exotic components to real work in a Vite app. A memo() row skips re-renders, a lazy() details panel is code-split, a React 19 search box takes ref as a plain prop, and a debug footer reads each exotic component's $$typeof through a generic ExoticComponent helper.",
+   "files": [
+    {
+     "path": "src/exotic.ts",
+     "lang": "ts",
+     "code": "import type { ExoticComponent } from \"react\";\n\n// ExoticComponent<never> accepts any exotic component: every props type P can stand in for never.\nexport function kindOf(component: ExoticComponent<never>): string {\n  // $$typeof is a readonly symbol; its description names the kind, e.g. \"react.memo\".\n  return component.$$typeof.description ?? \"unknown\";\n}\n"
+    },
+    {
+     "path": "src/ProductRow.tsx",
+     "lang": "tsx",
+     "code": "import { memo, type NamedExoticComponent } from \"react\";\n\nexport type Product = { id: number; name: string; price: number };\n\ntype RowProps = {\n  product: Product;\n  selected: boolean;\n  onSelect: (id: number) => void;\n};\n\n// memo() returns an object, not a function. React skips it when its props are shallow-equal.\nexport const ProductRow: NamedExoticComponent<RowProps> = memo(function ProductRow({\n  product,\n  selected,\n  onSelect,\n}: RowProps) {\n  console.log(`render row ${product.id}`);\n  return (\n    <li\n      onClick={() => onSelect(product.id)}\n      style={{ cursor: \"pointer\", fontWeight: selected ? \"bold\" : \"normal\" }}\n    >\n      {product.name} (${product.price.toFixed(2)})\n    </li>\n  );\n});\n"
+    },
+    {
+     "path": "src/ProductDetails.tsx",
+     "lang": "tsx",
+     "code": "import type { Product } from \"./ProductRow\";\n\n// Default export so lazy(() => import(...)) can load it as a separate chunk.\nexport default function ProductDetails({ product }: { product: Product }) {\n  return (\n    <section>\n      <h2>{product.name}</h2>\n      <p>Price: ${product.price.toFixed(2)}</p>\n      <p>SKU: P-{String(product.id).padStart(4, \"0\")}</p>\n    </section>\n  );\n}\n"
+    },
+    {
+     "path": "src/App.tsx",
+     "lang": "tsx",
+     "code": "import { lazy, Suspense, useCallback, useRef, useState, type Ref } from \"react\";\nimport { ProductRow, type Product } from \"./ProductRow\";\nimport { kindOf } from \"./exotic\";\n\n// lazy() gives a LazyExoticComponent. The chunk loads on first render.\nconst ProductDetails = lazy(() => import(\"./ProductDetails\"));\n\nconst PRODUCTS: Product[] = [\n  { id: 1, name: \"Keyboard\", price: 49 },\n  { id: 2, name: \"Mouse\", price: 19.5 },\n  { id: 3, name: \"Monitor\", price: 199 },\n];\n\n// React 19: ref is a regular prop, so this plain function needs no forwardRef wrapper.\nfunction SearchBox(props: {\n  value: string;\n  onChange: (v: string) => void;\n  ref?: Ref<HTMLInputElement>;\n}) {\n  return (\n    <input\n      ref={props.ref}\n      value={props.value}\n      placeholder=\"Search products\"\n      onChange={(e) => props.onChange(e.target.value)}\n    />\n  );\n}\n\nexport default function App() {\n  const [query, setQuery] = useState(\"\");\n  const [selectedId, setSelectedId] = useState<number | null>(null);\n  const inputRef = useRef<HTMLInputElement>(null);\n\n  // A stable callback keeps memo() from re-rendering every row when App re-renders.\n  const onSelect = useCallback((id: number) => setSelectedId(id), []);\n\n  const visible = PRODUCTS.filter((p) =>\n    p.name.toLowerCase().includes(query.toLowerCase())\n  );\n  const selected = PRODUCTS.find((p) => p.id === selectedId);\n\n  return (\n    <main>\n      <SearchBox ref={inputRef} value={query} onChange={setQuery} />\n      <button onClick={() => inputRef.current?.focus()}>Focus search</button>\n      <ul>\n        {visible.map((p) => (\n          <ProductRow\n            key={p.id}\n            product={p}\n            selected={p.id === selectedId}\n            onSelect={onSelect}\n          />\n        ))}\n      </ul>\n      {selected && (\n        <Suspense fallback={<p>Loading details…</p>}>\n          <ProductDetails product={selected} />\n        </Suspense>\n      )}\n      <footer>\n        <small>\n          ProductRow: {kindOf(ProductRow)} · ProductDetails: {kindOf(ProductDetails)}\n        </small>\n      </footer>\n    </main>\n  );\n}\n"
+    },
+    {
+     "path": "src/main.tsx",
+     "lang": "tsx",
+     "code": "import { createRoot } from \"react-dom/client\";\nimport App from \"./App\";\n\n// No StrictMode here, so the console's render logs show memo() skipping work and are not doubled.\ncreateRoot(document.getElementById(\"root\")!).render(<App />);\n"
+    }
+   ],
+   "run": "npm run dev",
+   "output": "The page shows a search box, a \"Focus search\" button and three products, with the footer \"ProductRow: react.memo · ProductDetails: react.lazy\". On load the console logs \"render row 1\", \"render row 2\" and \"render row 3\". Clicking \"Mouse\" logs only \"render row 2\", then shows \"Loading details…\" until the details panel loads."
+  },
+  "checkedAt": "2026-12-11T16:21:54.446Z"
  },
  "experimental_taintObjectReference": {
   "hard": {
@@ -2451,6 +2549,60 @@
    "output": "rows: m1, m2, m3"
   },
   "checkedAt": "2026-12-05T03:59:25.245Z"
+ },
+ "KeyboardEvent": {
+  "hard": {
+   "title": "Keyboard inspector with repeat, modifier and location handling",
+   "summary": "Uses both onKeyDown and onKeyUp, reads key, code, modifier flags, repeat and location, and handles held keys, lone modifier presses and a Ctrl/Cmd+Enter shortcut instead of using the deprecated onKeyPress.",
+   "files": [
+    {
+     "path": "src/App.tsx",
+     "lang": "tsx",
+     "code": "import { useState } from \"react\";\nimport type { KeyboardEvent } from \"react\";\n\n// e.location values: 0 standard, 1 left, 2 right, 3 numpad\nconst LOCATIONS = [\"standard\", \"left\", \"right\", \"numpad\"];\nconst MODIFIER_KEYS = [\"Shift\", \"Control\", \"Alt\", \"Meta\"];\n\nexport default function App() {\n  const [log, setLog] = useState<string[]>([]);\n  const [held, setHeld] = useState<string | null>(null);\n\n  function add(line: string) {\n    setLog((prev) => [line, ...prev].slice(0, 8)); // keep the last 8 entries\n  }\n\n  // onKeyDown, not onKeyPress: onKeyPress should not be used in new code\n  function handleKeyDown(e: KeyboardEvent<HTMLInputElement>) {\n    // Holding a key fires keydown again with repeat=true; log it only once\n    if (e.repeat) {\n      setHeld(e.key);\n      return;\n    }\n    const mods = [e.ctrlKey && \"Ctrl\", e.metaKey && \"Meta\", e.altKey && \"Alt\", e.shiftKey && \"Shift\"].filter(Boolean);\n    // A modifier pressed alone: location tells left from right\n    if (MODIFIER_KEYS.includes(e.key)) {\n      add(`modifier ${e.key} (${LOCATIONS[e.location] ?? \"unknown\"})`);\n      return;\n    }\n    if (e.key === \"Enter\" && (e.ctrlKey || e.metaKey)) {\n      add(`submit shortcut: ${mods.join(\"+\")}+Enter`);\n      return;\n    }\n    add(`down key=\"${e.key}\" code=\"${e.code}\" mods=[${mods.join(\",\")}]`);\n  }\n\n  function handleKeyUp(e: KeyboardEvent<HTMLInputElement>) {\n    // Only report release for keys that were held long enough to repeat\n    if (held === e.key) {\n      add(`released held key \"${e.key}\"`);\n      setHeld(null);\n    }\n  }\n\n  return (\n    <main>\n      <input placeholder=\"Type here\" onKeyDown={handleKeyDown} onKeyUp={handleKeyUp} />\n      {held && <p>Holding: {held}</p>}\n      <ul>\n        {log.map((line, i) => (\n          <li key={i}>{line}</li>\n        ))}\n      </ul>\n    </main>\n  );\n}\n"
+    },
+    {
+     "path": "src/main.tsx",
+     "lang": "tsx",
+     "code": "import { createRoot } from \"react-dom/client\";\nimport App from \"./App\";\n\ncreateRoot(document.getElementById(\"root\")!).render(<App />);\n"
+    }
+   ],
+   "run": "npm run dev  # Vite serves src/main.tsx, open the page and type in the input",
+   "output": "submit shortcut: Ctrl+Enter\nmodifier Control (left)\nreleased held key \"a\"\ndown key=\"a\" code=\"KeyA\" mods=[]\nmodifier Shift (right)"
+  },
+  "complex": {
+   "title": "Chat composer with keyboard shortcuts",
+   "summary": "Moves keyboard logic into a testable shortcut module that reads key, modifiers and repeat from the React event, drives a real chat composer (send, clear, recall last message), and is covered by unit tests.",
+   "files": [
+    {
+     "path": "src/shortcuts.ts",
+     "lang": "ts",
+     "code": "// The subset of React.KeyboardEvent this module needs.\n// A React KeyboardEvent satisfies it structurally, so it can be passed directly.\nexport type KeyInfo = {\n  key: string;\n  ctrlKey: boolean;\n  metaKey: boolean;\n  altKey: boolean;\n  shiftKey: boolean;\n  repeat: boolean;\n};\n\nexport type ComposerAction = \"send\" | \"cancel\" | \"recall\" | null;\n\nexport function resolveAction(k: KeyInfo, draftIsEmpty: boolean): ComposerAction {\n  if (k.key === \"Escape\") return \"cancel\";\n\n  if (k.key === \"Enter\") {\n    // A held Enter would otherwise send the same message many times\n    if (k.repeat) return null;\n    // Alt+Enter is reserved; let it do nothing\n    if (k.altKey) return null;\n    return \"send\";\n  }\n\n  // ArrowUp on an empty draft recalls the last sent message\n  if (k.key === \"ArrowUp\" && draftIsEmpty && !k.ctrlKey && !k.metaKey) {\n    return \"recall\";\n  }\n\n  return null;\n}\n"
+    },
+    {
+     "path": "src/Composer.tsx",
+     "lang": "tsx",
+     "code": "import { useState } from \"react\";\nimport type { KeyboardEvent } from \"react\";\nimport { resolveAction } from \"./shortcuts\";\n\nexport default function Composer() {\n  const [draft, setDraft] = useState(\"\");\n  const [messages, setMessages] = useState<string[]>([]);\n  const [lastKey, setLastKey] = useState(\"\");\n\n  // onKeyDown handles shortcuts; onKeyPress is avoided as the docs advise\n  function handleKeyDown(e: KeyboardEvent<HTMLInputElement>) {\n    const action = resolveAction(e, draft.trim() === \"\");\n\n    if (action === \"send\") {\n      const text = draft.trim();\n      if (text === \"\") return; // ignore empty sends\n      setMessages((prev) => [...prev, text]);\n      setDraft(\"\");\n    } else if (action === \"cancel\") {\n      setDraft(\"\");\n    } else if (action === \"recall\" && messages.length > 0) {\n      setDraft(messages[messages.length - 1]);\n    }\n  }\n\n  // onKeyUp shows the physical key (code) that was just released\n  function handleKeyUp(e: KeyboardEvent<HTMLInputElement>) {\n    setLastKey(e.code);\n  }\n\n  return (\n    <section>\n      <ol>\n        {messages.map((m, i) => (\n          <li key={i}>{m}</li>\n        ))}\n      </ol>\n      <input\n        value={draft}\n        placeholder=\"Enter to send, Esc to clear, ArrowUp to recall\"\n        onChange={(e) => setDraft(e.target.value)}\n        onKeyDown={handleKeyDown}\n        onKeyUp={handleKeyUp}\n      />\n      <small>Last key released: {lastKey || \"none\"}</small>\n    </section>\n  );\n}\n"
+    },
+    {
+     "path": "src/main.tsx",
+     "lang": "tsx",
+     "code": "import { createRoot } from \"react-dom/client\";\nimport Composer from \"./Composer\";\n\ncreateRoot(document.getElementById(\"root\")!).render(<Composer />);\n"
+    },
+    {
+     "path": "src/shortcuts.test.ts",
+     "lang": "ts",
+     "code": "import { describe, expect, it } from \"vitest\";\nimport { resolveAction, type KeyInfo } from \"./shortcuts\";\n\n// Builds a plain object shaped like the keyboard event fields we read\nfunction key(key: string, extra: Partial<KeyInfo> = {}): KeyInfo {\n  return { key, ctrlKey: false, metaKey: false, altKey: false, shiftKey: false, repeat: false, ...extra };\n}\n\ndescribe(\"resolveAction\", () => {\n  it(\"sends on Enter\", () => {\n    expect(resolveAction(key(\"Enter\"), false)).toBe(\"send\");\n  });\n\n  it(\"ignores repeated Enter from a held key\", () => {\n    expect(resolveAction(key(\"Enter\", { repeat: true }), false)).toBeNull();\n  });\n\n  it(\"ignores Alt+Enter\", () => {\n    expect(resolveAction(key(\"Enter\", { altKey: true }), false)).toBeNull();\n  });\n\n  it(\"cancels on Escape\", () => {\n    expect(resolveAction(key(\"Escape\"), false)).toBe(\"cancel\");\n  });\n\n  it(\"recalls only when the draft is empty\", () => {\n    expect(resolveAction(key(\"ArrowUp\"), true)).toBe(\"recall\");\n    expect(resolveAction(key(\"ArrowUp\"), false)).toBeNull();\n  });\n});\n"
+    },
+    {
+     "path": "package.json",
+     "lang": "json",
+     "code": "{\n  \"name\": \"chat-composer\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"scripts\": {\n    \"dev\": \"vite\",\n    \"test\": \"vitest run\"\n  },\n  \"dependencies\": {\n    \"react\": \"^19.0.0\",\n    \"react-dom\": \"^19.0.0\"\n  },\n  \"devDependencies\": {\n    \"@types/react\": \"^19.0.0\",\n    \"@types/react-dom\": \"^19.0.0\",\n    \"@vitejs/plugin-react\": \"^4.3.0\",\n    \"typescript\": \"^5.6.0\",\n    \"vite\": \"^6.0.0\",\n    \"vitest\": \"^2.1.0\"\n  }\n}\n"
+    }
+   ],
+   "run": "npx vitest run src/shortcuts.test.ts",
+   "output": " ✓ src/shortcuts.test.ts (5 tests)\n\n Test Files  1 passed (1)\n      Tests  5 passed (5)"
+  },
+  "checkedAt": "2026-12-11T14:49:30.012Z"
  },
  "logger": {
   "hard": {
@@ -4172,6 +4324,50 @@
   },
   "checkedAt": "2026-12-05T04:03:18.833Z"
  },
+ "requestFormReset": {
+  "hard": {
+   "title": "Note form with mixed controlled and uncontrolled fields",
+   "summary": "Adds TypeScript types, skips the reset when validation fails so the user keeps their input, and resets a controlled field through state because requestFormReset only resets uncontrolled fields.",
+   "files": [
+    {
+     "path": "src/NoteForm.tsx",
+     "lang": "tsx",
+     "code": "import { startTransition, useState, type FormEvent } from 'react';\nimport { requestFormReset } from 'react-dom';\n\ntype Note = { title: string; tag: string };\n\nasync function save(note: Note): Promise<Note> {\n  await new Promise((resolve) => setTimeout(resolve, 300));\n  console.log(`saved: ${note.title} [${note.tag}]`);\n  return note;\n}\n\nexport default function NoteForm() {\n  // Controlled field: requestFormReset will NOT clear it, so we reset it via state.\n  const [tag, setTag] = useState('general');\n  const [notes, setNotes] = useState<Note[]>([]);\n  const [error, setError] = useState<string | null>(null);\n\n  function handleSubmit(event: FormEvent<HTMLFormElement>) {\n    event.preventDefault();\n    // currentTarget is the React-rendered <form>, which is what requestFormReset requires.\n    const form = event.currentTarget;\n    const title = String(new FormData(form).get('title') ?? '').trim();\n\n    if (!title) {\n      // Edge case: do not schedule a reset, so the user's other input is kept.\n      setError('Title is required');\n      return;\n    }\n\n    // Calling inside a Transition avoids the warning and the immediate reset.\n    startTransition(async () => {\n      setError(null);\n      requestFormReset(form); // uncontrolled 'title' clears when this transition finishes\n      setTag('general'); // controlled 'tag' must be reset through state\n      const saved = await save({ title, tag });\n      // Updates after an await need their own startTransition.\n      startTransition(() => setNotes((prev) => [...prev, saved]));\n    });\n  }\n\n  return (\n    <form onSubmit={handleSubmit}>\n      <input name=\"title\" placeholder=\"Title\" />\n      <select value={tag} onChange={(e) => setTag(e.target.value)}>\n        <option value=\"general\">general</option>\n        <option value=\"work\">work</option>\n      </select>\n      <button type=\"submit\">Add note</button>\n      {error && <p role=\"alert\">{error}</p>}\n      <ul>\n        {notes.map((n, i) => (\n          <li key={i}>{n.title} ({n.tag})</li>\n        ))}\n      </ul>\n    </form>\n  );\n}"
+    }
+   ],
+   "run": "npm run dev  # renders src/NoteForm.tsx as the root component",
+   "output": "Submitting empty: \"Title is required\" appears and nothing is reset.\nSubmitting \"Buy milk\" with tag work:\nsaved: Buy milk [work]\nThe list shows \"Buy milk (work)\", the title input is cleared and the tag returns to general."
+  },
+  "complex": {
+   "title": "Feedback widget that resets only on successful save",
+   "summary": "A multi-file app where the form is reset only after the API call succeeds, inside a follow-up Transition. Server rejections keep the user's text. A controlled rating is reset through state, and the pending state comes from useTransition.",
+   "files": [
+    {
+     "path": "src/feedbackApi.ts",
+     "lang": "ts",
+     "code": "export type Feedback = { email: string; message: string; rating: number };\nexport type Receipt = { id: number; email: string; rating: number };\n\nlet nextId = 1;\n\n// Simulated backend: slow, and rejects some messages so the error path is exercised.\nexport async function sendFeedback(fb: Feedback): Promise<Receipt> {\n  await new Promise((resolve) => setTimeout(resolve, 600));\n  if (fb.message.toLowerCase().includes('spam')) {\n    throw new Error('Message rejected by moderation');\n  }\n  const receipt = { id: nextId++, email: fb.email, rating: fb.rating };\n  console.log(`saved feedback #${receipt.id} from ${fb.email} (rating ${fb.rating})`);\n  return receipt;\n}"
+    },
+    {
+     "path": "src/FeedbackForm.tsx",
+     "lang": "tsx",
+     "code": "import { startTransition, useState, useTransition, type FormEvent } from 'react';\nimport { requestFormReset } from 'react-dom';\nimport { sendFeedback, type Receipt } from './feedbackApi';\n\nconst DEFAULT_RATING = 3;\n\nexport function FeedbackForm({ onSaved }: { onSaved: (r: Receipt) => void }) {\n  const [isPending, startSubmit] = useTransition();\n  // Controlled field: requestFormReset leaves it alone.\n  const [rating, setRating] = useState(DEFAULT_RATING);\n  const [error, setError] = useState<string | null>(null);\n\n  function handleSubmit(event: FormEvent<HTMLFormElement>) {\n    event.preventDefault();\n    const form = event.currentTarget; // the React-rendered form\n    const data = new FormData(form);\n    const email = String(data.get('email') ?? '').trim();\n    const message = String(data.get('message') ?? '').trim();\n\n    if (!email || !message) {\n      setError('Email and message are both required');\n      return;\n    }\n\n    startSubmit(async () => {\n      setError(null);\n      try {\n        const receipt = await sendFeedback({ email, message, rating });\n        // Reset only after success. After an await, open a new Transition so\n        // requestFormReset still runs inside one and does not reset immediately.\n        startTransition(() => {\n          requestFormReset(form); // clears email + message when this finishes\n          setRating(DEFAULT_RATING); // controlled field reset via state\n          onSaved(receipt);\n        });\n      } catch (err) {\n        // No reset here, so the user keeps their text and can edit it.\n        startTransition(() => setError((err as Error).message));\n      }\n    });\n  }\n\n  return (\n    <form onSubmit={handleSubmit}>\n      <input name=\"email\" type=\"email\" placeholder=\"you@example.com\" />\n      <textarea name=\"message\" placeholder=\"Your feedback\" />\n      <label>\n        Rating: {rating}\n        <input\n          type=\"range\"\n          min={1}\n          max={5}\n          value={rating}\n          onChange={(e) => setRating(Number(e.target.value))}\n        />\n      </label>\n      <button type=\"submit\" disabled={isPending}>\n        {isPending ? 'Sending...' : 'Send feedback'}\n      </button>\n      {error && <p role=\"alert\">{error}</p>}\n    </form>\n  );\n}"
+    },
+    {
+     "path": "src/App.tsx",
+     "lang": "tsx",
+     "code": "import { useState } from 'react';\nimport { FeedbackForm } from './FeedbackForm';\nimport type { Receipt } from './feedbackApi';\n\nexport default function App() {\n  const [receipts, setReceipts] = useState<Receipt[]>([]);\n\n  return (\n    <main>\n      <h1>Product feedback</h1>\n      <FeedbackForm onSaved={(r) => setReceipts((prev) => [r, ...prev])} />\n      <h2>Received ({receipts.length})</h2>\n      <ul>\n        {receipts.map((r) => (\n          <li key={r.id}>\n            #{r.id} {r.email} rated {r.rating}/5\n          </li>\n        ))}\n      </ul>\n    </main>\n  );\n}"
+    },
+    {
+     "path": "src/main.tsx",
+     "lang": "tsx",
+     "code": "import { StrictMode } from 'react';\nimport { createRoot } from 'react-dom/client';\nimport App from './App';\n\ncreateRoot(document.getElementById('root')!).render(\n  <StrictMode>\n    <App />\n  </StrictMode>\n);"
+    }
+   ],
+   "run": "npm run dev  # Vite serves index.html, which loads src/main.tsx",
+   "output": "saved feedback #1 from ana@example.com (rating 5)\nThe list shows \"#1 ana@example.com rated 5/5\". Email and message are cleared, and the rating slider returns to 3.\nSending a message containing \"spam\" shows \"Message rejected by moderation\" and keeps the typed text."
+  },
+  "checkedAt": "2026-12-11T14:49:24.511Z"
+ },
  "resume": {
   "hard": {
    "title": "Resume a postponed page with options and error handling",
@@ -5019,6 +5215,55 @@
   },
   "checkedAt": "2026-12-05T04:05:25.295Z"
  },
+ "useEffect": {
+  "hard": {
+   "title": "Chat room connection that resyncs only on real changes",
+   "summary": "Beyond a mount-only interval, this effect depends on a prop. It shows cleanup running before each resync and on unmount, primitive dependencies compared with Object.is, and a derived count computed during render instead of in an Effect.",
+   "files": [
+    {
+     "path": "src/App.tsx",
+     "lang": "tsx",
+     "code": "import { useEffect, useState, type Dispatch, type SetStateAction } from 'react';\n\ntype SetLog = Dispatch<SetStateAction<string[]>>;\n\nfunction ChatRoom({ roomId, onLog }: { roomId: string; onLog: SetLog }) {\n  useEffect(() => {\n    // Stand-in for an external system such as a socket.\n    onLog(prev => [...prev, `connect ${roomId}`]);\n    // Cleanup runs before a changed roomId is synchronized, and on unmount.\n    return () => onLog(prev => [...prev, `disconnect ${roomId}`]);\n    // roomId is a string and onLog is a stable state setter, so Object.is\n    // reports \"unchanged\" on unrelated re-renders. An object literal here\n    // would be a new value on every render and would force a resync.\n  }, [roomId, onLog]);\n  return <h2>Room: {roomId}</h2>;\n}\n\nexport default function App() {\n  const [roomId, setRoomId] = useState('general');\n  const [open, setOpen] = useState(true);\n  const [renders, setRenders] = useState(0);\n  const [log, setLog] = useState<string[]>([]);\n\n  // Derived value: compute it during render, not with an Effect.\n  const connects = log.filter(line => line.startsWith('connect')).length;\n\n  return (\n    <main>\n      <select value={roomId} onChange={e => setRoomId(e.target.value)}>\n        <option value=\"general\">general</option>\n        <option value=\"travel\">travel</option>\n      </select>\n      <button onClick={() => setOpen(o => !o)}>{open ? 'Leave' : 'Join'}</button>\n      {/* Re-rendering with the same roomId must NOT reconnect. */}\n      <button onClick={() => setRenders(r => r + 1)}>Re-render ({renders})</button>\n      {open && <ChatRoom roomId={roomId} onLog={setLog} />}\n      <p>Connections made: {connects}</p>\n      <ol>{log.map((line, i) => <li key={i}>{line}</li>)}</ol>\n    </main>\n  );\n}\n"
+    },
+    {
+     "path": "src/main.tsx",
+     "lang": "tsx",
+     "code": "import { createRoot } from 'react-dom/client';\nimport App from './App';\n\n// Effects run on the client, after React commits this tree to the DOM.\ncreateRoot(document.getElementById('root')!).render(<App />);\n"
+    }
+   ],
+   "run": "npm run dev  (Vite app, entry src/main.tsx)",
+   "output": "After clicking Re-render twice, choosing 'travel', then clicking Leave:\nConnections made: 2\n1. connect general\n2. disconnect general\n3. connect travel\n4. disconnect travel"
+  },
+  "complex": {
+   "title": "Debounced user search with cancellable requests",
+   "summary": "A custom hook uses useEffect to debounce, start and cancel async requests. Its cleanup clears the pending timer and aborts the in-flight request whenever the query changes or the component unmounts. A second Effect syncs document.title, and empty-query results are derived during render.",
+   "files": [
+    {
+     "path": "src/api.ts",
+     "lang": "ts",
+     "code": "export type User = { id: number; name: string };\n\nconst USERS: User[] = [\n  { id: 1, name: 'Ada Lovelace' },\n  { id: 2, name: 'Alan Turing' },\n  { id: 3, name: 'Grace Hopper' },\n  { id: 4, name: 'Barbara Liskov' },\n  { id: 5, name: 'Edsger Dijkstra' },\n];\n\n// Fake network call. Random latency makes out-of-order responses possible,\n// which is why the caller must cancel stale requests.\nexport function searchUsers(query: string, signal: AbortSignal): Promise<User[]> {\n  return new Promise((resolve, reject) => {\n    const timer = setTimeout(() => {\n      const q = query.toLowerCase();\n      resolve(USERS.filter(u => u.name.toLowerCase().includes(q)));\n    }, 150 + Math.random() * 400);\n    signal.addEventListener('abort', () => {\n      clearTimeout(timer);\n      reject(new DOMException('Aborted', 'AbortError'));\n    });\n  });\n}\n"
+    },
+    {
+     "path": "src/useUserSearch.ts",
+     "lang": "ts",
+     "code": "import { useEffect, useState } from 'react';\nimport { searchUsers, type User } from './api';\n\nexport type SearchStatus = 'idle' | 'loading' | 'done' | 'error';\n\nexport function useUserSearch(query: string, delayMs = 300) {\n  const [results, setResults] = useState<User[]>([]);\n  const [status, setStatus] = useState<SearchStatus>('idle');\n  const trimmed = query.trim();\n\n  useEffect(() => {\n    // Nothing to synchronize for an empty query, so return no cleanup.\n    if (trimmed === '') return;\n\n    const controller = new AbortController();\n    const timer = setTimeout(() => {\n      setStatus('loading');\n      searchUsers(trimmed, controller.signal).then(\n        users => {\n          setResults(users);\n          setStatus('done');\n        },\n        (err: unknown) => {\n          // An abort means cleanup already ran for a newer query, so it is not a failure.\n          if (err instanceof DOMException && err.name === 'AbortError') return;\n          setStatus('error');\n        },\n      );\n    }, delayMs);\n\n    // Runs before the next query is synchronized and on unmount.\n    // It drops a pending debounce and cancels a request already in flight.\n    return () => {\n      clearTimeout(timer);\n      controller.abort();\n    };\n  }, [trimmed, delayMs]); // strings and numbers compare well with Object.is\n\n  // Derived during render: an empty query always means no results.\n  if (trimmed === '') return { results: [] as User[], status: 'idle' as SearchStatus };\n  return { results, status };\n}\n"
+    },
+    {
+     "path": "src/App.tsx",
+     "lang": "tsx",
+     "code": "import { useEffect, useState } from 'react';\nimport { useUserSearch } from './useUserSearch';\n\nfunction UserSearch() {\n  const [query, setQuery] = useState('');\n  const { results, status } = useUserSearch(query);\n\n  // The browser tab title is an external system. Keep it in sync with the result count.\n  useEffect(() => {\n    const previous = document.title;\n    document.title = status === 'done' ? `${results.length} users found` : 'User search';\n    // Restore the old title before the next sync and on unmount.\n    return () => {\n      document.title = previous;\n    };\n  }, [status, results.length]);\n\n  return (\n    <section>\n      <input\n        value={query}\n        onChange={e => setQuery(e.target.value)}\n        placeholder=\"Search people\"\n      />\n      {status === 'loading' && <p>Searching...</p>}\n      {status === 'error' && <p role=\"alert\">Search failed.</p>}\n      {status === 'done' && results.length === 0 && <p>No matches.</p>}\n      <ul>\n        {results.map(u => (\n          <li key={u.id}>{u.name}</li>\n        ))}\n      </ul>\n    </section>\n  );\n}\n\nexport default function App() {\n  const [visible, setVisible] = useState(true);\n  return (\n    <main>\n      {/* Unmounting mid-request triggers cleanup, so no state updates arrive late. */}\n      <button onClick={() => setVisible(v => !v)}>{visible ? 'Close search' : 'Open search'}</button>\n      {visible && <UserSearch />}\n    </main>\n  );\n}\n"
+    },
+    {
+     "path": "src/main.tsx",
+     "lang": "tsx",
+     "code": "import { createRoot } from 'react-dom/client';\nimport App from './App';\n\ncreateRoot(document.getElementById('root')!).render(<App />);\n"
+    }
+   ],
+   "run": "npm run dev  (Vite app, entry src/main.tsx)",
+   "output": "Typing \"al\" quickly shows \"Searching...\" once, then:\n• Ada Lovelace\n• Alan Turing\nThe tab title becomes \"2 users found\". Clearing the input empties the list and restores the title to \"User search\"."
+  },
+  "checkedAt": "2026-12-11T16:21:25.989Z"
+ },
  "useEffectEvent": {
   "hard": {
    "title": "Chat room with a latest-theme notification and arguments",
@@ -5390,6 +5635,94 @@
    "output": "Page shows \"5 orders, total $750, average $150.00\" with rows sorted by customer (Ada, Alan, Grace, Linus, Margaret). Choosing Paid shows 3 orders, total $635, average $211.67. Clicking the sort button reorders rows without recomputing the stats. Clicking a row bolds it without recomputing anything."
   },
   "checkedAt": "2026-12-05T04:06:02.372Z"
+ },
+ "useRef": {
+  "hard": {
+   "title": "Stopwatch with interval, mount-time and DOM refs",
+   "summary": "Uses several refs as mutable storage that never triggers a render: an interval id, a mount timestamp whose later initialValue arguments are ignored, and a guarded DOM ref, along with double-start and unmount edge cases.",
+   "files": [
+    {
+     "path": "src/App.tsx",
+     "lang": "tsx",
+     "code": "import { useEffect, useRef, useState } from 'react';\n\nexport default function App() {\n  // Elapsed time decides what is rendered, so it lives in state.\n  const [elapsed, setElapsed] = useState(0);\n  // The interval id is bookkeeping only. Changing it must not trigger a render.\n  const intervalId = useRef<number | null>(null);\n  // Date.now() runs on every render, but only the first value is kept.\n  const mountedAt = useRef(Date.now());\n  // This stays null until React commits the <output> element.\n  const display = useRef<HTMLOutputElement>(null);\n\n  // Clear an interval that is still running if the component unmounts.\n  useEffect(() => () => {\n    if (intervalId.current !== null) window.clearInterval(intervalId.current);\n  }, []);\n\n  function start() {\n    // Edge case: a second Start click must not create a second interval.\n    if (intervalId.current !== null) return;\n    const startedAt = Date.now() - elapsed;\n    intervalId.current = window.setInterval(() => setElapsed(Date.now() - startedAt), 100);\n    console.log('started');\n  }\n\n  function stop() {\n    // Edge case: Stop does nothing when the stopwatch is not running.\n    if (intervalId.current === null) return;\n    window.clearInterval(intervalId.current);\n    intervalId.current = null;\n    const sinceMount = Date.now() - mountedAt.current;\n    // Handlers run after commit, so the DOM ref is set. Guard against null anyway.\n    console.log(`stopped at ${display.current?.textContent ?? '?'}; mounted ${sinceMount} ms ago`);\n  }\n\n  function reset() {\n    stop();\n    setElapsed(0);\n  }\n\n  return (\n    <main>\n      <output ref={display}>{(elapsed / 1000).toFixed(1)}s</output>\n      <button onClick={start}>Start</button>\n      <button onClick={stop}>Stop</button>\n      <button onClick={reset}>Reset</button>\n    </main>\n  );\n}\n"
+    }
+   ],
+   "run": "npm run dev  # Vite React-TS app, entry renders src/App.tsx",
+   "output": "started\nstopped at 3.2s; mounted 5130 ms ago"
+  },
+  "complex": {
+   "title": "Debounced city search with request cancellation",
+   "summary": "Shows useRef doing real work in a feature: it keeps a debounce timer, the latest callback, the in-flight AbortController and a request counter across renders, and focuses the input after commit.",
+   "files": [
+    {
+     "path": "src/useDebouncedCallback.ts",
+     "lang": "ts",
+     "code": "import { useCallback, useEffect, useRef } from 'react';\n\nexport function useDebouncedCallback<A extends unknown[]>(\n  fn: (...args: A) => void,\n  delayMs: number,\n): (...args: A) => void {\n  // Always points at the newest fn, so the stable wrapper never calls a stale closure.\n  const fnRef = useRef(fn);\n  // The pending timer survives re-renders without causing any.\n  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);\n\n  useEffect(() => {\n    fnRef.current = fn;\n  }, [fn]);\n\n  // Drop a pending call when the component unmounts.\n  useEffect(() => () => {\n    if (timer.current !== null) clearTimeout(timer.current);\n  }, []);\n\n  return useCallback(\n    (...args: A) => {\n      if (timer.current !== null) clearTimeout(timer.current);\n      timer.current = setTimeout(() => {\n        timer.current = null;\n        fnRef.current(...args);\n      }, delayMs);\n    },\n    [delayMs],\n  );\n}\n"
+    },
+    {
+     "path": "src/searchCities.ts",
+     "lang": "ts",
+     "code": "const CITIES = ['Amsterdam', 'Athens', 'Berlin', 'Bern', 'Lisbon', 'London', 'Madrid', 'Milan', 'Paris', 'Prague', 'Rome', 'Vienna'];\n\n// A fake network call with random latency that honours an AbortSignal.\nexport function searchCities(query: string, signal: AbortSignal): Promise<string[]> {\n  return new Promise((resolve, reject) => {\n    const t = setTimeout(() => {\n      const q = query.toLowerCase();\n      resolve(CITIES.filter((c) => c.toLowerCase().includes(q)));\n    }, 300 + Math.random() * 400);\n    signal.addEventListener('abort', () => {\n      clearTimeout(t);\n      reject(new DOMException('Aborted', 'AbortError'));\n    });\n  });\n}\n"
+    },
+    {
+     "path": "src/CitySearch.tsx",
+     "lang": "tsx",
+     "code": "import { useEffect, useRef, useState } from 'react';\nimport { searchCities } from './searchCities';\nimport { useDebouncedCallback } from './useDebouncedCallback';\n\nexport function CitySearch() {\n  // Everything that is rendered lives in state.\n  const [query, setQuery] = useState('');\n  const [results, setResults] = useState<string[]>([]);\n  const [status, setStatus] = useState<'idle' | 'loading' | 'error'>('idle');\n\n  // Values that are not rendered live in refs.\n  const inputRef = useRef<HTMLInputElement>(null);\n  const controllerRef = useRef<AbortController | null>(null);\n  const requestCount = useRef(0);\n\n  // Effects run after commit, so the input ref is assigned by now.\n  useEffect(() => {\n    inputRef.current?.focus();\n  }, []);\n\n  // Cancel any in-flight request when the component unmounts.\n  useEffect(() => () => controllerRef.current?.abort(), []);\n\n  const runSearch = useDebouncedCallback((q: string) => {\n    // A newer query makes the previous request stale, so cancel it.\n    controllerRef.current?.abort();\n    if (!q.trim()) {\n      setResults([]);\n      setStatus('idle');\n      return;\n    }\n    const controller = new AbortController();\n    controllerRef.current = controller;\n    requestCount.current += 1;\n    const id = requestCount.current;\n    setStatus('loading');\n    searchCities(q, controller.signal)\n      .then((found) => {\n        setResults(found);\n        setStatus('idle');\n        console.log(`request #${id} \"${q}\" -> ${found.length} results`);\n      })\n      .catch((err: unknown) => {\n        if (err instanceof DOMException && err.name === 'AbortError') {\n          console.log(`request #${id} aborted`);\n          return;\n        }\n        setStatus('error');\n      });\n  }, 250);\n\n  function clear() {\n    controllerRef.current?.abort();\n    setQuery('');\n    setResults([]);\n    setStatus('idle');\n    inputRef.current?.focus();\n  }\n\n  return (\n    <section>\n      <input\n        ref={inputRef}\n        value={query}\n        placeholder=\"Search cities\"\n        onChange={(e) => {\n          setQuery(e.target.value);\n          runSearch(e.target.value);\n        }}\n      />\n      <button onClick={clear}>Clear</button>\n      {status === 'loading' && <p>Searching…</p>}\n      {status === 'error' && <p>Search failed.</p>}\n      <ul>\n        {results.map((city) => (\n          <li key={city}>{city}</li>\n        ))}\n      </ul>\n    </section>\n  );\n}\n"
+    },
+    {
+     "path": "src/main.tsx",
+     "lang": "tsx",
+     "code": "import { StrictMode } from 'react';\nimport { createRoot } from 'react-dom/client';\nimport { CitySearch } from './CitySearch';\n\ncreateRoot(document.getElementById('root')!).render(\n  <StrictMode>\n    <CitySearch />\n  </StrictMode>,\n);\n"
+    }
+   ],
+   "run": "npm run dev  # Vite React-TS app, entry src/main.tsx",
+   "output": "request #1 \"b\" aborted\nrequest #2 \"be\" -> 2 results"
+  },
+  "checkedAt": "2026-12-11T16:21:32.598Z"
+ },
+ "useState": {
+  "hard": {
+   "title": "Batched counter with a lazily seeded, immutable log",
+   "summary": "Goes beyond a single click handler: it passes a pure initializer function, contrasts stale snapshot updates with functional updaters that chain through pending state, and updates an array immutably.",
+   "files": [
+    {
+     "path": "src/App.tsx",
+     "lang": "tsx",
+     "code": "import { useState } from 'react';\n\ntype Entry = { id: number; label: string };\n\n// Pure initializer: React evaluates it during initialization only.\nfunction buildSeed(): Entry[] {\n  return Array.from({ length: 3 }, (_, i) => ({ id: i + 1, label: `seed #${i + 1}` }));\n}\n\nexport default function App() {\n  const [count, setCount] = useState(0);\n  // Pass buildSeed itself, not buildSeed(), so it is not called again on later renders.\n  const [log, setLog] = useState<Entry[]>(buildSeed);\n\n  function addThreeFromSnapshot() {\n    // Every call reads the same `count` snapshot, so the result is count + 1, not count + 3.\n    setCount(count + 1);\n    setCount(count + 1);\n    setCount(count + 1);\n  }\n\n  function addThreeQueued() {\n    // Each functional updater receives the pending value from the previous one, so this adds 3.\n    setCount(n => n + 1);\n    setCount(n => n + 1);\n    setCount(n => n + 1);\n  }\n\n  function record() {\n    // Build a new array. Calling log.push() would mutate the snapshot and React would not re-render.\n    setLog(prev => {\n      const nextId = prev.reduce((max, e) => Math.max(max, e.id), 0) + 1;\n      return [...prev, { id: nextId, label: `count was ${count}` }];\n    });\n  }\n\n  function remove(id: number) {\n    setLog(prev => prev.filter(e => e.id !== id));\n  }\n\n  return (\n    <main>\n      <h1>Count: {count}</h1>\n      <button onClick={addThreeFromSnapshot}>+3 (snapshot, adds 1)</button>\n      <button onClick={addThreeQueued}>+3 (updater, adds 3)</button>\n      <button onClick={record}>Record</button>\n      <ul>\n        {log.map(e => (\n          <li key={e.id}>\n            {e.label} <button onClick={() => remove(e.id)}>x</button>\n          </li>\n        ))}\n      </ul>\n    </main>\n  );\n}\n"
+    }
+   ],
+   "run": "npm run dev  # Vite React app that renders src/App.tsx",
+   "output": "The page shows \"Count: 0\" and the entries seed #1, seed #2 and seed #3. Clicking \"+3 (snapshot, adds 1)\" changes the heading to Count: 1. Clicking \"+3 (updater, adds 3)\" then changes it to Count: 4. Clicking \"Record\" adds the entry \"count was 4\"."
+  },
+  "complex": {
+   "title": "Shopping cart with a useCart hook and coupon form",
+   "summary": "Builds a realistic feature in which useState drives a reusable custom Hook that holds an immutable array of cart lines, and the page combines it with form, discount and message state.",
+   "files": [
+    {
+     "path": "app/useCart.ts",
+     "lang": "ts",
+     "code": "import { useState } from 'react';\n\nexport type Product = { id: string; name: string; price: number };\nexport type CartLine = Product & { qty: number };\n\n// Custom Hook: useState is called at its top level, never inside a condition or loop.\nexport function useCart(initial: CartLine[] = []) {\n  // Lazy initializer copies the lines once, so state never shares objects with the caller.\n  const [lines, setLines] = useState<CartLine[]>(() => initial.map(l => ({ ...l })));\n\n  function add(product: Product) {\n    // Functional updater: correct even if add() runs several times before a re-render.\n    setLines(prev => {\n      const existing = prev.find(l => l.id === product.id);\n      if (existing) {\n        // Replace the line with a new object instead of mutating existing.qty.\n        return prev.map(l => (l.id === product.id ? { ...l, qty: l.qty + 1 } : l));\n      }\n      return [...prev, { ...product, qty: 1 }];\n    });\n  }\n\n  function setQty(id: string, qty: number) {\n    setLines(prev =>\n      // A quantity of 0 or less removes the line.\n      qty <= 0\n        ? prev.filter(l => l.id !== id)\n        : prev.map(l => (l.id === id ? { ...l, qty } : l))\n    );\n  }\n\n  function clear() {\n    setLines([]);\n  }\n\n  // Derived values are computed from the snapshot, so they need no state of their own.\n  const total = lines.reduce((sum, l) => sum + l.price * l.qty, 0);\n  const count = lines.reduce((sum, l) => sum + l.qty, 0);\n\n  return { lines, add, setQty, clear, total, count };\n}\n"
+    },
+    {
+     "path": "app/page.tsx",
+     "lang": "tsx",
+     "code": "'use client';\n\nimport { useState } from 'react';\nimport { useCart, type Product } from './useCart';\n\nconst PRODUCTS: Product[] = [\n  { id: 'mug', name: 'Coffee mug', price: 12 },\n  { id: 'tee', name: 'T-shirt', price: 25 },\n  { id: 'cap', name: 'Cap', price: 18 },\n];\n\nconst COUPONS: Record<string, number> = { SAVE10: 0.1, HALF: 0.5 };\n\nexport default function Page() {\n  const cart = useCart([{ ...PRODUCTS[0], qty: 1 }]);\n  const [code, setCode] = useState('');\n  const [discount, setDiscount] = useState(0);\n  const [message, setMessage] = useState<string | null>(null);\n\n  function applyCoupon() {\n    const rate = COUPONS[code.trim().toUpperCase()];\n    if (rate === undefined) {\n      setDiscount(0);\n      setMessage(`Unknown code \"${code}\"`);\n      return;\n    }\n    setDiscount(rate);\n    setMessage(`${rate * 100}% off applied`);\n  }\n\n  const due = cart.total * (1 - discount);\n\n  return (\n    <main>\n      <h1>Shop ({cart.count} items)</h1>\n      {PRODUCTS.map(p => (\n        <button key={p.id} onClick={() => cart.add(p)}>\n          Add {p.name} (${p.price})\n        </button>\n      ))}\n\n      <ul>\n        {cart.lines.map(l => (\n          <li key={l.id}>\n            {l.name} x {l.qty}\n            <button onClick={() => cart.setQty(l.id, l.qty - 1)}>-</button>\n            <button onClick={() => cart.setQty(l.id, l.qty + 1)}>+</button>\n          </li>\n        ))}\n      </ul>\n\n      <input value={code} onChange={e => setCode(e.target.value)} placeholder=\"Coupon\" />\n      <button onClick={applyCoupon}>Apply</button>\n      {message && <p>{message}</p>}\n\n      <p>Subtotal: ${cart.total.toFixed(2)}</p>\n      <p>Due: ${due.toFixed(2)}</p>\n      <button onClick={cart.clear} disabled={cart.count === 0}>\n        Clear cart\n      </button>\n    </main>\n  );\n}\n"
+    },
+    {
+     "path": "app/layout.tsx",
+     "lang": "tsx",
+     "code": "import type { ReactNode } from 'react';\n\nexport const metadata = { title: 'useState cart' };\n\nexport default function RootLayout({ children }: { children: ReactNode }) {\n  return (\n    <html lang=\"en\">\n      <body>{children}</body>\n    </html>\n  );\n}\n"
+    },
+    {
+     "path": "package.json",
+     "lang": "json",
+     "code": "{\n  \"name\": \"usestate-cart\",\n  \"private\": true,\n  \"scripts\": {\n    \"dev\": \"next dev\",\n    \"build\": \"next build\",\n    \"start\": \"next start\"\n  },\n  \"dependencies\": {\n    \"next\": \"^15.0.0\",\n    \"react\": \"^19.0.0\",\n    \"react-dom\": \"^19.0.0\"\n  },\n  \"devDependencies\": {\n    \"@types/react\": \"^19.0.0\",\n    \"@types/node\": \"^20.0.0\",\n    \"typescript\": \"^5.0.0\"\n  }\n}\n"
+    }
+   ],
+   "run": "npm install && npm run dev  # serves app/page.tsx at http://localhost:3000",
+   "output": "The page shows \"Shop (1 items)\" with \"Coffee mug x 1\" and Subtotal: $12.00. Clicking Add T-shirt changes the heading to Shop (2 items) and the subtotal to $37.00. Entering SAVE10 and clicking Apply shows \"10% off applied\" and Due: $33.30. Entering an unknown code shows Unknown code \"FOO\" and resets the discount."
+  },
+  "checkedAt": "2026-12-11T16:21:25.048Z"
  },
  "useSyncExternalStore": {
   "hard": {

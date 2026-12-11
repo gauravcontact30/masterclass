@@ -15,7 +15,7 @@ import { Input } from "@/components/ui/input";
 import { useCallback, useEffect, useState, useRef } from "react";
 import Link from "@/components/site-link";
 import { useRouter } from "next/navigation";
-import { Hourglass, Clock, Trophy, Briefcase, GraduationCap, Landmark, School, CalendarDays, Gauge, Radio as RadioIcon, Sparkles, MessageSquarePlus, Newspaper, Radar, Activity, HeartPulse, ArrowLeft, Bot, Layers, Receipt, LifeBuoy, Megaphone, MousePointerClick, TrendingUp, ChevronDown, ChevronRight, CreditCard, Database, ExternalLink, LogOut, Mail, RefreshCw, PanelLeftClose, PanelLeftOpen, Server, ShieldCheck, UploadCloud, UserRound, Users } from "lucide-react";
+import { Sunrise, Sunset, Hourglass, Clock, Trophy, Briefcase, GraduationCap, Landmark, School, CalendarDays, Gauge, Radio as RadioIcon, Sparkles, MessageSquarePlus, Newspaper, Radar, Activity, HeartPulse, ArrowLeft, Bot, Layers, Receipt, LifeBuoy, Megaphone, MousePointerClick, TrendingUp, ChevronDown, ChevronRight, CreditCard, Database, ExternalLink, LogOut, Mail, RefreshCw, PanelLeftClose, PanelLeftOpen, Server, ShieldCheck, UploadCloud, UserRound, Users } from "lucide-react";
 import { SidebarTooltips } from "./sidebar-tooltips";
 import { DashboardPageHeader } from "./dashboard-page-header";
 import { LiveVisitorsBadge } from "./super-admin-traffic-sources";
@@ -92,7 +92,7 @@ type SectionItem = (typeof groups)[number]["items"][number];
  * people) is on User activities, so the two pages never repeat each other (user requests 2026-11-24 and 2026-11-28).
  */
 const OVERVIEW_NAV = [
-  { id: "ov-engaged", label: "Engaged audience", icon: Users }, { id: "ov-today-users", label: "Signed-in today", icon: UserRound }, { id: "ov-today-visitors", label: "Visitors today", icon: Users }, { id: "ov-3days", label: "3-day visitors", icon: CalendarDays }, { id: "ov-glance", label: "Today", icon: Gauge }, { id: "ov-live", label: "Right now", icon: RadioIcon },
+  { id: "ov-engaged", label: "Engaged audience", icon: Users }, { id: "ov-today-users", label: "Signed-in today", icon: UserRound }, { id: "ov-today-am", label: "AM visitors", icon: Sunrise }, { id: "ov-today-pm", label: "PM visitors", icon: Sunset }, { id: "ov-3days", label: "3-day visitors", icon: CalendarDays }, { id: "ov-glance", label: "Today", icon: Gauge }, { id: "ov-live", label: "Right now", icon: RadioIcon },
   { id: "ov-engaging", label: "Engaging content", icon: Sparkles }, { id: "ov-content", label: "Top content", icon: Trophy }, { id: "ov-first", label: "New & returning", icon: Sparkles },
   { id: "ov-countries", label: "Countries", icon: Users }, { id: "ov-stay", label: "Time on site", icon: Clock }, { id: "ov-routes", label: "Routes & pages", icon: Activity },
   { id: "ov-hours", label: "By hour", icon: Clock }, { id: "ov-days", label: "3 days", icon: CalendarDays }, { id: "ov-leaders", label: "Leaderboard", icon: Trophy },

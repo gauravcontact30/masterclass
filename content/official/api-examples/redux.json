@@ -420,6 +420,50 @@
   },
   "checkedAt": "2026-12-04T16:04:16.707Z"
  },
+ "builder.addCase": {
+  "hard": {
+   "title": "Counter with lazy initial state, string cases, stacked matchers and fallback",
+   "summary": "Beyond a single addCase, this registers cases by action creator and by type string, loads initial state lazily with a corrupt-value fallback, and returns a complete replacement state from a case. It also shows two matchers running for one action and a default case catching unhandled actions, all registered in the required order.",
+   "files": [
+    {
+     "path": "counter.ts",
+     "lang": "ts",
+     "code": "import { createAction, createReducer } from '@reduxjs/toolkit'\n\ninterface CounterState {\n  value: number\n  history: string[]\n  changes: number\n  unhandled: number\n}\n\n// Stand-in for localStorage so the lazy initial state has something to read\nconst storage = new Map<string, string>([['counter', '5']])\n\nconst increment = createAction('counter/increment')\nconst addBy = createAction<number>('counter/addBy')\n\n// Passed as a function: it runs whenever the reducer needs a fresh initial state\nfunction loadInitialState(): CounterState {\n  const saved = Number(storage.get('counter'))\n  // Edge case: a missing or corrupt stored value falls back to 0\n  return { value: Number.isFinite(saved) ? saved : 0, history: [], changes: 0, unhandled: 0 }\n}\n\nconst reducer = createReducer(loadInitialState, (builder) => {\n  builder\n    // Exact cases must be registered before any addMatcher / addDefaultCase call\n    .addCase(increment, (state) => {\n      state.value += 1\n    })\n    .addCase(addBy, (state, action) => {\n      state.value += action.payload\n    })\n    // addCase also accepts a plain type string. Returning a value replaces the\n    // whole state, so this returns a complete CounterState, never a partial one\n    .addCase('counter/reset', () => loadInitialState())\n    // Matcher 1: records every counter/* action, after its exact case has run\n    .addMatcher(\n      (action) => action.type.startsWith('counter/'),\n      (state, action) => {\n        state.history.push(action.type)\n      },\n    )\n    // Matcher 2: also runs for the same action, so one action can hit both matchers\n    .addMatcher(\n      (action) => action.type === 'counter/increment' || action.type === 'counter/addBy',\n      (state) => {\n        state.changes += 1\n      },\n    )\n    // Runs only when no case and no matcher handled the action\n    .addDefaultCase((state) => {\n      state.unhandled += 1\n    })\n})\n\nconst show = (label: string, s: CounterState) => console.log(label.padEnd(10), JSON.stringify(s))\n\nconst s0 = reducer.getInitialState()\nshow('initial', s0)\nconst s1 = reducer(s0, increment())\nshow('increment', s1)\nconst s2 = reducer(s1, addBy(10))\nshow('addBy(10)', s2)\nconst s3 = reducer(s2, { type: 'other/ping' })\nshow('unknown', s3)\nconst s4 = reducer(s3, { type: 'counter/reset' })\nshow('reset', s4)\n\n// Immer produced new objects; the earlier state was not mutated\nconsole.log('s0 untouched:', s0 !== s1, s0.value)\n\nstorage.set('counter', 'abc')\nshow('corrupt', reducer(undefined, { type: 'counter/reset' }))\n"
+    }
+   ],
+   "run": "npx tsx counter.ts",
+   "output": "initial    {\"value\":5,\"history\":[],\"changes\":0,\"unhandled\":0}\nincrement  {\"value\":6,\"history\":[\"counter/increment\"],\"changes\":1,\"unhandled\":0}\naddBy(10)  {\"value\":16,\"history\":[\"counter/increment\",\"counter/addBy\"],\"changes\":2,\"unhandled\":0}\nunknown    {\"value\":16,\"history\":[\"counter/increment\",\"counter/addBy\"],\"changes\":2,\"unhandled\":1}\nreset      {\"value\":5,\"history\":[\"counter/reset\"],\"changes\":0,\"unhandled\":0}\ns0 untouched: true 5\ncorrupt    {\"value\":0,\"history\":[\"counter/reset\"],\"changes\":0,\"unhandled\":0}"
+  },
+  "complex": {
+   "title": "Persisted shopping cart reducer",
+   "summary": "Builds a realistic cart feature across modules. addCase handles add, remove, quantity and checkout actions, replacement-returning cases reset the cart while preserving required fields, and state is rehydrated lazily from storage. A matcher layers revision tracking on top of the exact cases.",
+   "files": [
+    {
+     "path": "src/storage.ts",
+     "lang": "ts",
+     "code": "// Minimal in-memory stand-in for window.localStorage so this runs in Node\nconst data = new Map<string, string>()\n\nexport const storage = {\n  getItem(key: string): string | null {\n    return data.get(key) ?? null\n  },\n  setItem(key: string, value: string): void {\n    data.set(key, value)\n  },\n}\n"
+    },
+    {
+     "path": "src/cartActions.ts",
+     "lang": "ts",
+     "code": "import { createAction } from '@reduxjs/toolkit'\n\nexport interface CartItem {\n  id: string\n  name: string\n  price: number // cents, to avoid floating point totals\n  qty: number\n}\n\nexport const itemAdded = createAction<{ id: string; name: string; price: number }>('cart/itemAdded')\nexport const itemRemoved = createAction<string>('cart/itemRemoved')\nexport const quantityChanged = createAction<{ id: string; qty: number }>('cart/quantityChanged')\nexport const cartCleared = createAction('cart/cleared')\nexport const checkoutFailed = createAction<string>('checkout/failed')\nexport const checkoutSucceeded = createAction<string>('checkout/succeeded')\n"
+    },
+    {
+     "path": "src/cartReducer.ts",
+     "lang": "ts",
+     "code": "import { createReducer } from '@reduxjs/toolkit'\nimport { storage } from './storage'\nimport {\n  type CartItem,\n  itemAdded,\n  itemRemoved,\n  quantityChanged,\n  cartCleared,\n  checkoutFailed,\n  checkoutSucceeded,\n} from './cartActions'\n\nexport interface CartState {\n  items: CartItem[]\n  revision: number\n  lastError: string | null\n  orderId: string | null\n}\n\nconst emptyCart = (): CartState => ({ items: [], revision: 0, lastError: null, orderId: null })\n\n// Lazy initial state: rehydrates the saved cart each time a fresh state is needed\nfunction loadCart(): CartState {\n  try {\n    const items = JSON.parse(storage.getItem('cart') ?? '[]')\n    return { ...emptyCart(), items: Array.isArray(items) ? items : [] }\n  } catch {\n    return emptyCart() // corrupt JSON in storage: start with an empty cart\n  }\n}\n\nexport const cartReducer = createReducer(loadCart, (builder) => {\n  builder\n    .addCase(itemAdded, (state, action) => {\n      const existing = state.items.find((i) => i.id === action.payload.id)\n      if (existing) existing.qty += 1\n      else state.items.push({ ...action.payload, qty: 1 })\n    })\n    .addCase(itemRemoved, (state, action) => {\n      state.items = state.items.filter((i) => i.id !== action.payload)\n    })\n    .addCase(quantityChanged, (state, action) => {\n      const item = state.items.find((i) => i.id === action.payload.id)\n      if (!item) return // returning undefined keeps the draft as-is\n      if (action.payload.qty <= 0) state.items = state.items.filter((i) => i !== item)\n      else item.qty = action.payload.qty\n    })\n    // Returning replaces the whole state, so every field is supplied\n    .addCase(cartCleared, (state) => ({ ...emptyCart(), revision: state.revision }))\n    .addCase(checkoutSucceeded, (_state, action) => ({ ...emptyCart(), orderId: action.payload }))\n    .addCase(checkoutFailed, (state, action) => {\n      state.lastError = action.payload\n    })\n    // Registered after all exact cases: any cart/* action bumps the revision\n    // and clears a stale checkout error, even if its case changed nothing\n    .addMatcher(\n      (action) => action.type.startsWith('cart/'),\n      (state) => {\n        state.revision += 1\n        state.lastError = null\n      },\n    )\n})\n"
+    },
+    {
+     "path": "src/main.ts",
+     "lang": "ts",
+     "code": "import type { UnknownAction } from '@reduxjs/toolkit'\nimport { storage } from './storage'\nimport { cartReducer, type CartState } from './cartReducer'\nimport { itemAdded, itemRemoved, quantityChanged, checkoutFailed, checkoutSucceeded } from './cartActions'\n\n// A cart saved by a previous session\nstorage.setItem('cart', JSON.stringify([{ id: 'mug', name: 'Mug', price: 1200, qty: 1 }]))\n\nconst total = (s: CartState) => (s.items.reduce((sum, i) => sum + i.price * i.qty, 0) / 100).toFixed(2)\n\nfunction print(label: string, s: CartState) {\n  const items = s.items.map((i) => `${i.id} x${i.qty}`).join(', ')\n  const error = s.lastError ? ` error=\"${s.lastError}\"` : ''\n  const order = s.orderId ? ` order=${s.orderId}` : ''\n  console.log(`${label.padEnd(21)} [${items}] total=$${total(s)} rev=${s.revision}${error}${order}`)\n}\n\nlet state = cartReducer.getInitialState()\nprint('start', state)\n\nfunction dispatch(action: UnknownAction) {\n  state = cartReducer(state, action)\n  storage.setItem('cart', JSON.stringify(state.items)) // persist after every action\n  print(action.type, state)\n}\n\ndispatch(itemAdded({ id: 'book', name: 'Book', price: 2000 }))\ndispatch(itemAdded({ id: 'book', name: 'Book', price: 2000 }))\ndispatch(quantityChanged({ id: 'mug', qty: 3 }))\ndispatch(quantityChanged({ id: 'ghost', qty: 2 })) // unknown id: items unchanged\ndispatch(checkoutFailed('card declined'))\ndispatch(itemRemoved('book'))\ndispatch(checkoutSucceeded('A-1001'))\n\nconsole.log('saved cart:', storage.getItem('cart'))\n"
+    }
+   ],
+   "run": "npx tsx src/main.ts",
+   "output": "start                 [mug x1] total=$12.00 rev=0\ncart/itemAdded        [mug x1, book x1] total=$32.00 rev=1\ncart/itemAdded        [mug x1, book x2] total=$52.00 rev=2\ncart/quantityChanged  [mug x3, book x2] total=$76.00 rev=3\ncart/quantityChanged  [mug x3, book x2] total=$76.00 rev=4\ncheckout/failed       [mug x3, book x2] total=$76.00 rev=4 error=\"card declined\"\ncart/itemRemoved      [mug x3] total=$36.00 rev=5\ncheckout/succeeded    [] total=$0.00 rev=0 order=A-1001\nsaved cart: []"
+  },
+  "checkedAt": "2026-12-11T15:54:44.583Z"
+ },
  "builder.addDefaultCase": {
   "hard": {
    "title": "Case, matcher and fallback working together",
@@ -463,6 +507,55 @@
    "output": "session/login    user=ada last=null\naudit/view-page  user=ada last=null\ncart/add         user=ada last=cart/add\ncart/add         user=ada last=cart/add\nsearch/query     user=ada last=search/query\nsession/logout   user=null last=search/query\naudit events: 1\nunhandled   : {\"cart/add\":2,\"search/query\":1}"
   },
   "checkedAt": "2026-12-04T16:04:37.618Z"
+ },
+ "builder.addMatcher": {
+  "hard": {
+   "title": "Overlapping matchers alongside exact and default cases",
+   "summary": "Uses type-predicate matchers next to an exact addCase and a default case, and shows the gotcha that one action can trigger several matcher reducers, in declaration order and after the exact case.",
+   "files": [
+    {
+     "path": "main.ts",
+     "lang": "ts",
+     "code": "import { createAction, createReducer, type UnknownAction } from '@reduxjs/toolkit'\n\ninterface State {\n  completed: number\n  log: string[]\n}\nconst initialState: State = { completed: 0, log: [] }\n\nconst taskCompleted = createAction<string>('tasks/completed')\nconst uploadCompleted = createAction<string>('uploads/completed')\nconst uploadFailed = createAction<string>('uploads/failed')\n\n// In TypeScript the matcher should be a type predicate, so the case reducer sees a typed action\ntype NamedAction = UnknownAction & { payload: string }\nconst isCompletion = (action: UnknownAction): action is NamedAction =>\n  action.type.endsWith('/completed')\nconst isUpload = (action: UnknownAction): action is NamedAction =>\n  action.type.startsWith('uploads/')\n\nconst reducer = createReducer(initialState, (builder) => {\n  builder\n    // Exact cases must be registered before any matcher\n    .addCase(taskCompleted, (state, action) => {\n      state.log.push(`case: task ${action.payload}`)\n    })\n    // Matchers run in the order they are added, after the exact case\n    .addMatcher(isCompletion, (state, action) => {\n      state.completed += 1\n      state.log.push(`matcher(completion): ${action.type}`)\n    })\n    // Overlaps with isCompletion for 'uploads/completed': both reducers will run\n    .addMatcher(isUpload, (state, action) => {\n      state.log.push(`matcher(upload): ${action.type} ${action.payload}`)\n    })\n    // The default case goes last\n    .addDefaultCase((state, action) => {\n      state.log.push(`default: ${action.type}`)\n    })\n})\n\nconst actions: UnknownAction[] = [\n  taskCompleted('write-docs'),\n  uploadCompleted('avatar.png'),\n  uploadFailed('video.mp4'),\n  { type: 'misc/ping' },\n]\n\nlet state = initialState\nfor (const action of actions) {\n  state = reducer(state, action)\n}\n\nstate.log.forEach((line) => console.log(line))\nconsole.log(`completed = ${state.completed}`)\n"
+    }
+   ],
+   "run": "npx tsx main.ts",
+   "output": "case: task write-docs\nmatcher(completion): tasks/completed\nmatcher(completion): uploads/completed\nmatcher(upload): uploads/completed avatar.png\nmatcher(upload): uploads/failed video.mp4\ndefault: misc/ping\ncompleted = 2"
+  },
+  "complex": {
+   "title": "Global request tracker for async thunks",
+   "summary": "A small store in which a separate slice uses addMatcher to track every async thunk's pending, settled and rejected actions by type suffix. Two of the matchers overlap on purpose, so a rejected request both finishes and records an error.",
+   "files": [
+    {
+     "path": "package.json",
+     "lang": "json",
+     "code": "{\n  \"name\": \"request-tracker\",\n  \"private\": true,\n  \"scripts\": {\n    \"start\": \"tsx src/main.ts\"\n  },\n  \"dependencies\": {\n    \"@reduxjs/toolkit\": \"^2.2.0\"\n  },\n  \"devDependencies\": {\n    \"tsx\": \"^4.7.0\",\n    \"typescript\": \"^5.4.0\"\n  }\n}\n"
+    },
+    {
+     "path": "src/features/users.ts",
+     "lang": "ts",
+     "code": "import { createAsyncThunk, createSlice } from '@reduxjs/toolkit'\n\nexport interface User {\n  id: number\n  name: string\n}\n\nconst db: Record<number, User> = { 1: { id: 1, name: 'Ada' }, 2: { id: 2, name: 'Linus' } }\n\n// Fake network call: resolves after a short delay or throws for unknown ids\nasync function getUser(id: number): Promise<User> {\n  await new Promise((resolve) => setTimeout(resolve, 20))\n  const user = db[id]\n  if (!user) throw new Error(`User ${id} not found`)\n  return user\n}\n\n// Dispatches users/fetch/pending, then users/fetch/fulfilled or users/fetch/rejected\nexport const fetchUser = createAsyncThunk('users/fetch', (id: number) => getUser(id))\n\ninterface UsersState {\n  byId: Record<number, User>\n}\nconst initialState: UsersState = { byId: {} }\n\nexport const usersSlice = createSlice({\n  name: 'users',\n  initialState,\n  reducers: {},\n  extraReducers: (builder) => {\n    builder.addCase(fetchUser.fulfilled, (state, action) => {\n      state.byId[action.payload.id] = action.payload\n    })\n  },\n})\n"
+    },
+    {
+     "path": "src/features/requests.ts",
+     "lang": "ts",
+     "code": "import { createSlice, type UnknownAction } from '@reduxjs/toolkit'\n\n// Shape shared by every async-thunk lifecycle action\ntype ThunkAction = UnknownAction & { meta: { requestId: string } }\ntype RejectedAction = ThunkAction & { error: { message?: string } }\n\n// Type-predicate matchers: they select actions by type suffix, whichever thunk dispatched them\nconst isPendingAction = (action: UnknownAction): action is ThunkAction =>\n  action.type.endsWith('/pending')\nconst isSettledAction = (action: UnknownAction): action is ThunkAction =>\n  action.type.endsWith('/fulfilled') || action.type.endsWith('/rejected')\nconst isRejectedAction = (action: UnknownAction): action is RejectedAction =>\n  action.type.endsWith('/rejected')\n\ninterface RequestsState {\n  inFlight: string[]\n  finished: number\n  errors: string[]\n}\nconst initialState: RequestsState = { inFlight: [], finished: 0, errors: [] }\n\nexport const requestsSlice = createSlice({\n  name: 'requests',\n  initialState,\n  // Exact cases come from here and run before the matchers below\n  reducers: {\n    clearErrors(state) {\n      state.errors = []\n    },\n  },\n  extraReducers: (builder) => {\n    builder\n      .addMatcher(isPendingAction, (state, action) => {\n        state.inFlight.push(action.meta.requestId)\n      })\n      .addMatcher(isSettledAction, (state, action) => {\n        state.inFlight = state.inFlight.filter((id) => id !== action.meta.requestId)\n        state.finished += 1\n      })\n      // Overlaps with isSettledAction: a rejection runs both reducers, in this order\n      .addMatcher(isRejectedAction, (state, action) => {\n        state.errors.push(`${action.type}: ${action.error.message ?? 'unknown error'}`)\n      })\n  },\n})\n\nexport const { clearErrors } = requestsSlice.actions\n"
+    },
+    {
+     "path": "src/store.ts",
+     "lang": "ts",
+     "code": "import { configureStore } from '@reduxjs/toolkit'\nimport { usersSlice } from './features/users'\nimport { requestsSlice } from './features/requests'\n\nexport const store = configureStore({\n  reducer: {\n    users: usersSlice.reducer,\n    requests: requestsSlice.reducer,\n  },\n})\n\nexport type RootState = ReturnType<typeof store.getState>\n"
+    },
+    {
+     "path": "src/main.ts",
+     "lang": "ts",
+     "code": "import { store } from './store'\nimport { fetchUser } from './features/users'\nimport { clearErrors } from './features/requests'\n\nasync function main() {\n  // Both pending actions have already been dispatched synchronously at this point\n  const pending = Promise.all([store.dispatch(fetchUser(1)), store.dispatch(fetchUser(99))])\n  console.log(`in flight while loading: ${store.getState().requests.inFlight.length}`)\n\n  await pending\n\n  const { users, requests } = store.getState()\n  console.log(`users: ${Object.values(users.byId).map((u) => u.name).join(', ')}`)\n  console.log(`finished: ${requests.finished}, in flight: ${requests.inFlight.length}`)\n  console.log(`errors: ${requests.errors.join(' | ')}`)\n\n  store.dispatch(clearErrors())\n  console.log(`errors after clearErrors: ${store.getState().requests.errors.length}`)\n}\n\nmain()\n"
+    }
+   ],
+   "run": "npx tsx src/main.ts",
+   "output": "in flight while loading: 2\nusers: Ada\nfinished: 2, in flight: 0\nerrors: users/fetch/rejected: User 99 not found\nerrors after clearErrors: 0"
+  },
+  "checkedAt": "2026-12-11T15:54:12.741Z"
  },
  "CaseReducer": {
   "hard": {

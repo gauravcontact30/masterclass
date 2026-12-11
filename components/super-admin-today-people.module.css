@@ -104,3 +104,120 @@
 
 
 @media (prefers-reduced-motion: reduce) { .skeleton, .refresh [data-spin] { animation: none; } }
+
+/* Today's AM and PM visitors (user request 2026-12-11): every visitor as their own light card, two to a row, earliest
+   arrival first, all on one page. Each card: who and where, stay duration, arrival and departure, device and source, the
+   sections explored with a share bar, and every page with the time spent on it. */
+/* Each half (user request 2026-12-11): two group panels, each a grid of visitor cards, three to a row, every detail in view. */
+.acc { display: grid; gap: 12px; }
+.accGroup { --g: #1f8a55; --g-bg: #f3faf6; --g-line: #d5ecdf;
+  border: 1px solid var(--g-line); border-radius: 16px; background: #fff; box-shadow: 0 1px 2px rgba(16, 24, 40, .04); overflow: hidden;
+  transition: box-shadow .2s ease, border-color .2s ease; }
+.accGroup[data-group="short"] { --g: #b07a0c; --g-bg: #fffaf0; --g-line: #f1e2bf; }
+.accHead { display: flex; align-items: center; gap: 12px; padding: 14px 16px; background: linear-gradient(90deg, var(--g-bg), #fff 70%); color: var(--ink, #1d1d1f); }
+.accIcon { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 13px; background: linear-gradient(140deg, #fff, var(--g-bg)); box-shadow: inset 0 0 0 1px var(--g-line), 0 6px 14px -10px var(--g); color: var(--g); }
+.accTitle { flex: 1; min-width: 0; display: grid; gap: 1px; }
+.accTitle b { font-size: 15px; font-weight: 700; }
+.accTitle small { font-size: 12px; color: var(--muted); }
+.accStats { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+.accStats span { display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px; border-radius: 999px; background: #fff; box-shadow: inset 0 0 0 1px var(--g-line); font-size: 12px; color: #344054; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.accStats svg { color: var(--g); }
+.accCount { flex: none; display: grid; place-items: center; min-width: 34px; height: 34px; padding: 0 8px; border-radius: 11px; background: var(--g); color: #fff; font-size: 14px; font-weight: 750; font-variant-numeric: tabular-nums; }
+.accPanel { padding: 6px 16px 18px; border-top: 1px solid var(--g-line); background: linear-gradient(180deg, color-mix(in srgb, var(--g-bg) 55%, #fff), #fff 240px); }
+@media (max-width: 700px) { .accHead { flex-wrap: wrap; } .accStats { order: 5; width: 100%; justify-content: flex-start; padding-left: 50px; } }
+
+/* Three cards a row (user request 2026-12-11), measured on the panel so the dashboard's side menu is allowed for: two
+   when the panel is narrow, one on phones. No pagination. */
+.accPanel { container-type: inline-size; }
+.cardGrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin: 0; padding: 14px 0 0; list-style: none; align-items: stretch; }
+@container (max-width: 860px) { .cardGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@container (max-width: 540px) { .cardGrid { grid-template-columns: minmax(0, 1fr); } }
+/* Each visitor is its own light colour card (user request 2026-12-11): eight pastel tones in turn, a tone bar on the
+   left, a soft wash and a corner glow, with fixed colours inside for times, facts, sections and pages. */
+.vRow { --v: #2f6fd6; --v-bg: #eef5ff; --v-line: #d3e3fb;
+  display: grid; min-width: 0; }
+.vRow[data-tone="1"] { --v: #1f8a55; --v-bg: #ebf8f1; --v-line: #cbead9; }
+.vRow[data-tone="2"] { --v: #7146c9; --v-bg: #f4effd; --v-line: #e1d6f7; }
+.vRow[data-tone="3"] { --v: #b8650a; --v-bg: #fff4e6; --v-line: #f3dfc0; }
+.vRow[data-tone="4"] { --v: #c0396b; --v-bg: #fff0f5; --v-line: #f5d4e1; }
+.vRow[data-tone="5"] { --v: #0f7f8c; --v-bg: #eaf8fa; --v-line: #c8e8ed; }
+.vRow[data-tone="6"] { --v: #8a6a00; --v-bg: #fffbe3; --v-line: #f0e4a6; }
+.vRow[data-tone="7"] { --v: #4453c4; --v-bg: #f1f2ff; --v-line: #d9ddfa; }
+.vRail { flex: none; padding: 4px 10px; border-radius: 999px; background: #fff; box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--v) 40%, #fff); font-size: 12.5px; font-weight: 750; color: var(--v); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.vCard { container: vcard / inline-size; position: relative; min-width: 0; overflow: hidden; border: 1px solid var(--v-line); border-radius: 16px;
+  background: radial-gradient(circle at 100% 0, color-mix(in srgb, var(--v) 12%, transparent), transparent 140px), linear-gradient(120deg, var(--v-bg), color-mix(in srgb, var(--v-bg) 40%, #fff) 70%);
+  box-shadow: inset 4px 0 0 var(--v), 0 1px 2px rgba(16, 24, 40, .04); transition: box-shadow .2s ease, transform .2s ease; }
+.vCard:hover { box-shadow: inset 4px 0 0 var(--v), 0 14px 30px -20px color-mix(in srgb, var(--v) 75%, transparent); }
+.vSummary { display: flex; align-items: center; gap: 11px; padding: 13px 14px 8px 18px; }
+.vNo { flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 11px; background: var(--v); color: #fff; font-size: 12px; font-weight: 750; font-variant-numeric: tabular-nums;
+  box-shadow: 0 6px 14px -8px var(--v); }
+.vWho { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.vWho b { font-size: 14.5px; font-weight: 700; color: var(--ink, #1d1d1f); }
+.vWho small { display: flex; align-items: flex-start; gap: 4px; min-width: 0; font-size: 12px; line-height: 1.35; color: #475467; overflow-wrap: anywhere; }
+.vWho small svg { margin-top: 2px; }
+.vWho small svg { flex: none; color: var(--v); }
+.vChips { display: flex; flex-wrap: wrap; gap: 5px; padding: 0 14px 10px 63px; }
+.vChips span { display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px; border-radius: 999px; background: rgba(255, 255, 255, .85); box-shadow: inset 0 0 0 1px var(--v-line); font-size: 11.5px; color: #344054; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.vChips svg { color: var(--v); }
+.vChips span[data-kind="stay"] { background: #fff; box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--v) 45%, #fff); font-weight: 750; color: var(--v); }
+.vChips span[data-kind="live"] { background: #e3f6ea; box-shadow: inset 0 0 0 1px #b6e2c7; font-weight: 650; color: #17663d; }
+.vChips span[data-kind="live"] i { width: 7px; height: 7px; border-radius: 50%; background: #22a35a; animation: livePulse 1.6s ease-in-out infinite; }
+.vBody { display: grid; gap: 14px; margin: 0 12px 12px 16px; padding: 14px; border-radius: 13px; background: rgba(255, 255, 255, .78); box-shadow: inset 0 0 0 1px var(--v-line); }
+@keyframes livePulse { 50% { opacity: .35; } }
+@media (prefers-reduced-motion: reduce) { .vChips span[data-kind="live"] i { animation: none; } }
+@media (max-width: 520px) { .vChips { padding-left: 18px; } .vBody { margin: 0 8px 8px 12px; padding: 12px; } }
+.vChips .visitLevel, .visitLevel { flex: none; padding: 3px 10px; border-radius: 999px; background: color-mix(in srgb, var(--v) 12%, #fff); font-size: 11.5px; font-weight: 700; color: var(--v); box-shadow: none; }
+
+/* Times: stay in mint, arrival in sky, departure in peach, still here in green. */
+.visitTimes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 0; }
+.visitTimes > div { --t: #1f8a55; --t-bg: #ecf9f2; --t-line: #cdebd9;
+  position: relative; display: grid; align-content: start; gap: 2px; min-width: 0; overflow: hidden; padding: 11px 12px 10px; border: 1px solid var(--t-line); border-radius: 12px; background: linear-gradient(160deg, var(--t-bg), #fff 90%); }
+.visitTimes > div::after { content: ""; position: absolute; top: -18px; right: -18px; width: 56px; height: 56px; border-radius: 50%; background: color-mix(in srgb, var(--t) 10%, transparent); }
+.visitTimes > div[data-kind="arrived"] { --t: #2f6fd6; --t-bg: #edf4ff; --t-line: #d2e2fa; }
+.visitTimes > div[data-kind="left"] { --t: #c2601c; --t-bg: #fff2e8; --t-line: #f6dcc6; }
+.visitTimes dt { display: flex; align-items: center; gap: 5px; font-size: 10.5px; font-weight: 750; letter-spacing: .07em; text-transform: uppercase; color: var(--t); }
+.visitTimes dd { margin: 0; font-size: 16px; font-weight: 750; color: var(--ink, #1d1d1f); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.visitTimes small { font-size: 11px; color: #667085; }
+@container vcard (max-width: 460px) {
+  .visitTimes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .visitTimes > div[data-kind="stay"] { grid-column: 1 / -1; }
+  .vBody { margin: 0 10px 10px 14px; padding: 12px; }
+  .vChips { padding-left: 18px; }
+}
+@container vcard (max-width: 300px) { .visitTimes { grid-template-columns: minmax(0, 1fr); } }
+
+/* Facts: device in lavender, source in teal, views in butter. */
+.visitFacts { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.visitFacts li { --f: #7146c9; --f-bg: #f4effd; display: inline-flex; align-items: center; gap: 6px; max-width: 100%; padding: 4px 10px; border-radius: 999px; background: var(--f-bg); font-size: 12px; font-weight: 550; color: #344054; overflow-wrap: anywhere; }
+.visitFacts li:nth-child(2) { --f: #0f7f8c; --f-bg: #e8f7f9; }
+.visitFacts li:nth-child(3) { --f: #8a6a00; --f-bg: #fff8dc; }
+.visitFacts svg { flex: none; color: var(--f); }
+
+/* Sections and pages: one colour per section in turn, matched in the share bar. */
+.visitAreas, .visitPages { display: grid; gap: 8px; }
+.visitAreas h5, .visitPages h5 { display: flex; align-items: center; gap: 6px; margin: 0; font-size: 11px; font-weight: 750; letter-spacing: .07em; text-transform: uppercase; color: #475467; }
+.visitAreas h5 svg, .visitPages h5 svg { color: var(--v); }
+.visitPages h5 b { margin-left: 2px; padding: 0 8px; border-radius: 999px; background: var(--v); font-size: 11px; letter-spacing: 0; color: #fff; }
+.visitAreaBar { display: flex; gap: 3px; height: 9px; overflow: hidden; border-radius: 999px; background: #eef0f5; }
+.visitAreaBar i, .visitAreas li { --a: #2f6fd6; --a-bg: #edf4ff; }
+.visitAreaBar i:nth-child(5n+2), .visitAreas li:nth-child(5n+2) { --a: #1f8a55; --a-bg: #ebf8f1; }
+.visitAreaBar i:nth-child(5n+3), .visitAreas li:nth-child(5n+3) { --a: #7146c9; --a-bg: #f4effd; }
+.visitAreaBar i:nth-child(5n+4), .visitAreas li:nth-child(5n+4) { --a: #c2601c; --a-bg: #fff2e8; }
+.visitAreaBar i:nth-child(5n+5), .visitAreas li:nth-child(5n+5) { --a: #c0396b; --a-bg: #fff0f5; }
+.visitAreaBar i { display: block; min-width: 5px; border-radius: 999px; background: var(--a); opacity: .8; }
+.visitAreas ul { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.visitAreas li { display: inline-flex; align-items: center; gap: 7px; padding: 4px 10px 4px 8px; border-radius: 9px; background: var(--a-bg); font-size: 12px; font-weight: 550; color: #1d2939; }
+.visitAreas li::before { content: ""; width: 8px; height: 8px; border-radius: 3px; background: var(--a); }
+.visitAreas li b { font-weight: 750; color: var(--a); font-variant-numeric: tabular-nums; }
+.visitPages ol { display: grid; grid-template-columns: minmax(0, 1fr); gap: 7px; margin: 0; padding: 0; list-style: none; counter-reset: page; }
+.visitPages li { --p: #2f6fd6; --p-bg: #f3f8ff;
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 10px; align-items: center; padding: 9px 12px; border-radius: 11px; background: linear-gradient(100deg, var(--p-bg), #fff 80%); box-shadow: inset 3px 0 0 var(--p), inset 0 0 0 1px color-mix(in srgb, var(--p) 16%, #fff); }
+.visitPages li:nth-child(4n+2) { --p: #1f8a55; --p-bg: #f1faf5; }
+.visitPages li:nth-child(4n+3) { --p: #7146c9; --p-bg: #f7f3fe; }
+.visitPages li:nth-child(4n+4) { --p: #c2601c; --p-bg: #fff6ef; }
+.visitPages li > div { grid-row: span 2; display: grid; align-content: center; min-width: 0; }
+.visitPages li > div span { overflow: hidden; font-size: 13px; font-weight: 650; color: var(--ink, #1d1d1f); text-overflow: ellipsis; white-space: nowrap; }
+.visitPages li > div small { overflow: hidden; font-size: 11.5px; color: #667085; text-overflow: ellipsis; white-space: nowrap; }
+.visitPages li > b { align-self: end; justify-self: end; line-height: 1.2; font-size: 13.5px; font-weight: 750; color: var(--p); font-variant-numeric: tabular-nums; }
+.visitPages li > small { grid-column: 2; align-self: start; justify-self: end; font-size: 11px; color: #667085; }
+.visitMore { margin: 0; font-size: 12px; color: var(--muted); }

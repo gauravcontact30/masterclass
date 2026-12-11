@@ -2,6 +2,7 @@ import "server-only";
 import { db } from "./db";
 import { trialHours } from "./config";
 import { allAuthUsers } from "./admin-users";
+import { untrackedIds } from "./tracking-exclusions";
 import { entitlementTier, trialEndsAt, type Tier } from "@/lib/domain";
 import { ALL_EXAMS } from "@/lib/competitive-exams/exams";
 import { BOARDS, SUBJECTS } from "@/lib/board-exams/boards";
@@ -113,8 +114,10 @@ export async function studentsReport(segment: StudentSegment, days: number): Pro
 
   const [{ subs, created }, authUsers] = await Promise.all([accessOf(inSegment.map(row => row.account_id)), allAuthUsers().catch(() => [])]);
   const emailOf = new Map(authUsers.map(user => [user.id, user.email ?? ""]));
+  // The super admin's own account is not a student to track (2026-12-11).
+  const untracked = untrackedIds(authUsers);
 
-  const students: StudentRow[] = inSegment.map(row => {
+  const students: StudentRow[] = inSegment.filter(row => !untracked.has(row.auth_user_id)).map(row => {
     const own = byAccount.get(row.account_id) ?? []; const seen = byUser.get(row.auth_user_id) ?? [];
     const correct = own.filter(answer => answer.correct).length;
     const scopes = new Map<string, number>(); for (const answer of own) scopes.set(answer.scope, (scopes.get(answer.scope) ?? 0) + 1);

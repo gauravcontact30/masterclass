@@ -7023,6 +7023,55 @@
   },
   "checkedAt": "2026-12-05T04:51:50.245Z"
  },
+ "locator.nth": {
+  "hard": {
+   "title": "Click a row's button by its human-readable position",
+   "summary": "Converts a 1-based position to the zero-based index that nth() expects, checks the index against count() before using nth(), and prints which element each index selected.",
+   "files": [
+    {
+     "path": "main.ts",
+     "lang": "ts",
+     "code": "import { chromium, Page } from 'playwright';\n\n// Every row has an identical \"Remove\" button, so its position is the only way to tell the buttons apart.\nconst html = `\n<ul>\n  <li><span class=\"name\">Apple</span> <button onclick=\"done('Apple')\">Remove</button></li>\n  <li><span class=\"name\">Banana</span> <button onclick=\"done('Banana')\">Remove</button></li>\n  <li><span class=\"name\">Cherry</span> <button onclick=\"done('Cherry')\">Remove</button></li>\n  <li><span class=\"name\">Date</span> <button onclick=\"done('Date')\">Remove</button></li>\n</ul>\n<p id=\"status\"></p>\n<script>function done(n) { document.getElementById('status').textContent = 'Removed ' + n; }</script>`;\n\n// Users count from 1. nth() counts from 0, so subtract 1 here.\nasync function clickRemoveAt(page: Page, position: number): Promise<void> {\n  const buttons = page.getByRole('button', { name: 'Remove' });\n  const count = await buttons.count();\n  const index = position - 1;\n  // Check the index against the number of matches before creating the nth() locator.\n  if (!Number.isInteger(index) || index < 0 || index >= count) {\n    throw new RangeError(`Position ${position} is out of range (1-${count})`);\n  }\n  await buttons.nth(index).click();\n}\n\nasync function main() {\n  const browser = await chromium.launch();\n  const page = await browser.newPage();\n  await page.setContent(html);\n\n  const names = page.locator('.name');\n  // nth(0) is the first match, and nth(2) is the third match.\n  console.log('nth(0) ->', await names.nth(0).textContent());\n  console.log('nth(2) ->', await names.nth(2).textContent());\n\n  await clickRemoveAt(page, 3); // the third row, which is index 2\n  console.log('status ->', await page.locator('#status').textContent());\n\n  try {\n    await clickRemoveAt(page, 5); // the page has only 4 rows\n  } catch (err) {\n    console.log('error ->', (err as Error).message);\n  }\n\n  await browser.close();\n}\n\nmain();\n"
+    }
+   ],
+   "run": "npx tsx main.ts",
+   "output": "nth(0) -> Apple\nnth(2) -> Cherry\nstatus -> Removed Cherry\nerror -> Position 5 is out of range (1-4)"
+  },
+  "complex": {
+   "title": "Notification inbox page object with positional dismiss",
+   "summary": "Wraps nth() in a page object that a Playwright Test suite uses to read and dismiss notifications that look identical, and checks the right row was removed plus how out-of-range indexes are handled.",
+   "files": [
+    {
+     "path": "package.json",
+     "lang": "json",
+     "code": "{\n  \"name\": \"inbox-nth-demo\",\n  \"private\": true,\n  \"scripts\": {\n    \"test\": \"playwright test\"\n  },\n  \"devDependencies\": {\n    \"@playwright/test\": \"^1.40.0\"\n  }\n}\n"
+    },
+    {
+     "path": "playwright.config.ts",
+     "lang": "ts",
+     "code": "import { defineConfig, devices } from '@playwright/test';\n\nexport default defineConfig({\n  testDir: './tests',\n  reporter: 'list',\n  projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],\n});\n"
+    },
+    {
+     "path": "src/inboxHtml.ts",
+     "lang": "ts",
+     "code": "// Two notifications have the same title. Only their position and time tell them apart.\nexport const inboxHtml = `\n<ul id=\"inbox\">\n  <li><span class=\"title\">Deploy started</span> <time>08:55</time> <button>Dismiss</button></li>\n  <li><span class=\"title\">Build passed</span> <time>09:00</time> <button>Dismiss</button></li>\n  <li><span class=\"title\">Build passed</span> <time>09:30</time> <button>Dismiss</button></li>\n  <li><span class=\"title\">Review requested</span> <time>10:15</time> <button>Dismiss</button></li>\n</ul>\n<p id=\"count\">4 unread</p>\n<script>\n  document.querySelectorAll('#inbox button').forEach((b) =>\n    b.addEventListener('click', () => {\n      b.closest('li').remove();\n      const left = document.querySelectorAll('#inbox li').length;\n      document.getElementById('count').textContent = left + ' unread';\n    })\n  );\n</script>`;\n"
+    },
+    {
+     "path": "src/inboxPage.ts",
+     "lang": "ts",
+     "code": "import type { Locator, Page } from '@playwright/test';\nimport { inboxHtml } from './inboxHtml';\n\nexport class InboxPage {\n  readonly items: Locator;\n  readonly counter: Locator;\n\n  constructor(private readonly page: Page) {\n    this.items = page.getByRole('listitem');\n    this.counter = page.locator('#count');\n  }\n\n  async open(): Promise<void> {\n    await this.page.setContent(inboxHtml);\n  }\n\n  // index is zero-based, the same as nth(). Index 0 is the top notification.\n  itemAt(index: number): Locator {\n    return this.items.nth(index);\n  }\n\n  async titleAt(index: number): Promise<string | null> {\n    return this.itemAt(index).locator('.title').textContent();\n  }\n\n  async dismissAt(index: number): Promise<void> {\n    const count = await this.items.count();\n    // Check the index against count() first, so callers get a clear error.\n    if (!Number.isInteger(index) || index < 0 || index >= count) {\n      throw new RangeError(`No notification at index ${index} (have ${count})`);\n    }\n    // Look for the Dismiss button only inside the selected row.\n    await this.itemAt(index).getByRole('button', { name: 'Dismiss' }).click();\n  }\n}\n"
+    },
+    {
+     "path": "tests/inbox.spec.ts",
+     "lang": "ts",
+     "code": "import { test, expect } from '@playwright/test';\nimport { InboxPage } from '../src/inboxPage';\n\ntest.describe('inbox dismiss by position', () => {\n  let inbox: InboxPage;\n\n  test.beforeEach(async ({ page }) => {\n    inbox = new InboxPage(page);\n    await inbox.open();\n  });\n\n  test('index 0 is the first notification', async () => {\n    expect(await inbox.titleAt(0)).toBe('Deploy started');\n    // nth(2) is the third item, which is the second \"Build passed\".\n    await expect(inbox.itemAt(2).locator('time')).toHaveText('09:30');\n  });\n\n  test('dismisses the second of two identical notifications', async () => {\n    await inbox.dismissAt(2);\n    await expect(inbox.counter).toHaveText('3 unread');\n    // The 09:00 \"Build passed\" stays. The 09:30 one is gone.\n    await expect(inbox.items.locator('time')).toHaveText(['08:55', '09:00', '10:15']);\n  });\n\n  test('rejects an index past the end of the list', async () => {\n    // 4 notifications means the valid indexes are 0-3.\n    await expect(inbox.dismissAt(4)).rejects.toThrow(RangeError);\n    await expect(inbox.counter).toHaveText('4 unread');\n  });\n});\n"
+    }
+   ],
+   "run": "npx playwright test tests/inbox.spec.ts",
+   "output": "Running 3 tests using 1 worker\n\n  ✓  1 [chromium] › tests/inbox.spec.ts:12:7 › inbox dismiss by position › index 0 is the first notification (210ms)\n  ✓  2 [chromium] › tests/inbox.spec.ts:18:7 › inbox dismiss by position › dismisses the second of two identical notifications (245ms)\n  ✓  3 [chromium] › tests/inbox.spec.ts:25:7 › inbox dismiss by position › rejects an index past the end of the list (180ms)\n\n  3 passed (1.6s)"
+  },
+  "checkedAt": "2026-12-11T15:53:36.172Z"
+ },
  "locator.page": {
   "hard": {
    "title": "Collect a dynamic list safely with locators",
@@ -10289,6 +10338,50 @@
    "output": "[debug] Pausing at step \"after-load\". Resume from the overlay or with playwright.resume() in DevTools.\n[debug] Resumed after \"after-load\".\n[debug] Pausing at step \"after-title\". Resume from the overlay or with playwright.resume() in DevTools.\n[debug] Resumed after \"after-title\".\nPage title: Example Domain"
   },
   "checkedAt": "2026-12-05T04:53:30.000Z"
+ },
+ "page.pdf": {
+  "hard": {
+   "title": "Styled report PDF with header, footer and page ranges",
+   "summary": "Goes beyond saving a plain A4 file: it keeps the PDF in memory, adds an inline-styled header and footer, keeps background colours exact under print media, checks the scale range and saves only page 1 with pageRanges.",
+   "files": [
+    {
+     "path": "main.ts",
+     "lang": "ts",
+     "code": "import { chromium } from 'playwright';\n\nconst html = `<!doctype html><html><head><style>\n  /* Top and bottom margins leave room for the header and footer areas. */\n  @page { margin: 60px 0; }\n  body { font-family: sans-serif; margin: 0; }\n  /* Print media can change colours for printing; ask for the exact colours. */\n  .banner { background: #1d4ed8; color: white; padding: 24px;\n    -webkit-print-color-adjust: exact; print-color-adjust: exact; }\n  .section { page-break-after: always; padding: 24px; }\n</style></head><body>\n  <div class=\"banner\">Quarterly Report</div>\n  <div class=\"section\">Page one: summary</div>\n  <div class=\"section\">Page two: details</div>\n  <div class=\"section\">Page three: appendix</div>\n</body></html>`;\n\n// Page styles do not apply inside the templates, and scripts in them do not run.\n// Each template therefore uses inline styles and static text only.\nconst headerTemplate =\n  '<div style=\"font-size:9px;width:100%;text-align:center;color:#555;\">Quarterly Report - Confidential</div>';\nconst footerTemplate =\n  '<div style=\"font-size:9px;width:100%;text-align:right;padding-right:20px;\">Example Corp</div>';\n\nfunction checkScale(scale: number): number {\n  // The card allows scale values from 0.1 through 2. Fail early with a clear message.\n  if (Number.isNaN(scale) || scale < 0.1 || scale > 2) {\n    throw new RangeError(`scale must be between 0.1 and 2, got ${scale}`);\n  }\n  return scale;\n}\n\n(async () => {\n  const browser = await chromium.launch();\n  try {\n    const page = await browser.newPage();\n    await page.goto('data:text/html,' + encodeURIComponent(html));\n\n    const scale = checkScale(Number(process.argv[2] ?? '0.9'));\n\n    // There is no path here, so the PDF stays in memory as the returned Buffer.\n    const full = await page.pdf({\n      format: 'A4',\n      printBackground: true,\n      displayHeaderFooter: true,\n      headerTemplate,\n      footerTemplate,\n      scale,\n    });\n    console.log(`In-memory PDF: ${full.length} bytes, starts with ${full.subarray(0, 5).toString()}`);\n\n    // format takes priority over width, so leave format out when you set a custom width.\n    const excerpt = await page.pdf({ path: 'excerpt.pdf', width: '6in', pageRanges: '1', printBackground: true });\n    console.log(`Saved excerpt.pdf: ${excerpt.length} bytes (page 1 only)`);\n  } catch (err) {\n    console.error('PDF generation failed:', err instanceof Error ? err.message : err);\n    process.exitCode = 1;\n  } finally {\n    await browser.close();\n  }\n})();\n"
+    }
+   ],
+   "run": "npx tsx main.ts 0.9",
+   "output": "In-memory PDF: 41873 bytes, starts with %PDF-\nSaved excerpt.pdf: 18342 bytes (page 1 only)"
+  },
+  "complex": {
+   "title": "Batch invoice PDF generator",
+   "summary": "Builds a small invoicing feature. A reusable renderer shares one browser across many documents, uses the CSS @page size through preferCSSPageSize, writes files and in-memory previews, and keeps a batch running when one invoice is invalid.",
+   "files": [
+    {
+     "path": "package.json",
+     "lang": "json",
+     "code": "{\n  \"name\": \"invoice-pdf\",\n  \"version\": \"1.0.0\",\n  \"private\": true,\n  \"scripts\": {\n    \"start\": \"tsx src/main.ts\"\n  },\n  \"dependencies\": {\n    \"playwright\": \"^1.45.0\"\n  },\n  \"devDependencies\": {\n    \"tsx\": \"^4.16.0\",\n    \"@types/node\": \"^20.14.0\"\n  }\n}\n"
+    },
+    {
+     "path": "src/invoice.ts",
+     "lang": "ts",
+     "code": "export interface LineItem { description: string; quantity: number; unitPrice: number }\nexport interface Invoice { number: string; customer: string; issued: string; items: LineItem[] }\n\nexport function escapeHtml(text: string): string {\n  return text.replace(/[&<>\"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '\"': '&quot;', \"'\": '&#39;' }[c]!));\n}\n\nexport function invoiceTotal(invoice: Invoice): number {\n  return invoice.items.reduce((sum, item) => sum + item.quantity * item.unitPrice, 0);\n}\n\nexport function renderInvoiceHtml(invoice: Invoice): string {\n  if (invoice.items.length === 0) {\n    throw new Error(`invoice ${invoice.number} has no line items`);\n  }\n  const rows = invoice.items\n    .map((i) => `<tr><td>${escapeHtml(i.description)}</td><td>${i.quantity}</td><td>$${(i.quantity * i.unitPrice).toFixed(2)}</td></tr>`)\n    .join('');\n  return `<!doctype html><html><head><style>\n    /* preferCSSPageSize makes this @page size win over the format option. */\n    @page { size: A4; margin: 70px 40px; }\n    body { font-family: Helvetica, sans-serif; }\n    /* Keep the brand colours exact. Print media may otherwise adjust them. */\n    h1, th { background: #0f766e; color: #fff; -webkit-print-color-adjust: exact; print-color-adjust: exact; }\n    h1 { padding: 12px; }\n    table { width: 100%; border-collapse: collapse; }\n    td, th { padding: 6px; border-bottom: 1px solid #ddd; text-align: left; }\n  </style></head><body>\n    <h1>Invoice ${escapeHtml(invoice.number)}</h1>\n    <p>Billed to: ${escapeHtml(invoice.customer)}<br>Issued: ${escapeHtml(invoice.issued)}</p>\n    <table><tr><th>Item</th><th>Qty</th><th>Amount</th></tr>${rows}</table>\n    <h3>Total: $${invoiceTotal(invoice).toFixed(2)}</h3>\n  </body></html>`;\n}\n"
+    },
+    {
+     "path": "src/pdfRenderer.ts",
+     "lang": "ts",
+     "code": "import { chromium, type Browser } from 'playwright';\nimport { escapeHtml } from './invoice';\n\nexport interface RenderOptions {\n  title: string;\n  outputPath?: string; // When this is omitted, the PDF is only returned in memory.\n  scale?: number;\n  pageRanges?: string;\n}\n\nexport class PdfRenderer {\n  private browser?: Browser;\n\n  async start(): Promise<void> {\n    this.browser = await chromium.launch();\n  }\n\n  async render(html: string, opts: RenderOptions): Promise<Buffer> {\n    if (!this.browser) throw new Error('PdfRenderer.start() was not called');\n    const scale = opts.scale ?? 1;\n    if (scale < 0.1 || scale > 2) throw new RangeError(`scale ${scale} is outside 0.1-2`);\n\n    const page = await this.browser.newPage();\n    try {\n      await page.goto('data:text/html,' + encodeURIComponent(html));\n      // Templates get no page styles and run no scripts, so use inline styles with escaped text.\n      const style = 'font-size:9px;width:100%;padding:0 40px;color:#444;';\n      return await page.pdf({\n        path: opts.outputPath,\n        format: 'Letter', // This applies only if the document has no CSS @page size.\n        preferCSSPageSize: true,\n        printBackground: true,\n        displayHeaderFooter: true,\n        headerTemplate: `<div style=\"${style}text-align:left;\">${escapeHtml(opts.title)}</div>`,\n        footerTemplate: `<div style=\"${style}text-align:right;\">Acme Billing - thank you for your business</div>`,\n        scale,\n        pageRanges: opts.pageRanges,\n      });\n    } finally {\n      await page.close();\n    }\n  }\n\n  async close(): Promise<void> {\n    await this.browser?.close();\n  }\n}\n"
+    },
+    {
+     "path": "src/main.ts",
+     "lang": "ts",
+     "code": "import { mkdirSync } from 'node:fs';\nimport { type Invoice, renderInvoiceHtml } from './invoice';\nimport { PdfRenderer } from './pdfRenderer';\n\nconst invoices: Invoice[] = [\n  { number: 'INV-1001', customer: 'Globex & Co', issued: '2024-06-01',\n    items: [{ description: 'Consulting', quantity: 10, unitPrice: 120 }, { description: 'Hosting', quantity: 1, unitPrice: 49.5 }] },\n  { number: 'INV-1002', customer: 'Initech', issued: '2024-06-03', items: [] },\n  { number: 'INV-1003', customer: 'Umbrella <Labs>', issued: '2024-06-05',\n    items: [{ description: 'Support plan', quantity: 12, unitPrice: 75 }] },\n];\n\nasync function main(): Promise<void> {\n  mkdirSync('out', { recursive: true });\n  const renderer = new PdfRenderer();\n  await renderer.start();\n  let failed = 0;\n  try {\n    for (const invoice of invoices) {\n      try {\n        const html = renderInvoiceHtml(invoice);\n        const outputPath = `out/${invoice.number}.pdf`;\n        const saved = await renderer.render(html, { title: `Invoice ${invoice.number}`, outputPath });\n        // Make a small first-page thumbnail PDF in memory, for example for an email preview.\n        const preview = await renderer.render(html, { title: invoice.number, scale: 0.5, pageRanges: '1' });\n        const valid = saved.subarray(0, 5).toString() === '%PDF-';\n        console.log(`${invoice.number}: ${outputPath} (${saved.length} bytes, valid=${valid}), preview ${preview.length} bytes`);\n      } catch (err) {\n        // One bad invoice should not stop the rest of the batch.\n        failed++;\n        console.error(`${invoice.number}: skipped - ${err instanceof Error ? err.message : err}`);\n      }\n    }\n  } finally {\n    await renderer.close();\n  }\n  console.log(`Done: ${invoices.length - failed} generated, ${failed} failed`);\n}\n\nmain();\n"
+    }
+   ],
+   "run": "npm start  # runs tsx src/main.ts",
+   "output": "INV-1001: out/INV-1001.pdf (38412 bytes, valid=true), preview 31207 bytes\nINV-1002: skipped - invoice INV-1002 has no line items\nINV-1003: out/INV-1003.pdf (37958 bytes, valid=true), preview 30866 bytes\nDone: 2 generated, 1 failed"
+  },
+  "checkedAt": "2026-12-11T15:53:56.570Z"
  },
  "page.pickLocator": {
   "hard": {

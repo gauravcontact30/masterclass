@@ -77,6 +77,55 @@
   },
   "checkedAt": "2026-12-04T15:50:29.910Z"
  },
+ "BF.ADD": {
+  "hard": {
+   "title": "Guarded Bloom filter setup with BF.ADD result handling",
+   "summary": "Reserves the filter's error rate and capacity only if the key is absent, interprets BF.ADD's 1/0 reply for each item, catches error replies, and contrasts BF.EXISTS false-positive and no-false-negative answers.",
+   "files": [
+    {
+     "path": "bloom_add.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\nset -euo pipefail\n\nR=\"redis-cli -h ${REDIS_HOST:-127.0.0.1} -p ${REDIS_PORT:-6379}\"\nKEY=\"seen:articles\"\n\n# Start clean so the demo output is repeatable.\n$R DEL \"$KEY\" >/dev/null\n\n# Error rate and capacity must be set before the first BF.ADD.\n# Only reserve when the key does not exist yet.\nensure_filter() {\n  if [ \"$($R EXISTS \"$KEY\")\" = \"0\" ]; then\n    $R BF.RESERVE \"$KEY\" 0.01 1000000 >/dev/null\n    echo \"reserved $KEY (error rate 0.01, capacity 1000000)\"\n  else\n    echo \"$KEY already exists, keeping its error rate and capacity\"\n  fi\n}\n\nadd_item() {\n  local result\n  # Capture the reply even if redis-cli reports an error.\n  result=$($R BF.ADD \"$KEY\" \"$1\" 2>&1) || true\n  case \"$result\" in\n    1) echo \"added  $1 (definitely new)\" ;;\n    # 0 means it MAY have been added before: it could be a false positive.\n    0) echo \"skip   $1 (probably seen before)\" ;;\n    *) echo \"error adding $1: $result\" >&2; return 1 ;;\n  esac\n}\n\ncheck_item() {\n  local result\n  result=$($R BF.EXISTS \"$KEY\" \"$1\")\n  if [ \"$result\" = \"1\" ]; then\n    echo \"check $1 -> 1 (may be present; false positives possible)\"\n  else\n    # BF.EXISTS never gives a false negative.\n    echo \"check $1 -> 0 (certainly never added)\"\n  fi\n}\n\nensure_filter\nensure_filter   # the second call leaves the existing filter alone\n\nadd_item article:42\nadd_item article:7\nadd_item article:42\n\ncheck_item article:42\ncheck_item article:999\n"
+    }
+   ],
+   "run": "bash bloom_add.sh",
+   "output": "reserved seen:articles (error rate 0.01, capacity 1000000)\nseen:articles already exists, keeping its error rate and capacity\nadded  article:42 (definitely new)\nadded  article:7 (definitely new)\nskip   article:42 (probably seen before)\ncheck article:42 -> 1 (may be present; false positives possible)\ncheck article:999 -> 0 (certainly never added)"
+  },
+  "complex": {
+   "title": "Feed ingester that deduplicates articles with BF.ADD",
+   "summary": "Builds a small ingest pipeline where BF.ADD's reply decides whether each feed article is published or skipped, with shared config, a reusable Bloom library and a test script.",
+   "files": [
+    {
+     "path": "config.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\n# Shared settings; any value can be overridden from the environment.\nREDIS_HOST=\"${REDIS_HOST:-127.0.0.1}\"\nREDIS_PORT=\"${REDIS_PORT:-6379}\"\nFILTER_KEY=\"${FILTER_KEY:-feed:seen}\"\n# A lower error rate means fewer genuinely new articles wrongly skipped.\nERROR_RATE=\"${ERROR_RATE:-0.001}\"\nCAPACITY=\"${CAPACITY:-500000}\"\n"
+    },
+    {
+     "path": "lib/bloom.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\n# Thin wrappers around the Bloom filter commands. Requires config.sh.\n\nrcli() {\n  redis-cli -h \"$REDIS_HOST\" -p \"$REDIS_PORT\" \"$@\"\n}\n\n# Error rate and capacity must be set before the first BF.ADD.\nbloom_ensure() {\n  if [ \"$(rcli EXISTS \"$FILTER_KEY\")\" = \"0\" ]; then\n    rcli BF.RESERVE \"$FILTER_KEY\" \"$ERROR_RATE\" \"$CAPACITY\" >/dev/null\n    echo \"created filter $FILTER_KEY (error rate $ERROR_RATE, capacity $CAPACITY)\"\n  else\n    echo \"using existing filter $FILTER_KEY\"\n  fi\n}\n\n# Exit status: 0 = newly added, 1 = may have been added before, 2 = error.\nbloom_add() {\n  local reply\n  reply=$(rcli BF.ADD \"$FILTER_KEY\" \"$1\" 2>&1) || true\n  case \"$reply\" in\n    1) return 0 ;;\n    0) return 1 ;;\n    *) echo \"BF.ADD failed for $1: $reply\" >&2; return 2 ;;\n  esac\n}\n\n# Prints 1 (may be present) or 0 (certainly never added).\nbloom_check() {\n  rcli BF.EXISTS \"$FILTER_KEY\" \"$1\"\n}\n"
+    },
+    {
+     "path": "feed.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\n# Simulated upstream feed: overlapping batches repeat some article ids.\nprintf '%s\\n' \\\n  article:101 \\\n  article:102 \\\n  article:103 \\\n  article:102 \\\n  article:104 \\\n  article:101\n"
+    },
+    {
+     "path": "ingest.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\nset -euo pipefail\n\nDIR=\"$(cd \"$(dirname \"$0\")\" && pwd)\"\nsource \"$DIR/config.sh\"\nsource \"$DIR/lib/bloom.sh\"\n\n# --reset drops the filter so the run starts from an empty history.\nif [ \"${1:-}\" = \"--reset\" ]; then\n  rcli DEL \"$FILTER_KEY\" >/dev/null\nfi\n\nbloom_ensure\n\npublished=0\nskipped=0\n\nwhile read -r id; do\n  [ -z \"$id\" ] && continue\n  # Disable -e so a non-zero status from bloom_add can be inspected.\n  set +e\n  bloom_add \"$id\"\n  status=$?\n  set -e\n  case $status in\n    0)\n      echo \"publish $id\"\n      published=$((published + 1))\n      ;;\n    1)\n      # Possibly a false positive: a rare new article may be skipped here.\n      echo \"skip    $id (probably seen)\"\n      skipped=$((skipped + 1))\n      ;;\n    *)\n      echo \"aborting ingest\" >&2\n      exit 1\n      ;;\n  esac\ndone < <(bash \"$DIR/feed.sh\")\n\necho \"done: $published published, $skipped skipped\"\n"
+    },
+    {
+     "path": "test/bloom_test.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\nset -euo pipefail\n\nDIR=\"$(cd \"$(dirname \"$0\")/..\" && pwd)\"\n# Use a separate key so tests never touch the real feed filter.\nexport FILTER_KEY=\"test:feed:seen\"\nsource \"$DIR/config.sh\"\nsource \"$DIR/lib/bloom.sh\"\n\nrcli DEL \"$FILTER_KEY\" >/dev/null\nbloom_ensure >/dev/null\n\nfail() { echo \"FAIL: $1\" >&2; exit 1; }\n\nbloom_add article:1 || fail \"first add should report a new item\"\n\nset +e\nbloom_add article:1\nsecond=$?\nset -e\n[ \"$second\" -eq 1 ] || fail \"second add should report a possible duplicate\"\n\n# No false negatives: an added item must always be reported present.\n[ \"$(bloom_check article:1)\" = \"1\" ] || fail \"added item must exist\"\n\nrcli DEL \"$FILTER_KEY\" >/dev/null\necho \"PASS: bloom library\"\n"
+    }
+   ],
+   "run": "bash ingest.sh --reset",
+   "output": "created filter feed:seen (error rate 0.001, capacity 500000)\npublish article:101\npublish article:102\npublish article:103\nskip    article:102 (probably seen)\npublish article:104\nskip    article:101 (probably seen)\ndone: 4 published, 2 skipped"
+  },
+  "checkedAt": "2026-12-11T16:27:47.049Z"
+ },
  "BITCOUNT": {
   "hard": {
    "title": "Counting set bits with ranges, units and missing keys",
@@ -340,6 +389,55 @@
    "output": "Total clients: 2\n  named: audit-tool 127.0.0.1:51300\nUnnamed clients: 1\nMissing expected names: app-worker"
   },
   "checkedAt": "2026-12-04T15:51:13.962Z"
+ },
+ "CLIENT TRACKING": {
+  "hard": {
+   "title": "Watching one key for invalidation over RESP3",
+   "summary": "Runs HELLO 3 and CLIENT TRACKING ON NOLOOP on one long-lived connection, has a second client change the tracked key, checks the replies for errors, and reports the invalidation push before turning tracking OFF.",
+   "files": [
+    {
+     "path": "track_flags.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\n# Tracks config:flags on one RESP3 connection and reports the invalidation it receives.\nset -eo pipefail\nHOST=${REDIS_HOST:-127.0.0.1}\nPORT=${REDIS_PORT:-6379}\ncli() { redis-cli -h \"$HOST\" -p \"$PORT\" \"$@\"; }\n\nif ! cli PING >/dev/null 2>&1; then\n  echo \"error: no Redis at $HOST:$PORT\" >&2\n  exit 1\nfi\ncli SET config:flags \"beta=off\" >/dev/null\n\nlog=$(mktemp)\ntrap 'rm -f \"$log\"' EXIT\n\n# Tracking belongs to a connection, so all commands go through ONE redis-cli session.\n# --show-pushes yes makes redis-cli print RESP3 push messages (the invalidations).\n{\n  echo \"HELLO 3\"                     # invalidations arrive on this same connection\n  echo \"CLIENT TRACKING ON NOLOOP\"\n  echo \"GET config:flags\"            # this read is what the server now tracks\n  sleep 2                            # stay connected while another client writes\n  echo \"PING\"                        # makes redis-cli read the pending push\n  echo \"CLIENT TRACKING OFF\"\n} | cli --show-pushes yes >\"$log\" 2>&1 &\nsession=$!\n\nsleep 1\ncli SET config:flags \"beta=on\" >/dev/null   # a different client changes the key\nwait \"$session\"\n\n# Raw output prints error replies as plain text starting with ERR.\nif grep -q 'ERR' \"$log\"; then\n  echo \"tracking session failed:\" >&2\n  cat \"$log\" >&2\n  exit 1\nfi\n\nok_count=$(grep -c '^OK$' \"$log\" || true)\necho \"tracking replies OK: $ok_count (ON and OFF)\"\necho \"first read: $(grep -m1 '^beta=' \"$log\")\"\n\n# A push prints as the line \"invalidate\" followed by the key name.\nif key=$(grep -A1 '^invalidate$' \"$log\" | tail -n1) && [[ -n $key && $key != invalidate ]]; then\n  echo \"invalidation received for: $key -> drop local copy\"\nelse\n  echo \"no invalidation received (did the write happen after disconnect?)\"\nfi\necho \"fresh value: $(cli GET config:flags)\"\n"
+    }
+   ],
+   "run": "bash track_flags.sh",
+   "output": "tracking replies OK: 2 (ON and OFF)\nfirst read: beta=off\ninvalidation received for: config:flags -> drop local copy\nfresh value: beta=on"
+  },
+  "complex": {
+   "title": "Feature-flag reader with a BCAST-invalidated local cache",
+   "summary": "Builds a small project where a long-running reader keeps flags in a local Bash cache, uses CLIENT TRACKING ON BCAST PREFIX flags: so every change under the prefix evicts the local copy, and a demo script flips a flag while the reader runs.",
+   "files": [
+    {
+     "path": "config/redis.env",
+     "lang": "bash",
+     "code": "# Shared settings for the flag reader and the demo.\nREDIS_HOST=${REDIS_HOST:-127.0.0.1}\nREDIS_PORT=${REDIS_PORT:-6379}\n# BCAST sends invalidations for every key under this prefix, without tracking reads.\nTRACK_PREFIX=\"flags:\"\nROUNDS=4\nROUND_INTERVAL=1\n"
+    },
+    {
+     "path": "lib/redis_session.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\n# One long-lived redis-cli connection: tracking state belongs to the connection.\n\nsession_open() {\n  # --show-pushes yes prints RESP3 invalidation pushes as they arrive.\n  coproc REDIS { redis-cli -h \"$REDIS_HOST\" -p \"$REDIS_PORT\" --show-pushes yes; }\n}\n\nsession_send() {\n  printf '%s\\n' \"$*\" >&\"${REDIS[1]}\"\n}\n\n# Collect every line that arrives within the timeout into REPLY_LINES.\nsession_drain() {\n  REPLY_LINES=()\n  local line\n  while IFS= read -r -t \"${1:-0.3}\" -u \"${REDIS[0]}\" line; do\n    REPLY_LINES+=(\"$line\")\n  done\n  return 0\n}\n\nsession_close() {\n  session_send \"QUIT\"\n  wait \"$REDIS_PID\" 2>/dev/null || true\n}\n"
+    },
+    {
+     "path": "lib/flag_cache.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\n# Local cache of flag values, kept correct by invalidation pushes.\ndeclare -A FLAG_CACHE=()\n\n# A push shows up as the line \"invalidate\" followed by the key names.\ncache_apply_invalidations() {\n  local in_push=0 line\n  for line in \"${REPLY_LINES[@]}\"; do\n    if [[ $line == invalidate ]]; then\n      in_push=1\n      continue\n    fi\n    if (( in_push )) && [[ -n ${FLAG_CACHE[$line]+x} ]]; then\n      unset \"FLAG_CACHE[$line]\"\n      echo \"evicted $line\"\n    fi\n  done\n  return 0\n}\n\nflag_get() {\n  local key=$1\n  # PING makes redis-cli read any push waiting on the connection.\n  session_send PING\n  session_drain\n  cache_apply_invalidations\n\n  if [[ -n ${FLAG_CACHE[$key]+x} ]]; then\n    echo \"hit  $key=${FLAG_CACHE[$key]}\"\n    return 0\n  fi\n\n  session_send GET \"$key\"\n  session_drain\n  cache_apply_invalidations\n  local value=${REPLY_LINES[-1]-}\n  FLAG_CACHE[$key]=$value\n  echo \"miss $key=$value (from Redis)\"\n}\n"
+    },
+    {
+     "path": "app/flag_server.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\n# Reads flags in rounds, serving from the local cache until Redis invalidates it.\nset -eo pipefail\ncd \"$(dirname \"$0\")/..\"\nsource config/redis.env\nsource lib/redis_session.sh\nsource lib/flag_cache.sh\n\nsession_open\nsession_send HELLO 3          # RESP3: invalidations arrive on this connection\nsession_drain 0.5\n\nsession_send CLIENT TRACKING ON BCAST PREFIX \"$TRACK_PREFIX\"\nsession_drain 0.5\nif [[ ${REPLY_LINES[-1]-} != OK ]]; then\n  echo \"tracking failed: ${REPLY_LINES[*]-no reply}\" >&2\n  session_close\n  exit 1\nfi\necho \"tracking on (BCAST PREFIX $TRACK_PREFIX)\"\n\nfor round in $(seq 1 \"$ROUNDS\"); do\n  echo \"-- round $round\"\n  flag_get flags:checkout\n  flag_get flags:theme\n  sleep \"$ROUND_INTERVAL\"\ndone\n\nsession_send CLIENT TRACKING OFF\nsession_drain\nsession_close\n"
+    },
+    {
+     "path": "scripts/demo.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\n# Seeds flags, starts the reader, and flips one flag while it runs.\nset -eo pipefail\ncd \"$(dirname \"$0\")/..\"\nsource config/redis.env\ncli() { redis-cli -h \"$REDIS_HOST\" -p \"$REDIS_PORT\" \"$@\"; }\n\nif ! cli PING >/dev/null 2>&1; then\n  echo \"Redis not reachable at $REDIS_HOST:$REDIS_PORT\" >&2\n  exit 1\nfi\ncli SET flags:checkout on >/dev/null\ncli SET flags:theme light >/dev/null\n\nbash app/flag_server.sh &\nserver=$!\n\nsleep 4   # rounds 1 and 2 fill the cache and then hit it\necho \">> admin flips flags:checkout to off\"\ncli SET flags:checkout off >/dev/null   # another client: triggers a BCAST invalidation\n\nwait \"$server\"\n"
+    }
+   ],
+   "run": "bash scripts/demo.sh",
+   "output": "tracking on (BCAST PREFIX flags:)\n-- round 1\nmiss flags:checkout=on (from Redis)\nmiss flags:theme=light (from Redis)\n-- round 2\nhit  flags:checkout=on\nhit  flags:theme=light\n>> admin flips flags:checkout to off\n-- round 3\nevicted flags:checkout\nmiss flags:checkout=off (from Redis)\nhit  flags:theme=light\n-- round 4\nhit  flags:checkout=off\nhit  flags:theme=light"
+  },
+  "checkedAt": "2026-12-11T16:29:22.855Z"
  },
  "COMMAND": {
   "hard": {
@@ -1054,6 +1152,50 @@
   },
   "checkedAt": "2026-12-04T15:52:15.329Z"
  },
+ "FLUSHALL": {
+  "hard": {
+   "title": "Guarded FLUSHALL script with mode selection and key counts",
+   "summary": "Wraps FLUSHALL in a script that picks ASYNC or SYNC, refuses to run without explicit confirmation, checks connectivity and empty servers, detects a rejected command (for example one blocked by ACL rules) and reports key counts across all databases before and after.",
+   "files": [
+    {
+     "path": "flushall.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\n# Usage: bash flushall.sh <async|sync> --yes\nset -euo pipefail\n\nHOST=\"${REDIS_HOST:-127.0.0.1}\"\nPORT=\"${REDIS_PORT:-6379}\"\nMODE=\"${1:-}\"\nCONFIRM=\"${2:-}\"\n\nr() { redis-cli -h \"$HOST\" -p \"$PORT\" \"$@\"; }\n\n# INFO keyspace prints lines like \"db0:keys=3,expires=0,avg_ttl=0\";\n# splitting on '=' and ',' puts the key count in field 2. awk avoids grep's\n# non-zero exit on no match, which would abort the script under pipefail.\ntotal_keys() {\n  r INFO keyspace | tr -d '\\r' | awk -F'[=,]' '/^db/ { s += $2 } END { print s + 0 }'\n}\n\nMODE=\"${MODE^^}\"\ncase \"$MODE\" in\n  ASYNC|SYNC) ;;\n  *) echo \"usage: $0 <async|sync> --yes\" >&2; exit 2 ;;\nesac\n\n# One mistaken call empties every database, so demand an explicit flag.\nif [[ \"$CONFIRM\" != \"--yes\" ]]; then\n  echo \"refusing to run FLUSHALL on $HOST:$PORT without --yes\" >&2\n  exit 3\nfi\n\nif [[ \"$(r PING 2>/dev/null || true)\" != \"PONG\" ]]; then\n  echo \"cannot reach Redis at $HOST:$PORT\" >&2\n  exit 4\nfi\n\nbefore=$(total_keys)\nif [[ \"$before\" -eq 0 ]]; then\n  echo \"server already empty, nothing to flush\"\n  exit 0\nfi\necho \"before: $before keys\"\nr INFO keyspace | tr -d '\\r' | awk '/^db/ { print \"  \" $0 }'\n\n# FLUSHALL replies OK; anything else (e.g. a permission error when the\n# command is disabled by ACL rules) is treated as a failure.\nreply=$(r FLUSHALL \"$MODE\" 2>&1 || true)\nif [[ \"$reply\" != \"OK\" ]]; then\n  echo \"FLUSHALL $MODE rejected: $reply\" >&2\n  exit 5\nfi\n\nafter=$(total_keys)\necho \"FLUSHALL $MODE -> $reply\"\necho \"after: $after keys\"\n[[ \"$MODE\" == \"ASYNC\" ]] && echo \"(memory is being freed in the background)\"\nexit 0\n"
+    }
+   ],
+   "run": "bash flushall.sh async --yes",
+   "output": "before: 5 keys\n  db0:keys=3,expires=0,avg_ttl=0\n  db2:keys=2,expires=1,avg_ttl=58000\nFLUSHALL ASYNC -> OK\nafter: 0 keys\n(memory is being freed in the background)"
+  },
+  "complex": {
+   "title": "Integration-test harness that resets a test Redis with FLUSHALL",
+   "summary": "Uses FLUSHALL in a realistic test workflow: a host allow-list guard, a SYNC reset before seeding fixtures so tests start from a known state, a test contrasting FLUSHDB with FLUSHALL, and an ASYNC teardown that keeps the server responsive.",
+   "files": [
+    {
+     "path": "config/redis.env",
+     "lang": "bash",
+     "code": "# Connection settings for the throwaway test Redis.\nREDIS_HOST=\"${REDIS_HOST:-127.0.0.1}\"\nREDIS_PORT=\"${REDIS_PORT:-6380}\"\n\n# FLUSHALL is only ever sent to hosts in this list.\nFLUSH_ALLOWED_HOSTS=\"127.0.0.1 localhost redis-test\"\n"
+    },
+    {
+     "path": "lib/redis.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\n# Shared helpers; sourced by scripts and tests.\nLIB_DIR=\"$(cd \"$(dirname \"${BASH_SOURCE[0]}\")\" && pwd)\"\nsource \"$LIB_DIR/../config/redis.env\"\n\n# rdb <db-index> <command...>: redis-cli -n selects the database.\nrdb() { local db=\"$1\"; shift; redis-cli -h \"$REDIS_HOST\" -p \"$REDIS_PORT\" -n \"$db\" \"$@\"; }\n\ntotal_keys() {\n  rdb 0 INFO keyspace | tr -d '\\r' | awk -F'[=,]' '/^db/ { s += $2 } END { print s + 0 }'\n}\n\nguard_host() {\n  local h\n  for h in $FLUSH_ALLOWED_HOSTS; do\n    [[ \"$h\" == \"$REDIS_HOST\" ]] && return 0\n  done\n  echo \"refusing FLUSHALL: $REDIS_HOST is not an allowed test host\" >&2\n  return 1\n}\n\n# flush_all <SYNC|ASYNC>: wipes every database on the test server.\nflush_all() {\n  local mode=\"$1\" reply\n  guard_host || return 1\n  reply=$(rdb 0 FLUSHALL \"$mode\" 2>&1 || true)\n  if [[ \"$reply\" != \"OK\" ]]; then\n    echo \"FLUSHALL $mode failed: $reply\" >&2\n    return 1\n  fi\n  echo \"[redis] FLUSHALL $mode -> OK\"\n}\n"
+    },
+    {
+     "path": "scripts/seed.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\n# Loads fixtures: users in db 0, sessions in db 1.\nset -euo pipefail\nsource \"$(dirname \"$0\")/../lib/redis.sh\"\n\nrdb 0 SET user:1 alice >/dev/null\nrdb 0 SET user:2 bob >/dev/null\nrdb 0 SET user:count 2 >/dev/null\nrdb 1 SET session:abc user:1 EX 300 >/dev/null\nrdb 1 SET session:def user:2 EX 300 >/dev/null\n\necho \"[seed] loaded $(total_keys) fixture keys\"\n"
+    },
+    {
+     "path": "test/run-tests.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\nset -euo pipefail\nROOT=\"$(cd \"$(dirname \"$0\")/..\" && pwd)\"\nsource \"$ROOT/lib/redis.sh\"\n\nfailures=0\nassert_eq() {\n  if [[ \"$2\" == \"$3\" ]]; then echo \"  ok   $1\"\n  else echo \"  FAIL $1 (expected '$3', got '$2')\"; failures=$((failures + 1)); fi\n}\n\nreset() {\n  # SYNC: the reset finishes before seeding, so no stale keys leak in.\n  flush_all SYNC\n  bash \"$ROOT/scripts/seed.sh\"\n}\n\necho \"test: fixtures are visible\"\nreset\nassert_eq \"user:1 name\" \"$(rdb 0 GET user:1)\" \"alice\"\nassert_eq \"session count\" \"$(rdb 1 DBSIZE)\" \"2\"\n\necho \"test: FLUSHDB clears only the selected database\"\nreset\nrdb 1 FLUSHDB >/dev/null\nassert_eq \"db1 emptied\" \"$(rdb 1 DBSIZE)\" \"0\"\nassert_eq \"db0 untouched\" \"$(rdb 0 DBSIZE)\" \"3\"\n\necho \"test: FLUSHALL clears every database\"\nreset\nflush_all SYNC\nassert_eq \"total keys\" \"$(total_keys)\" \"0\"\n\n# Teardown: ASYNC frees memory in the background so the server keeps\n# answering other CI jobs while it reclaims space.\nflush_all ASYNC\n\nif [[ \"$failures\" -gt 0 ]]; then\n  echo \"$failures test(s) failed\"; exit 1\nfi\necho \"all tests passed\"\n"
+    }
+   ],
+   "run": "bash test/run-tests.sh",
+   "output": "test: fixtures are visible\n[redis] FLUSHALL SYNC -> OK\n[seed] loaded 5 fixture keys\n  ok   user:1 name\n  ok   session count\ntest: FLUSHDB clears only the selected database\n[redis] FLUSHALL SYNC -> OK\n[seed] loaded 5 fixture keys\n  ok   db1 emptied\n  ok   db0 untouched\ntest: FLUSHALL clears every database\n[redis] FLUSHALL SYNC -> OK\n[seed] loaded 5 fixture keys\n[redis] FLUSHALL SYNC -> OK\n  ok   total keys\n[redis] FLUSHALL ASYNC -> OK\nall tests passed"
+  },
+  "checkedAt": "2026-12-11T16:26:06.345Z"
+ },
  "FLUSHDB": {
   "hard": {
    "title": "Safe database reset script with redis-cli",
@@ -1098,6 +1240,104 @@
   },
   "checkedAt": "2026-12-04T15:52:22.922Z"
  },
+ "FT.CREATE": {
+  "hard": {
+   "title": "Store locator index over two key prefixes with duplicate-create handling",
+   "summary": "Builds a HASH index across two prefixes with TEXT, TAG, NUMERIC SORTABLE and GEO fields, shows that keys written before and after creation are both indexed, and handles a repeated FT.CREATE that fails instead of returning OK.",
+   "files": [
+    {
+     "path": "stores_index.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\n# Requires a Redis server with the search module (e.g. Redis Stack) on localhost:6379.\nset -euo pipefail\n\nINDEX=\"idx:stores\"\n\n# Start clean so the script can be re-run; ignore the error if the index is absent.\nredis-cli FT.DROPINDEX \"$INDEX\" >/dev/null 2>&1 || true\nredis-cli DEL store:1 outlet:7 >/dev/null\n\n# A key that exists BEFORE the index: FT.CREATE picks up existing keys with the prefix.\n# GEO values in a hash are stored as \"longitude,latitude\".\nredis-cli HSET store:1 name \"Downtown Flagship\" chain acme rating 4.5 location \"13.4050,52.5200\" >/dev/null\n\n# Runs FT.CREATE and only treats the literal reply OK as success.\ncreate_index() {\n  local out\n  out=$(redis-cli FT.CREATE \"$INDEX\" ON HASH \\\n    PREFIX 2 store: outlet: \\\n    SCHEMA name TEXT chain TAG rating NUMERIC SORTABLE location GEO 2>&1)\n  if [ \"$out\" = \"OK\" ]; then\n    echo \"Created $INDEX\"\n  else\n    echo \"Second create rejected: $out\"\n  fi\n}\n\ncreate_index\n# Creating the same index name again is an error, not a silent overwrite.\ncreate_index\n\n# A key written AFTER the index under the second prefix is indexed automatically.\nredis-cli HSET outlet:7 name \"Airport Outlet\" chain acme rating 4.2 location \"13.2877,52.5597\" >/dev/null\n\n# Indexing of pre-existing keys runs in the background; give it a moment.\nsleep 0.5\n\necho \"Stores rated 4+ (both keys, created before and after index):\"\n# rating is SORTABLE, so results can be ordered by it.\nredis-cli FT.SEARCH \"$INDEX\" \"@rating:[4 5]\" NOCONTENT SORTBY rating DESC\n\necho \"Within 10 km of Berlin centre:\"\nredis-cli FT.SEARCH \"$INDEX\" \"@location:[13.4050 52.5200 10 km]\" NOCONTENT\n"
+    }
+   ],
+   "run": "bash stores_index.sh",
+   "output": "Created idx:stores\nSecond create rejected: Index already exists\nStores rated 4+ (both keys, created before and after index):\n2\nstore:1\noutlet:7\nWithin 10 km of Berlin centre:\n1\nstore:1"
+  },
+  "complex": {
+   "title": "JSON product catalog with idempotent index setup and search scripts",
+   "summary": "Organises FT.CREATE ON JSON into a small project where $.path AS alias fields (including a nested path) back a real catalog feature: idempotent setup, data loading, and filtered, sorted product search.",
+   "files": [
+    {
+     "path": "scripts/env.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\n# Shared settings sourced by every script.\nexport REDIS_URL=\"${REDIS_URL:-redis://localhost:6379}\"\nexport PRODUCT_INDEX=\"idx:catalog\"\nexport PRODUCT_PREFIX=\"catalog:product:\"\n\n# Thin wrapper so every script talks to the same server.\nrcli() {\n  redis-cli -u \"$REDIS_URL\" \"$@\"\n}\n"
+    },
+    {
+     "path": "scripts/create_index.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\nset -euo pipefail\nsource \"$(dirname \"$0\")/env.sh\"\n\n# Idempotent: FT.CREATE fails if the index already exists, so check FT._LIST first.\nif rcli FT._LIST | grep -qx \"$PRODUCT_INDEX\"; then\n  echo \"Index $PRODUCT_INDEX already present, skipping\"\n  exit 0\nfi\n\n# For JSON documents every field is a JSONPath plus an alias used in queries.\nresult=$(rcli FT.CREATE \"$PRODUCT_INDEX\" ON JSON \\\n  PREFIX 1 \"$PRODUCT_PREFIX\" \\\n  SCHEMA \\\n    '$.name' AS name TEXT \\\n    '$.brand' AS brand TAG \\\n    '$.price' AS price NUMERIC SORTABLE \\\n    '$.stock.qty' AS stock NUMERIC 2>&1)\n\nif [ \"$result\" != \"OK\" ]; then\n  echo \"FT.CREATE failed: $result\" >&2\n  exit 1\nfi\necho \"Created $PRODUCT_INDEX on prefix $PRODUCT_PREFIX\"\n"
+    },
+    {
+     "path": "scripts/load_products.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\nset -euo pipefail\nsource \"$(dirname \"$0\")/env.sh\"\n\n# Each JSON.SET under the prefix is indexed automatically; no reindex call needed.\nput() {\n  rcli JSON.SET \"${PRODUCT_PREFIX}$1\" '$' \"$2\" >/dev/null\n}\n\nput 1 '{\"name\":\"Trail Running Shoe\",\"brand\":\"acme\",\"price\":89.0,\"stock\":{\"qty\":12}}'\nput 2 '{\"name\":\"Running Socks\",\"brand\":\"acme\",\"price\":9.5,\"stock\":{\"qty\":0}}'\nput 3 '{\"name\":\"Rain Jacket\",\"brand\":\"northpeak\",\"price\":129.0,\"stock\":{\"qty\":4}}'\nput 4 '{\"name\":\"Running Cap\",\"brand\":\"acme\",\"price\":19.0,\"stock\":{\"qty\":30}}'\n\necho \"Loaded 4 products\"\n"
+    },
+    {
+     "path": "scripts/search.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\nset -euo pipefail\nsource \"$(dirname \"$0\")/env.sh\"\n\n# Usage: search.sh <brand> <max_price>\n# Finds in-stock products of a brand under a price, cheapest first.\nbrand=\"${1:?brand required}\"\nmax_price=\"${2:?max price required}\"\n\n# brand is a TAG (exact match in braces); price and stock are NUMERIC ranges.\n# stock >= 1 is expressed as the range [1 +inf].\nquery=\"@brand:{${brand}} @price:[0 ${max_price}] @stock:[1 +inf]\"\n\necho \"In-stock '$brand' products up to $max_price:\"\n# SORTBY works on price because it was declared SORTABLE in FT.CREATE.\nrcli FT.SEARCH \"$PRODUCT_INDEX\" \"$query\" NOCONTENT SORTBY price ASC\n"
+    },
+    {
+     "path": "main.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\n# Entry point: set up the index, load data, then run a catalog search.\nset -euo pipefail\ncd \"$(dirname \"$0\")\"\n\nbash scripts/create_index.sh\n# Running setup twice shows the idempotency guard.\nbash scripts/create_index.sh\nbash scripts/load_products.sh\n\n# Let the background indexer catch up before querying.\nsleep 0.5\n\nbash scripts/search.sh acme 100\n"
+    }
+   ],
+   "run": "bash main.sh",
+   "output": "Created idx:catalog on prefix catalog:product:\nIndex idx:catalog already present, skipping\nLoaded 4 products\nIn-stock 'acme' products up to 100:\n2\ncatalog:product:4\ncatalog:product:1"
+  },
+  "checkedAt": "2026-12-11T16:27:30.952Z"
+ },
+ "FT.SEARCH": {
+  "hard": {
+   "title": "Paged, parameterised product search with error checks",
+   "summary": "Goes beyond a single query: it uses RETURN, PARAMS with DIALECT 2 and LIMIT paging, parses the count-then-documents reply, and handles zero matches, an offset past the last match and a missing index.",
+   "files": [
+    {
+     "path": "search_products.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\n# search_products.sh - FT.SEARCH with RETURN, SORTBY, LIMIT, PARAMS and DIALECT 2\nset -uo pipefail\nR=\"redis-cli -h ${REDIS_HOST:-localhost} -p ${REDIS_PORT:-6379}\"\n\nif ! $R PING >/dev/null 2>&1; then echo \"Redis is not reachable\" >&2; exit 1; fi\n\n# Start from a fresh index. DD also deletes the hashes that the old index covered.\n$R FT.DROPINDEX idx:products DD >/dev/null 2>&1\n$R FT.CREATE idx:products ON HASH PREFIX 1 product: SCHEMA name TEXT price NUMERIC SORTABLE brand TAG >/dev/null\n$R HSET product:1 name \"Road Running Shoes\" price 2800 brand acme >/dev/null\n$R HSET product:2 name \"Canvas Shoes\" price 1500 brand bolt >/dev/null\n$R HSET product:3 name \"Trail Shoes\" price 4200 brand acme >/dev/null\n$R HSET product:4 name \"Leather Boots\" price 3500 brand bolt >/dev/null\n$R HSET product:5 name \"Slip-on Shoes\" price 900 brand acme >/dev/null\n\n# usage: search INDEX LABEL QUERY MIN MAX OFFSET NUM\nsearch() {\n  local index=$1 label=$2 query=$3 out total rows\n  # $min/$max are bound through PARAMS (DIALECT 2), so the query text never holds raw numbers.\n  # Without LIMIT, only the first 10 results would come back.\n  out=$($R FT.SEARCH \"$index\" \"$query\" RETURN 2 name price SORTBY price ASC \\\n        LIMIT \"$6\" \"$7\" PARAMS 4 min \"$4\" max \"$5\" DIALECT 2 2>&1)\n  total=$(head -n1 <<<\"$out\")\n  echo \"== $label\"\n  # The reply starts with the total count. Anything else on the first line is an error message.\n  if ! [[ $total =~ ^[0-9]+$ ]]; then echo \"  error: $out\"; return 1; fi\n  if (( total == 0 )); then echo \"  no matches\"; return 0; fi\n  # Each document takes 5 lines: key, \"name\", value, \"price\", value.\n  rows=$(( ($(wc -l <<<\"$out\") - 1) / 5 ))\n  echo \"  total=$total showing=$rows\"\n  (( rows == 0 )) && echo \"  offset $6 is past the last match\"\n  tail -n +2 <<<\"$out\" | while read -r key; do\n    read -r _; read -r name; read -r _; read -r price\n    printf '  %-10s %-20s %5s\\n' \"$key\" \"$name\" \"$price\"\n  done\n  return 0\n}\n\n# Single quotes keep $min and $max literal, so Redis sees the parameter names.\nQ='@name:shoes @price:[$min $max]'\nsearch idx:products \"shoes up to 3000, page 1\" \"$Q\" 0 3000 0 2\nsearch idx:products \"shoes up to 3000, page 2\" \"$Q\" 0 3000 2 2\nsearch idx:products \"shoes, offset past the end\" \"$Q\" 0 3000 10 2\nsearch idx:products \"boots under 1000\" '@name:boots @price:[$min $max]' 0 1000 0 10\nsearch idx:missing \"index that does not exist\" \"$Q\" 0 3000 0 10\n"
+    }
+   ],
+   "run": "bash search_products.sh",
+   "output": "== shoes up to 3000, page 1\n  total=3 showing=2\n  product:5  Slip-on Shoes          900\n  product:2  Canvas Shoes          1500\n== shoes up to 3000, page 2\n  total=3 showing=1\n  product:1  Road Running Shoes    2800\n== shoes, offset past the end\n  total=3 showing=0\n  offset 10 is past the last match\n== boots under 1000\n  no matches\n== index that does not exist\n  error: idx:missing: no such index"
+  },
+  "complex": {
+   "title": "Command-line product catalog with filters and pagination",
+   "summary": "Builds FT.SEARCH into a small CLI project. It has a config file, a seeding script and a search library that turns user flags into a field, tag and price query with PARAMS and DIALECT 2, page-based LIMIT and ASC/DESC SORTBY. A test script checks filtering, paging, empty results and input validation.",
+   "files": [
+    {
+     "path": "config/catalog.env",
+     "lang": "bash",
+     "code": "# Shared settings for every script in the project.\nREDIS_URL=redis://localhost:6379\nINDEX_NAME=idx:catalog\nKEY_PREFIX=catalog:\nPAGE_SIZE=3\n"
+    },
+    {
+     "path": "lib/search.sh",
+     "lang": "bash",
+     "code": "# lib/search.sh - catalog search built on FT.SEARCH. Source this file after config/catalog.env.\n: \"${REDIS_URL:?REDIS_URL must be set (source config/catalog.env)}\"\n\n# </dev/null stops redis-cli from reading the caller's stdin, for example inside a while-read loop.\nrcli() { redis-cli -u \"$REDIS_URL\" \"$@\" </dev/null; }\n\n# Keep only letters, digits and spaces so user input cannot inject query syntax.\nsanitize() { printf '%s' \"$1\" | tr -cd '[:alnum:] '; }\n\n# build_query TERM BRAND: the price range stays as $min/$max placeholders that PARAMS fills in.\nbuild_query() {\n  local term brand q\n  term=$(sanitize \"$1\"); brand=$(sanitize \"$2\" | tr -d ' ')\n  q='@price:[$min $max]'\n  [[ -n \"${term// /}\" ]] && q=\"@name:(${term}) ${q}\"\n  [[ -n \"$brand\" ]] && q=\"${q} @brand:{${brand}}\"\n  printf '%s' \"$q\"\n}\n\n# catalog_search TERM BRAND MIN MAX ASC|DESC PAGE: prints the raw FT.SEARCH reply.\ncatalog_search() {\n  local query offset\n  query=$(build_query \"$1\" \"$2\")\n  offset=$(( ($6 - 1) * PAGE_SIZE ))\n  rcli FT.SEARCH \"$INDEX_NAME\" \"$query\" \\\n    RETURN 3 name price brand \\\n    SORTBY price \"$5\" \\\n    LIMIT \"$offset\" \"$PAGE_SIZE\" \\\n    PARAMS 4 min \"$3\" max \"$4\" \\\n    DIALECT 2\n}\n\n# render_results PAGE: reads the reply on stdin. The first line is the total, then each key with its fields.\nrender_results() {\n  local page=$1 total key k v pages shown=0\n  read -r total || { echo \"error: empty reply from Redis\" >&2; return 1; }\n  [[ $total =~ ^[0-9]+$ ]] || { echo \"error: $total\" >&2; return 1; }\n  if (( total == 0 )); then echo \"no products match\"; return 0; fi\n  pages=$(( (total + PAGE_SIZE - 1) / PAGE_SIZE ))\n  echo \"total matches: $total (page $page of $pages)\"\n  while read -r key; do\n    local -A f=()\n    # RETURN 3 gives three name/value pairs per document.\n    for _ in 1 2 3; do read -r k; read -r v; f[$k]=$v; done\n    printf '  %-10s %-22s %6s cents  [%s]\\n' \"$key\" \"${f[name]:-}\" \"${f[price]:-}\" \"${f[brand]:-}\"\n    shown=$((shown + 1))\n  done\n  (( shown > 0 )) || echo \"  (no results on this page)\"\n}\n"
+    },
+    {
+     "path": "bin/seed.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\n# Recreates the catalog index and loads the sample products.\nset -euo pipefail\nROOT=\"$(cd \"$(dirname \"$0\")/..\" && pwd)\"\nsource \"$ROOT/config/catalog.env\"\nsource \"$ROOT/lib/search.sh\"\n\n# The index may not exist yet, so a failure here is ignored.\nrcli FT.DROPINDEX \"$INDEX_NAME\" DD >/dev/null 2>&1 || true\n# price is SORTABLE because every search sorts on it.\nrcli FT.CREATE \"$INDEX_NAME\" ON HASH PREFIX 1 \"$KEY_PREFIX\" \\\n  SCHEMA name TEXT price NUMERIC SORTABLE brand TAG >/dev/null\n\nwhile IFS='|' read -r id name price brand; do\n  rcli HSET \"${KEY_PREFIX}${id}\" name \"$name\" price \"$price\" brand \"$brand\" >/dev/null\ndone <<'EOF'\n1|Trail Running Shoes|8900|acme\n2|Canvas Shoes|2500|acme\n3|Leather Shoes|12000|bolt\n4|Running Shoes Lite|5400|bolt\n5|Wool Socks|900|acme\n6|Hiking Shoes|7600|acme\nEOF\necho \"seeded 6 products into $INDEX_NAME\"\n"
+    },
+    {
+     "path": "bin/catalog.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\n# Usage: catalog.sh [-q term] [-b brand] [-m min] [-M max] [-s asc|desc] [-p page]\nset -euo pipefail\nROOT=\"$(cd \"$(dirname \"$0\")/..\" && pwd)\"\nsource \"$ROOT/config/catalog.env\"\nsource \"$ROOT/lib/search.sh\"\n\nusage=\"usage: $0 [-q term] [-b brand] [-m min] [-M max] [-s asc|desc] [-p page]\"\nterm=\"\" brand=\"\" min=0 max=1000000 sort=ASC page=1\nwhile getopts \"q:b:m:M:s:p:\" opt; do\n  case $opt in\n    q) term=$OPTARG ;;\n    b) brand=$OPTARG ;;\n    m) min=$OPTARG ;;\n    M) max=$OPTARG ;;\n    s) sort=${OPTARG^^} ;;\n    p) page=$OPTARG ;;\n    *) echo \"$usage\" >&2; exit 2 ;;\n  esac\ndone\n\n# Check the input before it reaches Redis.\nfor n in \"$min\" \"$max\" \"$page\"; do\n  [[ $n =~ ^[0-9]+$ ]] || { echo \"error: '$n' is not a non-negative integer\" >&2; exit 2; }\ndone\n[[ $sort == ASC || $sort == DESC ]] || { echo \"error: sort must be asc or desc\" >&2; exit 2; }\n(( page >= 1 )) || { echo \"error: page starts at 1\" >&2; exit 2; }\n(( min <= max )) || { echo \"error: min price is above max price\" >&2; exit 2; }\n\ncatalog_search \"$term\" \"$brand\" \"$min\" \"$max\" \"$sort\" \"$page\" | render_results \"$page\"\n"
+    },
+    {
+     "path": "tests/test_catalog.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\n# Runs bin/catalog.sh against freshly seeded data and checks its output.\nset -uo pipefail\nROOT=\"$(cd \"$(dirname \"$0\")/..\" && pwd)\"\nbash \"$ROOT/bin/seed.sh\" >/dev/null || { echo \"seed failed\"; exit 1; }\n\npass=0 fail=0\n# check NAME EXPECTED_TEXT ARGS...\ncheck() {\n  local name=$1 want=$2 got; shift 2\n  got=$(bash \"$ROOT/bin/catalog.sh\" \"$@\" 2>&1)\n  if grep -qF -- \"$want\" <<<\"$got\"; then\n    pass=$((pass + 1)); echo \"ok   $name\"\n  else\n    fail=$((fail + 1)); echo \"FAIL $name\"; sed 's/^/     /' <<<\"$got\"\n  fi\n}\n\ncheck \"price range count\"   \"total matches: 4 (page 1 of 2)\" -q shoes -M 9000\ncheck \"desc sort first row\" \"catalog:1\"                      -q shoes -M 9000 -s desc -p 1\ncheck \"second page\"         \"Trail Running Shoes\"            -q shoes -M 9000 -p 2\ncheck \"brand tag filter\"    \"total matches: 2\"               -q shoes -b bolt\ncheck \"page past the end\"   \"(no results on this page)\"      -q shoes -p 5\ncheck \"no matches\"          \"no products match\"              -q sandals\ncheck \"sanitized input\"     \"no products match\"              -q 'shoes) | @brand:{bolt'\ncheck \"bad sort rejected\"   \"sort must be asc or desc\"       -s up\n\necho \"$pass passed, $fail failed\"\n(( fail == 0 ))\n"
+    }
+   ],
+   "run": "bash bin/seed.sh && bash bin/catalog.sh -q shoes -M 9000 -s desc",
+   "output": "seeded 6 products into idx:catalog\ntotal matches: 4 (page 1 of 2)\n  catalog:1  Trail Running Shoes      8900 cents  [acme]\n  catalog:6  Hiking Shoes             7600 cents  [acme]\n  catalog:4  Running Shoes Lite       5400 cents  [bolt]"
+  },
+  "checkedAt": "2026-12-11T16:28:35.278Z"
+ },
  "FUNCTION": {
   "hard": {
    "title": "FUNCTION subcommand checker",
@@ -1141,6 +1381,50 @@
    "output": "Redis functions report for 127.0.0.1:6379\n--------------------------------------------\nLOAD     listed\nLIST     listed\nDELETE   listed\nDUMP     listed\nRESTORE  listed\nFLUSH    listed\nKILL     listed\nSTATS    listed\nLibraries: none loaded\nStats:\n  running_script\n  engines\nok   - server reachable\nok   - FUNCTION HELP works\nok   - FUNCTION LIST works\nok   - FUNCTION STATS works\nok   - bare FUNCTION rejected"
   },
   "checkedAt": "2026-12-04T15:52:42.123Z"
+ },
+ "FUNCTION LOAD": {
+  "hard": {
+   "title": "Idempotent bank library deploy with guarded transfers",
+   "summary": "Loads a validating Lua library with REPLACE, shows the error a plain FUNCTION LOAD gives for an existing library, and turns bad FCALL input into error replies.",
+   "files": [
+    {
+     "path": "bank_demo.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\nset -euo pipefail\nR=\"redis-cli\"\n\n# Library code. The shebang line names the library and is required.\nread -r -d '' LIB <<'LUA' || true\n#!lua name=bank\nredis.register_function('move', function(keys, args)\n  local amount = tonumber(args[1])\n  if not amount or amount <= 0 then\n    return redis.error_reply('ERR amount must be a positive number')\n  end\n  -- GET returns false for a missing key, so default to 0\n  local balance = tonumber(redis.call('GET', keys[1]) or '0')\n  if balance < amount then\n    return redis.error_reply('ERR insufficient funds')\n  end\n  redis.call('DECRBY', keys[1], amount)\n  return redis.call('INCRBY', keys[2], amount)\nend)\nLUA\n\n# REPLACE makes the first install idempotent across reruns. The reply is the library name.\necho \"install:   $($R FUNCTION LOAD REPLACE \"$LIB\")\"\n\n# Without REPLACE, loading a library name that already exists is rejected.\n# '|| true' keeps set -e from aborting if redis-cli exits non-zero on an error reply.\nout=$($R FUNCTION LOAD \"$LIB\" 2>&1 || true)\necho \"no REPLACE: $out\"\n\n# The deploy path uses REPLACE to swap the code in place.\necho \"redeploy:  $($R FUNCTION LOAD REPLACE \"$LIB\")\"\n\n$R SET acct:a 100 >/dev/null\n$R SET acct:b 0 >/dev/null\n\n# FCALL name numkeys key... arg...\ntransfer() {\n  local res\n  res=$($R FCALL move 2 acct:a acct:b \"$1\" 2>&1 || true)\n  echo \"move $1 -> $res\"\n}\ntransfer 30\ntransfer 500\ntransfer -5\n\necho \"acct:a=$($R GET acct:a) acct:b=$($R GET acct:b)\"\n"
+    }
+   ],
+   "run": "bash bank_demo.sh",
+   "output": "install:   bank\nno REPLACE: ERR Library 'bank' already exists\nredeploy:  bank\nmove 30 -> 30\nmove 500 -> ERR insufficient funds\nmove -5 -> ERR amount must be a positive number\nacct:a=70 acct:b=30"
+  },
+  "complex": {
+   "title": "Inventory reservation service backed by Redis functions",
+   "summary": "Deploys every library file in a project through FUNCTION LOAD REPLACE and checks the returned library name. A checkout flow then calls the named functions instead of resending the code.",
+   "files": [
+    {
+     "path": "config/redis.env",
+     "lang": "bash",
+     "code": "# Connection settings shared by the deploy and checkout scripts\nREDIS_HOST=127.0.0.1\nREDIS_PORT=6379\n"
+    },
+    {
+     "path": "lib/inventory.lua",
+     "lang": "bash",
+     "code": "#!lua name=inventory\n-- keys[1] = stock counter for a SKU, keys[2] = hold counter for one order\nlocal function qty_arg(args)\n  local qty = tonumber(args[1])\n  if not qty or qty <= 0 or qty % 1 ~= 0 then\n    return nil\n  end\n  return qty\nend\n\n-- Atomically move qty from stock into the order's hold. Returns the remaining stock.\nredis.register_function('reserve', function(keys, args)\n  local qty = qty_arg(args)\n  if not qty then\n    return redis.error_reply('ERR qty must be a positive integer')\n  end\n  local stock = tonumber(redis.call('GET', keys[1]) or '0')\n  if stock < qty then\n    return redis.error_reply('ERR out of stock')\n  end\n  redis.call('INCRBY', keys[2], qty)\n  return redis.call('DECRBY', keys[1], qty)\nend)\n\n-- Return everything held by an order to stock. Returns the new stock level.\nredis.register_function('release', function(keys, args)\n  local held = tonumber(redis.call('GET', keys[2]) or '0')\n  if held == 0 then\n    return tonumber(redis.call('GET', keys[1]) or '0')\n  end\n  redis.call('DEL', keys[2])\n  return redis.call('INCRBY', keys[1], held)\nend)\n"
+    },
+    {
+     "path": "scripts/deploy_functions.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\n# Loads every lib/*.lua library. Safe to rerun because it uses REPLACE.\nset -euo pipefail\nROOT=\"$(cd \"$(dirname \"$0\")/..\" && pwd)\"\nsource \"$ROOT/config/redis.env\"\n\nfor file in \"$ROOT\"/lib/*.lua; do\n  # The name declared in the shebang is what FUNCTION LOAD should return\n  expected=$(head -n1 \"$file\" | sed -n 's/^#!lua name=//p')\n  got=$(redis-cli -h \"$REDIS_HOST\" -p \"$REDIS_PORT\" \\\n    FUNCTION LOAD REPLACE \"$(cat \"$file\")\" 2>&1 || true)\n  if [ \"$got\" != \"$expected\" ]; then\n    echo \"deploy failed for $(basename \"$file\"): $got\" >&2\n    exit 1\n  fi\n  echo \"loaded library '$got' from $(basename \"$file\")\"\ndone\n"
+    },
+    {
+     "path": "scripts/checkout.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\nset -euo pipefail\nROOT=\"$(cd \"$(dirname \"$0\")/..\" && pwd)\"\nsource \"$ROOT/config/redis.env\"\nrc() { redis-cli -h \"$REDIS_HOST\" -p \"$REDIS_PORT\" \"$@\"; }\n\n# Functions persist in Redis, so deploying once is enough. Rerunning is harmless.\n\"$ROOT/scripts/deploy_functions.sh\"\n\nSKU=stock:sku-42\nrc SET \"$SKU\" 5 >/dev/null\nrc DEL hold:order-1 hold:order-2 >/dev/null\n\n# FCALL reserve 2 <stock key> <hold key> <qty>\nreserve() {\n  local out\n  out=$(rc FCALL reserve 2 \"$SKU\" \"hold:$1\" \"$2\" 2>&1 || true)\n  case \"$out\" in\n    ERR*) echo \"order $1: rejected ($out)\" ;;\n    *) echo \"order $1: reserved $2, stock left $out\" ;;\n  esac\n}\n\nrelease() {\n  echo \"order $1: released, stock now $(rc FCALL release 2 \"$SKU\" \"hold:$1\")\"\n}\n\nreserve order-1 2\nreserve order-2 5\nreserve order-2 0\nrelease order-1\nreserve order-2 5\n"
+    }
+   ],
+   "run": "bash scripts/checkout.sh",
+   "output": "loaded library 'inventory' from inventory.lua\norder order-1: reserved 2, stock left 3\norder order-2: rejected (ERR out of stock)\norder order-2: rejected (ERR qty must be a positive integer)\norder order-1: released, stock now 5\norder order-2: reserved 5, stock left 0"
+  },
+  "checkedAt": "2026-12-11T16:28:40.895Z"
  },
  "GEOADD": {
   "hard": {
@@ -1606,6 +1890,50 @@
   },
   "checkedAt": "2026-12-04T15:53:44.542Z"
  },
+ "HEXPIRE": {
+  "hard": {
+   "title": "Field TTL conditions and result codes",
+   "summary": "Uses the NX, XX, GT and LT conditions on one hash and decodes every HEXPIRE result code: 1, 0, 2 and -2. It also checks that the server is Redis 7.4 or later, reads TTLs with HTTL and clears one with HPERSIST.",
+   "files": [
+    {
+     "path": "hexpire_conditions.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\nset -euo pipefail\n\nKEY=session:demo\n\n# Field expiry needs Redis 7.4+; older servers only expire whole keys.\nver=$(redis-cli INFO server | tr -d '\\r' | awk -F: '/^redis_version/{print $2}')\nif [[ $(printf '%s\\n7.4.0\\n' \"$ver\" | sort -V | head -n1) != \"7.4.0\" ]]; then\n  echo \"Redis $ver has no per-field expiry (needs 7.4+)\" >&2\n  exit 1\nfi\n\n# Translate each per-field code returned by HEXPIRE.\nexplain() {\n  while read -r code; do\n    case \"$code\" in\n      1)  echo \"  1  expiry set\" ;;\n      0)  echo \"  0  condition not met\" ;;\n      2)  echo \"  2  field deleted (time 0 or past)\" ;;\n      -2) echo \" -2  no such field\" ;;\n      *)  echo \"  ?  $code\" ;;\n    esac\n  done\n}\n\nredis-cli DEL \"$KEY\" >/dev/null\nredis-cli HSET \"$KEY\" token abc123 refresh r-789 name Asha >/dev/null\n\necho \"NX 60s on token (no expiry yet):\"\nredis-cli HEXPIRE \"$KEY\" 60 NX FIELDS 1 token | explain\n\necho \"NX again (token already has one):\"\nredis-cli HEXPIRE \"$KEY\" 120 NX FIELDS 1 token | explain\n\necho \"GT 30s (earlier than current 60s):\"\nredis-cli HEXPIRE \"$KEY\" 30 GT FIELDS 1 token | explain\n\necho \"XX on refresh (it has no expiry):\"\nredis-cli HEXPIRE \"$KEY\" 90 XX FIELDS 1 refresh | explain\n\n# One call can cover several fields, and it returns one code per field in order.\necho \"LT 45s on token plus a missing field:\"\nredis-cli HEXPIRE \"$KEY\" 45 LT FIELDS 2 token ghost | explain\n\necho \"0 seconds on refresh:\"\nredis-cli HEXPIRE \"$KEY\" 0 FIELDS 1 refresh | explain\n\necho \"HTTL token:\"; redis-cli HTTL \"$KEY\" FIELDS 1 token\necho \"HPERSIST token, then remaining fields:\"\nredis-cli HPERSIST \"$KEY\" FIELDS 1 token >/dev/null\nredis-cli HGETALL \"$KEY\"\n"
+    }
+   ],
+   "run": "bash hexpire_conditions.sh",
+   "output": "NX 60s on token (no expiry yet):\n  1  expiry set\nNX again (token already has one):\n  0  condition not met\nGT 30s (earlier than current 60s):\n  0  condition not met\nXX on refresh (it has no expiry):\n  0  condition not met\nLT 45s on token plus a missing field:\n  1  expiry set\n -2  no such field\n0 seconds on refresh:\n  2  field deleted (time 0 or past)\nHTTL token:\n45\nHPERSIST token, then remaining fields:\ntoken\nabc123\nname\nAsha"
+  },
+  "complex": {
+   "title": "OTP login with expiring session fields",
+   "summary": "A small OTP login module that keeps one user hash. The otp and token fields expire on their own while the profile field stays, refresh uses GT and logout uses a 0-second expiry, and a test checks real expiry.",
+   "files": [
+    {
+     "path": "config.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\n# Connection and TTL settings shared by the app and tests.\nREDIS_HOST=${REDIS_HOST:-127.0.0.1}\nREDIS_PORT=${REDIS_PORT:-6379}\nOTP_TTL=${OTP_TTL:-300}       # seconds a one-time code stays valid\nSESSION_TTL=${SESSION_TTL:-3600}\n\nrcli() { redis-cli -h \"$REDIS_HOST\" -p \"$REDIS_PORT\" \"$@\"; }\n"
+    },
+    {
+     "path": "lib/otp.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\n# user:<id> hash: name (permanent), otp and token (each with its own TTL).\n\nuser_key() { echo \"user:$1\"; }\n\nissue_otp() {\n  local key code res\n  key=$(user_key \"$1\")\n  code=$(printf '%06d' $(( (RANDOM * 32768 + RANDOM) % 1000000 )))\n  rcli HSET \"$key\" otp \"$code\" >/dev/null\n  # Only otp expires; name and any live token keep their own lifetimes.\n  res=$(rcli HEXPIRE \"$key\" \"$OTP_TTL\" FIELDS 1 otp)\n  [[ \"$res\" == \"1\" ]] || { echo \"could not set otp ttl (code $res)\" >&2; return 1; }\n  echo \"$code\"\n}\n\nverify_otp() {\n  local key stored token\n  key=$(user_key \"$1\")\n  stored=$(rcli HGET \"$key\" otp)\n  if [[ -z \"$stored\" ]]; then echo \"no otp: expired or never issued\" >&2; return 1; fi\n  if [[ \"$stored\" != \"$2\" ]]; then echo \"wrong otp\" >&2; return 1; fi\n  rcli HDEL \"$key\" otp >/dev/null   # codes are single use\n  token=$(head -c 16 /dev/urandom | od -An -tx1 | tr -d ' \\n')\n  rcli HSET \"$key\" token \"$token\" >/dev/null\n  rcli HEXPIRE \"$key\" \"$SESSION_TTL\" FIELDS 1 token >/dev/null\n  echo \"$token\"\n}\n\nrefresh_session() {\n  local res\n  # GT pushes the expiry only later, so it never shortens a session.\n  res=$(rcli HEXPIRE \"$(user_key \"$1\")\" \"$SESSION_TTL\" GT FIELDS 1 token)\n  case \"$res\" in\n    1)  echo \"extended\" ;;\n    0)  echo \"kept (current expiry is already later)\" ;;\n    -2) echo \"no active session\" >&2; return 1 ;;\n    *)  echo \"unexpected code $res\" >&2; return 1 ;;\n  esac\n}\n\nlogout() {\n  local res\n  # A 0-second expiry deletes the field right away (code 2).\n  res=$(rcli HEXPIRE \"$(user_key \"$1\")\" 0 FIELDS 1 token)\n  case \"$res\" in\n    2)  echo \"logged out\" ;;\n    -2) echo \"no active session\" ;;\n    *)  echo \"unexpected code $res\" >&2; return 1 ;;\n  esac\n}\n\nsession_ttl() { rcli HTTL \"$(user_key \"$1\")\" FIELDS 1 token; }\n"
+    },
+    {
+     "path": "bin/demo.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\nset -euo pipefail\ncd \"$(dirname \"$0\")/..\"\nsource config.sh\nsource lib/otp.sh\n\nUSER=42\nrcli DEL \"$(user_key $USER)\" >/dev/null\nrcli HSET \"$(user_key $USER)\" name Asha >/dev/null\n\ncode=$(issue_otp $USER)\necho \"issued OTP for $USER: $code\"\n\nif ! verify_otp $USER not-a-code 2>/dev/null; then echo \"bad code rejected\"; fi\n\ntoken=$(verify_otp $USER \"$code\")\necho \"login ok, token ${token:0:8}...\"\n\necho \"refresh: $(refresh_session $USER)\"\necho \"token ttl: $(session_ttl $USER)s\"\necho \"logout: $(logout $USER)\"\n\n# After logout the token field is gone, so GT reports -2.\nif ! refresh_session $USER 2>/dev/null; then echo \"refresh after logout: rejected\"; fi\n\necho \"profile kept: $(rcli HGET \"$(user_key $USER)\" name)\"\n"
+    },
+    {
+     "path": "test/otp_expiry_test.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\nset -euo pipefail\ncd \"$(dirname \"$0\")/..\"\nOTP_TTL=1 source config.sh   # 1-second codes so the test is fast\nsource lib/otp.sh\n\nKEY=$(user_key test)\nrcli DEL \"$KEY\" >/dev/null\nrcli HSET \"$KEY\" name Tester >/dev/null\n\ncode=$(issue_otp test)\nsleep 2\n\nif verify_otp test \"$code\" 2>/dev/null; then\n  echo \"FAIL: expired otp was accepted\"; exit 1\nfi\n[[ $(rcli HGET \"$KEY\" name) == \"Tester\" ]] || { echo \"FAIL: name field lost\"; exit 1; }\necho \"PASS: otp field expired, name field kept\"\n"
+    }
+   ],
+   "run": "bash bin/demo.sh && bash test/otp_expiry_test.sh",
+   "output": "issued OTP for 42: 518203\nbad code rejected\nlogin ok, token 3f9a07c1...\nrefresh: extended\ntoken ttl: 3600s\nlogout: logged out\nrefresh after logout: rejected\nprofile kept: Asha\nPASS: otp field expired, name field kept"
+  },
+  "checkedAt": "2026-12-11T16:26:28.248Z"
+ },
  "HGET": {
   "hard": {
    "title": "Safe profile lookup with nil handling in redis-cli",
@@ -1693,6 +2021,89 @@
    "output": "profile:1 (3 fields): {\"name\":\"Ada\",\"language\":\"Redis\",\"team\":\"platform\"}\nprofile:2 (2 fields): {\"name\":\"Linus\",\"language\":\"C\"}\nprofile:3: no data"
   },
   "checkedAt": "2026-12-04T15:53:49.229Z"
+ },
+ "HGETDEL": {
+  "hard": {
+   "title": "Draining a session hash field by field with HGETDEL",
+   "summary": "Fetches and deletes several fields in one call, maps nil replies for missing fields, and shows that removing the last field deletes the key so later reads return nil.",
+   "files": [
+    {
+     "path": "hgetdel_demo.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\nset -euo pipefail\n\nKEY=\"session:demo\"\n\n# Fail early with a clear message if Redis is not reachable.\nif ! redis-cli PING >/dev/null 2>&1; then\n  echo \"Redis is not reachable on the default host/port\" >&2\n  exit 1\nfi\n\n# Print each requested field next to its value, or (nil) if the reply line is empty.\n# When its output is captured, redis-cli uses raw mode and prints a nil reply as an empty line.\n# Note: raw mode cannot tell an empty-string value from nil. This demo stores no empty values.\nshow() {\n  local -n names=$1 values=$2\n  for i in \"${!names[@]}\"; do\n    local v=\"${values[$i]:-}\"\n    if [[ -z \"$v\" ]]; then\n      echo \"${names[$i]} -> (nil)\"\n    else\n      echo \"${names[$i]} -> $v\"\n    fi\n  done\n}\n\nredis-cli DEL \"$KEY\" >/dev/null\nredis-cli HSET \"$KEY\" token abc123 csrf x9y8 theme dark >/dev/null\necho \"Hash has $(redis-cli HLEN \"$KEY\") fields\"\n\n# Read and delete three fields atomically. The 'missing_field' field does not exist, so it comes back as nil.\nfields=(token csrf missing_field)\nmapfile -t vals < <(redis-cli HGETDEL \"$KEY\" FIELDS 3 \"${fields[@]}\")\nshow fields vals\necho \"Remaining fields: $(redis-cli HLEN \"$KEY\")\"\n\n# Removing the last field also deletes the key itself.\nlast=(theme)\nmapfile -t vals < <(redis-cli HGETDEL \"$KEY\" FIELDS 1 \"${last[@]}\")\nshow last vals\necho \"Key exists after last field removed: $(redis-cli EXISTS \"$KEY\")\"\n\n# Read-once: a second HGETDEL finds nothing to return.\nagain=(token)\nmapfile -t vals < <(redis-cli HGETDEL \"$KEY\" FIELDS 1 \"${again[@]}\")\necho -n \"Second read of \"\nshow again vals\n"
+    }
+   ],
+   "run": "bash hgetdel_demo.sh",
+   "output": "Hash has 3 fields\ntoken -> abc123\ncsrf -> x9y8\nmissing_field -> (nil)\nRemaining fields: 1\ntheme -> dark\nKey exists after last field removed: 0\nSecond read of token -> (nil)"
+  },
+  "complex": {
+   "title": "Single-use login codes (OTP) backed by HGETDEL",
+   "summary": "A small OTP module in which verification reads and burns a code in one atomic step, so a replayed, raced or wrong guess can never reuse it. When the last field goes, the key cleans itself up.",
+   "files": [
+    {
+     "path": "config.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\n# Connection and policy settings. Each one can be overridden from the environment.\nREDIS_HOST=\"${REDIS_HOST:-127.0.0.1}\"\nREDIS_PORT=\"${REDIS_PORT:-6379}\"\n# Seconds a login code stays valid.\nOTP_MAX_AGE=\"${OTP_MAX_AGE:-300}\"\n"
+    },
+    {
+     "path": "lib/otp.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\n# OTP module: otp_issue stores a code, and otp_verify consumes it exactly once.\nsource \"$(dirname \"${BASH_SOURCE[0]}\")/../config.sh\"\n\nrcli() { redis-cli -h \"$REDIS_HOST\" -p \"$REDIS_PORT\" \"$@\"; }\n\nrequire_redis() {\n  if ! rcli PING >/dev/null 2>&1; then\n    echo \"cannot reach Redis at $REDIS_HOST:$REDIS_PORT\" >&2\n    exit 1\n  fi\n}\n\n# Store a fresh 6-digit code as a hash: otp:<user> {code, issued_at}.\notp_issue() {\n  local user=$1 code\n  code=$(printf '%06d' $(( (RANDOM * 32768 + RANDOM) % 1000000 )))\n  rcli HSET \"otp:$user\" code \"$code\" issued_at \"$(date +%s)\" >/dev/null\n  # Safety net: codes that are never verified still disappear eventually.\n  rcli EXPIRE \"otp:$user\" \"$OTP_MAX_AGE\" >/dev/null\n  echo \"$code\"\n}\n\n# Return codes: 0 accepted, 1 wrong code, 2 no pending code, 3 expired.\notp_verify() {\n  local user=$1 submitted=$2 reply stored issued now\n  # HGETDEL reads both fields and deletes them atomically, so no other\n  # verifier can see this code. Deleting the last field also removes otp:<user>.\n  mapfile -t reply < <(rcli HGETDEL \"otp:$user\" FIELDS 2 code issued_at)\n  stored=\"${reply[0]:-}\"   # an empty line is nil, meaning the field is missing\n  issued=\"${reply[1]:-}\"\n\n  if [[ -z \"$stored\" || -z \"$issued\" ]]; then\n    return 2\n  fi\n  now=$(date +%s)\n  if (( now - issued > OTP_MAX_AGE )); then\n    return 3\n  fi\n  # The code is already consumed whether or not it matches: one attempt per code.\n  if [[ \"$stored\" != \"$submitted\" ]]; then\n    return 1\n  fi\n  return 0\n}\n"
+    },
+    {
+     "path": "demo.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\nset -euo pipefail\ncd \"$(dirname \"$0\")\"\nsource lib/otp.sh\nrequire_redis\n\n# Run a verification and print the outcome in plain words.\nreport() {\n  local status=0\n  otp_verify \"$1\" \"$2\" || status=$?\n  case $status in\n    0) echo \"  $1 submits $2 -> accepted\" ;;\n    1) echo \"  $1 submits $2 -> rejected (wrong code, code burned)\" ;;\n    2) echo \"  $1 submits $2 -> rejected (no pending code)\" ;;\n    3) echo \"  $1 submits $2 -> rejected (code expired)\" ;;\n  esac\n}\n\nrcli DEL otp:alice otp:bob >/dev/null\n\necho \"1) A wrong guess burns the code\"\ncode=$(otp_issue alice)\necho \"  issued $code to alice\"\nreport alice 000000\nreport alice \"$code\"\n\necho \"2) A correct code works exactly once\"\ncode=$(otp_issue alice)\necho \"  issued $code to alice\"\nreport alice \"$code\"\nreport alice \"$code\"\necho \"  otp:alice still exists: $(rcli EXISTS otp:alice)\"\n\necho \"3) A stale code is refused\"\ncode=$(otp_issue bob)\n# Backdate issued_at so the code looks older than OTP_MAX_AGE.\nrcli HSET otp:bob issued_at $(( $(date +%s) - OTP_MAX_AGE - 1 )) >/dev/null\nreport bob \"$code\"\necho \"  otp:bob still exists: $(rcli EXISTS otp:bob)\"\n"
+    }
+   ],
+   "run": "bash demo.sh",
+   "output": "1) A wrong guess burns the code\n  issued 482913 to alice\n  alice submits 000000 -> rejected (wrong code, code burned)\n  alice submits 482913 -> rejected (no pending code)\n2) A correct code works exactly once\n  issued 077154 to alice\n  alice submits 077154 -> accepted\n  alice submits 077154 -> rejected (no pending code)\n  otp:alice still exists: 0\n3) A stale code is refused\n  bob submits 630298 -> rejected (code expired)\n  otp:bob still exists: 0"
+  },
+  "checkedAt": "2026-12-11T16:26:53.006Z"
+ },
+ "HGETEX": {
+  "hard": {
+   "title": "Session TTL control with every HGETEX expiry option",
+   "summary": "Runs HGETEX with EX, PX, EXAT, PXAT, PERSIST and no option at all, derives numfields from the field list, shows nil for missing or expired fields, and reports error replies such as WRONGTYPE.",
+   "files": [
+    {
+     "path": "hgetex_demo.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\n# hgetex_demo.sh: read hash fields while setting, changing or removing their TTL.\nset -uo pipefail\nR=(redis-cli -h \"${REDIS_HOST:-127.0.0.1}\" -p \"${REDIS_PORT:-6379}\")\nKEY=\"session:9\"\n\n\"${R[@]}\" DEL \"$KEY\" session:bad >/dev/null\n\"${R[@]}\" HSET \"$KEY\" user alice role admin theme dark >/dev/null\n\n# Usage: hgetex <key> [expiry option...] -- <field...>\nhgetex() {\n  local key=$1; shift\n  local opts=() fields=() out vals i\n  while [[ $# -gt 0 && $1 != \"--\" ]]; do opts+=(\"$1\"); shift; done\n  shift\n  fields=(\"$@\")\n  # numfields comes from the list itself, so it always matches the number of fields given\n  if ! out=$(\"${R[@]}\" HGETEX \"$key\" ${opts[@]+\"${opts[@]}\"} FIELDS \"${#fields[@]}\" \"${fields[@]}\" 2>&1) \\\n     || [[ $out == ERR* || $out == WRONGTYPE* ]]; then\n    echo \"  HGETEX failed: $out\"; return 1\n  fi\n  mapfile -t vals <<< \"$out\"\n  for i in \"${!fields[@]}\"; do\n    # In raw mode redis-cli prints a nil reply as an empty line, so empty means the field is missing\n    printf '  %-8s = %s\\n' \"${fields[$i]}\" \"${vals[$i]:-(nil)}\"\n  done\n}\n\n# Show the remaining TTL in seconds for each field (-1 = no expiry)\nttl() {\n  local f line=\"  ttl(s):\"\n  for f in \"$@\"; do line+=\" $f=$(\"${R[@]}\" HTTL \"$KEY\" FIELDS 1 \"$f\")\"; done\n  echo \"$line\"\n}\n\necho \"EX 1800 on user, role:\"\nhgetex \"$KEY\" EX 1800 -- user role; ttl user role\n\necho \"PX 1500 on theme, then wait 2s:\"\nhgetex \"$KEY\" PX 1500 -- theme\nsleep 2\nhgetex \"$KEY\" -- theme   # no option: a plain read, and the field has expired\n\necho \"EXAT now+1h on role:\"\nhgetex \"$KEY\" EXAT $(( $(date +%s) + 3600 )) -- role; ttl role\n\necho \"PXAT now+10min on user:\"\nhgetex \"$KEY\" PXAT $(( ($(date +%s) + 600) * 1000 )) -- user; ttl user\n\necho \"PERSIST on user, role:\"\nhgetex \"$KEY\" PERSIST -- user role; ttl user role\n\necho \"Missing field:\"\nhgetex \"$KEY\" EX 60 -- user nickname\n\necho \"Key that is not a hash:\"\n\"${R[@]}\" SET session:bad plain-string >/dev/null\nhgetex session:bad EX 60 -- user\n"
+    }
+   ],
+   "run": "bash hgetex_demo.sh",
+   "output": "EX 1800 on user, role:\n  user     = alice\n  role     = admin\n  ttl(s): user=1800 role=1800\nPX 1500 on theme, then wait 2s:\n  theme    = dark\n  theme    = (nil)\nEXAT now+1h on role:\n  role     = admin\n  ttl(s): role=3600\nPXAT now+10min on user:\n  user     = alice\n  ttl(s): user=600\nPERSIST on user, role:\n  user     = alice\n  role     = admin\n  ttl(s): user=-1 role=-1\nMissing field:\n  user     = alice\n  nickname = (nil)\nKey that is not a hash:\n  HGETEX failed: WRONGTYPE Operation against a key holding the wrong kind of value"
+  },
+  "complex": {
+   "title": "Sliding-expiry session store with remember-me and CSRF tokens",
+   "summary": "Builds a small session module in which HGETEX reads the login and extends its idle TTL atomically on every request, uses PERSIST for remember-me, EXAT for a fixed logout time and PX for a short-lived CSRF token, and checks all of it with a test script.",
+   "files": [
+    {
+     "path": "config/session.env",
+     "lang": "bash",
+     "code": "# config/session.env: settings shared by the library, request handler and tests\nREDIS_HOST=${REDIS_HOST:-127.0.0.1}\nREDIS_PORT=${REDIS_PORT:-6379}\n# Idle window: every authenticated request pushes expiry this far into the future\nSESSION_IDLE_SECONDS=1800\n# CSRF tokens live only briefly; kept at 1s here so the test can watch one expire\nCSRF_TTL_MS=1000\n"
+    },
+    {
+     "path": "lib/session.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\n# lib/session.sh: session store in one Redis hash per session, with per-field TTLs.\nSESSION_ROOT=\"$(cd \"$(dirname \"${BASH_SOURCE[0]}\")/..\" && pwd)\"\nsource \"$SESSION_ROOT/config/session.env\"\n\nrcli() { redis-cli -h \"$REDIS_HOST\" -p \"$REDIS_PORT\" \"$@\"; }\nsession_key() { printf 'session:%s' \"$1\"; }\n\n# Treat redis-cli failures and error replies the same way\nis_error() { [[ $1 == ERR* || $1 == WRONGTYPE* ]]; }\n\nsession_create() {\n  local key; key=$(session_key \"$1\")\n  rcli HSET \"$key\" user \"$2\" role \"$3\" >/dev/null\n  # Only the side effect matters here: start the idle TTL on both fields\n  rcli HGETEX \"$key\" EX \"$SESSION_IDLE_SECONDS\" FIELDS 2 user role >/dev/null\n}\n\n# Read user and role and slide the idle TTL in one atomic round trip.\n# Prints \"user role\". Returns 1 if the session is gone, 2 on a Redis error.\nsession_touch() {\n  local out vals\n  out=$(rcli HGETEX \"$(session_key \"$1\")\" EX \"$SESSION_IDLE_SECONDS\" FIELDS 2 user role 2>&1) || { echo \"$out\" >&2; return 2; }\n  is_error \"$out\" && { echo \"$out\" >&2; return 2; }\n  mapfile -t vals <<< \"$out\"\n  # A nil reply (an empty line in raw mode) means the field expired or never existed\n  [[ -z ${vals[0]:-} || -z ${vals[1]:-} ]] && return 1\n  printf '%s %s\\n' \"${vals[0]}\" \"${vals[1]}\"\n}\n\n# Remember me: remove the expiry so the login survives idle time\nsession_remember() {\n  rcli HGETEX \"$(session_key \"$1\")\" PERSIST FIELDS 2 user role >/dev/null\n}\n\n# Log out at a fixed unix time. A later session_touch replaces this with the idle window,\n# so callers use it for sessions that are about to end.\nsession_expire_at() {\n  rcli HGETEX \"$(session_key \"$1\")\" EXAT \"$2\" FIELDS 2 user role >/dev/null\n}\n\n# Issue a CSRF token next to the login, with its own TTL independent of user/role\nsession_issue_csrf() {\n  local key token\n  key=$(session_key \"$1\")\n  token=$(head -c 12 /dev/urandom | od -An -tx1 | tr -d ' \\n')\n  rcli HSET \"$key\" csrf \"$token\" >/dev/null\n  # Set the expiry and return the stored value in the same command\n  rcli HGETEX \"$key\" PX \"$CSRF_TTL_MS\" FIELDS 1 csrf\n}\n\nsession_check_csrf() {\n  local got\n  # No expiry option: a plain read that leaves the token's TTL unchanged\n  got=$(rcli HGETEX \"$(session_key \"$1\")\" FIELDS 1 csrf)\n  [[ -n $got && $got == \"$2\" ]]\n}\n\nsession_ttl() { rcli HTTL \"$(session_key \"$1\")\" FIELDS 2 user role | paste -sd' ' -; }\n"
+    },
+    {
+     "path": "bin/handle_request.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\n# bin/handle_request.sh <session-id> [csrf-token]: simulate an authenticated HTTP request.\nset -uo pipefail\nsource \"$(dirname \"$0\")/../lib/session.sh\"\n\nsid=$1\ncsrf=${2:-}\n\nwho=$(session_touch \"$sid\"); rc=$?\ncase $rc in\n  1) echo \"401 session $sid expired or unknown\"; exit 1 ;;\n  2) echo \"500 session store error\"; exit 2 ;;\nesac\nread -r user role <<< \"$who\"\n\n# State-changing requests carry a CSRF token that must still be live\nif [[ -n $csrf ]] && ! session_check_csrf \"$sid\" \"$csrf\"; then\n  echo \"403 bad or expired CSRF token for $user\"; exit 1\nfi\n\necho \"200 hello $user ($role), ttl now $(session_ttl \"$sid\")\"\n"
+    },
+    {
+     "path": "tests/session_test.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\n# tests/session_test.sh: end-to-end checks against a local Redis 8+\nset -uo pipefail\ncd \"$(dirname \"$0\")/..\"\nsource lib/session.sh\n\npass=0; fail=0\ncheck() {\n  local name=$1; shift\n  if \"$@\"; then echo \"ok   $name\"; pass=$((pass + 1)); else echo \"FAIL $name\"; fail=$((fail + 1)); fi\n}\n# True if the handler's response starts with the expected status code\nrequest_starts() { local want=$1; shift; [[ $(bash bin/handle_request.sh \"$@\" 2>/dev/null) == \"$want\"* ]]; }\n\nrcli DEL session:t1 session:t2 session:t3 session:bad >/dev/null\n\nsession_create t1 alice admin\ncheck \"touch returns user and role\" [ \"$(session_touch t1)\" = \"alice admin\" ]\ncheck \"touch sets 1800s idle TTL on both fields\" [ \"$(session_ttl t1)\" = \"1800 1800\" ]\ncheck \"unknown session gives 401\" request_starts 401 nope\n\nsession_remember t1\ncheck \"remember me removes expiry\" [ \"$(session_ttl t1)\" = \"-1 -1\" ]\n\nsession_create t2 bob viewer\nsession_expire_at t2 $(( $(date +%s) + 2 ))\nsleep 3\ncheck \"session past its EXAT deadline gives 401\" request_starts 401 t2\n\nsession_create t3 carol editor\ntoken=$(session_issue_csrf t3)\ncheck \"fresh CSRF token accepted\" request_starts 200 t3 \"$token\"\nsleep 1.2\ncheck \"CSRF token rejected after its PX window\" request_starts 403 t3 \"$token\"\n\nrcli SET session:bad not-a-hash >/dev/null\ncheck \"wrong-type key surfaces as 500\" request_starts 500 bad\n\necho \"$pass passed, $fail failed\"\n[[ $fail -eq 0 ]]\n"
+    }
+   ],
+   "run": "bash tests/session_test.sh",
+   "output": "ok   touch returns user and role\nok   touch sets 1800s idle TTL on both fields\nok   unknown session gives 401\nok   remember me removes expiry\nok   session past its EXAT deadline gives 401\nok   fresh CSRF token accepted\nok   CSRF token rejected after its PX window\nok   wrong-type key surfaces as 500\n8 passed, 0 failed"
+  },
+  "checkedAt": "2026-12-11T16:26:58.355Z"
  },
  "HINCRBY": {
   "hard": {
@@ -1992,6 +2403,45 @@
   },
   "checkedAt": "2026-12-04T15:54:16.708Z"
  },
+ "HSETEX": {
+  "hard": {
+   "title": "Session hash with conditional, expiring fields",
+   "summary": "Runs HSETEX with FNX, FXX, EX, PX, EXAT and KEEPTTL against one hash, and checks the 1/0 reply to report when a condition blocked the write.",
+   "files": [
+    {
+     "path": "hsetex_conditions.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\n# Shows each HSETEX condition and expiry option, and treats a 0 reply as a skipped write.\nset -euo pipefail\n\nKEY=\"session:demo\"\nredis-cli DEL \"$KEY\" >/dev/null   # start from an empty hash\n\n# Runs HSETEX with the given args and prints whether the write happened.\n# Output is piped (not a TTY), so redis-cli prints a bare 1 or 0.\nhsetex() {\n  local label=$1; shift\n  local reply\n  reply=$(redis-cli HSETEX \"$KEY\" \"$@\")\n  if [ \"$reply\" = \"1\" ]; then\n    echo \"$label: written\"\n  else\n    echo \"$label: skipped (condition failed)\"\n  fi\n}\n\n# FNX: none of the fields exist yet, so both are set with a 300s expiry.\nhsetex \"1 FNX token+csrf\" FNX EX 300 FIELDS 2 token abc csrf x1\n\n# FNX fails as a whole: csrf already exists, so nonce is NOT written either.\nhsetex \"2 FNX csrf+nonce (csrf exists)\" FNX EX 300 FIELDS 2 csrf x2 nonce n1\n\n# FXX fails as a whole: nonce is missing, so token keeps its old value.\nhsetex \"3 FXX token+nonce (nonce missing)\" FXX PX 60000 FIELDS 2 token def nonce n1\n\n# FXX succeeds. KEEPTTL keeps token's existing 300s expiry instead of clearing it.\nhsetex \"4 FXX KEEPTTL token\" FXX KEEPTTL FIELDS 1 token def\n\n# No condition. EXAT takes an absolute unix timestamp: one hour from now.\nhsetex \"5 EXAT nonce\" EXAT \"$(( $(date +%s) + 3600 ))\" FIELDS 1 nonce n1\n\n# Final state of the hash.\nfor f in token csrf nonce; do\n  echo \"$f=$(redis-cli HGET \"$KEY\" \"$f\")\"\ndone"
+    }
+   ],
+   "run": "bash hsetex_conditions.sh",
+   "output": "1 FNX token+csrf: written\n2 FNX csrf+nonce (csrf exists): skipped (condition failed)\n3 FXX token+nonce (nonce missing): skipped (condition failed)\n4 FXX KEEPTTL token: written\n5 EXAT nonce: written\ntoken=def\ncsrf=x1\nnonce=n1"
+  },
+  "complex": {
+   "title": "Password-reset tokens stored as expiring hash fields",
+   "summary": "Builds a small password-reset feature. FNX blocks duplicate pending resets, FXX with KEEPTTL rotates a token without extending its deadline, and the token fields expire automatically.",
+   "files": [
+    {
+     "path": "config/reset.env",
+     "lang": "bash",
+     "code": "# Connection settings and reset-token policy, sourced by the scripts.\nREDIS_HOST=\"${REDIS_HOST:-127.0.0.1}\"\nREDIS_PORT=\"${REDIS_PORT:-6379}\"\n\n# How long a reset link stays valid, in seconds.\nRESET_TTL_SECONDS=600\n\n# Reset fields live inside each user's existing profile hash.\nRESET_KEY_PREFIX=\"user:\""
+    },
+    {
+     "path": "lib/reset_tokens.sh",
+     "lang": "bash",
+     "code": "# Reset-token operations. The caller must source config/reset.env first.\n\nrcli() { redis-cli -h \"$REDIS_HOST\" -p \"$REDIS_PORT\" \"$@\"; }\n\nnew_token() { openssl rand -hex 8; }\n\n# Prints a new token. Returns 1 if a reset is already pending.\nissue_reset_token() {\n  local key=\"${RESET_KEY_PREFIX}$1\" tok reply\n  tok=$(new_token)\n  # FNX: write only if neither field exists, so a pending reset is never replaced.\n  # Once both fields expire after RESET_TTL_SECONDS, FNX allows a new reset.\n  reply=$(rcli HSETEX \"$key\" FNX EX \"$RESET_TTL_SECONDS\" \\\n    FIELDS 2 reset_token \"$tok\" reset_issued_at \"$(date +%s)\")\n  [ \"$reply\" = \"1\" ] || return 1\n  echo \"$tok\"\n}\n\n# Replaces the token of a pending reset and keeps its original deadline.\n# Returns 1 if no reset is pending.\nrotate_reset_token() {\n  local key=\"${RESET_KEY_PREFIX}$1\" tok reply\n  tok=$(new_token)\n  # FXX: write only if both fields exist. KEEPTTL keeps the current expiry.\n  reply=$(rcli HSETEX \"$key\" FXX KEEPTTL \\\n    FIELDS 2 reset_token \"$tok\" reset_issued_at \"$(date +%s)\")\n  [ \"$reply\" = \"1\" ] || return 1\n  echo \"$tok\"\n}\n\n# Accepts the token once, then deletes the reset fields.\nconfirm_reset() {\n  local key=\"${RESET_KEY_PREFIX}$1\" given=$2 stored\n  stored=$(rcli HGET \"$key\" reset_token)   # empty if missing or expired\n  [ -n \"$stored\" ] && [ \"$stored\" = \"$given\" ] || return 1\n  rcli HDEL \"$key\" reset_token reset_issued_at >/dev/null\n}"
+    },
+    {
+     "path": "main.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\n# Runs the password-reset flow end to end against a local Redis.\nset -euo pipefail\ncd \"$(dirname \"$0\")\"\nsource config/reset.env\nsource lib/reset_tokens.sh\n\nrcli DEL user:42 user:7 >/dev/null\nrcli HSET user:42 email ana@example.com >/dev/null   # existing profile field\n\nif first=$(issue_reset_token 42); then echo \"issue #42: issued\"; fi\n\nif issue_reset_token 42 >/dev/null; then echo \"issue #42 again: issued\"\nelse echo \"issue #42 again: skipped, reset already pending\"; fi\n\nif rotate_reset_token 7 >/dev/null; then echo \"rotate #7: rotated\"\nelse echo \"rotate #7: skipped, no pending reset\"; fi\n\nif current=$(rotate_reset_token 42); then\n  echo \"rotate #42: rotated, original ${RESET_TTL_SECONDS}s deadline kept\"\nfi\n\nif confirm_reset 42 \"$first\"; then echo \"confirm #42 with old token: accepted\"\nelse echo \"confirm #42 with old token: rejected\"; fi\n\nif confirm_reset 42 \"$current\"; then echo \"confirm #42 with current token: accepted\"; fi\n\n# The reset fields are gone and the email field is untouched, so FNX succeeds again.\nif issue_reset_token 42 >/dev/null; then echo \"issue #42 after confirm: issued\"; fi\necho \"profile email still: $(rcli HGET user:42 email)\""
+    }
+   ],
+   "run": "bash main.sh",
+   "output": "issue #42: issued\nissue #42 again: skipped, reset already pending\nrotate #7: skipped, no pending reset\nrotate #42: rotated, original 600s deadline kept\nconfirm #42 with old token: rejected\nconfirm #42 with current token: accepted\nissue #42 after confirm: issued\nprofile email still: ana@example.com"
+  },
+  "checkedAt": "2026-12-11T16:26:50.434Z"
+ },
  "HVALS": {
   "hard": {
    "title": "Safe value reader with empty-key handling",
@@ -2246,6 +2696,89 @@
   },
   "checkedAt": "2026-12-04T15:54:52.407Z"
  },
+ "JSON.GET": {
+  "hard": {
+   "title": "Profile reader script: single, multi-path and pretty-printed JSON.GET",
+   "summary": "Goes beyond a single call by combining the INDENT/NEWLINE/SPACE formatting options with $ paths, showing how the reply changes for one path versus several, and handling a path with no matches and a key that does not exist.",
+   "files": [
+    {
+     "path": "get_profile.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\n# Demonstrates JSON.GET options and reply shapes against a local Redis with RedisJSON.\nset -euo pipefail\n\n# --raw prints replies without redis-cli's quoting, so we see the JSON string as-is.\nR=(redis-cli --raw)\nKEY=\"user:1\"\n\n# Seed a document to read back (JSON.SET is only used for setup here).\n\"${R[@]}\" JSON.SET \"$KEY\" '$' '{\"name\":\"Ada\",\"tags\":[\"admin\",\"ops\"],\"address\":{\"city\":\"London\"}}' >/dev/null\n\necho \"== name only ==\"\n# A $ path always yields an array of matches, even for a single scalar.\n\"${R[@]}\" JSON.GET \"$KEY\" '$.name'\n\necho \"== name + tags (object keyed by path) ==\"\n# With several paths the reply becomes an object whose keys are the paths.\n\"${R[@]}\" JSON.GET \"$KEY\" '$.name' '$.tags'\n\necho \"== address, pretty ==\"\n# INDENT, NEWLINE and SPACE control formatting; $'\\n' passes a real newline.\n\"${R[@]}\" JSON.GET \"$KEY\" INDENT \"  \" NEWLINE $'\\n' SPACE \" \" '$.address'\n\n# Returns the matches for one path, or explains why there are none.\nget_path() {\n  local key=$1 path=$2 out\n  out=$(\"${R[@]}\" JSON.GET \"$key\" \"$path\")\n  if [[ -z \"$out\" ]]; then\n    # An empty reply means the key itself is absent.\n    echo \"$key: key not found\"\n  elif [[ \"$out\" == \"[]\" ]]; then\n    # An empty array means the key exists but the path matched nothing.\n    echo \"$path: no match\"\n  else\n    echo \"$out\"\n  fi\n}\n\necho \"== missing path ==\"\nget_path \"$KEY\" '$.email'\n\necho \"== missing key ==\"\nget_path \"user:404\" '$.name'\n"
+    }
+   ],
+   "run": "bash get_profile.sh",
+   "output": "== name only ==\n[\"Ada\"]\n== name + tags (object keyed by path) ==\n{\"$.name\":[\"Ada\"],\"$.tags\":[[\"admin\",\"ops\"]]}\n== address, pretty ==\n[\n  {\n    \"city\": \"London\"\n  }\n]\n== missing path ==\n$.email: no match\n== missing key ==\nuser:404: key not found"
+  },
+  "complex": {
+   "title": "User profile card CLI backed by RedisJSON",
+   "summary": "Builds a small CLI project where JSON.GET fetches only the fields a profile card needs in one multi-path call, parses the path-keyed reply with jq, handles missing users and fields, and exports a pretty-printed section.",
+   "files": [
+    {
+     "path": "config/redis.env",
+     "lang": "bash",
+     "code": "# Connection settings shared by every script in the project.\nREDIS_HOST=127.0.0.1\nREDIS_PORT=6379\nKEY_PREFIX=user:\n"
+    },
+    {
+     "path": "lib/profile.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\n# Profile helpers built on JSON.GET. Source this file; it does not run on its own.\n\nROOT_DIR=\"$(cd \"$(dirname \"${BASH_SOURCE[0]}\")/..\" && pwd)\"\n# shellcheck source=../config/redis.env\nsource \"$ROOT_DIR/config/redis.env\"\n\nrcli() {\n  redis-cli -h \"$REDIS_HOST\" -p \"$REDIS_PORT\" --raw \"$@\"\n}\n\n# Prints a one-line card for a user, fetching only the three fields it shows.\nprofile_card() {\n  local id=$1 reply\n  # Several paths in one call: the reply is an object keyed by path.\n  reply=$(rcli JSON.GET \"${KEY_PREFIX}${id}\" '$.name' '$.email' '$.tags')\n  if [[ -z \"$reply\" ]]; then\n    # Empty reply: no document stored under this key.\n    echo \"user $id: not found\" >&2\n    return 1\n  fi\n  # Each value is an array of matches; [0] is the match, or null when absent.\n  jq -r --arg id \"$id\" '\"#\\($id) \\(.[\"$.name\"][0] // \"?\") <\\(.[\"$.email\"][0] // \"no email\")> tags: \\((.[\"$.tags\"][0] // []) | join(\", \"))\"' <<<\"$reply\"\n}\n\n# Prints one section of the document in readable form for export or debugging.\nprofile_section_pretty() {\n  local id=$1 path=$2\n  rcli JSON.GET \"${KEY_PREFIX}${id}\" INDENT \"  \" NEWLINE $'\\n' SPACE \" \" \"$path\"\n}\n"
+    },
+    {
+     "path": "bin/seed.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\n# Loads sample users so the card CLI has data to read.\nset -euo pipefail\nsource \"$(dirname \"$0\")/../lib/profile.sh\"\n\nrcli JSON.SET \"${KEY_PREFIX}1\" '$' '{\"name\":\"Ada Lovelace\",\"email\":\"ada@example.com\",\"tags\":[\"admin\",\"ops\"],\"address\":{\"city\":\"London\",\"zip\":\"N1\"}}' >/dev/null\n# User 2 deliberately has no email, to exercise the \"no match\" case.\nrcli JSON.SET \"${KEY_PREFIX}2\" '$' '{\"name\":\"Linus\",\"tags\":[\"dev\"],\"address\":{\"city\":\"Helsinki\",\"zip\":\"00100\"}}' >/dev/null\n# Make sure user 3 does not exist, to exercise the \"missing key\" case.\nrcli DEL \"${KEY_PREFIX}3\" >/dev/null\n\necho \"seeded users 1 and 2\"\n"
+    },
+    {
+     "path": "bin/card.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\n# Entry point: prints profile cards for the given user ids, then exports user 1's address.\nset -uo pipefail\nsource \"$(dirname \"$0\")/../lib/profile.sh\"\n\nif [[ $# -eq 0 ]]; then\n  echo \"usage: $0 <user-id>...\" >&2\n  exit 2\nfi\n\nmissing=0\nfor id in \"$@\"; do\n  # A missing user is reported but does not stop the remaining cards.\n  profile_card \"$id\" || missing=$((missing + 1))\ndone\n\necho \"--- address export for user $1 ---\"\nprofile_section_pretty \"$1\" '$.address'\n\necho \"cards: $(( $# - missing )) shown, $missing missing\"\n"
+    }
+   ],
+   "run": "bash bin/seed.sh && bash bin/card.sh 1 2 3",
+   "output": "seeded users 1 and 2\n#1 Ada Lovelace <ada@example.com> tags: admin, ops\n#2 Linus <no email> tags: dev\nuser 3: not found\n--- address export for user 1 ---\n[\n  {\n    \"city\": \"London\",\n    \"zip\": \"N1\"\n  }\n]\ncards: 2 shown, 1 missing"
+  },
+  "checkedAt": "2026-12-11T16:27:07.547Z"
+ },
+ "JSON.SET": {
+  "hard": {
+   "title": "Conditional writes with NX and XX",
+   "summary": "Goes beyond plain overwrites by using JSON.SET's NX and XX flags on whole documents and on single paths, telling apart OK, the nil reply that means a flag stopped the write, and an error reply for a value that is not valid JSON.",
+   "files": [
+    {
+     "path": "nx_xx_demo.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\n# Demonstrates JSON.SET key path value [NX | XX] and how to read its reply.\nset -euo pipefail\n\nCLI=(redis-cli -h \"${REDIS_HOST:-127.0.0.1}\" -p \"${REDIS_PORT:-6379}\")\n\njset() {\n  local reply\n  # When stdout is not a terminal, redis-cli prints OK for success and an empty\n  # line for a nil reply. '|| true' keeps set -e from exiting on an error reply.\n  reply=$(\"${CLI[@]}\" JSON.SET \"$@\" 2>&1 || true)\n  local label=\"JSON.SET $1 $2 ${4:-}\"\n  case \"$reply\" in\n    OK) echo \"$label -> written\" ;;\n    \"\") echo \"$label -> skipped (nil: NX/XX condition not met)\" ;;\n    *)  echo \"$label -> error: $reply\" ;;\n  esac\n}\n\n# Start from a clean key so the script gives the same result on every run.\n\"${CLI[@]}\" DEL user:42 >/dev/null\n\n# XX on a key that does not exist yet: nothing to replace, so the reply is nil.\njset user:42 '$' '{\"name\":\"Ravi\",\"plan\":\"free\",\"logins\":0}' XX\n\n# NX creates the document only because the key is missing.\njset user:42 '$' '{\"name\":\"Ravi\",\"plan\":\"free\",\"logins\":0}' NX\n\n# A second NX at the root is refused, so the existing document is kept.\njset user:42 '$' '{\"name\":\"Someone else\"}' NX\n\n# XX on an existing path updates only that field.\njset user:42 '$.plan' '\"pro\"' XX\n\n# XX on a field that does not exist is refused instead of adding it.\njset user:42 '$.email' '\"ravi@example.com\"' XX\n\n# NX on a missing field adds it to the existing document.\njset user:42 '$.email' '\"ravi@example.com\"' NX\n\n# The value must be JSON. A bare word is not a JSON string, so Redis returns an error.\njset user:42 '$.name' 'Ravi'\n\necho \"final document: $(\"${CLI[@]}\" JSON.GET user:42 '$')\"\n"
+    }
+   ],
+   "run": "bash nx_xx_demo.sh",
+   "output": "JSON.SET user:42 $ XX -> skipped (nil: NX/XX condition not met)\nJSON.SET user:42 $ NX -> written\nJSON.SET user:42 $ NX -> skipped (nil: NX/XX condition not met)\nJSON.SET user:42 $.plan XX -> written\nJSON.SET user:42 $.email XX -> skipped (nil: NX/XX condition not met)\nJSON.SET user:42 $.email NX -> written\nJSON.SET user:42 $.name  -> error: ERR expected value at line 1 column 1\nfinal document: [{\"name\":\"Ravi\",\"plan\":\"pro\",\"logins\":0,\"email\":\"ravi@example.com\"}]"
+  },
+  "complex": {
+   "title": "User profile store backed by RedisJSON",
+   "summary": "Builds a small profile module in which JSON.SET with NX blocks duplicate signups and write-once fields, JSON.SET with XX refuses updates to unknown fields, and JSON.NUMINCRBY and JSON.ARRAPPEND change parts of the document atomically.",
+   "files": [
+    {
+     "path": "config/redis.env",
+     "lang": "bash",
+     "code": "# Connection settings and key namespace for the profile store.\nREDIS_HOST=127.0.0.1\nREDIS_PORT=6379\nKEY_PREFIX=profile\n"
+    },
+    {
+     "path": "lib/profile.sh",
+     "lang": "bash",
+     "code": "# shellcheck shell=bash\n# Profile store on RedisJSON. Source this file after loading config/redis.env.\n\n# Error replies are captured as text. '|| true' keeps callers that use set -e running.\nrcli() { redis-cli -h \"$REDIS_HOST\" -p \"$REDIS_PORT\" \"$@\" 2>&1 || true; }\n\nprofile_key() { printf '%s:%s' \"$KEY_PREFIX\" \"$1\"; }\n\n# Turns a shell string into a JSON string literal by escaping backslashes and quotes.\njson_str() {\n  local s=${1//\\\\/\\\\\\\\}\n  s=${s//\\\"/\\\\\\\"}\n  printf '\"%s\"' \"$s\"\n}\n\n# Arguments: id name email. Creates the whole document at the root path $.\nprofile_create() {\n  local doc reply\n  doc=$(printf '{\"name\":%s,\"email\":%s,\"plan\":\"free\",\"logins\":0,\"tags\":[]}' \\\n    \"$(json_str \"$2\")\" \"$(json_str \"$3\")\")\n  # NX writes only when the key does not exist, so a repeat signup cannot overwrite a profile.\n  reply=$(rcli JSON.SET \"$(profile_key \"$1\")\" '$' \"$doc\" NX)\n  [[ $reply == OK ]] || { echo \"signup rejected: $1 already exists\" >&2; return 1; }\n}\n\n# Arguments: id field json-value. Changes one existing field and leaves the rest of the document alone.\nprofile_update() {\n  local reply\n  # XX writes only when the path exists, so a misspelled field name is refused instead of added.\n  reply=$(rcli JSON.SET \"$(profile_key \"$1\")\" \"\\$.$2\" \"$3\" XX)\n  case $reply in\n    OK) return 0 ;;\n    \"\") echo \"update refused: $1 has no profile or no field '$2'\" >&2; return 1 ;;\n    *)  echo \"update failed: $reply\" >&2; return 2 ;;\n  esac\n}\n\n# Arguments: id field json-value. Sets a write-once field, such as a referral code.\nprofile_set_once() {\n  local reply\n  # NX on a path adds the field only if it is missing, so the first value is kept.\n  reply=$(rcli JSON.SET \"$(profile_key \"$1\")\" \"\\$.$2\" \"$3\" NX)\n  [[ $reply == OK ]] || { echo \"$1 already has '$2'; keeping the original\" >&2; return 1; }\n}\n\n# Atomic partial updates, so there is no read-modify-write race between clients.\nprofile_record_login() { rcli JSON.NUMINCRBY \"$(profile_key \"$1\")\" '$.logins' 1 >/dev/null; }\nprofile_add_tag() { rcli JSON.ARRAPPEND \"$(profile_key \"$1\")\" '$.tags' \"$(json_str \"$2\")\" >/dev/null; }\n\nprofile_show() { rcli JSON.GET \"$(profile_key \"$1\")\" '$'; }\n"
+    },
+    {
+     "path": "bin/signup.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\n# Runs a user through the signup flow: create, upgrade, record a referral, log in, tag.\nset -euo pipefail\n\nROOT=$(cd \"$(dirname \"$0\")/..\" && pwd)\n# set -a exports every variable the config file defines.\nset -a; source \"$ROOT/config/redis.env\"; set +a\nsource \"$ROOT/lib/profile.sh\"\n\n# Reset the demo user so each run starts the same way.\nrcli DEL \"$(profile_key u100)\" >/dev/null\n\nprofile_create u100 \"Mei Lin\" \"mei@example.com\" && echo \"created u100\"\n# A duplicate signup with the same id is rejected by NX.\nprofile_create u100 \"Impostor\" \"x@example.com\" || true\n\nprofile_update u100 plan \"$(json_str pro)\" && echo \"u100 upgraded to pro\"\n# The misspelled field is refused by XX instead of creating a stray 'plna' key.\nprofile_update u100 plna \"$(json_str pro)\" || true\n\nprofile_set_once u100 referral \"$(json_str SPRING24)\" && echo \"referral recorded\"\nprofile_set_once u100 referral \"$(json_str OTHER)\" || true\n\nprofile_record_login u100\nprofile_record_login u100\nprofile_add_tag u100 beta\n\necho \"profile: $(profile_show u100)\"\n"
+    }
+   ],
+   "run": "bash bin/signup.sh",
+   "output": "created u100\nsignup rejected: u100 already exists\nu100 upgraded to pro\nupdate refused: u100 has no profile or no field 'plna'\nreferral recorded\nu100 already has 'referral'; keeping the original\nprofile: [{\"name\":\"Mei Lin\",\"email\":\"mei@example.com\",\"plan\":\"pro\",\"logins\":2,\"tags\":[\"beta\"],\"referral\":\"SPRING24\"}]"
+  },
+  "checkedAt": "2026-12-11T16:27:17.308Z"
+ },
  "KEYS": {
   "hard": {
    "title": "Debug keyspace inspector with edge cases",
@@ -2372,6 +2905,55 @@
    "output": "{ status: 'inserted', length: 4 }\n{ status: 'inserted', length: 5 }\n{ status: 'track-not-found' }\n{ status: 'no-playlist' }\nOrder: Song A > Song B > Song C > Song D > Song E"
   },
   "checkedAt": "2026-12-04T15:55:12.811Z"
+ },
+ "List": {
+  "hard": {
+   "title": "Capped activity feed with paging, stack/queue pops and empty-list edge cases",
+   "summary": "Combines LPUSH, LTRIM, LRANGE, LPOP, RPOP and BLPOP to cap and page a feed, and handles the nil replies from popping or blocking on an empty list.",
+   "files": [
+    {
+     "path": "feed.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\nset -euo pipefail\n\nR=\"redis-cli\"\nKEY=\"feed:42\"\nMAX=5\n\n# Start from a clean key so the run is repeatable.\n$R DEL \"$KEY\" >/dev/null\n\n# Newest posts go on the left; LTRIM keeps only the first MAX items.\n# Both ends are O(1), so this stays fast however many posts arrive.\nfor i in 1 2 3 4 5 6 7; do\n  $R LPUSH \"$KEY\" \"post:$i\" >/dev/null\n  $R LTRIM \"$KEY\" 0 $((MAX - 1)) >/dev/null\ndone\n\necho \"feed after 7 posts (cap $MAX):\"\n$R LRANGE \"$KEY\" 0 $((MAX - 1))\n\n# Paging reads by index, which is O(n). Keep pages near the head.\necho \"page 2 (size 2):\"\n$R LRANGE \"$KEY\" 2 3\n\n# LPOP takes from the head (newest), so the list acts as a stack.\n# RPOP takes from the tail (oldest), so the list acts as a queue.\necho \"LPOP newest: $($R LPOP \"$KEY\")\"\necho \"RPOP oldest: $($R RPOP \"$KEY\")\"\n\n# Drain what is left. When redis-cli output is captured, a nil reply\n# comes back as an empty string, so an empty value ends the loop.\ndrained=\"\"\nwhile item=$($R LPOP \"$KEY\"); [ -n \"$item\" ]; do\n  drained=\"$drained $item\"\ndone\necho \"drained:$drained\"\n\n# Edge case: popping an empty list gives nil, not an error.\nitem=$($R LPOP \"$KEY\")\necho \"LPOP on empty list: ${item:-(nil)}\"\n\n# Edge case: BLPOP waits up to the timeout (in seconds) for an item.\n# It returns nil if nothing arrives before the timeout.\nreply=$($R BLPOP \"$KEY\" 1)\nif [ -z \"$reply\" ]; then\n  echo \"BLPOP waited 1s: timed out\"\nelse\n  echo \"BLPOP got: $reply\"\nfi\n"
+    }
+   ],
+   "run": "bash feed.sh",
+   "output": "feed after 7 posts (cap 5):\npost:7\npost:6\npost:5\npost:4\npost:3\npage 2 (size 2):\npost:5\npost:4\nLPOP newest: post:7\nRPOP oldest: post:3\ndrained: post:6 post:5 post:4\nLPOP on empty list: (nil)\nBLPOP waited 1s: timed out"
+  },
+  "complex": {
+   "title": "Shell work queue with blocking workers, capped results and a dead-letter list",
+   "summary": "Builds a small job system. A producer RPUSHes jobs, two concurrent workers take them with BLPOP, results go to a capped list with LPUSH and LTRIM, and failed jobs go to a dead-letter list.",
+   "files": [
+    {
+     "path": "scripts/config.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\n# Shared settings. Every script sources this file.\nREDIS=\"redis-cli -h ${REDIS_HOST:-127.0.0.1} -p ${REDIS_PORT:-6379}\"\n\nQUEUE=\"queue:jobs\"      # pending jobs: RPUSH adds at the tail, BLPOP takes from the head (FIFO)\nRESULTS=\"jobs:done\"     # newest result first, capped with LTRIM\nDEAD=\"jobs:dead\"        # jobs the worker could not handle\nBLOCK_TIMEOUT=2         # seconds a worker waits for a job before it exits\nMAX_RESULTS=100         # how many results to keep\n"
+    },
+    {
+     "path": "scripts/producer.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\nset -euo pipefail\nsource \"$(dirname \"$0\")/config.sh\"\n\n# Each argument becomes one job. RPUSH returns the new queue length.\nlen=0\nfor payload in \"$@\"; do\n  len=$($REDIS RPUSH \"$QUEUE\" \"$payload\")\ndone\necho \"enqueued $# jobs (queue length $len)\"\n"
+    },
+    {
+     "path": "scripts/worker.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\nset -euo pipefail\nsource \"$(dirname \"$0\")/config.sh\"\n\nname=\"$1\"\n\nwhile true; do\n  # BLPOP blocks until a job arrives or the timeout passes.\n  # A reply has two lines: the key name, then the value.\n  # A timeout gives nil, which comes back as an empty string.\n  reply=$($REDIS BLPOP \"$QUEUE\" \"$BLOCK_TIMEOUT\")\n  if [ -z \"$reply\" ]; then\n    exit 0   # the queue stayed empty, so this worker exits\n  fi\n  payload=$(printf '%s\\n' \"$reply\" | sed -n 2p)\n\n  sleep 0.2  # simulate work so the two workers share the queue\n\n  case \"$payload\" in\n    resize:*|thumbnail:*)\n      # Push the newest result on the left, then trim so the list stays bounded.\n      $REDIS LPUSH \"$RESULTS\" \"$payload done by $name\" >/dev/null\n      $REDIS LTRIM \"$RESULTS\" 0 $((MAX_RESULTS - 1)) >/dev/null\n      ;;\n    *)\n      # Unknown job type. Keep it for inspection instead of losing it.\n      $REDIS RPUSH \"$DEAD\" \"$payload\" >/dev/null\n      ;;\n  esac\ndone\n"
+    },
+    {
+     "path": "scripts/report.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\nset -euo pipefail\nsource \"$(dirname \"$0\")/config.sh\"\n\n# LRANGE reads by index. The lists are capped, so the full read stays cheap.\nmapfile -t done_jobs < <($REDIS LRANGE \"$RESULTS\" 0 $((MAX_RESULTS - 1)))\nmapfile -t dead_jobs < <($REDIS LRANGE \"$DEAD\" 0 $((MAX_RESULTS - 1)))\n\necho \"done (${#done_jobs[@]}):\"\n# Two workers ran at once, so sort the lines to get a stable report.\nif [ ${#done_jobs[@]} -gt 0 ]; then\n  printf '%s\\n' \"${done_jobs[@]}\" | sort\nfi\n\necho \"dead letters (${#dead_jobs[@]}):\"\nif [ ${#dead_jobs[@]} -gt 0 ]; then\n  printf '%s\\n' \"${dead_jobs[@]}\"\nfi\n"
+    },
+    {
+     "path": "main.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\nset -euo pipefail\ncd \"$(dirname \"$0\")\"\nsource scripts/config.sh\n\n# Reset the demo keys so each run starts empty.\n$REDIS DEL \"$QUEUE\" \"$RESULTS\" \"$DEAD\" >/dev/null\n\nbash scripts/producer.sh resize:a.png resize:b.png bad-job resize:c.png thumbnail:d.png\n\n# Two workers block on the same list. Redis gives each job to exactly one of them.\nbash scripts/worker.sh w1 &\nbash scripts/worker.sh w2 &\nwait   # both workers exit after BLOCK_TIMEOUT seconds with no jobs\n\nbash scripts/report.sh\n"
+    }
+   ],
+   "run": "bash main.sh",
+   "output": "enqueued 5 jobs (queue length 5)\ndone (4):\nresize:a.png done by w1\nresize:b.png done by w2\nresize:c.png done by w1\nthumbnail:d.png done by w2\ndead letters (1):\nbad-job"
+  },
+  "checkedAt": "2026-12-11T16:26:09.034Z"
  },
  "LLEN": {
   "hard": {
@@ -2904,6 +3486,55 @@
    "output": "signed up Ada as id 1 (total users: 1)\nrejected signup for id 2 (empty name)\nsigned up Grace as id 3 (total users: 2)\nuser 1: Ada\nuser 2: ''\nuser 3: Grace\ncount : 2"
   },
   "checkedAt": "2026-12-04T15:56:19.633Z"
+ },
+ "OBJECT ENCODING": {
+  "hard": {
+   "title": "Watching a hash convert from listpack to hashtable",
+   "summary": "Checks the encoding of several value types, shows a small hash switching to hashtable once it grows past the configured size limit, and handles the nil reply for a missing key.",
+   "files": [
+    {
+     "path": "encoding_demo.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\n# Shows how Redis stores different values internally with OBJECT ENCODING.\nset -euo pipefail\n\n# Use a scratch database so the demo does not touch real data.\nCLI=(redis-cli -n 15)\n\n# Print the encoding of a key. When redis-cli writes to a pipe instead of a\n# terminal, a nil reply comes back as an empty string. That is how a missing key shows up here.\nshow_encoding() {\n  local key=\"$1\" enc\n  enc=$(\"${CLI[@]}\" OBJECT ENCODING \"$key\")\n  if [ -z \"$enc\" ]; then\n    echo \"$key: (nil) key does not exist\"\n  else\n    echo \"$key: $enc\"\n  fi\n}\n\n\"${CLI[@]}\" DEL greeting ids user:1 nope > /dev/null\n\n# A short string, a set of small integers and a small hash.\n\"${CLI[@]}\" SET greeting hello > /dev/null\n\"${CLI[@]}\" SADD ids 1 2 3 > /dev/null\n\"${CLI[@]}\" HSET user:1 name ada lang en > /dev/null\n\necho \"== small values ==\"\nshow_encoding greeting\nshow_encoding ids\nshow_encoding user:1\n\n# Grow the hash well past the compact-encoding size limit set in the config.\n# The commands are piped in one batch so we avoid 500 separate connections.\nfor i in $(seq 1 500); do\n  echo \"HSET user:1 field$i value$i\"\ndone | \"${CLI[@]}\" > /dev/null\n\necho \"== after growing user:1 to $(\"${CLI[@]}\" HLEN user:1) fields ==\"\n# Expect hashtable now. That encoding uses much more memory per field.\nshow_encoding user:1\n\necho \"== missing key ==\"\nshow_encoding nope\n"
+    }
+   ],
+   "run": "bash encoding_demo.sh",
+   "output": "== small values ==\ngreeting: embstr\nids: intset\nuser:1: listpack\n== after growing user:1 to 502 fields ==\nuser:1: hashtable\n== missing key ==\nnope: (nil) key does not exist"
+  },
+  "complex": {
+   "title": "Keyspace memory-encoding audit tool",
+   "summary": "Builds a small audit project that scans the application's keys, reports each key's type and encoding, flags keys that have moved to the memory-hungry hashtable encoding, and checks the results with a test script.",
+   "files": [
+    {
+     "path": "config/audit.env",
+     "lang": "bash",
+     "code": "# Settings shared by every script in the project.\nREDIS_DB=15\n# Only keys that match this pattern are audited.\nKEY_PATTERN='app:*'\n# Encodings that use a lot more memory than the compact forms.\nWARN_ENCODINGS=\"hashtable\"\n# Set to 1 to make audit.sh exit non-zero when it finds a flagged key (for CI).\nSTRICT=0\n"
+    },
+    {
+     "path": "lib/redis.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\n# Small helpers around redis-cli. Callers source this file.\n\n# Run redis-cli against the configured database.\nrcli() {\n  redis-cli -n \"${REDIS_DB}\" \"$@\"\n}\n\n# Print the internal encoding of a key, or an empty string when the key is gone.\n# A nil reply prints as an empty line when stdout is not a terminal.\nencoding_of() {\n  rcli OBJECT ENCODING \"$1\"\n}\n\n# Return 0 when the encoding is on the warn list.\nis_flagged() {\n  local enc=\"$1\" w\n  for w in ${WARN_ENCODINGS}; do\n    [ \"$enc\" = \"$w\" ] && return 0\n  done\n  return 1\n}\n"
+    },
+    {
+     "path": "scripts/seed.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\n# Fills the scratch database with app keys that have a mix of encodings.\nset -euo pipefail\nROOT=\"$(cd \"$(dirname \"$0\")/..\" && pwd)\"\nsource \"$ROOT/config/audit.env\"\nsource \"$ROOT/lib/redis.sh\"\n\nrcli DEL app:title app:ids app:scores app:session:1 app:cart:big > /dev/null\n\nrcli SET app:title \"Spring sale\" > /dev/null\nrcli SADD app:ids 10 20 30 > /dev/null\nrcli ZADD app:scores 1 alice 2 bob > /dev/null\nrcli HSET app:session:1 user ada theme dark > /dev/null\n\n# A cart that grows past the size limit in the config, so it converts to hashtable.\nfor i in $(seq 1 300); do\n  echo \"HSET app:cart:big sku$i 1\"\ndone | rcli > /dev/null\n\necho \"seeded 5 keys in db ${REDIS_DB}\"\n"
+    },
+    {
+     "path": "scripts/audit.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\n# Reports the type and internal encoding of every key that matches KEY_PATTERN.\nset -euo pipefail\nROOT=\"$(cd \"$(dirname \"$0\")/..\" && pwd)\"\nsource \"$ROOT/config/audit.env\"\nsource \"$ROOT/lib/redis.sh\"\n\ntotal=0\nflagged=0\nprintf \"%-16s %-7s %-10s %s\\n\" KEY TYPE ENCODING NOTE\n\n# SCAN does not block the server the way KEYS does. Sort the keys so the report is stable.\nwhile IFS= read -r key; do\n  [ -z \"$key\" ] && continue\n  enc=$(encoding_of \"$key\")\n  # A key can expire or be deleted between SCAN and OBJECT ENCODING (nil reply).\n  if [ -z \"$enc\" ]; then\n    printf \"%-16s %-7s %-10s %s\\n\" \"$key\" \"-\" \"(nil)\" \"vanished during scan\"\n    continue\n  fi\n  type=$(rcli TYPE \"$key\")\n  note=\"\"\n  if is_flagged \"$enc\"; then\n    note=\"WARN: large encoding, review size\"\n    flagged=$((flagged + 1))\n  fi\n  total=$((total + 1))\n  printf \"%-16s %-7s %-10s %s\\n\" \"$key\" \"$type\" \"$enc\" \"$note\"\ndone < <(rcli --scan --pattern \"${KEY_PATTERN}\" | sort)\n\necho \"summary: ${total} keys, ${flagged} flagged (${WARN_ENCODINGS})\"\n\nif [ \"${STRICT}\" = \"1\" ] && [ \"$flagged\" -gt 0 ]; then\n  exit 1\nfi\n"
+    },
+    {
+     "path": "tests/test_audit.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\n# Checks the encodings the audit relies on after seeding.\nset -euo pipefail\nROOT=\"$(cd \"$(dirname \"$0\")/..\" && pwd)\"\nsource \"$ROOT/config/audit.env\"\nsource \"$ROOT/lib/redis.sh\"\n\nbash \"$ROOT/scripts/seed.sh\" > /dev/null\n\nexpect() {\n  local key=\"$1\" want=\"$2\" got\n  got=$(encoding_of \"$key\")\n  if [ \"$got\" = \"$want\" ]; then\n    echo \"ok   $key -> '${got}'\"\n  else\n    echo \"FAIL $key: want '${want}', got '${got}'\"\n    exit 1\n  fi\n}\n\nexpect app:session:1 listpack\nexpect app:cart:big hashtable\nexpect app:ids intset\n# A missing key returns nil, which prints as an empty string.\nexpect app:does-not-exist \"\"\necho \"all tests passed\"\n"
+    }
+   ],
+   "run": "bash scripts/seed.sh && bash scripts/audit.sh",
+   "output": "seeded 5 keys in db 15\nKEY              TYPE    ENCODING   NOTE\napp:cart:big     hash    hashtable  WARN: large encoding, review size\napp:ids          set     intset     \napp:scores       zset    listpack   \napp:session:1    hash    listpack   \napp:title        string  embstr     \nsummary: 5 keys, 1 flagged (hashtable)"
+  },
+  "checkedAt": "2026-12-11T16:28:27.028Z"
  },
  "PERSIST": {
   "hard": {
@@ -4581,6 +5212,50 @@
   },
   "checkedAt": "2026-12-04T15:59:49.117Z"
  },
+ "TS.ADD": {
+  "hard": {
+   "title": "Guarded TS.ADD writer with duplicate handling and per-minute averages",
+   "summary": "Wraps TS.ADD in a shell function that validates input, sets RETENTION, ON_DUPLICATE and LABELS, detects server errors, overwrites a duplicate timestamp and reads the result back with TS.RANGE aggregation.",
+   "files": [
+    {
+     "path": "ts_add_guarded.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\n# Writes temperature samples with TS.ADD and handles bad input and duplicate timestamps.\nset -euo pipefail\n\nREDIS=\"${REDIS_CLI:-redis-cli}\"\nKEY=\"temp:room1\"\n\n# ts_add KEY TIMESTAMP VALUE prints the stored sample's timestamp. It returns 1 on rejection.\nts_add() {\n  local key=$1 ts=$2 val=$3 out\n  # The timestamp is either * (server clock) or an integer in milliseconds.\n  if [[ ! $ts =~ ^(\\*|[0-9]+)$ ]]; then\n    echo \"rejected: bad timestamp '$ts'\" >&2; return 1\n  fi\n  if [[ ! $val =~ ^-?[0-9]+(\\.[0-9]+)?$ ]]; then\n    echo \"rejected: bad value '$val'\" >&2; return 1\n  fi\n  # The options follow the card's syntax: RETENTION, then ON_DUPLICATE, then LABELS.\n  # With LAST, a second write at an existing timestamp replaces the old value.\n  out=$($REDIS TS.ADD \"$key\" \"$ts\" \"$val\" \\\n        RETENTION 86400000 ON_DUPLICATE LAST LABELS room 1 kind temp 2>&1) || true\n  # redis-cli can exit 0 even when Redis replies with an error, so check the reply text.\n  if [[ $out == *ERR* ]]; then\n    echo \"redis error: $out\" >&2; return 1\n  fi\n  echo \"$out\"\n}\n\n# Start from an empty key so the script gives the same result each run.\n$REDIS DEL \"$KEY\" >/dev/null\n\nnow=$(ts_add \"$KEY\" '*' 22.5)\necho \"server-clock sample stored at $now\"\n\nbase=$((now - 120000))\necho \"explicit sample at $(ts_add \"$KEY\" \"$base\" 21.0)\"\necho \"explicit sample at $(ts_add \"$KEY\" \"$((base + 30000))\" 21.4)\"\n\n# Same timestamp again: ON_DUPLICATE LAST overwrites 21.0 with 21.2.\necho \"duplicate overwritten at $(ts_add \"$KEY\" \"$base\" 21.2)\"\n\n# The client rejects bad input before it reaches Redis.\nts_add \"$KEY\" yesterday 20.0 || echo \"skipped one bad timestamp\"\nts_add \"$KEY\" '*' warm || echo \"skipped one bad value\"\n\necho \"--- average per minute (bucket, avg) ---\"\n# Without a TTY, redis-cli prints a flat list: bucket, value, bucket, value, ...\n$REDIS TS.RANGE \"$KEY\" - + AGGREGATION avg 60000 | paste - -\n"
+    }
+   ],
+   "run": "bash ts_add_guarded.sh",
+   "output": "server-clock sample stored at 1718000045123\nexplicit sample at 1717999925123\nexplicit sample at 1717999955123\nduplicate overwritten at 1717999925123\nrejected: bad timestamp 'yesterday'\nskipped one bad timestamp\nrejected: bad value 'warm'\nskipped one bad value\n--- average per minute (bucket, avg) ---\n1717999920000\t21.3\n1718000040000\t22.5"
+  },
+  "complex": {
+   "title": "Building climate logger with per-room and site-wide hourly reports",
+   "summary": "Uses TS.ADD as the ingest path of a small project. Each room and metric gets its own labelled series. The project corrects late readings through ON_DUPLICATE, rejects bad rows, and reports hourly averages per room with TS.RANGE and for the whole site with TS.MRANGE.",
+   "files": [
+    {
+     "path": "config/app.conf",
+     "lang": "bash",
+     "code": "# Shared settings, loaded with 'source' by lib/timeseries.sh.\nREDIS_CLI=\"${REDIS_CLI:-redis-cli}\"\nSITE=\"hq\"\n# Keep 7 days of samples. Retention is in milliseconds.\nRETENTION_MS=604800000\n# Report buckets are one hour wide.\nBUCKET_MS=3600000\n# A corrected reading sent with the same timestamp replaces the earlier one.\nDUPLICATE_POLICY=\"LAST\"\n"
+    },
+    {
+     "path": "lib/timeseries.sh",
+     "lang": "bash",
+     "code": "# Time-series helpers for the climate logger.\nLIB_DIR=\"$(cd \"$(dirname \"${BASH_SOURCE[0]}\")\" && pwd)\"\nsource \"$LIB_DIR/../config/app.conf\"\n\nseries_key() { echo \"climate:$SITE:$1:$2\"; }\n\n# record_reading ROOM METRIC VALUE [TIMESTAMP]. The timestamp defaults to * (the server clock).\nrecord_reading() {\n  local room=$1 metric=$2 value=$3 ts=${4:-*} out\n  [[ $ts =~ ^(\\*|[0-9]+)$ ]] || { echo \"bad timestamp '$ts'\" >&2; return 1; }\n  [[ $value =~ ^-?[0-9]+(\\.[0-9]+)?$ ]] || { echo \"bad value '$value' for $room/$metric\" >&2; return 1; }\n  # TS.ADD creates the series on first write. The labels let TS.MRANGE find it later.\n  out=$($REDIS_CLI TS.ADD \"$(series_key \"$room\" \"$metric\")\" \"$ts\" \"$value\" \\\n        RETENTION \"$RETENTION_MS\" ON_DUPLICATE \"$DUPLICATE_POLICY\" \\\n        LABELS site \"$SITE\" room \"$room\" metric \"$metric\" 2>&1) || true\n  [[ $out == *ERR* ]] && { echo \"redis: $out\" >&2; return 1; }\n  echo \"$out\"\n}\n\n# room_report ROOM METRIC prints \"bucket<TAB>avg\" lines.\nroom_report() {\n  $REDIS_CLI TS.RANGE \"$(series_key \"$1\" \"$2\")\" - + AGGREGATION avg \"$BUCKET_MS\" | paste - -\n}\n\n# site_report METRIC uses the labels to query every room's series in one call.\nsite_report() {\n  $REDIS_CLI TS.MRANGE - + AGGREGATION avg \"$BUCKET_MS\" FILTER site=\"$SITE\" metric=\"$1\" | grep -v '^$'\n}\n"
+    },
+    {
+     "path": "bin/ingest.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\n# Reads \"room metric value timestamp\" lines from stdin and stores each one with TS.ADD.\nset -uo pipefail\nsource \"$(dirname \"$0\")/../lib/timeseries.sh\"\n\nok=0; rejected=0\nwhile read -r room metric value ts; do\n  [[ -z ${room:-} ]] && continue\n  # A bad row is counted and skipped, so it does not stop the rest of the batch.\n  if record_reading \"$room\" \"$metric\" \"$value\" \"$ts\" >/dev/null; then\n    ok=$((ok + 1))\n  else\n    rejected=$((rejected + 1))\n  fi\ndone\necho \"ingested $ok, rejected $rejected\"\n"
+    },
+    {
+     "path": "main.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\n# Demo: load one site's readings, then print hourly averages.\nset -euo pipefail\ncd \"$(dirname \"$0\")\"\nsource lib/timeseries.sh\n\n# Fixed, hour-aligned timestamps keep the report the same on every run.\nT0=1717999200000\nH=3600000; HALF=1800000\n\n$REDIS_CLI DEL \"$(series_key lobby temp)\" \"$(series_key lab temp)\" >/dev/null\n\nbash bin/ingest.sh <<EOF\nlobby temp 21.0 $T0\nlobby temp 21.6 $((T0 + HALF))\nlobby temp 22.4 $((T0 + H))\nlab temp 19.5 $T0\nlab temp 19.9 $((T0 + HALF))\nlab temp 20.1 $((T0 + HALF))\nlab temp 20.7 $((T0 + H))\nlab temp hot $T0\nEOF\n# The second lab reading at T0+HALF is a correction. ON_DUPLICATE LAST keeps 20.1.\n\nfor room in lobby lab; do\n  echo \"== $room hourly avg temp ==\"\n  room_report \"$room\" temp\ndone\n\necho \"== site $SITE (TS.MRANGE by labels) ==\"\nsite_report temp\n"
+    }
+   ],
+   "run": "bash main.sh",
+   "output": "bad value 'hot' for lab/temp\ningested 7, rejected 1\n== lobby hourly avg temp ==\n1717999200000\t21.3\n1718002800000\t22.4\n== lab hourly avg temp ==\n1717999200000\t19.8\n1718002800000\t20.7\n== site hq (TS.MRANGE by labels) ==\nclimate:hq:lab:temp\n1717999200000\n19.8\n1718002800000\n20.7\nclimate:hq:lobby:temp\n1717999200000\n21.3\n1718002800000\n22.4"
+  },
+  "checkedAt": "2026-12-11T16:27:55.973Z"
+ },
  "TTL": {
   "hard": {
    "title": "Classify keys by TTL result",
@@ -4785,6 +5460,138 @@
    "output": "== reserve 2 of 5\nreserved 2, remaining 3\n== reserve 10 of 3\nsold out: wanted 10, only 3 left (UNWATCH reply: OK)\nstock after failed reservation: 3 (exit status 1)\nPASS"
   },
   "checkedAt": "2026-12-04T16:00:20.833Z"
+ },
+ "VADD": {
+  "hard": {
+   "title": "VADD options and outcomes: add, update, CAS, quantization, REDUCE",
+   "summary": "Runs VADD with CAS, NOQUANT, BIN, REDUCE and SETATTR, and tells a new insert (1) from an update (0) or an error such as a wrong VALUES count.",
+   "files": [
+    {
+     "path": "vadd_options.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\n# Runs VADD with the options listed on the card and reports what Redis returned.\nset -euo pipefail\n\nR=\"redis-cli -h ${REDIS_HOST:-127.0.0.1} -p ${REDIS_PORT:-6379}\"\n\n# Start from empty keys so the first VADD on each key is a real insert.\n$R DEL docs docs:exact docs:bin docs:small >/dev/null\n\n# Usage: add LABEL VADD ...args\n# VADD returns 1 when the element is new and 0 when an existing element was updated.\nadd() {\n  local label=$1; shift\n  local out\n  # redis-cli exits non-zero on a Redis error. '|| true' stops set -e from aborting the script.\n  out=$($R \"$@\" 2>&1) || true\n  case \"$out\" in\n    1) printf '%-28s added\\n' \"$label\" ;;\n    0) printf '%-28s updated\\n' \"$label\" ;;\n    # Show only the error class. The full message depends on the Redis version.\n    *) printf '%-28s error (%s)\\n' \"$label\" \"${out%% *}\" ;;\n  esac\n}\n\n# Default quantization is Q8. SETATTR stores JSON that VSIM can filter on later.\nadd \"doc:1 (Q8 default)\" VADD docs VALUES 3 0.12 0.88 0.05 doc:1 SETATTR '{\"lang\":\"en\"}'\n\n# The same element again: its vector and attributes are replaced, so VADD returns 0.\nadd \"doc:1 re-added\" VADD docs VALUES 3 0.10 0.90 0.04 doc:1 SETATTR '{\"lang\":\"en\",\"rev\":2}'\n\n# CAS is one of the card's syntax options. Here it is used to add a new element.\nadd \"doc:2 with CAS\" VADD docs VALUES 3 0.70 0.20 0.10 doc:2 CAS SETATTR '{\"lang\":\"fr\"}'\n\n# NOQUANT keeps full precision and uses more memory than Q8.\nadd \"doc:1 NOQUANT\" VADD docs:exact VALUES 3 0.12 0.88 0.05 doc:1 NOQUANT\n\n# BIN quantization is the most compact of the three choices.\nadd \"doc:1 BIN\" VADD docs:bin VALUES 3 0.12 0.88 0.05 doc:1 BIN\n\n# REDUCE stores a 4-dimension input vector in 2 dimensions.\nadd \"doc:1 REDUCE 2\" VADD docs:small REDUCE 2 VALUES 4 0.12 0.88 0.05 0.40 doc:1\n\n# Edge case: VALUES says 3 numbers but only 2 follow, so Redis rejects the command.\nadd \"doc:3 bad VALUES count\" VADD docs VALUES 3 0.5 0.5 doc:3\n"
+    }
+   ],
+   "run": "bash vadd_options.sh",
+   "output": "doc:1 (Q8 default)           added\ndoc:1 re-added               updated\ndoc:2 with CAS               added\ndoc:1 NOQUANT                added\ndoc:1 BIN                    added\ndoc:1 REDUCE 2               added\ndoc:3 bad VALUES count       error (ERR)"
+  },
+  "complex": {
+   "title": "Product catalog embedding ingester",
+   "summary": "A small project loads product embeddings from a JSON file into a vector set. Each product's attributes are stored with SETATTR for later VSIM filtering, the quantization setting comes from config, and the run reports how many products were added, updated or failed.",
+   "files": [
+    {
+     "path": "config/vectors.env",
+     "lang": "bash",
+     "code": "# Settings for the ingester. Override any of them from the environment.\nREDIS_HOST=\"${REDIS_HOST:-127.0.0.1}\"\nREDIS_PORT=\"${REDIS_PORT:-6379}\"\n\n# The vector set key that holds all product embeddings.\nVSET_KEY=\"${VSET_KEY:-catalog:products}\"\n\n# Allowed values: Q8 (the default, compact), NOQUANT (exact) or BIN (smallest).\nQUANT=\"${QUANT:-Q8}\"\n\n# Leave empty to store vectors at full size, or set a target dimension for REDUCE.\nREDUCE_DIM=\"${REDUCE_DIM:-}\"\n"
+    },
+    {
+     "path": "lib/vectorstore.sh",
+     "lang": "bash",
+     "code": "# Helpers around VADD. Source config/vectors.env before this file.\n\nrcli() {\n  redis-cli -h \"$REDIS_HOST\" -p \"$REDIS_PORT\" \"$@\"\n}\n\n# vs_add ELEMENT ATTRS_JSON V1 V2 ...\n# Prints 1 (added), 0 (updated) or the Redis error text. Returns 1 on error.\nvs_add() {\n  local element=$1 attrs=$2; shift 2\n  local -a cmd=(VADD \"$VSET_KEY\")\n\n  # REDUCE comes before the vector in the card's syntax.\n  if [[ -n \"$REDUCE_DIM\" ]]; then\n    cmd+=(REDUCE \"$REDUCE_DIM\")\n  fi\n\n  # VALUES needs the count first, then each component.\n  cmd+=(VALUES \"$#\" \"$@\" \"$element\" \"$QUANT\" SETATTR \"$attrs\")\n\n  local out\n  out=$(rcli \"${cmd[@]}\" 2>&1) || true\n  echo \"$out\"\n  [[ \"$out\" == \"1\" || \"$out\" == \"0\" ]]\n}\n"
+    },
+    {
+     "path": "data/products.json",
+     "lang": "json",
+     "code": "[\n  {\"id\": \"sku:1001\", \"category\": \"shoes\",  \"price\": 89,  \"embedding\": [0.11, 0.82, 0.07, 0.31]},\n  {\"id\": \"sku:1002\", \"category\": \"shoes\",  \"price\": 129, \"embedding\": [0.15, 0.79, 0.10, 0.28]},\n  {\"id\": \"sku:2001\", \"category\": \"jacket\", \"price\": 199, \"embedding\": [0.71, 0.12, 0.55, 0.09]},\n  {\"id\": \"sku:2002\", \"category\": \"jacket\", \"price\": 149, \"embedding\": [0.68, 0.18, 0.49, 0.14]},\n  {\"id\": \"sku:3001\", \"category\": \"hat\",    \"price\": 25,  \"embedding\": [0.33, 0.41, 0.90, 0.02]}\n]\n"
+    },
+    {
+     "path": "ingest.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\n# Loads every product embedding into the vector set and prints a summary.\nset -euo pipefail\ncd \"$(dirname \"$0\")\"\n\nsource config/vectors.env\nsource lib/vectorstore.sh\n\nDATA_FILE=\"${1:-data/products.json}\"\nadded=0 updated=0 failed=0\n\n# Stream one compact JSON object per product.\nwhile IFS= read -r product; do\n  id=$(jq -r '.id' <<<\"$product\")\n\n  # Everything except the id and embedding becomes filterable attributes.\n  attrs=$(jq -c 'del(.id, .embedding)' <<<\"$product\")\n\n  # Split the embedding array into separate VALUES arguments.\n  mapfile -t vec < <(jq -r '.embedding[]' <<<\"$product\")\n\n  if result=$(vs_add \"$id\" \"$attrs\" \"${vec[@]}\"); then\n    if [[ \"$result\" == \"1\" ]]; then\n      added=$((added + 1)); echo \"+ $id $attrs\"\n    else\n      # A result of 0 means the product already existed and was overwritten.\n      updated=$((updated + 1)); echo \"~ $id $attrs\"\n    fi\n  else\n    failed=$((failed + 1)); echo \"! $id -> $result\" >&2\n  fi\ndone < <(jq -c '.[]' \"$DATA_FILE\")\n\necho \"key=$VSET_KEY quant=$QUANT added=$added updated=$updated failed=$failed\"\n\n# A non-zero exit code lets cron or CI notice partial failures.\n[[ $failed -eq 0 ]]\n"
+    }
+   ],
+   "run": "bash ingest.sh",
+   "output": "+ sku:1001 {\"category\":\"shoes\",\"price\":89}\n+ sku:1002 {\"category\":\"shoes\",\"price\":129}\n+ sku:2001 {\"category\":\"jacket\",\"price\":199}\n+ sku:2002 {\"category\":\"jacket\",\"price\":149}\n+ sku:3001 {\"category\":\"hat\",\"price\":25}\nkey=catalog:products quant=Q8 added=5 updated=0 failed=0"
+  },
+  "checkedAt": "2026-12-11T16:27:49.260Z"
+ },
+ "VSIM": {
+  "hard": {
+   "title": "Filtered similarity search with empty and error cases",
+   "summary": "Seeds a small vector set with attributes, then runs VSIM by raw VALUES and by ELE with WITHSCORES, COUNT and FILTER, and handles an unknown element, a missing key and a filter that matches nothing.",
+   "files": [
+    {
+     "path": "search.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\n# Exercise VSIM's query forms and options against a tiny vector set.\nset -euo pipefail\n\nKEY=docs\nredis-cli DEL \"$KEY\" \"nosuch:set\" >/dev/null\n\n# SETATTR stores the JSON attributes that FILTER expressions read (.lang below).\nredis-cli VADD \"$KEY\" VALUES 3 0.1 0.9 0.0 doc:intro SETATTR '{\"lang\":\"en\"}' >/dev/null\nredis-cli VADD \"$KEY\" VALUES 3 0.2 0.8 0.1 doc:guide SETATTR '{\"lang\":\"en\"}' >/dev/null\nredis-cli VADD \"$KEY\" VALUES 3 0.1 0.85 0.05 doc:guia SETATTR '{\"lang\":\"es\"}' >/dev/null\nredis-cli VADD \"$KEY\" VALUES 3 0.9 0.1 0.0 doc:pricing SETATTR '{\"lang\":\"en\"}' >/dev/null\n\n# run_vsim LABEL PAIRED ARGS...  (PAIRED=1 when WITHSCORES is in ARGS)\nrun_vsim() {\n  local label=$1 paired=$2; shift 2\n  local out\n  echo \"$label\"\n  out=$(redis-cli VSIM \"$@\" 2>&1)\n  # Piped redis-cli prints Redis errors as plain text starting with ERR.\n  if [[ \"$out\" == ERR* ]]; then echo \"  error: $out\"; return 0; fi\n  # A missing key or a FILTER that matches nothing gives an empty reply.\n  if [[ -z \"$out\" ]]; then echo \"  (no matches)\"; return 0; fi\n  if [[ \"$paired\" == 1 ]]; then\n    # WITHSCORES replies alternate element / score; join each pair on one line.\n    printf '%s\\n' \"$out\" | paste - - | awk '{ printf \"  %-12s %.4f\\n\", $1, $2 }'\n  else\n    printf '%s\\n' \"$out\" | sed 's/^/  /'\n  fi\n}\n\nrun_vsim \"English docs near [0.1 0.9 0.0]:\" 1 \\\n  \"$KEY\" VALUES 3 0.1 0.9 0.0 WITHSCORES COUNT 3 FILTER '.lang == \"en\"'\n\n# ELE uses an element already in the set as the query, so it ranks itself first.\nrun_vsim \"Nearest to doc:intro (any language):\" 0 \\\n  \"$KEY\" ELE doc:intro COUNT 2\n\nrun_vsim \"Nearest to doc:missing:\" 0 \\\n  \"$KEY\" ELE doc:missing COUNT 2\n\nrun_vsim \"Query against a key that does not exist:\" 0 \\\n  nosuch:set VALUES 3 0.1 0.9 0.0 COUNT 2\n\nrun_vsim \"French docs only:\" 1 \\\n  \"$KEY\" VALUES 3 0.1 0.9 0.0 WITHSCORES COUNT 3 FILTER '.lang == \"fr\"'\n"
+    }
+   ],
+   "run": "bash search.sh",
+   "output": "English docs near [0.1 0.9 0.0]:\n  doc:intro    1.0000\n  doc:guide    0.9919\n  doc:pricing  0.6098\nNearest to doc:intro (any language):\n  doc:intro\n  doc:guia\nNearest to doc:missing:\n  error: ERR element not found in set\nQuery against a key that does not exist:\n  (no matches)\nFrench docs only:\n  (no matches)"
+  },
+  "complex": {
+   "title": "Related-articles and semantic search for a blog",
+   "summary": "Builds a small blog feature where VSIM powers both 'related articles' (ELE, excluding the article itself, same-language FILTER, score threshold) and a query-embedding search (VALUES), with config, seeding and a reusable library split across files.",
+   "files": [
+    {
+     "path": "config.sh",
+     "lang": "bash",
+     "code": "# Shared settings for the related-articles feature.\nINDEX_KEY=\"blog:articles\"\nEMBED_DIM=4\n# How many related articles to show under a post.\nRELATED_LIMIT=3\n# How many results the search box returns.\nSEARCH_LIMIT=2\n# Hits scoring below this are treated as unrelated and hidden.\nMIN_SCORE=0.75\n"
+    },
+    {
+     "path": "seed.sh",
+     "lang": "bash",
+     "code": "# Loads article embeddings into the vector set, tagging each with its language.\n\nseed_articles() {\n  redis-cli DEL \"$INDEX_KEY\" >/dev/null\n  local count=0 id lang v1 v2 v3 v4\n  # Columns: id lang and a 4-dim embedding produced offline.\n  while read -r id lang v1 v2 v3 v4; do\n    # SETATTR attaches the JSON that VSIM's FILTER evaluates later.\n    redis-cli VADD \"$INDEX_KEY\" VALUES \"$EMBED_DIM\" \"$v1\" \"$v2\" \"$v3\" \"$v4\" \"$id\" \\\n      SETATTR \"{\\\"lang\\\":\\\"$lang\\\"}\" >/dev/null\n    count=$((count + 1))\n  done <<'DATA'\npost:redis-intro     en 0.9  0.1 0.0 0.1\npost:redis-streams   en 0.8  0.2 0.1 0.0\npost:vector-search   en 0.6  0.0 0.8 0.1\npost:intro-redis-es  es 0.9  0.1 0.0 0.15\npost:css-grid        en 0.0  0.1 0.1 0.95\npost:cooking         en 0.05 0.9 0.0 0.2\nDATA\n  echo \"Seeded $count articles into $INDEX_KEY\"\n}\n"
+    },
+    {
+     "path": "lib/related.sh",
+     "lang": "bash",
+     "code": "# VSIM-backed lookups used by the blog pages.\n\n# vsim_raw ARGS... : prints the raw reply, returns 1 if Redis answered with an error.\nvsim_raw() {\n  local out\n  out=$(redis-cli VSIM \"$@\" 2>&1)\n  if [[ \"$out\" == ERR* ]]; then\n    echo \"$out\" >&2\n    return 1\n  fi\n  printf '%s' \"$out\"\n}\n\n# print_hits REPLY [SKIP_ID] : formats a WITHSCORES reply, dropping SKIP_ID and weak hits.\nprint_hits() {\n  local reply=$1 skip=${2:-}\n  if [[ -z \"$reply\" ]]; then echo \"  (none)\"; return; fi\n  # The reply alternates element / score, so paste pairs them into two columns.\n  printf '%s\\n' \"$reply\" | paste - - | awk -v skip=\"$skip\" -v min=\"$MIN_SCORE\" '\n    $1 != skip && $2 >= min { printf \"  %-22s %.3f\\n\", $1, $2; n++ }\n    END { if (n == 0) print \"  (none)\" }'\n}\n\n# related_to ID LANG : articles similar to an existing one, in the same language.\nrelated_to() {\n  local id=$1 lang=$2 reply\n  echo \"Related to $id ($lang):\"\n  # ELE makes the article its own top hit, so ask for one extra and skip it.\n  if ! reply=$(vsim_raw \"$INDEX_KEY\" ELE \"$id\" WITHSCORES \\\n      COUNT $((RELATED_LIMIT + 1)) FILTER \".lang == \\\"$lang\\\"\" 2>/dev/null); then\n    echo \"  unknown article: $id\"\n    return\n  fi\n  print_hits \"$reply\" \"$id\"\n}\n\n# search_by_vector LABEL LANG V1..Vn : search with a query embedding.\nsearch_by_vector() {\n  local label=$1 lang=$2 reply; shift 2\n  echo \"Search \\\"$label\\\" ($lang):\"\n  if ! reply=$(vsim_raw \"$INDEX_KEY\" VALUES \"$EMBED_DIM\" \"$@\" WITHSCORES \\\n      COUNT \"$SEARCH_LIMIT\" FILTER \".lang == \\\"$lang\\\"\" 2>/dev/null); then\n    echo \"  search failed\"\n    return\n  fi\n  print_hits \"$reply\"\n}\n"
+    },
+    {
+     "path": "main.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\n# Entry point: seed the index, then render the related and search widgets.\nset -euo pipefail\ncd \"$(dirname \"$0\")\"\n\nsource ./config.sh\nsource ./seed.sh\nsource ./lib/related.sh\n\nseed_articles\n\n# Sidebar under an English post: neighbours above MIN_SCORE, English only.\nrelated_to post:redis-intro en\n\n# The only Spanish post has no Spanish neighbours, so the widget is empty.\nrelated_to post:intro-redis-es es\n\n# A stale link: ELE on an element that is not in the set is an error.\nrelated_to post:does-not-exist en\n\n# Embedding for the query text \"semantic search\", computed by the app.\nsearch_by_vector \"semantic search\" en 0.5 0.0 0.9 0.0\n"
+    }
+   ],
+   "run": "bash main.sh",
+   "output": "Seeded 6 articles into blog:articles\nRelated to post:redis-intro (en):\n  post:redis-streams     0.989\n  post:vector-search     0.800\nRelated to post:intro-redis-es (es):\n  (none)\nRelated to post:does-not-exist (en):\n  unknown article: post:does-not-exist\nSearch \"semantic search\" (en):\n  post:vector-search     0.993\n  post:redis-streams     0.787"
+  },
+  "checkedAt": "2026-12-11T16:28:23.074Z"
+ },
+ "WAIT": {
+  "hard": {
+   "title": "Checked replica acknowledgement for a single write",
+   "summary": "Runs the write and WAIT on one connection with a configurable replica count and timeout. It refuses an unintended infinite wait (timeout 0) and reports when fewer replicas acknowledged than requested.",
+   "files": [
+    {
+     "path": "wait_check.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\n# Usage: ./wait_check.sh [numreplicas] [timeout-ms]\nset -euo pipefail\n\nHOST=${REDIS_HOST:-127.0.0.1}\nPORT=${REDIS_PORT:-6379}\nNUMREPLICAS=${1:-1}\nTIMEOUT_MS=${2:-100}\n\nif ! [[ $NUMREPLICAS =~ ^[0-9]+$ && $TIMEOUT_MS =~ ^[0-9]+$ ]]; then\n  echo \"numreplicas and timeout-ms must be non-negative integers\" >&2\n  exit 64\nfi\n\n# A timeout of 0 makes WAIT block forever. Allow it only when the caller asks for it explicitly.\nif (( TIMEOUT_MS == 0 )) && [[ ${ALLOW_FOREVER:-0} != 1 ]]; then\n  echo \"timeout-ms 0 waits forever; set ALLOW_FOREVER=1 if that is intended\" >&2\n  exit 64\nfi\n\n# WAIT only counts writes made on its own connection.\n# SET and WAIT therefore go through one redis-cli process.\n# With piped stdin, redis-cli prints raw replies, one per line.\nif ! out=$(printf 'SET order:9 paid\\nWAIT %d %d\\n' \"$NUMREPLICAS\" \"$TIMEOUT_MS\" \\\n      | redis-cli -h \"$HOST\" -p \"$PORT\" 2>&1); then\n  echo \"could not talk to Redis at $HOST:$PORT: $out\" >&2\n  exit 2\nfi\n\nset_reply=$(sed -n 1p <<<\"$out\")\nacked=$(sed -n 2p <<<\"$out\")\n\nif [[ $set_reply != OK ]]; then\n  echo \"SET failed: $set_reply\" >&2\n  exit 2\nfi\nif ! [[ $acked =~ ^[0-9]+$ ]]; then\n  echo \"unexpected WAIT reply: $acked\" >&2\n  exit 2\nfi\n\necho \"SET order:9 -> $set_reply\"\necho \"WAIT $NUMREPLICAS $TIMEOUT_MS -> $acked replica(s) acknowledged\"\n\nif (( acked < NUMREPLICAS )); then\n  # The write is still on the primary. Only the replica confirmation fell short.\n  echo \"warning: only $acked/$NUMREPLICAS replicas acknowledged within ${TIMEOUT_MS}ms\" >&2\n  exit 3\nfi\n\n# Replication stays asynchronous. This lowers the risk of data loss on failover but does not remove it.\necho \"ok: write reached $acked/$NUMREPLICAS replicas (loss on failover less likely, not impossible)\""
+    }
+   ],
+   "run": "bash wait_check.sh 1 100",
+   "output": "SET order:9 -> OK\nWAIT 1 100 -> 1 replica(s) acknowledged\nok: write reached 1/1 replicas (loss on failover less likely, not impossible)"
+  },
+  "complex": {
+   "title": "Payment recorder with replica-confirmed writes",
+   "summary": "Puts WAIT inside a reusable durable-write helper that a payment command uses. The order update and the audit entry are confirmed together. Under-replicated payments are flagged for review, and the timeout comes from config, which rejects the wait-forever value 0.",
+   "files": [
+    {
+     "path": "config/redis.env",
+     "lang": "bash",
+     "code": "# shellcheck shell=bash\n# Connection and durability settings. Environment variables override these defaults.\nREDIS_HOST=${REDIS_HOST:-127.0.0.1}\nREDIS_PORT=${REDIS_PORT:-6379}\n# Number of replicas that must acknowledge a payment write.\nMIN_REPLICAS=${MIN_REPLICAS:-1}\n# Must be > 0. WAIT with a timeout of 0 blocks forever and would hang a payment request.\nWAIT_TIMEOUT_MS=${WAIT_TIMEOUT_MS:-200}"
+    },
+    {
+     "path": "lib/durable_write.sh",
+     "lang": "bash",
+     "code": "# shellcheck shell=bash\n# Helpers that send write commands and confirm them with WAIT.\n\nDURABLE_ACKED=0\n\ndurable_check_config() {\n  [[ $MIN_REPLICAS =~ ^[0-9]+$ ]] || { echo \"MIN_REPLICAS must be an integer\" >&2; return 64; }\n  [[ $WAIT_TIMEOUT_MS =~ ^[1-9][0-9]*$ ]] || {\n    echo \"WAIT_TIMEOUT_MS must be a positive integer (0 would wait forever)\" >&2; return 64; }\n}\n\n# durable_exec \"CMD1\\nCMD2...\"\n# Sends the commands and then WAIT over ONE connection, because WAIT only counts\n# writes made on its own connection.\n# Return codes:\n#   0 = enough replicas acknowledged\n#   3 = too few replicas acknowledged (the writes are applied on the primary)\n#   2 = error\n# The acknowledged count is left in DURABLE_ACKED.\ndurable_exec() {\n  local cmds=$1 out acked\n  DURABLE_ACKED=0\n  if ! out=$(printf '%s\\nWAIT %d %d\\n' \"$cmds\" \"$MIN_REPLICAS\" \"$WAIT_TIMEOUT_MS\" \\\n        | redis-cli -h \"$REDIS_HOST\" -p \"$REDIS_PORT\" 2>&1); then\n    echo \"connection error: $out\" >&2\n    return 2\n  fi\n  # redis-cli can exit 0 even when a command was rejected, so scan the replies.\n  if grep -Eq '^(\\(error\\) )?(ERR|WRONGTYPE|READONLY)' <<<\"$out\"; then\n    echo \"command error: $out\" >&2\n    return 2\n  fi\n  # The WAIT reply is the last line: the number of replicas that acknowledged.\n  acked=$(tail -n 1 <<<\"$out\")\n  [[ $acked =~ ^[0-9]+$ ]] || { echo \"unexpected WAIT reply: $acked\" >&2; return 2; }\n  DURABLE_ACKED=$acked\n  (( acked >= MIN_REPLICAS )) || return 3\n}"
+    },
+    {
+     "path": "bin/record_payment.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\n# Usage: bin/record_payment.sh ORDER_ID AMOUNT_CENTS\nset -euo pipefail\n\nROOT=$(cd \"$(dirname \"$0\")/..\" && pwd)\n# shellcheck source=../config/redis.env\nsource \"$ROOT/config/redis.env\"\n# shellcheck source=../lib/durable_write.sh\nsource \"$ROOT/lib/durable_write.sh\"\n\ndurable_check_config\n\norder=${1:?usage: record_payment.sh ORDER_ID AMOUNT_CENTS}\namount=${2:?usage: record_payment.sh ORDER_ID AMOUNT_CENTS}\nif ! [[ $order =~ ^[0-9]+$ && $amount =~ ^[0-9]+$ ]]; then\n  echo \"order id and amount must be integers\" >&2\n  exit 64\nfi\n\n# Both writes share the connection, so one WAIT confirms both of them.\ncmds=\"HSET order:$order status paid amount_cents $amount\nRPUSH audit:payments order:$order:$amount\"\n\nset +e\ndurable_exec \"$cmds\"\nrc=$?\nset -e\n\ncase $rc in\n  0)\n    echo \"order:$order paid, replicated to $DURABLE_ACKED/$MIN_REPLICAS replica(s)\"\n    ;;\n  3)\n    # The payment is stored on the primary but could be lost on failover.\n    # Flag it so someone checks it later.\n    redis-cli -h \"$REDIS_HOST\" -p \"$REDIS_PORT\" SADD payments:unconfirmed \"order:$order\" >/dev/null\n    echo \"order:$order paid on primary only ($DURABLE_ACKED/$MIN_REPLICAS acked in ${WAIT_TIMEOUT_MS}ms), flagged for review\"\n    exit 3\n    ;;\n  *)\n    exit \"$rc\"\n    ;;\nesac"
+    },
+    {
+     "path": "tests/smoke.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\n# Smoke test: records two payments and rejects one bad input.\nset -uo pipefail\n\nROOT=$(cd \"$(dirname \"$0\")/..\" && pwd)\nREC=\"$ROOT/bin/record_payment.sh\"\n\nbash \"$REC\" 9 1999 || echo \"payment 9 exited with $?\"\nbash \"$REC\" 10 500 || echo \"payment 10 exited with $?\"\n\nbash \"$REC\" abc 100\nrc=$?\n[[ $rc -eq 64 ]] && echo \"rejected bad input (exit $rc)\" || echo \"bad input not rejected (exit $rc)\"\n\n# A zero timeout must be refused rather than blocking the request forever.\nWAIT_TIMEOUT_MS=0 bash \"$REC\" 11 100\nrc=$?\n[[ $rc -eq 64 ]] && echo \"refused infinite wait (exit $rc)\" || echo \"zero timeout not refused (exit $rc)\""
+    }
+   ],
+   "run": "bash tests/smoke.sh",
+   "output": "order:9 paid, replicated to 1/1 replica(s)\norder:10 paid, replicated to 1/1 replica(s)\norder id and amount must be integers\nrejected bad input (exit 64)\nWAIT_TIMEOUT_MS must be a positive integer (0 would wait forever)\nrefused infinite wait (exit 64)"
+  },
+  "checkedAt": "2026-12-11T16:28:21.308Z"
  },
  "WATCH": {
   "hard": {

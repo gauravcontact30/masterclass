@@ -39,7 +39,11 @@ export function ApiModuleGroups({ groups, category, initial = [], expandAll = fa
       const Icon = headingIcon(group.name);
       return <section key={group.name} className={styles.group} data-open={open || undefined}>
         <h4 className={styles.heading}>
-          <button type="button" aria-expanded={open} aria-controls={panel} onClick={() => setState({ expandAll, toggled: { ...toggled, [group.name]: !open } })}>
+          {/* One open at a time (user request 2026-12-11): opening a heading closes the one opened before. While a search
+              or filter is on, every heading holding a match stays open and each toggles on its own. */}
+          <button type="button" aria-expanded={open} aria-controls={panel} onClick={() => setState({ expandAll, toggled: open || expandAll
+            ? { ...toggled, [group.name]: !open }
+            : Object.fromEntries(groups.map(other => [other.name, other.name === group.name])) })}>
             <span className={styles.icon} aria-hidden="true"><Icon size={14} /></span>
             {isPath(group.name) ? <code className={styles.name}>{group.name}</code> : <span className={styles.name}>{group.name}</span>}
             <span className={styles.count}>{group.count}</span>

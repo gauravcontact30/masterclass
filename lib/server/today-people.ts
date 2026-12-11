@@ -3,6 +3,7 @@ import type { User } from "@supabase/supabase-js";
 import { db } from "./db";
 import { adminRpc } from "./admin-rpc";
 import { allAuthUsers } from "./admin-users";
+import { trackedUsers, untrackedIds } from "./tracking-exclusions";
 import { contentArea, contentTitle, type TodayPage, type TodayPeople, type TodayPerson } from "@/lib/today-people";
 
 /**
@@ -70,7 +71,10 @@ export async function todayPeople(now = Date.now()): Promise<TodayPeople> {
     todaysVisits(since),
     allAuthUsers(),
   ]);
-  const people = report.people ?? [];
+  // The super admin's own account (and TRACKING_EXCLUDED_EMAILS) is never part of today's people (2026-12-11).
+  const untracked = untrackedIds(users);
+  const people = (report.people ?? []).filter(person => !untracked.has(person.person) && !(person.user_id && untracked.has(person.user_id)));
+  visits.rows = visits.rows.filter(row => !(row.user_id && untracked.has(row.user_id)));
   const known = new Set(people.map(person => person.person));
   const userById = new Map(users.map(user => [user.id, user]));
 
@@ -138,7 +142,7 @@ export async function todayPeople(now = Date.now()): Promise<TodayPeople> {
   const list = people.map(toPerson);
   // Accounts that signed in today but opened no tracked page (a sign-in from another tab, the app or an API client).
   const seen = new Set(ids);
-  const quiet: TodayPerson[] = users.filter(user => user.last_sign_in_at && user.last_sign_in_at >= since && !seen.has(user.id)).map(user => ({
+  const quiet: TodayPerson[] = trackedUsers(users).filter(user => user.last_sign_in_at && user.last_sign_in_at >= since && !seen.has(user.id)).map(user => ({
     id: user.id, kind: "user", name: nameOf(user), email: user.email ?? null, phone: phoneOf(user),
     status: user.created_at >= since ? "new account" : "existing account", signedInToday: true, accountCreatedAt: user.created_at,
     plan: null, firstSeen: user.last_sign_in_at!, lastSeen: user.last_sign_in_at!, engagedSeconds: 0, views: 0, sessions: 0, lastPath: null,

@@ -267,17 +267,21 @@ const DSA_TOPIC_COUNT = 16;
 /**
  * One free API as a card (user requests 2026-12-09: long text overflowed the cards; "no horizontal scrollbar and
  * code/syntax must be display completely"): its name and kind, the module it unlocks, what it does, and its complete
- * signature, wrapping inside the card (components/api-signature-block.tsx), with a copy button.
+ * signature, wrapping inside the card (components/api-signature-block.tsx), with a copy button. Redesigned (user request
+ * 2026-12-11: "different light color, corporate, creative and professional"): a white card with a strip and tint in the
+ * kind's colour, a two-digit index, the module as a breadcrumb under the name, and the kind as a dotted pill.
  */
 function FreeApiCard({ item, index, type }: Readonly<{ item: LandingApiGuide["free"][number]; index: number; type?: ApiType }>) {
   const label = codeCased(item.name, item.signature);
   return <li className={styles.freeCard} style={{ "--badge": type?.c ?? "#87867f" } as CSSProperties}>
     <header className={styles.freeHead}>
-      <span className={styles.guideIndex} aria-hidden="true">{index + 1}</span>
-      <code className={styles.freeName} title={label}>{label}</code>
-      {type && <small className={styles.freeKind}>{type.label}</small>}
+      <span className={styles.freeNo} aria-hidden="true">{String(index + 1).padStart(2, "0")}</span>
+      <div className={styles.freeTitle}>
+        <code className={styles.freeName} title={label}>{label}</code>
+        <p className={`${styles.guideModule} ${styles.freeCrumb}`} title={item.module}><Layers size={12} aria-hidden="true" /><span>{item.module ?? "Core"}</span></p>
+      </div>
+      {type && <small className={styles.freeKind}><i aria-hidden="true" />{type.label}</small>}
     </header>
-    <p className={styles.guideModule} title={item.module}><Layers size={12} aria-hidden="true" /><span>{item.module ?? "Core"}</span></p>
     {item.summary ? <p className={styles.freeWhat} title={item.summary}>{item.summary}</p> : <p className={styles.freeWhat} data-empty="">Its page is being written.</p>}
     {item.signature
       ? <SignatureBlock signature={item.signature} docParams={item.docParams} action={<CopyCode text={item.signature} label={`Copy the ${item.name} signature`} />} />

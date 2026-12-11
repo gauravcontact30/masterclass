@@ -1,0 +1,570 @@
+{
+ "ChatNVIDIAMessageCompatibilityMiddleware": {
+  "hard": {
+   "title": "Guarded NVIDIA deep agent run",
+   "summary": "Goes beyond wiring the middleware by checking the NVIDIA credentials first, invoking the agent with a real message, and reporting configuration and runtime failures clearly.",
+   "files": [
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "import os\nimport sys\n\nfrom deepagents import create_deep_agent\nfrom deepagents.middleware import ChatNVIDIAMessageCompatibilityMiddleware\n\nMODEL = \"nvidia:llama-3.1-70b-instruct\"\n\n\ndef build_agent():\n    # The middleware takes no constructor arguments; it copies standard\n    # LangChain tool-call fields into ChatNVIDIA payload metadata.\n    return create_deep_agent(\n        model=MODEL,\n        middleware=[ChatNVIDIAMessageCompatibilityMiddleware()],\n    )\n\n\ndef main() -> int:\n    # Fail fast: the NVIDIA provider needs an API key before any call is made.\n    if not os.environ.get(\"NVIDIA_API_KEY\"):\n        print(\"error: set NVIDIA_API_KEY before running this example\", file=sys.stderr)\n        return 1\n\n    question = \" \".join(sys.argv[1:]) or \"List three uses for a deep agent.\"\n    # Edge case: a whitespace-only prompt gives the model nothing to do.\n    if not question.strip():\n        print(\"error: empty question\", file=sys.stderr)\n        return 1\n\n    agent = build_agent()\n\n    try:\n        result = agent.invoke({\"messages\": [{\"role\": \"user\", \"content\": question}]})\n    except Exception as exc:  # network, auth or provider payload errors\n        print(f\"agent call failed: {type(exc).__name__}: {exc}\", file=sys.stderr)\n        return 2\n\n    messages = result.get(\"messages\", [])\n    if not messages:\n        print(\"agent returned no messages\")\n        return 3\n\n    # The final message holds the model's answer after any tool calls.\n    print(f\"model: {MODEL}\")\n    print(f\"messages exchanged: {len(messages)}\")\n    print(\"answer:\")\n    print(messages[-1].content)\n    return 0\n\n\nif __name__ == \"__main__\":\n    sys.exit(main())\n"
+    }
+   ],
+   "run": "python main.py \"List three uses for a deep agent.\"",
+   "output": "model: nvidia:llama-3.1-70b-instruct\nmessages exchanged: 2\nanswer:\n1. Researching a topic across many sources.\n2. Planning and executing multi-step coding tasks.\n3. Drafting and revising long reports."
+  },
+  "complex": {
+   "title": "Configurable NVIDIA research assistant CLI",
+   "summary": "Packages the middleware into a small project where configuration decides whether it is enabled, so it can be replaced or extended without touching the agent harness, with tests that run offline.",
+   "files": [
+    {
+     "path": "app/config.py",
+     "lang": "py",
+     "code": "import os\nfrom dataclasses import dataclass\n\n\n@dataclass(frozen=True)\nclass Settings:\n    model: str\n    nvidia_compat: bool\n    api_key: str | None\n\n\ndef load_settings() -> Settings:\n    # Model and middleware toggle come from the environment so deployments\n    # can change them without code edits.\n    return Settings(\n        model=os.environ.get(\"AGENT_MODEL\", \"nvidia:llama-3.1-70b-instruct\"),\n        nvidia_compat=os.environ.get(\"NVIDIA_COMPAT\", \"1\") != \"0\",\n        api_key=os.environ.get(\"NVIDIA_API_KEY\"),\n    )\n"
+    },
+    {
+     "path": "app/agent_factory.py",
+     "lang": "py",
+     "code": "from deepagents import create_deep_agent\nfrom deepagents.middleware import ChatNVIDIAMessageCompatibilityMiddleware\n\nfrom app.config import Settings\n\n\ndef build_middleware(settings: Settings) -> list:\n    middleware = []\n    # Only NVIDIA-backed models need their tool-call fields adapted\n    # into ChatNVIDIA payload metadata.\n    if settings.nvidia_compat and settings.model.startswith(\"nvidia:\"):\n        middleware.append(ChatNVIDIAMessageCompatibilityMiddleware())\n    return middleware\n\n\ndef build_agent(settings: Settings):\n    # The harness stays the same; only the middleware list varies.\n    return create_deep_agent(\n        model=settings.model,\n        middleware=build_middleware(settings),\n    )\n"
+    },
+    {
+     "path": "app/main.py",
+     "lang": "py",
+     "code": "import sys\n\nfrom app.agent_factory import build_agent, build_middleware\nfrom app.config import load_settings\n\n\ndef ask(question: str) -> str:\n    settings = load_settings()\n    if settings.model.startswith(\"nvidia:\") and not settings.api_key:\n        raise RuntimeError(\"NVIDIA_API_KEY is required for nvidia: models\")\n\n    names = [type(m).__name__ for m in build_middleware(settings)]\n    print(f\"model: {settings.model}\")\n    print(f\"middleware: {names or 'none'}\")\n\n    agent = build_agent(settings)\n    result = agent.invoke({\"messages\": [{\"role\": \"user\", \"content\": question}]})\n    return result[\"messages\"][-1].content\n\n\ndef main() -> int:\n    question = \" \".join(sys.argv[1:]).strip()\n    if not question:\n        print(\"usage: python -m app.main <question>\", file=sys.stderr)\n        return 1\n    try:\n        print(ask(question))\n    except RuntimeError as exc:\n        print(f\"config error: {exc}\", file=sys.stderr)\n        return 1\n    except Exception as exc:  # provider or network failure\n        print(f\"agent failed: {type(exc).__name__}: {exc}\", file=sys.stderr)\n        return 2\n    return 0\n\n\nif __name__ == \"__main__\":\n    sys.exit(main())\n"
+    },
+    {
+     "path": "tests/test_agent_factory.py",
+     "lang": "py",
+     "code": "from deepagents.middleware import ChatNVIDIAMessageCompatibilityMiddleware\n\nfrom app.agent_factory import build_middleware\nfrom app.config import Settings\n\n\ndef test_nvidia_model_gets_compat_middleware():\n    settings = Settings(\"nvidia:llama-3.1-70b-instruct\", True, \"key\")\n    middleware = build_middleware(settings)\n    assert len(middleware) == 1\n    assert isinstance(middleware[0], ChatNVIDIAMessageCompatibilityMiddleware)\n\n\ndef test_toggle_off_removes_middleware():\n    settings = Settings(\"nvidia:llama-3.1-70b-instruct\", False, \"key\")\n    assert build_middleware(settings) == []\n\n\ndef test_non_nvidia_model_skips_middleware():\n    settings = Settings(\"openai:gpt-4o\", True, None)\n    assert build_middleware(settings) == []\n"
+    }
+   ],
+   "run": "python -m app.main \"Summarize what middleware does in a deep agent.\"",
+   "output": "model: nvidia:llama-3.1-70b-instruct\nmiddleware: ['ChatNVIDIAMessageCompatibilityMiddleware']\nMiddleware wraps the agent loop so you can adjust messages, tools and model calls without rewriting the agent itself."
+  },
+  "checkedAt": "2026-12-11T15:21:35.909Z"
+ },
+ "edit_file": {
+  "hard": {
+   "title": "Validated edit_file review gate",
+   "summary": "Builds the interrupt_on mapping through a validator that rejects the documented mistake of passing a plain list of tool names, then creates an agent that pauses before every edit_file call.",
+   "files": [
+    {
+     "path": "guarded_agent.py",
+     "lang": "py",
+     "code": "from collections.abc import Mapping\n\nfrom deepagents import create_deep_agent\n\nMODEL = \"anthropic:claude-sonnet-4-6\"\n\n\ndef build_interrupt_on(tools):\n    \"\"\"Return a tool-name -> interrupt-setting mapping for create_deep_agent.\"\"\"\n    # Gotcha from the card: interrupt_on maps tool names to settings.\n    # A bare list such as [\"edit_file\"] is the wrong shape, so reject it early.\n    if isinstance(tools, (list, tuple, set)):\n        raise TypeError(\n            f\"interrupt_on needs a mapping like {{'edit_file': True}}, got {type(tools).__name__}\"\n        )\n    if not isinstance(tools, Mapping):\n        raise TypeError(f\"interrupt_on must be a mapping, got {type(tools).__name__}\")\n\n    mapping = dict(tools)\n    for name, setting in mapping.items():\n        if not isinstance(name, str) or not name:\n            raise ValueError(f\"tool name must be a non-empty string, got {name!r}\")\n        if not isinstance(setting, bool):\n            raise TypeError(f\"setting for {name!r} must be True or False, got {setting!r}\")\n    return mapping\n\n\ndef main():\n    # Edge case: the list form is caught before it reaches create_deep_agent.\n    try:\n        build_interrupt_on([\"edit_file\"])\n    except TypeError as exc:\n        print(\"Rejected:\", exc)\n\n    interrupt_on = build_interrupt_on({\"edit_file\": True})\n\n    # Execution now pauses before each edit_file call, so a person can\n    # approve it, give guidance, or change its inputs.\n    agent = create_deep_agent(model=MODEL, interrupt_on=interrupt_on)\n\n    paused = [name for name, enabled in interrupt_on.items() if enabled]\n    print(\"Agent created:\", type(agent).__name__)\n    print(\"Pauses for human review before:\", \", \".join(paused))\n\n\nif __name__ == \"__main__\":\n    main()\n"
+    }
+   ],
+   "run": "python guarded_agent.py",
+   "output": "Rejected: interrupt_on needs a mapping like {'edit_file': True}, got list\nAgent created: CompiledStateGraph\nPauses for human review before: edit_file"
+  },
+  "complex": {
+   "title": "Per-environment edit review policy",
+   "summary": "A small project that reads a JSON review policy, turns each environment's tool list into the interrupt_on mapping, and builds agents so that edit_file pauses for human review only in production. It includes tests for the policy loader.",
+   "files": [
+    {
+     "path": "config/review_policy.json",
+     "lang": "json",
+     "code": "{\n  \"development\": [],\n  \"production\": [\"edit_file\"]\n}\n"
+    },
+    {
+     "path": "src/policy.py",
+     "lang": "py",
+     "code": "import json\nfrom pathlib import Path\n\nPOLICY_PATH = Path(__file__).resolve().parent.parent / \"config\" / \"review_policy.json\"\n\n\nclass PolicyError(ValueError):\n    \"\"\"Raised when the review policy file is malformed.\"\"\"\n\n\ndef load_interrupt_on(env, path=POLICY_PATH):\n    \"\"\"Read the tools that need review in env and return an interrupt_on mapping.\"\"\"\n    data = json.loads(Path(path).read_text())\n    if env not in data:\n        raise PolicyError(f\"unknown environment {env!r}; expected one of {sorted(data)}\")\n\n    tools = data[env]\n    if not isinstance(tools, list):\n        raise PolicyError(f\"{env}: expected a list of tool names, got {type(tools).__name__}\")\n\n    for name in tools:\n        if not isinstance(name, str) or not name:\n            raise PolicyError(f\"{env}: invalid tool name {name!r}\")\n\n    # The config file lists names for readability, but create_deep_agent needs\n    # a mapping of tool name -> interrupt setting, not a bare list.\n    return {name: True for name in tools}\n"
+    },
+    {
+     "path": "src/agent_factory.py",
+     "lang": "py",
+     "code": "from deepagents import create_deep_agent\n\nfrom src.policy import load_interrupt_on\n\nMODEL = \"anthropic:claude-sonnet-4-6\"\n\n\ndef build_agent(env):\n    \"\"\"Create a Deep Agent whose edit_file calls follow the environment's policy.\"\"\"\n    interrupt_on = load_interrupt_on(env)\n\n    # Pass interrupt_on only when some tool needs review. The filesystem tools,\n    # including edit_file, stay available. To hide edit_file from the model,\n    # use tool exclusion. Do not remove FilesystemMiddleware.\n    if interrupt_on:\n        agent = create_deep_agent(model=MODEL, interrupt_on=interrupt_on)\n    else:\n        agent = create_deep_agent(model=MODEL)\n    return agent, interrupt_on\n"
+    },
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "from src.agent_factory import build_agent\nfrom src.policy import PolicyError\n\n\ndef describe(env):\n    try:\n        agent, interrupt_on = build_agent(env)\n    except PolicyError as exc:\n        print(f\"[{env}] policy error: {exc}\")\n        return\n\n    if interrupt_on.get(\"edit_file\"):\n        # Each file edit pauses before it runs, so a reviewer can approve it,\n        # give guidance, or change the replacement strings.\n        mode = \"edit_file pauses for human review\"\n    else:\n        mode = \"edit_file runs without pausing\"\n    print(f\"[{env}] {type(agent).__name__}: {mode}\")\n\n\nif __name__ == \"__main__\":\n    for env in (\"development\", \"production\", \"staging\"):\n        describe(env)\n"
+    },
+    {
+     "path": "tests/test_policy.py",
+     "lang": "py",
+     "code": "import json\n\nimport pytest\n\nfrom src.policy import PolicyError, load_interrupt_on\n\n\ndef write_policy(tmp_path, data):\n    path = tmp_path / \"policy.json\"\n    path.write_text(json.dumps(data))\n    return path\n\n\ndef test_production_maps_edit_file_to_true(tmp_path):\n    path = write_policy(tmp_path, {\"production\": [\"edit_file\"]})\n    assert load_interrupt_on(\"production\", path) == {\"edit_file\": True}\n\n\ndef test_empty_list_means_no_interrupts(tmp_path):\n    path = write_policy(tmp_path, {\"development\": []})\n    assert load_interrupt_on(\"development\", path) == {}\n\n\ndef test_unknown_environment_is_rejected(tmp_path):\n    path = write_policy(tmp_path, {\"production\": [\"edit_file\"]})\n    with pytest.raises(PolicyError):\n        load_interrupt_on(\"staging\", path)\n\n\ndef test_non_list_entry_is_rejected(tmp_path):\n    path = write_policy(tmp_path, {\"production\": \"edit_file\"})\n    with pytest.raises(PolicyError):\n        load_interrupt_on(\"production\", path)\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "[development] CompiledStateGraph: edit_file runs without pausing\n[production] CompiledStateGraph: edit_file pauses for human review\n[staging] policy error: unknown environment 'staging'; expected one of ['development', 'production']"
+  },
+  "checkedAt": "2026-12-11T15:22:09.982Z"
+ },
+ "GeneralPurposeSubagentProfile": {
+  "hard": {
+   "title": "Three configurations of the default general-purpose subagent",
+   "summary": "Uses all three parameters (enabled, description, system_prompt) and guards two edge cases: a blank string would replace the built-in text where None keeps it, and enabled only accepts a bool or None.",
+   "files": [
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "\"\"\"Build deep agents with the auto-added general-purpose subagent configured three ways.\"\"\"\nfrom deepagents import create_deep_agent\nfrom deepagents.profiles.harness.harness_profiles import GeneralPurposeSubagentProfile\n\nSTATES = {None: \"default/inherit\", True: \"forced on\", False: \"disabled\"}\n\n\ndef clean(text):\n    # None keeps the built-in description or prompt. A blank string would replace it with nothing.\n    if text is None or not text.strip():\n        return None\n    return text.strip()\n\n\ndef build_profile(enabled=None, description=None, system_prompt=None):\n    # enabled has three meanings: None inherits or uses the default, True forces inclusion, False removes the subagent.\n    if enabled is not None and not isinstance(enabled, bool):\n        raise TypeError(f\"enabled must be bool or None, got {type(enabled).__name__}\")\n    return GeneralPurposeSubagentProfile(\n        enabled=enabled,\n        description=clean(description),\n        system_prompt=clean(system_prompt),\n    )\n\n\ncases = {\n    \"default\": dict(),\n    \"blank\": dict(description=\"   \"),  # cleaned to None, so the default description stays\n    \"research\": dict(\n        enabled=True,\n        description=\"Researches a single sub-question and returns a short cited summary.\",\n        system_prompt=\"You are a focused researcher. Answer only the delegated question.\",\n    ),\n    \"off\": dict(enabled=False),\n    \"bad\": dict(enabled=\"yes\"),\n}\n\nfor name, kwargs in cases.items():\n    try:\n        profile = build_profile(**kwargs)\n    except TypeError as err:\n        print(f\"{name:<9} rejected: {err}\")\n        continue\n    agent = create_deep_agent(profile={\"general_purpose_subagent\": profile})\n    desc = (profile.description or \"<built-in>\")[:32]\n    prompt = \"custom\" if profile.system_prompt else \"<built-in>\"\n    print(f\"{name:<9} enabled={STATES[profile.enabled]:<15} description={desc:<32} prompt={prompt}\")\n\n# These are limits of the profile, not things this script works around.\nprint(\"note: subagents you pass explicitly are not changed by this profile\")\nprint(\"note: enabled=False does not disable asynchronous subagents\")\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "default   enabled=default/inherit description=<built-in>                       prompt=<built-in>\nblank     enabled=default/inherit description=<built-in>                       prompt=<built-in>\nresearch  enabled=forced on       description=Researches a single sub-question prompt=custom\noff       enabled=disabled        description=<built-in>                       prompt=<built-in>\nbad       rejected: enabled must be bool or None, got str\nnote: subagents you pass explicitly are not changed by this profile\nnote: enabled=False does not disable asynchronous subagents\n"
+  },
+  "complex": {
+   "title": "Per-environment subagent settings from a layered config",
+   "summary": "Moves the settings into a JSON file with a base layer and per-environment overrides, where None inherits from the layer below, so each deployment gets its own GeneralPurposeSubagentProfile; tests cover the layering.",
+   "files": [
+    {
+     "path": "config/agent_settings.json",
+     "lang": "json",
+     "code": "{\n  \"base\": {\n    \"enabled\": null,\n    \"description\": \"Handles multi-step side tasks in an isolated context and reports back a concise result.\",\n    \"system_prompt\": null\n  },\n  \"environments\": {\n    \"dev\": {\n      \"enabled\": true,\n      \"description\": null,\n      \"system_prompt\": \"You are a helper for local development. Explain each step you take.\"\n    },\n    \"prod\": {\n      \"enabled\": false,\n      \"description\": null,\n      \"system_prompt\": null\n    },\n    \"staging\": {\n      \"enabled\": null,\n      \"description\": null,\n      \"system_prompt\": null\n    }\n  }\n}\n"
+    },
+    {
+     "path": "src/profiles.py",
+     "lang": "py",
+     "code": "\"\"\"Turn layered JSON settings into a GeneralPurposeSubagentProfile.\"\"\"\nimport json\nfrom pathlib import Path\n\nfrom deepagents import create_deep_agent\nfrom deepagents.profiles.harness.harness_profiles import GeneralPurposeSubagentProfile\n\nFIELDS = (\"enabled\", \"description\", \"system_prompt\")\nCONFIG = Path(__file__).resolve().parent.parent / \"config\" / \"agent_settings.json\"\n\n\ndef load_settings(path=CONFIG):\n    return json.loads(Path(path).read_text())\n\n\ndef merge_layers(base, override):\n    # This mirrors the card's None semantics: a None (JSON null) override inherits the base value.\n    return {f: override.get(f) if override.get(f) is not None else base.get(f) for f in FIELDS}\n\n\ndef validate(layer):\n    enabled = layer[\"enabled\"]\n    if enabled is not None and not isinstance(enabled, bool):\n        raise ValueError(f\"enabled must be true, false or null, got {enabled!r}\")\n    for key in (\"description\", \"system_prompt\"):\n        value = layer[key]\n        # An empty string would replace the built-in text. Use null to keep it.\n        if value is not None and not value.strip():\n            raise ValueError(f\"{key} is blank; use null to keep the built-in value\")\n    return layer\n\n\ndef profile_for(env, settings=None):\n    settings = settings or load_settings()\n    envs = settings[\"environments\"]\n    if env not in envs:\n        raise KeyError(f\"unknown environment {env!r}; choose from {sorted(envs)}\")\n    merged = validate(merge_layers(settings[\"base\"], envs[env]))\n    return GeneralPurposeSubagentProfile(**merged)\n\n\ndef build_agent(env, settings=None):\n    profile = profile_for(env, settings)\n    # The profile changes only the auto-added general-purpose subagent.\n    agent = create_deep_agent(profile={\"general_purpose_subagent\": profile})\n    return agent, profile\n"
+    },
+    {
+     "path": "src/main.py",
+     "lang": "py",
+     "code": "\"\"\"CLI: python -m src.main <env> [<env> ...]\"\"\"\nimport sys\n\nfrom src.profiles import build_agent\n\nSTATES = {None: \"default\", True: \"forced on\", False: \"disabled\"}\n\n\ndef report(env):\n    try:\n        _agent, profile = build_agent(env)\n    except (KeyError, ValueError) as err:\n        print(f\"[{env}] config error: {err}\")\n        return 1\n    desc = (profile.description or \"<built-in>\")[:40]\n    prompt = \"custom\" if profile.system_prompt else \"<built-in>\"\n    print(f\"[{env}] general-purpose subagent: {STATES[profile.enabled]}\")\n    print(f\"[{env}]   description: {desc}\")\n    print(f\"[{env}]   system prompt: {prompt}\")\n    if profile.enabled is False:\n        # Turning this off does not turn off asynchronous subagents.\n        print(f\"[{env}]   note: async subagents are unaffected\")\n    return 0\n\n\nif __name__ == \"__main__\":\n    envs = sys.argv[1:] or [\"dev\"]\n    sys.exit(max(report(e) for e in envs))\n"
+    },
+    {
+     "path": "tests/test_profiles.py",
+     "lang": "py",
+     "code": "import pytest\n\nfrom src.profiles import merge_layers, profile_for\n\nSETTINGS = {\n    \"base\": {\"enabled\": None, \"description\": \"Base description\", \"system_prompt\": None},\n    \"environments\": {\n        \"inherit\": {\"enabled\": None, \"description\": None, \"system_prompt\": None},\n        \"off\": {\"enabled\": False, \"description\": None, \"system_prompt\": None},\n        \"blank\": {\"enabled\": True, \"description\": \"  \", \"system_prompt\": None},\n    },\n}\n\n\ndef test_null_override_inherits_base():\n    merged = merge_layers(SETTINGS[\"base\"], SETTINGS[\"environments\"][\"inherit\"])\n    assert merged == SETTINGS[\"base\"]\n\n\ndef test_false_disables_and_keeps_description():\n    profile = profile_for(\"off\", SETTINGS)\n    assert profile.enabled is False\n    assert profile.description == \"Base description\"\n\n\ndef test_blank_description_rejected():\n    with pytest.raises(ValueError):\n        profile_for(\"blank\", SETTINGS)\n\n\ndef test_unknown_env_rejected():\n    with pytest.raises(KeyError):\n        profile_for(\"qa\", SETTINGS)\n"
+    }
+   ],
+   "run": "python -m src.main dev prod staging qa",
+   "output": "[dev] general-purpose subagent: forced on\n[dev]   description: Handles multi-step side tasks in an isol\n[dev]   system prompt: custom\n[prod] general-purpose subagent: disabled\n[prod]   description: Handles multi-step side tasks in an isol\n[prod]   system prompt: <built-in>\n[prod]   note: async subagents are unaffected\n[staging] general-purpose subagent: default\n[staging]   description: Handles multi-step side tasks in an isol\n[staging]   system prompt: <built-in>\n[qa] config error: \"unknown environment 'qa'; choose from ['dev', 'prod', 'staging']\"\n"
+  },
+  "checkedAt": "2026-12-11T15:22:21.498Z"
+ },
+ "glob": {
+  "hard": {
+   "title": "Glob edge cases: depth, base path, hidden names and root anchoring",
+   "summary": "Builds a small throwaway file tree and runs `glob` with the optional `path` argument, a recursive `**` pattern, an anchored `/` pattern and dot-prefixed patterns, so each gotcha on the card shows up in the results.",
+   "files": [
+    {
+     "path": "glob_edge_cases.py",
+     "lang": "py",
+     "code": "import tempfile\nfrom pathlib import Path\n\nfrom deepagents.backends import FilesystemBackend\n\n\ndef build_tree(root: Path) -> None:\n    files = [\n        \"app.py\",\n        \"src/core.py\",\n        \"src/utils/helpers.py\",\n        \"src/.cache/compiled.py\",  # inside a hidden directory\n        \".env\",                    # hidden file at the root\n        \"src/.secrets.py\",         # hidden file in a subdirectory\n    ]\n    for rel in files:\n        target = root / rel\n        target.parent.mkdir(parents=True, exist_ok=True)\n        target.write_text(\"# sample\\n\")\n\n\ndef run(backend: FilesystemBackend, label: str, pattern: str, path: str | None = None) -> None:\n    # Our own guard: an empty pattern is almost always a caller bug.\n    if not pattern.strip():\n        print(f\"[{label}] skipped: empty pattern\")\n        return\n    result = backend.glob(pattern, path=path)\n    print(f\"[{label}] pattern={pattern!r} path={path!r}\")\n    print(f\"  {result}\")\n\n\nwith tempfile.TemporaryDirectory() as tmp:\n    root = Path(tmp)\n    build_tree(root)\n    backend = FilesystemBackend(root_dir=str(root))\n\n    # No slash: matches file names at any depth under the default root.\n    run(backend, \"any depth\", \"*.py\")\n\n    # Same pattern, but the search starts in src/ through the optional path.\n    run(backend, \"base dir\", \"*.py\", path=str(root / \"src\"))\n\n    # A leading slash keeps matching at the search root. It does not widen the search.\n    run(backend, \"anchored\", \"/*.py\")\n\n    # A recursive ** does not enter hidden directories, so src/.cache is skipped.\n    run(backend, \"recursive\", \"**/*.py\")\n\n    # Hidden names match only when the segment itself begins with a dot.\n    run(backend, \"hidden file\", \".env\")\n    run(backend, \"hidden py\", \".*.py\", path=str(root / \"src\"))\n\n    # ? matches exactly one character, and [ch] picks one character from the set.\n    run(backend, \"char set\", \"src/[ch]*.py\")\n\n    # The guard catches this before glob is called.\n    run(backend, \"empty\", \"   \")\n"
+    }
+   ],
+   "run": "python glob_edge_cases.py",
+   "output": "[any depth] pattern='*.py' path=None\n  GlobResult(... app.py, src/core.py, src/utils/helpers.py ...)\n[base dir] pattern='*.py' path='/tmp/tmpab12/src'\n  GlobResult(... core.py, utils/helpers.py ...)\n[anchored] pattern='/*.py' path=None\n  GlobResult(... app.py ...)\n[recursive] pattern='**/*.py' path=None\n  GlobResult(... app.py, src/core.py, src/utils/helpers.py ...)\n[hidden file] pattern='.env' path=None\n  GlobResult(... .env ...)\n[hidden py] pattern='.*.py' path='/tmp/tmpab12/src'\n  GlobResult(... .secrets.py ...)\n[char set] pattern='src/[ch]*.py' path=None\n  GlobResult(... src/core.py ...)\n[empty] skipped: empty pattern"
+  },
+  "complex": {
+   "title": "Repository inventory scanner for an agent",
+   "summary": "Packages named glob queries into a reusable scanner module with a pattern linter for the card's gotchas, a CLI entry point that inventories a sample repository, and unit tests for the linter.",
+   "files": [
+    {
+     "path": "scanner/__init__.py",
+     "lang": "py",
+     "code": "from scanner.queries import QUERIES, GlobQuery, lint_pattern\nfrom scanner.scan import run_inventory\n\n__all__ = [\"QUERIES\", \"GlobQuery\", \"lint_pattern\", \"run_inventory\"]\n"
+    },
+    {
+     "path": "scanner/queries.py",
+     "lang": "py",
+     "code": "from dataclasses import dataclass\n\n\n@dataclass(frozen=True)\nclass GlobQuery:\n    name: str\n    pattern: str\n    path: str | None = None  # None lets the backend choose its default root\n\n\nQUERIES: list[GlobQuery] = [\n    # No slash: file names at any depth.\n    GlobQuery(\"python-sources\", \"*.py\"),\n    # Leading slash plus nested braces: config files at the root only.\n    GlobQuery(\"root-configs\", \"/*.{toml,{cfg,ini}}\"),\n    # Recursive ** under tests/. Hidden directories are not entered.\n    GlobQuery(\"tests\", \"tests/**/test_*.py\"),\n    # An explicit dot segment is needed to reach a hidden directory.\n    GlobQuery(\"ci-workflows\", \".github/workflows/*.yml\"),\n    # Hidden files only match when the segment begins with a dot.\n    GlobQuery(\"env-files\", \".env*\"),\n    # Negated set: skip draft docs whose names start with an underscore.\n    GlobQuery(\"published-docs\", \"docs/[!_]*.md\"),\n]\n\n\ndef lint_pattern(pattern: str) -> list[str]:\n    \"\"\"Return warnings about pattern behaviour named in the glob gotchas.\"\"\"\n    if not pattern.strip():\n        return [\"empty pattern\"]\n    warnings: list[str] = []\n    segments = pattern.strip(\"/\").split(\"/\")\n    wants_hidden = any(seg.startswith(\".\") for seg in segments)\n    if pattern.startswith(\"/\"):\n        warnings.append(\"leading '/' restricts matching to the search root\")\n    if \"**\" in segments and not wants_hidden:\n        warnings.append(\"'**' will not enter hidden directories\")\n    return warnings\n"
+    },
+    {
+     "path": "scanner/scan.py",
+     "lang": "py",
+     "code": "from deepagents.backends import FilesystemBackend\n\nfrom scanner.queries import GlobQuery, lint_pattern\n\n\ndef run_inventory(backend: FilesystemBackend, queries: list[GlobQuery]) -> None:\n    \"\"\"Run each named query and print its lint notes and its GlobResult.\"\"\"\n    for query in queries:\n        notes = lint_pattern(query.pattern)\n        if \"empty pattern\" in notes:\n            print(f\"- {query.name}: skipped (empty pattern)\")\n            continue\n        result = backend.glob(query.pattern, path=query.path)\n        print(f\"- {query.name} [{query.pattern}]\")\n        for note in notes:\n            print(f\"    note: {note}\")\n        print(f\"    {result}\")\n"
+    },
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "import tempfile\nfrom pathlib import Path\n\nfrom deepagents.backends import FilesystemBackend\n\nfrom scanner import QUERIES, GlobQuery, run_inventory\n\nSAMPLE_REPO = [\n    \"pyproject.toml\",\n    \"setup.cfg\",\n    \"app/main.py\",\n    \"app/models/user.py\",\n    \"tests/test_main.py\",\n    \"tests/unit/test_user.py\",\n    \"tests/.tmp/test_scratch.py\",  # hidden dir: skipped by '**'\n    \".github/workflows/ci.yml\",\n    \".env\",\n    \".env.local\",\n    \"docs/guide.md\",\n    \"docs/_draft.md\",\n]\n\n\ndef main() -> None:\n    with tempfile.TemporaryDirectory() as tmp:\n        root = Path(tmp)\n        for rel in SAMPLE_REPO:\n            target = root / rel\n            target.parent.mkdir(parents=True, exist_ok=True)\n            target.write_text(\"\")\n\n        backend = FilesystemBackend(root_dir=str(root))\n        # A scoped query reuses the optional base path argument.\n        scoped = GlobQuery(\"app-models\", \"*.py\", path=str(root / \"app\" / \"models\"))\n        print(\"Repository inventory\")\n        run_inventory(backend, [*QUERIES, scoped])\n\n\nif __name__ == \"__main__\":\n    main()\n"
+    },
+    {
+     "path": "tests/test_queries.py",
+     "lang": "py",
+     "code": "from scanner.queries import QUERIES, lint_pattern\n\n\ndef test_leading_slash_is_flagged():\n    assert any(\"search root\" in w for w in lint_pattern(\"/*.toml\"))\n\n\ndef test_recursive_without_dot_segment_is_flagged():\n    assert any(\"hidden\" in w for w in lint_pattern(\"tests/**/test_*.py\"))\n\n\ndef test_dot_segment_silences_hidden_warning():\n    assert lint_pattern(\".github/**/*.yml\") == []\n\n\ndef test_empty_pattern():\n    assert lint_pattern(\"  \") == [\"empty pattern\"]\n\n\ndef test_query_names_are_unique():\n    names = [q.name for q in QUERIES]\n    assert len(names) == len(set(names))\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "Repository inventory\n- python-sources [*.py]\n    GlobResult(... app/main.py, app/models/user.py, tests/test_main.py, tests/unit/test_user.py ...)\n- root-configs [/*.{toml,{cfg,ini}}]\n    note: leading '/' restricts matching to the search root\n    GlobResult(... pyproject.toml, setup.cfg ...)\n- tests [tests/**/test_*.py]\n    note: '**' will not enter hidden directories\n    GlobResult(... tests/test_main.py, tests/unit/test_user.py ...)\n- ci-workflows [.github/workflows/*.yml]\n    GlobResult(... .github/workflows/ci.yml ...)\n- env-files [.env*]\n    GlobResult(... .env, .env.local ...)\n- published-docs [docs/[!_]*.md]\n    GlobResult(... docs/guide.md ...)\n- app-models [*.py]\n    GlobResult(... user.py ...)"
+  },
+  "checkedAt": "2026-12-11T15:22:45.156Z"
+ },
+ "HarnessProfile": {
+  "hard": {
+   "title": "Model profile with prompt, tool and middleware tuning plus a failing exclusion",
+   "summary": "Uses most HarnessProfile options together. It registers the profile under several provider keys, hides tools without removing FilesystemMiddleware, and catches the failure caused by an excluded middleware name that is not in the final stack.",
+   "files": [
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "from langchain.agents.middleware import AgentMiddleware\n\nfrom deepagents import HarnessProfile, create_deep_agent, register_harness_profile\n\n\nclass TraceMiddleware(AgentMiddleware):\n    \"\"\"Marker middleware that counts how many instances the factory creates.\"\"\"\n\n    instances = 0\n\n    def __init__(self):\n        super().__init__()\n        TraceMiddleware.instances += 1\n\n\nprofile = HarnessProfile(\n    base_system_prompt=\"You are a careful coding assistant.\",\n    system_prompt_suffix=\"Respond in under 100 words.\",\n    tool_description_overrides={\n        \"read_file\": \"Read a file. Prefer small line ranges.\",\n        # Keys that match no final tool are ignored, so this does not raise an error.\n        \"no_such_tool\": \"Never shown.\",\n    },\n    # Hide the tools. Do not exclude FilesystemMiddleware itself (see the gotcha).\n    excluded_tools=frozenset({\"execute\", \"write_file\"}),\n    # A zero-argument factory gives each runtime stack its own fresh instance.\n    extra_middleware=lambda: [TraceMiddleware()],\n)\n\n# The same model-specific adjustment must be registered under each provider key.\nfor key in (\"openai:gpt-6-astra\", \"openrouter:openai/gpt-6-astra\"):\n    register_harness_profile(key, profile)\n    print(f\"registered profile for {key}\")\n\nprint(\"hidden tools:\", sorted(profile.excluded_tools))\n\n# create_deep_agent applies the profile after it creates the chat model.\nagent = create_deep_agent(model=\"openai:gpt-6-astra\")\nprint(\"agent built, TraceMiddleware instances:\", TraceMiddleware.instances)\n\n# Edge case: an excluded middleware name that is not in the final stack.\nbad = HarnessProfile(excluded_middleware=frozenset({\"NotARealMiddleware\"}))\ntry:\n    register_harness_profile(\"openai:gpt-6-astra-mini\", bad)\n    create_deep_agent(model=\"openai:gpt-6-astra-mini\")\n    print(\"unexpected: bad profile accepted\")\nexcept Exception as exc:\n    print(f\"bad profile rejected: {type(exc).__name__}\")\n"
+    }
+   ],
+   "run": "OPENAI_API_KEY=sk-... python main.py",
+   "output": "registered profile for openai:gpt-6-astra\nregistered profile for openrouter:openai/gpt-6-astra\nhidden tools: ['execute', 'write_file']\nagent built, TraceMiddleware instances: 2\nbad profile rejected: ValueError"
+  },
+  "complex": {
+   "title": "Config-driven harness profiles for a multi-model review bot",
+   "summary": "Builds HarnessProfiles from a JSON config in a small project. It registers each profile under every provider key that serves the model, relies on merge-on-reregister for a team-wide policy, and unit-tests profile construction without calling a model.",
+   "files": [
+    {
+     "path": "config/profiles.json",
+     "lang": "json",
+     "code": "{\n  \"team_policy\": {\n    \"system_prompt_suffix\": \"Cite file paths for every finding.\",\n    \"excluded_tools\": [\"execute\"]\n  },\n  \"models\": [\n    {\n      \"name\": \"gpt-6-astra\",\n      \"provider_keys\": [\"openai:gpt-6-astra\", \"openrouter:openai/gpt-6-astra\"],\n      \"base_system_prompt\": \"You review Python pull requests.\",\n      \"excluded_tools\": [\"write_file\", \"edit_file\"],\n      \"tool_description_overrides\": {\n        \"read_file\": \"Read a file. Request at most 200 lines at a time.\"\n      },\n      \"audit\": true\n    },\n    {\n      \"name\": \"claude-review\",\n      \"provider_keys\": [\"anthropic:claude-review\"],\n      \"base_system_prompt\": null,\n      \"excluded_tools\": [],\n      \"tool_description_overrides\": {},\n      \"audit\": false\n    }\n  ]\n}\n"
+    },
+    {
+     "path": "src/audit.py",
+     "lang": "py",
+     "code": "from langchain.agents.middleware import AgentMiddleware\n\n\nclass ReviewAuditMiddleware(AgentMiddleware):\n    \"\"\"Marker middleware. The profile factory gives each stack a fresh instance.\"\"\"\n\n    created = 0\n\n    def __init__(self):\n        super().__init__()\n        ReviewAuditMiddleware.created += 1\n        self.serial = ReviewAuditMiddleware.created\n\n\ndef audit_factory():\n    # A zero-argument factory that returns a sequence of AgentMiddleware instances.\n    return [ReviewAuditMiddleware()]\n"
+    },
+    {
+     "path": "src/profiles.py",
+     "lang": "py",
+     "code": "import json\nfrom pathlib import Path\n\nfrom deepagents import HarnessProfile, register_harness_profile\n\nfrom src.audit import audit_factory\n\n\ndef load_config(path=\"config/profiles.json\"):\n    return json.loads(Path(path).read_text())\n\n\ndef build_model_profile(entry):\n    return HarnessProfile(\n        # None leaves the authored base prompt unchanged.\n        base_system_prompt=entry[\"base_system_prompt\"],\n        tool_description_overrides=dict(entry[\"tool_description_overrides\"]),\n        excluded_tools=frozenset(entry[\"excluded_tools\"]),\n        extra_middleware=audit_factory if entry[\"audit\"] else (),\n    )\n\n\ndef build_policy_profile(policy):\n    return HarnessProfile(\n        system_prompt_suffix=policy[\"system_prompt_suffix\"],\n        excluded_tools=frozenset(policy[\"excluded_tools\"]),\n    )\n\n\ndef register_all(config):\n    policy = build_policy_profile(config[\"team_policy\"])\n    registered = []\n    for entry in config[\"models\"]:\n        model_profile = build_model_profile(entry)\n        # One registration per provider key; the profile does not carry over between providers.\n        for key in entry[\"provider_keys\"]:\n            register_harness_profile(key, model_profile)\n            # Registering the same key again merges fields. The excluded_tools sets are\n            # combined by union, and the policy suffix is added.\n            register_harness_profile(key, policy)\n            registered.append(key)\n    return registered\n"
+    },
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "from deepagents import create_deep_agent\n\nfrom src.audit import ReviewAuditMiddleware\nfrom src.profiles import load_config, register_all\n\n\ndef main():\n    config = load_config()\n    keys = register_all(config)\n    for key in keys:\n        print(f\"profile registered: {key}\")\n\n    # The registered profile applies after create_deep_agent creates the chat model.\n    agent = create_deep_agent(model=\"openai:gpt-6-astra\")\n    print(\"review agent ready:\", type(agent).__name__)\n    print(\"audit middleware instances:\", ReviewAuditMiddleware.created)\n\n\nif __name__ == \"__main__\":\n    main()\n"
+    },
+    {
+     "path": "tests/test_profiles.py",
+     "lang": "py",
+     "code": "from src.audit import audit_factory, ReviewAuditMiddleware\nfrom src.profiles import build_model_profile, build_policy_profile, load_config\n\n\ndef test_model_profile_hides_write_tools():\n    entry = load_config()[\"models\"][0]\n    profile = build_model_profile(entry)\n    assert profile.excluded_tools == frozenset({\"write_file\", \"edit_file\"})\n    assert \"read_file\" in profile.tool_description_overrides\n\n\ndef test_null_base_prompt_keeps_authored_prompt():\n    entry = load_config()[\"models\"][1]\n    assert build_model_profile(entry).base_system_prompt is None\n\n\ndef test_policy_profile_hides_execute():\n    policy = build_policy_profile(load_config()[\"team_policy\"])\n    assert policy.excluded_tools == frozenset({\"execute\"})\n\n\ndef test_factory_returns_fresh_instances():\n    first, second = audit_factory()[0], audit_factory()[0]\n    assert isinstance(first, ReviewAuditMiddleware)\n    assert first is not second\n"
+    }
+   ],
+   "run": "OPENAI_API_KEY=sk-... python main.py",
+   "output": "profile registered: openai:gpt-6-astra\nprofile registered: openrouter:openai/gpt-6-astra\nprofile registered: anthropic:claude-review\nreview agent ready: CompiledStateGraph\naudit middleware instances: 2"
+  },
+  "checkedAt": "2026-12-11T15:23:43.151Z"
+ },
+ "HarnessProfileConfig": {
+  "hard": {
+   "title": "Validated profile config with defaults, JSON loading and round trip",
+   "summary": "Uses every serializable option. It shows that to_dict omits defaults, loads JSON-shaped data through from_dict and rejects runtime-only middleware keys before loading. It also checks that a config converted to HarnessProfile and back serializes the same way.",
+   "files": [
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "import json\n\nfrom deepagents import HarnessProfileConfig\n\n# Runtime-only extra middleware cannot be stored in a HarnessProfileConfig (it belongs on HarnessProfile).\nRUNTIME_ONLY_KEYS = frozenset({\"extra_middleware\"})\n\n\ndef load_config(data: dict) -> HarnessProfileConfig:\n    runtime_keys = RUNTIME_ONLY_KEYS & data.keys()\n    if runtime_keys:\n        raise ValueError(f\"runtime-only keys not allowed in config: {sorted(runtime_keys)}\")\n    # from_dict accepts a plain dict, so parsed YAML/JSON can be passed straight in.\n    return HarnessProfileConfig.from_dict(data)\n\n\n# 1. A config with only defaults serializes to an empty dict, because to_dict omits default fields.\nprint(\"empty to_dict:\", HarnessProfileConfig().to_dict())\n\n# 2. Fill the file-friendly options.\nconfig = HarnessProfileConfig(\n    base_system_prompt=None,  # None keeps the stack's authored base prompt unchanged\n    system_prompt_suffix=\"Cite the files you read.\",\n    tool_description_overrides={\"read_file\": \"Read a file from the repository workspace.\"},\n    excluded_tools=frozenset({\"execute\"}),\n    excluded_middleware=frozenset({\"SummarizationMiddleware\"}),\n)\n# base_system_prompt is still the default (None), so it does not appear here.\nprint(\"serialized keys:\", sorted(config.to_dict()))\n\n# 3. Load from JSON text, as if it came from a config file.\nraw = '{\"system_prompt_suffix\": \"Be brief.\", \"excluded_tools\": [\"write_file\"]}'\nloaded = load_config(json.loads(raw))\nprint(\"loaded keys:\", sorted(loaded.to_dict()))\n\n# 4. Reject data that tries to smuggle runtime-only middleware into the config.\ntry:\n    load_config({\"system_prompt_suffix\": \"x\", \"extra_middleware\": [\"AuditMiddleware\"]})\nexcept ValueError as err:\n    print(\"rejected:\", err)\n\n# 5. Convert to a runtime profile and export it back.\nprofile = config.to_harness_profile()\ntry:\n    back = HarnessProfileConfig.from_harness_profile(profile)\n    print(\"round trip stable:\", back.to_dict() == config.to_dict())\nexcept Exception as err:\n    # Class-based middleware exclusions without a public serialized_name cannot be exported.\n    print(\"cannot export profile:\", err)\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "empty to_dict: {}\nserialized keys: ['excluded_middleware', 'excluded_tools', 'system_prompt_suffix', 'tool_description_overrides']\nloaded keys: ['excluded_tools', 'system_prompt_suffix']\nrejected: runtime-only keys not allowed in config: ['extra_middleware']\nround trip stable: True"
+  },
+  "complex": {
+   "title": "File-backed harness profile store with derived variants",
+   "summary": "Turns HarnessProfileConfig into a small feature. It loads a directory of JSON profile files, skips invalid or runtime-only entries with clear errors and builds runtime HarnessProfiles. It then derives a stricter variant and exports it back to JSON through from_harness_profile.",
+   "files": [
+    {
+     "path": "profiles/code_review.json",
+     "lang": "json",
+     "code": "{\n  \"system_prompt_suffix\": \"Review diffs line by line and cite file paths.\",\n  \"tool_description_overrides\": {\n    \"read_file\": \"Read a source file that is under review.\"\n  },\n  \"excluded_tools\": [\"write_file\", \"edit_file\"]\n}\n"
+    },
+    {
+     "path": "profiles/quick_answer.json",
+     "lang": "json",
+     "code": "{\n  \"base_system_prompt\": \"You are a concise assistant. Answer in at most three sentences.\",\n  \"excluded_middleware\": [\"SummarizationMiddleware\"]\n}\n"
+    },
+    {
+     "path": "profiles/broken.json",
+     "lang": "json",
+     "code": "{\n  \"system_prompt_suffix\": \"Log every tool call.\",\n  \"extra_middleware\": [\"AuditMiddleware\"]\n}\n"
+    },
+    {
+     "path": "src/profile_store.py",
+     "lang": "py",
+     "code": "import json\nfrom pathlib import Path\n\nfrom deepagents import HarnessProfileConfig\n\n# Runtime-only extra middleware has no place in declarative config; use HarnessProfile for it.\nRUNTIME_ONLY_KEYS = frozenset({\"extra_middleware\"})\n\n\nclass ProfileError(Exception):\n    \"\"\"Raised when a profile file cannot be loaded or exported.\"\"\"\n\n\ndef _to_json(data: dict) -> str:\n    # to_dict may hold sets/frozensets; write them as sorted lists so files stay stable.\n    return json.dumps(data, indent=2, sort_keys=True, default=sorted)\n\n\nclass ProfileStore:\n    def __init__(self, directory: Path):\n        self.directory = directory\n        self.configs: dict[str, HarnessProfileConfig] = {}\n        self.errors: dict[str, str] = {}\n\n    def load_all(self) -> \"ProfileStore\":\n        for path in sorted(self.directory.glob(\"*.json\")):\n            try:\n                self.configs[path.stem] = self._load(path)\n            except ProfileError as err:\n                # One bad file should not stop the other profiles from loading.\n                self.errors[path.stem] = str(err)\n        return self\n\n    def _load(self, path: Path) -> HarnessProfileConfig:\n        try:\n            data = json.loads(path.read_text())\n        except json.JSONDecodeError as err:\n            raise ProfileError(f\"invalid JSON: {err.msg}\") from err\n        if not isinstance(data, dict):\n            raise ProfileError(\"top level must be a JSON object\")\n        runtime_keys = RUNTIME_ONLY_KEYS & data.keys()\n        if runtime_keys:\n            raise ProfileError(f\"runtime-only keys belong in HarnessProfile: {sorted(runtime_keys)}\")\n        return HarnessProfileConfig.from_dict(data)\n\n    def runtime_profile(self, name: str):\n        if name not in self.configs:\n            raise KeyError(f\"unknown profile {name!r}\")\n        return self.configs[name].to_harness_profile()\n\n    def derive(self, base: str, name: str, extra_excluded_tools: set[str]) -> HarnessProfileConfig:\n        # Work on the serialized form: absent keys simply mean \"still default\".\n        data = dict(self.configs[base].to_dict())\n        merged = set(data.get(\"excluded_tools\", ())) | extra_excluded_tools\n        data[\"excluded_tools\"] = sorted(merged)\n        derived = HarnessProfileConfig.from_dict(data)\n        self.configs[name] = derived\n        return derived\n\n    def export(self, name: str, out_dir: Path) -> Path:\n        profile = self.runtime_profile(name)\n        try:\n            # Export from the runtime profile so the file reflects what the harness actually uses.\n            exported = HarnessProfileConfig.from_harness_profile(profile)\n        except Exception as err:\n            # e.g. class-based middleware exclusions without a public serialized_name\n            raise ProfileError(f\"cannot export {name!r}: {err}\") from err\n        out_dir.mkdir(parents=True, exist_ok=True)\n        target = out_dir / f\"{name}.json\"\n        target.write_text(_to_json(exported.to_dict()) + \"\\n\")\n        return target\n"
+    },
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "import json\nfrom pathlib import Path\n\nfrom src.profile_store import ProfileError, ProfileStore\n\nstore = ProfileStore(Path(\"profiles\")).load_all()\n\nprint(\"loaded profiles:\", \", \".join(sorted(store.configs)))\nfor name, reason in store.errors.items():\n    print(f\"skipped {name}: {reason}\")\n\n# Each declarative config becomes the runtime HarnessProfile the harness consumes.\nruntime_profiles = {name: store.runtime_profile(name) for name in sorted(store.configs)}\nfor name in runtime_profiles:\n    print(f\"{name} -> HarnessProfile ready\")\n\n# A stricter review profile that also forbids shell execution.\nstrict = store.derive(\"code_review\", \"code_review_strict\", {\"execute\"})\nprint(\"derived code_review_strict excluded_tools:\", sorted(strict.to_dict()[\"excluded_tools\"]))\n\ntry:\n    path = store.export(\"code_review_strict\", Path(\"out\"))\n    written = json.loads(path.read_text())\n    print(f\"exported {path.as_posix()} keys: {sorted(written)}\")\nexcept ProfileError as err:\n    print(\"export failed:\", err)\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "loaded profiles: code_review, quick_answer\nskipped broken: runtime-only keys belong in HarnessProfile: ['extra_middleware']\ncode_review -> HarnessProfile ready\nquick_answer -> HarnessProfile ready\nderived code_review_strict excluded_tools: ['edit_file', 'execute', 'write_file']\nexported out/code_review_strict.json keys: ['excluded_tools', 'system_prompt_suffix', 'tool_description_overrides']"
+  },
+  "checkedAt": "2026-12-11T15:23:10.266Z"
+ },
+ "ls": {
+  "hard": {
+   "title": "Validated ls listing with version and path checks",
+   "summary": "Wraps the agent's built-in `ls` usage with the card's rules: deepagents >= 0.7 and absolute, `/`-prefixed directory paths. Relative paths are rejected before the agent is invoked, and the prompt asks for file metadata as well as names.",
+   "files": [
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "import posixpath\nimport sys\nfrom importlib.metadata import PackageNotFoundError, version\n\nfrom deepagents import create_deep_agent\n\n# The card marks `ls` as available since v0.7.\nMIN_VERSION = (0, 7)\n\n\ndef check_version() -> str:\n    try:\n        installed = version(\"deepagents\")\n    except PackageNotFoundError:\n        sys.exit(\"deepagents is not installed\")\n    major, minor = (int(part) for part in installed.split(\".\")[:2])\n    if (major, minor) < MIN_VERSION:\n        sys.exit(f\"ls requires deepagents >= 0.7, found {installed}\")\n    return installed\n\n\ndef to_absolute_dir(path: str) -> str:\n    # Gotcha: ls only accepts absolute paths that begin with '/'.\n    if not path or not path.startswith(\"/\"):\n        raise ValueError(f\"ls needs an absolute path starting with '/', got {path!r}\")\n    # Collapse '..' and trailing slashes so the agent sees a clean directory path.\n    return posixpath.normpath(path)\n\n\ndef main() -> None:\n    print(f\"deepagents {check_version()}\")\n\n    agent = create_deep_agent(\n        model=\"openai:gpt-5.5\",\n        tools=[],\n    )\n\n    candidates = [\"/workspace\", \"workspace/src\", \"/workspace/../workspace/docs/\"]\n    for raw in candidates:\n        try:\n            directory = to_absolute_dir(raw)\n        except ValueError as err:\n            print(f\"skipped: {err}\")\n            continue\n\n        print(f\"listing {directory}\")\n        # ls returns metadata, not only names, so the prompt asks the agent to report it.\n        result = agent.invoke({\n            \"messages\": [{\n                \"role\": \"user\",\n                \"content\": f\"List files in {directory} and include the metadata for each file\",\n            }]\n        })\n        print(result)\n\n\nif __name__ == \"__main__\":\n    main()\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "deepagents 0.7.0\nlisting /workspace\n{'messages': [HumanMessage(content='List files in /workspace and include the metadata for each file'), ...]}\nskipped: ls needs an absolute path starting with '/', got 'workspace/src'\nlisting /workspace/docs\n{'messages': [HumanMessage(content='List files in /workspace/docs and include the metadata for each file'), ...]}"
+  },
+  "complex": {
+   "title": "Workspace inventory auditor",
+   "summary": "Organises the agent and its `ls` usage into a small project with separate config, path validation, inventory and test files. It audits several configured directories, records bad paths as errors rather than crashing, and unit-tests the absolute-path rule.",
+   "files": [
+    {
+     "path": "src/config.py",
+     "lang": "py",
+     "code": "# Central settings for the inventory auditor.\nMODEL = \"openai:gpt-5.5\"\n\n# ls is available since deepagents v0.7.\nMIN_DEEPAGENTS_VERSION = (0, 7)\n\n# Directories to audit. The relative entry is intentionally invalid to show error handling.\nAUDIT_DIRS = [\n    \"/workspace\",\n    \"/workspace/src/\",\n    \"reports\",\n]\n"
+    },
+    {
+     "path": "src/paths.py",
+     "lang": "py",
+     "code": "import posixpath\n\n\nclass InvalidDirectoryError(ValueError):\n    \"\"\"Raised when a directory cannot be passed to ls.\"\"\"\n\n\ndef validate_dir(path: str) -> str:\n    # ls requires an absolute path that starts with '/'.\n    if not isinstance(path, str) or not path.startswith(\"/\"):\n        raise InvalidDirectoryError(f\"not an absolute path: {path!r}\")\n    # Normalise so '/workspace/src/' and '/workspace/./src' audit the same directory.\n    return posixpath.normpath(path)\n"
+    },
+    {
+     "path": "src/inventory.py",
+     "lang": "py",
+     "code": "import sys\nfrom importlib.metadata import PackageNotFoundError, version\n\nfrom deepagents import create_deep_agent\n\nfrom src.config import MIN_DEEPAGENTS_VERSION, MODEL\nfrom src.paths import InvalidDirectoryError, validate_dir\n\n\ndef ensure_supported_version() -> str:\n    try:\n        installed = version(\"deepagents\")\n    except PackageNotFoundError:\n        sys.exit(\"deepagents is not installed\")\n    major, minor = (int(p) for p in installed.split(\".\")[:2])\n    if (major, minor) < MIN_DEEPAGENTS_VERSION:\n        sys.exit(f\"ls needs deepagents >= 0.7, found {installed}\")\n    return installed\n\n\nclass WorkspaceInventory:\n    def __init__(self) -> None:\n        # The agent relies on its built-in filesystem tools, including ls.\n        self.agent = create_deep_agent(model=MODEL, tools=[])\n\n    def list_dir(self, directory: str):\n        # ls returns metadata as well as names, so the prompt asks for both.\n        return self.agent.invoke({\n            \"messages\": [{\n                \"role\": \"user\",\n                \"content\": (\n                    f\"List files in {directory}. For every file, report its name \"\n                    \"and the metadata returned for it.\"\n                ),\n            }]\n        })\n\n    def audit(self, directories: list[str]) -> dict:\n        report: dict = {}\n        for raw in directories:\n            try:\n                directory = validate_dir(raw)\n            except InvalidDirectoryError as err:\n                # Record the problem and continue with the remaining directories.\n                report[raw] = {\"error\": str(err)}\n                continue\n            if directory in report:\n                continue  # already audited under its normalised path\n            report[directory] = {\"result\": self.list_dir(directory)}\n        return report\n"
+    },
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "from src.config import AUDIT_DIRS\nfrom src.inventory import WorkspaceInventory, ensure_supported_version\n\n\ndef main() -> None:\n    print(f\"deepagents {ensure_supported_version()}\")\n    inventory = WorkspaceInventory()\n    report = inventory.audit(AUDIT_DIRS)\n\n    ok = [d for d, entry in report.items() if \"result\" in entry]\n    failed = [d for d, entry in report.items() if \"error\" in entry]\n\n    for directory in ok:\n        print(f\"== {directory}\")\n        print(report[directory][\"result\"])\n    for directory in failed:\n        print(f\"!! {report[directory]['error']}\")\n\n    print(f\"audited {len(ok)} directories, {len(failed)} rejected\")\n\n\nif __name__ == \"__main__\":\n    main()\n"
+    },
+    {
+     "path": "tests/test_paths.py",
+     "lang": "py",
+     "code": "import pytest\n\nfrom src.paths import InvalidDirectoryError, validate_dir\n\n\ndef test_absolute_path_is_accepted():\n    assert validate_dir(\"/workspace\") == \"/workspace\"\n\n\ndef test_trailing_slash_and_dot_are_normalised():\n    assert validate_dir(\"/workspace/./src/\") == \"/workspace/src\"\n\n\n@pytest.mark.parametrize(\"bad\", [\"workspace\", \"./workspace\", \"\"])\ndef test_relative_or_empty_path_is_rejected(bad):\n    with pytest.raises(InvalidDirectoryError):\n        validate_dir(bad)\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "deepagents 0.7.0\n== /workspace\n{'messages': [HumanMessage(content='List files in /workspace. For every file, report its name and the metadata returned for it.'), ...]}\n== /workspace/src\n{'messages': [HumanMessage(content='List files in /workspace/src. For every file, report its name and the metadata returned for it.'), ...]}\n!! not an absolute path: 'reports'\naudited 2 directories, 1 rejected"
+  },
+  "checkedAt": "2026-12-11T15:23:08.515Z"
+ },
+ "NemotronToolCallShim": {
+  "hard": {
+   "title": "Shimmed order lookup with empty and failing tool results",
+   "summary": "Builds real ToolCallRequest objects and a handler that reads the request it is given (which may be repaired), catches tool errors, records the raw output so an empty result is visible before normalization, and accepts either ToolMessage or Command as the return value.",
+   "files": [
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "from typing import Any\n\nfrom langchain.agents.middleware import ToolCallRequest\nfrom langchain_core.messages import ToolMessage\nfrom langchain_core.tools import tool\nfrom langgraph.types import Command\n\nfrom deepagents.profiles.harness._nvidia_nemotron_3_ultra import NemotronToolCallShim\n\n\n@tool\ndef lookup_order(order_id: str) -> str:\n    \"\"\"Look up an order status by id.\"\"\"\n    statuses = {\"A100\": \"shipped\"}\n    return statuses.get(order_id, \"\")  # unknown ids produce an EMPTY tool result\n\n\ndef make_request(call_id: str, args: dict) -> ToolCallRequest:\n    return ToolCallRequest(\n        tool_call={\"name\": \"lookup_order\", \"args\": args, \"id\": call_id, \"type\": \"tool_call\"},\n        tool=lookup_order,\n        state={\"messages\": []},\n        runtime=None,\n    )\n\n\nraw_outputs: dict[str, Any] = {}\n\n\ndef handler(req: ToolCallRequest) -> ToolMessage | Command[Any]:\n    # Gotcha: the shim may repair the request, so read everything from `req`, not the original.\n    call = req.tool_call\n    try:\n        out = req.tool.invoke(call[\"args\"])\n    except Exception as exc:  # e.g. missing required argument\n        raw_outputs[call[\"id\"]] = f\"<error: {type(exc).__name__}>\"\n        return ToolMessage(content=f\"error: {exc}\", tool_call_id=call[\"id\"], name=call[\"name\"], status=\"error\")\n    raw_outputs[call[\"id\"]] = out\n    return ToolMessage(content=out, tool_call_id=call[\"id\"], name=call[\"name\"])\n\n\nshim = NemotronToolCallShim()\ncases = [(\"call_1\", {\"order_id\": \"A100\"}), (\"call_2\", {\"order_id\": \"Z999\"}), (\"call_3\", {})]\n\nfor call_id, args in cases:\n    result = shim.wrap_tool_call(make_request(call_id, args), handler)\n    # The return type is ToolMessage | Command, so branch on it.\n    if isinstance(result, ToolMessage):\n        print(f\"{call_id}: raw={raw_outputs.get(call_id)!r} -> ToolMessage(status={result.status})\")\n    elif isinstance(result, Command):\n        print(f\"{call_id}: raw={raw_outputs.get(call_id)!r} -> Command(update={result.update})\")\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "call_1: raw='shipped' -> ToolMessage(status=success)\ncall_2: raw='' -> ToolMessage(status=success)\ncall_3: raw='<error: ValidationError>' -> ToolMessage(status=error)"
+  },
+  "complex": {
+   "title": "Support-desk tool executor with Nemotron shim and audit log",
+   "summary": "Puts the shim inside a reusable executor module that dispatches several tools, lets one tool return a Command that updates agent state, keeps an audit log of what the handler actually ran, and covers both return types with tests.",
+   "files": [
+    {
+     "path": "src/tools.py",
+     "lang": "py",
+     "code": "from langchain_core.tools import tool\n\nTICKETS = {\"T-1\": \"open\", \"T-2\": \"closed\"}\n\n\n@tool\ndef ticket_status(ticket_id: str) -> str:\n    \"\"\"Return the status of a support ticket.\"\"\"\n    return TICKETS.get(ticket_id, \"\")  # empty result for unknown tickets\n\n\n@tool\ndef search_kb(query: str) -> str:\n    \"\"\"Search the knowledge base and return matching article titles.\"\"\"\n    articles = [\"Reset your password\", \"Change billing address\"]\n    hits = [a for a in articles if query.lower() in a.lower()]\n    return \"; \".join(hits)  # may be empty\n\n\n@tool\ndef escalate(ticket_id: str) -> str:\n    \"\"\"Escalate a ticket to tier 2.\"\"\"\n    return f\"{ticket_id} escalated\"\n\n\nREGISTRY = {t.name: t for t in (ticket_status, search_kb, escalate)}\n"
+    },
+    {
+     "path": "src/executor.py",
+     "lang": "py",
+     "code": "from dataclasses import dataclass, field\nfrom typing import Any\n\nfrom langchain.agents.middleware import ToolCallRequest\nfrom langchain_core.messages import ToolMessage\nfrom langgraph.types import Command\n\nfrom deepagents.profiles.harness._nvidia_nemotron_3_ultra import NemotronToolCallShim\n\nfrom src.tools import REGISTRY\n\n\n@dataclass\nclass ToolExecutor:\n    shim: NemotronToolCallShim = field(default_factory=NemotronToolCallShim)\n    audit: list[dict] = field(default_factory=list)\n\n    def build_request(self, name: str, args: dict, call_id: str) -> ToolCallRequest:\n        return ToolCallRequest(\n            tool_call={\"name\": name, \"args\": args, \"id\": call_id, \"type\": \"tool_call\"},\n            tool=REGISTRY.get(name),\n            state={\"messages\": []},\n            runtime=None,\n        )\n\n    def _handler(self, req: ToolCallRequest) -> ToolMessage | Command[Any]:\n        call = req.tool_call\n        # Log what the handler received: after the shim's repair step, not the raw input.\n        entry = {\"id\": call[\"id\"], \"name\": call[\"name\"], \"args\": call[\"args\"]}\n        self.audit.append(entry)\n        if req.tool is None:\n            entry[\"raw\"] = None\n            return ToolMessage(content=f\"unknown tool {call['name']}\", tool_call_id=call[\"id\"], status=\"error\")\n        try:\n            out = req.tool.invoke(call[\"args\"])\n        except Exception as exc:\n            entry[\"raw\"] = None\n            return ToolMessage(content=f\"error: {exc}\", tool_call_id=call[\"id\"], name=call[\"name\"], status=\"error\")\n        entry[\"raw\"] = out\n        msg = ToolMessage(content=out, tool_call_id=call[\"id\"], name=call[\"name\"])\n        if call[\"name\"] == \"escalate\":\n            # Escalation also changes agent state, so return a Command instead of a bare message.\n            return Command(update={\"messages\": [msg], \"escalated\": True})\n        return msg\n\n    def run(self, name: str, args: dict, call_id: str) -> ToolMessage | Command[Any]:\n        request = self.build_request(name, args, call_id)\n        return self.shim.wrap_tool_call(request, self._handler)\n"
+    },
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "from langchain_core.messages import ToolMessage\nfrom langgraph.types import Command\n\nfrom src.executor import ToolExecutor\n\nexecutor = ToolExecutor()\ncalls = [\n    (\"ticket_status\", {\"ticket_id\": \"T-1\"}, \"c1\"),\n    (\"ticket_status\", {\"ticket_id\": \"T-404\"}, \"c2\"),  # empty result\n    (\"search_kb\", {\"query\": \"password\"}, \"c3\"),\n    (\"escalate\", {\"ticket_id\": \"T-1\"}, \"c4\"),  # returns a Command\n]\n\nfor name, args, call_id in calls:\n    result = executor.run(name, args, call_id)\n    if isinstance(result, Command):\n        print(f\"{call_id} {name}: Command keys={sorted(result.update)}\")\n    elif isinstance(result, ToolMessage):\n        print(f\"{call_id} {name}: ToolMessage status={result.status}\")\n\nprint(\"audit:\")\nfor entry in executor.audit:\n    print(f\"  {entry['id']} {entry['name']} raw={entry['raw']!r}\")\n"
+    },
+    {
+     "path": "tests/test_executor.py",
+     "lang": "py",
+     "code": "from langchain_core.messages import ToolMessage\nfrom langgraph.types import Command\n\nfrom src.executor import ToolExecutor\n\n\ndef test_plain_tool_returns_tool_message():\n    result = ToolExecutor().run(\"ticket_status\", {\"ticket_id\": \"T-2\"}, \"t1\")\n    assert isinstance(result, ToolMessage)\n    assert result.tool_call_id == \"t1\"\n\n\ndef test_empty_result_still_returns_tool_message():\n    executor = ToolExecutor()\n    result = executor.run(\"search_kb\", {\"query\": \"nothing-matches\"}, \"t2\")\n    assert executor.audit[0][\"raw\"] == \"\"  # handler really produced an empty result\n    assert isinstance(result, ToolMessage)\n\n\ndef test_escalate_returns_command():\n    result = ToolExecutor().run(\"escalate\", {\"ticket_id\": \"T-1\"}, \"t3\")\n    assert isinstance(result, Command)\n    assert result.update[\"escalated\"] is True\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "c1 ticket_status: ToolMessage status=success\nc2 ticket_status: ToolMessage status=success\nc3 search_kb: ToolMessage status=success\nc4 escalate: Command keys=['escalated', 'messages']\naudit:\n  c1 ticket_status raw='open'\n  c2 ticket_status raw=''\n  c3 search_kb raw='Reset your password'\n  c4 escalate raw='T-1 escalated'"
+  },
+  "checkedAt": "2026-12-11T15:23:29.736Z"
+ },
+ "ProviderProfile": {
+  "hard": {
+   "title": "Gateway-backed provider profile with key check and per-model override",
+   "summary": "Uses all three ProviderProfile parameters: fixed init_kwargs, a pre_init credential check and a runtime init_kwargs_factory. It also covers the gotchas by layering a model-specific profile instead of mutating init_kwargs.",
+   "files": [
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "import os\n\nfrom deepagents import ProviderProfile, register_provider_profile\n\n\ndef require_gateway_key(model_spec: str) -> None:\n    # pre_init receives the raw model spec, e.g. \"openai:gpt-4o-mini\"\n    if not os.environ.get(\"GATEWAY_API_KEY\"):\n        raise RuntimeError(f\"GATEWAY_API_KEY must be set before building {model_spec!r}\")\n\n\ndef gateway_kwargs() -> dict:\n    # Zero-argument factory: reads the environment when the model is built,\n    # not when this module is imported\n    return {\"base_url\": os.environ.get(\"GATEWAY_URL\", \"http://localhost:8080/v1\")}\n\n\nprovider_profile = ProviderProfile(\n    init_kwargs={\"temperature\": 0.2, \"timeout\": 30},\n    pre_init=require_gateway_key,\n    init_kwargs_factory=gateway_kwargs,\n)\nregister_provider_profile(\"openai\", provider_profile)\n\n# Gotcha: never edit provider_profile's init_kwargs after creating it.\n# Register a narrower profile instead. It merges with the provider profile,\n# so timeout and the hooks still apply and only temperature changes.\nregister_provider_profile(\n    \"openai:gpt-4o-mini\",\n    ProviderProfile(init_kwargs={\"temperature\": 0}),\n)\n\n# Profiles only affect model *strings* such as \"openai:gpt-4o-mini\".\n# A chat model object you already built yourself is not changed by them.\n# Explicit model settings you pass still win over these profile values.\n\n# Exercise the hooks directly so you can see what happens at construction time\nos.environ.pop(\"GATEWAY_API_KEY\", None)\ntry:\n    require_gateway_key(\"openai:gpt-4o-mini\")\nexcept RuntimeError as err:\n    print(\"pre_init blocked:\", err)\n\nos.environ[\"GATEWAY_API_KEY\"] = \"demo-key\"\nos.environ[\"GATEWAY_URL\"] = \"https://llm-gateway.internal/v1\"\nrequire_gateway_key(\"openai:gpt-4o-mini\")\nprint(\"pre_init passed for openai:gpt-4o-mini\")\nprint(\"factory kwargs:\", gateway_kwargs())\nprint(\"registered profiles: openai, openai:gpt-4o-mini\")\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "pre_init blocked: GATEWAY_API_KEY must be set before building 'openai:gpt-4o-mini'\npre_init passed for openai:gpt-4o-mini\nfactory kwargs: {'base_url': 'https://llm-gateway.internal/v1'}\nregistered profiles: openai, openai:gpt-4o-mini\nregistered: openai, openai:gpt-4o-mini, anthropic\nopenai:gpt-4o-mini -> ready (profiles: openai, openai:gpt-4o-mini)\nopenai:gpt-4o -> ready (profiles: openai)\nanthropic:claude-3-5-sonnet-latest -> blocked: ANTHROPIC_API_KEY is required for anthropic:claude-3-5-sonnet-latest\nmistral:mistral-large-latest -> no profile, library defaults apply\nruntime kwargs: {'base_url': 'https://llm-gateway.internal/v1', 'max_retries': 2}"
+  },
+  "complex": {
+   "title": "Team model-profile registry with startup preflight",
+   "summary": "Puts ProviderProfile inside a small project that keeps a central profile table, registers provider and model layers, and runs pre_init credential checks at startup. It follows the card's documented lookup order and is covered by pytest tests.",
+   "files": [
+    {
+     "path": "src/hooks.py",
+     "lang": "py",
+     "code": "import os\nfrom typing import Callable\n\n\nclass MissingCredential(RuntimeError):\n    pass\n\n\ndef require_env(var: str) -> Callable[[str], None]:\n    # Builds a pre_init hook; it receives the raw model spec before construction\n    def check(model_spec: str) -> None:\n        if not os.environ.get(var):\n            raise MissingCredential(f\"{var} is required for {model_spec}\")\n\n    return check\n\n\ndef gateway_kwargs() -> dict:\n    # init_kwargs_factory: evaluated at runtime so env changes are picked up\n    return {\n        \"base_url\": os.environ.get(\"LLM_GATEWAY_URL\", \"http://localhost:4000/v1\"),\n        \"max_retries\": int(os.environ.get(\"LLM_MAX_RETRIES\", \"2\")),\n    }\n"
+    },
+    {
+     "path": "src/model_profiles.py",
+     "lang": "py",
+     "code": "from deepagents import ProviderProfile, register_provider_profile\n\nfrom src.hooks import MissingCredential, gateway_kwargs, require_env\n\n# Single source of truth. Each entry is passed straight to ProviderProfile(**spec)\nPROFILE_SPECS: dict[str, dict] = {\n    \"openai\": {\n        \"init_kwargs\": {\"temperature\": 0.3, \"timeout\": 45},\n        \"pre_init\": require_env(\"OPENAI_API_KEY\"),\n        \"init_kwargs_factory\": gateway_kwargs,\n    },\n    # Model-level layer: merges with the provider profile, so only temperature changes\n    \"openai:gpt-4o-mini\": {\"init_kwargs\": {\"temperature\": 0}},\n    \"anthropic\": {\n        \"init_kwargs\": {\"timeout\": 60, \"max_tokens\": 2048},\n        \"pre_init\": require_env(\"ANTHROPIC_API_KEY\"),\n    },\n}\n\n\ndef install_profiles() -> list[str]:\n    # Build fresh profiles each time. Never mutate a profile's init_kwargs after creation.\n    for key, spec in PROFILE_SPECS.items():\n        register_provider_profile(key, ProviderProfile(**spec))\n    return list(PROFILE_SPECS)\n\n\ndef matching_keys(model_spec: str) -> list[str]:\n    # Mirrors the documented lookup: the full spec, then the provider part of provider:model\n    keys = []\n    provider = model_spec.split(\":\", 1)[0] if \":\" in model_spec else None\n    if provider and provider in PROFILE_SPECS:\n        keys.append(provider)\n    if model_spec in PROFILE_SPECS:\n        keys.append(model_spec)\n    return keys\n\n\ndef preflight(model_spec: str) -> str:\n    keys = matching_keys(model_spec)\n    if not keys:\n        return \"no profile, library defaults apply\"\n    try:\n        for key in keys:\n            hook = PROFILE_SPECS[key].get(\"pre_init\")\n            if hook is not None:\n                hook(model_spec)\n    except MissingCredential as err:\n        return f\"blocked: {err}\"\n    return f\"ready (profiles: {', '.join(keys)})\"\n"
+    },
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "import os\n\nfrom src.hooks import gateway_kwargs\nfrom src.model_profiles import install_profiles, preflight\n\n# Demo environment: OpenAI is configured, Anthropic is not\nos.environ[\"OPENAI_API_KEY\"] = \"sk-demo\"\nos.environ.pop(\"ANTHROPIC_API_KEY\", None)\nos.environ[\"LLM_GATEWAY_URL\"] = \"https://llm-gateway.internal/v1\"\n\nregistered = install_profiles()\nprint(\"registered:\", \", \".join(registered))\n\n# These are model strings. Profiles only apply to strings, not prebuilt model objects.\nfor spec in [\n    \"openai:gpt-4o-mini\",\n    \"openai:gpt-4o\",\n    \"anthropic:claude-3-5-sonnet-latest\",\n    \"mistral:mistral-large-latest\",\n]:\n    print(f\"{spec} -> {preflight(spec)}\")\n\nprint(\"runtime kwargs:\", gateway_kwargs())\n"
+    },
+    {
+     "path": "tests/test_profiles.py",
+     "lang": "py",
+     "code": "from src.hooks import gateway_kwargs\nfrom src.model_profiles import install_profiles, matching_keys, preflight\n\n\ndef test_model_layer_matches_provider_and_exact_key():\n    assert matching_keys(\"openai:gpt-4o-mini\") == [\"openai\", \"openai:gpt-4o-mini\"]\n    assert matching_keys(\"openai:gpt-4o\") == [\"openai\"]\n    assert matching_keys(\"mistral:large\") == []\n\n\ndef test_missing_key_blocks_construction(monkeypatch):\n    monkeypatch.delenv(\"ANTHROPIC_API_KEY\", raising=False)\n    assert preflight(\"anthropic:claude-3-5-sonnet-latest\").startswith(\"blocked\")\n\n\ndef test_factory_reads_env_at_call_time(monkeypatch):\n    monkeypatch.setenv(\"LLM_MAX_RETRIES\", \"5\")\n    assert gateway_kwargs()[\"max_retries\"] == 5\n\n\ndef test_install_registers_every_key():\n    assert install_profiles() == [\"openai\", \"openai:gpt-4o-mini\", \"anthropic\"]\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "registered: openai, openai:gpt-4o-mini, anthropic\nopenai:gpt-4o-mini -> ready (profiles: openai, openai:gpt-4o-mini)\nopenai:gpt-4o -> ready (profiles: openai)\nanthropic:claude-3-5-sonnet-latest -> blocked: ANTHROPIC_API_KEY is required for anthropic:claude-3-5-sonnet-latest\nmistral:mistral-large-latest -> no profile, library defaults apply\nruntime kwargs: {'base_url': 'https://llm-gateway.internal/v1', 'max_retries': 2}"
+  },
+  "checkedAt": "2026-12-11T15:24:01.581Z"
+ },
+ "read_file": {
+  "hard": {
+   "title": "Modality-aware file summarizer",
+   "summary": "Unlike the simple example, this one sorts each path by the extension lists on the card, skips files whose modality the configured model can't accept, catches invoke errors, and asks the agent to call read_file on each remaining file.",
+   "files": [
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "import sys\nfrom pathlib import PurePosixPath\n\nfrom deepagents import create_deep_agent\n\n# Extensions the card lists as returned by read_file as standard content blocks.\nMULTIMODAL_EXTENSIONS = {\n    \"image\": {\".png\", \".jpg\", \".jpeg\", \".gif\", \".webp\", \".heic\", \".heif\"},\n    \"video\": {\".mp4\", \".mpeg\", \".mov\", \".avi\", \".flv\", \".mpg\", \".webm\", \".wmv\", \".3gp\", \".3gpp\"},\n    \"audio\": {\".wav\", \".mp3\", \".aiff\", \".aac\", \".ogg\", \".flac\"},\n    \"document\": {\".pdf\", \".ppt\", \".pptx\"},\n}\n\n# Modalities the selected model can inspect. Edit this to match your model.\nMODEL_MODALITIES = {\"image\", \"document\"}\n\n\ndef modality_of(file_path: str) -> str:\n    suffix = PurePosixPath(file_path).suffix.lower()\n    for modality, extensions in MULTIMODAL_EXTENSIONS.items():\n        if suffix in extensions:\n            return modality\n    # Anything else is read by the tool's normal file handling.\n    return \"text\"\n\n\ndef describe(agent, file_path: str) -> None:\n    modality = modality_of(file_path)\n    if modality != \"text\" and modality not in MODEL_MODALITIES:\n        # Gotcha: read_file would return content blocks this model can't use.\n        print(f\"skip {file_path}: model does not support {modality} input\")\n        return\n    prompt = f\"Use read_file on {file_path} and summarize it in two sentences.\"\n    try:\n        result = agent.invoke({\"messages\": [{\"role\": \"user\", \"content\": prompt}]})\n    except Exception as exc:  # for example, a model or provider error\n        print(f\"error {file_path}: {exc}\")\n        return\n    print(f\"[{modality}] {file_path}\")\n    print(result)\n\n\ndef main() -> None:\n    agent = create_deep_agent()\n    paths = sys.argv[1:] or [\n        \"/workspace/report.pdf\",\n        \"/workspace/diagram.png\",\n        \"/workspace/standup.mp3\",\n        \"/workspace/notes.txt\",\n    ]\n    for path in paths:\n        describe(agent, path)\n\n\nif __name__ == \"__main__\":\n    main()\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "[document] /workspace/report.pdf\n{'messages': [HumanMessage(content='Use read_file on /workspace/report.pdf ...'), ..., AIMessage(content='The report covers Q3 revenue ...')]}\n[image] /workspace/diagram.png\n{'messages': [HumanMessage(content='Use read_file on /workspace/diagram.png ...'), ..., AIMessage(content='The diagram shows ...')]}\nskip /workspace/standup.mp3: model does not support audio input\n[text] /workspace/notes.txt\n{'messages': [HumanMessage(content='Use read_file on /workspace/notes.txt ...'), ..., AIMessage(content='The notes list ...')]}"
+  },
+  "complex": {
+   "title": "Asset review pipeline",
+   "summary": "This project builds on the hard example. A JSON manifest decides how each asset is handled: read inline with read_file, skipped when the model lacks the modality, or passed by path only when the media is too large to suit context compression. A pytest file checks the routing rules.",
+   "files": [
+    {
+     "path": "config/assets.json",
+     "lang": "json",
+     "code": "{\n  \"model_modalities\": [\"image\", \"document\"],\n  \"max_inline_mb\": 20,\n  \"assets\": [\n    {\"path\": \"/workspace/launch_deck.pptx\", \"size_mb\": 4},\n    {\"path\": \"/workspace/hero.webp\", \"size_mb\": 1},\n    {\"path\": \"/workspace/keynote.mp4\", \"size_mb\": 850},\n    {\"path\": \"/workspace/scan_archive.pdf\", \"size_mb\": 120},\n    {\"path\": \"/workspace/README.md\", \"size_mb\": 0.01}\n  ]\n}\n"
+    },
+    {
+     "path": "src/media_types.py",
+     "lang": "py",
+     "code": "from pathlib import PurePosixPath\n\n# Extension lists taken from the read_file card.\nMULTIMODAL_EXTENSIONS = {\n    \"image\": {\".png\", \".jpg\", \".jpeg\", \".gif\", \".webp\", \".heic\", \".heif\"},\n    \"video\": {\".mp4\", \".mpeg\", \".mov\", \".avi\", \".flv\", \".mpg\", \".webm\", \".wmv\", \".3gp\", \".3gpp\"},\n    \"audio\": {\".wav\", \".mp3\", \".aiff\", \".aac\", \".ogg\", \".flac\"},\n    \"document\": {\".pdf\", \".ppt\", \".pptx\"},\n}\n\n\ndef modality_of(file_path: str) -> str:\n    suffix = PurePosixPath(file_path).suffix.lower()\n    for modality, extensions in MULTIMODAL_EXTENSIONS.items():\n        if suffix in extensions:\n            return modality\n    return \"text\"\n\n\ndef route(asset: dict, model_modalities: set, max_inline_mb: float) -> str:\n    \"\"\"Return 'read', 'reference' or 'skip' for one asset.\"\"\"\n    modality = modality_of(asset[\"path\"])\n    if modality == \"text\":\n        return \"read\"\n    if modality not in model_modalities:\n        return \"skip\"\n    # Large media can break context compression, so pass only its path.\n    if asset[\"size_mb\"] > max_inline_mb:\n        return \"reference\"\n    return \"read\"\n"
+    },
+    {
+     "path": "src/asset_review.py",
+     "lang": "py",
+     "code": "from src.media_types import modality_of, route\n\n\ndef build_prompt(read_paths: list, reference_paths: list) -> str:\n    lines = [\"You are reviewing launch assets.\"]\n    for path in read_paths:\n        lines.append(f\"- Use read_file on {path} and note any issues.\")\n    for path in reference_paths:\n        # Mention the file without letting the agent pull it into context.\n        lines.append(f\"- {path} exists but is too large; do NOT read it, just list it as pending manual review.\")\n    lines.append(\"Finish with a bullet list: one line per asset.\")\n    return \"\\n\".join(lines)\n\n\ndef review_assets(agent, config: dict) -> dict:\n    modalities = set(config[\"model_modalities\"])\n    plan = {\"read\": [], \"reference\": [], \"skip\": []}\n    for asset in config[\"assets\"]:\n        plan[route(asset, modalities, config[\"max_inline_mb\"])].append(asset[\"path\"])\n\n    for path in plan[\"skip\"]:\n        print(f\"skip      {path} ({modality_of(path)} not supported by model)\")\n    for path in plan[\"reference\"]:\n        print(f\"reference {path} (too large to inline)\")\n    for path in plan[\"read\"]:\n        print(f\"read      {path} ({modality_of(path)})\")\n\n    if not plan[\"read\"] and not plan[\"reference\"]:\n        return {\"plan\": plan, \"result\": None}\n\n    prompt = build_prompt(plan[\"read\"], plan[\"reference\"])\n    result = agent.invoke({\"messages\": [{\"role\": \"user\", \"content\": prompt}]})\n    return {\"plan\": plan, \"result\": result}\n"
+    },
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "import json\nfrom pathlib import Path\n\nfrom deepagents import create_deep_agent\n\nfrom src.asset_review import review_assets\n\n\ndef main() -> None:\n    config = json.loads(Path(\"config/assets.json\").read_text())\n    agent = create_deep_agent()\n    try:\n        outcome = review_assets(agent, config)\n    except Exception as exc:  # model/provider failures surface here\n        print(f\"review failed: {exc}\")\n        return\n    print(\"--- agent result ---\")\n    print(outcome[\"result\"])\n\n\nif __name__ == \"__main__\":\n    main()\n"
+    },
+    {
+     "path": "tests/test_media_types.py",
+     "lang": "py",
+     "code": "from src.media_types import modality_of, route\n\nMODALITIES = {\"image\", \"document\"}\n\n\ndef test_modality_detection():\n    assert modality_of(\"/a/photo.HEIC\") == \"image\"\n    assert modality_of(\"/a/clip.webm\") == \"video\"\n    assert modality_of(\"/a/song.flac\") == \"audio\"\n    assert modality_of(\"/a/deck.pptx\") == \"document\"\n    assert modality_of(\"/a/notes.md\") == \"text\"\n\n\ndef test_routing():\n    assert route({\"path\": \"/a/x.png\", \"size_mb\": 1}, MODALITIES, 20) == \"read\"\n    assert route({\"path\": \"/a/x.pdf\", \"size_mb\": 99}, MODALITIES, 20) == \"reference\"\n    assert route({\"path\": \"/a/x.mp3\", \"size_mb\": 1}, MODALITIES, 20) == \"skip\"\n    assert route({\"path\": \"/a/x.txt\", \"size_mb\": 500}, MODALITIES, 20) == \"read\"\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "skip      /workspace/keynote.mp4 (video not supported by model)\nreference /workspace/scan_archive.pdf (too large to inline)\nread      /workspace/launch_deck.pptx (document)\nread      /workspace/hero.webp (image)\nread      /workspace/README.md (text)\n--- agent result ---\n{'messages': [HumanMessage(content='You are reviewing launch assets. ...'), ..., AIMessage(content='- launch_deck.pptx: slide 3 has a typo ...\\n- hero.webp: logo is cropped ...\\n- README.md: OK\\n- scan_archive.pdf: pending manual review')]}"
+  },
+  "checkedAt": "2026-12-11T15:23:54.329Z"
+ },
+ "verify_solution": {
+  "hard": {
+   "title": "Delegating checks to a verifier subagent",
+   "summary": "Moves verify_solution from the main agent into a custom synchronous subagent through the `subagents` parameter, skips empty input before any delegation, and prints only the final answer.",
+   "files": [
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "from deepagents import create_deep_agent\n\n\ndef verify_solution(solution: str) -> str:\n    \"\"\"Check a proposed solution and report issues.\"\"\"\n    if not solution.strip():\n        return \"The solution is empty.\"\n    return \"The solution is ready for review.\"\n\n\n# A custom subagent for one specialized job. It has its own instructions and its own tool.\n# Its detailed tool calls stay in its own context. The supervisor sees only its final result.\nverifier = {\n    \"name\": \"solution-verifier\",\n    \"description\": \"Verifies a proposed solution with verify_solution and reports issues.\",\n    \"system_prompt\": \"Call verify_solution on the solution you are given. Reply with one short verdict.\",\n    \"tools\": [verify_solution],\n}\n\nagent = create_deep_agent(\n    subagents=[verifier],\n    system_prompt=(\n        \"Before accepting any solution, delegate it to the solution-verifier subagent. \"\n        \"Then give the user its verdict.\"\n    ),\n)\n\n\ndef review(solution: str) -> str:\n    # Edge case: an empty solution has nothing to delegate.\n    # Skipping it avoids a blocking round trip to the agent.\n    if not solution.strip():\n        return \"Skipped: the solution is empty.\"\n    # This is a synchronous subagent, so the supervisor waits here until the subagent finishes.\n    # Keep delegated work short. Long-running work belongs in the asynchronous subagent approach.\n    result = agent.invoke({\"messages\": [{\n        \"role\": \"user\",\n        \"content\": f\"Review this solution: {solution}\",\n    }]})\n    # The final message holds the answer, which is built from the subagent's final result.\n    return result[\"messages\"][-1].content\n\n\nfor candidate in [\"return 42\", \"   \"]:\n    print(f\"{candidate!r} -> {review(candidate)}\")\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "'return 42' -> The solution-verifier checked it: the solution is ready for review.\n'   ' -> Skipped: the solution is empty."
+  },
+  "complex": {
+   "title": "Batch code-review CLI with a verifier subagent",
+   "summary": "Builds a small project in which verify_solution parses submitted Python code. A dedicated verifier subagent runs it for a reviewing supervisor over a batch of submissions, and the tool has unit tests.",
+   "files": [
+    {
+     "path": "app/tools.py",
+     "lang": "py",
+     "code": "import ast\n\n\ndef verify_solution(solution: str) -> str:\n    \"\"\"Check a proposed Python solution and report issues.\"\"\"\n    if not solution.strip():\n        return \"The solution is empty.\"\n    try:\n        # Parse only. Submitted code is never executed.\n        tree = ast.parse(solution)\n    except SyntaxError as exc:\n        return f\"Syntax error on line {exc.lineno}: {exc.msg}\"\n    if not any(isinstance(node, ast.FunctionDef) for node in ast.walk(tree)):\n        return \"No function definition found.\"\n    return \"The solution is ready for review.\"\n"
+    },
+    {
+     "path": "app/agents.py",
+     "lang": "py",
+     "code": "from deepagents import create_deep_agent\n\nfrom app.tools import verify_solution\n\n# Specialized subagent: it has its own instructions and its own tool.\n# Its intermediate tool output stays out of the supervisor's context.\nVERIFIER = {\n    \"name\": \"solution-verifier\",\n    \"description\": \"Runs verify_solution on submitted Python code and returns a one-line verdict.\",\n    \"system_prompt\": (\n        \"Call verify_solution on the code you receive. \"\n        \"Reply with exactly one line: PASS or FAIL, followed by the reason.\"\n    ),\n    \"tools\": [verify_solution],\n}\n\n\ndef build_reviewer():\n    return create_deep_agent(\n        subagents=[VERIFIER],\n        system_prompt=(\n            \"You review code submissions. Always delegate verification to the \"\n            \"solution-verifier subagent, then answer with its one-line verdict.\"\n        ),\n    )\n"
+    },
+    {
+     "path": "app/main.py",
+     "lang": "py",
+     "code": "import json\nfrom pathlib import Path\n\nfrom app.agents import build_reviewer\n\nSUBMISSIONS = Path(__file__).parent / \"solutions.json\"\n\n\ndef main() -> None:\n    reviewer = build_reviewer()\n    submissions = json.loads(SUBMISSIONS.read_text())\n\n    for item in submissions:\n        code = item[\"code\"]\n        # Edge case: an empty submission is rejected here,\n        # so no blocking subagent call is made for it.\n        if not code.strip():\n            print(f\"[{item['id']}] FAIL The solution is empty.\")\n            continue\n        # Synchronous subagent: each review blocks until the verifier returns.\n        # That is fine for quick parsing. Long or parallel work needs async subagents.\n        result = reviewer.invoke({\"messages\": [{\n            \"role\": \"user\",\n            \"content\": f\"Review submission {item['id']}:\\n{code}\",\n        }]})\n        print(f\"[{item['id']}] {result['messages'][-1].content}\")\n\n\nif __name__ == \"__main__\":\n    main()\n"
+    },
+    {
+     "path": "app/solutions.json",
+     "lang": "json",
+     "code": "[\n  {\"id\": \"sub-1\", \"code\": \"def answer():\\n    return 42\\n\"},\n  {\"id\": \"sub-2\", \"code\": \"def answer(:\\n    return 42\\n\"},\n  {\"id\": \"sub-3\", \"code\": \"x = 42\\n\"},\n  {\"id\": \"sub-4\", \"code\": \"   \"}\n]\n"
+    },
+    {
+     "path": "tests/test_tools.py",
+     "lang": "py",
+     "code": "from app.tools import verify_solution\n\n\ndef test_empty_solution():\n    assert verify_solution(\"  \") == \"The solution is empty.\"\n\n\ndef test_syntax_error_reports_line():\n    assert verify_solution(\"def f(:\\n    pass\").startswith(\"Syntax error on line 1\")\n\n\ndef test_requires_function():\n    assert verify_solution(\"x = 1\") == \"No function definition found.\"\n\n\ndef test_valid_solution():\n    assert verify_solution(\"def f():\\n    return 1\") == \"The solution is ready for review.\"\n"
+    }
+   ],
+   "run": "python -m app.main",
+   "output": "[sub-1] PASS The solution is ready for review.\n[sub-2] FAIL Syntax error on line 1: invalid syntax\n[sub-3] FAIL No function definition found.\n[sub-4] FAIL The solution is empty."
+  },
+  "checkedAt": "2026-12-11T15:24:02.189Z"
+ },
+ "view_file_outline": {
+  "hard": {
+   "title": "Code-navigator agent with a view_file_outline tool",
+   "summary": "Configures every create_deep_agent parameter from the card. view_file_outline is our own outline function, passed in as a tool. The example skips missing memory and skill paths, handles errors when the agent is created, and prints the tool's results.",
+   "files": [
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "import ast\nimport sys\nfrom pathlib import Path\n\nfrom deepagents import create_deep_agent\n\nMODEL = \"openai:gpt-5.5\"\nMEMORY = [\"./AGENTS.md\"]\nSKILLS = [\"./skills/\"]\n\n\ndef view_file_outline(path: str) -> str:\n    \"\"\"List top-level classes and functions in a Python file with line numbers.\"\"\"\n    file = Path(path)\n    if not file.is_file():\n        # Return the error as text so the agent can read it and try another path.\n        return f\"error: {path} not found\"\n    try:\n        tree = ast.parse(file.read_text(encoding=\"utf-8\"))\n    except SyntaxError as exc:\n        return f\"error: cannot parse {path} (line {exc.lineno})\"\n    items = [\n        f\"L{node.lineno} {'class' if isinstance(node, ast.ClassDef) else 'def'} {node.name}\"\n        for node in tree.body\n        if isinstance(node, (ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef))\n    ]\n    return \"\\n\".join(items) or f\"{path}: no classes or functions\"\n\n\ndef keep_existing(paths, kind):\n    # memory holds files and skills holds directories; drop entries that do not exist on disk.\n    found = [p for p in paths if Path(p).exists()]\n    for p in [p for p in paths if p not in found]:\n        print(f\"skipping missing {kind}: {p}\")\n    return found\n\n\ndef main():\n    # Call the tool directly first, so you can see what the agent will receive.\n    print(view_file_outline(__file__))\n    print(view_file_outline(\"missing.py\"))\n\n    memory = keep_existing(MEMORY, \"memory\")\n    skills = keep_existing(SKILLS, \"skills\")\n    try:\n        agent = create_deep_agent(\n            model=MODEL,\n            system_prompt=\"You explore Python codebases. Call view_file_outline before reading a whole file.\",\n            tools=[view_file_outline],\n            memory=memory,\n            skills=skills,\n        )\n    except Exception as exc:\n        # Model setup can fail here, for example when provider credentials are missing.\n        print(f\"could not create agent: {exc}\", file=sys.stderr)\n        sys.exit(1)\n\n    print(f\"agent ready: model={MODEL}, tools=1, memory={len(memory)}, skills={len(skills)}\")\n    # The card's gotcha: this harness is the quick path.\n    print(\"for more runtime control, use the SDK or a custom deployment\")\n\n\nif __name__ == \"__main__\":\n    main()\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "L12 def view_file_outline\nL30 def keep_existing\nL38 def main\nerror: missing.py not found\nskipping missing memory: ./AGENTS.md\nskipping missing skills: ./skills/\nagent ready: model=openai:gpt-5.5, tools=1, memory=0, skills=0\nfor more runtime control, use the SDK or a custom deployment"
+  },
+  "complex": {
+   "title": "Config-driven code-navigator Deep Agent",
+   "summary": "Splits the code into a small project. The project has a reusable view_file_outline tool module, a factory that builds the agent from a JSON config and validates it, an entry point, and pytest tests for the tool.",
+   "files": [
+    {
+     "path": "src/outline_tool.py",
+     "lang": "py",
+     "code": "import ast\nfrom pathlib import Path\n\n\ndef view_file_outline(path: str) -> str:\n    \"\"\"Return classes, methods and functions in a Python file with line numbers.\"\"\"\n    file = Path(path)\n    if not file.is_file():\n        # Errors are returned as text, so the agent sees them and can recover.\n        return f\"error: {path} not found\"\n    try:\n        tree = ast.parse(file.read_text(encoding=\"utf-8\"))\n    except SyntaxError as exc:\n        return f\"error: cannot parse {path} (line {exc.lineno})\"\n\n    lines = []\n    for node in tree.body:\n        if isinstance(node, ast.ClassDef):\n            lines.append(f\"L{node.lineno} class {node.name}\")\n            # Show one level of methods, so the outline stays short.\n            for child in node.body:\n                if isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef)):\n                    lines.append(f\"  L{child.lineno} def {child.name}\")\n        elif isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):\n            lines.append(f\"L{node.lineno} def {node.name}\")\n    return \"\\n\".join(lines) or f\"{path}: no classes or functions\"\n"
+    },
+    {
+     "path": "src/agent_factory.py",
+     "lang": "py",
+     "code": "import json\nfrom pathlib import Path\n\nfrom deepagents import create_deep_agent\n\nfrom src.outline_tool import view_file_outline\n\nREQUIRED_KEYS = (\"model\", \"system_prompt\")\n\n\ndef load_config(path: str) -> dict:\n    config = json.loads(Path(path).read_text(encoding=\"utf-8\"))\n    missing = [key for key in REQUIRED_KEYS if not config.get(key)]\n    if missing:\n        raise KeyError(f\"config is missing: {', '.join(missing)}\")\n    return config\n\n\ndef _existing(paths: list, kind: str) -> list:\n    # Memory files and skill directories are optional, so skip any that are absent.\n    found = [p for p in paths if Path(p).exists()]\n    for p in [p for p in paths if p not in found]:\n        print(f\"skipping missing {kind}: {p}\")\n    return found\n\n\ndef build_agent(config: dict):\n    tools = [view_file_outline]\n    memory = _existing(config.get(\"memory\", []), \"memory\")\n    skills = _existing(config.get(\"skills\", []), \"skills\")\n    agent = create_deep_agent(\n        model=config[\"model\"],\n        system_prompt=config[\"system_prompt\"],\n        tools=tools,\n        memory=memory,\n        skills=skills,\n    )\n    used = {\"tools\": [t.__name__ for t in tools], \"memory\": memory, \"skills\": skills}\n    return agent, used\n"
+    },
+    {
+     "path": "config/agent.json",
+     "lang": "json",
+     "code": "{\n  \"model\": \"openai:gpt-5.5\",\n  \"system_prompt\": \"You are a code navigator. Call view_file_outline to locate a symbol before reading whole files.\",\n  \"memory\": [\"./AGENTS.md\"],\n  \"skills\": [\"./skills/\"]\n}\n"
+    },
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "import sys\n\nfrom src.agent_factory import build_agent, load_config\nfrom src.outline_tool import view_file_outline\n\n\ndef main():\n    try:\n        config = load_config(\"config/agent.json\")\n    except (FileNotFoundError, KeyError) as exc:\n        print(f\"bad config: {exc}\", file=sys.stderr)\n        sys.exit(1)\n\n    # Run the tool directly, so you can see what the agent will be given.\n    print(\"outline of src/outline_tool.py:\")\n    print(view_file_outline(\"src/outline_tool.py\"))\n\n    try:\n        agent, used = build_agent(config)\n    except Exception as exc:\n        # This can happen, for example, when credentials for the configured model are missing.\n        print(f\"could not create agent: {exc}\", file=sys.stderr)\n        sys.exit(1)\n\n    print(\n        f\"agent ready: model={config['model']} tools={used['tools']} \"\n        f\"memory={used['memory']} skills={used['skills']}\"\n    )\n\n\nif __name__ == \"__main__\":\n    main()\n"
+    },
+    {
+     "path": "tests/test_outline.py",
+     "lang": "py",
+     "code": "from src.outline_tool import view_file_outline\n\n\ndef test_outline_lists_classes_methods_and_functions(tmp_path):\n    source = tmp_path / \"shop.py\"\n    source.write_text(\"class Cart:\\n    def add(self):\\n        pass\\n\\ndef checkout():\\n    pass\\n\")\n    assert view_file_outline(str(source)) == \"L1 class Cart\\n  L2 def add\\nL5 def checkout\"\n\n\ndef test_missing_file_returns_error_text(tmp_path):\n    assert view_file_outline(str(tmp_path / \"nope.py\")).startswith(\"error:\")\n\n\ndef test_syntax_error_is_reported(tmp_path):\n    broken = tmp_path / \"broken.py\"\n    broken.write_text(\"def oops(:\\n\")\n    assert \"cannot parse\" in view_file_outline(str(broken))\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "outline of src/outline_tool.py:\nL5 def view_file_outline\nskipping missing memory: ./AGENTS.md\nskipping missing skills: ./skills/\nagent ready: model=openai:gpt-5.5 tools=['view_file_outline'] memory=[] skills=[]"
+  },
+  "checkedAt": "2026-12-11T15:24:29.664Z"
+ }
+}

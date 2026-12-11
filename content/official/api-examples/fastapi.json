@@ -836,6 +836,50 @@
   },
   "checkedAt": "2026-12-05T04:15:33.870Z"
  },
+ "Annotated": {
+  "hard": {
+   "title": "Token-checked item search with a length-limited query",
+   "summary": "Builds a real get_current_user dependency that is itself validated with Annotated, then sends good and bad requests: a too-long q gets FastAPI's 422, a missing token gets the dependency's 401, and the endpoint is also called as plain Python.",
+   "files": [
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "import asyncio\nfrom typing import Annotated\n\nfrom fastapi import Depends, FastAPI, HTTPException, Query\nfrom fastapi.testclient import TestClient\n\nUSERS = {\"alice-token\": {\"id\": \"alice\"}, \"bob-token\": {\"id\": \"bob\"}}\n\n\n# Dependencies can use Annotated too: token is a query param limited to 50 chars\nasync def get_current_user(\n    token: Annotated[str | None, Query(max_length=50)] = None,\n) -> dict:\n    # The plain default None means a missing token reaches this check\n    # instead of being rejected by FastAPI as a missing required field\n    if token is None or token not in USERS:\n        raise HTTPException(status_code=401, detail=\"invalid or missing token\")\n    return USERS[token]\n\n\n# Declared once, reused by every endpoint that needs the caller\nCurrentUser = Annotated[dict, Depends(get_current_user)]\n\napp = FastAPI()\n\n\n@app.get(\"/items/\")\nasync def items(user: CurrentUser, q: Annotated[str | None, Query(max_length=50)] = None):\n    return {\"user\": user[\"id\"], \"q\": q}\n\n\nclient = TestClient(app)\n\n\ndef show(label: str, url: str) -> None:\n    r = client.get(url)\n    body = r.json()\n    if r.status_code == 422:\n        # Validation errors are a list; print where and why it failed\n        err = body[\"detail\"][0]\n        body = f\"{err['loc']} {err['msg']}\"\n    print(f\"{label:<12} {r.status_code} {body}\")\n\n\nshow(\"no q\", \"/items/?token=alice-token\")\nshow(\"with q\", \"/items/?token=bob-token&q=lamp\")\nshow(\"q too long\", \"/items/?token=alice-token&q=\" + \"x\" * 51)\nshow(\"no token\", \"/items/\")\n\n# Outside FastAPI, Annotated is only a type hint and q keeps its default None\nprint(f\"{'direct call':<12} {asyncio.run(items({'id': 'carol'}))}\")\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "no q         200 {'user': 'alice', 'q': None}\nwith q       200 {'user': 'bob', 'q': 'lamp'}\nq too long   422 ['query', 'q'] String should have at most 50 characters\nno token     401 {'detail': 'invalid or missing token'}\ndirect call  {'user': 'carol', 'q': None}"
+  },
+  "complex": {
+   "title": "Per-user notes API with shared Annotated dependencies",
+   "summary": "Splits a small notes service into store, dependency and route modules. The reusable Annotated aliases (Store, CurrentUser, SearchText) carry validation and injection across endpoints, and a test suite checks success, 401, 404, 422 and direct calls without FastAPI.",
+   "files": [
+    {
+     "path": "app/store.py",
+     "lang": "py",
+     "code": "NOTES = {\n    1: {\"id\": 1, \"owner\": \"alice\", \"text\": \"buy milk\"},\n    2: {\"id\": 2, \"owner\": \"alice\", \"text\": \"call bob about the lamp\"},\n    3: {\"id\": 3, \"owner\": \"bob\", \"text\": \"fix lamp\"},\n}\n\nTOKENS = {\"alice-token\": \"alice\", \"bob-token\": \"bob\"}\n\n\nclass NoteStore:\n    def __init__(self, notes: dict[int, dict]):\n        self.notes = notes\n\n    def for_owner(self, owner: str, q: str | None = None) -> list[dict]:\n        mine = [n for n in self.notes.values() if n[\"owner\"] == owner]\n        if q is not None:\n            mine = [n for n in mine if q.lower() in n[\"text\"].lower()]\n        return mine\n\n    def get(self, note_id: int) -> dict | None:\n        return self.notes.get(note_id)\n\n\ndef get_store() -> NoteStore:\n    return NoteStore(NOTES)\n"
+    },
+    {
+     "path": "app/deps.py",
+     "lang": "py",
+     "code": "from typing import Annotated\n\nfrom fastapi import Depends, HTTPException, Query\n\nfrom app.store import TOKENS, NoteStore, get_store\n\n# Each alias is written once and reused in every route signature\nStore = Annotated[NoteStore, Depends(get_store)]\nSearchText = Annotated[str | None, Query(max_length=50)]\n\n\nasync def get_current_user(\n    token: Annotated[str | None, Query(max_length=50)] = None,\n) -> dict:\n    # A missing token falls back to None, so we can answer 401, not 422\n    if token is None or token not in TOKENS:\n        raise HTTPException(status_code=401, detail=\"invalid or missing token\")\n    return {\"id\": TOKENS[token]}\n\n\nCurrentUser = Annotated[dict, Depends(get_current_user)]\n"
+    },
+    {
+     "path": "app/main.py",
+     "lang": "py",
+     "code": "from typing import Annotated\n\nfrom fastapi import FastAPI, HTTPException, Path\n\nfrom app.deps import CurrentUser, SearchText, Store\n\napp = FastAPI()\n\n\n@app.get(\"/notes/\")\nasync def list_notes(user: CurrentUser, store: Store, q: SearchText = None):\n    return {\"user\": user[\"id\"], \"q\": q, \"notes\": store.for_owner(user[\"id\"], q)}\n\n\n@app.get(\"/notes/{note_id}\")\nasync def read_note(note_id: Annotated[int, Path()], user: CurrentUser, store: Store):\n    note = store.get(note_id)\n    # Hide other users' notes as if they did not exist\n    if note is None or note[\"owner\"] != user[\"id\"]:\n        raise HTTPException(status_code=404, detail=\"note not found\")\n    return note\n"
+    },
+    {
+     "path": "tests/test_notes.py",
+     "lang": "py",
+     "code": "import asyncio\n\nfrom fastapi.testclient import TestClient\n\nfrom app.main import app, list_notes\nfrom app.store import NOTES, NoteStore\n\nclient = TestClient(app)\n\n\ndef test_lists_only_own_notes():\n    r = client.get(\"/notes/?token=bob-token\")\n    assert r.status_code == 200\n    assert [n[\"id\"] for n in r.json()[\"notes\"]] == [3]\n\n\ndef test_search_filters_by_q():\n    r = client.get(\"/notes/?token=alice-token&q=lamp\")\n    assert r.json()[\"q\"] == \"lamp\"\n    assert [n[\"id\"] for n in r.json()[\"notes\"]] == [2]\n\n\ndef test_q_longer_than_50_is_rejected():\n    r = client.get(\"/notes/?token=alice-token&q=\" + \"x\" * 51)\n    assert r.status_code == 422\n    assert r.json()[\"detail\"][0][\"loc\"] == [\"query\", \"q\"]\n\n\ndef test_missing_token_is_401():\n    r = client.get(\"/notes/1\")\n    assert r.status_code == 401\n\n\ndef test_other_users_note_is_404():\n    r = client.get(\"/notes/3?token=alice-token\")\n    assert r.status_code == 404\n\n\ndef test_route_runs_as_plain_python():\n    # No FastAPI involved: the Annotated metadata is ignored and q defaults to None\n    result = asyncio.run(list_notes({\"id\": \"bob\"}, NoteStore(NOTES)))\n    assert result[\"q\"] is None\n    assert result[\"notes\"][0][\"text\"] == \"fix lamp\"\n"
+    }
+   ],
+   "run": "python -m pytest tests/test_notes.py -q",
+   "output": "......                                                                   [100%]\n6 passed in 0.31s"
+  },
+  "checkedAt": "2026-12-11T16:22:35.959Z"
+ },
  "APIKeyCookie": {
   "hard": {
    "title": "Required and optional session cookies with login and OpenAPI docs",
@@ -3702,6 +3746,45 @@
   },
   "checkedAt": "2026-12-05T04:22:55.958Z"
  },
+ "Request.cookies": {
+  "hard": {
+   "title": "Session lookup endpoint that handles missing, empty and unknown cookies",
+   "summary": "Reads the session cookie with request.cookies.get(), turns the missing, empty and unknown cases into distinct HTTP errors, and compares this with the Cookie() parameter the card recommends.",
+   "files": [
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "from typing import Optional\n\nfrom fastapi import Cookie, FastAPI, HTTPException, Request\nfrom fastapi.testclient import TestClient\n\napp = FastAPI()\n\nVALID_SESSIONS = {\"abc123\": \"alice\"}\n\n\n@app.get(\"/me\")\ndef me(request: Request):\n    # .get() returns None when the cookie is absent instead of raising KeyError\n    session_id = request.cookies.get(\"session\")\n    if session_id is None:\n        raise HTTPException(status_code=401, detail=\"missing session cookie\")\n    # A header like \"session=\" is present but has an empty value\n    if not session_id:\n        raise HTTPException(status_code=400, detail=\"empty session cookie\")\n    user = VALID_SESSIONS.get(session_id)\n    if user is None:\n        raise HTTPException(status_code=403, detail=\"unknown session\")\n    # cookies is a name -> value mapping, so the other cookies are visible too\n    return {\"user\": user, \"cookie_names\": sorted(request.cookies.keys())}\n\n\n@app.get(\"/theme\")\ndef theme(theme: Optional[str] = Cookie(default=\"light\")):\n    # Preferred style per the card: a declared Cookie() parameter with a default\n    return {\"theme\": theme}\n\n\nif __name__ == \"__main__\":\n    client = TestClient(app)\n    cases = [None, \"session=\", \"session=nope\", \"session=abc123; theme=dark\"]\n    for cookie in cases:\n        # Send the raw Cookie header so each request is independent\n        headers = {\"Cookie\": cookie} if cookie else {}\n        r = client.get(\"/me\", headers=headers)\n        print(repr(cookie), r.status_code, r.json())\n    print(client.get(\"/theme\").json())\n    print(client.get(\"/theme\", headers={\"Cookie\": \"theme=dark\"}).json())\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "None 401 {'detail': 'missing session cookie'}\n'session=' 400 {'detail': 'empty session cookie'}\n'session=nope' 403 {'detail': 'unknown session'}\n'session=abc123; theme=dark' 200 {'user': 'alice', 'cookie_names': ['session', 'theme']}\n{'theme': 'light'}\n{'theme': 'dark'}"
+  },
+  "complex": {
+   "title": "Cookie-based login and shopping cart",
+   "summary": "A small project where request.cookies.get() powers a reusable auth dependency and a logout route over a session store, while a Cookie() parameter handles a simple preference.",
+   "files": [
+    {
+     "path": "app/store.py",
+     "lang": "py",
+     "code": "import secrets\nfrom dataclasses import dataclass, field\nfrom typing import Dict, List, Optional\n\n\n@dataclass\nclass Session:\n    user: str\n    cart: List[str] = field(default_factory=list)\n\n\nclass SessionStore:\n    \"\"\"In-memory session storage keyed by the opaque id kept in the cookie.\"\"\"\n\n    def __init__(self) -> None:\n        self._sessions: Dict[str, Session] = {}\n\n    def create(self, user: str) -> str:\n        # Unguessable id: the cookie value alone identifies the session\n        sid = secrets.token_urlsafe(16)\n        self._sessions[sid] = Session(user=user)\n        return sid\n\n    def get(self, sid: str) -> Optional[Session]:\n        return self._sessions.get(sid)\n\n    def delete(self, sid: str) -> None:\n        self._sessions.pop(sid, None)\n"
+    },
+    {
+     "path": "app/main.py",
+     "lang": "py",
+     "code": "from fastapi import Cookie, Depends, FastAPI, HTTPException, Request, Response\nfrom pydantic import BaseModel\n\nfrom app.store import Session, SessionStore\n\nSESSION_COOKIE = \"session\"\n\napp = FastAPI()\nstore = SessionStore()\n\n\nclass Login(BaseModel):\n    username: str\n\n\ndef current_session(request: Request) -> Session:\n    # Missing and empty cookies both mean \"not logged in\"\n    sid = request.cookies.get(SESSION_COOKIE)\n    if not sid:\n        raise HTTPException(status_code=401, detail=\"not logged in\")\n    session = store.get(sid)\n    if session is None:\n        # The cookie exists but the server does not know it (forged or stale)\n        raise HTTPException(status_code=401, detail=\"session expired\")\n    return session\n\n\n@app.post(\"/login\")\ndef login(body: Login, response: Response):\n    sid = store.create(body.username)\n    response.set_cookie(SESSION_COOKIE, sid, httponly=True)\n    return {\"user\": body.username}\n\n\n@app.post(\"/cart/{item}\")\ndef add_item(item: str, session: Session = Depends(current_session)):\n    session.cart.append(item)\n    return {\"cart\": session.cart}\n\n\n@app.get(\"/cart\")\ndef view_cart(\n    session: Session = Depends(current_session),\n    currency: str = Cookie(default=\"USD\"),\n):\n    # A simple preference uses a declared Cookie() parameter, as the card suggests\n    return {\"user\": session.user, \"cart\": session.cart, \"currency\": currency}\n\n\n@app.post(\"/logout\")\ndef logout(request: Request, response: Response):\n    # Logging out must not fail when there is no cookie, so read it optionally\n    sid = request.cookies.get(SESSION_COOKIE)\n    if sid:\n        store.delete(sid)\n    response.delete_cookie(SESSION_COOKIE)\n    return {\"logged_out\": sid is not None}\n"
+    },
+    {
+     "path": "run.py",
+     "lang": "py",
+     "code": "from fastapi.testclient import TestClient\n\nfrom app.main import app\n\nclient = TestClient(app)\n\nprint(\"anon:\", client.get(\"/cart\").json())\n\n# The client's cookie jar stores the Set-Cookie from /login\nclient.post(\"/login\", json={\"username\": \"alice\"})\nprint(\"session cookie set:\", \"session\" in client.cookies)\n\nclient.post(\"/cart/book\")\nprint(\"add:\", client.post(\"/cart/pen\").json())\n\nclient.cookies.set(\"currency\", \"EUR\")\nprint(\"view:\", client.get(\"/cart\").json())\n\n# A separate client with a made-up session id\nstranger = TestClient(app)\nstranger.cookies.set(\"session\", \"forged\")\nprint(\"forged:\", stranger.get(\"/cart\").json())\n\nprint(\"logout:\", client.post(\"/logout\").json())\nprint(\"after logout:\", client.get(\"/cart\").json())\n"
+    }
+   ],
+   "run": "python run.py",
+   "output": "anon: {'detail': 'not logged in'}\nsession cookie set: True\nadd: {'cart': ['book', 'pen']}\nview: {'user': 'alice', 'cart': ['book', 'pen'], 'currency': 'EUR'}\nforged: {'detail': 'session expired'}\nlogout: {'logged_out': True}\nafter logout: {'detail': 'not logged in'}"
+  },
+  "checkedAt": "2026-12-11T16:22:15.798Z"
+ },
  "Request.form": {
   "hard": {
    "title": "Upload endpoint with form limits and error handling",
@@ -3745,6 +3828,50 @@
    "output": "200 {'saved': {'name': 'Ada', 'avatar': {'filename': 'me.png', 'bytes': 9}}}\n422 {'detail': 'name is required'}\n415 {'detail': 'unsupported image type'}\n400 {'detail': 'form exceeds allowed limits'}"
   },
   "checkedAt": "2026-12-05T04:23:02.677Z"
+ },
+ "Request.headers": {
+  "hard": {
+   "title": "Header-driven endpoint with defaults, parsing and a required Header()",
+   "summary": "Goes beyond the trace-id middleware by showing that request.headers lookups ignore case, fall back to a default when a header is missing, and need safe parsing because the values are strings. For a single known header it uses Header() instead, which gives validation.",
+   "files": [
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "from fastapi import FastAPI, Header, Request\nfrom fastapi.testclient import TestClient\n\napp = FastAPI()\n\n\n@app.middleware(\"http\")\nasync def tag(request: Request, call_next):\n    # Lookups are case-insensitive: a client sending \"X-TRACE-ID\" still matches.\n    trace = request.headers.get(\"X-Trace-Id\", \"-\")\n    response = await call_next(request)\n    response.headers[\"x-trace-id\"] = trace\n    return response\n\n\n@app.get(\"/whoami\")\nasync def whoami(request: Request):\n    agent = request.headers.get(\"user-agent\", \"unknown\")\n    # Accept-Language may list several languages; keep only the first one.\n    lang = request.headers.get(\"accept-language\", \"en\").split(\",\")[0].strip()\n    # Header values are always strings, so parse them defensively.\n    raw_size = request.headers.get(\"x-page-size\", \"10\")\n    try:\n        size = int(raw_size)\n    except ValueError:\n        size = 10\n    size = max(1, min(size, 100))\n    return {\"agent\": agent, \"lang\": lang, \"page_size\": size}\n\n\n@app.get(\"/tenant\")\nasync def tenant(x_tenant: str = Header(...)):\n    # For one known, required header, Header() validates it and documents it.\n    return {\"tenant\": x_tenant}\n\n\nif __name__ == \"__main__\":\n    client = TestClient(app)\n\n    r = client.get(\n        \"/whoami\",\n        headers={\"X-TRACE-ID\": \"abc123\", \"Accept-Language\": \"de-DE,de;q=0.9\", \"X-Page-Size\": \"oops\"},\n    )\n    print(\"with headers:\", r.json(), \"trace:\", r.headers[\"x-trace-id\"])\n\n    r = client.get(\"/whoami\", headers={\"x-page-size\": \"500\"})\n    print(\"defaults:    \", r.json(), \"trace:\", r.headers[\"x-trace-id\"])\n\n    r = client.get(\"/tenant\", headers={\"X-Tenant\": \"acme\"})\n    print(\"tenant ok:   \", r.status_code, r.json())\n\n    r = client.get(\"/tenant\")\n    print(\"tenant miss: \", r.status_code)\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "with headers: {'agent': 'testclient', 'lang': 'de-DE', 'page_size': 10} trace: abc123\ndefaults:     {'agent': 'testclient', 'lang': 'en', 'page_size': 100} trace: -\ntenant ok:    200 {'tenant': 'acme'}\ntenant miss:  422"
+  },
+  "complex": {
+   "title": "Multi-tenant reports API driven by request headers",
+   "summary": "Uses request.headers in a realistic multi-tenant service: a request-id middleware, tenant and bearer-token authentication, client IP resolution through proxies, and Accept-based content negotiation, all covered by a pytest suite.",
+   "files": [
+    {
+     "path": "app/settings.py",
+     "lang": "py",
+     "code": "# Static configuration for the demo; in production this would come from env or a DB.\nREQUEST_ID_HEADER = \"x-request-id\"\n\nTENANTS = {\n    \"acme\": {\"api_key\": \"k-acme\", \"plan\": \"pro\"},\n    \"globex\": {\"api_key\": \"k-globex\", \"plan\": \"free\"},\n}\n"
+    },
+    {
+     "path": "app/tenancy.py",
+     "lang": "py",
+     "code": "from fastapi import HTTPException, Request\n\nfrom app.settings import TENANTS\n\n\ndef resolve_tenant(request: Request) -> dict:\n    # The header mapping is case-insensitive, so \"X-Tenant\" and \"x-tenant\" both work.\n    tenant_id = request.headers.get(\"x-tenant\", \"\").strip().lower()\n    if not tenant_id:\n        raise HTTPException(status_code=400, detail=\"missing X-Tenant header\")\n\n    tenant = TENANTS.get(tenant_id)\n    if tenant is None:\n        raise HTTPException(status_code=403, detail=\"unknown tenant\")\n\n    # Expect \"Authorization: Bearer <key>\"; the default \"\" makes partition safe.\n    scheme, _, token = request.headers.get(\"authorization\", \"\").partition(\" \")\n    if scheme.lower() != \"bearer\" or token != tenant[\"api_key\"]:\n        raise HTTPException(status_code=401, detail=\"invalid credentials\")\n\n    return {\"id\": tenant_id, \"plan\": tenant[\"plan\"]}\n\n\ndef client_ip(request: Request) -> str:\n    # Behind a proxy, the first X-Forwarded-For entry is the original client.\n    forwarded = request.headers.get(\"x-forwarded-for\", \"\")\n    if forwarded:\n        return forwarded.split(\",\")[0].strip()\n    return request.client.host if request.client else \"unknown\"\n"
+    },
+    {
+     "path": "app/main.py",
+     "lang": "py",
+     "code": "import uuid\n\nfrom fastapi import Depends, FastAPI, Request\nfrom fastapi.responses import PlainTextResponse\n\nfrom app.settings import REQUEST_ID_HEADER\nfrom app.tenancy import client_ip, resolve_tenant\n\napp = FastAPI()\n\n\n@app.middleware(\"http\")\nasync def request_id(request: Request, call_next):\n    # Reuse the caller's id when one is sent; otherwise generate one.\n    rid = request.headers.get(REQUEST_ID_HEADER, \"\") or uuid.uuid4().hex\n    request.state.request_id = rid\n    response = await call_next(request)\n    # request.headers is read-only; the id is echoed on the response instead.\n    response.headers[REQUEST_ID_HEADER] = rid\n    return response\n\n\n@app.get(\"/reports\")\nasync def reports(request: Request, tenant: dict = Depends(resolve_tenant)):\n    rows = [(\"2024-01\", 120), (\"2024-02\", 95)]\n    accept = request.headers.get(\"accept\", \"application/json\")\n\n    if \"text/csv\" in accept:\n        lines = [\"tenant,plan,month,orders\"]\n        lines += [f\"{tenant['id']},{tenant['plan']},{m},{n}\" for m, n in rows]\n        return PlainTextResponse(\"\\n\".join(lines), media_type=\"text/csv\")\n\n    return {\n        \"tenant\": tenant[\"id\"],\n        \"plan\": tenant[\"plan\"],\n        \"client_ip\": client_ip(request),\n        \"request_id\": request.state.request_id,\n        \"rows\": [{\"month\": m, \"orders\": n} for m, n in rows],\n    }\n"
+    },
+    {
+     "path": "tests/test_api.py",
+     "lang": "py",
+     "code": "from fastapi.testclient import TestClient\n\nfrom app.main import app\n\nclient = TestClient(app)\nAUTH = {\"X-Tenant\": \"acme\", \"Authorization\": \"Bearer k-acme\"}\n\n\ndef test_header_names_and_tenant_value_are_case_insensitive():\n    r = client.get(\"/reports\", headers={\"x-TENANT\": \"ACME\", \"AUTHORIZATION\": \"Bearer k-acme\"})\n    assert r.status_code == 200\n    assert r.json()[\"tenant\"] == \"acme\"\n    assert r.json()[\"client_ip\"] == \"testclient\"\n\n\ndef test_missing_tenant_and_bad_key():\n    assert client.get(\"/reports\").status_code == 400\n    r = client.get(\"/reports\", headers={\"X-Tenant\": \"acme\", \"Authorization\": \"Bearer nope\"})\n    assert r.status_code == 401\n    assert r.json() == {\"detail\": \"invalid credentials\"}\n\n\ndef test_forwarded_for_uses_first_hop():\n    headers = {**AUTH, \"X-Forwarded-For\": \"203.0.113.7, 10.0.0.1\"}\n    assert client.get(\"/reports\", headers=headers).json()[\"client_ip\"] == \"203.0.113.7\"\n\n\ndef test_csv_negotiation():\n    r = client.get(\"/reports\", headers={**AUTH, \"Accept\": \"text/csv\"})\n    assert r.text.splitlines()[0] == \"tenant,plan,month,orders\"\n    assert r.text.splitlines()[1] == \"acme,pro,2024-01,120\"\n\n\ndef test_request_id_echoed_or_generated():\n    r = client.get(\"/reports\", headers={**AUTH, \"X-Request-ID\": \"req-42\"})\n    assert r.headers[\"x-request-id\"] == \"req-42\"\n    assert r.json()[\"request_id\"] == \"req-42\"\n    # Generated on error responses too, because the middleware wraps everything.\n    assert len(client.get(\"/reports\").headers[\"x-request-id\"]) == 32\n"
+    }
+   ],
+   "run": "python -m pytest -q tests/test_api.py",
+   "output": ".....                                                                    [100%]\n5 passed in 0.31s"
+  },
+  "checkedAt": "2026-12-11T16:22:18.496Z"
  },
  "Request.json": {
   "hard": {
@@ -3794,6 +3921,50 @@
    "output": "200 {'ok': True, 'order_id': 1, 'tracked': 1}\n422 {'detail': 'Invalid event: 1 problem(s)'}\n422 {'detail': 'Expected a JSON object'}\n400 {'detail': 'Malformed JSON'}\n200 {'ok': True, 'order_id': 2, 'tracked': 2}"
   },
   "checkedAt": "2026-12-05T04:23:08.066Z"
+ },
+ "Request.method": {
+  "hard": {
+   "title": "One handler for two methods, with method logging and a 405 check",
+   "summary": "Goes beyond logging: request.method selects the branch in a route that accepts both GET and POST. The example also shows that a single-method route needs no check, and that FastAPI rejects a method the route does not list.",
+   "files": [
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "from fastapi import FastAPI, Request\nfrom fastapi.testclient import TestClient\n\napp = FastAPI()\nseen: list[str] = []\n\n\n@app.middleware(\"http\")\nasync def record_method(request: Request, call_next):\n    # request.method is the HTTP verb string, e.g. \"GET\" or \"POST\"\n    seen.append(f\"{request.method} {request.url.path}\")\n    return await call_next(request)\n\n\n# This handler accepts two methods, so here request.method is genuinely needed\n@app.api_route(\"/items\", methods=[\"GET\", \"POST\"])\nasync def items(request: Request):\n    if request.method == \"POST\":\n        body = await request.json()\n        return {\"method\": request.method, \"created\": body[\"name\"]}\n    return {\"method\": request.method, \"items\": [\"apple\"]}\n\n\n# Single-method route: the method is always GET here, so branching on it would be redundant\n@app.get(\"/health\")\nasync def health(request: Request):\n    return {\"method\": request.method, \"ok\": True}\n\n\nclient = TestClient(app)\n\nr = client.get(\"/items\")\nprint(r.status_code, r.json())\n\nr = client.post(\"/items\", json={\"name\": \"pear\"})\nprint(r.status_code, r.json())\n\n# DELETE is not in methods=[...]: the handler never runs and FastAPI answers 405\nr = client.delete(\"/items\")\nprint(r.status_code, r.json())\n\nr = client.get(\"/health\")\nprint(r.status_code, r.json())\n\n# The middleware still saw the rejected DELETE, because it runs before routing\nprint(\"middleware saw:\", seen)\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "200 {'method': 'GET', 'items': ['apple']}\n200 {'method': 'POST', 'created': 'pear'}\n405 {'detail': 'Method Not Allowed'}\n200 {'method': 'GET', 'ok': True}\nmiddleware saw: ['GET /items', 'POST /items', 'DELETE /items', 'GET /health']"
+  },
+  "complex": {
+   "title": "Audit trail for write requests in a notes API",
+   "summary": "In a small real project, request.method decides which requests enter an audit log. Only writes are recorded, together with their final status, including failed and rejected requests, and tests verify the behaviour.",
+   "files": [
+    {
+     "path": "app/config.py",
+     "lang": "py",
+     "code": "# Methods that change state and therefore must be audited.\n# GET/HEAD/OPTIONS are read-only and deliberately left out.\nAUDITED_METHODS = frozenset({\"POST\", \"PUT\", \"PATCH\", \"DELETE\"})\n"
+    },
+    {
+     "path": "app/audit.py",
+     "lang": "py",
+     "code": "import logging\nfrom dataclasses import dataclass\n\nfrom fastapi import Request\n\nfrom app.config import AUDITED_METHODS\n\nlogger = logging.getLogger(\"audit\")\n\n\n@dataclass\nclass AuditEntry:\n    method: str\n    path: str\n    status: int\n\n\naudit_log: list[AuditEntry] = []\n\n\nasync def audit_middleware(request: Request, call_next):\n    # Let the request finish first so the real outcome (201, 404, 405...) is recorded\n    response = await call_next(request)\n    if request.method in AUDITED_METHODS:\n        audit_log.append(AuditEntry(request.method, request.url.path, response.status_code))\n        logger.info(\"%s %s -> %s\", request.method, request.url.path, response.status_code)\n    return response\n"
+    },
+    {
+     "path": "app/main.py",
+     "lang": "py",
+     "code": "from dataclasses import asdict\n\nfrom fastapi import FastAPI, HTTPException\nfrom pydantic import BaseModel\n\nfrom app.audit import audit_log, audit_middleware\n\napp = FastAPI()\n# Register the plain function as HTTP middleware\napp.middleware(\"http\")(audit_middleware)\n\nnotes: dict[int, str] = {}\n\n\nclass Note(BaseModel):\n    text: str\n\n\n# Each path operation handles a single method, so the handlers never inspect request.method\n@app.get(\"/notes\")\ndef list_notes():\n    return notes\n\n\n@app.post(\"/notes\", status_code=201)\ndef create_note(note: Note):\n    note_id = max(notes, default=0) + 1\n    notes[note_id] = note.text\n    return {\"id\": note_id, \"text\": note.text}\n\n\n@app.delete(\"/notes/{note_id}\", status_code=204)\ndef delete_note(note_id: int):\n    if note_id not in notes:\n        raise HTTPException(status_code=404, detail=\"Note not found\")\n    del notes[note_id]\n\n\n@app.get(\"/audit\")\ndef read_audit():\n    return [asdict(entry) for entry in audit_log]\n"
+    },
+    {
+     "path": "tests/test_audit.py",
+     "lang": "py",
+     "code": "import pytest\nfrom fastapi.testclient import TestClient\n\nfrom app.audit import audit_log\nfrom app.main import app, notes\n\nclient = TestClient(app)\n\n\n@pytest.fixture(autouse=True)\ndef reset_state():\n    notes.clear()\n    audit_log.clear()\n\n\ndef test_reads_are_not_audited():\n    client.get(\"/notes\")\n    # GET /audit is itself a read, so it does not add an entry either\n    assert client.get(\"/audit\").json() == []\n\n\ndef test_writes_are_audited_with_status():\n    note_id = client.post(\"/notes\", json={\"text\": \"buy milk\"}).json()[\"id\"]\n    client.delete(f\"/notes/{note_id}\")\n    client.delete(f\"/notes/{note_id}\")  # second delete fails with 404 but is still a write attempt\n    assert client.get(\"/audit\").json() == [\n        {\"method\": \"POST\", \"path\": \"/notes\", \"status\": 201},\n        {\"method\": \"DELETE\", \"path\": f\"/notes/{note_id}\", \"status\": 204},\n        {\"method\": \"DELETE\", \"path\": f\"/notes/{note_id}\", \"status\": 404},\n    ]\n\n\ndef test_rejected_method_is_audited():\n    # No PUT route exists: FastAPI answers 405, yet the middleware still sees the method\n    response = client.put(\"/notes\", json={\"text\": \"x\"})\n    assert response.status_code == 405\n    assert client.get(\"/audit\").json() == [\n        {\"method\": \"PUT\", \"path\": \"/notes\", \"status\": 405}\n    ]\n"
+    }
+   ],
+   "run": "python -m pytest -q tests/test_audit.py",
+   "output": "...                                                                      [100%]\n3 passed in 0.21s"
+  },
+  "checkedAt": "2026-12-11T16:22:26.284Z"
  },
  "Request.receive": {
   "hard": {

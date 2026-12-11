@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import Image from "@/components/responsive-image";
 import Link from "@/components/site-link";
+import { LevelLock } from "./level-lock";
 import { ArrowRight, BadgeCheck, Braces, ChevronLeft, Lock, ChevronRight, FileCode2, Gauge, Layers, Lightbulb, MousePointerClick, Pause, Play, Rocket, Search, ShieldCheck, Sparkles, type LucideIcon } from "lucide-react";
 import type { ShowcaseLevel, ShowcaseSlide } from "@/lib/landing-api-showcase";
 import { useVisiblePlayback } from "./use-visible-playback";
@@ -30,7 +31,6 @@ const LEVELS: { id: ExampleLevel; label: string; icon: LucideIcon }[] = [
   { id: "complex", label: "Complex", icon: Rocket },
 ];
 
-const LEVEL_NAME: Record<ExampleLevel, string> = { simple: "Simple", hard: "Hard", complex: "Complex" };
 const SHOWCASE_NOTES: Record<ExampleLevel, string> = {
   simple: "The smallest working use",
   hard: "Options, errors and edge cases",
@@ -224,29 +224,12 @@ function langOf(path: string, fallback: StudioLang): StudioLang {
 }
 
 /**
- * A locked technology's editor: its file names, then ghost lines under a lock (no code: the page never had it) and the
+ * A locked level's place in the editor: the shared members card with its file names (no code: the page never had it) and the
  * way in, a plan or, for a visitor not signed in, sign-in as well.
  */
 function LockedCode({ slide, level, reason }: { slide: ShowcaseSlide; level: ExampleLevel; reason: ApiHeroReason }) {
-  const files = slide.levels[level].files;
-  return <div className={styles.editor} data-locked="">
-    <div className={styles.tabs}>
-      <div className={styles.fileTabs} aria-label={`${slide.label} ${level} files`}>
-        {files.map((item, i) => <span key={item.path} data-active={i === 0 ? "" : undefined} title={item.path}><Lock size={11} aria-hidden="true" />{item.path.split("/").at(-1)}</span>)}
-      </div>
-      <em>{SHOWCASE_NOTES[level]}</em>
-    </div>
-    <div className={styles.lockedCode}>
-      <div className={styles.ghost} aria-hidden="true">{[62, 84, 40, 0, 72, 90, 55, 0, 68, 46].map((w, i) => <i key={i} style={{ width: `${w}%` }} />)}</div>
-      <div className={styles.lockCard}>
-        <span className={styles.lockIcon} aria-hidden="true"><Lock size={18} /></span>
-        <p className={styles.lockTitle}>The {LEVEL_NAME[level]} {slide.label} example is for members</p>
-        <p className={styles.lockText}>Simple is free for every technology. The {LEVEL_NAME[level]} code for <code>{slide.api}</code>, file by file, opens with a subscription.</p>
-        <div className={styles.lockActions}>
-          <Link className={styles.lockCta} href="/subscribe"><Sparkles size={14} aria-hidden="true" />Subscribe to unlock</Link>
-          {reason !== "subscription_required" && <Link className={styles.lockLink} href="/sign-in?next=%2F%23api-docs">Already a member? Sign in</Link>}
-        </div>
-      </div>
-    </div>
+  if (level === "simple") return null;
+  return <div className={styles.lockedPanel}>
+    <LevelLock level={level} subject={slide.label} api={slide.api} files={slide.levels[level].files.map(item => item.path)} reason={reason} />
   </div>;
 }
