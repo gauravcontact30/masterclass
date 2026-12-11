@@ -11,6 +11,7 @@ import { MORE_FIELD_GUIDES } from "./api-field-guides-more";
 import { EXTRA_FIELD_GUIDES_A } from "./api-field-guides-extra-a";
 import { EXTRA_FIELD_GUIDES_B } from "./api-field-guides-extra-b";
 import { LANGFUSE_FIELD_GUIDE } from "./api-docs-langfuse";
+import OFFICIAL_TEXT from "./api-field-guides-official.json";
 
 export type GuideEssential = { name: string; summary: string; signature: string };
 export type FieldGuide = {
@@ -26,12 +27,14 @@ const CORE_GUIDES: FieldGuide[] = [
   {
     id: "langchain", name: "LangChain", logo: "/images/tech/langchain.png", version: "v1", install: "pip install -U langchain", source: "Sourced from Docs by LangChain (MCP)",
     tagline: "Build an agent from a model, tools and middleware.",
-    idea: "LangChain is the quickest way to a working agent. You pick a model, hand it tools, and it loops until the job is done.",
+    idea: "LangChain is the quickest way to a working agent: pick a model, give it tools, and create_agent runs the loop until the job is done. Middleware adds the control you need in production.",
     mentalModel: [
-      "An agent is a model plus a harness: the prompt, the tools and the middleware around the model loop.",
-      "The loop is simple: call the model, run the tools it chooses, and stop when it calls no more tools.",
-      "Middleware is where you customise: hooks run before and after the agent, the model call and each tool call.",
-      "Agents run on LangGraph, so persistence, streaming and human review come with them.",
+      "An agent is a model in a loop: It calls the model, runs the tools the model picks, and stops when the model asks for no more tools.",
+      "create_agent is the harness: Give it a model, tools and a system prompt, and it returns a ready-to-run agent.",
+      "One interface for every model: init_chat_model and provider:model strings let you switch providers with minimal code changes.",
+      "Middleware is where you customise: Hooks run before and after each model call and around each tool call, for guardrails, retries, summaries and approvals.",
+      "Human review is built in: HumanInTheLoopMiddleware pauses before the tool calls you choose so a person can approve, edit or reject them.",
+      "It runs on LangGraph: create_agent returns a compiled graph, so persistence, streaming and durable execution come with it, and the agent can be one node in a larger StateGraph.",
     ],
     essentials: [
       { name: "create_agent", summary: "Builds a ready-to-run agent from a model, tools, a prompt and middleware.", signature: "create_agent(model, tools=[...], system_prompt=\"...\")" },
@@ -41,20 +44,24 @@ const CORE_GUIDES: FieldGuide[] = [
       { name: "ToolStrategy", summary: "Makes the agent return structured output through a tool call.", signature: "response_format=ToolStrategy(Schema)" },
     ],
     pitfalls: [
-      "create_agent replaces langgraph.prebuilt.create_react_agent. Move old agents across.",
-      "Chains, hub and older retrievers moved to the langchain-classic package, so their imports change.",
-      "Only agents, messages, tools, chat_models and embeddings remain in the core langchain namespace.",
+      "Move old agents from langgraph.prebuilt.create_react_agent to create_agent, or they miss the v1 middleware hooks that replaced pre- and post-model hooks.",
+      "Import chains, hub and legacy retrievers from langchain-classic, or the imports fail because v1 trimmed the core langchain namespace.",
+      "Pass a thread_id in the config when you use human review or memory, or the agent cannot pause and resume the same conversation.",
+      "Key HumanInTheLoopMiddleware by each tool's name, or the interrupt never fires for that tool.",
+      "Make tools that write data safe to run twice, or a retry or resume can repeat the write.",
     ],
   },
   {
     id: "langgraph", name: "LangGraph", logo: "/images/tech/langgraph.png", install: "pip install -U langgraph", source: "Sourced from Docs by LangChain (MCP)",
     tagline: "Run long, stateful agents you can pause and resume.",
-    idea: "LangGraph is the runtime underneath agents. Use it when you need to control every step, save progress and bring a person into the loop.",
+    idea: "LangGraph is the low-level runtime for long-running, stateful agents. You decide every step, save progress after each one, and pause for a person whenever you need to.",
     mentalModel: [
-      "It only orchestrates. Prompts and architecture stay your choice.",
-      "One graph can mix fixed, hand-written steps with steps the model decides.",
-      "Two APIs share one runtime: the Graph API draws nodes and edges, the Functional API uses plain functions.",
-      "A checkpointer saves progress per thread, which is what makes pause, resume and memory possible.",
+      "State, nodes and edges: A StateGraph holds shared state, nodes are functions that update it, and edges decide what runs next.",
+      "Reducers merge updates: A reducer decides how a node's output combines with existing state, for example appending messages instead of overwriting them.",
+      "It runs in super-steps: Nodes in the same step run in parallel, and each step is all or nothing, so if one branch fails none of that step's updates apply.",
+      "A checkpointer saves every step: State is stored per thread_id, which makes memory, resuming after a crash and time travel possible.",
+      "interrupt pauses for a person: The graph saves its state and waits, and Command(resume=...) on the same thread_id supplies the answer.",
+      "Two APIs, one runtime: The Graph API draws nodes and edges, while the Functional API uses @entrypoint and @task on plain functions.",
     ],
     essentials: [
       { name: "StateGraph", summary: "Defines a workflow as shared state, nodes and edges.", signature: "StateGraph(State)" },
@@ -64,9 +71,11 @@ const CORE_GUIDES: FieldGuide[] = [
       { name: "entrypoint", summary: "Starts a Functional API workflow with no graph to draw.", signature: "@entrypoint(checkpointer=saver)" },
     ],
     pitfalls: [
-      "Put side effects such as emails and file writes inside a task, or they run again on resume.",
-      "Wrap random values and timestamps in a task too, or a resumed run can take a different path.",
-      "With a checkpointer, entrypoint and task data must be JSON-serializable.",
+      "Make side effects in a node idempotent, or a retry or resume repeats them because the node runs again from its start.",
+      "Put code before interrupt only if it is safe to run twice, or it runs again when the node resumes.",
+      "Resume with the same thread_id, or the graph starts a new, empty thread instead of continuing.",
+      "Keep random values, timestamps and API calls inside @task in the Functional API, or the replay produces different values and can change the control flow.",
+      "Do not add or reorder @task or interrupt calls before the resume point of runs in flight, or the wrong cached value is replayed into a different call.",
     ],
   },
   {
@@ -141,12 +150,16 @@ const CORE_GUIDES: FieldGuide[] = [
   {
     id: "nextjs", name: "Next.js", logo: "/images/tech/nextjs.png", version: "16", install: "npx create-next-app@latest", source: "Source: Next.js documentation",
     tagline: "Full-stack React with files as routes and caching you opt into.",
-    idea: "Next.js turns folders into routes and runs React on the server by default, sending JavaScript to the browser only where you ask.",
+    idea: "Next.js turns folders into routes and renders React on the server by default, sending JavaScript to the browser only for the interactive parts you mark.",
     mentalModel: [
-      "Folders define routes; page, layout, loading and error files define what each route shows.",
-      "Components run on the server unless you mark a client boundary with \"use client\".",
-      "With Cache Components on, caching is explicit: you choose what to cache with \"use cache\".",
-      "Proxy runs before a request reaches a route, and it replaces Middleware in version 16.",
+      "Folders are routes: Each folder in app/ is a URL segment, and a route becomes public only when it has a page or route file.",
+      "Layouts wrap pages: They keep their state and do not re-render on navigation, and the root layout must contain html and body.",
+      "Server Components by default: Layouts and pages render on the server, so they can read data directly and send less JavaScript.",
+      "'use client' draws a boundary: Only interactive parts need it, and props that cross it must be serialisable.",
+      "Fetch in async components: Await data where you render it, and wrap slow parts in Suspense or loading.js so the rest streams first.",
+      "Cache on purpose: With Cache Components, 'use cache' caches a function or component's result, and cacheLife sets how long.",
+      "Server Functions change data: A 'use server' function runs on the server from a form or event, then updateTag, revalidateTag or refresh updates what users see.",
+      "Proxy runs before requests: proxy.ts replaces middleware in version 16 for redirects, rewrites and headers.",
     ],
     essentials: [
       { name: "use client", summary: "Marks where server code ends and browser code begins.", signature: "\"use client\";" },
@@ -156,20 +169,28 @@ const CORE_GUIDES: FieldGuide[] = [
       { name: "generateMetadata", summary: "Builds a page's title and description from its data.", signature: "export async function generateMetadata({ params })" },
     ],
     pitfalls: [
-      "middleware.js is deprecated. Rename it to proxy.js, which runs on the Node.js runtime by default.",
-      "revalidateTag without a second argument is deprecated. Use profile \"max\", or updateTag in a Server Action.",
-      "unstable_cacheLife and unstable_cacheTag are deprecated in favour of cacheLife and cacheTag.",
+      "Await params, searchParams, cookies() and headers() in version 16, or the code breaks because these APIs are now asynchronous only.",
+      "Check authentication inside every Server Function, or any user can call it with a direct POST request.",
+      "Import server-only in modules that hold secrets, or a client import can pull them into the browser bundle.",
+      "Pass only plain, serialisable values to Client Components, or the render fails at the server and client boundary.",
+      "Wrap slow uncached fetches in Suspense or add 'use cache', or the request blocks the whole page from rendering.",
+      "Keep middleware if you need the Edge runtime, or the app breaks because proxy does not support Edge.",
+      "Pass a cache profile to revalidateTag, like revalidateTag('posts', 'max'), or you use the deprecated one-argument form.",
     ],
   },
   {
     id: "react", name: "React", logo: "/images/tech/react.png", version: "19.2", install: "npm install react react-dom", source: "Source: react.dev",
     tagline: "Describe the screen for any state, and React keeps it in step.",
-    idea: "React builds interfaces from components. You describe what the screen should show, and React updates only what changed.",
+    idea: "React builds interfaces from components: functions that turn props and state into markup. You describe what the screen should show, and React updates only what changed.",
     mentalModel: [
-      "Rendering is a calculation: the same props and state should give the same output.",
-      "State is a snapshot. Setting it asks for a new render and does not change the current one.",
-      "Effects connect a component to outside systems and are not for calculating values.",
-      "Activity hides a subtree and keeps its state, but its Effects are cleaned up while hidden.",
+      "Components are pure functions: Given the same props and state they return the same JSX, without changing anything outside.",
+      "Render, then commit: React calls your components to work out the screen, applies the DOM changes, and only then runs Effects.",
+      "State is a snapshot: Setting state does not change the value you already have, it asks React to render again with the new one.",
+      "Data flows down: Parents pass props to children, and children ask for changes by calling functions the parent passed in.",
+      "Effects sync with outside systems: Use them for things like subscriptions and network connections, not for values you can work out while rendering.",
+      "Position and keys give identity: React keeps a component's state while it stays at the same place in the tree, and keys tell list items apart.",
+      "Actions and Server Components in React 19: Async transitions handle pending states, errors and forms, and Server Components render ahead of time.",
+      "The React Compiler memoises for you: It replaces most manual useMemo, useCallback and memo.",
     ],
     essentials: [
       { name: "useState", summary: "Adds a value to a component that triggers a render when it changes.", signature: "const [value, setValue] = useState(initial)" },
@@ -179,9 +200,12 @@ const CORE_GUIDES: FieldGuide[] = [
       { name: "Activity", summary: "Hides part of the screen without losing its state.", signature: "<Activity mode=\"hidden\">...</Activity>" },
     ],
     pitfalls: [
-      "Hidden video, audio and iframes keep playing inside Activity. Pause them in an Effect cleanup.",
-      "Never use useEffectEvent to hide a missing dependency, and call it only from Effects.",
-      "render, hydrate and findDOMNode were removed in React 19. Use createRoot and hydrateRoot.",
+      "Compute derived values during render instead of in an Effect, or you get an extra render pass and code that is harder to follow.",
+      "Give list items stable IDs as keys, not indexes, or the items mix up their state when the list is reordered.",
+      "Never mutate props or state while rendering, or the component stops being pure and renders become unpredictable.",
+      "Call Hooks only at the top level, before any early return, or the state gets matched to the wrong Hook.",
+      "Use an updater like setCount(c => c + 1) to build on the previous value, or you keep reading the old snapshot.",
+      "Return a cleanup function from Effects, or the extra development run in Strict Mode exposes leaks and duplicate connections.",
     ],
   },
   {
@@ -212,10 +236,14 @@ const CORE_GUIDES: FieldGuide[] = [
     tagline: "Headless, type-safe tools for data, routes, tables and forms.",
     idea: "TanStack is a family of libraries. Query caches server data, Router handles type-safe routes, and Table, Form and Virtual handle the logic while you own the markup.",
     mentalModel: [
-      "Server state is not client state: it is remote, shared and can go stale.",
-      "A query key identifies cached data, and the query refetches when the key changes.",
-      "status says whether you have data; fetchStatus says whether a request is running.",
-      "Router treats search params as typed state in the URL, and its loaders cache results.",
+      "Server state is different: Data from an API is remote, shared and can go out of date, so Query caches it instead of copying it into local state.",
+      "One QueryClient per app: Create it once, pass it to QueryClientProvider, and read it anywhere with useQueryClient.",
+      "The query key is the cache identity: An array that holds every variable the fetch depends on, hashed so object key order does not matter.",
+      "Query functions return or throw: Resolve with data or throw an error, and throw yourself on bad HTTP responses because fetch does not.",
+      "staleTime and gcTime: Data is stale at once by default (staleTime 0), and unused data is removed after 5 minutes (gcTime).",
+      "Mutations, then invalidation: useMutation changes data, and invalidateQueries in onSuccess refetches the queries it affected.",
+      "status and fetchStatus differ: status says whether you have data, and fetchStatus says whether a fetch is running right now.",
+      "The rest of the family: Router gives type-safe routes, and Table, Form and Virtual give headless logic while you own the markup.",
     ],
     essentials: [
       { name: "useQuery", summary: "Fetches, caches and refreshes server data for a component.", signature: "useQuery({ queryKey, queryFn })" },
@@ -225,9 +253,12 @@ const CORE_GUIDES: FieldGuide[] = [
       { name: "useForm", summary: "Manages form state and validation, field by field.", signature: "useForm({ defaultValues, onSubmit })" },
     ],
     pitfalls: [
-      "isPending stays true for a disabled query with no data. Use isLoading for dependent queries.",
-      "refetch does nothing when queryFn is skipToken. Use enabled: false for manual fetching.",
-      "select runs again when its function reference changes, so keep that function stable.",
+      "Set staleTime above 0 for data that changes slowly, or the queries refetch every time a component mounts.",
+      "Include every variable the query function uses in the query key, or the cache serves the wrong data.",
+      "Throw an error for failed HTTP responses inside the query function, or the error looks like success because fetch does not throw.",
+      "Rename cacheTime to gcTime in v5, or the option does nothing.",
+      "Return a value other than undefined from the query function, or the query is treated as failed.",
+      "Create a new QueryClient for each request when rendering on the server, or the cache can be shared between requests.",
     ],
   },
   {
@@ -235,10 +266,14 @@ const CORE_GUIDES: FieldGuide[] = [
     tagline: "Python type hints become validation and live API docs.",
     idea: "FastAPI builds web APIs from typed Python functions. Your type hints validate requests and produce interactive documentation automatically.",
     mentalModel: [
-      "A path operation is a path plus an HTTP method, tied to one function by a decorator.",
-      "Return a dict, a list or a Pydantic model, and FastAPI sends it as JSON.",
-      "Dependencies are functions FastAPI runs for you and passes in, and they handle shared work such as auth.",
-      "Your code generates an OpenAPI schema, which powers the docs at /docs and /redoc.",
+      "Type hints do the work: Pydantic uses your parameter types to parse and validate requests and to build the docs.",
+      "Path operations: A decorator such as @app.get on a path makes the function below handle that path and method.",
+      "Where each value comes from: Names in the path are path parameters, other simple types are query parameters, and Pydantic models are the body.",
+      "Depends injects shared logic: Pass the function itself to Depends, without calling it, for database sessions, auth and settings.",
+      "Docs come free: FastAPI generates an OpenAPI schema and serves interactive docs at /docs and /redoc.",
+      "Built on Starlette and ASGI: A FastAPI app is a Starlette app, served by an ASGI server such as Uvicorn.",
+      "APIRouter splits big apps: Each router is a mini FastAPI that you add with include_router.",
+      "Lifespan handles startup and shutdown: Create shared resources once when the app starts and close them when it stops.",
     ],
     essentials: [
       { name: "FastAPI", summary: "Creates the application that holds all your routes.", signature: "app = FastAPI()" },
@@ -248,9 +283,12 @@ const CORE_GUIDES: FieldGuide[] = [
       { name: "BackgroundTasks", summary: "Runs work after the response has been sent.", signature: "tasks.add_task(send_email, address)" },
     ],
     pitfalls: [
-      "If you pass lifespan, startup and shutdown handlers stop running. Use one or the other.",
-      "Lifespan runs only for the main app, not for mounted sub-applications.",
-      "Since 0.162, an omitted boolean form field is no longer False. Give checkboxes a False default.",
+      "Use plain def for blocking libraries, or an async def handler blocks the whole server while it waits.",
+      "Return data through a response_model such as UserOut, or the response can leak fields like passwords.",
+      "Declare fixed paths like /users/me before /users/{user_id}, or the parameter route catches the request first.",
+      "Move heavy jobs to a tool like Celery, or the background work competes with requests in the same process.",
+      "Use a lifespan handler instead of @app.on_event startup and shutdown hooks, or you rely on deprecated hooks that are skipped once lifespan is set.",
+      "Serve production with fastapi run, not fastapi dev, or the auto-reloading development server handles real traffic.",
     ],
   },
   {
@@ -258,10 +296,14 @@ const CORE_GUIDES: FieldGuide[] = [
     tagline: "Type hints that check, convert and export your data.",
     idea: "Pydantic validates data using Python type hints. Describe the shape once, and it checks input, converts values and exports clean JSON.",
     mentalModel: [
-      "A model is a class of typed fields, and creating one validates the data.",
-      "Validators run at set moments: before, after, wrapped around or in place of the type check.",
-      "Annotated reuses a field's rules across any model that needs them.",
-      "Validation and serialization are separate steps, each with its own controls.",
+      "Models are typed classes: Subclass BaseModel and declare each field with a type hint.",
+      "Output is guaranteed, input is converted: In the default lax mode Pydantic converts compatible input, such as '123' to 123, so the result always matches the types.",
+      "Strict mode stops conversion: Turn it on per call, per field or in config when input must already have the right type.",
+      "Field adds constraints: Limits such as gt=0 or max_length, defaults and aliases go in Field() or Annotated.",
+      "Validators add your own rules: Field validators run after, before, plain or wrap, and model validators check the whole object.",
+      "Serialisation goes back out: model_dump() gives a dict, model_dump_json() gives JSON, and mode='json' makes every value JSON-safe.",
+      "TypeAdapter for everything else: Validate and serialise lists, dicts or dataclasses without writing a model.",
+      "A Rust core: pydantic-core, written in Rust, does the actual validation work.",
     ],
     essentials: [
       { name: "BaseModel", summary: "The base class for a validated data model.", signature: "class User(BaseModel): name: str" },
@@ -271,9 +313,12 @@ const CORE_GUIDES: FieldGuide[] = [
       { name: "TypeAdapter", summary: "Validates any type without writing a model.", signature: "TypeAdapter(list[int]).validate_python(data)" },
     ],
     pitfalls: [
-      "A plain validator ends validation, so the type check never runs and bad values can pass.",
-      "A validator must return the value, or the field becomes None.",
-      "info.data holds only fields validated so far, so do not read a field defined later.",
+      "Use model_dump, model_validate and model_copy instead of v1's dict, parse_obj and copy, or you get DeprecationWarnings and code that will break.",
+      "Set extra='forbid' or strict mode when input must be exact, or the model quietly ignores extra fields and converts values.",
+      "Set validate_default=True when defaults need checking, or the default values skip validation.",
+      "Use model_construct only with trusted data, or you can create invalid models because it skips validation.",
+      "Replace class Config with model_config = ConfigDict(...), or you rely on a deprecated pattern.",
+      "Replace @validator and @root_validator with @field_validator and @model_validator, or the old decorators raise deprecation warnings.",
     ],
   },
   {
@@ -281,10 +326,14 @@ const CORE_GUIDES: FieldGuide[] = [
     tagline: "Labelled tables for cleaning, joining and summarising data.",
     idea: "pandas gives Python a table called a DataFrame. You load data, select by label, group it, join it and summarise it in a few lines.",
     mentalModel: [
-      "A DataFrame is a set of columns, and each column is a Series with its own type.",
-      "Operations line up on labels. Labels that do not match produce missing values.",
-      ".loc selects by label and includes the end; .iloc selects by position and excludes it.",
-      "Missing values are left out of calculations by default.",
+      "Everything has an index: A Series is one labelled column and a DataFrame is a table of them, each column with its own dtype.",
+      "loc is labels, iloc is positions: Label slices include both ends, while position slices stop before the end.",
+      "Work on whole columns: Vectorised operations replace loops and are much faster.",
+      "Operations align on labels: Combining two objects matches rows by index, and labels missing on one side become NaN.",
+      "Missing values are NA: pandas marks gaps with NaN, NaT or NA depending on the dtype, and isna() finds them.",
+      "Group by is split, apply, combine: It splits rows into groups, runs a function on each, and joins the results.",
+      "merge joins like SQL, concat stacks: merge matches rows on keys, and concat glues objects along an axis.",
+      "pandas 3 changes defaults: Copy-on-Write is always on, and text columns use a dedicated string dtype instead of object.",
     ],
     essentials: [
       { name: "DataFrame", summary: "The two-dimensional table at the centre of pandas.", signature: "pd.DataFrame({\"a\": [1, 2]})" },
@@ -294,9 +343,12 @@ const CORE_GUIDES: FieldGuide[] = [
       { name: "pd.merge", summary: "Joins two tables on shared columns.", signature: "pd.merge(left, right, on=\"id\")" },
     ],
     pitfalls: [
-      "applymap is gone from the DataFrame reference. Use DataFrame.map.",
-      "Adding rows one by one is slow. Build a list of records, then create the DataFrame.",
-      "Text columns now show the str dtype, so older checks for object may need updating.",
+      "Assign with one .loc call like df.loc[mask, 'col'] = value, or the chained assignment never updates df under Copy-on-Write.",
+      "Reassign the result, as in df['col'] = df['col'].replace(1, 5), instead of using inplace on a selected column, or the change is lost.",
+      "Vectorise or use built-in groupby methods instead of looping over rows, or the code runs far slower.",
+      "Check text columns with is_string_dtype() in pandas 3, or a test for object dtype quietly misses them.",
+      "Pass validate='one_to_one' to merge when keys should be unique, or the duplicate keys can multiply rows and overflow memory.",
+      "Test for missing values with isna(), or the equality checks against NaN and NA give misleading results.",
     ],
   },
   {
@@ -442,9 +494,21 @@ const CORE_GUIDES: FieldGuide[] = [
 
 /** The core guides, the eight added 2026-12-07 (lib/api-field-guides-more.ts), then the AWS technologies (lib/api-field-guides-aws.ts, 2026-12-02). */
 /** The guides added 2026-12-09 for every technology that had only a preview; the landing rail's "Most popular" keeps the core set. */
-export const EXTRA_FIELD_GUIDES: FieldGuide[] = [...EXTRA_FIELD_GUIDES_A, ...EXTRA_FIELD_GUIDES_B];
+/**
+ * "How it works" and "Watch out", rewritten from each technology's official documentation (user request 2026-12-11): the
+ * idea, six to eight "Heading: explanation" steps and five or six "Do this, or what goes wrong" rules per technology, kept
+ * in one JSON file by id so every guide format above takes them the same way. Guides not in the file keep their text.
+ */
+type OfficialText = { idea: string; mentalModel: string[]; pitfalls: string[]; version?: string };
+const OFFICIAL = OFFICIAL_TEXT as Record<string, OfficialText>;
+const official = (guide: FieldGuide): FieldGuide => {
+  const text = OFFICIAL[guide.id];
+  return text ? { ...guide, idea: text.idea, mentalModel: text.mentalModel, pitfalls: text.pitfalls, version: text.version ?? guide.version } : guide;
+};
+
+export const EXTRA_FIELD_GUIDES: FieldGuide[] = [...EXTRA_FIELD_GUIDES_A, ...EXTRA_FIELD_GUIDES_B].map(official);
 export const EXTRA_GUIDE_IDS = new Set(EXTRA_FIELD_GUIDES.map(guide => guide.id));
-export const FIELD_GUIDES: FieldGuide[] = [...CORE_GUIDES, LANGFUSE_FIELD_GUIDE, ...MORE_FIELD_GUIDES, ...AWS_FIELD_GUIDES, ...QA_FIELD_GUIDES, ...EXTRA_FIELD_GUIDES];
+export const FIELD_GUIDES: FieldGuide[] = [...CORE_GUIDES, LANGFUSE_FIELD_GUIDE, ...MORE_FIELD_GUIDES, ...AWS_FIELD_GUIDES, ...QA_FIELD_GUIDES].map(official).concat(EXTRA_FIELD_GUIDES);
 
 const BY_ID = new Map(FIELD_GUIDES.map(guide => [guide.id, guide]));
 export const fieldGuide = (packageId: string) => BY_ID.get(packageId);

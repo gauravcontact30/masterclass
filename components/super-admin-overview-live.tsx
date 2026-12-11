@@ -817,15 +817,15 @@ export function OverviewLive({ snapshot, onRefreshSnapshot, visitorsOnly = false
 
       {/* Today's people, right after the engaged audience (user request 2026-12-10): everyone since 00:00 IST, signed-in
           users and anonymous visitors apart, each on a light card with contact details, time on screen and what they read. */}
-      <SectionHead id="ov-today-users" index={1} title="Today's signed-in users" question="Everyone signed in today: their email and mobile, how long they engaged, where their time went and every page they studied." icon={UserRound} tone="sky" live />
+      <SectionHead id="ov-today-users" index={1} title="Today's signed-in users" question="Everyone who signed in or signed up today, all on one page, three to a row: their full name, email and mobile, when they arrived and left, how long they stayed, and every section and page they explored." icon={UserRound} tone="sky" live />
       <SuperAdminTodayPeople kind="users" />
 
       {/* Today's visitors in two halves of the day by arrival time, IST (user request 2026-12-11), each split into those
           on screen more than 1 minute and those 1 minute or less. */}
-      <SectionHead id="ov-today-am" index={2} title="Today's AM visitors" question="Everyone who arrived between 00:00 and 11:59 IST without signing in: who engaged more than 1 minute, who stayed 1 minute or less, where they came from, on what device, and what they read." icon={Sunrise} tone="butter" live />
+      <SectionHead id="ov-today-am" index={2} title="Today's AM visitors" question="Every anonymous visitor who arrived between 00:00 and 11:59 IST, three to a row: who engaged more than 1 minute, who stayed 1 minute or less, when they arrived and left, where they came from and what they read. Anyone who signed in or signed up is in Today's signed-in users." icon={Sunrise} tone="butter" live />
       <SuperAdminTodayPeople kind="visitors" half="am" />
 
-      <SectionHead id="ov-today-pm" index={3} title="Today's PM visitors" question="Everyone who arrived between 12:00 and 23:59 IST without signing in: who engaged more than 1 minute, who stayed 1 minute or less, where they came from, on what device, and what they read." icon={Sunset} tone="lavender" live />
+      <SectionHead id="ov-today-pm" index={3} title="Today's PM visitors" question="Every anonymous visitor who arrived between 12:00 and 23:59 IST, three to a row: who engaged more than 1 minute, who stayed 1 minute or less, when they arrived and left, where they came from and what they read. Anyone who signed in or signed up is in Today's signed-in users." icon={Sunset} tone="lavender" live />
       <SuperAdminTodayPeople kind="visitors" half="pm" />
 
       {/* Today, yesterday and the day before, each counted on its own with only visitors who spent MORE than 20 seconds on

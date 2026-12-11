@@ -1,0 +1,878 @@
+{
+ "angular": {
+  "idea": "Angular is a web framework from Google for building fast, reliable applications, with components, signals and dependency injection at its core. Use it for large applications where teams need a broad, consistent set of tools and conventions.",
+  "mentalModel": [
+   "Components: Components make it easy to split your code into well-encapsulated parts that you compose into the app.",
+   "Reactive signals: A signal wraps a value and notifies its consumers when the value changes. You read it by calling the signal like a function.",
+   "Writable signals: A writable signal is created with the signal function. Its value is replaced with set or changed with update.",
+   "Computed signals: A computed signal derives its value from other signals and cannot be assigned to directly. It is lazily evaluated and cached until a signal it read changes.",
+   "Side effects with effect: An effect runs its function when the signals it reads change. Derivations are preferred whenever you only need to respond to state changes.",
+   "Dependency injection: A service is a class that Angular provides as a shared singleton, and code gets it by injecting it. The Service decorator is shorthand for Injectable with providedIn root.",
+   "Injection context: You can call inject in a field initializer, in the constructor, in a service or in a route guard. Angular calls each of these places an injection context."
+  ],
+  "pitfalls": [
+   "Expose a private writable signal to other code through asReadonly, or the outside code can call set and update on it.",
+   "Read every signal you need before an await inside an effect, or the reads after the await are not tracked as dependencies.",
+   "Wrap external logging code in untracked inside an effect, or any signal it reads becomes a dependency of that effect.",
+   "Replace the whole value on each change and never mutate its object in place, or the signals will not notify consumers.",
+   "Supply shared services through inject instead of constructing them with new inside a class, or the class becomes harder to reuse and test."
+  ]
+ },
+ "appium": {
+  "idea": "Appium is a UI automation system for mobile, web and desktop platforms, with client libraries for many languages. Use it when you need one automation approach that drives apps on several platforms through a separate driver for each.",
+  "mentalModel": [
+   "Core and parts: Appium Core defines the core APIs, drivers connect to specific platforms, clients implement the API in a language, and plugins extend the core.",
+   "Setup checklist: Install Appium itself, then a driver for your target platform, then a client library for your language. Plugins are optional.",
+   "Driver role: A driver is a Node.js class that extends BaseDriver, which encapsulates the WebDriver protocol. The driver implements methods named after WebDriver commands.",
+   "Platform mapping: Each driver maps WebDriver commands onto its platform's own technology. The iOS driver uses XCUITest, and the UiAutomator2 driver relies on UiAutomator2 and ADB.",
+   "Proxy mode: Some commands are forwarded unchanged to another WebDriver server, such as WebDriverAgent. The driver code does not see the request or the response.",
+   "Session capabilities: Capabilities are key-value pairs that describe the session you want, such as the platform and the driver to use. They are fixed once the session starts.",
+   "Prefix rule: Appium-specific capabilities need the appium: vendor prefix, as in appium:automationName. The appium:options object groups them so the inner keys need no prefix.",
+   "Changing settings: Capabilities stay fixed for the session. If a driver supports updating its behaviour during a session, it uses the Settings API for that."
+  ],
+  "pitfalls": [
+   "Install a driver for your target platform before you start, or you cannot begin automating with Appium.",
+   "Keep each capability in one place, either inside appium:options or outside it, or the value inside appium:options takes precedence.",
+   "Set every capability when you create the session, or you need the Settings API, which only some drivers support.",
+   "Check each driver's documentation for its own capabilities and rules, or any missed rule can leave the driver unable to install or launch your app."
+  ]
+ },
+ "applitools": {
+  "idea": "Applitools Eyes adds Visual AI to an existing test framework so one checkpoint can validate a whole UI against a baseline image. Use it to catch visual, layout, and cross-browser regressions.",
+  "mentalModel": [
+   "Separation of concerns: Your test code still drives the UI, and Eyes handles the validation step separately.",
+   "Checkpoint: Each checkpoint in the test code becomes one step in the results, with its own visual comparison.",
+   "Baseline images: The first run saves every checkpoint image as a baseline automatically, so nothing needs resolving yet.",
+   "Comparison on later runs: Eyes compares each new checkpoint image with its matching baseline, and a mismatch leaves an orange bar until you resolve it.",
+   "Match results: Icons mark each step as a match, a mismatch, a baseline with no checkpoint, or a new checkpoint.",
+   "Accept or reject: Accepting replaces the baseline with the new image, while rejecting marks the step failed and keeps the old baseline.",
+   "Save changes: Your decisions apply to future runs only after you click save, even though they are recorded automatically.",
+   "Test Manager review: The Eyes Test Manager shows batches and steps, lets you report and assign bugs, and handles dynamic text."
+  ],
+  "pitfalls": [
+   "Review each mismatch before accepting it, or any real bug becomes the new baseline.",
+   "Seed baselines from a known-good build of the app, or the first run locks in any existing visual defect.",
+   "Handle dynamic text such as the time of day, or it triggers a mismatch on every run.",
+   "Save your review decisions after resolving them, or they stay unsaved and do not apply to future runs.",
+   "Accept the orphaned step when you intentionally delete a checkpoint, or its old baseline image stays behind."
+  ]
+ },
+ "arcjet": {
+  "idea": "Arcjet is a security platform whose SDKs let you add rules such as rate limits to your app code. Use its rate limiting to cap requests or AI token use per user, IP, or other client identifier, without running Redis.",
+  "mentalModel": [
+   "Account and keys: In the Arcjet Console, create an actor and copy its actor key, which starts with ajkey_. The project key starting with aj_prj_key_ cannot be used by the SDK.",
+   "Install and configure: Run the install command in your project root, then configure Arcjet in your application code where it can see who is acting.",
+   "Rule definitions: The rules array in the Arcjet configuration lists each check, such as a fixedWindow rate limit with characteristics, mode, window, and max.",
+   "Fingerprints: Clients are tracked by fingerprints that include the IP address by default. Adding characteristics such as userId combines them into one fingerprint.",
+   "Algorithms: Fixed window counts requests in discrete windows, sliding window smooths bursts, and token bucket allows short bursts while enforcing an average rate.",
+   "Tracking: Arcjet keeps rate limit state in its cloud API across multiple instances of your app, so you need no Redis or other infrastructure.",
+   "Remote rules: Fixed window and sliding window limits can also be set as remote rules in the Arcjet Console, with no redeployment. Token bucket is SDK-only because the SDK declares tokens per request.",
+   "Over-limit decisions: When a client exceeds a limit, Arcjet marks the request over limit, and your application decides whether to block, delay, or otherwise handle it."
+  ],
+  "pitfalls": [
+   "Use the actor key that starts with ajkey_ for the SDK, or the SDK cannot authenticate with a project key.",
+   "Create separate rules for independent limits instead of listing both keys in one rule, or the keys combine into one bucket.",
+   "Key limits for signed-in traffic on a stable identifier such as a user ID instead of the IP alone, or users behind one shared address can be blocked by mistake.",
+   "Keep token bucket limits in SDK code and not in the Console, or the Console cannot configure them.",
+   "Reserve IP-only limits for anonymous traffic and broad abuse throttles, or any attacker can change IP addresses to evade them."
+  ]
+ },
+ "authjs": {
+  "idea": "Auth.js is a runtime-agnostic authentication library for frameworks such as Next.js, supporting OAuth, magic links, credentials and WebAuthn. Use it to add sign-in and sessions, and note that the project is now part of Better Auth.",
+  "mentalModel": [
+   "Auth config file: Create an auth.ts file that calls NextAuth with a providers array, then export handlers, signIn, signOut and auth from it. Most library behavior is controlled in this one object.",
+   "Environment secret: AUTH_SECRET is the only mandatory environment variable and encrypts tokens and email verification hashes. Running npx auth secret generates one and writes it to your .env file.",
+   "Route handler: Export GET and POST from handlers in app/api/auth/[...nextauth]/route.ts. This App Router route exposes the Auth.js API, while the rest of the app can stay under the pages folder.",
+   "Optional proxy file: A proxy file that re-exports auth as proxy keeps the session alive by updating its expiry on each call. Next.js 16 renamed middleware.ts to proxy.ts.",
+   "Authentication methods: Entries in the providers array define how users sign in, and the four methods are OAuth, magic links, credentials and WebAuthn. The starter setup leaves providers empty until you add them.",
+   "Optional database: A database adapter is optional and stores user data, with official adapters for Prisma, Drizzle, Kysely and others. Database sessions require a database to hold session records.",
+   "Session strategy: The default is a JWT session in an HttpOnly cookie, unless a database provider is configured. Database sessions keep only a session ID in the cookie and load data from the database.",
+   "Protecting resources: Setup creates the API but does not protect any resource by itself. Check the session in the pages and routes that need protection."
+  ],
+  "pitfalls": [
+   "Generate AUTH_SECRET with npx auth secret before running the app, or the mandatory secret used for encryption is missing.",
+   "Add the optional proxy file when you need sessions kept alive, or the session expiry is not extended on each call.",
+   "Use middleware.ts with the auth export on Next.js versions before 16, or the older app misses the session refresh.",
+   "Pick database sessions when you need server-side control such as sign out everywhere, or a copied JWT stays valid until its encoded expiry.",
+   "Keep JWT session data small because cookies are typically limited to about 4096 bytes, or the extra cookie chunks are sent on every request.",
+   "Check the session in every page and route that needs protection, or the resource stays open even though sign-in works."
+  ]
+ },
+ "betterauth": {
+  "idea": "Better Auth is a framework-agnostic authentication and authorization framework for TypeScript, with email and password, social sign-on and plugins such as passkeys. Use it when you want an auth layer that lives in your codebase.",
+  "mentalModel": [
+   "Environment variables: BETTER_AUTH_SECRET is used for encryption and hashing and must be at least 32 characters. BETTER_AUTH_URL sets the base URL of your app, such as localhost on port 3000.",
+   "Auth instance: Create an auth.ts file that calls betterAuth and export it as auth. Place it at the project root, in lib or utils, or nest those folders under src, app or server.",
+   "Database connection: Better Auth needs a database for user data and supports SQLite, PostgreSQL and MySQL directly. ORM adapters such as Drizzle, Prisma and MongoDB are available as alternatives.",
+   "Schema generation: The auth CLI command npx auth@latest generate creates an ORM schema or SQL migration file. Kysely users can apply tables directly with npx auth@latest migrate.",
+   "Authentication methods: Built-in email and password sign-in is enabled with emailAndPassword, and social providers such as GitHub go under socialProviders. Plugins add methods like passkey and magic link.",
+   "Route handler: Mount the handler on a catch-all route for /api/auth/* requests. In Next.js App Router, toNextJsHandler(auth) exports GET and POST from app/api/auth/[...all]/route.ts.",
+   "Client instance: createAuthClient from your framework package, such as better-auth/react, calls the auth server. Omit baseURL when the client and server share a domain.",
+   "Session access: getSession fetches the current session, and useSession gives a reactive version. Sessions expire after 7 days by default and are extended when used once the updateAge interval passes."
+  ],
+  "pitfalls": [
+   "Set BETTER_AUTH_SECRET to at least 32 high-entropy characters before deploying, or the required secret for encryption and hashing is missing.",
+   "Use database-backed account storage for providers that issue large JWTs, or the total cookie or header limits of browsers and proxies may be exceeded.",
+   "Create the core tables with the auth CLI before first use, or the database lacks the schema the library requires.",
+   "Plan for session invalidation before choosing stateless mode, or you cannot easily invalidate sessions.",
+   "Pass revokeOtherSessions as true when changing a password, or the sessions on other devices stay active.",
+   "Set a short maxAge on the cookieCache setting for sensitive apps, or the revoked sessions may stay active on other devices."
+  ]
+ },
+ "browser-use": {
+  "idea": "Browser Use is an open-source Python library and hosted service where a language model completes a task in a real browser by writing code against Chrome. Use it for multi-step web tasks such as filling forms, looking up pages, or logging in.",
+  "mentalModel": [
+   "Install and pin: The library needs Python 3.11 or newer and should be installed with an exact version pin, not a range. Upgrade only on purpose after reading the release notes.",
+   "API key setup: Export BROWSER_USE_API_KEY or run the login command, and a .env file in the working directory is read too. On servers and in CI a missing key stops the run with an error.",
+   "Agent and task: The default setup runs the hosted model on a Browser Use Cloud browser that stops when the run ends. Call run_sync in scripts or await run in async code.",
+   "Browser choice: Browser() starts a cloud browser by default, while Browser('chromium') starts a fresh local Chrome with a temporary profile. Browser('chrome') drives the Chrome you already have open.",
+   "Model choice: The default is the hosted Browser Use model, and the llm setting can name ChatOpenAI or ChatAnthropic instead, each reading its own provider key.",
+   "Structured results: Passing output_model_schema makes the agent return typed data in structured_output, while final_result returns the plain answer.",
+   "Judge and costs: After a run that took steps, a judge checks the result against the task and reports success and failure reasons. Cost appears in cost_usd when model pricing is known.",
+   "Cloud browser cleanup: Disconnecting does not stop a managed cloud browser, so stop it with the browsers stop call or the PATCH request with the stop action."
+  ],
+  "pitfalls": [
+   "Pin the exact library version and upgrade only on purpose, or a new release can break your code.",
+   "Load the Browser Use key from an environment variable or the login store and keep it out of source control, or a leaked key bills your account.",
+   "Stop each managed cloud browser in a finally block after your code finishes, or it keeps billing after you disconnect.",
+   "Treat the live view link as a secret and share it only with people you trust, or any person with the link can control the browser.",
+   "Run untrusted tasks inside a container or virtual machine and do not rely on domain limits alone, or requests from allowed pages to other hosts are not filtered.",
+   "Use a container or Browser Use Cloud for local browser modes on a shared machine, or any other local user can attach to the browser and its logins."
+  ]
+ },
+ "celery": {
+  "idea": "Celery is a task queue with batteries included. Use it to run background tasks in worker processes, with a message broker carrying each task call.",
+  "mentalModel": [
+   "Message broker: Celery needs a separate message broker, such as RabbitMQ or Redis, to send and receive messages. The Celery app is given the broker URL.",
+   "Celery app: The Celery app is the entry point for creating tasks and managing workers, so other modules must be able to import it. The first argument is the name of the module.",
+   "Task definition: The app.task decorator turns a function into a task. Each task has a unique name, such as tasks.add for an add function in tasks.py.",
+   "Worker process: Start the worker with celery -A tasks worker --loglevel=INFO to run tasks. In production, run it in the background as a daemon using your platform tools.",
+   "Calling a task: The delay method is a shortcut to apply_async, and calling add.delay(4, 4) sends the task to the broker. It returns an AsyncResult for tracking.",
+   "Result backend: Results are not enabled by default. A result backend stores task states and return values, which AsyncResult uses to check ready, get, and traceback.",
+   "Retrying a task: Calling self.retry from a bound task re-sends it under the same task ID, using a countdown if one is given. The default retry delay is three minutes.",
+   "Acknowledgement: A message stays in the queue until a worker acknowledges it. By default this happens just before execution, while acks_late acknowledges after the task returns."
+  ],
+  "pitfalls": [
+   "Make each task idempotent before enabling acks_late, or a redelivered task can repeat its side effects.",
+   "Pass record IDs rather than large objects as task arguments, or each message becomes expensive to send.",
+   "Call get or forget on every AsyncResult, or the backend keeps resources that should be released.",
+   "Add timeouts to network calls inside tasks, or a hanging request can block the worker from other work.",
+   "Use bind=True on any task that calls retry, or it has no self to call retry on.",
+   "Configure the same result backend in the client and the worker, or the caller cannot read results."
+  ]
+ },
+ "clerk": {
+  "idea": "Clerk provides full-stack authentication and user management with prebuilt components and SDKs. Use it to add sign up, sign in, and user profiles, plus Organizations or Billing, without building auth yourself.",
+  "mentalModel": [
+   "What Clerk gives you: Prebuilt UI components and SDKs handle sign up, sign in, and profile management, with Organizations, Billing, and Waitlist available too.",
+   "The User object: The User object holds the account information for each person who can authenticate and manage their account in your app.",
+   "Quick setup path: Run npx clerk@latest init, which writes the publishable and secret keys to .env.local and configures the SDK, provider, middleware, and auth routes.",
+   "ClerkProvider placement: Put ClerkProvider inside the body element, wrapping the layout content such as the header and children.",
+   "Auth controls: Use SignInButton, SignUpButton, Show, and UserButton for sign in, sign up, and the signed in user. Wrap Show in Suspense because it reads the request.",
+   "Middleware file: Create proxy.ts on Next.js 16 and later, or middleware.ts on 15 and below, with clerkMiddleware as the default export.",
+   "Route protection: Middleware is not the best place to protect routes, so check access in the code that reads or changes the data. That keeps the access check next to the data.",
+   "Verify the setup: Run npx clerk@latest doctor, then start the app and test sign in and sign up."
+  ],
+  "pitfalls": [
+   "Keep CLERK_SECRET_KEY out of client code and out of any public variable, or it can be exposed to the browser.",
+   "Await auth() from the Clerk server package because it is async, or it hands back a promise rather than the result.",
+   "Check access in the code that reads or changes data rather than only in middleware, or the data stays reachable through other paths.",
+   "Migrate away from createRouteMatcher to resource-based auth checks, or it logs a runtime deprecation warning.",
+   "Wrap Show and any Server Component that calls auth in Suspense when cacheComponents is true, or the build fails on request data read outside Suspense."
+  ]
+ },
+ "conform": {
+  "idea": "Conform is a type-safe form validation library that progressively enhances plain HTML forms for server frameworks like Remix and Next.js. Use it to validate forms with one shared schema while keeping standard form submission.",
+  "mentalModel": [
+   "Shared schema: Define one Zod schema that describes your form fields and rules. Conform can reuse this same schema on the server and on the client.",
+   "Server parsing: parseWithZod reads the incoming FormData against the schema and returns a submission. Check submission.status and return submission.reply() when it is not success.",
+   "Error reply: submission.reply() sends the submitted values and field errors back to the form. Pass formErrors to reply when you need a message that is not tied to one field.",
+   "Form hook with useForm: useForm returns the form and field metadata you render. Pass lastResult from the server action so returned errors sync into the form.",
+   "Native constraints: getZodConstraint derives validation attributes like required and minLength from the schema. The field metadata exposes them so you can set them on each input.",
+   "Field helpers: Each field exposes id, name, initialValue and errorId for wiring labels and error messages. Helpers such as getInputProps and getTextareaProps can replace most of this manual wiring.",
+   "Validation timing: shouldValidate sets when a field is first validated, such as onBlur. shouldRevalidate sets when it is checked again, such as onInput.",
+   "Client validation: Add an onValidate callback that runs parseWithZod on the form data for instant feedback. Attach form.onSubmit to the form, because the library requires it for client validation."
+  ],
+  "pitfalls": [
+   "Keep async checks such as email uniqueness on the server, or the client check cannot finish synchronously.",
+   "Attach form.onSubmit to the form when you use client validation, or the form skips the client checks.",
+   "Pass the last server result into useForm as lastResult, or the server errors never appear in the form.",
+   "Keep parseWithZod in the server action even with client validation, or nothing stops invalid data from reaching your server code.",
+   "Derive constraints from the schema with getZodConstraint instead of hand-writing required and minLength props, or you must keep those attributes in sync yourself."
+  ]
+ },
+ "express": {
+  "idea": "Express is a minimal Node.js web framework whose core is routing and a chain of middleware functions. Use it when you want a lightweight base for HTTP routes and add other features through middleware.",
+  "mentalModel": [
+   "Application as middleware stack: An Express app is essentially a series of middleware function calls that run during each request-response cycle.",
+   "Route methods: Methods such as app.get and app.post match an HTTP method and a route path, then run the callback functions you pass.",
+   "Route parameters: A named segment in the path, such as userId, captures that part of the URL, and Express stores the value in req.params under that name.",
+   "Middleware chain: Each middleware gets req, res, and next, and it either ends the response or calls next to pass control to the following function.",
+   "Skipping to the next route: Calling next with the string route skips the remaining callbacks for the current route and moves on to the next matching route.",
+   "Router modules: express.Router creates a mountable mini-app with its own routes and middleware, and app.use mounts it at a path such as /birds.",
+   "Error handling: Error middleware takes four arguments, err, req, res, and next, and is defined after the other middleware and routes."
+  ],
+  "pitfalls": [
+   "Call next from every middleware that does not end the response, or the request is left hanging.",
+   "Declare error handlers with four arguments, or they fail to handle errors.",
+   "Pass errors from callback APIs to next yourself, or the error never reaches Express.",
+   "Mount a body parser before reading req.body, or it is undefined.",
+   "Call res.status before res.json instead of passing a second status argument, or the old form fails in Express 5."
+  ],
+  "version": "5.x"
+ },
+ "flutter": {
+  "idea": "Flutter is a UI framework for building apps in Dart, where the whole interface is a tree of widgets. Use it for one codebase that targets several platforms, such as Android, iOS and the web.",
+  "mentalModel": [
+   "Everything is a widget: Each widget is an immutable declaration of part of the user interface, and widgets are usually composed of smaller widgets.",
+   "Widget tree: Each widget nests inside its parent and can receive context from it. The root is typically MaterialApp or CupertinoApp.",
+   "Three trees: Widgets are the configuration you write, elements persist from frame to frame, and render objects handle layout and painting. Flutter compares new widgets with old ones and updates only the affected parts.",
+   "Stateless widgets: A stateless widget's output depends only on its constructor arguments and context. Icons and labels are typical examples.",
+   "Build method: The build method describes the UI as a function of state and should be fast and free of side effects. The framework may call it as often as once per rendered frame.",
+   "Stateful widgets: A StatefulWidget keeps its mutable data in a separate State object, and its UI is built through that object. When the data changes, you call setState so the framework runs the build method again.",
+   "Ephemeral versus app state: Ephemeral state suits setState in one StatefulWidget. App state, such as login info or a shopping cart, may need to be kept between user sessions.",
+   "Layout constraints: Constraints go down, sizes go up, and the parent sets position. Each child picks a size within the minimum and maximum width and height its parent passes down."
+  ],
+  "pitfalls": [
+   "Put each state change inside a setState callback in the State object, or the UI will not refresh.",
+   "Keep build free of side effects and move heavy work into state, or the framework may repeat that work on every frame.",
+   "Move values shared across the app into a shared state approach instead of setState, or the shared values stay trapped inside one widget.",
+   "Wrap a fixed-size child in Center to give it loose constraints, or the child fills its parent instead.",
+   "Give Expanded children a bounded main axis and keep them out of unbounded scrollables, or the app throws an exception."
+  ]
+ },
+ "graphql": {
+  "idea": "GraphQL is a query language and type system for APIs, where clients request exactly the fields they need from one schema. Use it when several clients need different slices of the same data and you want the API to describe what it can return.",
+  "mentalModel": [
+   "Type system: Every GraphQL service defines a schema that describes the data clients can query, and each request is validated against it.",
+   "Schema language: In SDL, an object type lists its fields, such as a name field and an appearsIn list of Episode values.",
+   "Type modifiers: An exclamation mark makes a type non-null, square brackets make a list, and the two can be nested and combined.",
+   "Root types: Query is the required entry point for reads, while Mutation and Subscription are added only if the API supports writes or real-time data.",
+   "Arguments and inputs: Field arguments are passed by name, and input object types carry complex values such as data for a create mutation.",
+   "Abstract types: Interfaces require implementing types to share fields, while unions group object types that share no fields.",
+   "Execution: Each field is backed by a resolver that receives obj, args, context and info, and resolvers may return promises.",
+   "Result shape: Resolved values fill a map keyed by field name or alias, producing a result that mirrors the query and is usually sent as JSON."
+  ],
+  "pitfalls": [
+   "Mark a field non-null only when its resolver always returns a value, or a null result becomes an execution error the client receives.",
+   "Keep input object types separate from output types, or it will not be a valid schema.",
+   "Use an inline fragment to request type-specific fields on an interface or union, or the query will produce an error.",
+   "Delegate authorization to the business logic layer, or your access rules may be applied inconsistently across fields.",
+   "Adopt one consistent pagination model for lists, or each client will have to traverse lists in its own way.",
+   "Put side-effecting writes in mutations rather than queries, or it breaks the convention that writes go through mutations."
+  ]
+ },
+ "httpx": {
+  "idea": "HTTPX is a Python HTTP client with a synchronous API by default and an optional async client. Use it when you want connection reuse through a Client or async requests, such as inside an async web framework.",
+  "mentalModel": [
+   "Top-level functions: Start with import httpx, then call get, post, put, delete, head or options. Each call returns a Response object.",
+   "Request data: Use params for query strings, data for form fields, json for JSON bodies and content for raw bytes. Files go in the files argument.",
+   "Timeouts by default: HTTPX uses a default network inactivity timeout of five seconds. Set timeout to change this limit, or pass None to disable it.",
+   "Redirects are off: Redirect responses are returned unchanged by default, and history stays empty. Pass follow_redirects=True to follow them and fill history.",
+   "Error handling: HTTPError is the base class for both kinds of error. The raise_for_status method returns the response on success, so it can be used inline.",
+   "Client instances: Create an httpx.Client to reuse connections and keep cookies across calls. It is the HTTPX counterpart of requests.Session, and the docs advise it beyond one-off scripts.",
+   "Context manager: Wrap a Client in a with block so connections are cleaned up when the block exits. Calling close in a finally block is the explicit alternative.",
+   "Async client: Use AsyncClient with async with, and await each request method such as get or post. The async client suits async web frameworks and runs under asyncio or trio."
+  ],
+  "pitfalls": [
+   "Reuse one Client for many requests to a host instead of creating one for each call, or you lose connection pooling.",
+   "Close each client through a with block, or the connections may stay open.",
+   "Await every AsyncClient request method, or the code receives a coroutine rather than a Response.",
+   "Set a timeout suited to slow APIs instead of relying on the default, or requests may fail after five seconds of network inactivity.",
+   "Pass follow_redirects=True when you expect the final page, or the redirect response itself comes back."
+  ]
+ },
+ "inngest": {
+  "idea": "Inngest is a platform for durable workflows and agents that survive failures. Use it when background jobs or multi-step functions should retry from the failed step without you managing orchestration infrastructure.",
+  "mentalModel": [
+   "Durable function: Write functions in your existing code and add steps to them. Inngest runs each step, saves its result, and retries failed work from the step that failed.",
+   "Named steps: Each step.run call takes a stable step ID and a callback. Inngest runs the callback and saves the value it returns.",
+   "Saved progress: When a later step fails, the handler runs again but completed steps return their saved results. Code outside steps can still run again.",
+   "Stable step IDs: Keep each step ID the same across deployments so an active run can find its saved progress. Changing an ID makes that work count as new work.",
+   "Waits and sleeps: Sleeps and event waits pause a run without keeping your function process active. Sleeps can last up to one year, within your plan's maximum run length.",
+   "Other primitives: step.invoke starts another function and waits for its result. step.sendEvent sends an event as a reliable step, so a retry does not lose the send.",
+   "Retry behavior: A standard Error thrown in a step is retried, and each step has its own retry counter. By default Inngest allows four retries after the first attempt.",
+   "Failed steps and runs: A step that exhausts its attempts throws back into the function, where it can be caught. A run that never catches it is marked failed."
+  ],
+  "pitfalls": [
+   "Use stable idempotency keys on writes, payments and messages, or a retry can repeat the action.",
+   "Put API calls and database writes inside steps, or the results are not saved for reuse on retry.",
+   "Keep step IDs stable across deployments, or an active run cannot find its saved progress.",
+   "Return only the JSON-serializable data later steps need, or the run may exceed the 4 MiB step result or 32 MiB run state limits.",
+   "Throw NonRetriableError for permanent errors, or the retries keep repeating work that cannot succeed.",
+   "Keep side effects out of code that runs outside steps, or that code can run again."
+  ]
+ },
+ "jest": {
+  "idea": "Jest is a JavaScript test runner with built-in expect matchers and mock functions. Use it to run unit tests and to replace dependencies such as network calls with mocks.",
+  "mentalModel": [
+   "Install and run: Add jest as a dev dependency, set the package.json test script to jest, and run npm test.",
+   "Test file: A file such as sum.test.js holds test calls, and each test takes a name and a function.",
+   "Expect and matchers: Inside a test, expect wraps a value and a matcher such as toBe checks it exactly.",
+   "Mock functions: jest.fn creates a fake function that records each call, its arguments, and its return values.",
+   "Mock inspection: The mock property records calls, results and instances, so tests can assert on how the function was used.",
+   "Scripted return values: mockReturnValueOnce queues a value for one call, and mockReturnValue sets the default for later calls.",
+   "Module mocks: jest.mock replaces a module such as axios with automatic mocks, and mockResolvedValue sets the fake response.",
+   "Async tests: Return a promise or use async and await, so Jest waits for it before the test finishes."
+  ],
+  "pitfalls": [
+   "Return or await every promise in a test, or the test finishes before the promise resolves or rejects.",
+   "Call expect.assertions when testing a rejection, or a fulfilled promise will not fail the test.",
+   "Use the done callback for callback-style code, or the test ends before the callback runs.",
+   "Keep logic out of mocks for functions you are not testing, or the test checks the fake rather than the real code.",
+   "Choose Vitest for Vite projects, or it hits incompatibilities with the Vite plugin system."
+  ]
+ },
+ "kinde": {
+  "idea": "Kinde is an authentication and access platform with SDKs for many frameworks. Use it to add sign in to an app and manage organizations, roles, and permissions, including for B2B and B2C setups.",
+  "mentalModel": [
+   "Kinde account: Create a back-end web app in Kinde, then copy the variables from the quick start page into .env.local or .env.",
+   "Environment variables: Optional variables include KINDE_AUTH_API_PATH, KINDE_COOKIE_DOMAIN for subdomains, KINDE_AUDIENCE, and KINDE_DEBUG_MODE.",
+   "Route handler: Create app/api/auth/[kindeAuth]/route.ts and export GET set to handleAuth from the server package, because the SDK relies on that location.",
+   "Proxy file: Add proxy.ts on Next.js 16 and later, or middleware.ts on older versions, using withAuth and a matcher that skips static files.",
+   "Auth links: LoginLink, RegisterLink, and LogoutLink components from the components package give users sign in, sign up, and sign out actions.",
+   "Protected routes: The proxy protects every route by default, so list public routes in publicPaths to opt them out.",
+   "Reading the user: Server components await getUser from getKindeServerSession, and client components read user or call getUser from useKindeBrowserClient.",
+   "Organizations and permissions: Other helpers cover permissions, feature flags, organizations, and tokens, beyond the basic sign in check."
+  ],
+  "pitfalls": [
+   "Add public routes to publicPaths, or the proxy guards them along with every other route.",
+   "Keep withAuth as the only default middleware export and avoid a generic chain around it, or it can break redirects and session cookies.",
+   "Use the proxy for automatic login redirects instead of calling redirect in client components, or the redirect does not work there.",
+   "Set KINDE_POST_LOGIN_REDIRECT_URL dynamically on preview deployments, or a static value can cause the State not found error.",
+   "Sign users out through the Kinde logout flow instead of clearing cookies by hand, or it ends only the local session.",
+   "Skip KindeProvider on edge platforms when you only use server components, or it can cause SSR issues on edge platforms such as Cloudflare Workers."
+  ]
+ },
+ "langflow": {
+  "idea": "Langflow is an open-source, Python-based framework with a visual editor for building AI applications from connected components. Use it to prototype and test flows, then serve them to your apps through the API or an embedded chat widget.",
+  "mentalModel": [
+   "Flows as workflows: A flow is a functional representation of an application workflow, built by connecting component nodes on a visual canvas.",
+   "Components and edges: Each component is one step, such as an input, output, model, agent, or data store, and edges connect them. Every component has parameters you set to fixed or variable values, and rewiring means moving its edges or ports.",
+   "Playground testing: If a flow has a Chat Input component, the Playground lets you chat with it and inspect inputs and outputs. For an agent, it also shows tool calls, and you can run single components alone to test their dependencies.",
+   "Tweaks at runtime: Tweaks are one-time overrides of component parameters for a single request. They do not change the saved flow, and only fields you mark as API appear in the generated request snippets.",
+   "Share menu: The Share menu offers API access, export, an MCP server option, an embeddable chat widget, and a shareable Playground. API access generates Python, JavaScript, and curl snippets you can copy into your own code.",
+   "Publishing via the API: Your external application calls the Langflow API to run a flow. In versions 1.5 and later, most API endpoints require a Langflow API key.",
+   "Session continuity: Generated snippets do not send a session_id, but each response includes one. Send that session_id with the next request to continue the same chat.",
+   "Embedding and serving: The docs say the API, embedded widget, and MCP options are typically more valuable on a deployed Langflow server or when Langflow is packaged as an application dependency."
+  ],
+  "pitfalls": [
+   "Set LANGFLOW_API_KEY in the terminal session where you run a generated snippet, or requests to most API endpoints fail authentication.",
+   "Set LANGFLOW_TWEAKS_POLICY on a server that must restrict tweaks, or any tweak key is still accepted.",
+   "Keep the session_id from each response and send it with the next request, or the follow-up is not part of the same chat.",
+   "Add Chat Input and Chat Output components to a flow before you embed it on a website, or the widget only reports an empty input.",
+   "Adjust the generated file paths on Windows or WSL before you run a snippet, or the snippet may fail to find its files."
+  ],
+  "version": "1.x"
+ },
+ "langfuse": {
+  "idea": "Langfuse is an open-source AI engineering platform for tracing, debugging, and evaluating LLM and agent apps, with prompt management. Use it to see every model and tool call and to change prompts without redeploying code.",
+  "mentalModel": [
+   "Observations: Observations are the individual steps of your app, such as LLM calls, tool calls, and retrieval steps. They can be nested to mirror your app's structure, and generations and events are LLM-specific observation types.",
+   "Traces grouping observations: A trace represents one request or operation, such as one chatbot turn from question to answer. All observations that share the same trace_id belong to that trace.",
+   "Trace-level attributes: user_id, session_id, tags, and metadata apply to every observation in a trace. The SDKs propagate these automatically, and each observation row keeps a copy of them to keep queries fast.",
+   "Sessions: Sessions group traces that belong to one user interaction, such as a chat conversation. The docs recommend sessions for multi-turn conversations or workflows, and they are optional.",
+   "Users and scores: A user ID lets you monitor cost and usage per user. Scores record evaluation results, can be numeric, boolean, or categorical, and are added through the API or the Python or JS SDK.",
+   "Environments and tags: Environments such as production, staging, and development keep data from different deployment contexts apart. Tags and other attributes let you categorize and filter traces.",
+   "Background batching: Langfuse batches traces locally and sends them in the background, so tracing does not block your app. The exporter runs on a timer or batch size, so a long-running server flushes on its own.",
+   "Prompts in Langfuse: Prompts are stored, versioned, and fetched from Langfuse instead of being hardcoded. Labels such as production point your app to a version, so you can promote a new version without a code change."
+  ],
+  "pitfalls": [
+   "Call flush before a short-lived script exits, or the last traces are lost.",
+   "Reuse the same trace_id for every observation in one request, or they are not grouped into a single trace.",
+   "Pass a session ID on every turn of a multi-turn chat, or the turns do not appear as one conversation.",
+   "Allow for SDK-side prompt caching after you publish a change, or the app may keep running the previous text."
+  ]
+ },
+ "langserve": {
+  "idea": "LangServe deploys LangChain runnables and chains as a REST API built on FastAPI, with a Python client. Do not use it for new projects; the README recommends LangGraph Platform instead.",
+  "mentalModel": [
+   "Runnable as the unit: LangServe deploys LangChain runnables and chains as a REST API. It is built on FastAPI and uses pydantic for data validation.",
+   "Routes via add_routes: Calling add_routes with your app, a runnable, and a path mounts that runnable under the path. One server can expose several runnables this way.",
+   "Generated endpoints: Each path gets POST endpoints for invoke, batch, stream, stream_log, and astream_events. It also gets GET endpoints for input_schema, output_schema, and config_schema.",
+   "Client calls: RemoteRunnable lets Python code call a deployed route as if it were a local runnable. You can also call the HTTP endpoints directly, for example with curl.",
+   "Playground page: Each route serves a playground at its path plus /playground/ for streaming output and intermediate steps. A chat playground type exists for chat-shaped inputs.",
+   "Auth through FastAPI: You supply the authentication logic yourself, using FastAPI dependencies or middleware. Per-user logic needs per_req_config_modifier or APIHandler, because global and path dependencies cannot do it.",
+   "Limits and the replacement: The README says LangServe is designed mainly for simple runnables. It recommends LangGraph Platform for new projects instead."
+  ],
+  "pitfalls": [
+   "Start new projects on LangGraph Platform rather than LangServe, or you build on a deprecated project that is now read-only.",
+   "Upgrade LangServe to at least 0.3.0 before using Pydantic 2, or the OpenAPI docs for invoke, batch, and stream are not generated.",
+   "Add your own authentication using FastAPI dependencies, or the endpoints stay open to anyone who can reach the server.",
+   "Leave enable_public_trace_link_endpoint off outside demos and testing, or the internals of your chain are exposed."
+  ],
+  "version": "Deprecated, archived"
+ },
+ "langsmith": {
+  "idea": "LangSmith is a platform for observability and evaluation of LLM applications and agents. Use it to trace agent runs and debug failures, to evaluate versions on curated datasets before deployment, and to monitor live traffic after.",
+  "mentalModel": [
+   "Sending traces: Integrations capture inputs, outputs, and metadata for frameworks such as LangChain or OpenAI. Manual instrumentation uses traceable, the Python trace context manager, or the RunTree API.",
+   "Run as one unit of work: A run is a single step, such as a model call, tool invocation, or document retrieval. It is the same idea as a span in OpenTelemetry.",
+   "Trace as a group of runs: A trace collects every run for one operation, bound together by a unique trace ID. A user request that calls a model, runs a tool, and calls the model again produces one trace.",
+   "Thread as a multi-turn session: Each turn, meaning one user message and the agent's response, is recorded as its own trace. Pass a thread_id metadata key with a unique value to group the traces into a thread.",
+   "Trajectory as a message list: A trajectory removes run nesting and shows each message once, in the order it first appeared. Use it to read what was exchanged without the execution detail.",
+   "Datasets hold examples: A dataset is a collection of examples, where each example pairs inputs with optional reference outputs. Datasets persist even after the source trace is deleted.",
+   "Evaluators score outputs: Evaluators are workspace-level resources that return feedback with a key and a score or value. Techniques include human review, code, LLM-as-judge, decision model, and pairwise comparison.",
+   "Offline versus online evaluation: Offline evaluations run on dataset examples with reference outputs before deployment. Online evaluations run on live runs and threads without reference outputs."
+  ],
+  "pitfalls": [
+   "Pass a thread_id metadata key with a unique value per session, or the traces of separate turns cannot be grouped into one thread.",
+   "Copy any trace you must keep into a dataset before its retention period ends, or it is permanently deleted with only limited metadata kept.",
+   "Use reference-based evaluators only for offline testing, or they cannot score production runs, which have no reference outputs.",
+   "Target a specific dataset version in CI pipelines, or your tests can break when dataset examples change.",
+   "Keep each trace under 25,000 runs, or any additional runs sent for that trace are rejected.",
+   "Review LLM-as-judge scores and tune their prompts before relying on them, or your quality numbers can be wrong."
+  ]
+ },
+ "n8n": {
+  "idea": "n8n runs workflows made of connected nodes to automate a process. Use it to automate multi-step tasks, and attach an error workflow that alerts you when an execution fails.",
+  "mentalModel": [
+   "Workflow and trigger: A workflow is a collection of nodes connected together to automate a process. It starts executing when a trigger condition occurs.",
+   "Nodes in sequence: Nodes execute sequentially, and connected nodes pass data automatically from one node to the next.",
+   "Items as the data unit: All data passed between nodes is an array of objects, and each object is one item. Its fields sit under a json key, and binary data sits under a binary key.",
+   "Per item processing: A node that receives several items processes each one individually, performing its operation once per item.",
+   "Expressions and mapping: Dragging a field from the INPUT panel creates an expression, such as $json.fruit. The node reads that value for each item as it iterates.",
+   "Nested data: A field can hold its own object, and n8n shows such a field in bold in table view.",
+   "Execution history: Each run is recorded as an execution, which you can review for one workflow or for all workflows. You can load data from a previous execution into your current workflow.",
+   "Error workflow: Set one in Workflow Settings, and it runs when an execution fails. The error workflow must start with an Error Trigger node, and one error workflow can serve many workflows."
+  ],
+  "pitfalls": [
+   "Start each error workflow with an Error Trigger node, or it cannot act as an error handler.",
+   "Set an error workflow in Workflow Settings for each workflow that matters, or any failed execution goes unhandled.",
+   "Add a Stop and Error node to fail a run on purpose, or the error workflow will not run for that condition.",
+   "Return custom node output with a json key, or it does not match the structure n8n expects.",
+   "Review failed runs in the Executions view before editing, or you may change nodes without knowing the cause."
+  ]
+ },
+ "nestjs": {
+  "idea": "NestJS is a TypeScript framework for Node.js that structures an app into modules, controllers, and providers wired by dependency injection. Use it when you want a modular structure that keeps boundaries clear as an application or team grows.",
+  "mentalModel": [
+   "Bootstrap entry point: The main.ts file calls NestFactory.create with AppModule, then app.listen to start the HTTP server.",
+   "Root module: Every Nest application has a root module, and Nest builds the application graph of modules and providers from it.",
+   "Feature modules: A module is a class annotated with the Module decorator, which lists its controllers, providers, imports, and exports. Group related controllers and providers into one feature module.",
+   "Controllers: A controller class uses the Controller decorator with a path, and methods marked with Get or Post handle matching HTTP requests.",
+   "Providers: A provider is a plain class marked with Injectable and listed in a module providers array, so Nest can inject it into other classes.",
+   "Dependency injection: Nest resolves each constructor parameter by its class type and passes in the shared instance, which is a singleton by default.",
+   "Exports and sharing: A module lists providers in its exports array to make them available to any module that imports it, and all importers share one instance.",
+   "Request lifecycle: A request passes middleware, then guards, then interceptors, then pipes, then the controller, and uncaught errors go to exception filters."
+  ],
+  "pitfalls": [
+   "Register each service in a module providers array, or it cannot be injected.",
+   "Inject a class, not an interface, into a constructor, or the app fails at startup with a dependency resolution error.",
+   "Export a provider from its module, or it stays invisible to modules that import that module.",
+   "Avoid making modules global, or every module can inject those providers without importing the module.",
+   "Rethrow errors you catch with try and catch when a filter should handle them, or the exception filters never run for those errors.",
+   "Use global exception filters for errors thrown in middleware, or a route-level filter never sees them."
+  ]
+ },
+ "numpy": {
+  "idea": "NumPy is an open source Python library for multidimensional arrays of one data type and fast functions that work on them. Use it when you process large amounts of same-type numerical data on the CPU.",
+  "mentalModel": [
+   "Array type: Every element of an ndarray has the same type, the total size cannot change after creation, and the shape must be rectangular.",
+   "Shape and axes: The ndim attribute counts the axes, shape is a tuple giving the count along each axis, and size is the product of the shape.",
+   "Data type: The dtype attribute records the single type shared by all elements, and the dtype keyword sets it when you create an array.",
+   "Indexing and slicing: Indexes start at 0, and you can slice an array much as you slice a Python list, passing one index per axis inside one set of square brackets.",
+   "Views from slices: Slicing an array returns a view that refers to the same data, so a change made through the view also changes the original array.",
+   "Broadcasting: NumPy compares shapes from the rightmost dimension leftward, and two dimensions are compatible when they are equal or one of them is 1.",
+   "Copies on request: The copy method makes a deep copy with its own data, and advanced indexing, such as selecting rows with a list of indices, always returns a copy.",
+   "Creation helpers: The zeros, ones and empty functions take a shape, arange takes a first value, a last value and a step, and linspace spaces a chosen number of values evenly across an interval."
+  ],
+  "pitfalls": [
+   "Call copy on a slice before you change it, or the original array changes too.",
+   "Fill every element of an array made by empty before you read it, or the leftover values are unpredictable.",
+   "Check that shapes are compatible before you combine arrays, or a ValueError is raised.",
+   "Pass the axis argument when you aggregate, or the result covers the whole array.",
+   "Call flatten rather than ravel when you need separate data, or the original array changes too when you edit a ravel result."
+  ],
+  "version": "2.x"
+ },
+ "playwright": {
+  "idea": "Playwright Test is an end-to-end framework for modern web apps, bundling a test runner, assertions and parallel runs across Chromium, WebKit and Firefox. Use it to test real user flows in a browser, locally or in CI.",
+  "mentalModel": [
+   "Project setup: The npm init playwright command creates a config file, a tests folder with a starter test, and downloads browsers.",
+   "Running tests: Running npx playwright test executes tests headless and in parallel across Chromium, Firefox and WebKit by default.",
+   "Locator model: A locator describes how to find an element, and it is resolved again before every action, so re-rendered DOM is picked up.",
+   "Preferred locators: The docs favor user-facing locators such as getByRole, and advise against CSS or XPath chains tied to DOM structure.",
+   "Auto-waiting: Before an action runs, Playwright checks that the element is actionable, such as visible and enabled.",
+   "Web-first assertions: An expect call such as toBeVisible keeps retrying until the condition is met or the timeout ends.",
+   "Strictness: Actions throw when more than one element matches, so narrow the locator with filter, or pick one with first, last or nth.",
+   "Debugging tools: The show-report command opens the HTML report, and the trace viewer shows a timeline with DOM snapshots for each action."
+  ],
+  "pitfalls": [
+   "Use web-first assertions such as toBeVisible instead of manual isVisible checks, or the test will not wait for the element to appear.",
+   "Avoid long CSS or XPath chains tied to the DOM structure, or your tests break whenever the markup changes.",
+   "Narrow locators with filter instead of first, last and nth, or the locator may click an element you did not intend.",
+   "Pass the accessible name to getByRole instead of only the role, or the action fails with a strict mode violation when several elements match.",
+   "Put await in front of expect calls instead of inside them, or the assertion runs once without waiting.",
+   "Do not test third-party sites you do not control, or any cookie banner or overlay can make your test fail."
+  ]
+ },
+ "playwright-java": {
+  "idea": "Playwright for Java is a Maven-distributed library for end-to-end browser testing across Chromium, WebKit and Firefox. Use it when you need Java browser tests that auto-wait for elements and check them with web-first assertions.",
+  "mentalModel": [
+   "Setup with Maven: Add the playwright dependency to your pom.xml, then run the example with mvn exec:java to download the package and browser binaries.",
+   "Playwright object: Call the create method to start Playwright, launch a browser such as chromium, and open a page with newPage.",
+   "Headless default: Browsers run headless by default, so no browser UI opens. Set headless to false in the launch options to see the UI, and use setSlowMo to slow execution down.",
+   "Locators: Locators are the central piece of auto-waiting and retry-ability. Each time a locator is used for an action, the element is located again in the live page.",
+   "Recommended locators: Prefer getByRole with the accessible name, then getByLabel, getByText, getByPlaceholder or getByTestId, because they match how users see the page.",
+   "Strict matching: Locators are strict, so an action on a locator that matches more than one element throws an error. Multi-element operations such as count work without error.",
+   "Filtering lists: The filter method narrows a locator by text or by a child locator, and the inner locator is matched starting from the outer one.",
+   "Web-first assertions: Assertions such as hasText and isVisible retry until they pass. The default timeout is 5 seconds, and you can change it globally or per assertion."
+  ],
+  "pitfalls": [
+   "Prefer getByRole, getByLabel or getByText over CSS and XPath, or your tests can break when the DOM structure changes.",
+   "Pass the accessible name to getByRole through setName, or the locator can match several elements and fail the strictness check.",
+   "Narrow a list with filter or a unique locator instead of nth, or the locator may point at a different element after the page changes.",
+   "Set the assertion timeout with setDefaultAssertionTimeout when pages are slow, or any assertion gives up after the default 5 seconds.",
+   "Write the setHas locator relative to the outer item, not from the page root, or the filter will not match the item you intended.",
+   "Call setTestIdAttribute when your markup uses a custom attribute, or the test id lookup searches only for data-testid."
+  ]
+ },
+ "pytest": {
+  "idea": "pytest is a Python testing framework that runs test functions with plain assert statements. Use it to write and run Python tests, with fixtures for shared setup and parametrization for many inputs.",
+  "mentalModel": [
+   "Install in a venv: Create a virtual environment and install pytest into it with pip, uv or virtualenv, then check the version with pytest --version.",
+   "Test files and functions: pytest collects files named with a test_ prefix or a _test suffix, and functions whose names start with test_ run as tests.",
+   "Plain assert statements: Write a normal assert expression, and on failure pytest shows the intermediate values so you can see why it failed.",
+   "Exceptions and approximate floats: Wrap code in a with pytest.raises block to expect an exception, and use pytest.approx to compare floats that have rounding errors.",
+   "Classes group tests: A class whose name starts with Test can hold test methods, and each test gets its own instance, so attributes set on self do not carry over to other tests.",
+   "Fixtures supply setup: A function marked with the pytest.fixture decorator provides data or state, and a test receives it by naming it as a parameter.",
+   "Fixtures build on each other: A fixture can use other fixtures, and fixtures can be shared at function, class, module or whole-session scope.",
+   "Parametrize runs many cases: Use pytest.mark.parametrize with argument names and a list of value tuples, and the test function runs once per tuple."
+  ],
+  "pitfalls": [
+   "Install pytest into a virtual environment, not the operating system Python, or your project loses the isolation the docs recommend.",
+   "Prefix every test class name with Test, or the class will be skipped.",
+   "Keep test data in fixtures and inside each test function, not in class attributes, or the values leak between tests.",
+   "Copy mutable parameter values before changing them, or any changes carry into later test cases.",
+   "Check that generated parameter lists are never empty, or the test is skipped rather than run.",
+   "Keep fixture dependencies minimal for each test, or a problem in an unneeded fixture leaves you with an incomplete picture."
+  ]
+ },
+ "python": {
+  "idea": "Python is an easy to learn, powerful programming language with efficient high-level data structures and a simple approach to object-oriented programming. Use it for scripting and rapid application development.",
+  "mentalModel": [
+   "Names and objects: Assignment binds a name to an object without copying data, so two names can refer to one mutable list.",
+   "Scopes and namespaces: Names are searched in the local, enclosing, global and built-in scopes, and an assignment in a function makes its name local unless declared global or nonlocal.",
+   "Class definitions: Running a class statement creates a class object, and calling the class creates a new instance, running a method named __init__ first if one is defined.",
+   "Methods and self: A method receives its instance as the first argument, and calling x.f() is equivalent to calling the class function with x passed in first.",
+   "Instance and class variables: Attributes assigned on self belong to one instance, while an attribute defined in the class body is shared by every instance of that class.",
+   "Inheritance lookup: If an attribute is not found in a class, Python searches its base classes, and a derived class may override a method of its base class.",
+   "Generators: A function that uses yield pauses and resumes, keeping its local variables between calls, and raises StopIteration automatically when it finishes."
+  ],
+  "pitfalls": [
+   "Use None as the default value and create the object inside the function, or every call shares one default object.",
+   "Set mutable attributes in __init__ rather than in the class body, or every instance shares the same list.",
+   "Copy a list when you need an independent version, or the other name sees the same change.",
+   "Declare a variable global before you assign to it inside a function, or the name becomes local and an earlier read raises UnboundLocalError.",
+   "Do not assign the result of a mutating method such as sort to a name, or the name holds None."
+  ],
+  "version": "3.15"
+ },
+ "redis": {
+  "idea": "Redis is a data structure server with native types such as strings, hashes, lists, sets, sorted sets and streams. Use it for caching, queuing and event processing.",
+  "mentalModel": [
+   "Keys and values: Every object is stored under a unique key, which is a string you pass to commands to read or change its value. Keys can hold any sequence of bytes, and the maximum key size is 512 MB.",
+   "Data types: Each key holds one value of a single type, such as a string, hash, list, set, sorted set or stream. Running a command meant for another type returns a WRONGTYPE error, and TYPE shows a key's type.",
+   "Choosing a type: Pick the structure that fits the access pattern, such as a hash for records, a set for unique members or a sorted set for score order. Streams behave as append-only event logs.",
+   "Naming keys: Redis has no namespaces, so a colon is a common convention for splitting a key into sections, such as an object type then an id. A consistent schema keeps names readable.",
+   "Time to live: Use EXPIRE, or the EX option of SET, to set a timeout, and the key is deleted automatically when it elapses. TTL returns minus one for keys with no timeout and minus two for missing keys.",
+   "Scanning safely: Use SCAN with a cursor to walk keys in small batches, since KEYS blocks the server until every key is returned. Start at cursor 0 and repeat until the cursor returns to 0.",
+   "Persistence choices: RDB writes point-in-time snapshots at set intervals and AOF logs every write, and you can combine them. The AOF fsync policy sets how much a crash can lose, and everysec is the suggested default."
+  ],
+  "pitfalls": [
+   "Use SCAN instead of KEYS in production code, or the server may block and hurt performance on large databases.",
+   "Set a TTL on keys that should expire, or they stay until you delete them or an eviction policy removes them.",
+   "Keep key names readable and well under 1024 bytes, or the lookups and memory use become costly.",
+   "Use hashtags only for keys that need multi-key operations in a cluster, or any hash slot with too many keys hurts performance.",
+   "Copy RDB snapshots off the server regularly, or a failure of that machine can also destroy your backups.",
+   "Enable AOF when you need strong durability, or a crash with RDB alone can lose the last few minutes of writes."
+  ]
+ },
+ "redux": {
+  "idea": "Redux is a JS library for predictable, maintainable global state management, and Redux Toolkit is the official recommended way to write it. Use it for shared state that many parts of an app read and update often, or when update logic gets complex.",
+  "mentalModel": [
+   "Single store: The whole global state of the app is kept in one object tree inside a single store. Any component can read from this one place, no matter where it sits in the component tree.",
+   "Action object with a type field: An action is a plain object with a type string, often written as domain/eventName, and an optional payload field. It describes what happened, not how the state should change.",
+   "Dispatch as the only update path: The only way to change the state is to dispatch an action to the store. The store then runs the reducer and saves the new state it returns.",
+   "Reducer computes the next state: A reducer is a function that takes the current state and an action and returns the new state. It must not modify existing state or cause side effects.",
+   "createSlice writes reducers and actions: createSlice takes a name, an initial state, and reducers, then generates the action creators and types. Inside reducers you can write direct changes, since Immer builds the new immutable state.",
+   "configureStore creates the store: configureStore takes a reducer and sets up the store with good defaults. It includes an immutability check in development and supports the Redux DevTools Extension.",
+   "Selectors read pieces of state: A selector is a function that extracts one piece of state from the store. Components call useSelector to read it, and re-render when the data they read has changed.",
+   "One-way data flow loop: Your UI dispatches an action, the store runs the reducers and saves the new state, then subscribed components are notified. Components whose data changed re-render with the new values."
+  ],
+  "pitfalls": [
+   "Return new objects from reducers written outside createSlice instead of changing state in place, or the components may fail to re-render and time-travel debugging breaks.",
+   "Keep promises and other non-serializable values out of state and actions, or the DevTools stop working as expected.",
+   "Keep a single store in a standard Redux app, or the global state is split across stores.",
+   "Keep async calls and random values out of reducers, or the reducer stops being predictable and testable.",
+   "Fetch server data with RTK Query instead of hand-written component logic, or you take on caching work that RTK Query is built to handle.",
+   "Dispatch one descriptive action per update instead of many in a row, or each dispatch triggers its own UI update and intermediate states may be invalid."
+  ]
+ },
+ "requests": {
+  "idea": "Requests is a blocking Python HTTP client with a simple function-style API for calling web services and downloading content. Use it for scripts and ordinary synchronous code, where a plain sequential flow is enough.",
+  "mentalModel": [
+   "Module import: Import requests and call get, post, put, delete, head or options. Each call sends one HTTP request and returns a Response.",
+   "Query parameters: Pass a dict to the params argument and Requests encodes it into the URL. Keys with a None value are left out of the query string.",
+   "Response object: Use text for decoded text, content for raw bytes and json() for parsed JSON. Check status_code for the HTTP result.",
+   "Error checking: Call raise_for_status to raise an HTTPError for 4XX and 5XX responses. Network problems raise ConnectionError instead.",
+   "Timeouts: A single number sets both connect and read limits, and Requests never times out unless you set one. The timeout is not a limit on the whole download.",
+   "Session object: Create a Session to persist cookies, default headers and connection reuse across calls. Method-level parameters are not persisted to later requests.",
+   "Streaming downloads: Set stream to True and read iter_content in chunks to save a large body to a file. Use a with block so the connection closes even when an exception occurs.",
+   "Redirects and history: Requests follows redirects for every method except HEAD by default. The history list holds earlier responses from oldest to newest."
+  ],
+  "pitfalls": [
+   "Pass a timeout on every request to an external server, or your code may hang indefinitely.",
+   "Call raise_for_status after each request, or a failed status goes unnoticed.",
+   "Use a with block for streamed requests, or the connection stays out of the pool until all body data is read.",
+   "Pass a dict to the json argument for JSON bodies, or the Content-Type header is not set.",
+   "Put cookies and headers meant for every call on a Session, not on single calls, or they are dropped after one request.",
+   "Open upload files in binary mode, or a text mode file can cause upload errors."
+  ]
+ },
+ "rest-assured": {
+  "idea": "REST Assured is a Java DSL for testing REST services. It sends GET, POST, PUT, PATCH, DELETE, OPTIONS and HEAD requests and checks the responses, so use it for API tests written in Java.",
+  "mentalModel": [
+   "Java DSL: REST Assured sends GET, POST, PUT, PATCH, DELETE, OPTIONS and HEAD requests and then checks the responses in one chained expression.",
+   "Static imports: Matchers such as equalTo and hasItems come from org.hamcrest.Matchers and should be imported statically before the test code uses them.",
+   "Given when then: Put request setup under given, the HTTP call under when, and the checks under then, which reads better than the older given-expect-when form.",
+   "Validation: Calls such as body with a path and a matcher check a value in the response, and statusCode checks the HTTP status code.",
+   "Path syntax: Paths follow Groovy GPath notation, not Jayway JsonPath syntax, and they can call collection methods such as findAll, collect and sum.",
+   "Extracting values: Calling from on the response string with getList returns a Java list that you can assert with normal Java code. A path shortcut on the response returns one value directly.",
+   "Float comparison: Floating point numbers must be compared with a Java float primitive, not a double, because a double fails the equalTo check."
+  ],
+  "pitfalls": [
+   "Import the Hamcrest matchers statically from org.hamcrest.Matchers, or the names equalTo and hasItems will not resolve in your test.",
+   "Use the given-expect-when form when you need every failed expectation reported, or the then form stops at the first failed check.",
+   "Write paths in Groovy GPath notation rather than Jayway JsonPath syntax, or your expressions will not behave as the examples show.",
+   "Compare floating point numbers with a Java float value, not a double, or the check fails for values such as 12.12.",
+   "Declare XML namespaces with XmlConfig before you check prefixed elements, or the body expectations do not take the namespaces into account.",
+   "Use TypeRef only with JSON responses, or it will not deserialize the body."
+  ]
+ },
+ "robot-framework": {
+  "idea": "Robot Framework is a Python-based, keyword-driven framework for acceptance testing, BDD and RPA, with tabular test data. Use it when you want readable tests that call keywords from libraries for web, REST API, mobile or process testing.",
+  "mentalModel": [
+   "Install and check: Install the framework with pip install robotframework, which needs Python 3.8 or newer, then run robot --version to confirm it.",
+   "Test data files: Test data lives in plain text files with the .robot extension, and sections such as Settings, Variables, Test Cases and Keywords organize it.",
+   "Cell layout: Tokens are separated by two or more spaces or a tab, so keywords and arguments can be aligned in columns with four spaces.",
+   "Test cases: A test starts at a name in the first column and runs until the next name or the end of the section, with keywords in the second column.",
+   "Keywords and libraries: Library keywords are the lowest-level keywords, and they are normally imported in the Settings section with the Library setting. User keywords combine existing keywords and can be placed in a Keywords section or a resource file.",
+   "Arguments: Named arguments use the name=value form, which is case and space sensitive. Naming only the arguments you need lets the others keep their default values.",
+   "Variables: Scalars use ${NAME}, lists use @{NAMES} and dictionaries use &{USER}, and they are created in a Variables section, with the VAR syntax or from keyword return values.",
+   "Variable scope: The VAR syntax takes a scope option with TEST, SUITE, SUITES or GLOBAL, and without one the variable stays in the local scope."
+  ],
+  "pitfalls": [
+   "Separate cells with at least two spaces or a tab, or the parser treats single spaces as part of the value.",
+   "Write ${EMPTY} for an empty argument and ${SPACE} for a leading or trailing space, or the empty value is not recognized.",
+   "Import each library with the Library setting before you use its keywords, or the keywords it provides are not available to your tests.",
+   "Share a value between tests with the VAR syntax and a SUITE or GLOBAL scope option, or a variable from a keyword return value stays local to one test.",
+   "Name global variables in capitals such as ${EXAMPLE} and local variables in lower case, or it becomes harder to see which scope a variable belongs to.",
+   "Leave question marks and asterisks out of test names, or any name-based selection may also run other tests."
+  ]
+ },
+ "rtl": {
+  "idea": "React Testing Library renders React components into the DOM and queries them the way users find them. Use it to test components by behavior, so tests survive internal refactors.",
+  "mentalModel": [
+   "Installing packages: Install @testing-library/react with its peer @testing-library/dom, and add react type packages for full TypeScript coverage.",
+   "Rendering components: The render function mounts a component into the DOM, so tests work with real DOM nodes instead of component instances.",
+   "Guiding principle: The more tests resemble real software use, the more confidence they give you, so query the DOM the way users do.",
+   "Screen queries: The screen object exposes queries bound to document body, so you can skip passing a container element.",
+   "Query priority: Prefer getByRole first, then getByLabelText, then placeholder and text queries, and use test IDs as a last resort.",
+   "Query variants: getBy throws on zero or several matches, queryBy returns null on zero matches, and findBy retries up to 1000ms before failing.",
+   "Matching text: Strings match the full text and are case-sensitive by default, while exact false or a regex allows partial matching.",
+   "User interactions: Call userEvent.setup inside the test, then await calls such as user.click, which fire the events a real browser would."
+  ],
+  "pitfalls": [
+   "Query by role or label before using test IDs, or tests stop reflecting how users find elements.",
+   "Prefer user-event over fireEvent for interactions, or the test skips the visibility and disabled checks a browser applies.",
+   "Await findBy queries and waitFor, or the test checks the DOM before async updates appear.",
+   "Use queryBy rather than getBy to assert that an element is absent, or the query throws before your assertion runs.",
+   "Avoid querySelector for class and id lookups, or the test depends on attributes that users cannot see."
+  ]
+ },
+ "scrapy": {
+  "idea": "Scrapy is an asynchronous crawling framework built on Twisted, with spiders, a scheduler and item pipelines. Use it to crawl many linked pages or whole sites and export structured items.",
+  "mentalModel": [
+   "Project layout: Start with scrapy startproject tutorial, which creates settings, items, middlewares and pipelines files. Put your spiders in the spiders folder.",
+   "Spider class: Subclass scrapy.Spider and give it a name unique within the project. Its start method yields the first requests, and a start_urls list can replace that method.",
+   "Callbacks: The response passed to parse is a TextResponse. Without an explicit callback, Scrapy calls parse by default.",
+   "Selectors: Append text or attr(href) to a CSS query to extract text or an attribute. Use get for one value, which returns None when nothing matches, or getall for a list.",
+   "Yielding items: Yield a dict from parse for each record to create a scraped item. Yielded Request objects are scheduled to crawl more pages.",
+   "Following links: Build requests with response.follow, which accepts relative URLs, and yield each one. Scrapy schedules the request and calls its callback when the response arrives.",
+   "Running and exporting: Run scrapy crawl with the spider name and -O to save items to a file such as quotes.json. The -O switch overwrites a file, while -o appends, and JSON Lines is better for appends.",
+   "Architecture flow: The engine moves requests through the scheduler and downloader, then gives responses to spiders. Scraped items go to pipelines, and the loop repeats until no requests remain."
+  ],
+  "pitfalls": [
+   "Add each pipeline class to ITEM_PIPELINES in settings.py, or the pipeline never runs.",
+   "Return the item from every process_item call, or the next component receives None instead of the item.",
+   "Set USER_AGENT in settings.py to identify yourself before crawling, or your crawler may be blocked rather than asked to adjust.",
+   "Yield every Request that response.follow builds, or nothing from that link is crawled.",
+   "Give each non-default request its own callback, or the response goes to parse instead.",
+   "Check the start of the crawl log for the enabled pipelines line before a long run, or a missing pipeline goes unnoticed."
+  ]
+ },
+ "selenium": {
+  "idea": "Selenium WebDriver is a browser automation library that drives a real browser from code. Use it to test web applications end to end, with waits and page objects to keep tests stable and maintainable.",
+  "mentalModel": [
+   "Install the library: Add the Selenium library for your language, and since version 4.6 you do not download a driver because Selenium Manager finds one that matches your browser.",
+   "Create a driver session: Start a driver object such as a Chrome driver, which opens a browser session that every later command uses.",
+   "Navigate to a page: Call the get method with a URL, and the driver waits until the page reaches the ready state set by the page load strategy.",
+   "Find elements: Use locators such as By.id, By.name or By.cssSelector to get a reference to the element you want to work with.",
+   "Act on and read elements: The first script types into a text box, clicks a button, and then reads the text of a result element.",
+   "Wait before acting: Set an implicit wait or use an explicit wait, because elements added by scripts may not be on the page yet when the next command runs.",
+   "Quit the session: Call quit when you are done so the browser closes, and in test runners do this in a teardown step such as an AfterEach method."
+  ],
+  "pitfalls": [
+   "Use explicit waits for elements that load late, or tests fail at random.",
+   "Replace fixed sleep calls with explicit waits, or the script fails when a sleep is too short.",
+   "Keep implicit and explicit waits apart in your code, or the wait times become unpredictable.",
+   "Keep locators and page actions inside page object classes, or each UI change must be fixed in every test that uses that page.",
+   "Keep assertions in test code, not in page objects, or the page classes take on checks that belong to the tests.",
+   "Call quit when each test finishes, or the browser session is left running."
+  ]
+ },
+ "t3": {
+  "idea": "create-t3-app is a CLI that generates a modular, typesafe full-stack app on Next.js and TypeScript, with optional tRPC, Prisma, NextAuth.js and Drizzle. Use it when you want a typesafe full-stack starting point and will add your own libraries for the rest.",
+  "mentalModel": [
+   "Stack core: The T3 Stack is built on Next.js and TypeScript, and Tailwind CSS is almost always included.",
+   "Modular pieces: The stack is modular by design, so you can swap pieces in and out as your needs change.",
+   "CLI generator: It is not an all-inclusive template, so you bring your own libraries for needs like state management and deployment.",
+   "App folder layout: The page.tsx file at the root of app is the homepage, and layout.tsx wraps the app with providers.",
+   "Server folder: The server folder keeps server-only code apart from client code, and its api folder holds the tRPC routers and setup.",
+   "Procedures: Each procedure checks its input with a Zod schema, then runs a query or mutation resolver that can call the database.",
+   "Routers and root: Related procedures are grouped into routers, and the root file merges them into one app router and exports its type.",
+   "Client calls: The client imports only the router type, and its react-query hooks give calls typed inputs, outputs and autocompletion."
+  ],
+  "pitfalls": [
+   "Import only the router type into client code, or your server code may end up in the browser bundle.",
+   "Keep the .env file out of git and commit .env.example instead, or your secrets may end up in git history.",
+   "Define a Zod input schema on every procedure that takes input, or requests with the wrong shape reach your resolver unchecked.",
+   "Skip optimistic updates in apps where data correctness matters most, or the UI can show values the server never confirmed.",
+   "Keep server-only code inside the server folder, or it can be imported into client components by mistake."
+  ]
+ },
+ "typescript": {
+  "idea": "A static type checker for JavaScript that finds many mistakes before the code runs, then compiles to plain JavaScript. Use it when you want editor help and early bug detection in code you write.",
+  "mentalModel": [
+   "Static checking: The tsc compiler checks types before the code runs. By default it still emits JavaScript even when it reports errors.",
+   "Erased types: Type annotations are removed when the code is compiled, so they never change how the program behaves at runtime.",
+   "Primitive types: The types string, number and boolean cover the basic values, and TypeScript infers most types from initial values.",
+   "Arrays and objects: The syntax number[] describes an array of numbers, and an object type lists each property with its type. A question mark marks a property as optional.",
+   "Union types: A union such as string or number accepts either type, and only operations valid for every member are allowed until you narrow.",
+   "Narrowing: Checks such as typeof, truthiness and equality refine a broad type to a more specific one inside each branch.",
+   "Discriminated unions: When every member has a literal kind property, a check on kind narrows the value to a single member.",
+   "The any type: A value of type any skips type checking, and the noImplicitAny flag reports variables whose type was implicitly inferred as any."
+  ],
+  "pitfalls": [
+   "Turn on the strict flag in your tsconfig file, or the compiler lets null and undefined values pass unchecked.",
+   "Avoid any as a shortcut around hard types, or the compiler stops checking every use of that value.",
+   "Check for null with an explicit comparison instead of a truthiness test, or the empty string case gets skipped.",
+   "Use type assertions and the non-null operator only when you are sure, or a wrong assertion raises no exception at runtime.",
+   "Do not treat a type annotation as a runtime check, or it never catches bad values at runtime.",
+   "Use a union of literal types instead of plain string for fixed choices, or any misspelled value passes unnoticed."
+  ]
+ },
+ "upstash": {
+  "idea": "Upstash Redis is a Redis-compatible database that you can reach over HTTP with a REST API or the TypeScript SDK. Use it from serverless functions, edge runtimes or browsers where TCP connections are restricted or hard to manage.",
+  "mentalModel": [
+   "Database setup: In the Upstash Console you create a database, choose a primary region and read regions, and pick a plan. The Details tab then shows the endpoint and the token you use to connect.",
+   "Two access paths: You can connect with any Redis client over the Redis protocol, or send HTTP requests to the REST API from runtimes where TCP is restricted.",
+   "Bearer token: Send the token in an Authorization header as Bearer, or pass it as a _token URL parameter. The Standard token has full access, and the Read Only token allows only read commands.",
+   "Command in the path: A REST call puts the command name and its arguments in the URL, separated by slashes. For example, SET foo bar becomes the URL followed by set/foo/bar.",
+   "JSON results: A successful reply comes back as an object with a result field, and a failed command returns an object with an error field.",
+   "Batching requests: The pipeline endpoint sends several commands in one HTTP request but is not atomic, while the multi-exec endpoint runs them as a transaction.",
+   "TypeScript SDK: The @upstash/redis package is a connectionless, HTTP-based client built on the REST API. It is built for serverless functions, edge workers and other places where HTTP is preferred over TCP.",
+   "Compatibility limits: Blocking commands such as BLPOP and BZPOPMIN, WATCH, and cluster commands are not available, and only PING and ECHO work from the Connection group."
+  ],
+  "pitfalls": [
+   "Keep the Standard token out of public browser code, or any visitor who finds it gets full control of the database.",
+   "Use the transactions endpoint when commands must run atomically, not the pipeline endpoint, or your commands can interleave with other clients' commands.",
+   "Check every item of a transaction response for an error, or a failed command goes unnoticed while the rest still run.",
+   "Use a TCP-based Redis client for blocking commands such as BLPOP, or the REST API cannot run them.",
+   "Plan password resets for quiet periods, or the database restarts and every open TCP connection closes.",
+   "Budget for per-command pricing on REST calls, or your bill grows with every request you make."
+  ]
+ },
+ "vitest": {
+  "idea": "Vitest is a test framework powered by Vite with Jest-compatible mocking. Use it in Vite projects for fast watch mode, built-in TypeScript and JSX support, and component testing.",
+  "mentalModel": [
+   "Installing Vitest: Add vitest as a dev dependency, which needs Vite 6.4.0 or later and Node 22.12.0 or later.",
+   "Test files: Files need .test. or .spec. in their names, and tests import test and expect from vitest.",
+   "Run modes: The vitest command starts watch mode locally and run mode in CI, while vitest run executes tests once.",
+   "Smart watch mode: Vitest reruns only the tests related to a changed source or test file, using the module graph like HMR in Vite.",
+   "Shared config: Vitest reads your Vite config by default, so existing plugins apply, and a separate vitest config holds test settings.",
+   "Mock functions: The vi helper is Jest-compatible, so vi.fn records calls, arguments and results for assertions.",
+   "Module mocks: vi.mock is hoisted above imports, and its factory can call importOriginal to keep the real parts of a module.",
+   "Resetting state: Mock state is not cleared automatically, so clear or restore mocks before or after each test run."
+  ],
+  "pitfalls": [
+   "Clear or restore mocks between tests, or the mock state changes carry over into later test runs.",
+   "Mock the imported module boundary with vi.mock, or calls made inside the same module still use the real function.",
+   "Enable unstubEnvs or reset import.meta.env by hand, or the changed values persist between tests.",
+   "Call vi.useRealTimers after mocking the date, or the mocked time stays in effect for later tests.",
+   "Use the expect from the test context in concurrent tests, or the assertions may not be attributed to the right test."
+  ]
+ },
+ "vue": {
+  "idea": "Vue is a JavaScript framework for building user interfaces with a declarative, component-based model that builds on standard HTML, CSS and JavaScript. Use it for everything from enhancing static HTML to single-page apps and server-rendered sites.",
+  "mentalModel": [
+   "Declarative rendering: A template describes the HTML you want from JavaScript state, and Vue updates the DOM when that state changes.",
+   "Single-File Component: An SFC keeps a component's script, template and styles in one file. Vue handles the build tooling for it.",
+   "Reactive state with ref: Calling ref with a starting value returns a ref object. Script code reads and writes its value through the value property.",
+   "Template unwrapping: Top-level refs are unwrapped automatically in templates, so you write the bare name and skip the value property.",
+   "Deep reactivity: Refs and reactive objects track changes inside nested objects and arrays by default. DOM updates are batched, not applied synchronously, and run at the next tick.",
+   "Props must be declared: A child lists the props it accepts with defineProps. Anything not declared is treated as a fallthrough attribute.",
+   "One-way data flow: Data flows from parent to child, and a prop refreshes whenever the parent updates. Changing a prop inside the child is discouraged, and Vue warns about it."
+  ],
+  "pitfalls": [
+   "Declare changing state with ref and update it through its value property in script, or the DOM will not update.",
+   "Write Options API methods as regular functions and never as arrow functions, or this will not refer to the component instance.",
+   "Keep the same reference to a reactive object and avoid replacing it with a new object, or the reactivity connection is lost.",
+   "Emit an event so the parent changes a prop instead of changing it in the child, or the parent and child state drift apart and Vue warns.",
+   "Wrap a destructured prop in a getter before passing it to watch, or the watch receives a plain value and does not react to changes."
+  ]
+ },
+ "zod": {
+  "idea": "Zod is a TypeScript-first validation library that checks untrusted data at runtime and infers static types from the same schema. Use it whenever input from outside your code needs both checking and types.",
+  "mentalModel": [
+   "Schema definition: Build a schema with z.object and primitive types such as z.string and z.number.",
+   "Primitives and formats: The API offers types such as string, number, boolean and date, plus string formats like email, url and uuid.",
+   "Object schemas: All keys are required unless marked optional, and unknown keys are stripped from the result by default.",
+   "Parsing data: Parse validates input and returns a typed deep clone of it, and invalid input makes it throw a ZodError.",
+   "Async parsing: Schemas with async refinements or transforms need parseAsync or safeParseAsync instead of the sync methods.",
+   "Safe parsing: safeParse returns a result object instead of throwing, and checking success tells you whether to read error or data.",
+   "Error handling: A ZodError carries an issues list, and each issue points at the failing key with a code and a message.",
+   "Type inference: z.infer extracts a static type from a schema, and z.input and z.output give the two sides when a transform changes a type."
+  ],
+  "pitfalls": [
+   "Call parseAsync for schemas that use async refinements or transforms, or it will not handle those async steps.",
+   "Pass the array directly into z.enum or declare it with as const, or the inferred type becomes plain string.",
+   "Derive types with z.infer rather than writing them by hand, or the hand-written type can drift from the schema.",
+   "Bound untrusted arrays with max or a request body limit, or every invalid element adds an issue to the error.",
+   "Choose z.strictObject or z.looseObject when unknown keys matter, or any extra keys are silently stripped from the parsed result."
+  ]
+ },
+ "zustand": {
+  "idea": "Zustand is a small state management library for React whose store is a hook that needs no provider. Use it for shared app state where components should re-render only when the values they select change.",
+  "mentalModel": [
+   "Store as a hook: The store made by create is a React hook, so any component can call it directly without wrapping the app in a provider.",
+   "Creating a store: You pass create a function that receives set and returns an object holding both state values and the actions that change them.",
+   "Setting state: The set function merges the object you pass into the current state, so you only list the keys that change.",
+   "Updater functions and get: Passing set a function gives you the current state to compute the next value from. Inside actions, get returns the current state.",
+   "Reading with selectors: Components pass a selector to the hook and re-render only when the picked value changes. Comparison uses strict equality by default.",
+   "Multi-value picks: A selector that builds a new object can re-render on every change. Wrap it in useShallow to compare the output shallowly.",
+   "Non-React access: The hook also has getState, setState and subscribe attached, for reading, writing and listening to the store outside components.",
+   "Middleware wrappers: Functions such as persist, devtools and immer wrap the store creator to add storage, Redux DevTools logging or Immer-style updates."
+  ],
+  "pitfalls": [
+   "Update state through set and copy objects rather than mutating them, or a change may not trigger a re-render.",
+   "Select only the state slices each component needs, or it updates on every state change.",
+   "Wrap selectors that return new objects or arrays in useShallow, or every store change causes an unnecessary re-render.",
+   "Leave the replace argument of set at false unless you mean to replace state, or the actions get wiped out too.",
+   "Keep store reads and writes in Client Components, not React Server Components, or it can cause unexpected bugs and privacy issues for users.",
+   "Return the unsubscribe function from a useEffect cleanup when you subscribe inside a component, or the listener keeps running after the component unmounts."
+  ]
+ }
+}

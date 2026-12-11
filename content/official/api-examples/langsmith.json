@@ -1422,6 +1422,55 @@
   },
   "checkedAt": "2026-12-05T01:33:43.534Z"
  },
+ "Client": {
+  "hard": {
+   "title": "Validated dataset seeding with explicit credentials and a logged run",
+   "summary": "Configures Client with explicit api_key and api_url, validates and skips malformed examples, and handles API failures before recording the job with create_run.",
+   "files": [
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "import os\nimport sys\nimport time\n\nfrom langsmith import Client\n\n# Candidate examples; the last two are malformed on purpose.\nCASES = [\n    {\"inputs\": {\"question\": \"Can I cancel my subscription after 30 days?\"},\n     \"outputs\": {\"expected\": \"Yes, anytime; pro-rated refunds apply within 30 days.\"}},\n    {\"inputs\": {\"question\": \"Do you ship to Canada?\"},\n     \"outputs\": {\"expected\": \"Yes, delivery takes 5-7 business days.\"}},\n    {\"inputs\": {\"question\": \"\"}, \"outputs\": {\"expected\": \"Empty question\"}},\n    {\"inputs\": {\"question\": \"How do I reset my password?\"}},\n]\n\n\ndef build_client() -> Client:\n    # Client() would fall back to LANGSMITH_API_KEY itself; checking here gives a clear message early.\n    api_key = os.environ.get(\"LANGSMITH_API_KEY\")\n    if not api_key:\n        sys.exit(\"LANGSMITH_API_KEY is not set. Export it before running.\")\n    # api_url defaults to https://api.smith.langchain.com; allow overriding for self-hosted setups.\n    api_url = os.environ.get(\"LANGSMITH_ENDPOINT\", \"https://api.smith.langchain.com\")\n    return Client(api_key=api_key, api_url=api_url)\n\n\ndef is_valid(case: dict) -> bool:\n    question = case.get(\"inputs\", {}).get(\"question\")\n    expected = case.get(\"outputs\", {}).get(\"expected\")\n    return bool(question) and bool(expected)\n\n\ndef main() -> None:\n    client = build_client()\n    # Timestamp suffix keeps repeated runs from reusing the same dataset name.\n    name = f\"support-agent-{int(time.time())}\"\n    try:\n        dataset = client.create_dataset(dataset_name=name, description=\"Validated support scenarios\")\n    except Exception as exc:\n        sys.exit(f\"Could not create dataset {name}: {exc}\")\n\n    added, skipped = 0, 0\n    for case in CASES:\n        if not is_valid(case):\n            skipped += 1\n            print(\"Skipping malformed case:\", case)\n            continue\n        client.create_example(inputs=case[\"inputs\"], outputs=case[\"outputs\"], dataset_id=dataset.id)\n        added += 1\n\n    # create_run returns None, so the run is recorded without a handle back to it.\n    client.create_run(\n        name=\"seed-support-dataset\",\n        run_type=\"chain\",\n        inputs={\"dataset\": dataset.name, \"candidates\": len(CASES)},\n    )\n    print(f\"Dataset {dataset.name} ({dataset.id}): {added} added, {skipped} skipped\")\n\n\nif __name__ == \"__main__\":\n    main()\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "Skipping malformed case: {'inputs': {'question': ''}, 'outputs': {'expected': 'Empty question'}}\nSkipping malformed case: {'inputs': {'question': 'How do I reset my password?'}}\nDataset support-agent-1718000000 (3f9c2a1e-8b7d-4c11-9a3e-2f6b5d0c7e41): 2 added, 2 skipped"
+  },
+  "complex": {
+   "title": "Support-agent benchmark seeder CLI",
+   "summary": "Splits configuration, dataset seeding and run reporting into modules, loads examples from a JSON file, and finalizes and inspects an existing run with update_run and read_run.",
+   "files": [
+    {
+     "path": "data/cases.json",
+     "lang": "json",
+     "code": "[\n  {\"inputs\": {\"question\": \"Can I cancel my subscription after 30 days?\"},\n   \"outputs\": {\"expected\": \"Yes, anytime; pro-rated refunds apply within 30 days.\"}},\n  {\"inputs\": {\"question\": \"Do you ship to Canada?\"},\n   \"outputs\": {\"expected\": \"Yes, delivery takes 5-7 business days.\"}},\n  {\"inputs\": {\"question\": \"How do I reset my password?\"}}\n]\n"
+    },
+    {
+     "path": "src/config.py",
+     "lang": "py",
+     "code": "import os\nfrom dataclasses import dataclass\n\nfrom langsmith import Client\n\n\n@dataclass(frozen=True)\nclass Settings:\n    api_key: str\n    api_url: str\n\n\ndef load_settings() -> Settings:\n    api_key = os.environ.get(\"LANGSMITH_API_KEY\", \"\")\n    if not api_key:\n        raise RuntimeError(\"LANGSMITH_API_KEY is not set\")\n    # Same default the Client itself uses when api_url is None.\n    api_url = os.environ.get(\"LANGSMITH_ENDPOINT\", \"https://api.smith.langchain.com\")\n    return Settings(api_key=api_key, api_url=api_url)\n\n\ndef make_client(settings: Settings) -> Client:\n    return Client(api_key=settings.api_key, api_url=settings.api_url)\n"
+    },
+    {
+     "path": "src/dataset_seeder.py",
+     "lang": "py",
+     "code": "import json\nfrom dataclasses import dataclass, field\nfrom pathlib import Path\n\nfrom langsmith import Client\n\n\n@dataclass\nclass SeedReport:\n    dataset_name: str\n    dataset_id: str\n    added: int = 0\n    rejected: list = field(default_factory=list)\n\n\ndef load_cases(path: Path) -> list:\n    cases = json.loads(path.read_text())\n    if not isinstance(cases, list):\n        raise ValueError(f\"{path} must contain a JSON list\")\n    return cases\n\n\ndef _problem(case: dict) -> str | None:\n    if not case.get(\"inputs\", {}).get(\"question\"):\n        return \"missing inputs.question\"\n    if not case.get(\"outputs\", {}).get(\"expected\"):\n        return \"missing outputs.expected\"\n    return None\n\n\ndef seed(client: Client, name: str, description: str, cases: list) -> SeedReport:\n    dataset = client.create_dataset(dataset_name=name, description=description)\n    report = SeedReport(dataset_name=dataset.name, dataset_id=str(dataset.id))\n    for index, case in enumerate(cases):\n        problem = _problem(case)\n        if problem:\n            # Keep bad rows out of the benchmark rather than storing incomplete examples.\n            report.rejected.append((index, problem))\n            continue\n        client.create_example(inputs=case[\"inputs\"], outputs=case[\"outputs\"], dataset_id=dataset.id)\n        report.added += 1\n    return report\n"
+    },
+    {
+     "path": "src/run_reporter.py",
+     "lang": "py",
+     "code": "from langsmith import Client\n\n\ndef log_job(client: Client, report) -> None:\n    # create_run returns None; the run is visible in the LangSmith UI afterwards.\n    client.create_run(\n        name=\"seed-support-dataset\",\n        run_type=\"chain\",\n        inputs={\"dataset\": report.dataset_name, \"added\": report.added},\n    )\n\n\ndef finalize(client: Client, run_id: str, report=None, failure: str | None = None) -> None:\n    # Record either the outcome or the error on a run whose id the caller already knows.\n    if failure:\n        client.update_run(run_id, error=failure)\n    else:\n        client.update_run(run_id, outputs={\"dataset_id\": report.dataset_id, \"added\": report.added})\n    client.read_run(run_id)\n"
+    },
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "import argparse\nimport sys\nfrom pathlib import Path\n\nfrom src.config import load_settings, make_client\nfrom src.dataset_seeder import load_cases, seed\nfrom src.run_reporter import finalize, log_job\n\n\ndef main() -> int:\n    parser = argparse.ArgumentParser(description=\"Seed a LangSmith benchmark dataset\")\n    parser.add_argument(\"--dataset\", default=\"support-agent-v2\")\n    parser.add_argument(\"--cases\", type=Path, default=Path(\"data/cases.json\"))\n    # Id of an existing run (copied from the LangSmith UI) to finalize with this job's result.\n    parser.add_argument(\"--finalize-run\")\n    args = parser.parse_args()\n\n    try:\n        client = make_client(load_settings())\n        cases = load_cases(args.cases)\n    except (RuntimeError, ValueError, OSError) as exc:\n        print(\"Setup failed:\", exc)\n        return 1\n\n    try:\n        report = seed(client, args.dataset, \"Customer service edge cases\", cases)\n    except Exception as exc:\n        if args.finalize_run:\n            finalize(client, args.finalize_run, failure=str(exc))\n        print(\"Seeding failed:\", exc)\n        return 1\n\n    log_job(client, report)\n    print(f\"Dataset {report.dataset_name} ({report.dataset_id}): {report.added} examples added\")\n    for index, problem in report.rejected:\n        print(f\"  rejected case #{index}: {problem}\")\n\n    if args.finalize_run:\n        finalize(client, args.finalize_run, report=report)\n        print(\"Finalized and re-read run\", args.finalize_run)\n    return 0\n\n\nif __name__ == \"__main__\":\n    sys.exit(main())\n"
+    }
+   ],
+   "run": "python main.py --dataset support-agent-v2",
+   "output": "Dataset support-agent-v2 (7a1d4e90-2c3b-4f58-b6e1-90ac34d2f815): 2 examples added\n  rejected case #2: missing outputs.expected"
+  },
+  "checkedAt": "2026-12-11T16:48:47.449Z"
+ },
  "Client.add_feedback_categories": {
   "hard": {
    "title": "Safely extend a feedback category set with an explicit config",
@@ -6904,6 +6953,148 @@
   },
   "checkedAt": "2026-12-04T03:03:43.989Z"
  },
+ "create_dataset": {
+  "hard": {
+   "title": "Validated bulk upload of a QA dataset with metadata",
+   "summary": "Goes past the simple level by passing a description, checking each example before upload, attaching metadata, leaving outputs out when there is no reference answer, and handling a failed dataset creation before sending one bulk create_examples request.",
+   "files": [
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "from langsmith import Client\n\nDATASET_NAME = \"qa-basics-v2\"\nDESCRIPTION = \"QA pairs across topics; some rows have no reference answer\"\n\n# Raw rows as they might arrive from a spreadsheet export.\nRAW_ROWS = [\n    {\"question\": \"2+2?\", \"answer\": \"4\", \"topic\": \"math\"},\n    {\"question\": \"Capital of France?\", \"answer\": \"Paris\", \"topic\": \"geography\"},\n    # This row has no reference answer, so it is uploaded without outputs.\n    {\"question\": \"Summarize: The cat sat on the mat.\", \"answer\": None, \"topic\": \"summarization\"},\n    # An empty question cannot be used as input, so it is skipped.\n    {\"question\": \"   \", \"answer\": \"nothing\", \"topic\": \"broken\"},\n]\n\n\ndef to_example(row: dict) -> dict:\n    question = (row.get(\"question\") or \"\").strip()\n    if not question:\n        raise ValueError(f\"empty question (topic={row.get('topic')})\")\n    # Each example needs inputs; metadata is optional and useful for filtering later.\n    example = {\"inputs\": {\"question\": question}, \"metadata\": {\"topic\": row.get(\"topic\", \"unknown\")}}\n    # Outputs (reference answers) are optional, so add them only when they exist.\n    if row.get(\"answer\") is not None:\n        example[\"outputs\"] = {\"answer\": row[\"answer\"]}\n    return example\n\n\ndef main() -> None:\n    examples, skipped = [], []\n    for row in RAW_ROWS:\n        try:\n            examples.append(to_example(row))\n        except ValueError as err:\n            skipped.append(str(err))\n\n    for reason in skipped:\n        print(f\"Skipped row: {reason}\")\n    if not examples:\n        print(\"No valid examples; not creating a dataset.\")\n        return\n\n    client = Client()\n    try:\n        dataset = client.create_dataset(DATASET_NAME, description=DESCRIPTION)\n    except Exception as exc:  # for example, a dataset with this name already exists, or the API key is missing\n        print(f\"Could not create dataset '{DATASET_NAME}': {exc}\")\n        raise SystemExit(1)\n\n    # One bulk request for all examples. Use create_example for a single example.\n    client.create_examples(dataset_id=dataset.id, examples=examples)\n\n    with_ref = sum(1 for e in examples if \"outputs\" in e)\n    print(f\"Created dataset '{DATASET_NAME}' (id={dataset.id})\")\n    print(f\"Uploaded {len(examples)} examples ({with_ref} with reference outputs)\")\n\n\nif __name__ == \"__main__\":\n    main()\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "Skipped row: empty question (topic=broken)\nCreated dataset 'qa-basics-v2' (id=3f1c9a62-8d4e-4b7a-9e21-5a0c7d2b6f14)\nUploaded 3 examples (2 with reference outputs)"
+  },
+  "complex": {
+   "title": "Support-bot evaluation set publisher",
+   "summary": "Turns create_dataset into a small project: a config describes the dataset, a loader reads, validates and removes duplicates from a JSON file of support questions, and a publisher creates the dataset and bulk-uploads the examples, with a dry-run mode for checking the data first.",
+   "files": [
+    {
+     "path": "data/support_qa.json",
+     "lang": "json",
+     "code": "[\n  {\"question\": \"How do I reset my password?\", \"answer\": \"Use the 'Forgot password' link on the login page.\", \"category\": \"account\"},\n  {\"question\": \"Can I change my billing date?\", \"answer\": \"Yes, under Settings > Billing.\", \"category\": \"billing\"},\n  {\"question\": \"How do I reset my password?\", \"answer\": \"Duplicate row from another export.\", \"category\": \"account\"},\n  {\"question\": \"Why was my card declined?\", \"category\": \"billing\"},\n  {\"question\": \"\", \"answer\": \"Orphan answer\", \"category\": \"misc\"},\n  {\"question\": \"Do you support SSO?\", \"answer\": \"SSO is available on the Enterprise plan.\", \"category\": \"product\"}\n]\n"
+    },
+    {
+     "path": "evalset/config.py",
+     "lang": "py",
+     "code": "from dataclasses import dataclass\nfrom pathlib import Path\n\n\n@dataclass(frozen=True)\nclass DatasetSpec:\n    name: str\n    description: str\n    data_path: Path\n\n\nSUPPORT_BOT = DatasetSpec(\n    name=\"support-bot-eval\",\n    description=\"Customer support questions with reference answers where known\",\n    data_path=Path(__file__).resolve().parent.parent / \"data\" / \"support_qa.json\",\n)\n"
+    },
+    {
+     "path": "evalset/examples.py",
+     "lang": "py",
+     "code": "import json\nfrom dataclasses import dataclass, field\nfrom pathlib import Path\n\n\n@dataclass\nclass LoadResult:\n    examples: list = field(default_factory=list)\n    problems: list = field(default_factory=list)\n\n\ndef row_to_example(row: dict) -> dict:\n    question = (row.get(\"question\") or \"\").strip()\n    if not question:\n        raise ValueError(\"missing question\")\n    example = {\n        \"inputs\": {\"question\": question},\n        # Metadata lets evaluation results be sliced by category later.\n        \"metadata\": {\"category\": row.get(\"category\", \"uncategorized\")},\n    }\n    answer = row.get(\"answer\")\n    # Reference outputs are optional: unanswered questions are still useful inputs.\n    if answer:\n        example[\"outputs\"] = {\"answer\": answer}\n    return example\n\n\ndef load_examples(path: Path) -> LoadResult:\n    rows = json.loads(path.read_text(encoding=\"utf-8\"))\n    result = LoadResult()\n    seen = set()\n    for index, row in enumerate(rows):\n        try:\n            example = row_to_example(row)\n        except ValueError as err:\n            result.problems.append(f\"row {index}: {err}\")\n            continue\n        # Matching on lowercased question text keeps one copy of each question.\n        key = example[\"inputs\"][\"question\"].lower()\n        if key in seen:\n            result.problems.append(f\"row {index}: duplicate question\")\n            continue\n        seen.add(key)\n        result.examples.append(example)\n    return result\n"
+    },
+    {
+     "path": "evalset/publish.py",
+     "lang": "py",
+     "code": "from langsmith import Client\n\nfrom evalset.config import DatasetSpec\n\n\nclass PublishError(RuntimeError):\n    pass\n\n\ndef publish(client: Client, spec: DatasetSpec, examples: list):\n    if not examples:\n        raise PublishError(\"refusing to create an empty dataset\")\n    try:\n        dataset = client.create_dataset(spec.name, description=spec.description)\n    except Exception as exc:  # name conflict, auth or network failure\n        raise PublishError(f\"create_dataset failed for '{spec.name}': {exc}\") from exc\n    try:\n        # Every example goes up in one bulk request instead of one call per row.\n        client.create_examples(dataset_id=dataset.id, examples=examples)\n    except Exception as exc:\n        raise PublishError(f\"dataset {dataset.id} created but example upload failed: {exc}\") from exc\n    return dataset\n"
+    },
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "import argparse\nfrom collections import Counter\n\nfrom langsmith import Client\n\nfrom evalset.config import SUPPORT_BOT\nfrom evalset.examples import load_examples\nfrom evalset.publish import PublishError, publish\n\n\ndef main() -> int:\n    parser = argparse.ArgumentParser(description=\"Publish the support-bot evaluation dataset\")\n    parser.add_argument(\"--dry-run\", action=\"store_true\", help=\"validate only, do not call LangSmith\")\n    args = parser.parse_args()\n\n    loaded = load_examples(SUPPORT_BOT.data_path)\n    for problem in loaded.problems:\n        print(f\"skip {problem}\")\n\n    categories = Counter(e[\"metadata\"][\"category\"] for e in loaded.examples)\n    with_ref = sum(1 for e in loaded.examples if \"outputs\" in e)\n    print(f\"{len(loaded.examples)} valid examples, {with_ref} with reference answers\")\n    print(\"by category: \" + \", \".join(f\"{k}={v}\" for k, v in sorted(categories.items())))\n\n    if args.dry_run:\n        print(\"dry run: nothing uploaded\")\n        return 0\n\n    try:\n        dataset = publish(Client(), SUPPORT_BOT, loaded.examples)\n    except PublishError as err:\n        print(f\"error: {err}\")\n        return 1\n\n    print(f\"published '{SUPPORT_BOT.name}' as dataset {dataset.id}\")\n    return 0\n\n\nif __name__ == \"__main__\":\n    raise SystemExit(main())\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "skip row 2: duplicate question\nskip row 4: missing question\n4 valid examples, 3 with reference answers\nby category: account=1, billing=2, product=1\npublished 'support-bot-eval' as dataset 7b2e4d10-1c3f-4a8e-b5d6-92f0e8a1c374"
+  },
+  "checkedAt": "2026-12-11T16:50:26.642Z"
+ },
+ "create_feedback": {
+  "hard": {
+   "title": "Validated thumbs and score feedback on a traced answer",
+   "summary": "Reads the run and trace IDs from the trace context inside a traced handler, sends both a bool thumbs value in the background (trace_id) and a float score with a comment, and rejects bad scores or missing run IDs before calling the API.",
+   "files": [
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "from langsmith import Client, traceable\nfrom langsmith.run_helpers import get_current_run_tree\nfrom langsmith.utils import LangSmithError\n\nclient = Client()\n\n\n@traceable(name=\"answer_question\")\ndef answer_question(question: str) -> dict:\n    # Take the IDs from the trace context while the request is being handled.\n    run = get_current_run_tree()\n    reply = f\"For '{question}': restart the worker, then retry.\"\n    return {\"reply\": reply, \"run_id\": run.id, \"trace_id\": run.trace_id}\n\n\ndef to_score(raw):\n    # The card allows float | bool. Check bool first, because bool is a subclass of int.\n    if isinstance(raw, bool):\n        return raw\n    if isinstance(raw, (int, float)) and 0.0 <= raw <= 1.0:\n        return float(raw)\n    raise ValueError(f\"score must be a bool or a number in [0, 1], got {raw!r}\")\n\n\ndef record(run_id, trace_id, key, raw_score, comment=None):\n    if run_id is None:\n        print(f\"skipped {key}: no run_id from the trace context\")\n        return None\n    try:\n        score = to_score(raw_score)\n    except ValueError as err:\n        print(f\"skipped {key}: {err}\")\n        return None\n    try:\n        # With trace_id set, the Python client sends the feedback in the background.\n        feedback = client.create_feedback(\n            run_id=run_id, key=key, score=score, comment=comment, trace_id=trace_id\n        )\n    except LangSmithError as err:\n        print(f\"LangSmith rejected {key}: {err}\")\n        return None\n    print(f\"recorded {feedback.key}={feedback.score!r} (feedback {feedback.id})\")\n    return feedback\n\n\nif __name__ == \"__main__\":\n    result = answer_question(\"Why is my job stuck?\")\n    print(result[\"reply\"])\n    run_id, trace_id = result[\"run_id\"], result[\"trace_id\"]\n\n    record(run_id, trace_id, \"thumbs_up\", True)\n    record(run_id, trace_id, \"user_score\", 0.8, comment=\"Helpful, but a bit short\")\n    record(run_id, trace_id, \"user_score\", \"great\")\n    record(None, None, \"user_score\", 1.0)\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "For 'Why is my job stuck?': restart the worker, then retry.\nrecorded thumbs_up=True (feedback 6f1c2a9e-3b7d-4e21-9a0f-2d5b8c71e4a3)\nrecorded user_score=0.8 (feedback b84e0d17-91c2-4f6a-8e35-0c7a9d2f61b8)\nskipped user_score: score must be a bool or a number in [0, 1], got 'great'\nskipped user_score: no run_id from the trace context"
+  },
+  "complex": {
+   "title": "Support chatbot with a user feedback recorder",
+   "summary": "Puts create_feedback behind a small service that turns UI events (thumbs, 1–5 star ratings, free-text comments) into keyed feedback on the traced chat run, with config-driven keys and a unit test that uses a fake client.",
+   "files": [
+    {
+     "path": "app/config.py",
+     "lang": "py",
+     "code": "# Feedback keys shown in the LangSmith UI. Keep them stable so charts line up over time.\nTHUMBS_KEY = \"thumbs_up\"\nRATING_KEY = \"user_score\"\nCOMMENT_KEY = \"user_comment\"\n\n# Star ratings are normalised to [0, 1] before they are sent as a float score.\nMAX_STARS = 5\n\n# Send feedback in the background (by passing trace_id) so the UI request returns fast.\nBACKGROUND_FEEDBACK = True\n"
+    },
+    {
+     "path": "app/chat.py",
+     "lang": "py",
+     "code": "from langsmith import traceable\nfrom langsmith.run_helpers import get_current_run_tree\n\nFAQ = {\n    \"refund\": \"Refunds are processed within 5 business days.\",\n    \"password\": \"Use 'Forgot password' on the sign-in page.\",\n}\n\n\n@traceable(name=\"support_chat\")\ndef handle_message(message: str) -> dict:\n    # Capture the IDs here, while the trace context for this request is active.\n    run = get_current_run_tree()\n    reply = next(\n        (answer for topic, answer in FAQ.items() if topic in message.lower()),\n        \"Let me connect you with a human agent.\",\n    )\n    # The UI keeps these IDs with the message so a later click can be tied to this run.\n    return {\"reply\": reply, \"run_id\": str(run.id), \"trace_id\": str(run.trace_id)}\n"
+    },
+    {
+     "path": "app/feedback.py",
+     "lang": "py",
+     "code": "from uuid import UUID\n\nfrom langsmith.utils import LangSmithError\n\nfrom app import config\n\n\nclass FeedbackRecorder:\n    def __init__(self, client):\n        self.client = client\n\n    def _send(self, run_id: str, trace_id: str, key: str, score=None, comment=None):\n        trace = UUID(trace_id) if config.BACKGROUND_FEEDBACK else None\n        try:\n            return self.client.create_feedback(\n                run_id=UUID(run_id), key=key, score=score, comment=comment, trace_id=trace\n            )\n        except LangSmithError as err:\n            # Feedback is best-effort: never break the chat UI because of it.\n            print(f\"[feedback] {key} failed: {err}\")\n            return None\n\n    def thumbs(self, run_id: str, trace_id: str, up: bool):\n        return self._send(run_id, trace_id, config.THUMBS_KEY, score=up)\n\n    def rating(self, run_id: str, trace_id: str, stars: int, comment: str | None = None):\n        if not 1 <= stars <= config.MAX_STARS:\n            raise ValueError(f\"stars must be 1..{config.MAX_STARS}, got {stars}\")\n        score = (stars - 1) / (config.MAX_STARS - 1)  # 1 star -> 0.0, 5 stars -> 1.0\n        return self._send(run_id, trace_id, config.RATING_KEY, score=score, comment=comment)\n\n    def comment(self, run_id: str, trace_id: str, text: str):\n        text = text.strip()\n        if not text:\n            return None  # ignore empty text boxes\n        return self._send(run_id, trace_id, config.COMMENT_KEY, comment=text)\n"
+    },
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "from langsmith import Client\n\nfrom app.chat import handle_message\nfrom app.feedback import FeedbackRecorder\n\n\ndef main():\n    recorder = FeedbackRecorder(Client())\n\n    turn = handle_message(\"How long does a refund take?\")\n    print(\"bot:\", turn[\"reply\"])\n\n    # Simulated UI events for this message.\n    fb = recorder.thumbs(turn[\"run_id\"], turn[\"trace_id\"], up=True)\n    if fb:\n        print(f\"thumbs -> {fb.key}={fb.score}\")\n\n    fb = recorder.rating(turn[\"run_id\"], turn[\"trace_id\"], stars=4, comment=\"Clear answer\")\n    if fb:\n        print(f\"rating -> {fb.key}={fb.score}\")\n\n    fb = recorder.comment(turn[\"run_id\"], turn[\"trace_id\"], \"  Would like the exact date too.  \")\n    if fb:\n        print(f\"comment -> {fb.key}: {fb.comment}\")\n\n    try:\n        recorder.rating(turn[\"run_id\"], turn[\"trace_id\"], stars=9)\n    except ValueError as err:\n        print(\"rejected:\", err)\n\n\nif __name__ == \"__main__\":\n    main()\n"
+    },
+    {
+     "path": "tests/test_feedback.py",
+     "lang": "py",
+     "code": "import unittest\nfrom uuid import uuid4\n\nfrom app import config\nfrom app.feedback import FeedbackRecorder\n\n\nclass FakeClient:\n    def __init__(self):\n        self.calls = []\n\n    def create_feedback(self, run_id=None, key=None, score=None, comment=None, trace_id=None):\n        self.calls.append(dict(run_id=run_id, key=key, score=score, comment=comment, trace_id=trace_id))\n        return self.calls[-1]\n\n\nclass FeedbackRecorderTest(unittest.TestCase):\n    def setUp(self):\n        self.client = FakeClient()\n        self.recorder = FeedbackRecorder(self.client)\n        self.run_id, self.trace_id = str(uuid4()), str(uuid4())\n\n    def test_stars_are_normalised(self):\n        self.recorder.rating(self.run_id, self.trace_id, stars=5)\n        self.assertEqual(self.client.calls[0][\"score\"], 1.0)\n        self.assertEqual(self.client.calls[0][\"key\"], config.RATING_KEY)\n\n    def test_empty_comment_is_skipped(self):\n        self.assertIsNone(self.recorder.comment(self.run_id, self.trace_id, \"   \"))\n        self.assertEqual(self.client.calls, [])\n\n    def test_out_of_range_stars_raise(self):\n        with self.assertRaises(ValueError):\n            self.recorder.rating(self.run_id, self.trace_id, stars=0)\n\n\nif __name__ == \"__main__\":\n    unittest.main()\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "bot: Refunds are processed within 5 business days.\nthumbs -> thumbs_up=True\nrating -> user_score=0.75\ncomment -> user_comment: Would like the exact date too.\nrejected: stars must be 1..5, got 9"
+  },
+  "checkedAt": "2026-12-11T16:50:36.860Z"
+ },
+ "create_llm_as_judge": {
+  "hard": {
+   "title": "Batch correctness check with a named feedback key",
+   "summary": "Goes beyond the one-off call by setting a custom feedback_key, judging several cases in a loop, and handling a missing API key, empty answers and failed judge calls instead of crashing.",
+   "files": [
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "import os\nimport sys\n\nfrom openevals.llm import create_llm_as_judge\nfrom openevals.prompts import CORRECTNESS_PROMPT\n\nMODEL = \"openai:gpt-5.5\"\n\n# feedback_key is the name this score gets in your experiment.\njudge = create_llm_as_judge(\n    prompt=CORRECTNESS_PROMPT,\n    model=MODEL,\n    feedback_key=\"math_correctness\",\n)\n\nCASES = [\n    {\"name\": \"right\", \"inputs\": {\"q\": \"2+2\"}, \"outputs\": {\"a\": \"4\"}, \"reference_outputs\": {\"a\": \"4\"}},\n    {\"name\": \"wrong\", \"inputs\": {\"q\": \"3*3\"}, \"outputs\": {\"a\": \"6\"}, \"reference_outputs\": {\"a\": \"9\"}},\n    {\"name\": \"empty\", \"inputs\": {\"q\": \"10-7\"}, \"outputs\": {\"a\": \"\"}, \"reference_outputs\": {\"a\": \"3\"}},\n]\n\n\ndef main() -> None:\n    # The \"openai:\" model prefix means the judge calls OpenAI, so fail early without a key.\n    if not os.environ.get(\"OPENAI_API_KEY\"):\n        sys.exit(\"OPENAI_API_KEY is not set; the judge model cannot be called.\")\n\n    for case in CASES:\n        # Don't spend a judge call on an answer that is plainly missing.\n        if not case[\"outputs\"].get(\"a\", \"\").strip():\n            print(f\"{case['name']}: skipped (empty answer)\")\n            continue\n        try:\n            result = judge(\n                inputs=case[\"inputs\"],\n                outputs=case[\"outputs\"],\n                reference_outputs=case[\"reference_outputs\"],\n            )\n        except Exception as exc:  # network errors, rate limits, bad credentials\n            print(f\"{case['name']}: judge call failed: {exc!r}\")\n            continue\n        print(f\"{case['name']}: {result}\")\n\n\nif __name__ == \"__main__\":\n    main()\n"
+    }
+   ],
+   "run": "pip install openevals && python main.py",
+   "output": "right: {'key': 'math_correctness', 'score': True, 'comment': 'The answer 4 matches the reference.'}\nwrong: {'key': 'math_correctness', 'score': False, 'comment': '3*3 is 9, not 6.'}\nempty: skipped (empty answer)"
+  },
+  "complex": {
+   "title": "Correctness evals for an FAQ support bot",
+   "summary": "Puts the judge inside a small project: a support-bot module produces answers, a shared judges module builds the evaluator once, a dataset file holds reference answers, and a runner scores every example and reports failures.",
+   "files": [
+    {
+     "path": "support_bot/answers.py",
+     "lang": "py",
+     "code": "\"\"\"A tiny rule-based FAQ bot: the system under test.\"\"\"\n\nFAQ = {\n    \"refund\": \"You can request a full refund within 30 days of purchase.\",\n    \"shipping\": \"Standard shipping takes 3-5 business days.\",\n    # Deliberately wrong so the judge has something to catch (policy is 24/7).\n    \"support hours\": \"Support is available Monday to Friday, 9am-5pm.\",\n}\n\n\ndef answer(question: str) -> dict:\n    q = question.lower()\n    for topic, text in FAQ.items():\n        if topic in q:\n            return {\"answer\": text}\n    return {\"answer\": \"\"}\n"
+    },
+    {
+     "path": "evals/judges.py",
+     "lang": "py",
+     "code": "\"\"\"Evaluators shared by every eval script in the project.\"\"\"\n\nfrom openevals.llm import create_llm_as_judge\nfrom openevals.prompts import CORRECTNESS_PROMPT\n\nJUDGE_MODEL = \"openai:gpt-5.5\"\n\n# Built once and reused; the callable works in scripts, evaluate() or pytest.\nfaq_correctness = create_llm_as_judge(\n    prompt=CORRECTNESS_PROMPT,\n    model=JUDGE_MODEL,\n    feedback_key=\"faq_correctness\",\n)\n"
+    },
+    {
+     "path": "evals/dataset.py",
+     "lang": "py",
+     "code": "\"\"\"Questions with the answers our policy docs say are correct.\"\"\"\n\nEXAMPLES = [\n    {\n        \"inputs\": {\"question\": \"What is your refund policy?\"},\n        \"reference_outputs\": {\"answer\": \"Full refunds are available within 30 days of purchase.\"},\n    },\n    {\n        \"inputs\": {\"question\": \"How long does shipping take?\"},\n        \"reference_outputs\": {\"answer\": \"Standard shipping takes 3 to 5 business days.\"},\n    },\n    {\n        \"inputs\": {\"question\": \"What are your support hours?\"},\n        \"reference_outputs\": {\"answer\": \"Support is available 24/7.\"},\n    },\n    {\n        \"inputs\": {\"question\": \"Do you sell gift cards?\"},\n        \"reference_outputs\": {\"answer\": \"Yes, digital gift cards are sold on the website.\"},\n    },\n]\n"
+    },
+    {
+     "path": "evals/run_evals.py",
+     "lang": "py",
+     "code": "\"\"\"Run the FAQ bot over the dataset and judge every answer.\"\"\"\n\nimport os\nimport sys\n\nfrom evals.dataset import EXAMPLES\nfrom evals.judges import faq_correctness\nfrom support_bot.answers import answer\n\n\ndef judge_example(example: dict) -> tuple[str, object]:\n    question = example[\"inputs\"][\"question\"]\n    outputs = answer(question)\n\n    # An empty answer means the bot has no FAQ entry; flag it without a judge call.\n    if not outputs[\"answer\"]:\n        return question, \"NO ANSWER (missing FAQ entry)\"\n\n    try:\n        result = faq_correctness(\n            inputs=example[\"inputs\"],\n            outputs=outputs,\n            reference_outputs=example[\"reference_outputs\"],\n        )\n    except Exception as exc:  # keep going if one judge call fails\n        return question, f\"JUDGE ERROR: {exc!r}\"\n    return question, result\n\n\ndef main() -> None:\n    if not os.environ.get(\"OPENAI_API_KEY\"):\n        sys.exit(\"OPENAI_API_KEY is not set; the judge model cannot be called.\")\n\n    problems = 0\n    for example in EXAMPLES:\n        question, result = judge_example(example)\n        if isinstance(result, str):\n            problems += 1\n        print(f\"- {question}\\n  {result}\")\n\n    judged = len(EXAMPLES) - problems\n    print(f\"\\nJudged {judged}/{len(EXAMPLES)} examples, {problems} not judged.\")\n\n\nif __name__ == \"__main__\":\n    main()\n"
+    }
+   ],
+   "run": "pip install openevals && python -m evals.run_evals",
+   "output": "- What is your refund policy?\n  {'key': 'faq_correctness', 'score': True, 'comment': 'Matches the 30-day full refund policy.'}\n- How long does shipping take?\n  {'key': 'faq_correctness', 'score': True, 'comment': '3-5 business days matches the reference.'}\n- What are your support hours?\n  {'key': 'faq_correctness', 'score': False, 'comment': 'Reference says 24/7; the answer limits support to weekdays.'}\n- Do you sell gift cards?\n  NO ANSWER (missing FAQ entry)\n\nJudged 3/4 examples, 1 not judged."
+  },
+  "checkedAt": "2026-12-11T16:50:16.657Z"
+ },
  "create_secret_anonymizer": {
   "hard": {
    "title": "Secret anonymizer with a custom rule and depth limit",
@@ -7349,6 +7540,50 @@
   },
   "checkedAt": "2026-12-05T01:43:46.436Z"
  },
+ "Distributed tracing": {
+  "hard": {
+   "title": "Two in-process HTTP services sharing one trace",
+   "summary": "Runs a real client and server over HTTP and handles the edge cases where the client is not inside a traced run or the server receives no langsmith-trace header.",
+   "files": [
+    {
+     "path": "distributed_demo.py",
+     "lang": "py",
+     "code": "import json\nimport os\nimport threading\nimport urllib.request\nfrom contextlib import nullcontext\nfrom http.server import BaseHTTPRequestHandler, HTTPServer\n\nimport langsmith as ls\nfrom langsmith.run_helpers import get_current_run_tree\n\nos.environ.setdefault(\"LANGSMITH_TRACING\", \"true\")\nPORT = 8765\n\n\n@ls.traceable(name=\"server.summarize\")\ndef summarize(text):\n    return text[:20] + \"...\"\n\n\nclass Handler(BaseHTTPRequestHandler):\n    def do_POST(self):\n        body = json.loads(self.rfile.read(int(self.headers[\"Content-Length\"])))\n        # urllib capitalizes header names, so normalize to the lowercase keys LangSmith writes.\n        headers = {k.lower(): v for k, v in self.headers.items()}\n        continued = \"langsmith-trace\" in headers\n        # Only continue a trace when the caller actually sent one; otherwise start a new root.\n        ctx = ls.tracing_context(parent=headers) if continued else nullcontext()\n        with ctx:\n            result = summarize(body[\"text\"])\n        payload = json.dumps({\"summary\": result, \"continued\": continued}).encode()\n        self.send_response(200)\n        self.send_header(\"Content-Type\", \"application/json\")\n        self.end_headers()\n        self.wfile.write(payload)\n\n    def log_message(self, *args):\n        pass  # keep stdout clean\n\n\ndef call_server(text):\n    headers = {\"Content-Type\": \"application/json\"}\n    run_tree = get_current_run_tree()\n    # Outside a @traceable function there is no run tree, so there is nothing to propagate.\n    if run_tree is not None:\n        headers.update(run_tree.to_headers())\n    req = urllib.request.Request(f\"http://127.0.0.1:{PORT}\", json.dumps({\"text\": text}).encode(), headers)\n    with urllib.request.urlopen(req) as resp:\n        return json.loads(resp.read())\n\n\n@ls.traceable(name=\"client.pipeline\")\ndef traced_pipeline(text):\n    return call_server(text)\n\n\nif __name__ == \"__main__\":\n    server = HTTPServer((\"127.0.0.1\", PORT), Handler)\n    threading.Thread(target=server.serve_forever, daemon=True).start()\n    doc = \"Distributed tracing links spans across services.\"\n    print(\"traced call:  \", traced_pipeline(doc))\n    print(\"untraced call:\", call_server(doc))\n    server.shutdown()\n"
+    }
+   ],
+   "run": "python distributed_demo.py",
+   "output": "traced call:   {'summary': 'Distributed tracing ...', 'continued': True}\nuntraced call: {'summary': 'Distributed tracing ...', 'continued': False}"
+  },
+  "complex": {
+   "title": "Support-ticket gateway calling a traced agent service",
+   "summary": "Splits header injection and extraction into a reusable module so a gateway service and a separate agent service produce one LangSmith trace per ticket, with nested spans on both sides.",
+   "files": [
+    {
+     "path": "app/config.py",
+     "lang": "py",
+     "code": "import os\n\n# Tracing is read from the environment at call time, so set it before any traced call runs.\nos.environ.setdefault(\"LANGSMITH_TRACING\", \"true\")\nos.environ.setdefault(\"LANGSMITH_PROJECT\", \"support-triage\")\n\nAGENT_HOST = \"127.0.0.1\"\nAGENT_PORT = int(os.environ.get(\"AGENT_PORT\", \"8811\"))\nAGENT_URL = f\"http://{AGENT_HOST}:{AGENT_PORT}/draft\"\n"
+    },
+    {
+     "path": "app/tracing_headers.py",
+     "lang": "py",
+     "code": "from contextlib import nullcontext\n\nimport langsmith as ls\nfrom langsmith.run_helpers import get_current_run_tree\n\nTRACE_HEADER = \"langsmith-trace\"\n\n\ndef outgoing_headers(base=None):\n    \"\"\"Client side: add langsmith-trace and baggage headers for the current run.\"\"\"\n    headers = dict(base or {})\n    run_tree = get_current_run_tree()\n    if run_tree is not None:  # None when called outside any traced function\n        headers.update(run_tree.to_headers())\n    return headers\n\n\ndef continue_trace(raw_headers):\n    \"\"\"Server side: context manager that continues the caller's trace if one was sent.\"\"\"\n    headers = {k.lower(): v for k, v in raw_headers.items()}\n    if TRACE_HEADER in headers:\n        return ls.tracing_context(parent=headers), True\n    return nullcontext(), False\n"
+    },
+    {
+     "path": "app/agent_service.py",
+     "lang": "py",
+     "code": "import json\nimport threading\nfrom http.server import BaseHTTPRequestHandler, HTTPServer\n\nimport langsmith as ls\n\nfrom app.config import AGENT_HOST, AGENT_PORT\nfrom app.tracing_headers import continue_trace\n\nPOLICIES = {\n    \"billing\": \"Refunds are issued within 5 business days.\",\n    \"outage\": \"Our status page lists live incident updates.\",\n    \"general\": \"A specialist will follow up within 24 hours.\",\n}\n\n\n@ls.traceable(name=\"agent.lookup_policy\")\ndef lookup_policy(category):\n    return POLICIES.get(category, POLICIES[\"general\"])\n\n\n@ls.traceable(name=\"agent.draft_reply\")\ndef draft_reply(ticket):\n    policy = lookup_policy(ticket[\"category\"])\n    return f\"Hi {ticket['customer']}, thanks for reaching out. {policy}\"\n\n\nclass AgentHandler(BaseHTTPRequestHandler):\n    def do_POST(self):\n        ticket = json.loads(self.rfile.read(int(self.headers[\"Content-Length\"])))\n        ctx, continued = continue_trace(self.headers)\n        # Spans created inside this block attach to the gateway's trace.\n        with ctx:\n            reply = draft_reply(ticket)\n        body = json.dumps({\"reply\": reply, \"continued\": continued}).encode()\n        self.send_response(200)\n        self.send_header(\"Content-Type\", \"application/json\")\n        self.end_headers()\n        self.wfile.write(body)\n\n    def log_message(self, *args):\n        pass\n\n\ndef start_agent_service():\n    server = HTTPServer((AGENT_HOST, AGENT_PORT), AgentHandler)\n    threading.Thread(target=server.serve_forever, daemon=True).start()\n    return server\n"
+    },
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "import json\nimport urllib.request\n\nimport app.config as config  # sets tracing env vars first\nimport langsmith as ls\n\nfrom app.agent_service import start_agent_service\nfrom app.tracing_headers import outgoing_headers\n\nKEYWORDS = {\"billing\": [\"refund\", \"charge\", \"invoice\"], \"outage\": [\"down\", \"error\", \"offline\"]}\n\n\n@ls.traceable(name=\"gateway.classify\")\ndef classify(text):\n    lowered = text.lower()\n    for category, words in KEYWORDS.items():\n        if any(word in lowered for word in words):\n            return category\n    return \"general\"\n\n\n@ls.traceable(name=\"gateway.request_draft\")\ndef request_draft(ticket):\n    # Headers are built inside this traced function so they point at this span.\n    headers = outgoing_headers({\"Content-Type\": \"application/json\"})\n    req = urllib.request.Request(config.AGENT_URL, json.dumps(ticket).encode(), headers)\n    with urllib.request.urlopen(req, timeout=5) as resp:\n        return json.loads(resp.read())\n\n\n@ls.traceable(name=\"gateway.triage_ticket\")\ndef triage_ticket(customer, text):\n    category = classify(text)\n    result = request_draft({\"customer\": customer, \"category\": category, \"text\": text})\n    return {\"category\": category, **result}\n\n\nif __name__ == \"__main__\":\n    server = start_agent_service()\n    tickets = [\n        (\"Ana\", \"I was charged twice, please refund me\"),\n        (\"Ben\", \"The dashboard is down for my team\"),\n        (\"Cleo\", \"How do I invite a colleague?\"),\n    ]\n    try:\n        for customer, text in tickets:\n            out = triage_ticket(customer, text)\n            print(f\"[{out['category']}] one trace={out['continued']} -> {out['reply']}\")\n    finally:\n        server.shutdown()\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "[billing] one trace=True -> Hi Ana, thanks for reaching out. Refunds are issued within 5 business days.\n[outage] one trace=True -> Hi Ben, thanks for reaching out. Our status page lists live incident updates.\n[general] one trace=True -> Hi Cleo, thanks for reaching out. A specialist will follow up within 24 hours."
+  },
+  "checkedAt": "2026-12-11T16:50:18.753Z"
+ },
  "dump_model": {
   "hard": {
    "title": "Dump a Pydantic model with alias and None options",
@@ -7584,6 +7819,55 @@
   },
   "checkedAt": "2026-12-05T01:44:00.764Z"
  },
+ "evaluate": {
+  "hard": {
+   "title": "Concurrency-limited evaluation with defensive evaluators",
+   "summary": "Passes experiment_prefix and max_concurrency, validates the settings and API key before running, guards the target and evaluators against malformed examples, and reports evaluation failures without a traceback.",
+   "files": [
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "import os\nimport sys\n\nfrom langsmith import evaluate\n\nDATASET = \"sample-qa-dataset\"\nPREFIX = \"prompt-v2-hard\"\n\n\ndef format_answer(inputs: dict) -> dict:\n    question = inputs.get(\"question\")\n    # Some examples may lack a usable question; return an empty answer instead of raising.\n    if not isinstance(question, str) or not question.strip():\n        return {\"output\": \"\"}\n    return {\"output\": f\"Answer to: {question.strip()}\"}\n\n\ndef exact_match(run, example) -> dict:\n    # run.outputs can be None if the target errored, so fall back to an empty dict.\n    predicted = (run.outputs or {}).get(\"output\")\n    expected = (example.outputs or {}).get(\"expected\")\n    if expected is None:\n        return {\"key\": \"exact_match\", \"score\": 0.0}\n    return {\"key\": \"exact_match\", \"score\": 1.0 if predicted == expected else 0.0}\n\n\ndef non_empty(run, example) -> dict:\n    predicted = (run.outputs or {}).get(\"output\") or \"\"\n    return {\"key\": \"non_empty\", \"score\": 1.0 if predicted.strip() else 0.0}\n\n\ndef main(max_concurrency: int | None = 4) -> None:\n    if max_concurrency is not None and max_concurrency < 1:\n        raise ValueError(\"max_concurrency must be a positive integer or None\")\n    if not os.environ.get(\"LANGSMITH_API_KEY\"):\n        print(\"LANGSMITH_API_KEY is not set; cannot reach the LangSmith dataset.\")\n        sys.exit(1)\n\n    print(f\"Running '{PREFIX}' on {DATASET} (max_concurrency={max_concurrency})\")\n    try:\n        results = evaluate(\n            format_answer,\n            data=DATASET,\n            evaluators=[exact_match, non_empty],\n            experiment_prefix=PREFIX,\n            max_concurrency=max_concurrency,\n        )\n    except Exception as exc:  # e.g. an unknown dataset name or a network or auth failure\n        print(f\"Evaluation failed: {exc}\")\n        sys.exit(1)\n\n    print(f\"Experiment finished: {type(results).__name__}\")\n\n\nif __name__ == \"__main__\":\n    main()\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "Running 'prompt-v2-hard' on sample-qa-dataset (max_concurrency=4)\nExperiment finished: ExperimentResults"
+  },
+  "complex": {
+   "title": "CI quality gate for an FAQ answering pipeline",
+   "summary": "Splits the pipeline, the evaluators and the JSON config into a small project, collects scores in a thread-safe tracker, and exits non-zero to block a deployment when exact match falls below a threshold.",
+   "files": [
+    {
+     "path": "eval_config.json",
+     "lang": "json",
+     "code": "{\n  \"dataset\": \"sample-qa-dataset\",\n  \"experiment_prefix\": \"faq-bot-ci\",\n  \"max_concurrency\": 4,\n  \"min_exact_match\": 0.8\n}\n"
+    },
+    {
+     "path": "src/config.py",
+     "lang": "py",
+     "code": "import json\nfrom dataclasses import dataclass\nfrom pathlib import Path\n\n\n@dataclass(frozen=True)\nclass EvalConfig:\n    dataset: str\n    experiment_prefix: str\n    max_concurrency: int\n    min_exact_match: float\n\n\ndef load_config(path: str = \"eval_config.json\") -> EvalConfig:\n    raw = json.loads(Path(path).read_text())\n    cfg = EvalConfig(**raw)\n    if cfg.max_concurrency < 1:\n        raise ValueError(\"max_concurrency must be >= 1\")\n    if not 0.0 <= cfg.min_exact_match <= 1.0:\n        raise ValueError(\"min_exact_match must be between 0 and 1\")\n    return cfg\n"
+    },
+    {
+     "path": "src/pipeline.py",
+     "lang": "py",
+     "code": "FAQ = {\n    \"what are your opening hours\": \"We are open 9am to 5pm, Monday to Friday.\",\n    \"how do i reset my password\": \"Use the 'Forgot password' link on the login page.\",\n    \"do you ship internationally\": \"Yes, we ship to over 40 countries.\",\n}\n\nFALLBACK = \"Sorry, I don't know that yet.\"\n\n\ndef _normalize(question: str) -> str:\n    return question.lower().strip().rstrip(\"?\").strip()\n\n\ndef answer_question(inputs: dict) -> dict:\n    \"\"\"Target for evaluate: takes example inputs, returns a prediction dict.\"\"\"\n    question = inputs.get(\"question\")\n    if not isinstance(question, str):\n        return {\"output\": FALLBACK}\n    return {\"output\": FAQ.get(_normalize(question), FALLBACK)}\n"
+    },
+    {
+     "path": "src/scoring.py",
+     "lang": "py",
+     "code": "import threading\nfrom collections import defaultdict\n\nfrom src.pipeline import FALLBACK\n\n\nclass ScoreTracker:\n    \"\"\"Records every score locally so the CI gate can decide pass or fail.\"\"\"\n\n    def __init__(self) -> None:\n        # Evaluators may run in parallel under max_concurrency, so guard writes with a lock.\n        self._lock = threading.Lock()\n        self._scores: dict[str, list[float]] = defaultdict(list)\n\n    def record(self, key: str, score: float) -> dict:\n        with self._lock:\n            self._scores[key].append(score)\n        return {\"key\": key, \"score\": score}\n\n    def mean(self, key: str) -> float:\n        values = self._scores.get(key, [])\n        return sum(values) / len(values) if values else 0.0\n\n    def count(self, key: str) -> int:\n        return len(self._scores.get(key, []))\n\n\ndef build_evaluators(tracker: ScoreTracker) -> list:\n    def exact_match(run, example) -> dict:\n        predicted = (run.outputs or {}).get(\"output\")\n        expected = (example.outputs or {}).get(\"expected\")\n        ok = expected is not None and predicted == expected\n        return tracker.record(\"exact_match\", 1.0 if ok else 0.0)\n\n    def answered(run, example) -> dict:\n        # Measures coverage: how often the bot gave a real answer instead of the fallback.\n        predicted = (run.outputs or {}).get(\"output\")\n        return tracker.record(\"answered\", 0.0 if predicted in (None, FALLBACK) else 1.0)\n\n    return [exact_match, answered]\n"
+    },
+    {
+     "path": "run_eval.py",
+     "lang": "py",
+     "code": "import sys\n\nfrom langsmith import evaluate\n\nfrom src.config import load_config\nfrom src.pipeline import answer_question\nfrom src.scoring import ScoreTracker, build_evaluators\n\n\ndef main() -> int:\n    cfg = load_config()\n    tracker = ScoreTracker()\n\n    try:\n        evaluate(\n            answer_question,\n            data=cfg.dataset,\n            evaluators=build_evaluators(tracker),\n            experiment_prefix=cfg.experiment_prefix,\n            max_concurrency=cfg.max_concurrency,\n        )\n    except Exception as exc:\n        print(f\"Evaluation could not run: {exc}\")\n        return 2\n\n    if tracker.count(\"exact_match\") == 0:\n        print(\"No examples were scored; treating as failure.\")\n        return 2\n\n    em = tracker.mean(\"exact_match\")\n    cov = tracker.mean(\"answered\")\n    print(f\"exact_match: {em:.2f} over {tracker.count('exact_match')} examples\")\n    print(f\"answered:    {cov:.2f}\")\n\n    # A non-zero exit code fails the CI job and blocks the deployment.\n    if em < cfg.min_exact_match:\n        print(f\"FAIL: exact_match below threshold {cfg.min_exact_match:.2f}\")\n        return 1\n    print(\"PASS: quality gate satisfied\")\n    return 0\n\n\nif __name__ == \"__main__\":\n    sys.exit(main())\n"
+    }
+   ],
+   "run": "python run_eval.py",
+   "output": "exact_match: 0.83 over 12 examples\nanswered:    0.92\nPASS: quality gate satisfied"
+  },
+  "checkedAt": "2026-12-11T16:48:55.394Z"
+ },
  "EvaluationResult": {
   "hard": {
    "title": "Exact-match grader with run links and edge cases",
@@ -7715,6 +7999,50 @@
    "output": "all configs valid\nhelpfulness=0.8: accepted\nerror: rating: 7 above max 5\ntone=1: accepted\nerror: tone: 3 not in [0, 1]\ncomment='nice answer': accepted\nerror: unknown feedback key: missing"
   },
   "checkedAt": "2026-12-05T01:44:06.689Z"
+ },
+ "ExactMatchEvaluator": {
+  "hard": {
+   "title": "Comparing ExactMatchEvaluator option sets on tricky predictions",
+   "summary": "Runs three differently configured ExactMatchEvaluator instances (default, ignore_case, strip_whitespace=False) directly through evaluate_run on whitespace and casing edge cases, and skips cases that have no reference answer.",
+   "files": [
+    {
+     "path": "compare_options.py",
+     "lang": "py",
+     "code": "import uuid\nfrom datetime import datetime, timezone\n\nfrom langsmith.evaluation import ExactMatchEvaluator\nfrom langsmith.schemas import Example, Run\n\n# Three configurations of the same evaluator; each `key` becomes its own column in LangSmith.\nEVALUATORS = [\n    ExactMatchEvaluator(),  # defaults: strip_whitespace=True, ignore_case=False\n    ExactMatchEvaluator(key=\"exact_match_ci\", ignore_case=True),\n    ExactMatchEvaluator(key=\"exact_match_strict\", strip_whitespace=False),\n]\n\n# (prediction, reference). A reference of None means the dataset row has no ground truth.\nCASES = [\n    (\"Paris\", \"Paris\"),\n    (\"  Paris\\n\", \"Paris\"),  # stray whitespace from the model\n    (\"paris\", \"Paris\"),       # casing differs\n    (\"Berlin\", None),         # no reference answer available\n]\n\n\ndef make_run(prediction: str) -> Run:\n    run_id = uuid.uuid4()\n    return Run(\n        id=run_id,\n        trace_id=run_id,\n        name=\"predict\",\n        run_type=\"chain\",\n        start_time=datetime.now(timezone.utc),\n        inputs={\"question\": \"Capital of France?\"},\n        outputs={\"output\": prediction},\n    )\n\n\ndef make_example(reference: str) -> Example:\n    return Example(\n        id=uuid.uuid4(),\n        dataset_id=uuid.uuid4(),\n        created_at=datetime.now(timezone.utc),\n        inputs={\"question\": \"Capital of France?\"},\n        outputs={\"output\": reference},\n    )\n\n\nfor prediction, reference in CASES:\n    if reference is None:\n        # Without ground truth there is nothing to compare against, so we skip scoring\n        # instead of recording a misleading 0.0.\n        print(f\"{prediction!r:12} vs <none>  -> skipped (no reference)\")\n        continue\n\n    run, example = make_run(prediction), make_example(reference)\n    scores = []\n    for evaluator in EVALUATORS:\n        result = evaluator.evaluate_run(run, example)\n        scores.append(f\"{result.key}={result.score}\")\n    print(f\"{prediction!r:12} vs {reference!r:8} -> \" + \"  \".join(scores))\n"
+    }
+   ],
+   "run": "python compare_options.py",
+   "output": "'Paris'      vs 'Paris'  -> exact_match=1.0  exact_match_ci=1.0  exact_match_strict=1.0\n'  Paris\\n'  vs 'Paris'  -> exact_match=1.0  exact_match_ci=1.0  exact_match_strict=0.0\n'paris'      vs 'Paris'  -> exact_match=0.0  exact_match_ci=1.0  exact_match_strict=0.0\n'Berlin'     vs <none>  -> skipped (no reference)"
+  },
+  "complex": {
+   "title": "Support-ticket intent classifier with a config-driven exact-match eval",
+   "summary": "Builds a small project where ExactMatchEvaluators are created from a JSON config, score a real classifier's predictions offline with per-metric accuracy, and can be handed unchanged to langsmith.evaluate() for a remote run.",
+   "files": [
+    {
+     "path": "src/classifier.py",
+     "lang": "py",
+     "code": "\"\"\"A tiny rule-based intent classifier for support tickets.\"\"\"\n\n# Ordered rules: the first keyword match wins.\nRULES = [\n    ((\"charged\", \"invoice\"), \"billing\"),\n    ((\"package\", \"shipping\"), \"shipping\"),\n    ((\"money back\", \"refund\"), \"refund\"),\n]\n\n\ndef predict(inputs: dict) -> dict:\n    text = inputs[\"text\"].lower()\n    for keywords, label in RULES:\n        if any(keyword in text for keyword in keywords):\n            return {\"output\": label}\n    return {\"output\": \"other\"}\n"
+    },
+    {
+     "path": "src/evaluators.py",
+     "lang": "py",
+     "code": "\"\"\"Builds ExactMatchEvaluators from the eval config.\"\"\"\n\nfrom langsmith.evaluation import ExactMatchEvaluator\n\n\ndef build_evaluators(specs: list[dict]) -> list[ExactMatchEvaluator]:\n    evaluators = []\n    for spec in specs:\n        evaluators.append(\n            ExactMatchEvaluator(\n                key=spec[\"key\"],\n                # Fall back to the card's defaults when the config omits an option.\n                strip_whitespace=spec.get(\"strip_whitespace\", True),\n                ignore_case=spec.get(\"ignore_case\", False),\n            )\n        )\n    return evaluators\n"
+    },
+    {
+     "path": "config/eval_config.json",
+     "lang": "json",
+     "code": "{\n  \"dataset\": \"support-intents\",\n  \"evaluators\": [\n    { \"key\": \"intent_exact\", \"strip_whitespace\": true, \"ignore_case\": true },\n    { \"key\": \"intent_strict\", \"strip_whitespace\": false, \"ignore_case\": false }\n  ],\n  \"cases\": [\n    { \"text\": \"I was charged twice\", \"expected\": \"Billing\" },\n    { \"text\": \"Where is my package?\", \"expected\": \"shipping\" },\n    { \"text\": \"I want my money back\", \"expected\": \"refund \" },\n    { \"text\": \"How do I reset my password?\", \"expected\": \"account\" }\n  ]\n}\n"
+    },
+    {
+     "path": "run_eval.py",
+     "lang": "py",
+     "code": "import argparse\nimport json\nimport uuid\nfrom collections import defaultdict\nfrom datetime import datetime, timezone\nfrom pathlib import Path\n\nfrom langsmith import evaluate\nfrom langsmith.schemas import Example, Run\n\nfrom src.classifier import predict\nfrom src.evaluators import build_evaluators\n\nCONFIG = json.loads(Path(\"config/eval_config.json\").read_text())\n\n\ndef to_run(inputs: dict, outputs: dict) -> Run:\n    run_id = uuid.uuid4()\n    return Run(\n        id=run_id,\n        trace_id=run_id,\n        name=\"predict\",\n        run_type=\"chain\",\n        start_time=datetime.now(timezone.utc),\n        inputs=inputs,\n        outputs=outputs,\n    )\n\n\ndef to_example(inputs: dict, expected: str) -> Example:\n    return Example(\n        id=uuid.uuid4(),\n        dataset_id=uuid.uuid4(),\n        created_at=datetime.now(timezone.utc),\n        inputs=inputs,\n        outputs={\"output\": expected},\n    )\n\n\ndef run_local(evaluators) -> None:\n    totals = defaultdict(float)\n    cases = CONFIG[\"cases\"]\n    for i, case in enumerate(cases, start=1):\n        inputs = {\"text\": case[\"text\"]}\n        outputs = predict(inputs)\n        run, example = to_run(inputs, outputs), to_example(inputs, case[\"expected\"])\n        parts = []\n        for evaluator in evaluators:\n            result = evaluator.evaluate_run(run, example)\n            totals[result.key] += result.score\n            parts.append(f\"{result.key}={result.score}\")\n        print(f\"case {i} {case['text']!r} -> {outputs['output']!r} | \" + \" \".join(parts))\n\n    # Scores are 1.0 or 0.0, so the mean is plain accuracy.\n    for key, total in totals.items():\n        print(f\"{key} accuracy: {total / len(cases):.2f}\")\n\n\ndef main() -> None:\n    parser = argparse.ArgumentParser()\n    parser.add_argument(\"--remote\", action=\"store_true\", help=\"run against the LangSmith dataset\")\n    args = parser.parse_args()\n\n    evaluators = build_evaluators(CONFIG[\"evaluators\"])\n    if args.remote:\n        # The same evaluator objects go straight into langsmith.evaluate().\n        evaluate(predict, data=CONFIG[\"dataset\"], evaluators=evaluators)\n    else:\n        run_local(evaluators)\n\n\nif __name__ == \"__main__\":\n    main()\n"
+    }
+   ],
+   "run": "python run_eval.py",
+   "output": "case 1 'I was charged twice' -> 'billing' | intent_exact=1.0 intent_strict=0.0\ncase 2 'Where is my package?' -> 'shipping' | intent_exact=1.0 intent_strict=1.0\ncase 3 'I want my money back' -> 'refund' | intent_exact=1.0 intent_strict=0.0\ncase 4 'How do I reset my password?' -> 'other' | intent_exact=0.0 intent_strict=0.0\nintent_exact accuracy: 0.75\nintent_strict accuracy: 0.25"
+  },
+  "checkedAt": "2026-12-11T16:49:05.957Z"
  },
  "Example": {
   "hard": {
@@ -10313,6 +10641,182 @@
   },
   "checkedAt": "2026-12-04T03:05:02.821Z"
  },
+ "LANGSMITH_API_KEY": {
+  "hard": {
+   "title": "Safe loader for LANGSMITH_API_KEY",
+   "summary": "Goes beyond a bare export. It reads the key from the environment or a .env file without sourcing that file, rejects empty, placeholder and whitespace-containing values, prints only a masked form, and then hands the exported key to any command.",
+   "files": [
+    {
+     "path": "langsmith_env.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\n# Load LANGSMITH_API_KEY safely, validate it, then run a command with it exported.\nset -euo pipefail\n\nENV_FILE=\"${ENV_FILE:-.env}\"\nsource_name=\"environment\"\n\n# An already-exported value wins; otherwise fall back to the .env file.\nif [[ -z \"${LANGSMITH_API_KEY:-}\" && -f \"$ENV_FILE\" ]]; then\n  # Read only the key's line instead of sourcing the file, so no other code runs.\n  line=$(grep -E '^(export[[:space:]]+)?LANGSMITH_API_KEY=' \"$ENV_FILE\" | tail -n1 || true)\n  value=\"${line#*=}\"\n  # Strip optional surrounding quotes: KEY=\"abc\" or KEY='abc'\n  value=\"${value%\\\"}\"; value=\"${value#\\\"}\"\n  value=\"${value%\\'}\"; value=\"${value#\\'}\"\n  LANGSMITH_API_KEY=\"$value\"\n  source_name=\"$ENV_FILE\"\nfi\n\nkey=\"${LANGSMITH_API_KEY:-}\"\n\nif [[ -z \"$key\" ]]; then\n  echo \"error: LANGSMITH_API_KEY is not set (export it or add it to $ENV_FILE)\" >&2\n  exit 1\nfi\n# The placeholder from the docs syntax was copied but never replaced.\nif [[ \"$key\" == \"<your-api-key>\" ]]; then\n  echo \"error: LANGSMITH_API_KEY is still the placeholder <your-api-key>\" >&2\n  exit 1\nfi\n# A stray space or CR (Windows line endings) would make authentication fail silently.\nif [[ \"$key\" =~ [[:space:]] ]]; then\n  echo \"error: LANGSMITH_API_KEY contains whitespace; check $source_name\" >&2\n  exit 1\nfi\n\n# Never print the real secret. Show only its first and last 4 characters.\nlen=${#key}\nif (( len > 8 )); then\n  stars=$(printf '%*s' $((len - 8)) '' | tr ' ' '*')\n  masked=\"${key:0:4}${stars}${key: -4}\"\nelse\n  masked=\"********\"\nfi\n\nexport LANGSMITH_API_KEY=\"$key\"\necho \"Loaded LANGSMITH_API_KEY from $source_name\"\necho \"LANGSMITH_API_KEY=$masked ($len chars)\"\n\n# With arguments, replace this shell with the command. The SDK reads the key at start-up.\nif (( $# > 0 )); then\n  exec \"$@\"\nfi\necho \"Ready: the LangSmith SDK will read it at start-up.\"\n"
+    }
+   ],
+   "run": "printf 'LANGSMITH_API_KEY=\"abcd1234efgh5678\"\\n' > .env && bash langsmith_env.sh",
+   "output": "Loaded LANGSMITH_API_KEY from .env\nLANGSMITH_API_KEY=abcd********5678 (16 chars)\nReady: the LangSmith SDK will read it at start-up."
+  },
+  "complex": {
+   "title": "Project launcher that injects LANGSMITH_API_KEY from a secret manager or .env",
+   "summary": "Turns key handling into a small reusable project: a shared secrets library, a launcher that resolves the key from the environment, a mounted secret file or .env and passes it only to the child process, a committed .env.example, and a check that the key never ends up in source control.",
+   "files": [
+    {
+     "path": ".env.example",
+     "lang": "bash",
+     "code": "# Copy to .env (which is git-ignored) and paste your real key.\n# Never commit the real value. Keep it in a secret manager or this local .env file.\nLANGSMITH_API_KEY=<your-api-key>\n"
+    },
+    {
+     "path": "scripts/lib/secrets.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\n# Shared helpers for resolving and checking LANGSMITH_API_KEY. Meant to be sourced.\n\n# Print the LANGSMITH_API_KEY value from a dotenv-style file without executing it.\nread_key_from_env_file() {\n  local file=\"$1\" line v\n  [[ -f \"$file\" ]] || return 1\n  line=$(grep -E '^(export[[:space:]]+)?LANGSMITH_API_KEY=' \"$file\" | tail -n1) || return 1\n  v=\"${line#*=}\"\n  v=\"${v%\\\"}\"; v=\"${v#\\\"}\"\n  v=\"${v%\\'}\"; v=\"${v#\\'}\"\n  printf '%s' \"$v\"\n}\n\n# Secret managers such as Docker/Kubernetes secrets mount the value as a plain file.\nread_secret_file() {\n  [[ -r \"$1\" ]] || return 1\n  tr -d '\\r\\n' < \"$1\"\n}\n\n# Reject values that would make every trace fail to authenticate.\nvalidate_key() {\n  local v=\"$1\" origin=\"$2\"\n  if [[ -z \"$v\" ]]; then\n    echo \"error: LANGSMITH_API_KEY from $origin is empty\" >&2; return 1\n  fi\n  if [[ \"$v\" == \"<your-api-key>\" ]]; then\n    echo \"error: LANGSMITH_API_KEY from $origin is still the placeholder\" >&2; return 1\n  fi\n  if [[ \"$v\" =~ [[:space:]] ]]; then\n    echo \"error: LANGSMITH_API_KEY from $origin contains whitespace\" >&2; return 1\n  fi\n}\n\n# Masked form that is safe for logs.\nmask_key() {\n  local v=\"$1\" n=${#1}\n  if (( n > 8 )); then\n    printf '%s%s%s' \"${v:0:4}\" \"$(printf '%*s' $((n - 8)) '' | tr ' ' '*')\" \"${v: -4}\"\n  else\n    printf '********'\n  fi\n}\n"
+    },
+    {
+     "path": "scripts/run-with-langsmith.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\n# Usage: scripts/run-with-langsmith.sh <command> [args...]\n# Resolves LANGSMITH_API_KEY, validates it, and execs the command with it exported.\nset -euo pipefail\n\nROOT=$(cd \"$(dirname \"$0\")/..\" && pwd)\n# shellcheck source=lib/secrets.sh\nsource \"$ROOT/scripts/lib/secrets.sh\"\n\nif (( $# == 0 )); then\n  echo \"usage: $0 <command> [args...]\" >&2\n  exit 2\nfi\n\n# Lookup order: already exported > mounted secret (this project's convention) > local .env\nSECRET_PATH=\"${SECRETS_DIR:-/run/secrets}/langsmith_api_key\"\norigin=\"environment\"\nkey=\"${LANGSMITH_API_KEY:-}\"\n\nif [[ -z \"$key\" ]]; then\n  if key=$(read_secret_file \"$SECRET_PATH\"); then\n    origin=\"secret file $SECRET_PATH\"\n  elif key=$(read_key_from_env_file \"$ROOT/.env\"); then\n    origin=\".env\"\n  else\n    echo \"error: LANGSMITH_API_KEY not found (env, $SECRET_PATH or .env)\" >&2\n    echo \"hint: cp .env.example .env and add your key\" >&2\n    exit 1\n  fi\nfi\n\nvalidate_key \"$key\" \"$origin\" || exit 1\n\n# Exported only for this process tree, never written to disk or shell history.\nexport LANGSMITH_API_KEY=\"$key\"\necho \"[langsmith] key from $origin: $(mask_key \"$key\")\" >&2\n\n# The LangSmith SDK in the child reads the key at start-up. No code changes are needed.\nexec \"$@\"\n"
+    },
+    {
+     "path": "scripts/check-no-hardcoded-key.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\n# CI/pre-commit guard: the key must live in .env or a secret manager, never in source.\nset -euo pipefail\n\nROOT=$(cd \"$(dirname \"$0\")/..\" && pwd)\ncd \"$ROOT\"\n# shellcheck source=lib/secrets.sh\nsource scripts/lib/secrets.sh\n\nstatus=0\n\n# .env holds the real key, so git must ignore it.\nif ! git check-ignore -q .env; then\n  echo \"FAIL: .env is not git-ignored\" >&2\n  status=1\nfi\n\n# If a real key exists locally, make sure its value appears in no tracked file.\nif key=$(read_key_from_env_file .env) && [[ -n \"$key\" && \"$key\" != \"<your-api-key>\" ]]; then\n  if git grep -q -F -- \"$key\"; then\n    echo \"FAIL: the LANGSMITH_API_KEY value is committed in:\" >&2\n    git grep -l -F -- \"$key\" >&2\n    status=1\n  fi\nfi\n\n# Assignments outside the template are suspicious even when the value is unknown.\nif git grep -n -E 'LANGSMITH_API_KEY=[^<$\"]' -- . ':!.env.example' ':!scripts/' >&2; then\n  echo \"FAIL: hard-coded LANGSMITH_API_KEY assignment found above\" >&2\n  status=1\nfi\n\n(( status == 0 )) && echo \"OK: LANGSMITH_API_KEY is not in source control\"\nexit $status\n"
+    }
+   ],
+   "run": "printf 'LANGSMITH_API_KEY=abcd1234efgh5678\\n' > .env && bash scripts/run-with-langsmith.sh bash -c 'echo \"child process has LANGSMITH_API_KEY (${#LANGSMITH_API_KEY} chars)\"'",
+   "output": "[langsmith] key from .env: abcd********5678\nchild process has LANGSMITH_API_KEY (16 chars)"
+  },
+  "checkedAt": "2026-12-11T16:49:44.185Z"
+ },
+ "LANGSMITH_ENDPOINT": {
+  "hard": {
+   "title": "Region-aware LANGSMITH_ENDPOINT setter with trailing-slash guard",
+   "summary": "Goes beyond a single export: it picks the EU or a self-hosted endpoint, leaves the variable unset for the US default, strips trailing slashes, rejects malformed URLs, and shows that a child process inherits the value at start-up.",
+   "files": [
+    {
+     "path": "set_endpoint.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\n# Usage: bash set_endpoint.sh <us|eu|https://your-self-hosted-host>\nset -euo pipefail\n\ntarget=\"${1:-}\"\nif [[ -z \"$target\" ]]; then\n  echo \"usage: $0 <us|eu|URL>\" >&2\n  exit 2\nfi\n\ncase \"$target\" in\n  us)\n    # The card says to set the variable only for non-US regions or self-hosted,\n    # so US means leaving it unset.\n    unset LANGSMITH_ENDPOINT\n    echo \"LANGSMITH_ENDPOINT unset (US default)\"\n    exit 0\n    ;;\n  eu)\n    endpoint=\"https://eu.api.smith.langchain.com\"\n    ;;\n  *)\n    # Anything else is treated as a self-hosted LangSmith URL\n    endpoint=\"$target\"\n    ;;\nesac\n\n# Key point from the card: don't add a trailing slash. Strip any we were given.\noriginal=\"$endpoint\"\nwhile [[ \"$endpoint\" == */ ]]; do\n  endpoint=\"${endpoint%/}\"\ndone\nif [[ \"$endpoint\" != \"$original\" ]]; then\n  echo \"Normalized: removed trailing slash\"\nfi\n\n# Reject values that are not URLs at all, e.g. a bare hostname\nif [[ ! \"$endpoint\" =~ ^https?://[^/]+ ]]; then\n  echo \"error: '$target' is not an http(s) URL\" >&2\n  exit 1\nfi\n\nexport LANGSMITH_ENDPOINT=\"$endpoint\"\necho \"LANGSMITH_ENDPOINT=$LANGSMITH_ENDPOINT\"\n\n# The SDK reads the variable at start-up, so it has to be exported before the\n# app process launches. A child process shows what such an app would inherit.\nbash -c 'echo \"child process sees: $LANGSMITH_ENDPOINT\"'\n"
+    }
+   ],
+   "run": "bash set_endpoint.sh https://langsmith.internal.example.com/",
+   "output": "Normalized: removed trailing slash\nLANGSMITH_ENDPOINT=https://langsmith.internal.example.com\nchild process sees: https://langsmith.internal.example.com"
+  },
+  "complex": {
+   "title": "App launcher that configures LANGSMITH_ENDPOINT per deployment",
+   "summary": "Organizes endpoint resolution as a small project: a reusable library, a per-deployment config file with environment overrides, a launcher that exports LANGSMITH_ENDPOINT before exec-ing the app, and a test suite for the region and trailing-slash rules.",
+   "files": [
+    {
+     "path": "lib/langsmith_endpoint.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\n# Pure helper functions. This file is sourced, not executed.\n\nLANGSMITH_EU_ENDPOINT=\"https://eu.api.smith.langchain.com\"\n\n# The card says not to use a trailing slash, so remove every one.\nnormalize_endpoint() {\n  local url=\"$1\"\n  while [[ \"$url\" == */ ]]; do\n    url=\"${url%/}\"\n  done\n  printf '%s' \"$url\"\n}\n\n# Prints the endpoint to export. Prints an empty string when LANGSMITH_ENDPOINT\n# should stay unset (US). Returns 1 on bad input.\nresolve_langsmith_endpoint() {\n  local region=\"$1\" self_hosted=\"${2:-}\"\n\n  # A self-hosted URL takes priority over the region\n  if [[ -n \"$self_hosted\" ]]; then\n    local url\n    url=\"$(normalize_endpoint \"$self_hosted\")\"\n    if [[ ! \"$url\" =~ ^https?://[^/]+ ]]; then\n      echo \"invalid self-hosted URL: $self_hosted\" >&2\n      return 1\n    fi\n    printf '%s' \"$url\"\n    return 0\n  fi\n\n  case \"$region\" in\n    us) printf '' ;;  # US is the default, so the variable is not set\n    eu) printf '%s' \"$LANGSMITH_EU_ENDPOINT\" ;;\n    *)\n      echo \"unknown region: $region\" >&2\n      return 1\n      ;;\n  esac\n}\n"
+    },
+    {
+     "path": "config/langsmith.env",
+     "lang": "bash",
+     "code": "# Per-deployment settings for this app (not LangSmith variables themselves).\n# The ${VAR:-default} form lets values already in the environment win.\n\n# Region of the LangSmith workspace: us or eu\nAPP_LANGSMITH_REGION=\"${APP_LANGSMITH_REGION:-eu}\"\n\n# Set this to the base URL of a self-hosted LangSmith; it overrides the region\nAPP_LANGSMITH_URL=\"${APP_LANGSMITH_URL:-}\"\n"
+    },
+    {
+     "path": "bin/start_app.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\n# Usage: bash bin/start_app.sh <command> [args...]\nset -euo pipefail\n\nroot=\"$(cd \"$(dirname \"$0\")/..\" && pwd)\"\nsource \"$root/lib/langsmith_endpoint.sh\"\n\nconfig=\"${APP_CONFIG:-$root/config/langsmith.env}\"\nif [[ -f \"$config\" ]]; then\n  source \"$config\"\nfi\n\nregion=\"${APP_LANGSMITH_REGION:-us}\"\nself_hosted=\"${APP_LANGSMITH_URL:-}\"\n\nif ! endpoint=\"$(resolve_langsmith_endpoint \"$region\" \"$self_hosted\")\"; then\n  echo \"[start_app] refusing to start with a bad LangSmith config\" >&2\n  exit 1\nfi\n\nif [[ -n \"$endpoint\" ]]; then\n  export LANGSMITH_ENDPOINT=\"$endpoint\"\n  echo \"[start_app] LANGSMITH_ENDPOINT=$endpoint\" >&2\nelse\n  unset LANGSMITH_ENDPOINT\n  echo \"[start_app] LANGSMITH_ENDPOINT unset (US default)\" >&2\nfi\n\nif [[ $# -eq 0 ]]; then\n  echo \"usage: $0 <command> [args...]\" >&2\n  exit 2\nfi\n\n# The SDK reads the variable at start-up. exec replaces this shell with the app,\n# and the app inherits the exported value. No changes to the app code are needed.\nexec \"$@\"\n"
+    },
+    {
+     "path": "tests/test_endpoint.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\nset -uo pipefail\n\nroot=\"$(cd \"$(dirname \"$0\")/..\" && pwd)\"\nsource \"$root/lib/langsmith_endpoint.sh\"\n\nfails=0\ntotal=0\ncheck() {\n  local name=\"$1\" expected=\"$2\" actual=\"$3\"\n  total=$((total + 1))\n  if [[ \"$expected\" == \"$actual\" ]]; then\n    echo \"PASS $name\"\n  else\n    echo \"FAIL $name: expected '$expected', got '$actual'\"\n    fails=$((fails + 1))\n  fi\n}\n\n# Runs the resolver and reports only whether it succeeded\nstatus_of() {\n  if resolve_langsmith_endpoint \"$@\" >/dev/null 2>&1; then echo ok; else echo error; fi\n}\n\ncheck \"eu region\" \"https://eu.api.smith.langchain.com\" \"$(resolve_langsmith_endpoint eu)\"\ncheck \"us region stays unset\" \"\" \"$(resolve_langsmith_endpoint us)\"\ncheck \"self-hosted strips slash\" \"https://ls.example.com\" \"$(resolve_langsmith_endpoint eu https://ls.example.com/)\"\ncheck \"strips repeated slashes\" \"https://ls.example.com\" \"$(resolve_langsmith_endpoint us 'https://ls.example.com//')\"\ncheck \"unknown region rejected\" \"error\" \"$(status_of apac)\"\ncheck \"bare hostname rejected\" \"error\" \"$(status_of us ls.example.com)\"\n\necho\nif [[ $fails -eq 0 ]]; then\n  echo \"All $total tests passed\"\nelse\n  echo \"$fails of $total tests failed\"\n  exit 1\nfi\n"
+    }
+   ],
+   "run": "bash tests/test_endpoint.sh && bash bin/start_app.sh printenv LANGSMITH_ENDPOINT",
+   "output": "PASS eu region\nPASS us region stays unset\nPASS self-hosted strips slash\nPASS strips repeated slashes\nPASS unknown region rejected\nPASS bare hostname rejected\n\nAll 6 tests passed\n[start_app] LANGSMITH_ENDPOINT=https://eu.api.smith.langchain.com\nhttps://eu.api.smith.langchain.com"
+  },
+  "checkedAt": "2026-12-11T16:49:49.710Z"
+ },
+ "LANGSMITH_PROJECT": {
+  "hard": {
+   "title": "Per-app, per-environment project launcher",
+   "summary": "Builds LANGSMITH_PROJECT from an app and environment name, validates both, reports when runs would otherwise land in \"default\", and exports the value before the process starts.",
+   "files": [
+    {
+     "path": "project.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\n# Picks a LangSmith tracing project per app + environment, then starts a process with it.\nset -euo pipefail\n\nallowed_envs=\"dev staging prod\"\n\nif [ \"$#\" -lt 2 ]; then\n  echo \"usage: $0 <app> <env> [command...]\" >&2\n  exit 2\nfi\n\napp=\"$1\"; env=\"$2\"; shift 2\n\n# Normalise the app name so project names stay easy to filter: lowercase, dashes only.\napp=\"$(printf '%s' \"$app\" | tr '[:upper:]' '[:lower:]' | tr '_ ' '--')\"\n\nif [ -z \"$app\" ]; then\n  echo \"error: app name is empty\" >&2\n  exit 1\nfi\n\n# Padding with spaces makes the match exact (\"prod\" must not match \"preprod\").\ncase \" $allowed_envs \" in\n  *\" $env \"*) ;;\n  *) echo \"error: unknown env '$env' (expected: $allowed_envs)\" >&2; exit 1 ;;\nesac\n\nprevious=\"${LANGSMITH_PROJECT:-}\"\nif [ -z \"$previous\" ]; then\n  echo \"LANGSMITH_PROJECT was unset -> runs would go to \\\"default\\\"\"\nelse\n  echo \"LANGSMITH_PROJECT was \\\"$previous\\\" -> overriding\"\nfi\n\n# Must be exported before the process starts: the SDK reads it at start-up.\nexport LANGSMITH_PROJECT=\"${app}-${env}\"\necho \"LANGSMITH_PROJECT=$LANGSMITH_PROJECT\"\n\n# exec replaces this shell, so the command inherits the exported variable.\nif [ \"$#\" -gt 0 ]; then\n  exec \"$@\"\nfi\n"
+    }
+   ],
+   "run": "bash project.sh my_agent prod bash -c 'echo \"child sees: $LANGSMITH_PROJECT\"'",
+   "output": "LANGSMITH_PROJECT was unset -> runs would go to \"default\"\nLANGSMITH_PROJECT=my-agent-prod\nchild sees: my-agent-prod"
+  },
+  "complex": {
+   "title": "Config-driven LangSmith project routing with tests",
+   "summary": "Keeps one project per app and environment in a config file, resolves and exports LANGSMITH_PROJECT through a reusable library and launcher, and tests that child processes inherit the value.",
+   "files": [
+    {
+     "path": "config/langsmith-projects.conf",
+     "lang": "bash",
+     "code": "# app:env=project  (one LangSmith project per app and environment)\nsupport-agent:dev=support-agent-dev\nsupport-agent:prod=support-agent-prod\nbilling-bot:staging=billing-bot-staging\n"
+    },
+    {
+     "path": "scripts/lib/langsmith_project.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\n# Resolves the LANGSMITH_PROJECT value for an app + environment.\nLS_CONF=\"${LS_CONF:-$(dirname \"${BASH_SOURCE[0]}\")/../../config/langsmith-projects.conf}\"\n\nls_valid_env() {\n  case \"$1\" in\n    dev|staging|prod) return 0 ;;\n    *) return 1 ;;\n  esac\n}\n\nls_lookup_project() {\n  local app=\"$1\" env=\"$2\" line key\n  [ -n \"$app\" ] || { echo \"empty app name\" >&2; return 1; }\n  ls_valid_env \"$env\" || { echo \"unknown env: $env\" >&2; return 1; }\n\n  if [ -f \"$LS_CONF\" ]; then\n    while IFS= read -r line; do\n      # Skip blank lines and comments in the config file.\n      case \"$line\" in ''|'#'*) continue ;; esac\n      key=\"${line%%=*}\"\n      if [ \"$key\" = \"$app:$env\" ]; then\n        printf '%s\\n' \"${line#*=}\"\n        return 0\n      fi\n    done < \"$LS_CONF\"\n  fi\n\n  # Not listed: derive a name so traces never fall into the shared \"default\" project.\n  printf '%s-%s\\n' \"$app\" \"$env\"\n}\n\nls_export_project() {\n  local project\n  project=\"$(ls_lookup_project \"$1\" \"$2\")\" || return 1\n  # Exported so that processes started afterwards read it at start-up.\n  export LANGSMITH_PROJECT=\"$project\"\n}\n"
+    },
+    {
+     "path": "scripts/start.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\n# Starts any command with LANGSMITH_PROJECT set for the given app and environment.\nset -euo pipefail\nsource \"$(dirname \"$0\")/lib/langsmith_project.sh\"\n\nif [ \"$#\" -lt 3 ]; then\n  echo \"usage: $0 <app> <env> <command...>\" >&2\n  exit 2\nfi\n\napp=\"$1\"; env=\"$2\"; shift 2\n\nls_export_project \"$app\" \"$env\"\necho \"[start] $app ($env) tracing to LangSmith project: $LANGSMITH_PROJECT\"\n\n# exec hands the exported variable to the new process, which reads it at start-up.\nexec \"$@\"\n"
+    },
+    {
+     "path": "tests/test_langsmith_project.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\n# Run from anywhere; paths are resolved from the repo root.\nset -uo pipefail\ncd \"$(dirname \"$0\")/..\"\nsource scripts/lib/langsmith_project.sh\n\npass=0; fail=0\ncheck() {\n  if [ \"$2\" = \"$3\" ]; then\n    echo \"ok   $1\"; pass=$((pass + 1))\n  else\n    echo \"FAIL $1: expected '$3' got '$2'\"; fail=$((fail + 1))\n  fi\n}\n\ncheck \"mapped prod\" \"$(ls_lookup_project support-agent prod)\" \"support-agent-prod\"\ncheck \"mapped staging\" \"$(ls_lookup_project billing-bot staging)\" \"billing-bot-staging\"\ncheck \"derived name\" \"$(ls_lookup_project search-agent dev)\" \"search-agent-dev\"\ncheck \"bad env rejected\" \"$(ls_lookup_project support-agent qa 2>/dev/null || echo rejected)\" \"rejected\"\ncheck \"empty app rejected\" \"$(ls_lookup_project '' prod 2>/dev/null || echo rejected)\" \"rejected\"\n\n# The exported value is what a child process inherits when it starts.\ncheck \"child inherits\" \"$(ls_export_project support-agent dev && bash -c 'echo \"$LANGSMITH_PROJECT\"')\" \"support-agent-dev\"\n\n# End-to-end through the launcher; tail keeps only the child's output line.\ncheck \"start.sh end-to-end\" \"$(bash scripts/start.sh billing-bot staging bash -c 'echo \"$LANGSMITH_PROJECT\"' | tail -n 1)\" \"billing-bot-staging\"\n\necho \"$pass passed, $fail failed\"\n[ \"$fail\" -eq 0 ]\n"
+    }
+   ],
+   "run": "bash tests/test_langsmith_project.sh",
+   "output": "ok   mapped prod\nok   mapped staging\nok   derived name\nok   bad env rejected\nok   empty app rejected\nok   child inherits\nok   start.sh end-to-end\n7 passed, 0 failed"
+  },
+  "checkedAt": "2026-12-11T16:49:40.619Z"
+ },
+ "LANGSMITH_TRACING": {
+  "hard": {
+   "title": "Run any command with tracing forced on or off",
+   "summary": "Wraps LANGSMITH_TRACING in a guarded launcher. It validates the requested mode, warns about a bad existing value, and exports the variable before the child process starts.",
+   "files": [
+    {
+     "path": "with-tracing.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\n# with-tracing.sh - run a command with LangSmith tracing switched on or off.\n# Usage: ./with-tracing.sh on|off [-- <command> [args...]]\nset -euo pipefail\n\nusage() {\n  echo \"usage: $0 on|off [-- <command> [args...]]\" >&2\n  exit 2\n}\n\n[[ $# -ge 1 ]] || usage\nmode=\"$1\"; shift\n\n# Map the friendly mode onto the only two values the variable should hold.\ncase \"$mode\" in\n  on)  value=true ;;\n  off) value=false ;;\n  *)   echo \"error: mode must be 'on' or 'off', got '$mode'\" >&2; usage ;;\nesac\n\n# ${VAR-x} (no colon) tells 'unset' apart from 'set but empty'.\nprevious=\"${LANGSMITH_TRACING-<unset>}\"\nif [[ \"$previous\" != \"<unset>\" && \"$previous\" != \"true\" && \"$previous\" != \"false\" ]]; then\n  echo \"warning: existing LANGSMITH_TRACING='$previous' is not true/false; replacing it\" >&2\nfi\n\n[[ \"${1:-}\" == \"--\" ]] && shift\nif [[ $# -eq 0 ]]; then\n  # No command given: report what would change and stop.\n  echo \"LANGSMITH_TRACING: $previous -> $value (no command given)\"\n  exit 0\nfi\n\n# The SDK reads LANGSMITH_TRACING at start-up.\n# So export it before the child process launches.\nexport LANGSMITH_TRACING=\"$value\"\necho \"LANGSMITH_TRACING: $previous -> $LANGSMITH_TRACING\"\necho \"running: $*\"\n# exec replaces this shell, so the command inherits the exported value.\nexec \"$@\"\n"
+    }
+   ],
+   "run": "LANGSMITH_TRACING=yes bash with-tracing.sh on -- bash -c 'echo \"child sees LANGSMITH_TRACING=$LANGSMITH_TRACING\"'",
+   "output": "warning: existing LANGSMITH_TRACING='yes' is not true/false; replacing it\nLANGSMITH_TRACING: yes -> true\nrunning: bash -c echo \"child sees LANGSMITH_TRACING=$LANGSMITH_TRACING\"\nchild sees LANGSMITH_TRACING=true"
+  },
+  "complex": {
+   "title": "Per-environment tracing launcher with tests",
+   "summary": "Turns LANGSMITH_TRACING into project configuration. A per-environment table decides whether tracing is on, a start script exports the value before the app launches, a --no-trace flag switches it off without code changes, and a test script checks the behaviour.",
+   "files": [
+    {
+     "path": "lib/tracing.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\n# Helpers for managing LANGSMITH_TRACING. Source this file; do not execute it.\n\n# Only 'true' and 'false' are accepted, so typos like 'yes' fail loudly.\ntracing_validate() {\n  case \"$1\" in\n    true|false) return 0 ;;\n    *) echo \"invalid LANGSMITH_TRACING value: '$1' (expected true or false)\" >&2; return 1 ;;\n  esac\n}\n\n# Export the value for every process started after this point.\n# The current variable is left untouched when the value is invalid.\ntracing_set() {\n  tracing_validate \"$1\" || return 1\n  export LANGSMITH_TRACING=\"$1\"\n}\n\n# Wrappers and @traceable only send traces when the variable is exactly 'true'.\ntracing_status() {\n  if [[ \"${LANGSMITH_TRACING:-}\" == \"true\" ]]; then\n    echo \"on\"\n  else\n    echo \"off\"\n  fi\n}\n"
+    },
+    {
+     "path": "config/environments.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\n# Tracing default per deployment environment (requires bash 4+ associative arrays).\n# Edit this table to switch tracing on or off without touching application code.\ndeclare -A TRACING_BY_ENV=(\n  [dev]=true\n  [staging]=true\n  [prod]=false\n)\n"
+    },
+    {
+     "path": "bin/start.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\n# Usage: bin/start.sh <dev|staging|prod> [--no-trace] [-- command [args...]]\nset -euo pipefail\n\nroot=\"$(cd \"$(dirname \"${BASH_SOURCE[0]}\")/..\" && pwd)\"\nsource \"$root/lib/tracing.sh\"\nsource \"$root/config/environments.sh\"\n\nenv_name=\"${1:-}\"\nif [[ -z \"$env_name\" ]]; then\n  echo \"usage: $0 <env> [--no-trace] [-- command...]\" >&2\n  exit 2\nfi\nshift\n\n# The +x expansion tests whether the key exists, which is safe under set -u.\nif [[ -z \"${TRACING_BY_ENV[$env_name]+x}\" ]]; then\n  echo \"error: unknown environment '$env_name'\" >&2\n  exit 2\nfi\nvalue=\"${TRACING_BY_ENV[$env_name]}\"\n\n# An operator escape hatch: switch tracing off for this run only.\nif [[ \"${1:-}\" == \"--no-trace\" ]]; then\n  value=false\n  shift\nfi\n[[ \"${1:-}\" == \"--\" ]] && shift\n\n# Export before launching. The SDK reads LANGSMITH_TRACING at start-up.\ntracing_set \"$value\"\necho \"[$env_name] tracing $(tracing_status) (LANGSMITH_TRACING=$LANGSMITH_TRACING)\"\n\n# Default app stand-in: shows what the launched process sees.\nif [[ $# -eq 0 ]]; then\n  set -- bash -c 'echo \"app process sees LANGSMITH_TRACING=$LANGSMITH_TRACING\"'\nfi\nexec \"$@\"\n"
+    },
+    {
+     "path": "tests/test_tracing.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\n# Plain-bash tests for the tracing helpers and the start script.\nset -uo pipefail\n\nroot=\"$(cd \"$(dirname \"${BASH_SOURCE[0]}\")/..\" && pwd)\"\nsource \"$root/lib/tracing.sh\"\npass=0\nfail=0\n\ncheck() {\n  local name=\"$1\" expected=\"$2\" actual=\"$3\"\n  if [[ \"$expected\" == \"$actual\" ]]; then\n    pass=$((pass + 1)); echo \"ok   $name\"\n  else\n    fail=$((fail + 1)); echo \"FAIL $name: expected '$expected', got '$actual'\"\n  fi\n}\n\ntracing_set true\ncheck \"true turns tracing on\" \"on\" \"$(tracing_status)\"\n\ntracing_set false\ncheck \"false turns tracing off\" \"off\" \"$(tracing_status)\"\n\n# An invalid value is rejected and the previous value is kept.\ntracing_set yes 2>/dev/null\ncheck \"invalid value rejected\" \"1\" \"$?\"\ncheck \"invalid value keeps previous\" \"false\" \"$LANGSMITH_TRACING\"\n\nunset LANGSMITH_TRACING\ncheck \"unset means off\" \"off\" \"$(tracing_status)\"\n\n# The child process must inherit the exported value.\ncheck \"prod launches with tracing off\" \"app process sees LANGSMITH_TRACING=false\" \\\n  \"$(bash \"$root/bin/start.sh\" prod | tail -n1)\"\ncheck \"--no-trace overrides dev\" \"app process sees LANGSMITH_TRACING=false\" \\\n  \"$(bash \"$root/bin/start.sh\" dev --no-trace | tail -n1)\"\n\nbash \"$root/bin/start.sh\" nowhere >/dev/null 2>&1\ncheck \"unknown env exits 2\" \"2\" \"$?\"\n\necho \"$pass passed, $fail failed\"\n[[ $fail -eq 0 ]]\n"
+    }
+   ],
+   "run": "bash tests/test_tracing.sh && bash bin/start.sh dev",
+   "output": "ok   true turns tracing on\nok   false turns tracing off\nok   invalid value rejected\nok   invalid value keeps previous\nok   unset means off\nok   prod launches with tracing off\nok   --no-trace overrides dev\nok   unknown env exits 2\n8 passed, 0 failed\n[dev] tracing on (LANGSMITH_TRACING=true)\napp process sees LANGSMITH_TRACING=true"
+  },
+  "checkedAt": "2026-12-11T16:49:34.564Z"
+ },
  "LangSmithExceptionGroup": {
   "hard": {
    "title": "Batch validator with version-aware exception group",
@@ -10763,6 +11267,55 @@
   },
   "checkedAt": "2026-12-05T01:54:44.379Z"
  },
+ "Metadata & tags": {
+  "hard": {
+   "title": "Tagged Q&A calls with per-call and block-level metadata",
+   "summary": "Combines decorator defaults, per-call langsmith_extra tags and metadata, and a tracing_context block. It also cleans bad tag and metadata input and shows that failing calls are still made under that context.",
+   "files": [
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "import langsmith as ls\n\nAPP_VERSION = \"1.4.0\"\n\n\n# Decorator tags/metadata apply to every call of this function.\n@ls.traceable(tags=[\"qa\", \"beta\"], metadata={\"app_version\": APP_VERSION})\ndef answer(question: str) -> str:\n    if not question.strip():\n        raise ValueError(\"empty question\")\n    return f\"Answer to: {question.strip()}\"\n\n\ndef build_extra(user_id, feature_tags) -> dict:\n    # tags must be list[str]: drop blanks and non-strings instead of sending junk labels.\n    tags = [t for t in feature_tags if isinstance(t, str) and t.strip()]\n    # Anonymous users get no user_id key rather than a None value.\n    metadata = {\"user_id\": user_id} if user_id else {}\n    return {\"tags\": tags, \"metadata\": metadata}\n\n\nrequests = [\n    (\"u-1\", \"What is RAG?\", [\"checkout\"]),\n    (None, \"Anonymous question\", [\"\", 3]),\n    (\"u-2\", \"   \", [\"search\"]),\n]\n\n# tracing_context sets default metadata for every run started inside this block.\nwith ls.tracing_context(metadata={\"env\": \"staging\"}):\n    for user_id, question, raw_tags in requests:\n        extra = build_extra(user_id, raw_tags)\n        try:\n            # langsmith_extra adds tags/metadata for this one call only.\n            result = answer(question, langsmith_extra=extra)\n            print(f\"ok   tags={extra['tags']} metadata={extra['metadata']} -> {result}\")\n        except ValueError as err:\n            # The failed call was still made with the same tags/metadata.\n            print(f\"fail tags={extra['tags']} metadata={extra['metadata']} -> {err}\")\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "ok   tags=['checkout'] metadata={'user_id': 'u-1'} -> Answer to: What is RAG?\nok   tags=[] metadata={} -> Answer to: Anonymous question\nfail tags=['search'] metadata={'user_id': 'u-2'} -> empty question"
+  },
+  "complex": {
+   "title": "Multi-tenant support bot with filterable traces",
+   "summary": "A small project for a multi-tenant support bot. Nested traced steps carry their own tags, each tenant request runs inside a tracing_context block, and per-ticket user, plan and experiment data is attached through langsmith_extra. A test covers the helper that builds the tags and metadata.",
+   "files": [
+    {
+     "path": "src/config.py",
+     "lang": "py",
+     "code": "import os\n\n# Version and environment become metadata so traces can be grouped by release.\nAPP_VERSION = os.getenv(\"APP_VERSION\", \"2.3.1\")\nAPP_ENV = os.getenv(\"APP_ENV\", \"staging\")\n\n# Users on these plans are tagged so their traces are easy to filter.\nPRIORITY_PLANS = {\"enterprise\", \"pro\"}\n"
+    },
+    {
+     "path": "src/tracing.py",
+     "lang": "py",
+     "code": "from src.config import APP_ENV, PRIORITY_PLANS\n\n\ndef request_metadata(tenant: str) -> dict:\n    \"\"\"Block-level defaults passed to tracing_context(metadata=...).\"\"\"\n    return {\"tenant\": tenant, \"env\": APP_ENV}\n\n\ndef call_extra(user_id: str, plan: str, experiment: str | None = None) -> dict:\n    \"\"\"Per-call tags and metadata passed as langsmith_extra.\"\"\"\n    tags = [f\"plan:{plan}\"]\n    if plan in PRIORITY_PLANS:\n        tags.append(\"priority\")\n    metadata = {\"user_id\": user_id, \"plan\": plan}\n    # Only add the experiment key when one is running, so filters stay clean.\n    if experiment:\n        tags.append(\"experiment\")\n        metadata[\"experiment\"] = experiment\n    return {\"tags\": tags, \"metadata\": metadata}\n"
+    },
+    {
+     "path": "src/support_bot.py",
+     "lang": "py",
+     "code": "import langsmith as ls\n\nfrom src.config import APP_VERSION\n\nKNOWLEDGE_BASE = {\n    \"refund\": \"Refunds are processed within 5 business days.\",\n    \"password\": \"Reset your password from Settings > Security.\",\n    \"invoice\": \"Invoices are emailed on the 1st of each month.\",\n}\n\n\n# Child steps get their own tags, so retrieval and generation can be filtered separately.\n@ls.traceable(tags=[\"retrieval\"])\ndef retrieve(query: str) -> list[str]:\n    words = query.lower().split()\n    return [text for key, text in KNOWLEDGE_BASE.items() if key in words]\n\n\n@ls.traceable(tags=[\"generation\"], metadata={\"model\": \"template-v1\"})\ndef generate(query: str, docs: list[str]) -> str:\n    if not docs:\n        return \"I'll forward this to a human agent.\"\n    return \" \".join(docs)\n\n\n# The top-level run carries app_version on every ticket.\n@ls.traceable(tags=[\"support-bot\"], metadata={\"app_version\": APP_VERSION})\ndef handle_ticket(query: str) -> str:\n    docs = retrieve(query)\n    return generate(query, docs)\n"
+    },
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "import langsmith as ls\n\nfrom src.support_bot import handle_ticket\nfrom src.tracing import call_extra, request_metadata\n\nTICKETS = {\n    \"acme\": [\n        (\"u-101\", \"enterprise\", \"How do I get a refund\", None),\n        (\"u-102\", \"free\", \"I forgot my password\", \"short-answers\"),\n    ],\n    \"globex\": [\n        (\"u-201\", \"pro\", \"Where is my invoice\", None),\n        (\"u-202\", \"free\", \"Can you integrate with my CRM\", None),\n    ],\n}\n\nfor tenant, tickets in TICKETS.items():\n    # Every run in this block, including nested steps, defaults to this tenant's metadata.\n    with ls.tracing_context(metadata=request_metadata(tenant)):\n        for user_id, plan, query, experiment in tickets:\n            extra = call_extra(user_id, plan, experiment)\n            reply = handle_ticket(query, langsmith_extra=extra)\n            print(f\"[{tenant}] {user_id} tags={extra['tags']} -> {reply}\")\n"
+    },
+    {
+     "path": "tests/test_tracing.py",
+     "lang": "py",
+     "code": "from src.tracing import call_extra, request_metadata\n\n\ndef test_priority_plan_is_tagged():\n    extra = call_extra(\"u-1\", \"enterprise\")\n    assert extra[\"tags\"] == [\"plan:enterprise\", \"priority\"]\n    assert extra[\"metadata\"] == {\"user_id\": \"u-1\", \"plan\": \"enterprise\"}\n\n\ndef test_experiment_only_when_set():\n    assert \"experiment\" not in call_extra(\"u-2\", \"free\")[\"metadata\"]\n    extra = call_extra(\"u-2\", \"free\", \"short-answers\")\n    assert extra[\"metadata\"][\"experiment\"] == \"short-answers\"\n    assert \"experiment\" in extra[\"tags\"]\n\n\ndef test_request_metadata_has_tenant():\n    assert request_metadata(\"acme\")[\"tenant\"] == \"acme\"\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "[acme] u-101 tags=['plan:enterprise', 'priority'] -> Refunds are processed within 5 business days.\n[acme] u-102 tags=['plan:free', 'experiment'] -> Reset your password from Settings > Security.\n[globex] u-201 tags=['plan:pro', 'priority'] -> Invoices are emailed on the 1st of each month.\n[globex] u-202 tags=['plan:free'] -> I'll forward this to a human agent."
+  },
+  "checkedAt": "2026-12-11T16:49:54.728Z"
+ },
  "ModelFeedbackSource": {
   "hard": {
    "title": "Validating model feedback sources",
@@ -10948,6 +11501,55 @@
    "output": "calls: 3\ntotal output tokens: 280\naudio: 12\nreasoning: 110\nuncategorized: 158"
   },
   "checkedAt": "2026-12-05T01:54:55.004Z"
+ },
+ "Pairwise evaluation": {
+  "hard": {
+   "title": "Pairwise judge with tie and malformed-output handling",
+   "summary": "Passes randomize_order explicitly, guards the evaluator against missing answers, ties and non-pair inputs, catches failures from evaluate(), and prints a tally that does not depend on position.",
+   "files": [
+    {
+     "path": "pairwise_eval.py",
+     "lang": "py",
+     "code": "import sys\n\nfrom langsmith import evaluate\n\nEXPERIMENTS = (\"prompt-v1\", \"prompt-v2\")\n\n# Counts outcome types only. With randomize_order=True the positions are\n# shuffled for each example, so 'first won' would not mean 'prompt-v1 won'.\ntally = {\"decided\": 0, \"tie\": 0, \"skipped\": 0}\n\n\ndef _answer(output) -> str:\n    # A run may have failed or returned a different shape, so default to \"\".\n    value = output.get(\"answer\") if isinstance(output, dict) else None\n    return value if isinstance(value, str) else \"\"\n\n\ndef ranked_preference(inputs: dict, outputs: list[dict]) -> list:\n    if len(outputs) != 2:\n        tally[\"skipped\"] += 1\n        return [0] * len(outputs)\n    first, second = _answer(outputs[0]), _answer(outputs[1])\n    if not first and not second:\n        # Neither side produced an answer, so there is nothing to rank.\n        tally[\"skipped\"] += 1\n        return [0, 0]\n    if len(first) == len(second):\n        tally[\"tie\"] += 1\n        return [0, 0]  # equal length: neither output is preferred\n    tally[\"decided\"] += 1\n    return [1, 0] if len(first) > len(second) else [0, 1]\n\n\ndef main() -> int:\n    print(f\"Comparing {EXPERIMENTS[0]} vs {EXPERIMENTS[1]} (randomize_order=True)\")\n    try:\n        evaluate(EXPERIMENTS, evaluators=[ranked_preference], randomize_order=True)\n    except Exception as exc:  # e.g. an experiment name that does not exist\n        print(f\"Pairwise evaluation failed: {exc}\", file=sys.stderr)\n        return 1\n    print(\"Comparative experiment created.\")\n    print(f\"decided={tally['decided']} tie={tally['tie']} skipped={tally['skipped']}\")\n    return 0\n\n\nif __name__ == \"__main__\":\n    sys.exit(main())\n"
+    }
+   ],
+   "run": "python pairwise_eval.py",
+   "output": "Comparing prompt-v1 vs prompt-v2 (randomize_order=True)\nComparative experiment created.\ndecided=17 tie=2 skipped=1"
+  },
+  "complex": {
+   "title": "Prompt A/B comparison CLI",
+   "summary": "Packages a coverage-based pairwise judge in a small project with config, a comparison service that enforces the two-experiment limit and points to evaluate_comparative(), a CLI, and unit tests that exercise the evaluator without calling LangSmith.",
+   "files": [
+    {
+     "path": "src/config.py",
+     "lang": "py",
+     "code": "# Experiments that are compared when the CLI gets no arguments.\nDEFAULT_EXPERIMENTS = (\"prompt-v1\", \"prompt-v2\")\n\n# Shuffle the outputs for each example to reduce position bias in the judge.\nRANDOMIZE_ORDER = True\n"
+    },
+    {
+     "path": "src/preferences.py",
+     "lang": "py",
+     "code": "import re\n\n_WORD = re.compile(r\"[a-z0-9]+\")\n\n\ndef _words(text: str) -> set[str]:\n    return set(_WORD.findall(text.lower()))\n\n\ndef _answer(output) -> str:\n    value = output.get(\"answer\") if isinstance(output, dict) else None\n    return value if isinstance(value, str) else \"\"\n\n\ndef score_answer(question: str, answer: str) -> tuple[int, int]:\n    # More overlap with the question wins first; shorter (more concise) breaks ties.\n    coverage = len(_words(question) & _words(answer))\n    return coverage, -len(answer)\n\n\ndef new_tally() -> dict:\n    # Outcome types only: positions are shuffled, so position is meaningless.\n    return {\"decided\": 0, \"tie\": 0, \"skipped\": 0}\n\n\ndef make_ranked_preference(tally: dict):\n    def ranked_preference(inputs: dict, outputs: list[dict]) -> list:\n        if len(outputs) != 2:\n            tally[\"skipped\"] += 1\n            return [0] * len(outputs)\n        first, second = _answer(outputs[0]), _answer(outputs[1])\n        if not first and not second:\n            tally[\"skipped\"] += 1\n            return [0, 0]\n        question = str(inputs.get(\"question\", \"\"))\n        s_first, s_second = score_answer(question, first), score_answer(question, second)\n        if s_first == s_second:\n            tally[\"tie\"] += 1\n            return [0, 0]\n        tally[\"decided\"] += 1\n        return [1, 0] if s_first > s_second else [0, 1]\n\n    return ranked_preference\n"
+    },
+    {
+     "path": "src/compare.py",
+     "lang": "py",
+     "code": "from langsmith import evaluate\n\nfrom src.config import RANDOMIZE_ORDER\nfrom src.preferences import make_ranked_preference, new_tally\n\n\ndef run_pairwise(experiments: list[str], randomize_order: bool = RANDOMIZE_ORDER):\n    if len(experiments) != 2:\n        # Pairwise evaluate() compares exactly two; more than two needs another API.\n        raise ValueError(\n            f\"got {len(experiments)} experiments; pairwise needs exactly 2 \"\n            \"(use evaluate_comparative() for more)\"\n        )\n    if experiments[0] == experiments[1]:\n        raise ValueError(\"cannot compare an experiment with itself\")\n\n    tally = new_tally()\n    result = evaluate(\n        (experiments[0], experiments[1]),\n        evaluators=[make_ranked_preference(tally)],\n        randomize_order=randomize_order,\n    )\n    return result, tally\n"
+    },
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "import argparse\nimport sys\n\nfrom src.compare import run_pairwise\nfrom src.config import DEFAULT_EXPERIMENTS, RANDOMIZE_ORDER\n\n\ndef main() -> int:\n    parser = argparse.ArgumentParser(description=\"Pairwise-compare two experiments\")\n    parser.add_argument(\"experiments\", nargs=\"*\", default=list(DEFAULT_EXPERIMENTS))\n    parser.add_argument(\"--fixed-order\", action=\"store_true\", help=\"disable randomize_order\")\n    args = parser.parse_args()\n\n    randomize = RANDOMIZE_ORDER and not args.fixed_order\n    print(f\"Comparing {' vs '.join(args.experiments)} (randomize_order={randomize})\")\n    try:\n        _, tally = run_pairwise(args.experiments, randomize_order=randomize)\n    except ValueError as exc:\n        print(f\"Invalid input: {exc}\", file=sys.stderr)\n        return 2\n    except Exception as exc:  # network or unknown-experiment errors from LangSmith\n        print(f\"Pairwise evaluation failed: {exc}\", file=sys.stderr)\n        return 1\n\n    total = sum(tally.values())\n    print(f\"Ranked {total} examples\")\n    for outcome, count in tally.items():\n        print(f\"  {outcome:<8}{count}\")\n    print(\"Open the comparative experiment in LangSmith for per-example preferences.\")\n    return 0\n\n\nif __name__ == \"__main__\":\n    sys.exit(main())\n"
+    },
+    {
+     "path": "tests/test_preferences.py",
+     "lang": "py",
+     "code": "from src.preferences import make_ranked_preference, new_tally\n\n\ndef test_prefers_answer_covering_the_question():\n    tally = new_tally()\n    judge = make_ranked_preference(tally)\n    inputs = {\"question\": \"What is the capital of France?\"}\n    outputs = [{\"answer\": \"I am not sure.\"}, {\"answer\": \"The capital of France is Paris.\"}]\n    assert judge(inputs, outputs) == [0, 1]\n    assert tally[\"decided\"] == 1\n\n\ndef test_identical_answers_tie():\n    tally = new_tally()\n    judge = make_ranked_preference(tally)\n    same = {\"answer\": \"Paris\"}\n    assert judge({\"question\": \"capital?\"}, [same, same]) == [0, 0]\n    assert tally[\"tie\"] == 1\n\n\ndef test_missing_answers_are_skipped():\n    tally = new_tally()\n    judge = make_ranked_preference(tally)\n    assert judge({}, [{}, {\"answer\": None}]) == [0, 0]\n    assert tally[\"skipped\"] == 1\n"
+    }
+   ],
+   "run": "python main.py prompt-v1 prompt-v2",
+   "output": "Comparing prompt-v1 vs prompt-v2 (randomize_order=True)\nRanked 20 examples\n  decided 16\n  tie     3\n  skipped 1\nOpen the comparative experiment in LangSmith for per-example preferences."
+  },
+  "checkedAt": "2026-12-11T16:51:03.666Z"
  },
  "parse_hub_identifier": {
   "hard": {
@@ -11159,6 +11761,99 @@
   },
   "checkedAt": "2026-12-05T01:55:08.276Z"
  },
+ "pull_prompt": {
+  "hard": {
+   "title": "Pinned prompt loader with template-only and model-bound modes",
+   "summary": "Builds the \"name[:commit-or-tag]\" reference from an environment variable, pulls the prompt both with and without include_model, and fails with a clear message when the pinned version cannot be loaded.",
+   "files": [
+    {
+     "path": "pull_pinned.py",
+     "lang": "py",
+     "code": "import os\nimport sys\n\nfrom langsmith import Client\n\nPROMPT_NAME = \"joke-generator-with-model\"\n# Pin a tag or commit hash in production for reproducibility.\n# An empty value means \"use the latest version\".\nPINNED_REF = os.environ.get(\"JOKE_PROMPT_REF\", \"\")\n\n\ndef prompt_identifier(name: str, ref: str) -> str:\n    # Follows the card's syntax: \"name[:commit-or-tag]\"\n    return f\"{name}:{ref}\" if ref else name\n\n\ndef pull(client: Client, include_model: bool):\n    ident = prompt_identifier(PROMPT_NAME, PINNED_REF)\n    try:\n        return ident, client.pull_prompt(ident, include_model=include_model)\n    except Exception as err:\n        # Do not silently fall back to latest: that would defeat pinning.\n        print(f\"Failed to pull {ident!r}: {type(err).__name__}: {err}\", file=sys.stderr)\n        sys.exit(1)\n\n\ndef main() -> None:\n    client = Client()\n    inputs = {\"topic\": \"cats\"}\n\n    # include_model=False (the default) returns only the ChatPromptTemplate.\n    ident, template = pull(client, include_model=False)\n    print(f\"Template from {ident}:\")\n    for message in template.invoke(inputs).to_messages():\n        print(f\"  [{message.type}] {message.content}\")\n\n    # include_model=True returns prompt | model, ready to invoke.\n    ident, chain = pull(client, include_model=True)\n    result = chain.invoke(inputs)\n    # A chat model returns a message; show its text if it has one.\n    print(f\"Model output from {ident}:\")\n    print(f\"  {getattr(result, 'content', result)}\")\n\n\nif __name__ == \"__main__\":\n    main()\n"
+    }
+   ],
+   "run": "JOKE_PROMPT_REF=prod python pull_pinned.py",
+   "output": "Template from joke-generator-with-model:prod:\n  [system] You are a comedian who writes short, family-friendly jokes.\n  [human] Tell me a joke about cats\nModel output from joke-generator-with-model:prod:\n  Why did the cat sit on the computer? To keep an eye on the mouse!"
+  },
+  "complex": {
+   "title": "Joke service with per-environment pinned prompts",
+   "summary": "Wraps pull_prompt in a cached loader driven by per-environment pinned refs, so a small CLI joke service runs a reproducible prompt+model chain in production and the latest version in development.",
+   "files": [
+    {
+     "path": "config.py",
+     "lang": "py",
+     "code": "import os\n\n# Which environment we run in decides which prompt version is used.\nAPP_ENV = os.environ.get(\"APP_ENV\", \"development\")\n\n# Production pins a tag (or commit hash) for reproducibility;\n# development uses the latest version (empty ref).\nPROMPT_REFS = {\n    \"production\": {\"joke-generator-with-model\": \"prod\"},\n    \"development\": {\"joke-generator-with-model\": \"\"},\n}\n\n\ndef ref_for(prompt_name: str) -> str:\n    return PROMPT_REFS.get(APP_ENV, {}).get(prompt_name, \"\")\n"
+    },
+    {
+     "path": "prompt_loader.py",
+     "lang": "py",
+     "code": "from functools import lru_cache\n\nfrom langsmith import Client\n\nimport config\n\n_client = Client()\n\n\nclass PromptLoadError(RuntimeError):\n    pass\n\n\ndef identifier(prompt_name: str) -> str:\n    ref = config.ref_for(prompt_name)\n    # Card syntax: \"name[:commit-or-tag]\"\n    return f\"{prompt_name}:{ref}\" if ref else prompt_name\n\n\n@lru_cache(maxsize=32)\ndef _pull(ident: str, include_model: bool):\n    # Cached so repeated requests do not re-download the same version.\n    return _client.pull_prompt(ident, include_model=include_model)\n\n\ndef load_chain(prompt_name: str):\n    \"\"\"Return prompt | model, ready to invoke.\"\"\"\n    ident = identifier(prompt_name)\n    try:\n        return ident, _pull(ident, True)\n    except Exception as err:\n        raise PromptLoadError(f\"cannot load {ident!r}: {err}\") from err\n\n\ndef load_template(prompt_name: str):\n    \"\"\"Return only the ChatPromptTemplate (include_model=False).\"\"\"\n    ident = identifier(prompt_name)\n    try:\n        return ident, _pull(ident, False)\n    except Exception as err:\n        raise PromptLoadError(f\"cannot load {ident!r}: {err}\") from err\n"
+    },
+    {
+     "path": "joke_service.py",
+     "lang": "py",
+     "code": "from dataclasses import dataclass\n\nfrom prompt_loader import load_chain, load_template\n\nPROMPT_NAME = \"joke-generator-with-model\"\n\n\n@dataclass\nclass Joke:\n    topic: str\n    text: str\n    prompt_version: str\n\n\ndef tell_joke(topic: str) -> Joke:\n    topic = topic.strip()\n    if not topic:\n        raise ValueError(\"topic must not be empty\")\n    ident, chain = load_chain(PROMPT_NAME)\n    result = chain.invoke({\"topic\": topic})\n    # Chat models return a message object; keep just its text.\n    text = getattr(result, \"content\", str(result))\n    return Joke(topic=topic, text=text, prompt_version=ident)\n\n\ndef preview_prompt(topic: str) -> list[str]:\n    # Useful for debugging: render the template without calling the model.\n    _, template = load_template(PROMPT_NAME)\n    messages = template.invoke({\"topic\": topic}).to_messages()\n    return [f\"[{m.type}] {m.content}\" for m in messages]\n"
+    },
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "import sys\n\nimport config\nfrom joke_service import preview_prompt, tell_joke\nfrom prompt_loader import PromptLoadError\n\n\ndef main(argv: list[str]) -> int:\n    topics = argv or [\"cats\", \"coffee\"]\n    print(f\"env={config.APP_ENV}\")\n\n    try:\n        for line in preview_prompt(topics[0]):\n            print(f\"preview {line}\")\n        for topic in topics:\n            joke = tell_joke(topic)\n            print(f\"{joke.topic} ({joke.prompt_version}): {joke.text}\")\n    except PromptLoadError as err:\n        print(f\"error: {err}\", file=sys.stderr)\n        return 1\n    except ValueError as err:\n        print(f\"bad input: {err}\", file=sys.stderr)\n        return 2\n    return 0\n\n\nif __name__ == \"__main__\":\n    sys.exit(main(sys.argv[1:]))\n"
+    }
+   ],
+   "run": "APP_ENV=production python main.py cats coffee",
+   "output": "env=production\npreview [system] You are a comedian who writes short, family-friendly jokes.\npreview [human] Tell me a joke about cats\ncats (joke-generator-with-model:prod): Why did the cat sit on the computer? To keep an eye on the mouse!\ncoffee (joke-generator-with-model:prod): Why did the coffee file a police report? It got mugged."
+  },
+  "checkedAt": "2026-12-11T16:50:49.491Z"
+ },
+ "push_prompt": {
+  "hard": {
+   "title": "Pushing a prompt alone and a prompt bundled with its model",
+   "summary": "Pushes the same template twice: once as a bare prompt and once as prompt | model so the model settings are saved too. It checks inputs and credentials first, reports push failures without crashing, and prints each commit URL.",
+   "files": [
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "import os\nimport sys\n\nfrom langchain_core.prompts import ChatPromptTemplate\nfrom langchain_openai import ChatOpenAI\nfrom langsmith import Client\n\n\ndef push(client: Client, identifier: str, obj) -> str | None:\n    \"\"\"Push one prompt object and return the commit URL, or None on failure.\"\"\"\n    if not identifier.strip():\n        raise ValueError(\"prompt identifier must not be empty\")\n    try:\n        # Each successful push creates a new commit and returns its URL.\n        return client.push_prompt(identifier, object=obj)\n    except Exception as exc:  # auth, network or API errors surface here\n        print(f\"push failed for {identifier!r}: {exc}\", file=sys.stderr)\n        return None\n\n\ndef main() -> None:\n    # Fail early with a clear message instead of a deep stack trace.\n    for var in (\"LANGSMITH_API_KEY\", \"OPENAI_API_KEY\"):\n        if not os.environ.get(var):\n            sys.exit(f\"Set {var} before running this script.\")\n\n    client = Client()\n    prompt = ChatPromptTemplate.from_messages(\n        [\n            (\"system\", \"You are a concise comedian. Keep jokes under 30 words.\"),\n            (\"human\", \"Tell me a joke about {topic}\"),\n        ]\n    )\n\n    # 1) The prompt on its own: only the messages and variables are saved.\n    prompt_url = push(client, \"joke-generator\", prompt)\n\n    # 2) prompt | model: the model and its settings are saved with the prompt.\n    model = ChatOpenAI(model=\"gpt-4o-mini\", temperature=0.9)\n    chain_url = push(client, \"joke-generator-with-model\", prompt | model)\n\n    results = {\"prompt only\": prompt_url, \"prompt | model\": chain_url}\n    for label, url in results.items():\n        status = url if url else \"FAILED (see stderr)\"\n        print(f\"{label:<15} -> {status}\")\n\n    # A non-zero exit lets CI notice that a push failed.\n    if not all(results.values()):\n        sys.exit(1)\n\n\nif __name__ == \"__main__\":\n    main()\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "prompt only     -> https://smith.langchain.com/prompts/joke-generator/3f9a1c2e\nprompt | model  -> https://smith.langchain.com/prompts/joke-generator-with-model/8b41d07a"
+  },
+  "complex": {
+   "title": "Config-driven prompt catalog publisher",
+   "summary": "A small project keeps its prompts in a JSON catalog, builds each entry as a prompt or a prompt | model, and publishes them all with push_prompt. It supports dry runs, collects a per-prompt result report and is unit-tested with a fake client.",
+   "files": [
+    {
+     "path": "prompts_config.json",
+     "lang": "json",
+     "code": "{\n  \"prompts\": [\n    {\n      \"name\": \"support-triage\",\n      \"system\": \"Classify the customer message as billing, bug or other.\",\n      \"template\": \"Message: {message}\"\n    },\n    {\n      \"name\": \"release-notes-writer\",\n      \"system\": \"You turn commit messages into friendly release notes.\",\n      \"template\": \"Commits:\\n{commits}\",\n      \"model\": \"gpt-4o-mini\",\n      \"temperature\": 0.3\n    }\n  ]\n}\n"
+    },
+    {
+     "path": "src/catalog.py",
+     "lang": "py",
+     "code": "import json\nfrom dataclasses import dataclass\nfrom pathlib import Path\n\nfrom langchain_core.prompts import ChatPromptTemplate\n\n\n@dataclass\nclass PromptEntry:\n    name: str\n    system: str\n    template: str\n    model: str | None = None\n    temperature: float = 0.0\n\n    def build(self):\n        \"\"\"Return a ChatPromptTemplate, or prompt | model when a model is configured.\"\"\"\n        prompt = ChatPromptTemplate.from_messages(\n            [(\"system\", self.system), (\"human\", self.template)]\n        )\n        if self.model is None:\n            return prompt\n        # Imported lazily so prompt-only catalogs don't need OpenAI credentials.\n        from langchain_openai import ChatOpenAI\n\n        # Piping into the model makes push_prompt save the model settings too.\n        return prompt | ChatOpenAI(model=self.model, temperature=self.temperature)\n\n\ndef load_catalog(path: str | Path) -> list[PromptEntry]:\n    data = json.loads(Path(path).read_text())\n    entries = [PromptEntry(**raw) for raw in data[\"prompts\"]]\n    names = [e.name for e in entries]\n    duplicates = {n for n in names if names.count(n) > 1}\n    if duplicates:\n        raise ValueError(f\"duplicate prompt names in catalog: {sorted(duplicates)}\")\n    return entries\n"
+    },
+    {
+     "path": "src/publisher.py",
+     "lang": "py",
+     "code": "from dataclasses import dataclass\n\nfrom src.catalog import PromptEntry\n\n\n@dataclass\nclass PublishResult:\n    name: str\n    url: str | None\n    error: str | None = None\n\n    @property\n    def ok(self) -> bool:\n        return self.error is None\n\n\ndef publish_all(client, entries: list[PromptEntry], dry_run: bool = False) -> list[PublishResult]:\n    \"\"\"Push every catalog entry. Each push becomes a new commit in LangSmith.\"\"\"\n    results: list[PublishResult] = []\n    for entry in entries:\n        try:\n            obj = entry.build()\n            if dry_run:\n                # Build to validate the entry, but skip the network call.\n                results.append(PublishResult(entry.name, url=None))\n                continue\n            url = client.push_prompt(entry.name, object=obj)\n            results.append(PublishResult(entry.name, url=url))\n        except Exception as exc:\n            # One bad entry must not stop the rest of the catalog from publishing.\n            results.append(PublishResult(entry.name, url=None, error=str(exc)))\n    return results\n"
+    },
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "import argparse\nimport sys\n\nfrom langsmith import Client\n\nfrom src.catalog import load_catalog\nfrom src.publisher import publish_all\n\n\ndef main() -> None:\n    parser = argparse.ArgumentParser(description=\"Publish the prompt catalog to LangSmith\")\n    parser.add_argument(\"--config\", default=\"prompts_config.json\")\n    parser.add_argument(\"--dry-run\", action=\"store_true\")\n    args = parser.parse_args()\n\n    entries = load_catalog(args.config)\n    # A dry run never calls the API, so it needs no client.\n    client = None if args.dry_run else Client()\n    results = publish_all(client, entries, dry_run=args.dry_run)\n\n    for r in results:\n        if not r.ok:\n            print(f\"[FAIL] {r.name}: {r.error}\")\n        elif r.url:\n            print(f\"[OK]   {r.name} -> {r.url}\")\n        else:\n            print(f\"[DRY]  {r.name} validated\")\n\n    failed = sum(not r.ok for r in results)\n    print(f\"{len(results) - failed}/{len(results)} prompts processed\")\n    sys.exit(1 if failed else 0)\n\n\nif __name__ == \"__main__\":\n    main()\n"
+    },
+    {
+     "path": "tests/test_publisher.py",
+     "lang": "py",
+     "code": "from src.catalog import PromptEntry\nfrom src.publisher import publish_all\n\n\nclass FakeClient:\n    \"\"\"Mimics client.push_prompt(prompt_identifier, object=...) returning a URL.\"\"\"\n\n    def __init__(self, fail_on: str | None = None):\n        self.fail_on = fail_on\n        self.pushed = []\n\n    def push_prompt(self, prompt_identifier, object):\n        if prompt_identifier == self.fail_on:\n            raise RuntimeError(\"simulated API error\")\n        self.pushed.append((prompt_identifier, object))\n        return f\"https://smith.langchain.com/prompts/{prompt_identifier}/abc123\"\n\n\nENTRIES = [\n    PromptEntry(name=\"a\", system=\"sys\", template=\"{x}\"),\n    PromptEntry(name=\"b\", system=\"sys\", template=\"{y}\"),\n]\n\n\ndef test_pushes_every_entry_and_returns_urls():\n    client = FakeClient()\n    results = publish_all(client, ENTRIES)\n    assert [r.url for r in results] == [\n        \"https://smith.langchain.com/prompts/a/abc123\",\n        \"https://smith.langchain.com/prompts/b/abc123\",\n    ]\n    assert len(client.pushed) == 2\n\n\ndef test_one_failure_does_not_stop_others():\n    results = publish_all(FakeClient(fail_on=\"a\"), ENTRIES)\n    assert not results[0].ok and results[1].ok\n\n\ndef test_dry_run_skips_push():\n    client = FakeClient()\n    results = publish_all(client, ENTRIES, dry_run=True)\n    assert client.pushed == [] and all(r.ok for r in results)\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "[OK]   support-triage -> https://smith.langchain.com/prompts/support-triage/5d2e9b11\n[OK]   release-notes-writer -> https://smith.langchain.com/prompts/release-notes-writer/c07f3a64\n2/2 prompts processed"
+  },
+  "checkedAt": "2026-12-11T16:50:54.437Z"
+ },
  "pytest_load_initial_conftests": {
   "hard": {
    "title": "Startup args hook with pytest 8 version guard",
@@ -11344,6 +12039,50 @@
    "output": "(Rich-formatted results for the 6 marked evaluation cases; no '.' progress characters)\n==================== summarizer eval coverage ====================\nLangSmith output flag: True\nevaluation cases tracked: 6\nunit tests not tracked: test_empty_text_gives_empty_summary, test_invalid_budget_rejected\n==================== 8 passed in 0.15s ===================="
   },
   "checkedAt": "2026-12-04T03:05:03.691Z"
+ },
+ "pytest.mark.langsmith": {
+  "hard": {
+   "title": "Parametrized division checks with an error-path case",
+   "summary": "Goes beyond a single hard-coded test by running several parametrized cases through one @pytest.mark.langsmith test. It logs the division-by-zero edge case as an output instead of letting it crash, and records two separate feedback scores per case.",
+   "files": [
+    {
+     "path": "test_safe_divide.py",
+     "lang": "py",
+     "code": "import math\n\nimport pytest\nfrom langsmith import testing as t\n\n\ndef safe_divide(a: float, b: float) -> float:\n    if b == 0:\n        raise ZeroDivisionError(\"b must be non-zero\")\n    return a / b\n\n\n# Each case becomes one tracked example in the LangSmith test suite.\nCASES = [\n    ({\"a\": 10, \"b\": 2}, {\"quotient\": 5.0, \"error\": None}),\n    ({\"a\": 1, \"b\": 3}, {\"quotient\": 1 / 3, \"error\": None}),\n    ({\"a\": -9, \"b\": 3}, {\"quotient\": -3.0, \"error\": None}),\n    # Edge case: the expected outcome is an error, not a number.\n    ({\"a\": 7, \"b\": 0}, {\"quotient\": None, \"error\": \"ZeroDivisionError\"}),\n]\n\n\n@pytest.mark.langsmith\n@pytest.mark.parametrize(\"inputs, expected\", CASES)\ndef test_safe_divide(inputs: dict, expected: dict) -> None:\n    t.log_inputs(inputs)\n    t.log_reference_outputs(expected)\n\n    # Catch the error so the run still logs outputs and feedback.\n    try:\n        quotient = safe_divide(**inputs)\n        error = None\n    except ZeroDivisionError as exc:\n        quotient = None\n        error = type(exc).__name__\n\n    t.log_outputs({\"quotient\": quotient, \"error\": error})\n\n    error_matches = error == expected[\"error\"]\n    if expected[\"quotient\"] is None:\n        value_matches = quotient is None\n    else:\n        # Compare floats with a tolerance: 1/3 is not exact.\n        value_matches = quotient is not None and math.isclose(\n            quotient, expected[\"quotient\"]\n        )\n\n    # Two feedback keys show up as separate columns in the experiment.\n    t.log_feedback(key=\"error_matches\", score=error_matches)\n    t.log_feedback(key=\"value_close\", score=value_matches)\n\n    assert error_matches and value_matches\n"
+    }
+   ],
+   "run": "LANGSMITH_TEST_SUITE=safe-divide pytest test_safe_divide.py --langsmith-output",
+   "output": "test_safe_divide.py::test_safe_divide[inputs0-expected0] PASSED\ntest_safe_divide.py::test_safe_divide[inputs1-expected1] PASSED\ntest_safe_divide.py::test_safe_divide[inputs2-expected2] PASSED\ntest_safe_divide.py::test_safe_divide[inputs3-expected3] PASSED\n(LangSmith results table for suite 'safe-divide': 4 tests, feedback error_matches and value_close)\n4 passed"
+  },
+  "complex": {
+   "title": "Support-ticket router evaluated as a LangSmith experiment",
+   "summary": "Turns pytest.mark.langsmith into a regression eval for a real feature. A keyword-based ticket router is tested against a JSON dataset, with per-field feedback scores. A run script switches between a synced suite and local-only mode, and caches HTTP calls.",
+   "files": [
+    {
+     "path": "src/router.py",
+     "lang": "py",
+     "code": "\"\"\"Routes incoming support tickets to a team with a priority.\"\"\"\n\nCATEGORY_KEYWORDS = {\n    \"billing\": [\"invoice\", \"refund\", \"charge\", \"payment\"],\n    \"technical\": [\"error\", \"crash\", \"bug\", \"login\", \"timeout\"],\n    \"account\": [\"password\", \"email\", \"delete my account\", \"username\"],\n}\n\nURGENT_WORDS = [\"urgent\", \"asap\", \"down\", \"immediately\"]\n\n\ndef route_ticket(subject: str, body: str) -> dict:\n    text = f\"{subject} {body}\".lower()\n\n    # Pick the category with the most keyword hits; fall back to 'general'.\n    scores = {\n        cat: sum(word in text for word in words)\n        for cat, words in CATEGORY_KEYWORDS.items()\n    }\n    best = max(scores, key=scores.get)\n    category = best if scores[best] > 0 else \"general\"\n\n    priority = \"high\" if any(w in text for w in URGENT_WORDS) else \"normal\"\n    return {\"category\": category, \"priority\": priority}\n"
+    },
+    {
+     "path": "tests/data/tickets.json",
+     "lang": "json",
+     "code": "[\n  {\n    \"subject\": \"Double charge on my card\",\n    \"body\": \"I see two payments for the same invoice, please refund one.\",\n    \"expected\": {\"category\": \"billing\", \"priority\": \"normal\"}\n  },\n  {\n    \"subject\": \"App is down\",\n    \"body\": \"Login fails with a timeout error, need this fixed ASAP.\",\n    \"expected\": {\"category\": \"technical\", \"priority\": \"high\"}\n  },\n  {\n    \"subject\": \"Forgot password\",\n    \"body\": \"The reset email never arrives.\",\n    \"expected\": {\"category\": \"account\", \"priority\": \"normal\"}\n  },\n  {\n    \"subject\": \"Feature idea\",\n    \"body\": \"It would be nice to have a dark theme.\",\n    \"expected\": {\"category\": \"general\", \"priority\": \"normal\"}\n  },\n  {\n    \"subject\": \"URGENT: crash on startup\",\n    \"body\": \"The desktop app crashes immediately after the splash screen.\",\n    \"expected\": {\"category\": \"technical\", \"priority\": \"high\"}\n  }\n]\n"
+    },
+    {
+     "path": "tests/test_router.py",
+     "lang": "py",
+     "code": "import json\nfrom pathlib import Path\n\nimport pytest\nfrom langsmith import testing as t\n\nfrom src.router import route_ticket\n\nDATA_FILE = Path(__file__).parent / \"data\" / \"tickets.json\"\nTICKETS = json.loads(DATA_FILE.read_text())\n\n\n# The ticket subject as the test id keeps the results table readable.\n@pytest.mark.langsmith\n@pytest.mark.parametrize(\"ticket\", TICKETS, ids=[t_[\"subject\"] for t_ in TICKETS])\ndef test_route_ticket(ticket: dict) -> None:\n    t.log_inputs({\"subject\": ticket[\"subject\"], \"body\": ticket[\"body\"]})\n    t.log_reference_outputs(ticket[\"expected\"])\n\n    result = route_ticket(ticket[\"subject\"], ticket[\"body\"])\n    t.log_outputs(result)\n\n    category_ok = result[\"category\"] == ticket[\"expected\"][\"category\"]\n    priority_ok = result[\"priority\"] == ticket[\"expected\"][\"priority\"]\n\n    # Separate feedback keys show which field regressed, not only pass/fail.\n    t.log_feedback(key=\"category_correct\", score=category_ok)\n    t.log_feedback(key=\"priority_correct\", score=priority_ok)\n\n    # Only a wrong team fails the build; priority is tracked as feedback.\n    assert category_ok, f\"routed to {result['category']}\"\n\n\n@pytest.mark.langsmith\ndef test_empty_ticket_goes_to_general() -> None:\n    # Edge case: no text at all must not crash and must land in 'general'.\n    t.log_inputs({\"subject\": \"\", \"body\": \"\"})\n    t.log_reference_outputs({\"category\": \"general\", \"priority\": \"normal\"})\n    result = route_ticket(\"\", \"\")\n    t.log_outputs(result)\n    t.log_feedback(key=\"category_correct\", score=result[\"category\"] == \"general\")\n    assert result == {\"category\": \"general\", \"priority\": \"normal\"}\n"
+    },
+    {
+     "path": "run_evals.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\n# Usage: ./run_evals.sh          -> sync results to LangSmith\n#        ./run_evals.sh local    -> run without syncing\nset -euo pipefail\n\n# Lets tests import src.router from the project root.\nexport PYTHONPATH=\"$(pwd)\"\n\n# Results are grouped under this test suite in LangSmith.\nexport LANGSMITH_TEST_SUITE=\"ticket-router\"\n\n# Caches HTTP calls made during tests in this directory.\nexport LANGSMITH_TEST_CACHE=\"tests/cassettes\"\n\nif [[ \"${1:-}\" == \"local\" ]]; then\n  # Run locally without syncing results to LangSmith.\n  export LANGSMITH_TEST_TRACKING=false\nfi\n\n# --langsmith-output prints a results table instead of plain dots.\npytest tests/test_router.py --langsmith-output\n"
+    }
+   ],
+   "run": "bash run_evals.sh",
+   "output": "(LangSmith results table for suite 'ticket-router')\ntest_route_ticket[Double charge on my card]   passed  category_correct=1 priority_correct=1\ntest_route_ticket[App is down]                passed  category_correct=1 priority_correct=1\ntest_route_ticket[Forgot password]            passed  category_correct=1 priority_correct=1\ntest_route_ticket[Feature idea]               passed  category_correct=1 priority_correct=1\ntest_route_ticket[URGENT: crash on startup]   passed  category_correct=1 priority_correct=1\ntest_empty_ticket_goes_to_general             passed  category_correct=1\n6 passed"
+  },
+  "checkedAt": "2026-12-11T16:51:10.131Z"
  },
  "raise_for_status_with_text": {
   "hard": {
@@ -13174,6 +13913,55 @@
   },
   "checkedAt": "2026-12-04T03:06:32.821Z"
  },
+ "traceable": {
+  "hard": {
+   "title": "Traced FAQ answerer with nested spans and captured failures",
+   "summary": "Uses all four traceable options (name, run_type, metadata, tags) across retriever, prompt, llm and chain spans, and shows that an exception raised inside a traced function is captured on its span but still reaches the caller to handle.",
+   "files": [
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "from langsmith import traceable\n\nDOCS = {\n    \"refund\": \"Refunds are issued within 5 business days.\",\n    \"shipping\": \"Standard shipping takes 3-7 days.\",\n}\n\n\n@traceable(run_type=\"retriever\", name=\"faq-lookup\", tags=[\"faq\"])\ndef retrieve(query: str) -> list[str]:\n    # Raising here records the error on the 'faq-lookup' span; the exception still propagates.\n    if not query.strip():\n        raise ValueError(\"query must not be empty\")\n    words = set(query.lower().split())\n    return [text for key, text in DOCS.items() if key in words]\n\n\n@traceable(run_type=\"prompt\", name=\"build-prompt\")\ndef build_prompt(query: str, docs: list[str]) -> str:\n    return f\"Question: {query}\\nContext: {' '.join(docs)}\"\n\n\n# Static metadata is attached to every span this function produces.\n@traceable(run_type=\"llm\", name=\"fake-llm\", metadata={\"model\": \"rule-based-v1\"})\ndef generate(prompt: str) -> str:\n    # Stand-in for a model call: echo the context line back as the answer.\n    return prompt.split(\"Context: \", 1)[1]\n\n\n# The parent span: retrieve/build_prompt/generate become its children automatically.\n@traceable(\n    run_type=\"chain\",\n    name=\"faq-answer\",\n    tags=[\"faq\", \"demo\"],\n    metadata={\"environment\": \"local\"},\n)\ndef answer(query: str) -> str:\n    docs = retrieve(query)\n    if not docs:\n        # Edge case: nothing retrieved, so skip the llm span entirely.\n        return \"Sorry, I don't know.\"\n    return generate(build_prompt(query, docs))\n\n\nqueries = [\n    \"How long does shipping take\",\n    \"refund policy please\",\n    \"Can I pay in bitcoin\",\n    \"   \",\n]\n\nfor q in queries:\n    try:\n        print(f\"{q!r} -> {answer(q)}\")\n    except ValueError as exc:\n        # The failed 'faq-answer' trace keeps the error; our app decides how to react.\n        print(f\"{q!r} -> error: {exc}\")\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "'How long does shipping take' -> Standard shipping takes 3-7 days.\n'refund policy please' -> Refunds are issued within 5 business days.\n'Can I pay in bitcoin' -> Sorry, I don't know.\n'   ' -> error: query must not be empty"
+  },
+  "complex": {
+   "title": "Traced support-ticket triage service",
+   "summary": "Builds a small multi-module triage pipeline in which shared config drives tags and metadata, every step is a typed span nested under per-ticket and per-batch chains, and invalid tickets fail without stopping the batch.",
+   "files": [
+    {
+     "path": "triage/config.py",
+     "lang": "py",
+     "code": "# Shared telemetry attributes so every span can be filtered the same way in LangSmith.\nAPP_METADATA = {\"service\": \"support-triage\", \"environment\": \"staging\"}\nBASE_TAGS = [\"support\", \"triage\"]\n\nCATEGORY_KEYWORDS = {\n    \"billing\": [\"invoice\", \"charge\", \"refund\"],\n    \"technical\": [\"error\", \"crash\", \"login\"],\n    \"account\": [\"password\", \"email\", \"delete\"],\n}\n\nOWNERS = {\n    \"billing\": \"finance-team\",\n    \"technical\": \"platform-team\",\n    \"account\": \"identity-team\",\n    \"general\": \"frontline-team\",\n}\n"
+    },
+    {
+     "path": "triage/steps.py",
+     "lang": "py",
+     "code": "from langsmith import traceable\n\nfrom triage.config import APP_METADATA, BASE_TAGS, CATEGORY_KEYWORDS, OWNERS\n\n\n@traceable(run_type=\"tool\", name=\"normalize-ticket\", tags=BASE_TAGS)\ndef normalize(text: str) -> str:\n    cleaned = \" \".join(text.split()).lower()\n    if not cleaned:\n        # Recorded as an error on this span, then propagated to the caller.\n        raise ValueError(\"ticket text is empty\")\n    return cleaned\n\n\n@traceable(\n    run_type=\"tool\",\n    name=\"classify-ticket\",\n    tags=BASE_TAGS + [\"classifier\"],\n    metadata={**APP_METADATA, \"strategy\": \"keyword\"},\n)\ndef classify(text: str) -> str:\n    scores = {\n        category: sum(word in text for word in keywords)\n        for category, keywords in CATEGORY_KEYWORDS.items()\n    }\n    best = max(scores, key=scores.get)\n    return best if scores[best] > 0 else \"general\"\n\n\n@traceable(run_type=\"retriever\", name=\"owner-lookup\", tags=BASE_TAGS)\ndef find_owner(category: str) -> str:\n    return OWNERS[category]\n\n\n@traceable(\n    run_type=\"llm\",\n    name=\"reply-drafter\",\n    metadata={**APP_METADATA, \"model\": \"template-v2\"},\n)\ndef draft_reply(category: str, owner: str) -> str:\n    # Deterministic stand-in for a model call, traced as an llm span.\n    return f\"Thanks for reaching out! Your {category} request was routed to {owner}.\"\n"
+    },
+    {
+     "path": "triage/pipeline.py",
+     "lang": "py",
+     "code": "from dataclasses import dataclass\n\nfrom langsmith import traceable\n\nfrom triage.config import APP_METADATA, BASE_TAGS\nfrom triage.steps import classify, draft_reply, find_owner, normalize\n\n\n@dataclass\nclass TriageResult:\n    ticket_id: str\n    category: str\n    owner: str\n    reply: str\n\n\n# One span per ticket; the four step spans nest beneath it.\n@traceable(run_type=\"chain\", name=\"triage-ticket\", tags=BASE_TAGS, metadata=APP_METADATA)\ndef triage_ticket(ticket_id: str, text: str) -> TriageResult:\n    cleaned = normalize(text)\n    category = classify(cleaned)\n    owner = find_owner(category)\n    return TriageResult(ticket_id, category, owner, draft_reply(category, owner))\n\n\n# Top-level span: a whole batch becomes one trace tree in LangSmith.\n@traceable(\n    run_type=\"chain\",\n    name=\"triage-batch\",\n    tags=BASE_TAGS + [\"batch\"],\n    metadata=APP_METADATA,\n)\ndef triage_batch(tickets: list[tuple[str, str]]) -> dict:\n    results: list[TriageResult] = []\n    failures: list[tuple[str, str]] = []\n    for ticket_id, text in tickets:\n        try:\n            results.append(triage_ticket(ticket_id, text))\n        except ValueError as exc:\n            # The failing ticket's span keeps its error; the batch keeps going.\n            failures.append((ticket_id, str(exc)))\n    return {\"results\": results, \"failures\": failures}\n"
+    },
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "from triage.pipeline import triage_batch\n\nTICKETS = [\n    (\"T-101\", \"I was charged twice on my invoice\"),\n    (\"T-102\", \"App shows an ERROR after login\"),\n    (\"T-103\", \"   \"),\n    (\"T-104\", \"Do you have a dark mode?\"),\n    (\"T-105\", \"Please delete my account email\"),\n]\n\nif __name__ == \"__main__\":\n    report = triage_batch(TICKETS)\n    for r in report[\"results\"]:\n        print(f\"{r.ticket_id} [{r.category} -> {r.owner}] {r.reply}\")\n    for ticket_id, reason in report[\"failures\"]:\n        print(f\"Failed: {ticket_id}: {reason}\")\n"
+    },
+    {
+     "path": "tests/test_pipeline.py",
+     "lang": "py",
+     "code": "import pytest\n\nfrom triage.pipeline import triage_batch, triage_ticket\n\n\ndef test_decorated_function_returns_normal_result():\n    # traceable does not change the return value of the wrapped function.\n    result = triage_ticket(\"T-1\", \"Login crash on startup\")\n    assert result.category == \"technical\"\n    assert result.owner == \"platform-team\"\n\n\ndef test_errors_still_propagate_from_traced_function():\n    with pytest.raises(ValueError, match=\"ticket text is empty\"):\n        triage_ticket(\"T-2\", \"\")\n\n\ndef test_batch_isolates_failures():\n    report = triage_batch([(\"A\", \"refund please\"), (\"B\", \"  \")])\n    assert [r.ticket_id for r in report[\"results\"]] == [\"A\"]\n    assert report[\"failures\"] == [(\"B\", \"ticket text is empty\")]\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "T-101 [billing -> finance-team] Thanks for reaching out! Your billing request was routed to finance-team.\nT-102 [technical -> platform-team] Thanks for reaching out! Your technical request was routed to platform-team.\nT-104 [general -> frontline-team] Thanks for reaching out! Your general request was routed to frontline-team.\nT-105 [account -> identity-team] Thanks for reaching out! Your account request was routed to identity-team.\nFailed: T-103: ticket text is empty"
+  },
+  "checkedAt": "2026-12-11T16:48:53.072Z"
+ },
  "TracerSession": {
   "hard": {
    "title": "Validating TracerSession data with edge cases",
@@ -13364,6 +14152,50 @@
    "output": "app: summarizer\nsummary: LangSmith helps you trace LLM apps.\ntracing: off"
   },
   "checkedAt": "2026-12-05T01:58:24.954Z"
+ },
+ "unit": {
+  "hard": {
+   "title": "Currency conversion tests with tags, metric keys and input validation",
+   "summary": "Uses all three @unit options (name, output_keys, tags), returns dicts whose keys match output_keys, and tests rounding and bad-input edge cases with pytest.raises.",
+   "files": [
+    {
+     "path": "test_conversion.py",
+     "lang": "py",
+     "code": "from decimal import Decimal, InvalidOperation, ROUND_HALF_UP\n\nimport pytest\nfrom langsmith.testing import unit\n\n\ndef convert(amount: str, rate: str) -> Decimal:\n    \"\"\"Convert a decimal-string amount at a rate, rounded to cents.\"\"\"\n    value = Decimal(amount)  # raises InvalidOperation for non-numeric text\n    fx = Decimal(rate)\n    if value < 0:\n        raise ValueError(\"amount must be non-negative\")\n    if fx <= 0:\n        raise ValueError(\"rate must be positive\")\n    return (value * fx).quantize(Decimal(\"0.01\"), rounding=ROUND_HALF_UP)\n\n\n# name labels the run in the dashboard; output_keys picks which returned keys become metrics\n@unit(name=\"convert_basic\", output_keys=[\"converted\", \"rate\"], tags=[\"finance\", \"fx\"])\ndef test_convert_basic():\n    result = convert(\"100\", \"0.92\")\n    assert result == Decimal(\"92.00\")\n    # The returned keys match output_keys so they can be indexed\n    return {\"converted\": str(result), \"rate\": \"0.92\"}\n\n\n@unit(name=\"convert_rounding_half_up\", output_keys=[\"converted\"], tags=[\"finance\", \"edge-case\"])\ndef test_convert_rounding_half_up():\n    # 0.25 * 0.5 = 0.125; ROUND_HALF_UP must give 0.13, not banker's 0.12\n    result = convert(\"0.25\", \"0.5\")\n    assert result == Decimal(\"0.13\")\n    return {\"converted\": str(result)}\n\n\n@unit(name=\"convert_rejects_bad_input\", output_keys=[\"errors\"], tags=[\"finance\", \"validation\"])\ndef test_convert_rejects_bad_input():\n    cases = [(\"-5\", \"0.92\"), (\"10\", \"0\"), (\"abc\", \"1\")]\n    errors = []\n    for amount, rate in cases:\n        # InvalidOperation is not a ValueError, so both are listed explicitly\n        with pytest.raises((ValueError, InvalidOperation)) as exc:\n            convert(amount, rate)\n        errors.append(type(exc.value).__name__)\n    assert errors == [\"ValueError\", \"ValueError\", \"InvalidOperation\"]\n    return {\"errors\": errors}\n\n\n# Every option is optional (defaults to None), so a bare decorator call is valid\n@unit()\ndef test_convert_zero_amount():\n    assert convert(\"0\", \"1.5\") == Decimal(\"0.00\")\n"
+    }
+   ],
+   "run": "pytest test_conversion.py --langsmith-output -v",
+   "output": "test_conversion.py::test_convert_basic PASSED                 [ 25%]\ntest_conversion.py::test_convert_rounding_half_up PASSED      [ 50%]\ntest_conversion.py::test_convert_rejects_bad_input PASSED     [ 75%]\ntest_conversion.py::test_convert_zero_amount PASSED           [100%]\n\n4 passed in 0.41s"
+  },
+  "complex": {
+   "title": "LLM invoice-total extractor with a LangSmith-tracked test suite",
+   "summary": "A small project where an LLM extractor and its JSON parser are covered by @unit tests: deterministic parser tests and live-model regression tests, each returning amount and currency as indexed output_keys.",
+   "files": [
+    {
+     "path": "src/parsing.py",
+     "lang": "py",
+     "code": "import json\nfrom dataclasses import dataclass\nfrom decimal import Decimal, InvalidOperation\n\n\n@dataclass(frozen=True)\nclass InvoiceTotal:\n    amount: Decimal\n    currency: str\n\n\nclass ExtractionError(ValueError):\n    \"\"\"Raised when model output cannot be turned into an InvoiceTotal.\"\"\"\n\n\ndef _strip_fences(text: str) -> str:\n    # Models sometimes wrap JSON in ```json fences; remove them before parsing\n    text = text.strip()\n    if text.startswith(\"```\"):\n        text = text.strip(\"`\").strip()\n        if text.lower().startswith(\"json\"):\n            text = text[4:]\n    return text.strip()\n\n\ndef parse_total(raw: str) -> InvoiceTotal:\n    text = _strip_fences(raw)\n    try:\n        data = json.loads(text)\n    except json.JSONDecodeError as exc:\n        raise ExtractionError(f\"not JSON: {raw!r}\") from exc\n\n    if not isinstance(data, dict) or \"amount\" not in data or \"currency\" not in data:\n        raise ExtractionError(f\"missing fields: {data!r}\")\n\n    try:\n        # str() first so floats like 1234.5 do not carry binary noise into Decimal\n        amount = Decimal(str(data[\"amount\"]))\n    except InvalidOperation as exc:\n        raise ExtractionError(f\"bad amount: {data['amount']!r}\") from exc\n\n    currency = str(data[\"currency\"]).strip().upper()\n    if len(currency) != 3 or not currency.isalpha():\n        raise ExtractionError(f\"bad currency code: {currency!r}\")\n\n    return InvoiceTotal(amount.quantize(Decimal(\"0.01\")), currency)\n"
+    },
+    {
+     "path": "src/invoice_extractor.py",
+     "lang": "py",
+     "code": "from langchain_openai import ChatOpenAI\n\nfrom parsing import InvoiceTotal, parse_total\n\n# Braces around the JSON example are doubled because of str.format\nPROMPT = (\n    \"Extract the grand total of this invoice. \"\n    'Reply with JSON only, like {{\"amount\": 12.50, \"currency\": \"USD\"}}.\\n\\n'\n    \"Invoice:\\n{invoice}\"\n)\n\n\nclass InvoiceExtractor:\n    def __init__(self, model_name: str = \"gpt-4o-mini\") -> None:\n        # temperature=0 keeps answers stable so regressions are meaningful\n        self._model = ChatOpenAI(model=model_name, temperature=0)\n\n    def extract(self, invoice_text: str) -> InvoiceTotal:\n        response = self._model.invoke(PROMPT.format(invoice=invoice_text))\n        return parse_total(response.content)\n"
+    },
+    {
+     "path": "tests/conftest.py",
+     "lang": "py",
+     "code": "import sys\nfrom pathlib import Path\n\n# Make modules in src/ importable as top-level modules during tests\nsys.path.insert(0, str(Path(__file__).resolve().parent.parent / \"src\"))\n"
+    },
+    {
+     "path": "tests/test_invoice_extractor.py",
+     "lang": "py",
+     "code": "from decimal import Decimal\n\nimport pytest\nfrom langsmith.testing import unit\n\nfrom invoice_extractor import InvoiceExtractor\nfrom parsing import ExtractionError, parse_total\n\nextractor = InvoiceExtractor()\n\nEU_INVOICE = \"\"\"ACME GmbH - Rechnung 2024-118\nBeratung 8h x 120,00 EUR = 960,00 EUR\nMwSt 19% = 182,40 EUR\nGesamtbetrag: 1.142,40 EUR\"\"\"\n\nUS_INVOICE = \"\"\"Bluebird Supplies Inc. Invoice #5521\nPaper (10 boxes) $45.00\nToner $129.99\nShipping $10.00\nTOTAL DUE: $184.99\"\"\"\n\n\n@unit(name=\"parse_fenced_json\", output_keys=[\"amount\", \"currency\"], tags=[\"parser\"])\ndef test_parse_fenced_json():\n    total = parse_total('```json\\n{\"amount\": 99.9, \"currency\": \"usd\"}\\n```')\n    assert total.amount == Decimal(\"99.90\")\n    assert total.currency == \"USD\"\n    return {\"amount\": str(total.amount), \"currency\": total.currency}\n\n\n@unit(name=\"parse_rejects_malformed\", output_keys=[\"rejected\"], tags=[\"parser\", \"edge-case\"])\ndef test_parse_rejects_malformed():\n    bad_outputs = [\n        \"The total is 12 dollars\",\n        '{\"amount\": 12}',\n        '{\"amount\": \"twelve\", \"currency\": \"USD\"}',\n        '{\"amount\": 12, \"currency\": \"dollars\"}',\n    ]\n    for raw in bad_outputs:\n        with pytest.raises(ExtractionError):\n            parse_total(raw)\n    return {\"rejected\": len(bad_outputs)}\n\n\n# These call the live model; their returned values are tracked over time for regressions\n@unit(name=\"extract_eu_invoice\", output_keys=[\"amount\", \"currency\"], tags=[\"llm\", \"eu-format\"])\ndef test_extract_eu_invoice():\n    total = extractor.extract(EU_INVOICE)\n    # European thousands/decimal separators are the classic failure here\n    assert total.amount == Decimal(\"1142.40\")\n    assert total.currency == \"EUR\"\n    return {\"amount\": str(total.amount), \"currency\": total.currency}\n\n\n@unit(name=\"extract_us_invoice\", output_keys=[\"amount\", \"currency\"], tags=[\"llm\", \"us-format\"])\ndef test_extract_us_invoice():\n    total = extractor.extract(US_INVOICE)\n    assert total.amount == Decimal(\"184.99\")\n    assert total.currency == \"USD\"\n    return {\"amount\": str(total.amount), \"currency\": total.currency}\n"
+    }
+   ],
+   "run": "pytest tests --langsmith-output -v",
+   "output": "tests/test_invoice_extractor.py::test_parse_fenced_json PASSED        [ 25%]\ntests/test_invoice_extractor.py::test_parse_rejects_malformed PASSED  [ 50%]\ntests/test_invoice_extractor.py::test_extract_eu_invoice PASSED       [ 75%]\ntests/test_invoice_extractor.py::test_extract_us_invoice PASSED       [100%]\n\n4 passed in 3.87s"
+  },
+  "checkedAt": "2026-12-11T16:49:20.558Z"
  },
  "UpsertExamplesResponse": {
   "hard": {
@@ -13643,6 +14475,55 @@
    "output": "cache path: .cache/research\nfetching tracing\nfetching datasets\nsummary of tracing\nsummary of datasets\nfetching evaluation\nsummary of evaluation"
   },
   "checkedAt": "2026-12-05T01:59:02.339Z"
+ },
+ "wrap_anthropic": {
+  "hard": {
+   "title": "Traced tool-use call with error handling",
+   "summary": "Goes beyond a plain wrapped call: it checks that LANGSMITH_TRACING is on, sends a tool definition so the traced run includes a tool call, handles Anthropic connection and status errors, and prints each returned content block.",
+   "files": [
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "import os\nimport sys\n\nimport anthropic\nfrom langsmith.wrappers import wrap_anthropic\n\n# Calls are only traced when LANGSMITH_TRACING is true, so check it up front.\nif os.environ.get(\"LANGSMITH_TRACING\", \"\").lower() != \"true\":\n    sys.exit(\"Set LANGSMITH_TRACING=true (and LANGSMITH_API_KEY) to trace calls.\")\n\n# wrap_anthropic returns the same client, now traced.\nclient = wrap_anthropic(anthropic.Anthropic())\n\n# A tool definition, so the traced run includes a tool call.\nweather_tool = {\n    \"name\": \"get_weather\",\n    \"description\": \"Get the current weather for a city.\",\n    \"input_schema\": {\n        \"type\": \"object\",\n        \"properties\": {\"city\": {\"type\": \"string\"}},\n        \"required\": [\"city\"],\n    },\n}\n\ntry:\n    message = client.messages.create(\n        model=\"claude-sonnet-5\",\n        max_tokens=300,\n        tools=[weather_tool],\n        messages=[{\"role\": \"user\", \"content\": \"What's the weather in Paris?\"}],\n    )\nexcept anthropic.APIConnectionError as exc:\n    sys.exit(f\"Could not reach Anthropic: {exc}\")\nexcept anthropic.APIStatusError as exc:\n    sys.exit(f\"Anthropic returned {exc.status_code}: {exc.message}\")\n\nprint(f\"stop_reason: {message.stop_reason}\")\n# The response holds a list of content blocks: text and/or tool_use.\nfor block in message.content:\n    if block.type == \"text\":\n        print(f\"text: {block.text}\")\n    elif block.type == \"tool_use\":\n        print(f\"tool_use: {block.name} {block.input}\")\n"
+    }
+   ],
+   "run": "LANGSMITH_TRACING=true python main.py",
+   "output": "stop_reason: tool_use\ntext: I'll check the current weather in Paris for you.\ntool_use: get_weather {'city': 'Paris'}"
+  },
+  "complex": {
+   "title": "Traced weather assistant with a tool loop",
+   "summary": "Builds a small multi-file assistant in which the wrapped client drives a full tool-use loop, and @traceable functions group each question's model calls and tool executions into one trace.",
+   "files": [
+    {
+     "path": "src/config.py",
+     "lang": "py",
+     "code": "import os\n\nMODEL = \"claude-sonnet-5\"\nMAX_TURNS = 5\n\n\ndef require_tracing() -> None:\n    # wrap_anthropic only traces when LANGSMITH_TRACING is true.\n    if os.environ.get(\"LANGSMITH_TRACING\", \"\").lower() != \"true\":\n        raise RuntimeError(\"Set LANGSMITH_TRACING=true to trace this app.\")\n"
+    },
+    {
+     "path": "src/llm.py",
+     "lang": "py",
+     "code": "import anthropic\nfrom langsmith.wrappers import wrap_anthropic\n\n# One shared, traced client. Every messages.create call through it is traced.\nclient = wrap_anthropic(anthropic.Anthropic())\n"
+    },
+    {
+     "path": "src/tools.py",
+     "lang": "py",
+     "code": "from langsmith import traceable\n\nFAKE_WEATHER = {\n    \"paris\": \"18°C and cloudy\",\n    \"tokyo\": \"24°C and sunny\",\n}\n\nTOOLS = [\n    {\n        \"name\": \"get_weather\",\n        \"description\": \"Get the current weather for a city.\",\n        \"input_schema\": {\n            \"type\": \"object\",\n            \"properties\": {\"city\": {\"type\": \"string\"}},\n            \"required\": [\"city\"],\n        },\n    }\n]\n\n\n@traceable\ndef get_weather(city: str) -> str:\n    # Traced as its own run, nested inside the parent trace.\n    return FAKE_WEATHER.get(city.lower(), f\"No weather data for {city}\")\n\n\ndef run_tool(name: str, tool_input: dict) -> str:\n    if name == \"get_weather\":\n        return get_weather(tool_input[\"city\"])\n    return f\"Unknown tool: {name}\"\n"
+    },
+    {
+     "path": "src/assistant.py",
+     "lang": "py",
+     "code": "from langsmith import traceable\n\nfrom src.config import MAX_TURNS, MODEL\nfrom src.llm import client\nfrom src.tools import TOOLS, run_tool\n\n\n@traceable\ndef answer(question: str) -> str:\n    # The wrapped client's calls nest under this traceable run.\n    messages = [{\"role\": \"user\", \"content\": question}]\n\n    for _ in range(MAX_TURNS):\n        message = client.messages.create(\n            model=MODEL,\n            max_tokens=400,\n            tools=TOOLS,\n            messages=messages,\n        )\n\n        if message.stop_reason != \"tool_use\":\n            return \"\".join(b.text for b in message.content if b.type == \"text\")\n\n        # Send the assistant turn back unchanged, then answer every tool call.\n        messages.append({\"role\": \"assistant\", \"content\": message.content})\n        results = [\n            {\n                \"type\": \"tool_result\",\n                \"tool_use_id\": block.id,\n                \"content\": run_tool(block.name, block.input),\n            }\n            for block in message.content\n            if block.type == \"tool_use\"\n        ]\n        messages.append({\"role\": \"user\", \"content\": results})\n\n    return \"Sorry, I couldn't finish answering that.\"\n"
+    },
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "import sys\n\nimport anthropic\n\nfrom src.assistant import answer\nfrom src.config import require_tracing\n\nQUESTIONS = [\n    \"What's the weather in Paris?\",\n    \"Is it warmer in Tokyo or Paris right now?\",\n]\n\n\ndef main() -> None:\n    try:\n        require_tracing()\n    except RuntimeError as exc:\n        sys.exit(str(exc))\n\n    for question in QUESTIONS:\n        try:\n            reply = answer(question)\n        except anthropic.APIConnectionError as exc:\n            reply = f\"[connection error: {exc}]\"\n        except anthropic.APIStatusError as exc:\n            reply = f\"[API error {exc.status_code}]\"\n        print(f\"Q: {question}\\nA: {reply}\\n\")\n\n\nif __name__ == \"__main__\":\n    main()\n"
+    }
+   ],
+   "run": "LANGSMITH_TRACING=true python main.py",
+   "output": "Q: What's the weather in Paris?\nA: It's currently 18°C and cloudy in Paris.\n\nQ: Is it warmer in Tokyo or Paris right now?\nA: Tokyo is warmer: 24°C and sunny, compared with 18°C and cloudy in Paris.\n"
+  },
+  "checkedAt": "2026-12-11T16:49:36.470Z"
  },
  "wrap_gemini": {
   "hard": {

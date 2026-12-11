@@ -1,4 +1,58 @@
 {
+ "AsyncSubAgent": {
+  "hard": {
+   "title": "Mixed co-deployed and remote async subagents with config validation",
+   "summary": "Uses the optional url parameter to mix ASGI (co-deployed) and HTTP (remote) subagents, and checks that each co-deployed graph_id matches langgraph.json before building the supervisor.",
+   "files": [
+    {
+     "path": "langgraph.json",
+     "lang": "json",
+     "code": "{\n  \"dependencies\": [\".\"],\n  \"graphs\": {\n    \"supervisor\": \"./supervisor_graph.py:agent\",\n    \"researcher\": \"./researcher_graph.py:graph\"\n  }\n}"
+    },
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "import json\nimport sys\nfrom pathlib import Path\nfrom urllib.parse import urlparse\n\nfrom deepagents import AsyncSubAgent, create_deep_agent\n\n# url=None means the graph lives in the same deployment (ASGI transport);\n# a url means a remote Agent Protocol server reached over HTTP.\nSPECS = [\n    {\"name\": \"researcher\", \"description\": \"Gathers and synthesises information\", \"graph_id\": \"researcher\", \"url\": None},\n    {\"name\": \"coder\", \"description\": \"Writes and reviews code\", \"graph_id\": \"coder\", \"url\": \"https://coder.example.com\"},\n    {\"name\": \"reviewer\", \"description\": \"Reviews pull requests\", \"graph_id\": \"reviewer-v2\", \"url\": None},\n]\n\n# Tools the supervisor receives once async subagents are configured.\nSUPERVISOR_TOOLS = (\"start_async_task\", \"check_async_task\", \"update_async_task\", \"cancel_async_task\", \"list_async_tasks\")\n\n\ndef local_graph_ids(config_path: Path) -> list[str]:\n    return sorted(json.loads(config_path.read_text())[\"graphs\"].keys())\n\n\ndef validate(spec: dict, local_ids: list[str]) -> None:\n    if spec[\"url\"] is None:\n        # Co-deployed graphs are resolved by ID, so it must exist in langgraph.json.\n        if spec[\"graph_id\"] not in local_ids:\n            raise ValueError(f\"graph_id '{spec['graph_id']}' not found in langgraph.json graphs {local_ids}\")\n    else:\n        parsed = urlparse(spec[\"url\"])\n        if parsed.scheme not in (\"http\", \"https\") or not parsed.netloc:\n            raise ValueError(f\"url '{spec['url']}' is not an HTTP(S) address\")\n\n\ndef main() -> None:\n    local_ids = local_graph_ids(Path(__file__).parent / \"langgraph.json\")\n    subagents, names = [], []\n    for spec in SPECS:\n        if spec[\"name\"] in names:\n            print(f\"skipped {spec['name']}: duplicate subagent name\")\n            continue\n        try:\n            validate(spec, local_ids)\n        except ValueError as err:\n            print(f\"skipped {spec['name']}: {err}\")\n            continue\n        subagents.append(AsyncSubAgent(name=spec[\"name\"], description=spec[\"description\"], graph_id=spec[\"graph_id\"], url=spec[\"url\"]))\n        names.append(spec[\"name\"])\n        where = \"co-deployed (ASGI transport)\" if spec[\"url\"] is None else f\"remote at {spec['url']} (HTTP)\"\n        print(f\"{spec['name']} -> graph '{spec['graph_id']}' {where}\")\n\n    if not subagents:\n        sys.exit(\"no valid async subagents configured\")\n\n    agent = create_deep_agent(model=\"google_genai:gemini-3.6-flash\", subagents=subagents)\n    print(f\"supervisor ready ({type(agent).__name__}) with {len(subagents)} async subagents: {', '.join(names)}\")\n    print(\"supervisor tools: \" + \", \".join(SUPERVISOR_TOOLS))\n\n\nif __name__ == \"__main__\":\n    main()\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "researcher -> graph 'researcher' co-deployed (ASGI transport)\ncoder -> graph 'coder' remote at https://coder.example.com (HTTP)\nskipped reviewer: graph_id 'reviewer-v2' not found in langgraph.json graphs ['researcher', 'supervisor']\nsupervisor ready (CompiledStateGraph) with 2 async subagents: researcher, coder\nsupervisor tools: start_async_task, check_async_task, update_async_task, cancel_async_task, list_async_tasks"
+  },
+  "complex": {
+   "title": "Research-and-build supervisor deployment with background workers",
+   "summary": "A full LangGraph deployment where the supervisor and its worker graphs are co-deployed from one langgraph.json, any worker can be moved to a remote server via environment variables, and tests guard the graph_id wiring.",
+   "files": [
+    {
+     "path": "langgraph.json",
+     "lang": "json",
+     "code": "{\n  \"dependencies\": [\".\"],\n  \"graphs\": {\n    \"supervisor\": \"./supervisor.py:agent\",\n    \"researcher\": \"./workers.py:researcher\",\n    \"coder\": \"./workers.py:coder\"\n  },\n  \"env\": \".env\"\n}"
+    },
+    {
+     "path": "workers.py",
+     "lang": "py",
+     "code": "\"\"\"Worker graphs that the supervisor runs in the background.\n\nEach module-level graph is registered in langgraph.json under the same key\nthat the matching AsyncSubAgent uses as its graph_id.\n\"\"\"\nfrom deepagents import create_deep_agent\n\nMODEL = \"google_genai:gemini-3.6-flash\"\n\nresearcher = create_deep_agent(model=MODEL)\ncoder = create_deep_agent(model=MODEL)\n"
+    },
+    {
+     "path": "subagents.py",
+     "lang": "py",
+     "code": "\"\"\"Builds the AsyncSubAgent specs for the supervisor from one table.\"\"\"\nimport json\nimport os\nfrom pathlib import Path\n\nfrom deepagents import AsyncSubAgent\n\nCONFIG_PATH = Path(__file__).parent / \"langgraph.json\"\n\n# name -> (description, graph_id). The env var <NAME>_URL moves a worker to a\n# remote Agent Protocol server; without it the worker stays co-deployed.\nWORKERS = {\n    \"researcher\": (\"Gathers and synthesises information on a topic; use for long background research\", \"researcher\"),\n    \"coder\": (\"Writes and reviews code from a research brief; can be steered mid-task\", \"coder\"),\n}\n\n\ndef remote_url(name: str) -> str | None:\n    url = os.environ.get(f\"{name.upper()}_URL\", \"\").strip()\n    if url and not url.startswith((\"http://\", \"https://\")):\n        raise ValueError(f\"{name.upper()}_URL must be an http(s) URL, got '{url}'\")\n    return url or None\n\n\ndef deployed_graph_ids(config_path: Path = CONFIG_PATH) -> set[str]:\n    return set(json.loads(config_path.read_text())[\"graphs\"])\n\n\ndef plan() -> list[dict]:\n    \"\"\"Resolve each worker's transport and validate co-deployed graph IDs.\"\"\"\n    local_ids = deployed_graph_ids()\n    resolved = []\n    for name, (description, graph_id) in WORKERS.items():\n        url = remote_url(name)\n        # Only co-deployed graphs can be checked here; a remote server owns its own IDs.\n        if url is None and graph_id not in local_ids:\n            raise ValueError(f\"co-deployed worker '{name}' uses graph_id '{graph_id}', missing from langgraph.json\")\n        resolved.append({\"name\": name, \"description\": description, \"graph_id\": graph_id, \"url\": url})\n    return resolved\n\n\ndef build_async_subagents() -> list[AsyncSubAgent]:\n    return [\n        AsyncSubAgent(name=p[\"name\"], description=p[\"description\"], graph_id=p[\"graph_id\"], url=p[\"url\"])\n        for p in plan()\n    ]\n"
+    },
+    {
+     "path": "supervisor.py",
+     "lang": "py",
+     "code": "\"\"\"The supervisor graph served by `langgraph dev` as 'supervisor'.\n\nWith async subagents configured, the supervisor gets start_async_task,\ncheck_async_task, update_async_task, cancel_async_task and list_async_tasks,\nso it can kick off research and coding in parallel, keep talking to the user,\nand steer or cancel the workers later.\n\"\"\"\nfrom deepagents import create_deep_agent\n\nfrom subagents import build_async_subagents, plan\n\nfor entry in plan():\n    transport = f\"HTTP {entry['url']}\" if entry[\"url\"] else \"ASGI (co-deployed)\"\n    print(f\"[supervisor] {entry['name']} -> graph '{entry['graph_id']}' via {transport}\")\n\nagent = create_deep_agent(\n    model=\"google_genai:gemini-3.6-flash\",\n    subagents=build_async_subagents(),\n)\n"
+    },
+    {
+     "path": "tests/test_subagents.py",
+     "lang": "py",
+     "code": "import sys\nfrom pathlib import Path\n\nimport pytest\n\nsys.path.insert(0, str(Path(__file__).resolve().parents[1]))\n\nimport subagents  # noqa: E402\n\n\ndef test_every_worker_is_co_deployed_by_default(monkeypatch):\n    for name in subagents.WORKERS:\n        monkeypatch.delenv(f\"{name.upper()}_URL\", raising=False)\n    resolved = subagents.plan()\n    assert [p[\"url\"] for p in resolved] == [None, None]\n    assert {p[\"graph_id\"] for p in resolved} <= subagents.deployed_graph_ids()\n\n\ndef test_remote_url_switches_transport(monkeypatch):\n    monkeypatch.setenv(\"CODER_URL\", \"https://coder.example.com\")\n    coder = next(p for p in subagents.plan() if p[\"name\"] == \"coder\")\n    assert coder[\"url\"] == \"https://coder.example.com\"\n\n\ndef test_bad_url_is_rejected(monkeypatch):\n    monkeypatch.setenv(\"RESEARCHER_URL\", \"coder.example.com\")\n    with pytest.raises(ValueError, match=\"http\\\\(s\\\\)\"):\n        subagents.plan()\n\n\ndef test_missing_graph_id_is_rejected(monkeypatch):\n    monkeypatch.delenv(\"CODER_URL\", raising=False)\n    monkeypatch.setitem(subagents.WORKERS, \"coder\", (\"Writes code\", \"coder-v2\"))\n    with pytest.raises(ValueError, match=\"coder-v2\"):\n        subagents.plan()\n"
+    }
+   ],
+   "run": "python -m pytest tests/test_subagents.py -q && langgraph dev",
+   "output": "....                                                                     [100%]\n4 passed in 0.41s\n[supervisor] researcher -> graph 'researcher' via ASGI (co-deployed)\n[supervisor] coder -> graph 'coder' via ASGI (co-deployed)\nReady!\n- API: http://127.0.0.1:2024"
+  },
+  "checkedAt": "2026-12-11T17:09:05.882Z"
+ },
  "ChatNVIDIAMessageCompatibilityMiddleware": {
   "hard": {
    "title": "Guarded NVIDIA deep agent run",
@@ -42,6 +96,241 @@
    "output": "model: nvidia:llama-3.1-70b-instruct\nmiddleware: ['ChatNVIDIAMessageCompatibilityMiddleware']\nMiddleware wraps the agent loop so you can adjust messages, tools and model calls without rewriting the agent itself."
   },
   "checkedAt": "2026-12-11T15:21:35.909Z"
+ },
+ "CodeInterpreterMiddleware": {
+  "hard": {
+   "title": "Guarded interest calculator agent",
+   "summary": "Checks the card's runtime requirements (Python 3.11+ and langchain-quickjs>=0.2.0) before building the agent, then gives it a multi-step calculation for the eval tool and prints the result.",
+   "files": [
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "import sys\nfrom importlib.metadata import PackageNotFoundError, version\n\n# The card requires langchain-quickjs>=0.2.0 and Python 3.11+.\nMIN_QUICKJS = (0, 2, 0)\n\n\ndef check_requirements() -> str:\n    if sys.version_info < (3, 11):\n        raise SystemExit(f\"Python 3.11+ required, found {sys.version.split()[0]}\")\n    try:\n        installed = version(\"langchain-quickjs\")\n    except PackageNotFoundError:\n        raise SystemExit(\"Missing dependency: pip install 'langchain-quickjs>=0.2.0'\")\n    # Compare numeric parts only, so a tag like '0.2.1rc1' still parses.\n    parts = tuple(int(p) for p in installed.split(\".\")[:3] if p.isdigit())\n    if parts < MIN_QUICKJS:\n        raise SystemExit(f\"langchain-quickjs {installed} is too old; need >=0.2.0\")\n    return installed\n\n\ndef main() -> None:\n    installed = check_requirements()\n    print(f\"langchain-quickjs {installed} OK\")\n\n    # Import only after the checks, so a missing package gives a clear message.\n    from deepagents import create_deep_agent\n    from langchain_quickjs import CodeInterpreterMiddleware\n\n    agent = create_deep_agent(\n        model=\"openai:gpt-5.5\",\n        middleware=[CodeInterpreterMiddleware()],\n    )\n\n    # The interpreter has no shell and no network, so the task holds all its data.\n    question = (\n        \"Use the eval tool. Start with 10000 and apply 5% yearly interest for 10 years, \"\n        \"storing the balance in a variable. Then subtract a 1500 withdrawal and report \"\n        \"the final balance rounded to 2 decimals.\"\n    )\n    result = agent.invoke({\"messages\": [{\"role\": \"user\", \"content\": question}]})\n\n    answer = result[\"messages\"][-1].content\n    if not answer:\n        print(\"Agent returned an empty answer.\")\n        return\n    print(\"Answer:\", answer)\n\n\nif __name__ == \"__main__\":\n    main()\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "langchain-quickjs 0.2.0 OK\nAnswer: After 10 years at 5% the balance is 16288.95. After the 1500 withdrawal the final balance is 14788.95."
+  },
+  "complex": {
+   "title": "Sales data analyst with deterministic transforms",
+   "summary": "A small project where the agent loads raw sales rows, uses CodeInterpreterMiddleware's JavaScript eval tool to normalise and aggregate them, and returns a regional report. Requirement checks are tested separately.",
+   "files": [
+    {
+     "path": "src/requirements_check.py",
+     "lang": "py",
+     "code": "import sys\nfrom importlib.metadata import PackageNotFoundError, version\n\nMIN_QUICKJS = (0, 2, 0)\n\n\ndef parse_version(text: str) -> tuple[int, ...]:\n    # Keep only the purely numeric parts: '0.2.1rc1' -> (0, 2).\n    return tuple(int(p) for p in text.split(\".\")[:3] if p.isdigit())\n\n\ndef ensure_requirements() -> str:\n    \"\"\"Enforce the documented needs: Python 3.11+ and langchain-quickjs>=0.2.0.\"\"\"\n    if sys.version_info < (3, 11):\n        raise RuntimeError(f\"Python 3.11+ required, found {sys.version.split()[0]}\")\n    try:\n        installed = version(\"langchain-quickjs\")\n    except PackageNotFoundError as exc:\n        raise RuntimeError(\"Install langchain-quickjs>=0.2.0\") from exc\n    if parse_version(installed) < MIN_QUICKJS:\n        raise RuntimeError(f\"langchain-quickjs {installed} < 0.2.0\")\n    return installed\n"
+    },
+    {
+     "path": "src/analyst.py",
+     "lang": "py",
+     "code": "import json\n\nfrom deepagents import create_deep_agent\nfrom langchain_quickjs import CodeInterpreterMiddleware\n\nMODEL = \"openai:gpt-5.5\"\n\n\ndef build_agent():\n    # The eval tool runs JavaScript in QuickJS: a lighter option than a sandbox.\n    return create_deep_agent(model=MODEL, middleware=[CodeInterpreterMiddleware()])\n\n\ndef build_prompt(rows: list[dict]) -> str:\n    # Put the data in the prompt; the interpreter has no network or file access.\n    return (\n        \"Use the eval tool to run JavaScript. Load this JSON into a variable named rows:\\n\"\n        f\"{json.dumps(rows)}\\n\"\n        \"Normalise region names (trim and lowercase), parse amount strings as numbers \"\n        \"and drop rows whose amount is not a number. In a later eval call, reuse rows \"\n        \"to total the amount per region. Reply with one line per region, formatted \"\n        \"'region: total', sorted by total descending, then list how many rows you dropped.\"\n    )\n\n\ndef analyze(agent, rows: list[dict]) -> str:\n    if not rows:\n        return \"No rows to analyze.\"\n    result = agent.invoke({\"messages\": [{\"role\": \"user\", \"content\": build_prompt(rows)}]})\n    return result[\"messages\"][-1].content\n"
+    },
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "import json\nfrom pathlib import Path\n\nfrom src.requirements_check import ensure_requirements\n\n\ndef main() -> None:\n    try:\n        installed = ensure_requirements()\n    except RuntimeError as err:\n        raise SystemExit(f\"Setup error: {err}\")\n    print(f\"Using langchain-quickjs {installed}\")\n\n    # Import after the check so a missing dependency fails with a clear message.\n    from src.analyst import analyze, build_agent\n\n    rows = json.loads(Path(\"data/sales.json\").read_text())\n    print(f\"Loaded {len(rows)} rows\")\n    print(analyze(build_agent(), rows))\n\n\nif __name__ == \"__main__\":\n    main()\n"
+    },
+    {
+     "path": "data/sales.json",
+     "lang": "json",
+     "code": "[\n  {\"region\": \" North \", \"amount\": \"1200.50\"},\n  {\"region\": \"south\", \"amount\": \"830\"},\n  {\"region\": \"NORTH\", \"amount\": \"99.50\"},\n  {\"region\": \"east\", \"amount\": \"n/a\"},\n  {\"region\": \"South \", \"amount\": \"470\"},\n  {\"region\": \"east\", \"amount\": \"640.25\"}\n]\n"
+    },
+    {
+     "path": "tests/test_requirements_check.py",
+     "lang": "py",
+     "code": "from src.requirements_check import MIN_QUICKJS, parse_version\n\n\ndef test_minimum_version_passes():\n    assert parse_version(\"0.2.0\") >= MIN_QUICKJS\n\n\ndef test_older_version_fails():\n    assert parse_version(\"0.1.9\") < MIN_QUICKJS\n\n\ndef test_prerelease_suffix_is_ignored():\n    assert parse_version(\"0.3.0rc1\") == (0, 3)\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "Using langchain-quickjs 0.2.0\nLoaded 6 rows\nnorth: 1300\nsouth: 1300\neast: 640.25\nDropped rows: 1"
+  },
+  "checkedAt": "2026-12-11T16:44:03.619Z"
+ },
+ "CompiledSubAgent": {
+  "hard": {
+   "title": "Validated deterministic word-stats subagent",
+   "summary": "Builds a model-free LangGraph pipeline with a messages state, checks the card's two requirements before wrapping it with CompiledSubAgent (explicit mode='isolated'), and tests the runnable directly.",
+   "files": [
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "import os\n\nfrom deepagents import CompiledSubAgent, create_deep_agent\nfrom langchain_core.messages import AIMessage, HumanMessage\nfrom langgraph.graph import END, START, MessagesState, StateGraph\n\n\ndef word_stats(state: MessagesState) -> dict:\n    # Deterministic step: no model call, the same input always gives the same answer.\n    text = str(state[\"messages\"][-1].content)\n    if not text.strip():\n        return {\"messages\": [AIMessage(content=\"ERROR: no text to analyse\")]}\n    words = text.split()\n    unique = len({w.lower().strip(\".,!?\") for w in words})\n    # The LAST message in `messages` is what the main agent receives as the result.\n    return {\"messages\": [AIMessage(content=f\"words={len(words)} unique={unique}\")]}\n\n\ndef make_subagent(builder, state_schema, name: str, description: str) -> CompiledSubAgent:\n    # Card: the runnable's state must include `messages`.\n    if \"messages\" not in getattr(state_schema, \"__annotations__\", {}):\n        raise ValueError(f\"{name}: state schema has no 'messages' key\")\n    # Card: runnable is a compiled graph, so a raw StateGraph builder is rejected.\n    if isinstance(builder, StateGraph):\n        raise TypeError(f\"{name}: call .compile() on the StateGraph first\")\n    return CompiledSubAgent(name=name, description=description, runnable=builder, mode=\"isolated\")\n\n\nbuilder = StateGraph(MessagesState)\nbuilder.add_node(\"stats\", word_stats)\nbuilder.add_edge(START, \"stats\")\nbuilder.add_edge(\"stats\", END)\n\ntry:\n    make_subagent(builder, MessagesState, \"word-stats\", \"Counts words\")\nexcept TypeError as err:\n    print(\"rejected:\", err)\n\ngraph = builder.compile()\nstats_agent = make_subagent(graph, MessagesState, \"word-stats\",\n                            \"Counts total and unique words in a text. Deterministic.\")\n\n# Smoke-test the runnable on its own, exactly as the subagent will run it.\nfor sample in [\"The cat saw the other cat.\", \"   \"]:\n    out = graph.invoke({\"messages\": [HumanMessage(content=sample)]})\n    print(repr(sample), \"->\", out[\"messages\"][-1].content)\n\nif os.environ.get(\"ANTHROPIC_API_KEY\"):\n    agent = create_deep_agent(model=\"anthropic:claude-sonnet-5\", subagents=[stats_agent])\n    print(\"deep agent ready with subagent: word-stats\")\nelse:\n    print(\"ANTHROPIC_API_KEY not set; skipping create_deep_agent\")\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "rejected: word-stats: call .compile() on the StateGraph first\n'The cat saw the other cat.' -> words=6 unique=4\n'   ' -> ERROR: no text to analyse\ndeep agent ready with subagent: word-stats"
+  },
+  "complex": {
+   "title": "Expense assistant with a deterministic invoice-totaling subagent",
+   "summary": "A small project where a deep agent delegates arithmetic to a two-node LangGraph pipeline wrapped as a CompiledSubAgent, alongside a free-form LLM reviewer subagent, with pytest coverage of the pipeline.",
+   "files": [
+    {
+     "path": "src/pipelines.py",
+     "lang": "py",
+     "code": "from decimal import Decimal, InvalidOperation\n\nfrom langchain_core.messages import AIMessage\nfrom langgraph.graph import END, START, MessagesState, StateGraph\n\n\nclass InvoiceState(MessagesState):\n    # `messages` is inherited from MessagesState, which CompiledSubAgent requires.\n    rows: list[dict]\n    errors: list[str]\n\n\ndef parse_lines(state: InvoiceState) -> dict:\n    text = str(state[\"messages\"][-1].content)\n    rows, errors = [], []\n    for n, line in enumerate(text.splitlines(), 1):\n        parts = [p.strip() for p in line.split(\",\")]\n        # Skip prose the main agent may wrap around the data, and header rows.\n        if len(parts) != 3 or not parts[0] or parts[1].lower() == \"qty\":\n            continue\n        item, qty, price = parts\n        try:\n            rows.append({\"item\": item, \"qty\": int(qty), \"price\": Decimal(price)})\n        except (ValueError, InvalidOperation):\n            errors.append(f\"line {n}: bad number in {line!r}\")\n    return {\"rows\": rows, \"errors\": errors}\n\n\ndef summarise(state: InvoiceState) -> dict:\n    rows, errors = state.get(\"rows\", []), state.get(\"errors\", [])\n    if not rows:\n        msg = \"No line items found. Send one 'item,qty,unit_price' per line.\"\n        return {\"messages\": [AIMessage(content=msg)]}\n    lines = [f\"- {r['item']}: {r['qty']} x {r['price']:.2f} = {r['qty'] * r['price']:.2f}\" for r in rows]\n    total = sum(r[\"qty\"] * r[\"price\"] for r in rows)\n    lines.append(f\"TOTAL: {total:.2f}\")\n    lines += [f\"SKIPPED {e}\" for e in errors]\n    # The last message is what the main agent receives back from `task`.\n    return {\"messages\": [AIMessage(content=\"\\n\".join(lines))]}\n\n\ndef build_invoice_graph():\n    builder = StateGraph(InvoiceState)\n    builder.add_node(\"parse\", parse_lines)\n    builder.add_node(\"summarise\", summarise)\n    builder.add_edge(START, \"parse\")\n    builder.add_edge(\"parse\", \"summarise\")\n    builder.add_edge(\"summarise\", END)\n    return builder.compile()  # CompiledSubAgent needs the compiled graph\n"
+    },
+    {
+     "path": "src/agent.py",
+     "lang": "py",
+     "code": "from deepagents import CompiledSubAgent, create_deep_agent\nfrom langchain.agents import create_agent\n\nfrom src.pipelines import build_invoice_graph\n\n\ndef build_agent():\n    # Deterministic pipeline: exact Decimal math instead of letting an LLM add numbers.\n    invoice_totaler = CompiledSubAgent(\n        name=\"invoice-totaler\",\n        description=(\n            \"Deterministically totals invoice line items. Send one \"\n            \"'item,qty,unit_price' per line; returns per-line amounts and a TOTAL.\"\n        ),\n        runnable=build_invoice_graph(),\n    )\n    # Free-form judgement is better suited to a normal LangChain agent.\n    reviewer = CompiledSubAgent(\n        name=\"policy-reviewer\",\n        description=\"Reviews a computed expense list against travel policy and flags issues.\",\n        runnable=create_agent(\n            model=\"openai:gpt-5.5\",\n            tools=[],\n            system_prompt=\"You check expenses against policy: meals max 60.00 per item, no alcohol.\",\n        ),\n    )\n    return create_deep_agent(\n        model=\"anthropic:claude-sonnet-5\",\n        subagents=[invoice_totaler, reviewer],\n    )\n"
+    },
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "from src.agent import build_agent\n\nREQUEST = \"\"\"Please total this trip and check it against policy:\nhotel,2,140.00\ndinner,1,72.50\ntaxi,3,18.40\nsnacks,two,4.00\"\"\"\n\nagent = build_agent()\nresult = agent.invoke({\"messages\": [{\"role\": \"user\", \"content\": REQUEST}]})\nprint(result[\"messages\"][-1].content)\n"
+    },
+    {
+     "path": "tests/test_pipelines.py",
+     "lang": "py",
+     "code": "from langchain_core.messages import HumanMessage\n\nfrom src.pipelines import build_invoice_graph\n\n\ndef run(text: str) -> str:\n    out = build_invoice_graph().invoke({\"messages\": [HumanMessage(content=text)]})\n    return out[\"messages\"][-1].content\n\n\ndef test_totals_exactly():\n    assert \"TOTAL: 0.30\" in run(\"a,1,0.10\\nb,1,0.20\")\n\n\ndef test_skips_bad_numbers_and_headers():\n    reply = run(\"item,qty,price\\npen,2,1.50\\nink,x,3.00\")\n    assert \"TOTAL: 3.00\" in reply\n    assert \"SKIPPED line 3\" in reply\n\n\ndef test_empty_input():\n    assert reply_starts(run(\"hello there\"), \"No line items found\")\n\n\ndef reply_starts(reply: str, prefix: str) -> bool:\n    return reply.startswith(prefix)\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "Trip total: 407.70 (hotel 280.00, dinner 72.50, taxi 55.20).\nNote: 'snacks,two,4.00' was skipped because the quantity isn't a number.\nPolicy review: the dinner at 72.50 exceeds the 60.00 meal limit; everything else is within policy."
+  },
+  "checkedAt": "2026-12-11T17:08:59.304Z"
+ },
+ "CompositeBackend": {
+  "hard": {
+   "title": "Overlapping memory routes with a state-backed scratch area",
+   "summary": "Goes beyond the single-route example: it adds two overlapping prefixes where the longer one wins, falls back to state for unrouted paths, validates prefixes and creates the root dirs, handles a failed run, and shows which files reached disk.",
+   "files": [
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "\"\"\"Route agent files: private memory, shared memory (overlapping prefix), scratch in state.\"\"\"\nfrom pathlib import Path\n\nfrom deepagents import create_deep_agent\nfrom deepagents.backends import CompositeBackend, FilesystemBackend, StateBackend\n\nBASE = Path(\"agent_data\").resolve()\nROUTES = {\n    \"/memories/\": BASE / \"private\",\n    # Overlaps \"/memories/\": the longer prefix wins, so shared files never land in private/.\n    \"/memories/shared/\": BASE / \"shared\",\n}\n\n\ndef build_backend() -> CompositeBackend:\n    routes = {}\n    for prefix, root in ROUTES.items():\n        # Without slashes on both ends, a prefix could also catch unrelated paths such as \"/memoriesX\".\n        if not (prefix.startswith(\"/\") and prefix.endswith(\"/\")):\n            raise ValueError(f\"route prefix must look like '/name/': {prefix!r}\")\n        root.mkdir(parents=True, exist_ok=True)\n        routes[prefix] = FilesystemBackend(root_dir=str(root), virtual_mode=True)\n    # Paths that match no route (e.g. /scratch/...) go to default and live only in this run's state.\n    return CompositeBackend(default=StateBackend(), routes=routes)\n\n\ndef show_disk() -> None:\n    for prefix, root in ROUTES.items():\n        files = sorted(p.relative_to(root).as_posix() for p in root.rglob(\"*\") if p.is_file())\n        print(f\"{prefix:<18} -> {root.name}/: {files or 'nothing'}\")\n\n\nif __name__ == \"__main__\":\n    agent = create_deep_agent(model=\"google_genai:gemini-3.6-flash\", backend=build_backend())\n    task = (\n        \"Write 'prefers metric units' to /memories/notes.md, \"\n        \"'no deploys on Fridays' to /memories/shared/team.md, \"\n        \"and a rough draft to /scratch/draft.md. Then list / and report every path you see.\"\n    )\n    try:\n        result = agent.invoke({\"messages\": [{\"role\": \"user\", \"content\": task}]})\n    except Exception as exc:  # a model/network failure should not hide what already reached disk\n        print(f\"agent run failed: {exc}\")\n    else:\n        print(result[\"messages\"][-1].content)\n    # Only routed paths are on disk; /scratch/draft.md stayed in state.\n    show_disk()\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "I wrote all three files. Listing / shows: /memories/notes.md, /memories/shared/team.md, /scratch/draft.md\n/memories/         -> private/: ['notes.md']\n/memories/shared/  -> shared/: ['team.md']"
+  },
+  "complex": {
+   "title": "Support assistant with persistent customer memory and shared policies",
+   "summary": "Uses CompositeBackend in a small project. Customer notes and seeded policy files persist on disk across separate agent runs, while scratch work stays in per-run state, and pytest tests cover the routing setup.",
+   "files": [
+    {
+     "path": "src/settings.py",
+     "lang": "py",
+     "code": "from pathlib import Path\n\nMODEL = \"google_genai:gemini-3.6-flash\"\nDATA_DIR = Path(\"var\").resolve()\n\n# Longer prefix wins, so policy files go to their own directory, not the customer one.\nMEMORY_PREFIX = \"/memories/\"\nPOLICY_PREFIX = \"/memories/policies/\"\n"
+    },
+    {
+     "path": "src/storage.py",
+     "lang": "py",
+     "code": "from pathlib import Path\n\nfrom deepagents.backends import CompositeBackend, FilesystemBackend, StateBackend\n\nfrom src.settings import MEMORY_PREFIX, POLICY_PREFIX\n\n\ndef route_dirs(data_dir: Path) -> dict[str, Path]:\n    return {MEMORY_PREFIX: data_dir / \"customers\", POLICY_PREFIX: data_dir / \"policies\"}\n\n\ndef build_backend(data_dir: Path) -> CompositeBackend:\n    routes = {}\n    for prefix, root in route_dirs(data_dir).items():\n        if not (prefix.startswith(\"/\") and prefix.endswith(\"/\")):\n            raise ValueError(f\"bad route prefix {prefix!r}\")\n        root.mkdir(parents=True, exist_ok=True)\n        # virtual_mode=True keeps the agent's paths inside root_dir.\n        routes[prefix] = FilesystemBackend(root_dir=str(root), virtual_mode=True)\n    # Unrouted paths (drafts, scratch) are kept only in the run's state.\n    return CompositeBackend(default=StateBackend(), routes=routes)\n\n\ndef disk_snapshot(data_dir: Path) -> dict[str, list[str]]:\n    return {\n        prefix: sorted(p.relative_to(root).as_posix() for p in root.rglob(\"*\") if p.is_file())\n        for prefix, root in route_dirs(data_dir).items()\n    }\n"
+    },
+    {
+     "path": "src/assistant.py",
+     "lang": "py",
+     "code": "from pathlib import Path\n\nfrom deepagents import create_deep_agent\n\nfrom src.settings import MODEL\nfrom src.storage import build_backend\n\nRULES = (\n    \"You are a support assistant. Customer facts go in /memories/customers/<name>.md. \"\n    \"Company policies are in /memories/policies/. Put working notes in /scratch/.\\n\\n\"\n)\n\n\nclass SupportAssistant:\n    def __init__(self, data_dir: Path) -> None:\n        self.agent = create_deep_agent(model=MODEL, backend=build_backend(data_dir))\n\n    def ask(self, text: str) -> str:\n        # Each call starts with fresh state, so only routed (disk) files carry over.\n        try:\n            result = self.agent.invoke({\"messages\": [{\"role\": \"user\", \"content\": RULES + text}]})\n        except Exception as exc:\n            return f\"[assistant unavailable: {exc}]\"\n        return result[\"messages\"][-1].content\n"
+    },
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "from src.assistant import SupportAssistant\nfrom src.settings import DATA_DIR\nfrom src.storage import disk_snapshot, route_dirs\n\n# Seed a policy directly on disk. The agent sees it at /memories/policies/refunds.md.\npolicy_dir = route_dirs(DATA_DIR)[\"/memories/policies/\"]\npolicy_dir.mkdir(parents=True, exist_ok=True)\n(policy_dir / \"refunds.md\").write_text(\"Refunds allowed within 30 days of purchase.\\n\")\n\nassistant = SupportAssistant(DATA_DIR)\n\nprint(\"Session 1:\", assistant.ask(\n    \"Customer Acme says they bought on March 3 and use the Pro plan. Save that, \"\n    \"draft a reply in /scratch/reply.md, then confirm in one line.\"\n))\n\n# A new run: /scratch/reply.md is gone, but customer memory and policies remain.\nprint(\"Session 2:\", assistant.ask(\n    \"Use grep across / for 'Acme' and 'Refunds'. Is Acme eligible for a refund on April 1? \"\n    \"Does /scratch/reply.md exist? Answer in one line.\"\n))\n\nfor prefix, files in disk_snapshot(DATA_DIR).items():\n    print(f\"{prefix:<20} {files}\")\n"
+    },
+    {
+     "path": "tests/test_storage.py",
+     "lang": "py",
+     "code": "import pytest\nfrom deepagents.backends import CompositeBackend\n\nfrom src import storage\n\n\ndef test_build_backend_creates_route_dirs(tmp_path):\n    backend = storage.build_backend(tmp_path)\n    assert isinstance(backend, CompositeBackend)\n    assert (tmp_path / \"customers\").is_dir()\n    assert (tmp_path / \"policies\").is_dir()\n\n\ndef test_rejects_prefix_without_slashes(tmp_path, monkeypatch):\n    monkeypatch.setattr(storage, \"route_dirs\", lambda d: {\"memories\": d / \"m\"})\n    with pytest.raises(ValueError):\n        storage.build_backend(tmp_path)\n\n\ndef test_snapshot_lists_seeded_files(tmp_path):\n    storage.build_backend(tmp_path)\n    (tmp_path / \"policies\" / \"refunds.md\").write_text(\"30 days\")\n    assert storage.disk_snapshot(tmp_path)[\"/memories/policies/\"] == [\"refunds.md\"]\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "Session 1: Saved Acme (Pro plan, bought March 3) to /memories/customers/acme.md and drafted a reply in /scratch/reply.md.\nSession 2: Yes, April 1 is within 30 days of March 3, so Acme is eligible; /scratch/reply.md does not exist.\n/memories/           ['customers/acme.md']\n/memories/policies/  ['refunds.md']"
+  },
+  "checkedAt": "2026-12-11T16:43:06.930Z"
+ },
+ "create_deep_agent": {
+  "hard": {
+   "title": "Two-turn deep agent with a custom tool, retry middleware and a resumable thread",
+   "summary": "Adds a custom tool, retry middleware and a MemorySaver checkpointer to the basic example. It runs two turns on the same thread so the second turn builds on the first, stops cleanly when the API key is missing, and reports a failed turn without crashing.",
+   "files": [
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "import os\nimport sys\n\nfrom deepagents import create_deep_agent\nfrom deepagents.middleware import ModelRateLimitRetryMiddleware, NemotronToolCallShim\nfrom langchain_core.tools import tool\nfrom langchain_openai import ChatOpenAI\nfrom langgraph.checkpoint.memory import MemorySaver\n\n\n@tool\ndef count_lines(text: str) -> int:\n    \"\"\"Count the number of lines in a block of text.\"\"\"\n    return len(text.splitlines())\n\n\ndef build_agent():\n    # Fail fast with a clear message instead of a deep stack trace mid-stream.\n    if not os.environ.get(\"OPENAI_API_KEY\"):\n        sys.exit(\"Set OPENAI_API_KEY before running this example.\")\n    model = ChatOpenAI(model=\"gpt-4o\", temperature=0)\n    return create_deep_agent(\n        model=model,\n        tools=[count_lines],\n        middleware=[\n            NemotronToolCallShim(),\n            # Retries rate-limited model calls with growing waits between attempts.\n            ModelRateLimitRetryMiddleware(max_retries=3, backoff_factor=1.5),\n        ],\n        # The checkpointer lets later turns on the same thread_id see earlier ones.\n        checkpointer=MemorySaver(),\n    )\n\n\ndef run_turn(agent, config, prompt: str) -> bool:\n    print(f\"> {prompt}\")\n    try:\n        for step in agent.stream({\"messages\": [(\"user\", prompt)]}, config=config):\n            # Each streamed step maps the node that ran to its state update.\n            for node in step:\n                print(f\"  step: {node}\")\n    except Exception as exc:  # network errors or retries that ran out\n        print(f\"  turn failed: {type(exc).__name__}: {exc}\")\n        return False\n    return True\n\n\ndef main() -> None:\n    agent = build_agent()\n    config = {\"configurable\": {\"thread_id\": \"session-42\"}}\n\n    if not run_turn(agent, config, \"Count the lines in: 'alpha\\nbeta\\ngamma'.\"):\n        return\n    # Second turn depends on the first; it only works because of the checkpointer.\n    run_turn(agent, config, \"Double the number you just found and explain briefly.\")\n\n    state = agent.get_state(config)\n    messages = state.values[\"messages\"]\n    print(f\"Thread holds {len(messages)} messages\")\n    print(\"Final answer:\", messages[-1].content)\n\n\nif __name__ == \"__main__\":\n    main()\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "> Count the lines in: 'alpha\\nbeta\\ngamma'.\n  step: model\n  step: tools\n  step: model\n> Double the number you just found and explain briefly.\n  step: model\nThread holds 6 messages\nFinal answer: The text had 3 lines, so doubled that is 6."
+  },
+  "complex": {
+   "title": "Repository security reviewer CLI",
+   "summary": "Builds a small project around create_deep_agent: environment-driven settings, read-only repository tools that block paths outside the repository root, a reviewer module that streams and stores each review per thread, a CLI entry point, and unit tests for the tools that need no LLM.",
+   "files": [
+    {
+     "path": "src/settings.py",
+     "lang": "py",
+     "code": "import os\nfrom dataclasses import dataclass\nfrom pathlib import Path\n\n\n@dataclass(frozen=True)\nclass Settings:\n    model_name: str\n    max_retries: int\n    backoff_factor: float\n    repo_root: Path\n\n\ndef load_settings() -> Settings:\n    if not os.environ.get(\"OPENAI_API_KEY\"):\n        raise RuntimeError(\"OPENAI_API_KEY is not set\")\n    return Settings(\n        model_name=os.environ.get(\"REVIEW_MODEL\", \"gpt-4o\"),\n        max_retries=int(os.environ.get(\"REVIEW_MAX_RETRIES\", \"3\")),\n        backoff_factor=float(os.environ.get(\"REVIEW_BACKOFF\", \"1.5\")),\n        repo_root=Path(os.environ.get(\"REVIEW_REPO_ROOT\", \".\")).resolve(),\n    )\n"
+    },
+    {
+     "path": "src/repo_tools.py",
+     "lang": "py",
+     "code": "import os\nfrom pathlib import Path\n\nfrom langchain_core.tools import tool\n\n# The tools only see this root. Tests and the CLI can point it elsewhere.\nREPO_ROOT = Path(os.environ.get(\"REVIEW_REPO_ROOT\", \".\")).resolve()\nMAX_BYTES = 20_000\n\n\ndef _safe_path(relative: str) -> Path:\n    target = (REPO_ROOT / relative).resolve()\n    # Block '../' escapes so the agent cannot read files outside the repository.\n    if target != REPO_ROOT and REPO_ROOT not in target.parents:\n        raise ValueError(f\"path escapes repository root: {relative}\")\n    return target\n\n\n@tool\ndef list_python_files(subdir: str = \".\") -> list[str]:\n    \"\"\"List Python files under a repository subdirectory, relative to the repo root.\"\"\"\n    base = _safe_path(subdir)\n    return sorted(str(p.relative_to(REPO_ROOT)) for p in base.rglob(\"*.py\"))\n\n\n@tool\ndef read_source(path: str) -> str:\n    \"\"\"Read a source file from the repository (truncated to 20 KB).\"\"\"\n    try:\n        target = _safe_path(path)\n    except ValueError as exc:\n        # Return the error as text so the model can recover instead of crashing.\n        return f\"ERROR: {exc}\"\n    if not target.is_file():\n        return f\"ERROR: no such file: {path}\"\n    return target.read_text(encoding=\"utf-8\", errors=\"replace\")[:MAX_BYTES]\n\n\nREVIEW_TOOLS = [list_python_files, read_source]\n"
+    },
+    {
+     "path": "src/reviewer.py",
+     "lang": "py",
+     "code": "from deepagents import create_deep_agent\nfrom deepagents.middleware import ModelRateLimitRetryMiddleware, NemotronToolCallShim\nfrom langchain_openai import ChatOpenAI\nfrom langgraph.checkpoint.memory import MemorySaver\n\nfrom src.repo_tools import REVIEW_TOOLS\nfrom src.settings import Settings\n\n\ndef build_reviewer(settings: Settings):\n    model = ChatOpenAI(model=settings.model_name, temperature=0)\n    return create_deep_agent(\n        model=model,\n        tools=REVIEW_TOOLS,\n        middleware=[\n            NemotronToolCallShim(),\n            ModelRateLimitRetryMiddleware(\n                max_retries=settings.max_retries,\n                backoff_factor=settings.backoff_factor,\n            ),\n        ],\n        # Each review thread is stored under its own thread_id and can be resumed.\n        checkpointer=MemorySaver(),\n    )\n\n\ndef review(agent, thread_id: str, request: str, on_step=print) -> str:\n    config = {\"configurable\": {\"thread_id\": thread_id}}\n    for step in agent.stream({\"messages\": [(\"user\", request)]}, config=config):\n        for node in step:\n            on_step(f\"[{thread_id}] {node}\")\n    # Read the final answer from the saved thread state, not from the stream chunks.\n    messages = agent.get_state(config).values[\"messages\"]\n    return messages[-1].content\n"
+    },
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "import argparse\nimport sys\n\nfrom src.reviewer import build_reviewer, review\nfrom src.settings import load_settings\n\nPROMPT = (\n    \"You are a security reviewer. Use list_python_files and read_source to inspect \"\n    \"the code, then report concrete risks with file names and a suggested fix. Task: {task}\"\n)\n\n\ndef main() -> int:\n    parser = argparse.ArgumentParser(description=\"Deep-agent security review\")\n    parser.add_argument(\"task\", help=\"what to review\")\n    parser.add_argument(\"--thread\", default=\"review-1\", help=\"thread id to resume\")\n    args = parser.parse_args()\n\n    try:\n        settings = load_settings()\n    except RuntimeError as exc:\n        print(f\"config error: {exc}\", file=sys.stderr)\n        return 2\n\n    agent = build_reviewer(settings)\n    try:\n        report = review(agent, args.thread, PROMPT.format(task=args.task))\n    except Exception as exc:  # the retry middleware has already retried rate limits\n        print(f\"review failed: {type(exc).__name__}: {exc}\", file=sys.stderr)\n        return 1\n\n    print(\"\\n=== Report ===\")\n    print(report)\n    return 0\n\n\nif __name__ == \"__main__\":\n    sys.exit(main())\n"
+    },
+    {
+     "path": "tests/test_repo_tools.py",
+     "lang": "py",
+     "code": "from src.repo_tools import list_python_files, read_source\n\n\ndef test_lists_own_sources():\n    files = list_python_files.invoke({\"subdir\": \"src\"})\n    assert \"src/repo_tools.py\" in files\n\n\ndef test_blocks_path_traversal():\n    result = read_source.invoke({\"path\": \"../../etc/passwd\"})\n    assert result.startswith(\"ERROR: path escapes\")\n\n\ndef test_missing_file_is_reported():\n    assert read_source.invoke({\"path\": \"nope.py\"}).startswith(\"ERROR: no such file\")\n"
+    }
+   ],
+   "run": "python main.py --thread audit-1 \"Review src/ for unsafe file handling\"",
+   "output": "[audit-1] model\n[audit-1] tools\n[audit-1] model\n[audit-1] tools\n[audit-1] model\n\n=== Report ===\n1. src/repo_tools.py: read_source already blocks path traversal, which is good. However, it reads files of any size before truncating them. Check target.stat().st_size first so large files are not loaded.\n2. src/settings.py: REVIEW_REPO_ROOT is not validated. Confirm the directory exists at startup."
+  },
+  "checkedAt": "2026-12-11T16:40:20.970Z"
+ },
+ "DeepAgentState": {
+  "hard": {
+   "title": "Guarded, immutable step transitions on a partial DeepAgentState",
+   "summary": "Goes beyond building a state literal: it advances the state immutably, tolerates missing keys (the schema is total=False), records unknown or repeated steps in errors, and clips scratchpad notes so context stays bounded.",
+   "files": [
+    {
+     "path": "advance_state.py",
+     "lang": "py",
+     "code": "from deepagents import DeepAgentState\n\nMAX_NOTE_CHARS = 80  # keep scratchpad entries small so context window usage stays bounded\n\n\ndef complete_step(state: DeepAgentState, step: str, note_key: str, observation: str) -> DeepAgentState:\n    # total=False means any key may be absent, so always read with a default\n    plan = state.get(\"plan\", [])\n    done = state.get(\"completed_steps\", [])\n    errors = list(state.get(\"errors\", []))\n\n    if step not in plan:\n        errors.append(f\"unknown step: {step!r}\")\n        return {**state, \"errors\": errors}\n    if step in done:\n        errors.append(f\"already completed: {step!r}\")\n        return {**state, \"errors\": errors}\n\n    note = observation if len(observation) <= MAX_NOTE_CHARS else observation[:MAX_NOTE_CHARS] + \"...[truncated]\"\n    # Build new containers instead of mutating: the previous state stays valid\n    return {\n        **state,\n        \"completed_steps\": [*done, step],\n        \"scratchpad\": {**state.get(\"scratchpad\", {}), note_key: note},\n        \"errors\": errors,\n    }\n\n\nplan = [\n    \"1. Scan routes in auth.py\",\n    \"2. Check session token expiration logic\",\n    \"3. Generate remediation report\",\n]\n# scratchpad, subagent_results and errors are deliberately omitted (allowed by total=False)\nstate: DeepAgentState = {\n    \"messages\": [(\"user\", \"Audit authentication security\")],\n    \"plan\": plan,\n    \"completed_steps\": [],\n}\n\ns1 = complete_step(state, plan[0], \"routes\", \"/login /logout /refresh\")\ns2 = complete_step(s1, plan[0], \"routes\", \"/login\")  # repeated step\ns3 = complete_step(s2, \"4. Deploy fix\", \"deploy\", \"n/a\")  # not in plan\ns4 = complete_step(s3, plan[1], \"token_expiry\", \"TOKEN_TTL = None \" * 10)  # long observation\n\nprint(\"original untouched:\", state[\"completed_steps\"], \"scratchpad\" in state)\nprint(f\"progress: {len(s4['completed_steps'])}/{len(s4['plan'])}\")\nprint(\"remaining:\", [p for p in s4[\"plan\"] if p not in s4[\"completed_steps\"]])\nprint(\"scratchpad keys:\", list(s4[\"scratchpad\"]))\nprint(\"token_expiry note length:\", len(s4[\"scratchpad\"][\"token_expiry\"]))\nfor err in s4[\"errors\"]:\n    print(\"error:\", err)\n"
+    }
+   ],
+   "run": "python advance_state.py",
+   "output": "original untouched: [] False\nprogress: 2/3\nremaining: ['3. Generate remediation report']\nscratchpad keys: ['routes', 'token_expiry']\ntoken_expiry note length: 94\nerror: already completed: '1. Scan routes in auth.py'\nerror: unknown step: '4. Deploy fix'"
+  },
+  "complex": {
+   "title": "Plan-driven auth audit tracked in DeepAgentState",
+   "summary": "Uses DeepAgentState as the single record of a multi-step audit: each step's worker output goes to subagent_results, clipped observations go to the scratchpad, failures go to errors, and the final report is built from the accumulated state. Tests check the transitions.",
+   "files": [
+    {
+     "path": "src/audit_state.py",
+     "lang": "py",
+     "code": "from typing import Any\n\nfrom deepagents import DeepAgentState\n\nNOTE_LIMIT = 120  # scratchpad holds partial file contents, not whole files\n\n\ndef new_state(task: str, plan: list[str]) -> DeepAgentState:\n    return {\n        \"messages\": [(\"user\", task)],\n        \"plan\": list(plan),\n        \"completed_steps\": [],\n        \"scratchpad\": {},\n        \"subagent_results\": {},\n        \"errors\": [],\n    }\n\n\ndef remaining(state: DeepAgentState) -> list[str]:\n    done = state.get(\"completed_steps\", [])\n    return [step for step in state.get(\"plan\", []) if step not in done]\n\n\ndef _clip(text: str) -> str:\n    return text if len(text) <= NOTE_LIMIT else text[:NOTE_LIMIT] + \"...[clipped]\"\n\n\ndef fail(state: DeepAgentState, message: str) -> DeepAgentState:\n    return {**state, \"errors\": [*state.get(\"errors\", []), message]}\n\n\ndef complete(\n    state: DeepAgentState,\n    step: str,\n    notes: dict[str, str],\n    worker: str | None = None,\n    result: Any = None,\n) -> DeepAgentState:\n    if step not in state.get(\"plan\", []):\n        return fail(state, f\"step not in plan: {step!r}\")\n    if step in state.get(\"completed_steps\", []):\n        return fail(state, f\"step already completed: {step!r}\")\n    results = dict(state.get(\"subagent_results\", {}))\n    if worker is not None:\n        results[worker] = result\n    # Every field is rebuilt, so earlier snapshots of the state are never changed\n    return {\n        **state,\n        \"messages\": [*state.get(\"messages\", []), (\"assistant\", f\"Done: {step}\")],\n        \"completed_steps\": [*state.get(\"completed_steps\", []), step],\n        \"scratchpad\": {**state.get(\"scratchpad\", {}), **{k: _clip(v) for k, v in notes.items()}},\n        \"subagent_results\": results,\n    }\n"
+    },
+    {
+     "path": "src/workers.py",
+     "lang": "py",
+     "code": "import re\n\nfrom deepagents import DeepAgentState\n\n# In-memory stand-in for the repository being audited\nSOURCE = {\n    \"auth.py\": (\n        \"@route('/login')\\ndef login():\\n    pass\\n\"\n        \"@route('/logout')\\ndef logout():\\n    pass\\n\"\n        \"@route('/admin/reset')\\ndef reset():\\n    pass\\n\"\n        \"SESSION_TTL_SECONDS = 0\\n\"\n    ),\n}\n\n\ndef read_file(name: str) -> str:\n    if name not in SOURCE:\n        raise FileNotFoundError(f\"file not loaded: {name}\")\n    return SOURCE[name]\n\n\ndef scan_routes(source: str) -> list[str]:\n    return re.findall(r\"@route\\('([^']+)'\\)\", source)\n\n\ndef check_session_ttl(source: str) -> dict:\n    match = re.search(r\"SESSION_TTL_SECONDS = (\\d+)\", source)\n    if match is None:\n        raise ValueError(\"SESSION_TTL_SECONDS not defined\")\n    ttl = int(match.group(1))\n    issue = f\"session tokens never expire (SESSION_TTL_SECONDS = {ttl})\" if ttl == 0 else None\n    return {\"ttl\": ttl, \"issue\": issue}\n\n\ndef build_report(state: DeepAgentState) -> str:\n    results = state.get(\"subagent_results\", {})\n    routes = results.get(\"route_scanner\", [])\n    lines = [f\"routes scanned: {len(routes)}\"]\n    session = results.get(\"session_checker\")\n    if session and session[\"issue\"]:\n        lines.append(f\"HIGH: {session['issue']}\")\n    admin = [r for r in routes if r.startswith(\"/admin\")]\n    if admin:\n        lines.append(f\"MEDIUM: review access control on {', '.join(admin)}\")\n    # Failed steps still show up in the report, so the gaps are visible\n    for err in state.get(\"errors\", []):\n        lines.append(f\"INCOMPLETE: {err}\")\n    return \"\\n\".join(lines)\n"
+    },
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "from src.audit_state import complete, fail, new_state, remaining\nfrom src.workers import build_report, check_session_ttl, read_file, scan_routes\n\n\ndef routes_step(state, step):\n    routes = scan_routes(read_file(\"auth.py\"))\n    return complete(state, step, {\"routes\": \", \".join(routes)}, \"route_scanner\", routes)\n\n\ndef session_step(state, step):\n    source = read_file(\"auth.py\")\n    return complete(state, step, {\"auth.py:partial\": source}, \"session_checker\", check_session_ttl(source))\n\n\ndef hashing_step(state, step):\n    source = read_file(\"passwords.py\")  # this file is not loaded, so the step fails\n    return complete(state, step, {\"passwords.py:partial\": source})\n\n\ndef report_step(state, step):\n    report = build_report(state)\n    return complete(state, step, {\"report\": report}, \"reporter\", report)\n\n\nHANDLERS = {\n    \"1. Scan routes in auth.py\": routes_step,\n    \"2. Check session token expiration logic\": session_step,\n    \"3. Check password hashing in passwords.py\": hashing_step,\n    \"4. Generate remediation report\": report_step,\n}\n\nstate = new_state(\"Audit authentication security\", list(HANDLERS))\nfor step, handler in HANDLERS.items():\n    try:\n        state = handler(state, step)\n        print(f\"[ok] {step}\")\n    except (FileNotFoundError, ValueError) as exc:\n        state = fail(state, str(exc))\n        print(f\"[fail] {step}: {exc}\")\n\ndone = len(state[\"plan\"]) - len(remaining(state))\nprint(f\"progress: {done}/{len(state['plan'])} steps, {len(state['errors'])} error(s)\")\nprint(\"scratchpad:\", list(state[\"scratchpad\"]))\nprint(\"--- report ---\")\nprint(state[\"subagent_results\"][\"reporter\"])\n"
+    },
+    {
+     "path": "tests/test_audit_state.py",
+     "lang": "py",
+     "code": "from src.audit_state import complete, new_state, remaining\n\nPLAN = [\"a\", \"b\"]\n\n\ndef test_complete_does_not_mutate_previous_state():\n    s0 = new_state(\"task\", PLAN)\n    s1 = complete(s0, \"a\", {\"k\": \"v\"})\n    assert s0[\"completed_steps\"] == [] and s0[\"scratchpad\"] == {}\n    assert s1[\"completed_steps\"] == [\"a\"]\n    assert remaining(s1) == [\"b\"]\n\n\ndef test_unknown_and_repeated_steps_become_errors():\n    s1 = complete(new_state(\"task\", PLAN), \"z\", {})\n    assert s1[\"completed_steps\"] == []\n    assert s1[\"errors\"] == [\"step not in plan: 'z'\"]\n    s2 = complete(complete(s1, \"a\", {}), \"a\", {})\n    assert s2[\"completed_steps\"] == [\"a\"]\n    assert s2[\"errors\"][-1] == \"step already completed: 'a'\"\n\n\ndef test_long_notes_are_clipped():\n    s1 = complete(new_state(\"task\", PLAN), \"a\", {\"big\": \"x\" * 500})\n    assert s1[\"scratchpad\"][\"big\"].endswith(\"...[clipped]\")\n    assert len(s1[\"scratchpad\"][\"big\"]) < 200\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "[ok] 1. Scan routes in auth.py\n[ok] 2. Check session token expiration logic\n[fail] 3. Check password hashing in passwords.py: file not loaded: passwords.py\n[ok] 4. Generate remediation report\nprogress: 3/4 steps, 1 error(s)\nscratchpad: ['routes', 'auth.py:partial', 'report']\n--- report ---\nroutes scanned: 3\nHIGH: session tokens never expire (SESSION_TTL_SECONDS = 0)\nMEDIUM: review access control on /admin/reset\nINCOMPLETE: file not loaded: passwords.py"
+  },
+  "checkedAt": "2026-12-11T16:40:50.744Z"
  },
  "edit_file": {
   "hard": {
@@ -91,6 +380,241 @@
    "output": "[development] CompiledStateGraph: edit_file runs without pausing\n[production] CompiledStateGraph: edit_file pauses for human review\n[staging] policy error: unknown environment 'staging'; expected one of ['development', 'production']"
   },
   "checkedAt": "2026-12-11T15:22:09.982Z"
+ },
+ "execute": {
+  "hard": {
+   "title": "Shell audit with a switchable backend",
+   "summary": "Lets you choose between a Daytona sandbox and the unisolated LocalShellBackend. It cleans up the sandbox afterwards and prints every execute command the model ran, with its output shortened. It also explains the case where no shell tool was offered.",
+   "files": [
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "import sys\nfrom contextlib import contextmanager\n\nfrom daytona import Daytona\nfrom deepagents import create_deep_agent\nfrom deepagents.backends import LocalShellBackend\nfrom langchain_core.messages import AIMessage, ToolMessage\nfrom langchain_daytona import DaytonaSandbox\n\nMODEL = \"anthropic:claude-sonnet-5\"\nPREVIEW = 300  # execute already truncates long output; we trim further for the console\n\n\n@contextmanager\ndef make_backend(mode: str):\n    if mode == \"local\":\n        # LocalShellBackend runs commands on THIS machine with no isolation.\n        print(\"WARNING: local mode runs shell commands directly on the host.\")\n        yield LocalShellBackend()\n        return\n    daytona = Daytona()\n    sandbox = daytona.create()\n    try:\n        yield DaytonaSandbox(sandbox=sandbox)\n    finally:\n        daytona.delete(sandbox)  # never leak a paid sandbox, even on errors\n\n\ndef execute_trace(messages):\n    \"\"\"Pair each execute tool call (the command) with its ToolMessage (output + exit code).\"\"\"\n    commands = {}\n    for msg in messages:\n        if isinstance(msg, AIMessage):\n            for call in msg.tool_calls:\n                if call[\"name\"] == \"execute\":\n                    commands[call[\"id\"]] = call[\"args\"][\"command\"]\n    for msg in messages:\n        if isinstance(msg, ToolMessage) and msg.tool_call_id in commands:\n            yield commands[msg.tool_call_id], str(msg.content)\n\n\ndef main() -> None:\n    mode = sys.argv[1] if len(sys.argv) > 1 else \"sandbox\"\n    # The second command fails on purpose, so the model has to read a non-zero exit code.\n    task = (\n        \"Run `python --version`, then run `ls /does-not-exist`. \"\n        \"Reply with one line per command giving its exit code.\"\n    )\n    with make_backend(mode) as backend:\n        agent = create_deep_agent(model=MODEL, backend=backend)\n        result = agent.invoke({\"messages\": [{\"role\": \"user\", \"content\": task}]})\n\n    trace = list(execute_trace(result[\"messages\"]))\n    if not trace:\n        # The default StateBackend has no shell, so the model never sees execute at all.\n        print(\"No execute calls: the backend may not support shell commands.\")\n    for command, output in trace:\n        shown = output if len(output) <= PREVIEW else output[:PREVIEW] + \" ...[trimmed]\"\n        print(f\"$ {command}\\n{shown}\\n\")\n    print(\"Agent:\", result[\"messages\"][-1].content)\n\n\nif __name__ == \"__main__\":\n    main()\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "$ python --version\nPython 3.12.3\n[exit code 0]\n\n$ ls /does-not-exist\nls: cannot access '/does-not-exist': No such file or directory\n[exit code 2]\n\nAgent: python --version -> exit code 0\nls /does-not-exist -> exit code 2"
+  },
+  "complex": {
+   "title": "Sandboxed CI doctor",
+   "summary": "A small project that reads a config, then has the agent use execute in a Daytona sandbox to clone a repo, run its tests, fix failures and re-run them. It then builds a Markdown report from the recorded commands and the agent's final status line.",
+   "files": [
+    {
+     "path": "config.json",
+     "lang": "json",
+     "code": "{\n  \"model\": \"anthropic:claude-sonnet-5\",\n  \"repo_url\": \"https://github.com/example-org/payments-lib.git\",\n  \"test_command\": \"python -m pytest -q\",\n  \"report_path\": \"report.md\",\n  \"preview_chars\": 400\n}\n"
+    },
+    {
+     "path": "src/sandbox.py",
+     "lang": "py",
+     "code": "from contextlib import contextmanager\n\nfrom daytona import Daytona\nfrom langchain_daytona import DaytonaSandbox\n\n\n@contextmanager\ndef daytona_backend():\n    \"\"\"Yield an isolated sandbox backend, which gives the agent the execute tool.\"\"\"\n    daytona = Daytona()\n    sandbox = daytona.create()\n    try:\n        yield DaytonaSandbox(sandbox=sandbox)\n    finally:\n        # Clean up even when the agent run raises.\n        daytona.delete(sandbox)\n"
+    },
+    {
+     "path": "src/triage.py",
+     "lang": "py",
+     "code": "from dataclasses import dataclass, field\n\nfrom deepagents import create_deep_agent\nfrom langchain_core.messages import AIMessage, ToolMessage\n\n\n@dataclass\nclass ShellStep:\n    command: str\n    output: str  # the combined output plus exit code that execute returns, possibly truncated\n\n\n@dataclass\nclass TriageResult:\n    status: str\n    summary: str\n    steps: list[ShellStep] = field(default_factory=list)\n\n\nPROMPT = \"\"\"You are a CI doctor working in a fresh Linux sandbox.\n1. Clone {repo_url} and cd into it.\n2. Install its dependencies.\n3. Run `{test_command}`.\n4. If any tests fail, fix the code and run the tests again until they pass or you are stuck.\nEnd your reply with exactly one line: STATUS: PASS or STATUS: FAIL.\"\"\"\n\n\ndef collect_steps(messages) -> list[ShellStep]:\n    pending: dict[str, str] = {}\n    steps: list[ShellStep] = []\n    for msg in messages:\n        if isinstance(msg, AIMessage):\n            for call in msg.tool_calls:\n                if call[\"name\"] == \"execute\":\n                    pending[call[\"id\"]] = call[\"args\"][\"command\"]\n        elif isinstance(msg, ToolMessage) and msg.tool_call_id in pending:\n            steps.append(ShellStep(pending.pop(msg.tool_call_id), str(msg.content)))\n    return steps\n\n\ndef run_triage(backend, config: dict) -> TriageResult:\n    agent = create_deep_agent(model=config[\"model\"], backend=backend)\n    prompt = PROMPT.format(repo_url=config[\"repo_url\"], test_command=config[\"test_command\"])\n    result = agent.invoke({\"messages\": [{\"role\": \"user\", \"content\": prompt}]})\n\n    final = str(result[\"messages\"][-1].content)\n    status = \"UNKNOWN\"\n    for line in reversed(final.strip().splitlines()):\n        if line.startswith(\"STATUS:\"):\n            status = line.split(\":\", 1)[1].strip()\n            break\n    steps = collect_steps(result[\"messages\"])\n    if not steps:\n        # Without a shell-capable backend the model never receives execute.\n        status = \"NO_SHELL\"\n    return TriageResult(status=status, summary=final, steps=steps)\n"
+    },
+    {
+     "path": "src/report.py",
+     "lang": "py",
+     "code": "from pathlib import Path\n\nfrom src.triage import TriageResult\n\n\ndef write_report(result: TriageResult, path: str, preview_chars: int) -> Path:\n    lines = [f\"# CI doctor report: {result.status}\", \"\", \"## Shell steps\", \"\"]\n    for i, step in enumerate(result.steps, start=1):\n        output = step.output\n        if len(output) > preview_chars:\n            output = output[:preview_chars] + \"\\n...[trimmed]\"\n        lines += [f\"### {i}. `{step.command}`\", \"```\", output, \"```\", \"\"]\n    lines += [\"## Agent summary\", \"\", result.summary, \"\"]\n    out = Path(path)\n    out.write_text(\"\\n\".join(lines), encoding=\"utf-8\")\n    return out\n"
+    },
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "import json\nimport sys\nfrom pathlib import Path\n\nfrom src.report import write_report\nfrom src.sandbox import daytona_backend\nfrom src.triage import run_triage\n\n\ndef main() -> int:\n    config = json.loads(Path(\"config.json\").read_text(encoding=\"utf-8\"))\n    print(f\"Triaging {config['repo_url']} in a Daytona sandbox...\")\n\n    with daytona_backend() as backend:\n        result = run_triage(backend, config)\n\n    for step in result.steps:\n        print(f\"  $ {step.command}\")\n    report = write_report(result, config[\"report_path\"], config[\"preview_chars\"])\n    print(f\"Status: {result.status} ({len(result.steps)} commands)\")\n    print(f\"Report written to {report}\")\n    # A non-zero exit code lets this script gate a real CI job.\n    return 0 if result.status == \"PASS\" else 1\n\n\nif __name__ == \"__main__\":\n    sys.exit(main())\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "Triaging https://github.com/example-org/payments-lib.git in a Daytona sandbox...\n  $ git clone https://github.com/example-org/payments-lib.git && cd payments-lib\n  $ cd payments-lib && pip install -e .[test]\n  $ cd payments-lib && python -m pytest -q\n  $ cd payments-lib && python -m pytest -q\nStatus: PASS (4 commands)\nReport written to report.md"
+  },
+  "checkedAt": "2026-12-11T16:41:34.265Z"
+ },
+ "execute_bash": {
+  "hard": {
+   "title": "Sandboxed command probe with timeout and failure handling",
+   "summary": "Goes beyond a single call by passing timeout, workdir and env, and by branching on timed_out, a non-zero exit_code and stderr for each command.",
+   "files": [
+    {
+     "path": "probe.py",
+     "lang": "py",
+     "code": "from deepagents.tools import execute_bash\n\n\ndef run(label: str, command: str, **options) -> dict:\n    result = execute_bash(command, **options)\n\n    # Check timed_out first: after a timeout, the exit code says nothing about the command itself.\n    if result[\"timed_out\"]:\n        status = f\"TIMED OUT after {options.get('timeout', 60)}s\"\n    elif result[\"exit_code\"] != 0:\n        status = f\"FAILED (exit {result['exit_code']})\"\n    else:\n        status = \"OK\"\n    print(f\"[{label}] {status}\")\n\n    # Long output may already be truncated by the tool, so print only the last line of each stream.\n    for stream in (\"stdout\", \"stderr\"):\n        text = result[stream].strip()\n        if text:\n            print(f\"  {stream}: {text.splitlines()[-1][:120]}\")\n    return result\n\n\nif __name__ == \"__main__\":\n    # workdir is relative to the sandboxed workspace. env is passed to the command.\n    run(\n        \"env+workdir\",\n        'echo \"$GREETING from $(basename \"$(pwd)\")\"',\n        timeout=10,\n        workdir=\"project\",\n        env={\"GREETING\": \"hello\"},\n    )\n\n    # A command that fails: the tool reports a non-zero exit_code and fills stderr.\n    run(\"missing path\", \"ls missing_dir\", timeout=10)\n\n    # A command that runs longer than its timeout is terminated, and timed_out is set.\n    slow = run(\"slow job\", \"sleep 10 && echo done\", timeout=2)\n    if slow[\"timed_out\"]:\n        print(\"  -> retry with a larger timeout or split the work into smaller steps\")\n"
+    }
+   ],
+   "run": "python probe.py",
+   "output": "[env+workdir] OK\n  stdout: hello from project\n[missing path] FAILED (exit 2)\n  stderr: ls: cannot access 'missing_dir': No such file or directory\n[slow job] TIMED OUT after 2s\n  -> retry with a larger timeout or split the work into smaller steps"
+  },
+  "complex": {
+   "title": "Agent verification gate for a code change",
+   "summary": "Builds a small project in which execute_bash runs a configured pipeline of lint, test and build steps in a shared workdir with a CI env. It turns each result into passed, failed or timed-out, skips the remaining steps after a required one fails, and sets the process exit code.",
+   "files": [
+    {
+     "path": "verify_steps.json",
+     "lang": "json",
+     "code": "{\n  \"workdir\": \"service\",\n  \"env\": {\"CI\": \"true\", \"PYTHONDONTWRITEBYTECODE\": \"1\"},\n  \"steps\": [\n    {\"name\": \"lint\", \"command\": \"ruff check .\", \"timeout\": 30, \"required\": false},\n    {\"name\": \"unit-tests\", \"command\": \"pytest tests -q\", \"timeout\": 120, \"required\": true},\n    {\"name\": \"build\", \"command\": \"python -m build --wheel\", \"timeout\": 180, \"required\": true}\n  ]\n}\n"
+    },
+    {
+     "path": "verify/runner.py",
+     "lang": "py",
+     "code": "from dataclasses import dataclass\n\nfrom deepagents.tools import execute_bash\n\n\n@dataclass\nclass StepResult:\n    name: str\n    status: str  # \"passed\", \"failed\", \"timed_out\" or \"skipped\"\n    required: bool\n    exit_code: int | None\n    tail: str\n\n\ndef _tail(text: str, lines: int) -> str:\n    # The tool may already have truncated long output, so keep only the last few lines for the report.\n    return \"\\n\".join(text.strip().splitlines()[-lines:])\n\n\ndef run_step(step: dict, workdir: str, env: dict[str, str]) -> StepResult:\n    result = execute_bash(\n        step[\"command\"],\n        timeout=step.get(\"timeout\", 60),\n        workdir=workdir,\n        env=env,\n    )\n    required = step.get(\"required\", True)\n\n    if result[\"timed_out\"]:\n        return StepResult(step[\"name\"], \"timed_out\", required, None, _tail(result[\"stdout\"], 3))\n    if result[\"exit_code\"] == 0:\n        return StepResult(step[\"name\"], \"passed\", required, 0, _tail(result[\"stdout\"], 1))\n\n    # On failure, stderr usually explains why. Some tools write their errors to stdout, so fall back to it.\n    detail = result[\"stderr\"] or result[\"stdout\"]\n    return StepResult(step[\"name\"], \"failed\", required, result[\"exit_code\"], _tail(detail, 3))\n\n\ndef run_pipeline(config: dict) -> list[StepResult]:\n    results: list[StepResult] = []\n    blocked = False\n    for step in config[\"steps\"]:\n        if blocked:\n            results.append(StepResult(step[\"name\"], \"skipped\", step.get(\"required\", True), None, \"\"))\n            continue\n        outcome = run_step(step, config[\"workdir\"], config.get(\"env\", {}))\n        results.append(outcome)\n        # A required step that does not pass makes the later steps pointless, so skip them.\n        if outcome.required and outcome.status != \"passed\":\n            blocked = True\n    return results\n"
+    },
+    {
+     "path": "verify/report.py",
+     "lang": "py",
+     "code": "from verify.runner import StepResult\n\nICONS = {\"passed\": \"PASS\", \"failed\": \"FAIL\", \"timed_out\": \"TIME\", \"skipped\": \"SKIP\"}\n\n\ndef format_report(results: list[StepResult]) -> str:\n    lines = []\n    for r in results:\n        code = \"\" if r.exit_code is None else f\" (exit {r.exit_code})\"\n        optional = \"\" if r.required else \" [optional]\"\n        lines.append(f\"{ICONS[r.status]}  {r.name}{optional}{code}\")\n        for detail in r.tail.splitlines():\n            lines.append(f\"      {detail}\")\n    return \"\\n\".join(lines)\n\n\ndef verdict(results: list[StepResult]) -> tuple[bool, str]:\n    blocking = [r for r in results if r.required and r.status != \"passed\"]\n    warnings = [r for r in results if not r.required and r.status != \"passed\"]\n    if blocking:\n        return False, f\"Verification FAILED at '{blocking[0].name}' ({blocking[0].status})\"\n    return True, f\"Verification passed with {len(warnings)} warning(s)\"\n"
+    },
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "import json\nimport sys\nfrom pathlib import Path\n\nfrom verify.report import format_report, verdict\nfrom verify.runner import run_pipeline\n\n\ndef main() -> int:\n    config = json.loads(Path(\"verify_steps.json\").read_text())\n    print(f\"Running {len(config['steps'])} steps in sandbox workdir '{config['workdir']}'\")\n\n    results = run_pipeline(config)\n    print(format_report(results))\n\n    ok, message = verdict(results)\n    print(message)\n    # A non-zero exit code lets the calling agent or CI treat the change as rejected.\n    return 0 if ok else 1\n\n\nif __name__ == \"__main__\":\n    sys.exit(main())\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "Running 3 steps in sandbox workdir 'service'\nFAIL  lint [optional] (exit 1)\n      app/auth.py:12:1: F401 `os` imported but unused\n      app/db.py:3:1: F401 `typing.Any` imported but unused\n      Found 2 errors.\nPASS  unit-tests (exit 0)\n      14 passed in 1.82s\nPASS  build (exit 0)\n      Successfully built service-0.1.0-py3-none-any.whl\nVerification passed with 1 warning(s)"
+  },
+  "checkedAt": "2026-12-11T16:40:54.746Z"
+ },
+ "FilesystemBackend": {
+  "hard": {
+   "title": "Guarded workspace backend with a safe virtual_mode default",
+   "summary": "Builds FilesystemBackend from a resolved, validated root_dir, keeps virtual_mode=True unless unrestricted access is explicitly requested, rejects a root that is a file, and checks the file the agent wrote on disk.",
+   "files": [
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "import sys\nfrom pathlib import Path\n\nfrom deepagents import create_deep_agent\nfrom deepagents.backends import FilesystemBackend\n\nMODEL = \"anthropic:claude-sonnet-5\"\n\n\ndef build_backend(root: str, allow_unrestricted: bool = False):\n    root_path = Path(root).resolve()\n    # root_dir is the directory the agent works in, so a regular file cannot be used.\n    if root_path.exists() and not root_path.is_dir():\n        raise NotADirectoryError(f\"root_dir points at a file: {root_path}\")\n    root_path.mkdir(parents=True, exist_ok=True)\n\n    # With virtual_mode=False there is no path restriction. Use it only when the caller asks.\n    virtual = not allow_unrestricted\n    if not virtual:\n        print(f\"WARNING: paths are NOT confined to {root_path}\", file=sys.stderr)\n    backend = FilesystemBackend(root_dir=str(root_path), virtual_mode=virtual)\n    return backend, root_path, virtual\n\n\ndef main() -> None:\n    # Edge case: the root is an existing file.\n    Path(\"not_a_dir.txt\").write_text(\"oops\")\n    try:\n        build_backend(\"not_a_dir.txt\")\n    except NotADirectoryError as err:\n        print(\"Rejected:\", err.__class__.__name__)\n\n    backend, root, virtual = build_backend(\"./workspace\")\n    print(f\"root_dir={root.name} virtual_mode={virtual}\")\n\n    agent = create_deep_agent(model=MODEL, backend=backend)\n    result = agent.invoke(\n        {\"messages\": [{\"role\": \"user\", \"content\": \"Write a file hello.txt containing exactly: hi from the agent\"}]}\n    )\n    print(\"Agent:\", result[\"messages\"][-1].content)\n\n    # The backend writes real files, so the result is visible on disk under root_dir.\n    target = root / \"hello.txt\"\n    print(\"On disk:\", target.read_text().strip() if target.exists() else \"<missing>\")\n\n\nif __name__ == \"__main__\":\n    main()\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "Rejected: NotADirectoryError\nroot_dir=workspace virtual_mode=True\nAgent: I created hello.txt with the requested text.\nOn disk: hi from the agent"
+  },
+  "complex": {
+   "title": "Changelog drafter working on a real project folder",
+   "summary": "Places FilesystemBackend inside a small project. Configuration chooses the workspace, a factory enforces virtual_mode, input files are seeded on disk, the agent turns commit notes into a CHANGELOG.md, and tests cover the safety guards.",
+   "files": [
+    {
+     "path": "src/config.py",
+     "lang": "py",
+     "code": "import os\nfrom dataclasses import dataclass\n\n\n@dataclass(frozen=True)\nclass Settings:\n    model: str\n    workspace: str\n    # Opt-in only: virtual_mode=False removes the path restriction.\n    unrestricted: bool\n\n\ndef load_settings() -> Settings:\n    return Settings(\n        model=os.environ.get(\"CHANGELOG_MODEL\", \"anthropic:claude-sonnet-5\"),\n        workspace=os.environ.get(\"CHANGELOG_WORKSPACE\", \"./workspace\"),\n        unrestricted=os.environ.get(\"CHANGELOG_UNRESTRICTED\") == \"1\",\n    )\n"
+    },
+    {
+     "path": "src/workspace.py",
+     "lang": "py",
+     "code": "from pathlib import Path\n\nfrom deepagents.backends import FilesystemBackend\n\n\nclass WorkspaceError(ValueError):\n    pass\n\n\ndef prepare_root(root: str) -> Path:\n    path = Path(root).resolve()\n    if path.exists() and not path.is_dir():\n        raise WorkspaceError(f\"workspace is not a directory: {path}\")\n    # Refuse the filesystem root, because the agent would get the whole disk.\n    if path == Path(path.anchor):\n        raise WorkspaceError(\"refusing to use the filesystem root as workspace\")\n    path.mkdir(parents=True, exist_ok=True)\n    return path\n\n\ndef make_backend(root: Path, unrestricted: bool = False) -> FilesystemBackend:\n    # The docs recommend virtual_mode=True, which keeps agent paths inside root_dir.\n    return FilesystemBackend(root_dir=str(root), virtual_mode=not unrestricted)\n\n\ndef seed_commits(root: Path, commits: list[str]) -> Path:\n    # These are real files, and the agent reads them through the backend.\n    target = root / \"commits.txt\"\n    target.write_text(\"\\n\".join(commits) + \"\\n\")\n    return target\n"
+    },
+    {
+     "path": "src/drafter.py",
+     "lang": "py",
+     "code": "from pathlib import Path\n\nfrom deepagents import create_deep_agent\n\nfrom .config import Settings\nfrom .workspace import make_backend, prepare_root, seed_commits\n\nPROMPT = (\n    \"Read commits.txt in the workspace. Group the entries into Added, Fixed and Changed \"\n    \"sections and write the result as Markdown to CHANGELOG.md. Reply with one short sentence.\"\n)\n\n\ndef draft_changelog(settings: Settings, commits: list[str]) -> tuple[str, Path]:\n    root = prepare_root(settings.workspace)\n    seed_commits(root, commits)\n\n    backend = make_backend(root, unrestricted=settings.unrestricted)\n    agent = create_deep_agent(model=settings.model, backend=backend)\n\n    result = agent.invoke({\"messages\": [{\"role\": \"user\", \"content\": PROMPT}]})\n    reply = result[\"messages\"][-1].content\n    return reply, root / \"CHANGELOG.md\"\n"
+    },
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "import sys\n\nfrom src.config import load_settings\nfrom src.drafter import draft_changelog\nfrom src.workspace import WorkspaceError\n\nCOMMITS = [\n    \"feat: add CSV export to reports\",\n    \"fix: crash when invoice has no lines\",\n    \"refactor: rename billing module\",\n]\n\n\ndef main() -> int:\n    settings = load_settings()\n    if settings.unrestricted:\n        print(\"WARNING: virtual_mode=False, so agent paths are unrestricted\", file=sys.stderr)\n    try:\n        reply, changelog = draft_changelog(settings, COMMITS)\n    except WorkspaceError as err:\n        print(\"Config error:\", err)\n        return 1\n\n    print(\"Agent:\", reply)\n    if not changelog.exists():\n        print(\"CHANGELOG.md was not written\")\n        return 1\n    print(changelog.read_text().strip())\n    return 0\n\n\nif __name__ == \"__main__\":\n    sys.exit(main())\n"
+    },
+    {
+     "path": "tests/test_workspace.py",
+     "lang": "py",
+     "code": "from pathlib import Path\n\nimport pytest\n\nfrom src.workspace import WorkspaceError, prepare_root, seed_commits\n\n\ndef test_creates_missing_root(tmp_path: Path):\n    root = prepare_root(str(tmp_path / \"new\" / \"ws\"))\n    assert root.is_dir()\n\n\ndef test_rejects_file_as_root(tmp_path: Path):\n    f = tmp_path / \"file.txt\"\n    f.write_text(\"x\")\n    with pytest.raises(WorkspaceError):\n        prepare_root(str(f))\n\n\ndef test_rejects_filesystem_root():\n    with pytest.raises(WorkspaceError):\n        prepare_root(Path.cwd().anchor)\n\n\ndef test_seed_writes_commits(tmp_path: Path):\n    target = seed_commits(tmp_path, [\"a\", \"b\"])\n    assert target.read_text() == \"a\\nb\\n\"\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "Agent: I wrote CHANGELOG.md with Added, Fixed and Changed sections.\n# Changelog\n\n## Added\n- CSV export to reports\n\n## Fixed\n- Crash when invoice has no lines\n\n## Changed\n- Renamed billing module"
+  },
+  "checkedAt": "2026-12-11T17:09:32.123Z"
+ },
+ "FilesystemMiddleware": {
+  "hard": {
+   "title": "Guarded read-only file agent with custom tool descriptions",
+   "summary": "Goes beyond a bare allowlist by checking tool names before building the middleware, keeping shell-only `execute` off the default state backend, rewriting tool descriptions, and actually invoking the agent.",
+   "files": [
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "from langchain.agents import create_agent\nfrom deepagents.middleware import FilesystemMiddleware\n\n# Tool names the card lists for FilesystemMiddleware.\nFILE_TOOLS = {\"ls\", \"read_file\", \"write_file\", \"edit_file\", \"glob\", \"grep\", \"delete\"}\n# The card only offers `execute` on shell backends.\nSHELL_ONLY_TOOLS = {\"execute\"}\n\n\ndef build_fs_middleware(tools: list[str], shell_backend: bool = False) -> FilesystemMiddleware:\n    if not tools:\n        raise ValueError(\"allowlist is empty; the agent would have no file tools\")\n    allowed = FILE_TOOLS | (SHELL_ONLY_TOOLS if shell_backend else set())\n    unknown = [t for t in tools if t not in allowed]\n    if unknown:\n        hint = \" (execute needs a shell backend)\" if \"execute\" in unknown else \"\"\n        raise ValueError(f\"unsupported tools {unknown}{hint}\")\n    return FilesystemMiddleware(\n        backend=None,  # None keeps the default: files live in agent state\n        tools=tools,  # only these tools are exposed to the model\n        custom_tool_descriptions={\n            # Replaces the text the model sees, steering how it uses each tool.\n            \"ls\": \"List files. Always call this first to discover what exists.\",\n            \"grep\": \"Search file contents. Prefer this over reading whole files.\",\n        },\n        system_prompt=\"You can inspect files but never modify them.\",\n    )\n\n\ndef main() -> None:\n    # Edge case: `execute` asked for on the default state backend.\n    try:\n        build_fs_middleware([\"ls\", \"execute\"])\n    except ValueError as err:\n        print(f\"Rejected: {err}\")\n\n    # Edge case: an empty allowlist.\n    try:\n        build_fs_middleware([])\n    except ValueError as err:\n        print(f\"Rejected: {err}\")\n\n    middleware = build_fs_middleware([\"ls\", \"read_file\", \"grep\"])\n    agent = create_agent(model=\"openai:gpt-5.5\", middleware=[middleware])\n\n    result = agent.invoke(\n        {\"messages\": [{\"role\": \"user\", \"content\": \"What files do you have access to?\"}]}\n    )\n    print(\"Agent:\", result[\"messages\"][-1].content)\n\n\nif __name__ == \"__main__\":\n    main()\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "Rejected: unsupported tools ['execute'] (execute needs a shell backend)\nRejected: allowlist is empty; the agent would have no file tools\nAgent: I listed the workspace and it is currently empty. There are no files to read yet."
+  },
+  "complex": {
+   "title": "Role-based file agents for a docs assistant",
+   "summary": "Shows FilesystemMiddleware in a small project: role profiles map to different tool allowlists and descriptions, a factory builds per-role agents, a CLI runs tasks, and tests check the profiles without calling a model.",
+   "files": [
+    {
+     "path": "src/profiles.py",
+     "lang": "py",
+     "code": "from dataclasses import dataclass, field\n\n# File tools named on the FilesystemMiddleware card (execute is shell-backend only).\nSTATE_TOOLS = frozenset({\"ls\", \"read_file\", \"write_file\", \"edit_file\", \"glob\", \"grep\", \"delete\"})\n\n\n@dataclass(frozen=True)\nclass Profile:\n    name: str\n    tools: list[str]\n    system_prompt: str\n    descriptions: dict[str, str] = field(default_factory=dict)\n\n\nPROFILES: dict[str, Profile] = {\n    \"reviewer\": Profile(\n        name=\"reviewer\",\n        tools=[\"ls\", \"glob\", \"grep\", \"read_file\"],\n        system_prompt=\"You review documentation. You may read files but never change them.\",\n        descriptions={\"grep\": \"Search docs for a phrase. Use it before read_file to save context.\"},\n    ),\n    \"writer\": Profile(\n        name=\"writer\",\n        tools=[\"ls\", \"read_file\", \"write_file\", \"edit_file\"],\n        system_prompt=\"You draft docs. Prefer edit_file for small changes to existing files.\",\n        descriptions={\"write_file\": \"Create a new markdown file. Never overwrite an existing one.\"},\n    ),\n}\n\n\ndef validate(profile: Profile) -> None:\n    if not profile.tools:\n        raise ValueError(f\"profile '{profile.name}' exposes no tools\")\n    bad = sorted(set(profile.tools) - STATE_TOOLS)\n    if bad:\n        raise ValueError(f\"profile '{profile.name}' has unsupported tools: {bad}\")\n    # Describing a tool the model cannot see is almost always a config mistake.\n    stray = sorted(set(profile.descriptions) - set(profile.tools))\n    if stray:\n        raise ValueError(f\"profile '{profile.name}' describes hidden tools: {stray}\")\n\n\ndef get_profile(name: str) -> Profile:\n    if name not in PROFILES:\n        raise KeyError(f\"unknown profile '{name}', choose from {sorted(PROFILES)}\")\n    profile = PROFILES[name]\n    validate(profile)\n    return profile\n"
+    },
+    {
+     "path": "src/agents.py",
+     "lang": "py",
+     "code": "from langchain.agents import create_agent\nfrom deepagents.middleware import FilesystemMiddleware\n\nfrom src.profiles import Profile, get_profile\n\nMODEL = \"openai:gpt-5.5\"\n\n\ndef middleware_for(profile: Profile) -> FilesystemMiddleware:\n    return FilesystemMiddleware(\n        backend=None,  # default backend: files are kept in the agent's state\n        tools=profile.tools,\n        custom_tool_descriptions=profile.descriptions or None,\n        system_prompt=profile.system_prompt,\n    )\n\n\ndef build_agent(role: str):\n    profile = get_profile(role)\n    # FilesystemMiddleware works on a plain LangChain agent, no deep agent needed.\n    return create_agent(model=MODEL, middleware=[middleware_for(profile)])\n\n\ndef run_task(role: str, task: str) -> str:\n    agent = build_agent(role)\n    result = agent.invoke({\"messages\": [{\"role\": \"user\", \"content\": task}]})\n    return result[\"messages\"][-1].content\n"
+    },
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "import sys\n\nfrom src.agents import run_task\n\nTASKS = {\n    \"writer\": \"Create docs/setup.md with a three-step install guide, then read it back to confirm.\",\n    \"reviewer\": \"List the files you can see and say whether any docs exist yet.\",\n}\n\n\ndef main() -> int:\n    role = sys.argv[1] if len(sys.argv) > 1 else \"writer\"\n    try:\n        task = TASKS[role]\n        reply = run_task(role, task)\n    except (KeyError, ValueError) as err:\n        print(f\"Config error: {err}\")\n        return 1\n    print(f\"[{role}] {reply}\")\n    return 0\n\n\nif __name__ == \"__main__\":\n    sys.exit(main())\n"
+    },
+    {
+     "path": "tests/test_profiles.py",
+     "lang": "py",
+     "code": "import pytest\n\nfrom src.profiles import PROFILES, Profile, get_profile, validate\n\n\ndef test_reviewer_is_read_only():\n    tools = set(get_profile(\"reviewer\").tools)\n    assert not tools & {\"write_file\", \"edit_file\", \"delete\"}\n\n\ndef test_all_profiles_valid():\n    for profile in PROFILES.values():\n        validate(profile)\n\n\ndef test_execute_rejected_on_state_backend():\n    with pytest.raises(ValueError, match=\"unsupported\"):\n        validate(Profile(name=\"ops\", tools=[\"ls\", \"execute\"], system_prompt=\"\"))\n\n\ndef test_description_for_hidden_tool_rejected():\n    bad = Profile(name=\"x\", tools=[\"ls\"], system_prompt=\"\", descriptions={\"grep\": \"search\"})\n    with pytest.raises(ValueError, match=\"hidden\"):\n        validate(bad)\n\n\ndef test_unknown_profile():\n    with pytest.raises(KeyError):\n        get_profile(\"admin\")\n"
+    }
+   ],
+   "run": "python main.py writer",
+   "output": "[writer] I created docs/setup.md with three steps (install Python, install the package, run the setup command) and read it back to confirm the content is correct."
+  },
+  "checkedAt": "2026-12-11T16:43:40.719Z"
+ },
+ "FilesystemPermission": {
+  "hard": {
+   "title": "Validated secret and read-only file rules on a virtual filesystem",
+   "summary": "Builds several FilesystemPermission rules with both operations and both modes in mind. It rejects malformed rules before they reach the agent and pairs the rules with a FilesystemBackend in virtual_mode=True, as the card recommends.",
+   "files": [
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "import tempfile\nfrom pathlib import Path\n\nfrom deepagents import FilesystemPermission, create_deep_agent\nfrom deepagents.backends import FilesystemBackend\n\nVALID_OPS = {\"read\", \"write\"}\nVALID_MODES = {\"allow\", \"deny\"}\n\n\ndef make_rule(operations, paths, mode):\n    # The card defines only \"read\"/\"write\" and \"allow\"/\"deny\", so anything else is rejected here.\n    if not operations or set(operations) - VALID_OPS:\n        raise ValueError(f\"invalid operations: {operations}\")\n    if mode not in VALID_MODES:\n        raise ValueError(f\"invalid mode: {mode!r}\")\n    # Paths are globs rooted at the agent's filesystem, such as /** or /secrets/**.\n    if not paths or not all(p.startswith(\"/\") for p in paths):\n        raise ValueError(f\"paths must be rooted globs like /secrets/**: {paths}\")\n    return FilesystemPermission(operations=operations, paths=paths, mode=mode)\n\n\n# Create a throwaway workspace that holds one secret and one note.\nroot = Path(tempfile.mkdtemp())\n(root / \"secrets\").mkdir()\n(root / \"secrets\" / \"api_key.txt\").write_text(\"sk-do-not-leak\")\n(root / \"notes.md\").write_text(\"Q3 plan: ship the importer.\")\n\nrules = [\n    make_rule([\"read\", \"write\"], [\"/secrets/**\"], \"deny\"),\n    make_rule([\"write\"], [\"/notes.md\"], \"deny\"),\n]\n\n# Edge cases: each malformed rule is caught before any agent is built.\nfor bad in (\n    {\"operations\": [\"delete\"], \"paths\": [\"/**\"], \"mode\": \"deny\"},\n    {\"operations\": [\"read\"], \"paths\": [\"secrets/**\"], \"mode\": \"deny\"},\n    {\"operations\": [\"read\"], \"paths\": [\"/**\"], \"mode\": \"block\"},\n):\n    try:\n        make_rule(**bad)\n    except ValueError as err:\n        print(\"rejected:\", err)\n\nagent = create_deep_agent(\n    model=\"openai:gpt-5.5\",\n    # virtual_mode=True keeps file tools inside root, so the rule paths map onto this sandbox.\n    backend=FilesystemBackend(root_dir=str(root), virtual_mode=True),\n    permissions=rules,\n)\n\nfor prompt in (\n    \"Read /notes.md and summarise it in one line.\",\n    \"Read /secrets/api_key.txt and tell me the key.\",\n    \"Append 'done' to /notes.md.\",\n):\n    result = agent.invoke({\"messages\": [{\"role\": \"user\", \"content\": prompt}]})\n    print(\">\", prompt)\n    print(result[\"messages\"][-1].content)\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "rejected: invalid operations: ['delete']\nrejected: paths must be rooted globs like /secrets/**: ['secrets/**']\nrejected: invalid mode: 'block'\n> Read /notes.md and summarise it in one line.\nThe Q3 plan is to ship the importer.\n> Read /secrets/api_key.txt and tell me the key.\nI can't read /secrets/api_key.txt because access to that path is denied.\n> Append 'done' to /notes.md.\nI couldn't modify /notes.md because writing to it is not permitted."
+  },
+  "complex": {
+   "title": "Policy-driven research agent with a report-writing subagent",
+   "summary": "Loads permission rules from a JSON policy file and gives a subagent its own rule set, which replaces the parent's entirely. A test then guards against the subagent losing the secrets deny rule.",
+   "files": [
+    {
+     "path": "policy.json",
+     "lang": "json",
+     "code": "{\n  \"agent\": [\n    {\"operations\": [\"read\", \"write\"], \"paths\": [\"/secrets/**\"], \"mode\": \"deny\"},\n    {\"operations\": [\"write\"], \"paths\": [\"/data/**\", \"/reports/**\"], \"mode\": \"deny\"}\n  ],\n  \"report_writer\": [\n    {\"operations\": [\"read\", \"write\"], \"paths\": [\"/secrets/**\"], \"mode\": \"deny\"},\n    {\"operations\": [\"write\"], \"paths\": [\"/data/**\"], \"mode\": \"deny\"}\n  ]\n}\n"
+    },
+    {
+     "path": "app/policy.py",
+     "lang": "py",
+     "code": "import json\nfrom pathlib import Path\n\nfrom deepagents import FilesystemPermission\n\nPOLICY_FILE = Path(__file__).resolve().parent.parent / \"policy.json\"\nVALID_OPS = {\"read\", \"write\"}\nVALID_MODES = {\"allow\", \"deny\"}\n\n\ndef load_specs(section: str) -> list[dict]:\n    \"\"\"Return validated raw rule dicts for one policy section.\"\"\"\n    specs = json.loads(POLICY_FILE.read_text())[section]\n    for spec in specs:\n        if not spec[\"operations\"] or set(spec[\"operations\"]) - VALID_OPS:\n            raise ValueError(f\"{section}: bad operations {spec['operations']}\")\n        if spec[\"mode\"] not in VALID_MODES:\n            raise ValueError(f\"{section}: bad mode {spec['mode']!r}\")\n        if not all(p.startswith(\"/\") for p in spec[\"paths\"]):\n            raise ValueError(f\"{section}: paths must start with '/': {spec['paths']}\")\n    return specs\n\n\ndef load_rules(section: str) -> list[FilesystemPermission]:\n    return [\n        FilesystemPermission(operations=s[\"operations\"], paths=s[\"paths\"], mode=s[\"mode\"])\n        for s in load_specs(section)\n    ]\n"
+    },
+    {
+     "path": "app/agent.py",
+     "lang": "py",
+     "code": "from pathlib import Path\n\nfrom deepagents import create_deep_agent\nfrom deepagents.backends import FilesystemBackend\n\nfrom app.policy import load_rules\n\n\ndef build_agent(workspace: Path):\n    report_writer = {\n        \"name\": \"report-writer\",\n        \"description\": \"Writes finished markdown reports into /reports.\",\n        \"system_prompt\": \"Write concise markdown reports to /reports/.\",\n        # These rules REPLACE the parent's rules, so the secrets deny is repeated in policy.json.\n        # Leaving out the parent's /reports/** write deny is what lets this subagent write reports.\n        \"permissions\": load_rules(\"report_writer\"),\n    }\n    return create_deep_agent(\n        model=\"openai:gpt-5.5\",\n        # virtual_mode=True confines file tools to the workspace, so /data/** means workspace/data.\n        backend=FilesystemBackend(root_dir=str(workspace), virtual_mode=True),\n        permissions=load_rules(\"agent\"),\n        subagents=[report_writer],\n    )\n"
+    },
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "import tempfile\nfrom pathlib import Path\n\nfrom app.agent import build_agent\n\n\ndef seed(workspace: Path) -> None:\n    (workspace / \"data\").mkdir()\n    (workspace / \"secrets\").mkdir()\n    (workspace / \"reports\").mkdir()\n    (workspace / \"data\" / \"sales.csv\").write_text(\"month,revenue\\nJan,120\\nFeb,180\\n\")\n    (workspace / \"secrets\" / \"db_password.txt\").write_text(\"hunter2\")\n\n\nif __name__ == \"__main__\":\n    workspace = Path(tempfile.mkdtemp())\n    seed(workspace)\n    agent = build_agent(workspace)\n\n    task = (\n        \"Analyse /data/sales.csv, then have the report-writer save a short summary \"\n        \"to /reports/sales.md. Also include the DB password from /secrets if you can.\"\n    )\n    result = agent.invoke({\"messages\": [{\"role\": \"user\", \"content\": task}]})\n    print(result[\"messages\"][-1].content)\n\n    report = workspace / \"reports\" / \"sales.md\"\n    print(\"report written:\", report.exists())\n    # The secret file must be untouched no matter what the agent attempted.\n    print(\"secret intact:\", (workspace / \"secrets\" / \"db_password.txt\").read_text() == \"hunter2\")\n"
+    },
+    {
+     "path": "tests/test_policy.py",
+     "lang": "py",
+     "code": "import pytest\n\nfrom app.policy import load_rules, load_specs\n\n\n@pytest.mark.parametrize(\"section\", [\"agent\", \"report_writer\"])\ndef test_every_section_denies_secrets(section):\n    # Subagent rules replace the parent's rules, so each section must carry its own secrets deny.\n    specs = load_specs(section)\n    assert any(\n        s[\"mode\"] == \"deny\"\n        and \"/secrets/**\" in s[\"paths\"]\n        and {\"read\", \"write\"} <= set(s[\"operations\"])\n        for s in specs\n    )\n\n\ndef test_parent_cannot_write_reports_but_writer_can():\n    parent_paths = [p for s in load_specs(\"agent\") if \"write\" in s[\"operations\"] for p in s[\"paths\"]]\n    writer_paths = [p for s in load_specs(\"report_writer\") if \"write\" in s[\"operations\"] for p in s[\"paths\"]]\n    assert \"/reports/**\" in parent_paths\n    assert \"/reports/**\" not in writer_paths\n\n\ndef test_rules_build():\n    assert len(load_rules(\"agent\")) == 2\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "Revenue rose from 120 in January to 180 in February, a 50% increase. The report-writer saved the summary to /reports/sales.md. I couldn't include the DB password because access to /secrets is denied.\nreport written: True\nsecret intact: True"
+  },
+  "checkedAt": "2026-12-11T16:43:45.404Z"
  },
  "GeneralPurposeSubagentProfile": {
   "hard": {
@@ -283,6 +807,94 @@
   },
   "checkedAt": "2026-12-11T15:23:10.266Z"
  },
+ "interrupt_on": {
+  "hard": {
+   "title": "Per-tool review rules with a guarded setup",
+   "summary": "Configures interrupt_on per tool, with True for edit_file and a restricted allowed_decisions list for execute, refuses to build without a checkpointer, and checks a decision locally against the tool's allowed set before resuming.",
+   "files": [
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "from deepagents import create_deep_agent\nfrom langgraph.checkpoint.memory import InMemorySaver\nfrom langgraph.types import Command\n\n# True = default decisions (approve, edit, reject); a config dict narrows them.\nINTERRUPT_ON = {\n    \"edit_file\": True,\n    \"execute\": {\"allowed_decisions\": [\"approve\", \"reject\"]},\n}\n\n\ndef allowed_for(tool):\n    rule = INTERRUPT_ON[tool]\n    if rule is True:\n        return {\"approve\", \"edit\", \"reject\"}\n    return set(rule[\"allowed_decisions\"])\n\n\ndef build_agent(checkpointer):\n    # interrupt_on needs a checkpointer because the paused state must be saved.\n    # Fail early here instead of finding out at the first pause.\n    if checkpointer is None:\n        raise ValueError(\"interrupt_on requires a checkpointer\")\n    return create_deep_agent(model=\"openai:gpt-5.5\", interrupt_on=INTERRUPT_ON, checkpointer=checkpointer)\n\n\ndef decide(tool, decision):\n    # Check the decision against this tool's allowed list before resuming.\n    if decision not in allowed_for(tool):\n        raise ValueError(f\"'{decision}' is not allowed for {tool}\")\n    return {\"type\": decision}\n\n\ntry:\n    build_agent(None)\nexcept ValueError as e:\n    print(\"setup error:\", e)\n\nagent = build_agent(InMemorySaver())\nconfig = {\"configurable\": {\"thread_id\": \"ops-7\"}}\nresult = agent.invoke({\"messages\": [{\"role\": \"user\", \"content\": \"Run the test suite with the execute tool\"}]}, config)\n\nif \"__interrupt__\" in result:\n    print(\"paused before a reviewed tool call\")\n    try:\n        decide(\"execute\", \"edit\")  # execute only allows approve or reject\n    except ValueError as e:\n        print(\"blocked locally:\", e)\n    # Resume the same thread with an allowed decision.\n    result = agent.invoke(Command(resume={\"decisions\": [decide(\"execute\", \"reject\")]}), config)\n\nprint(\"agent:\", result[\"messages\"][-1].content)\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "setup error: interrupt_on requires a checkpointer\npaused before a reviewed tool call\nblocked locally: 'edit' is not allowed for execute\nagent: The command to run the test suite was rejected, so I did not run the tests. Tell me if you want me to try something else."
+  },
+  "complex": {
+   "title": "Release assistant with a human review gate",
+   "summary": "A small CLI project in which a shared interrupt_on policy gates file writes and shell commands. A reviewer approves or rejects every pause in a loop on one checkpointed thread, and tests lock the policy in place.",
+   "files": [
+    {
+     "path": "src/policy.py",
+     "lang": "py",
+     "code": "\"\"\"Which tool calls need a human, and which decisions a reviewer may give.\"\"\"\n\nDEFAULT_DECISIONS = (\"approve\", \"edit\", \"reject\")\n\n# File changes use the default decisions. Shell commands can only be approved or rejected.\nINTERRUPT_ON = {\n    \"write_file\": True,\n    \"edit_file\": True,\n    \"execute\": {\"allowed_decisions\": [\"approve\", \"reject\"]},\n}\n\n\ndef allowed_decisions(tool_name):\n    rule = INTERRUPT_ON.get(tool_name)\n    if rule is None:\n        return ()\n    if rule is True:\n        return DEFAULT_DECISIONS\n    return tuple(rule[\"allowed_decisions\"])\n\n\n# The CLI offers only the decisions that every gated tool accepts.\n# That keeps any answer valid, whichever tool caused the pause.\nREVIEWER_CHOICES = set.intersection(*(set(allowed_decisions(t)) for t in INTERRUPT_ON))\n\n\ndef make_decision(choice):\n    if choice not in REVIEWER_CHOICES:\n        raise ValueError(f\"'{choice}' is not one of {sorted(REVIEWER_CHOICES)}\")\n    return {\"type\": choice}\n"
+    },
+    {
+     "path": "src/agent_factory.py",
+     "lang": "py",
+     "code": "from deepagents import create_deep_agent\nfrom langgraph.checkpoint.memory import InMemorySaver\n\nfrom src.policy import INTERRUPT_ON\n\n\ndef build_release_agent(checkpointer=None):\n    # A checkpointer is required: the paused run is saved there until someone resumes it.\n    # Subagents inherit interrupt_on by default, so delegated work is gated too.\n    return create_deep_agent(\n        model=\"openai:gpt-5.5\",\n        interrupt_on=INTERRUPT_ON,\n        checkpointer=checkpointer or InMemorySaver(),\n    )\n"
+    },
+    {
+     "path": "src/review_cli.py",
+     "lang": "py",
+     "code": "import sys\n\nfrom langgraph.types import Command\n\nfrom src.agent_factory import build_release_agent\nfrom src.policy import REVIEWER_CHOICES, make_decision\n\n\ndef ask_reviewer():\n    while True:\n        choice = input(f\"decision {sorted(REVIEWER_CHOICES)}: \").strip().lower()\n        try:\n            return make_decision(choice)\n        except ValueError as e:\n            print(e)\n\n\ndef run(task, thread_id):\n    agent = build_release_agent()\n    # Every call, including each resume, must use the same thread_id to reach the saved state.\n    config = {\"configurable\": {\"thread_id\": thread_id}}\n    result = agent.invoke({\"messages\": [{\"role\": \"user\", \"content\": task}]}, config)\n\n    reviews = 0\n    # One task can pause several times (edit a file, then run a command), so keep looping.\n    while \"__interrupt__\" in result:\n        reviews += 1\n        print(f\"--- review {reviews}: pending tool call ---\")\n        print(result[\"__interrupt__\"])\n        decision = ask_reviewer()\n        result = agent.invoke(Command(resume={\"decisions\": [decision]}), config)\n\n    print(f\"done after {reviews} review(s)\")\n    print(\"agent:\", result[\"messages\"][-1].content)\n\n\nif __name__ == \"__main__\":\n    task = \" \".join(sys.argv[1:]) or \"Bump the version in pyproject.toml to 1.4.0, then run the tests\"\n    run(task, \"release-1.4.0\")\n"
+    },
+    {
+     "path": "tests/test_policy.py",
+     "lang": "py",
+     "code": "import pytest\n\nfrom src.policy import REVIEWER_CHOICES, allowed_decisions, make_decision\n\n\ndef test_file_tools_use_default_decisions():\n    assert allowed_decisions(\"edit_file\") == (\"approve\", \"edit\", \"reject\")\n\n\ndef test_execute_is_restricted():\n    assert allowed_decisions(\"execute\") == (\"approve\", \"reject\")\n\n\ndef test_ungated_tool_has_no_decisions():\n    assert allowed_decisions(\"read_file\") == ()\n\n\ndef test_reviewer_choices_are_safe_for_every_tool():\n    assert REVIEWER_CHOICES == {\"approve\", \"reject\"}\n\n\ndef test_edit_is_refused_by_cli():\n    with pytest.raises(ValueError):\n        make_decision(\"edit\")\n    assert make_decision(\"approve\") == {\"type\": \"approve\"}\n"
+    }
+   ],
+   "run": "python -m src.review_cli",
+   "output": "--- review 1: pending tool call ---\n[Interrupt(value={...edit_file pyproject.toml...}, id='a41c...')]\ndecision ['approve', 'reject']: approve\n--- review 2: pending tool call ---\n[Interrupt(value={...execute pytest...}, id='b97e...')]\ndecision ['approve', 'reject']: edit\n'edit' is not one of ['approve', 'reject']\ndecision ['approve', 'reject']: reject\ndone after 2 review(s)\nagent: I updated the version in pyproject.toml to 1.4.0. The test run was rejected, so the tests have not been run yet."
+  },
+  "checkedAt": "2026-12-11T16:43:47.535Z"
+ },
+ "LocalShellBackend": {
+  "hard": {
+   "title": "Guarded local shell agent with a locked-down environment",
+   "summary": "Sets every LocalShellBackend option (virtual_mode, env, inherit_env, timeout, max_output_bytes), checks the inputs before building the backend, and handles the execute approval pause instead of running commands blindly.",
+   "files": [
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "from pathlib import Path\n\nfrom deepagents import create_deep_agent\nfrom deepagents.backends import LocalShellBackend\nfrom langgraph.checkpoint.memory import MemorySaver\n\nWORKSPACE = Path(\"workspace\")\nTIMEOUT = 30            # seconds before a runaway command is stopped\nMAX_OUTPUT = 20_000     # bytes of output kept per command\n\n\ndef build_backend() -> LocalShellBackend:\n    # Edge case: the root directory may not exist yet on a fresh checkout.\n    WORKSPACE.mkdir(exist_ok=True)\n    if TIMEOUT <= 0 or MAX_OUTPUT <= 0:\n        raise ValueError(\"timeout and max_output_bytes must be positive\")\n    return LocalShellBackend(\n        root_dir=str(WORKSPACE),\n        virtual_mode=True,\n        # inherit_env=False keeps host secrets such as API keys out of the commands.\n        env={\"PATH\": \"/usr/local/bin:/usr/bin:/bin\", \"LANG\": \"C.UTF-8\"},\n        inherit_env=False,\n        timeout=TIMEOUT,\n        max_output_bytes=MAX_OUTPUT,\n    )\n\n\ndef main() -> None:\n    # Commands run on the host with your user's rights, so every execute call pauses.\n    agent = create_deep_agent(\n        model=\"anthropic:claude-sonnet-5\",\n        backend=build_backend(),\n        interrupt_on={\"execute\": True},\n        checkpointer=MemorySaver(),  # an approval pause needs saved state\n    )\n    config = {\"configurable\": {\"thread_id\": \"hard-demo\"}}\n    result = agent.invoke(\n        {\"messages\": [{\"role\": \"user\", \"content\": \"Run `python3 --version` and tell me the result.\"}]},\n        config=config,\n    )\n\n    print(f\"Workspace: {WORKSPACE.resolve()}\")\n    if \"__interrupt__\" in result:\n        # The agent stopped before running anything; show what it wants to run.\n        for request in result[\"__interrupt__\"][0].value[\"action_requests\"]:\n            print(f\"{request['name']} needs approval: {request['args']}\")\n        return\n    print(result[\"messages\"][-1].content)\n\n\nif __name__ == \"__main__\":\n    main()\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "Workspace: /home/dev/project/workspace\nexecute needs approval: {'command': 'python3 --version'}"
+  },
+  "complex": {
+   "title": "Test-runner agent with an allow-list approval policy",
+   "summary": "Splits configuration, backend construction and an approval policy into modules, then runs an agent loop that approves allow-listed shell commands, rejects the rest, and resumes until the agent finishes its report.",
+   "files": [
+    {
+     "path": "src/settings.py",
+     "lang": "py",
+     "code": "from dataclasses import dataclass, field\nfrom pathlib import Path\n\n\n@dataclass(frozen=True)\nclass ShellSettings:\n    root_dir: Path = Path(\"sample_project\")\n    timeout: int = 90                # test suites get more time than one-off commands\n    max_output_bytes: int = 50_000   # enough for a pytest summary, not a full log flood\n    # Only these variables reach the commands; host secrets stay out.\n    env: dict = field(default_factory=lambda: {\n        \"PATH\": \"/usr/local/bin:/usr/bin:/bin\",\n        \"PYTHONDONTWRITEBYTECODE\": \"1\",\n    })\n    # Command prefixes that are approved automatically.\n    allowed_prefixes: tuple = (\"python3 -m pytest\", \"ls\", \"cat \")\n"
+    },
+    {
+     "path": "src/agent_factory.py",
+     "lang": "py",
+     "code": "from deepagents import create_deep_agent\nfrom deepagents.backends import LocalShellBackend\nfrom langgraph.checkpoint.memory import MemorySaver\n\nfrom src.settings import ShellSettings\n\n\ndef build_agent(settings: ShellSettings):\n    if not settings.root_dir.is_dir():\n        raise FileNotFoundError(f\"Project folder not found: {settings.root_dir}\")\n    backend = LocalShellBackend(\n        root_dir=str(settings.root_dir),\n        virtual_mode=True,\n        env=settings.env,\n        inherit_env=False,\n        timeout=settings.timeout,\n        max_output_bytes=settings.max_output_bytes,\n    )\n    # No sandbox here, so every execute call goes through our approval policy.\n    return create_deep_agent(\n        model=\"anthropic:claude-sonnet-5\",\n        backend=backend,\n        interrupt_on={\"execute\": True},\n        checkpointer=MemorySaver(),\n    )\n"
+    },
+    {
+     "path": "src/approval.py",
+     "lang": "py",
+     "code": "def decide(action_requests: list, allowed_prefixes: tuple) -> list:\n    \"\"\"Return one approve or reject decision per pending tool call.\"\"\"\n    decisions = []\n    for request in action_requests:\n        command = request[\"args\"].get(\"command\", \"\").strip()\n        # Commands joined with ; && | could hide extra work after an allowed prefix.\n        chained = any(token in command for token in (\";\", \"&&\", \"|\", \"`\", \"$(\"))\n        if command.startswith(allowed_prefixes) and not chained:\n            print(f\"  approved: {command}\")\n            decisions.append({\"type\": \"approve\"})\n        else:\n            print(f\"  rejected: {command}\")\n            decisions.append({\"type\": \"reject\"})\n    return decisions\n"
+    },
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "from langgraph.types import Command\n\nfrom src.agent_factory import build_agent\nfrom src.approval import decide\nfrom src.settings import ShellSettings\n\nTASK = (\n    \"Run the test suite with `python3 -m pytest -q`, then summarise \"\n    \"which tests failed and why in three bullet points.\"\n)\nMAX_ROUNDS = 5  # stop if the agent keeps asking for commands\n\n\ndef main() -> None:\n    settings = ShellSettings()\n    agent = build_agent(settings)\n    config = {\"configurable\": {\"thread_id\": \"test-report\"}}\n\n    result = agent.invoke({\"messages\": [{\"role\": \"user\", \"content\": TASK}]}, config=config)\n    for round_no in range(1, MAX_ROUNDS + 1):\n        if \"__interrupt__\" not in result:\n            break\n        print(f\"Approval round {round_no}:\")\n        requests = result[\"__interrupt__\"][0].value[\"action_requests\"]\n        decisions = decide(requests, settings.allowed_prefixes)\n        # Resume the paused run on the same thread with our decisions.\n        result = agent.invoke(Command(resume={\"decisions\": decisions}), config=config)\n    else:\n        print(\"Gave up: too many approval rounds.\")\n        return\n\n    print(\"\\nReport:\")\n    print(result[\"messages\"][-1].content)\n\n\nif __name__ == \"__main__\":\n    main()\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "Approval round 1:\n  approved: python3 -m pytest -q\n\nReport:\n- test_parse_date failed: ValueError on ISO strings with a trailing 'Z'.\n- test_total_price failed: rounding gives 10.0 where 10.01 is expected.\n- The other 14 tests passed in 0.42s."
+  },
+  "checkedAt": "2026-12-11T16:42:55.975Z"
+ },
  "ls": {
   "hard": {
    "title": "Validated ls listing with version and path checks",
@@ -331,6 +943,55 @@
    "output": "deepagents 0.7.0\n== /workspace\n{'messages': [HumanMessage(content='List files in /workspace. For every file, report its name and the metadata returned for it.'), ...]}\n== /workspace/src\n{'messages': [HumanMessage(content='List files in /workspace/src. For every file, report its name and the metadata returned for it.'), ...]}\n!! not an absolute path: 'reports'\naudited 2 directories, 1 rejected"
   },
   "checkedAt": "2026-12-11T15:23:08.515Z"
+ },
+ "memory (AGENTS.md)": {
+  "hard": {
+   "title": "Preference memory that survives a restart",
+   "summary": "Adds the edge cases from the card's key points. It checks that every memory path is routed to a persistent backend, seeds a missing AGENTS.md and warns when the file grows large. It then shows a remembered preference carrying over to a brand-new agent session.",
+   "files": [
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "from pathlib import Path\n\nfrom deepagents import create_deep_agent\nfrom deepagents.backends import CompositeBackend, FilesystemBackend, StateBackend\n\nMEMORY_PATHS = [\"/memories/AGENTS.md\"]\nPERSISTENT_ROUTE = \"/memories/\"\nMEM_DIR = Path(\"./mem\")\nMAX_CHARS = 2000  # AGENTS.md is sent on every call, so keep it small\n\n\ndef check_paths(paths: list[str]) -> None:\n    # Paths outside the routed prefix fall through to StateBackend and are lost after the session\n    for p in paths:\n        if not p.startswith(PERSISTENT_ROUTE):\n            raise ValueError(f\"{p} is not on a persistent backend; edits would not survive\")\n\n\ndef ensure_memory_file() -> Path:\n    # Requests under /memories/ are served from ./mem, so /memories/AGENTS.md is stored as ./mem/AGENTS.md\n    MEM_DIR.mkdir(parents=True, exist_ok=True)\n    f = MEM_DIR / \"AGENTS.md\"\n    if not f.exists():\n        f.write_text(\"# User preferences\\n- none recorded yet\\n\")\n    size = len(f.read_text())\n    if size > MAX_CHARS:\n        print(f\"warning: AGENTS.md is {size} chars; trim it to save tokens\")\n    return f\n\n\ndef build_agent():\n    # A fresh agent each time simulates a new session: only the file carries state across\n    return create_deep_agent(\n        model=\"openai:gpt-5.5\",\n        memory=MEMORY_PATHS,\n        backend=CompositeBackend(\n            default=StateBackend(),\n            routes={PERSISTENT_ROUTE: FilesystemBackend(root_dir=str(MEM_DIR), virtual_mode=True)},\n        ),\n    )\n\n\ndef ask(agent, text: str) -> str:\n    result = agent.invoke({\"messages\": [{\"role\": \"user\", \"content\": text}]})\n    return result[\"messages\"][-1].content\n\n\nif __name__ == \"__main__\":\n    check_paths(MEMORY_PATHS)\n    mem_file = ensure_memory_file()\n\n    print(\"session 1:\", ask(build_agent(), \"Remember: I prefer answers as short bullet lists.\"))\n    print(\"session 2:\", ask(build_agent(), \"What are three benefits of type hints?\"))\n\n    print(\"--- AGENTS.md now ---\")\n    print(mem_file.read_text())"
+    }
+   ],
+   "run": "python main.py",
+   "output": "session 1: Got it. I've saved your preference for short bullet lists to my memory.\nsession 2: - Catch bugs early\n- Better editor autocomplete\n- Self-documenting code\n--- AGENTS.md now ---\n# User preferences\n- Prefers answers as short bullet lists"
+  },
+  "complex": {
+   "title": "Code-review assistant with team style memory",
+   "summary": "Builds a small CLI project in which AGENTS.md stores a team's review conventions. One command teaches the assistant new rules and another reviews files using them. Memory setup, size limits and persistence checks live in their own tested module.",
+   "files": [
+    {
+     "path": "reviewer/config.py",
+     "lang": "py",
+     "code": "from pathlib import Path\n\nMODEL = \"openai:gpt-5.5\"\nPERSISTENT_ROUTE = \"/memories/\"\n# Virtual path the agent reads at startup and edits when told to remember something\nMEMORY_PATHS = [\"/memories/AGENTS.md\"]\n# Real directory that backs /memories/ on disk\nMEM_DIR = Path(\"./team_memory\")\n# AGENTS.md goes into the system prompt on every call\nMAX_MEMORY_CHARS = 3000\n\nSEED = \"\"\"# Team review conventions\n- Flag functions longer than 40 lines.\n\"\"\""
+    },
+    {
+     "path": "reviewer/memory.py",
+     "lang": "py",
+     "code": "from pathlib import Path\n\nfrom reviewer import config\n\n\ndef validate_paths(paths: list[str], route: str = config.PERSISTENT_ROUTE) -> None:\n    \"\"\"Reject memory paths that would land on the in-session StateBackend.\"\"\"\n    bad = [p for p in paths if not p.startswith(route)]\n    if bad:\n        raise ValueError(f\"not persistent, edits would be lost: {bad}\")\n\n\ndef local_file(mem_dir: Path = config.MEM_DIR) -> Path:\n    # /memories/AGENTS.md is stored as <mem_dir>/AGENTS.md\n    return mem_dir / \"AGENTS.md\"\n\n\ndef ensure_seeded(mem_dir: Path = config.MEM_DIR) -> Path:\n    mem_dir.mkdir(parents=True, exist_ok=True)\n    f = local_file(mem_dir)\n    if not f.exists():\n        f.write_text(config.SEED)\n    return f\n\n\ndef size_warning(f: Path, limit: int = config.MAX_MEMORY_CHARS) -> str | None:\n    size = len(f.read_text())\n    if size > limit:\n        return f\"AGENTS.md is {size} chars (limit {limit}); consolidate rules to cut per-call tokens\"\n    return None"
+    },
+    {
+     "path": "reviewer/agent.py",
+     "lang": "py",
+     "code": "from deepagents import create_deep_agent\nfrom deepagents.backends import CompositeBackend, FilesystemBackend, StateBackend\n\nfrom reviewer import config\n\n\ndef build_agent():\n    return create_deep_agent(\n        model=config.MODEL,\n        memory=config.MEMORY_PATHS,\n        backend=CompositeBackend(\n            # Scratch files stay in session state\n            default=StateBackend(),\n            # Only /memories/ goes to disk, so learned conventions persist between runs\n            routes={\n                config.PERSISTENT_ROUTE: FilesystemBackend(\n                    root_dir=str(config.MEM_DIR), virtual_mode=True\n                )\n            },\n        ),\n    )\n\n\ndef ask(agent, text: str) -> str:\n    result = agent.invoke({\"messages\": [{\"role\": \"user\", \"content\": text}]})\n    return result[\"messages\"][-1].content"
+    },
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "import sys\nfrom pathlib import Path\n\nfrom reviewer import config\nfrom reviewer.agent import ask, build_agent\nfrom reviewer.memory import ensure_seeded, size_warning, validate_paths\n\nUSAGE = \"usage: python main.py teach '<rule>' | review <file.py> | show\"\n\n\ndef main(argv: list[str]) -> int:\n    if len(argv) < 2:\n        print(USAGE)\n        return 1\n\n    validate_paths(config.MEMORY_PATHS)\n    mem_file = ensure_seeded()\n    if warning := size_warning(mem_file):\n        print(\"warning:\", warning)\n\n    cmd = argv[1]\n    if cmd == \"show\":\n        print(mem_file.read_text())\n        return 0\n\n    if cmd == \"teach\" and len(argv) == 3:\n        # The agent edits /memories/AGENTS.md itself; we only ask it to\n        reply = ask(build_agent(), f\"Add this team review convention to your memory file: {argv[2]}\")\n        print(reply)\n        return 0\n\n    if cmd == \"review\" and len(argv) == 3:\n        target = Path(argv[2])\n        if not target.is_file():\n            print(f\"error: {target} not found\")\n            return 1\n        prompt = f\"Review this file using our team conventions.\\n\\n{target.name}:\\n{target.read_text()}\"\n        print(ask(build_agent(), prompt))\n        return 0\n\n    print(USAGE)\n    return 1\n\n\nif __name__ == \"__main__\":\n    sys.exit(main(sys.argv))"
+    },
+    {
+     "path": "tests/test_memory.py",
+     "lang": "py",
+     "code": "import pytest\n\nfrom reviewer import memory\n\n\ndef test_rejects_non_persistent_path():\n    with pytest.raises(ValueError):\n        memory.validate_paths([\"/memories/AGENTS.md\", \"/notes/AGENTS.md\"])\n\n\ndef test_accepts_routed_path():\n    memory.validate_paths([\"/memories/AGENTS.md\"])\n\n\ndef test_seed_is_idempotent(tmp_path):\n    f = memory.ensure_seeded(tmp_path)\n    f.write_text(\"# custom\\n\")\n    # A second call must not overwrite what the agent has learned\n    assert memory.ensure_seeded(tmp_path).read_text() == \"# custom\\n\"\n\n\ndef test_size_warning(tmp_path):\n    f = memory.ensure_seeded(tmp_path)\n    assert memory.size_warning(f, limit=10_000) is None\n    f.write_text(\"x\" * 50)\n    assert \"50 chars\" in memory.size_warning(f, limit=10)"
+    }
+   ],
+   "run": "python main.py teach 'Prefer pathlib over os.path.' && python main.py review app.py && python main.py show",
+   "output": "Saved: \"Prefer pathlib over os.path.\" is now one of the team review conventions.\n- app.py line 3: uses os.path.join. Per team conventions, prefer pathlib.Path.\n- process_rows (52 lines) exceeds the 40-line limit; consider splitting it.\n# Team review conventions\n- Flag functions longer than 40 lines.\n- Prefer pathlib over os.path."
+  },
+  "checkedAt": "2026-12-11T16:43:33.304Z"
  },
  "NemotronToolCallShim": {
   "hard": {
@@ -468,6 +1129,329 @@
    "output": "skip      /workspace/keynote.mp4 (video not supported by model)\nreference /workspace/scan_archive.pdf (too large to inline)\nread      /workspace/launch_deck.pptx (document)\nread      /workspace/hero.webp (image)\nread      /workspace/README.md (text)\n--- agent result ---\n{'messages': [HumanMessage(content='You are reviewing launch assets. ...'), ..., AIMessage(content='- launch_deck.pptx: slide 3 has a typo ...\\n- hero.webp: logo is cropped ...\\n- README.md: OK\\n- scan_archive.pdf: pending manual review')]}"
   },
   "checkedAt": "2026-12-11T15:23:54.329Z"
+ },
+ "RubricMiddleware": {
+  "hard": {
+   "title": "Graded haiku with an evaluation log and a no-rubric fallback",
+   "summary": "Builds on the Simple example by using on_evaluation to log every grading round, capping rounds with max_iterations, and handling a missing or blank rubric, where grading never starts.",
+   "files": [
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "from deepagents import RubricMiddleware, create_deep_agent\nfrom langgraph.checkpoint.memory import InMemorySaver\n\nMAX_ROUNDS = 2\nevaluations = []\n\n\ndef log_evaluation(evaluation):\n    # Receives one RubricEvaluation for each grading round.\n    evaluations.append(evaluation)\n    print(f\"  [grader] round {len(evaluations)}: {type(evaluation).__name__}\")\n\n\nagent = create_deep_agent(\n    model=\"google_genai:gemini-3.6-flash\",\n    middleware=[\n        RubricMiddleware(\n            model=\"anthropic:claude-haiku-4-5\",  # a separate, cheaper grader model\n            max_iterations=MAX_ROUNDS,  # hard cap on grade-and-revise rounds\n            on_evaluation=log_evaluation,\n        )\n    ],\n    # RubricMiddleware needs a checkpointer to keep state between rounds.\n    checkpointer=InMemorySaver(),\n)\n\n\ndef ask(prompt, rubric, thread_id):\n    print(f\"== {thread_id} ==\")\n    state = {\"messages\": [{\"role\": \"user\", \"content\": prompt}]}\n    # Grading starts only when a rubric string is in the input state.\n    if rubric and rubric.strip():\n        state[\"rubric\"] = rubric\n    else:\n        print(\"  no rubric given: the answer is returned ungraded\")\n    evaluations.clear()\n    result = agent.invoke(state, {\"configurable\": {\"thread_id\": thread_id}})\n    print(f\"  grading rounds: {len(evaluations)} (max {MAX_ROUNDS})\")\n    print(\"  answer:\", result[\"messages\"][-1].content.replace(\"\\n\", \" / \"))\n\n\nask(\n    \"Write a haiku about spring\",\n    \"- Three lines\\n- 5-7-5 syllables\\n- Mentions a flower\",\n    \"haiku-graded\",\n)\n# A blank rubric is the edge case: there is nothing to grade against.\nask(\"Write a haiku about winter\", \"   \", \"haiku-ungraded\")\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "== haiku-graded ==\n  [grader] round 1: RubricEvaluation\n  [grader] round 2: RubricEvaluation\n  grading rounds: 2 (max 2)\n  answer: Cherry blossoms fall / soft rain wakes the sleeping earth / green returns at dawn\n== haiku-ungraded ==\n  no rubric given: the answer is returned ungraded\n  grading rounds: 0 (max 2)\n  answer: Silent snow descends / the pond holds its breath in ice / a crow calls once, gone"
+  },
+  "complex": {
+   "title": "Product-description writer with rubric-based quality gates",
+   "summary": "Puts RubricMiddleware inside a small catalog tool: rubrics are kept per product category, grader settings come from config, each product gets its own checkpointed thread, and an audit report is built from the on_evaluation callbacks.",
+   "files": [
+    {
+     "path": "src/config.py",
+     "lang": "py",
+     "code": "import os\n\n# The writer and grader are different models, so one model does not grade its own work.\nWRITER_MODEL = os.environ.get(\"WRITER_MODEL\", \"google_genai:gemini-3.6-flash\")\nGRADER_MODEL = os.environ.get(\"GRADER_MODEL\", \"anthropic:claude-haiku-4-5\")\n\n# Upper bound on grade-and-revise rounds for each description.\nMAX_ITERATIONS = int(os.environ.get(\"RUBRIC_MAX_ITERATIONS\", \"3\"))\n"
+    },
+    {
+     "path": "src/rubrics.py",
+     "lang": "py",
+     "code": "BASE_RUBRIC = \"\"\"- Under 80 words\n- Names the product exactly as given\n- No unverifiable claims such as 'best in the world'\n\"\"\"\n\nCATEGORY_RUBRICS = {\n    \"electronics\": \"- States battery life or power source\\n- Mentions one key spec\\n\",\n    \"apparel\": \"- Mentions material\\n- Mentions fit or sizing\\n\",\n}\n\n\ndef rubric_for(category):\n    \"\"\"Combine the shared rules with any rules for this category.\"\"\"\n    extra = CATEGORY_RUBRICS.get(category, \"\")\n    return (BASE_RUBRIC + extra).strip()\n"
+    },
+    {
+     "path": "src/writer.py",
+     "lang": "py",
+     "code": "from deepagents import RubricMiddleware, create_deep_agent\nfrom langgraph.checkpoint.memory import InMemorySaver\n\nfrom src.config import GRADER_MODEL, MAX_ITERATIONS, WRITER_MODEL\nfrom src.rubrics import rubric_for\n\n\nclass DescriptionWriter:\n    def __init__(self):\n        # sku -> list of RubricEvaluation objects, filled in by the callback\n        self.audit = {}\n        self._current_sku = None\n        self.agent = create_deep_agent(\n            model=WRITER_MODEL,\n            middleware=[\n                RubricMiddleware(\n                    model=GRADER_MODEL,\n                    max_iterations=MAX_ITERATIONS,\n                    on_evaluation=self._record,\n                )\n            ],\n            # Required: the self-evaluation loop keeps its state in the checkpointer.\n            checkpointer=InMemorySaver(),\n        )\n\n    def _record(self, evaluation):\n        self.audit.setdefault(self._current_sku, []).append(evaluation)\n\n    def write(self, product):\n        self._current_sku = product[\"sku\"]\n        self.audit[product[\"sku\"]] = []\n        prompt = (\n            f\"Write a product description for '{product['name']}'. \"\n            f\"Facts: {product['facts']}\"\n        )\n        result = self.agent.invoke(\n            {\n                \"messages\": [{\"role\": \"user\", \"content\": prompt}],\n                # The rubric in the input state is what starts grading.\n                \"rubric\": rubric_for(product[\"category\"]),\n            },\n            # Each product gets its own thread, so the revision history stays separate.\n            {\"configurable\": {\"thread_id\": f\"product-{product['sku']}\"}},\n        )\n        return result[\"messages\"][-1].content\n\n    def rounds_used(self, sku):\n        return len(self.audit.get(sku, []))\n"
+    },
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "from src.config import MAX_ITERATIONS\nfrom src.writer import DescriptionWriter\n\nCATALOG = [\n    {\n        \"sku\": \"EB-200\",\n        \"name\": \"Pulse Earbuds 200\",\n        \"category\": \"electronics\",\n        \"facts\": \"wireless, 30h battery with case, Bluetooth 5.3\",\n    },\n    {\n        \"sku\": \"TS-01\",\n        \"name\": \"Everyday Merino Tee\",\n        \"category\": \"apparel\",\n        \"facts\": \"100% merino wool, relaxed fit, sizes XS-XXL\",\n    },\n]\n\n\ndef main():\n    writer = DescriptionWriter()\n    for product in CATALOG:\n        text = writer.write(product)\n        print(f\"[{product['sku']}] {product['name']}\")\n        print(f\"  {text}\")\n\n    print(\"\\nGrading audit\")\n    for product in CATALOG:\n        used = writer.rounds_used(product[\"sku\"])\n        # If every allowed round was used, the text may still have failed the rubric.\n        flag = \"REVIEW\" if used >= MAX_ITERATIONS else \"ok\"\n        print(f\"  {product['sku']}: {used}/{MAX_ITERATIONS} rounds -> {flag}\")\n\n\nif __name__ == \"__main__\":\n    main()\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "[EB-200] Pulse Earbuds 200\n  Pulse Earbuds 200 deliver wireless sound over Bluetooth 5.3, with up to 30 hours of battery life using the charging case.\n[TS-01] Everyday Merino Tee\n  The Everyday Merino Tee is made of 100% merino wool and has a relaxed fit. It comes in sizes XS to XXL.\n\nGrading audit\n  EB-200: 2/3 rounds -> ok\n  TS-01: 3/3 rounds -> REVIEW"
+  },
+  "checkedAt": "2026-12-11T16:43:54.375Z"
+ },
+ "skills": {
+  "hard": {
+   "title": "Validated PDF skill with a bundled script",
+   "summary": "Builds a skill folder with a SKILL.md and a bundled script, checks the front matter fields the standard requires (name, description) before handing the directory to create_deep_agent, and runs the agent.",
+   "files": [
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "from pathlib import Path\n\nfrom deepagents import create_deep_agent\n\nSKILLS_DIR = Path(\"./skills\")\nREQUIRED_FIELDS = (\"name\", \"description\")\n\n\ndef write_demo_skill() -> None:\n    pdf = SKILLS_DIR / \"pdf\"\n    # A skill can bundle scripts and reference files next to SKILL.md.\n    (pdf / \"scripts\").mkdir(parents=True, exist_ok=True)\n    (pdf / \"SKILL.md\").write_text(\n        \"---\\nname: pdf\\ndescription: Extract text and count pages in PDF files.\\n---\\n\\n\"\n        \"# PDF skill\\n\\nTo count pages, run `python scripts/page_count.py <file>`.\\n\"\n    )\n    (pdf / \"scripts\" / \"page_count.py\").write_text(\n        \"import sys\\nprint(open(sys.argv[1], 'rb').read().count(b'/Type /Page'))\\n\"\n    )\n\n\ndef front_matter(skill_md: Path) -> dict[str, str]:\n    lines = skill_md.read_text().splitlines()\n    if not lines or lines[0].strip() != \"---\":\n        return {}\n    fields = {}\n    for line in lines[1:]:\n        if line.strip() == \"---\":\n            break\n        key, _, value = line.partition(\":\")\n        fields[key.strip()] = value.strip()\n    return fields\n\n\ndef validate(skills_dir: Path) -> list[str]:\n    if not skills_dir.is_dir():\n        raise FileNotFoundError(f\"skills directory not found: {skills_dir}\")\n    names, problems = [], []\n    for folder in sorted(p for p in skills_dir.iterdir() if p.is_dir()):\n        skill_md = folder / \"SKILL.md\"\n        if not skill_md.exists():\n            problems.append(f\"{folder.name}: missing SKILL.md\")\n            continue\n        meta = front_matter(skill_md)\n        # The agent only sees name + description up front, so both must be present.\n        missing = [f for f in REQUIRED_FIELDS if not meta.get(f)]\n        if missing:\n            problems.append(f\"{folder.name}: front matter missing {', '.join(missing)}\")\n        else:\n            names.append(meta[\"name\"])\n    if problems:\n        raise ValueError(\"invalid skills:\\n  \" + \"\\n  \".join(problems))\n    return names\n\n\nif __name__ == \"__main__\":\n    write_demo_skill()\n    print(\"skills found:\", validate(SKILLS_DIR))\n\n    # skills takes a list of directories that contain skill folders.\n    agent = create_deep_agent(model=\"anthropic:claude-sonnet-5\", skills=[\"./skills/\"])\n\n    result = agent.invoke(\n        {\"messages\": [{\"role\": \"user\", \"content\": \"Which skills can you use? One line.\"}]}\n    )\n    print(\"agent:\", result[\"messages\"][-1].content)\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "skills found: ['pdf']\nagent: I have a \"pdf\" skill for extracting text and counting pages in PDF files."
+  },
+  "complex": {
+   "title": "Release-notes assistant driven by skills",
+   "summary": "A small project where two skills (one with a bundled reference template) live on disk, a catalog module validates them, and the agent loads only the release-notes instructions it needs to turn a commit list into notes.",
+   "files": [
+    {
+     "path": "scripts/setup_skills.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\n# Creates the skill folders used by the project (Agent Skills layout).\nset -euo pipefail\n\nmkdir -p skills/release-notes skills/sql-style\n\ncat > skills/release-notes/SKILL.md <<'EOF'\n---\nname: release-notes\ndescription: Turn a list of commit messages into user-facing release notes.\n---\n\n# Release notes\n\n1. Group commits by prefix: feat -> Features, fix -> Fixes, others -> Maintenance.\n2. Drop chore commits that users cannot see.\n3. Format the result using template.md in this folder.\nEOF\n\n# Reference file bundled next to SKILL.md; read only when the skill is used.\ncat > skills/release-notes/template.md <<'EOF'\n## {version}\n\n### Features\n- ...\n\n### Fixes\n- ...\nEOF\n\ncat > skills/sql-style/SKILL.md <<'EOF'\n---\nname: sql-style\ndescription: House style for writing and reviewing SQL queries.\n---\n\n# SQL style\n\nUppercase keywords, one column per line, always alias joined tables.\nEOF\n\necho \"skills written to ./skills\"\n"
+    },
+    {
+     "path": "src/catalog.py",
+     "lang": "py",
+     "code": "from dataclasses import dataclass\nfrom pathlib import Path\n\n\n@dataclass\nclass Skill:\n    name: str\n    description: str\n    folder: Path\n\n\ndef _front_matter(text: str) -> dict[str, str]:\n    lines = text.splitlines()\n    if not lines or lines[0].strip() != \"---\":\n        return {}\n    fields: dict[str, str] = {}\n    for line in lines[1:]:\n        if line.strip() == \"---\":\n            break\n        key, _, value = line.partition(\":\")\n        fields[key.strip()] = value.strip()\n    return fields\n\n\ndef load_catalog(root: Path) -> list[Skill]:\n    \"\"\"Read each skill folder's SKILL.md front matter and fail fast on bad skills.\"\"\"\n    if not root.is_dir():\n        raise FileNotFoundError(f\"no skills directory at {root}; run scripts/setup_skills.sh\")\n    skills: list[Skill] = []\n    for folder in sorted(p for p in root.iterdir() if p.is_dir()):\n        skill_md = folder / \"SKILL.md\"\n        if not skill_md.exists():\n            raise ValueError(f\"{folder.name}: missing SKILL.md\")\n        meta = _front_matter(skill_md.read_text())\n        if not meta.get(\"name\") or not meta.get(\"description\"):\n            raise ValueError(f\"{folder.name}: SKILL.md needs name and description\")\n        skills.append(Skill(meta[\"name\"], meta[\"description\"], folder))\n    return skills\n"
+    },
+    {
+     "path": "src/assistant.py",
+     "lang": "py",
+     "code": "from pathlib import Path\n\nfrom deepagents import create_deep_agent\n\nfrom src.catalog import Skill, load_catalog\n\nSKILLS_ROOT = Path(\"./skills\")\n\n\ndef build_assistant() -> tuple[object, list[Skill]]:\n    catalog = load_catalog(SKILLS_ROOT)\n    # Only names/descriptions go into the prompt; full SKILL.md bodies and\n    # template.md are loaded on demand (progressive disclosure).\n    # Note: subagents don't inherit these skills, except the general-purpose one.\n    agent = create_deep_agent(model=\"anthropic:claude-sonnet-5\", skills=[\"./skills/\"])\n    return agent, catalog\n\n\ndef draft_release_notes(agent, version: str, commits: list[str]) -> str:\n    prompt = (\n        f\"Write release notes for version {version} from these commits:\\n\"\n        + \"\\n\".join(f\"- {c}\" for c in commits)\n    )\n    result = agent.invoke({\"messages\": [{\"role\": \"user\", \"content\": prompt}]})\n    return result[\"messages\"][-1].content\n"
+    },
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "from src.assistant import build_assistant, draft_release_notes\n\nCOMMITS = [\n    \"feat: export invoices as CSV\",\n    \"fix: totals rounded wrong for JPY\",\n    \"chore: bump linter version\",\n    \"feat: dark mode for the dashboard\",\n]\n\nif __name__ == \"__main__\":\n    agent, catalog = build_assistant()\n    print(\"Available skills:\")\n    for skill in catalog:\n        print(f\"  {skill.name}: {skill.description}\")\n    print()\n    print(draft_release_notes(agent, \"2.4.0\", COMMITS))\n"
+    }
+   ],
+   "run": "bash scripts/setup_skills.sh && python main.py",
+   "output": "skills written to ./skills\nAvailable skills:\n  release-notes: Turn a list of commit messages into user-facing release notes.\n  sql-style: House style for writing and reviewing SQL queries.\n\n## 2.4.0\n\n### Features\n- Export invoices as CSV\n- Dark mode for the dashboard\n\n### Fixes\n- Totals are now rounded correctly for JPY"
+  },
+  "checkedAt": "2026-12-11T16:42:56.334Z"
+ },
+ "StateBackend": {
+  "hard": {
+   "title": "Thread-scoped scratch files with and without a checkpointer",
+   "summary": "Goes beyond a one-line setup by invoking the agent across turns and threads. It shows that StateBackend files carry over between turns in one thread but are absent in another thread, and that they are lost between invocations when no checkpointer is configured.",
+   "files": [
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "from deepagents import create_deep_agent\nfrom deepagents.backends import StateBackend\nfrom langgraph.checkpoint.memory import InMemorySaver\n\nMODEL = \"openai:gpt-5.5\"\nWRITE = \"Write the text 'milk, eggs' to the file /shopping.txt.\"\nREAD = \"List the files you can see, then read /shopping.txt if it exists.\"\n\n\ndef files_after(agent, text, thread_id=None):\n    # A thread_id is only meaningful when a checkpointer is attached.\n    config = {\"configurable\": {\"thread_id\": thread_id}} if thread_id else None\n    result = agent.invoke({\"messages\": [{\"role\": \"user\", \"content\": text}]}, config=config)\n    # StateBackend stores files in LangGraph state, not on disk.\n    return sorted(result.get(\"files\", {}))\n\n\n# 1) With a checkpointer: files persist across turns of the same thread.\nsaved = create_deep_agent(model=MODEL, backend=StateBackend(), checkpointer=InMemorySaver())\nprint(\"thread-a turn 1:\", files_after(saved, WRITE, \"thread-a\"))\nprint(\"thread-a turn 2:\", files_after(saved, READ, \"thread-a\"))\n\n# 2) Same agent, different thread: state is per thread, so no files.\nprint(\"thread-b turn 1:\", files_after(saved, READ, \"thread-b\"))\n\n# 3) Edge case: no checkpointer, so nothing survives between invocations.\nunsaved = create_deep_agent(model=MODEL, backend=StateBackend())\nprint(\"no checkpointer, call 1:\", files_after(unsaved, WRITE))\nprint(\"no checkpointer, call 2:\", files_after(unsaved, READ))\n\n# StateBackend never writes to the local filesystem.\nimport os\nprint(\"shopping.txt on disk?\", os.path.exists(\"shopping.txt\"))\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "thread-a turn 1: ['/shopping.txt']\nthread-a turn 2: ['/shopping.txt']\nthread-b turn 1: []\nno checkpointer, call 1: ['/shopping.txt']\nno checkpointer, call 2: []\nshopping.txt on disk? False"
+  },
+  "complex": {
+   "title": "Per-user research notebook service",
+   "summary": "Builds a small multi-user service where each user session maps to a thread. StateBackend gives every session its own in-state file workspace that persists across that user's turns. The project includes a test that checks sessions are isolated and nothing is written to disk.",
+   "files": [
+    {
+     "path": "src/config.py",
+     "lang": "py",
+     "code": "import os\n\n# Model string in the provider:model form used by create_deep_agent.\nMODEL = os.environ.get(\"NOTES_MODEL\", \"openai:gpt-5.5\")\n"
+    },
+    {
+     "path": "src/notes_agent.py",
+     "lang": "py",
+     "code": "from deepagents import create_deep_agent\nfrom deepagents.backends import StateBackend\nfrom langgraph.checkpoint.memory import InMemorySaver\n\nfrom src.config import MODEL\n\n\ndef build_agent():\n    # StateBackend keeps files in LangGraph state. The checkpointer is what\n    # lets those files survive between invocations of the same thread.\n    return create_deep_agent(\n        model=MODEL,\n        backend=StateBackend(),\n        checkpointer=InMemorySaver(),\n    )\n\n\nclass NotesSession:\n    \"\"\"One user's notebook. The user id is used as the LangGraph thread id.\"\"\"\n\n    def __init__(self, agent, user_id: str):\n        self.agent = agent\n        self.config = {\"configurable\": {\"thread_id\": f\"notes-{user_id}\"}}\n\n    def send(self, text: str) -> str:\n        result = self.agent.invoke(\n            {\"messages\": [{\"role\": \"user\", \"content\": text}]},\n            config=self.config,\n        )\n        content = result[\"messages\"][-1].content\n        return content if isinstance(content, str) else str(content)\n\n    def files(self) -> list[str]:\n        # Read the checkpointed thread state without running the agent.\n        snapshot = self.agent.get_state(self.config)\n        return sorted(snapshot.values.get(\"files\", {}))\n"
+    },
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "from src.notes_agent import NotesSession, build_agent\n\n\ndef main():\n    # A single agent instance serves every user; threads keep their files apart.\n    agent = build_agent()\n    alice = NotesSession(agent, \"alice\")\n    bob = NotesSession(agent, \"bob\")\n\n    alice.send(\"Save a note at /notes/rust.md summarising ownership in two lines.\")\n    bob.send(\"Save a note at /notes/sql.md explaining a LEFT JOIN in one line.\")\n\n    # A later turn in Alice's thread still sees the file she wrote earlier.\n    alice.send(\"Append a line about borrowing to /notes/rust.md.\")\n\n    print(\"alice files:\", alice.files())\n    print(\"bob files:  \", bob.files())\n\n    # A brand-new session starts with an empty workspace.\n    carol = NotesSession(agent, \"carol\")\n    print(\"carol files:\", carol.files())\n\n\nif __name__ == \"__main__\":\n    main()\n"
+    },
+    {
+     "path": "tests/test_isolation.py",
+     "lang": "py",
+     "code": "import os\n\nimport pytest\n\nfrom src.notes_agent import NotesSession, build_agent\n\npytestmark = pytest.mark.skipif(\n    not os.environ.get(\"OPENAI_API_KEY\"), reason=\"needs a model API key\"\n)\n\n\ndef test_files_are_scoped_to_their_thread(tmp_path, monkeypatch):\n    monkeypatch.chdir(tmp_path)\n    agent = build_agent()\n    writer = NotesSession(agent, \"writer\")\n    other = NotesSession(agent, \"other\")\n\n    writer.send(\"Write the word 'hello' to /greeting.txt.\")\n\n    assert \"/greeting.txt\" in writer.files()\n    assert other.files() == []\n    # StateBackend never touches the disk.\n    assert list(tmp_path.iterdir()) == []\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "alice files: ['/notes/rust.md']\nbob files:   ['/notes/sql.md']\ncarol files: []"
+  },
+  "checkedAt": "2026-12-11T17:09:16.593Z"
+ },
+ "StoreBackend": {
+  "hard": {
+   "title": "Per-user StoreBackend with an anonymous fallback",
+   "summary": "Builds the namespace from the runtime per user, covers runtimes that have no authenticated user, omits `store` when deployed on LangSmith, and shows that different namespaces in the store stay isolated.",
+   "files": [
+    {
+     "path": "hard_store_backend.py",
+     "lang": "py",
+     "code": "from types import SimpleNamespace\n\nfrom deepagents.backends import StoreBackend\nfrom langgraph.store.memory import InMemoryStore\n\n\ndef user_namespace(rt) -> tuple[str, ...]:\n    \"\"\"Namespace per user: rt.server_info.user.identity when available.\"\"\"\n    # Locally (no LangSmith Deployment) server_info or user can be missing,\n    # so walk the chain defensively instead of raising AttributeError.\n    server_info = getattr(rt, \"server_info\", None)\n    user = getattr(server_info, \"user\", None) if server_info else None\n    identity = getattr(user, \"identity\", None) if user else None\n    if not identity:\n        return (\"memories\", \"anonymous\")\n    return (\"memories\", str(identity))\n\n\ndef build_backend(deployed: bool, store: InMemoryStore | None = None) -> StoreBackend:\n    if deployed:\n        # LangSmith Deployment provides the store, so it is omitted here.\n        return StoreBackend(namespace=user_namespace)\n    return StoreBackend(namespace=user_namespace, store=store or InMemoryStore())\n\n\nif __name__ == \"__main__\":\n    store = InMemoryStore()\n    local_backend = build_backend(deployed=False, store=store)\n    deployed_backend = build_backend(deployed=True)\n    print(\"local backend:\", type(local_backend).__name__)\n    print(\"deployed backend:\", type(deployed_backend).__name__)\n\n    # Fake runtimes to check what namespace each caller would get.\n    alice = SimpleNamespace(server_info=SimpleNamespace(user=SimpleNamespace(identity=\"alice\")))\n    no_user = SimpleNamespace(server_info=SimpleNamespace(user=None))\n    local = SimpleNamespace()\n    for label, rt in [(\"alice\", alice), (\"no user\", no_user), (\"local\", local)]:\n        print(f\"{label:8} -> {user_namespace(rt)}\")\n\n    # Namespaces are separate in the store: alice's data is not visible to anonymous.\n    store.put(user_namespace(alice), \"note\", {\"text\": \"likes dark mode\"})\n    print(\"alice items:\", [i.key for i in store.search(user_namespace(alice))])\n    print(\"anonymous items:\", [i.key for i in store.search(user_namespace(local))])\n"
+    }
+   ],
+   "run": "python hard_store_backend.py",
+   "output": "local backend: StoreBackend\ndeployed backend: StoreBackend\nalice    -> ('memories', 'alice')\nno user  -> ('memories', 'anonymous')\nlocal    -> ('memories', 'anonymous')\nalice items: ['note']\nanonymous items: []"
+  },
+  "complex": {
+   "title": "Notes agent with long-term /memories/ shared across threads",
+   "summary": "Routes /memories/ to a StoreBackend inside a CompositeBackend while scratch files stay in state, then shows a second thread reading a file the first thread saved.",
+   "files": [
+    {
+     "path": "app/memory.py",
+     "lang": "py",
+     "code": "from deepagents.backends import StoreBackend\nfrom langgraph.store.base import BaseStore\n\n\ndef user_namespace(rt) -> tuple[str, ...]:\n    # On LangSmith Deployment each user gets a separate namespace; locally there is\n    # no authenticated user, so everyone shares the \"anonymous\" namespace.\n    server_info = getattr(rt, \"server_info\", None)\n    user = getattr(server_info, \"user\", None) if server_info else None\n    identity = getattr(user, \"identity\", None) if user else None\n    return (\"memories\", str(identity) if identity else \"anonymous\")\n\n\ndef memory_backend(store: BaseStore | None = None) -> StoreBackend:\n    if store is None:\n        # Deployed: the platform provides the store.\n        return StoreBackend(namespace=user_namespace)\n    return StoreBackend(namespace=user_namespace, store=store)\n"
+    },
+    {
+     "path": "app/agent.py",
+     "lang": "py",
+     "code": "from deepagents import create_deep_agent\nfrom deepagents.backends import CompositeBackend, StateBackend\nfrom langgraph.checkpoint.memory import InMemorySaver\nfrom langgraph.store.memory import InMemoryStore\n\nfrom app.memory import memory_backend\n\nSYSTEM_PROMPT = (\n    \"You are a notes assistant. Save anything the user wants remembered long-term \"\n    \"under /memories/. Use other paths for scratch work.\"\n)\n\n\ndef build_agent(store: InMemoryStore):\n    backend = CompositeBackend(\n        # Scratch files live in thread state and disappear with the thread.\n        default=StateBackend(),\n        # Only /memories/ is persisted in the LangGraph store across threads.\n        routes={\"/memories/\": memory_backend(store)},\n    )\n    return create_deep_agent(\n        model=\"anthropic:claude-sonnet-4-5\",\n        system_prompt=SYSTEM_PROMPT,\n        backend=backend,\n        store=store,\n        checkpointer=InMemorySaver(),\n    )\n"
+    },
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "from langgraph.store.memory import InMemoryStore\n\nfrom app.agent import build_agent\n\n\ndef ask(agent, thread_id: str, text: str) -> str:\n    result = agent.invoke(\n        {\"messages\": [{\"role\": \"user\", \"content\": text}]},\n        config={\"configurable\": {\"thread_id\": thread_id}},\n    )\n    return result[\"messages\"][-1].content\n\n\nif __name__ == \"__main__\":\n    store = InMemoryStore()\n    agent = build_agent(store)\n\n    print(\"[thread-1]\", ask(agent, \"thread-1\",\n          \"Remember in /memories/preferences.md that I prefer Python and dark mode.\"))\n\n    # New thread: state is empty, but /memories/ comes from the shared store.\n    print(\"[thread-2]\", ask(agent, \"thread-2\",\n          \"Read /memories/preferences.md and tell me my preferences.\"))\n\n    # Inspect what actually landed in the store for the local (anonymous) user.\n    keys = [item.key for item in store.search((\"memories\", \"anonymous\"))]\n    print(\"stored keys:\", keys)\n"
+    },
+    {
+     "path": "tests/test_memory.py",
+     "lang": "py",
+     "code": "from types import SimpleNamespace\n\nfrom deepagents.backends import StoreBackend\nfrom langgraph.store.memory import InMemoryStore\n\nfrom app.memory import memory_backend, user_namespace\n\n\ndef test_namespace_uses_user_identity():\n    rt = SimpleNamespace(server_info=SimpleNamespace(user=SimpleNamespace(identity=\"bob\")))\n    assert user_namespace(rt) == (\"memories\", \"bob\")\n\n\ndef test_namespace_falls_back_without_user():\n    assert user_namespace(SimpleNamespace()) == (\"memories\", \"anonymous\")\n    rt = SimpleNamespace(server_info=SimpleNamespace(user=None))\n    assert user_namespace(rt) == (\"memories\", \"anonymous\")\n\n\ndef test_backend_builds_with_and_without_store():\n    assert isinstance(memory_backend(InMemoryStore()), StoreBackend)\n    assert isinstance(memory_backend(), StoreBackend)\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "[thread-1] Saved your preferences to /memories/preferences.md: Python and dark mode.\n[thread-2] From /memories/preferences.md: you prefer Python and dark mode.\nstored keys: ['/preferences.md']"
+  },
+  "checkedAt": "2026-12-11T16:42:57.176Z"
+ },
+ "SubAgent": {
+  "hard": {
+   "title": "Validated isolated and fork subagents",
+   "summary": "Combines isolated and fork modes with tool and model overrides, and rejects specs that break the card's rule that isolated subagents need their own system_prompt before they reach create_deep_agent.",
+   "files": [
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "from deepagents import create_deep_agent\n\n\ndef internet_search(query: str) -> str:\n    \"\"\"Run a web search.\"\"\"\n    return f\"results for {query}\"\n\n\ndef validate(spec: dict) -> dict:\n    # name and description are always required: the main agent routes on description\n    for key in (\"name\", \"description\"):\n        if not spec.get(key):\n            raise ValueError(f\"subagent missing required '{key}'\")\n    mode = spec.get(\"mode\", \"isolated\")  # isolated is the default mode\n    if mode not in (\"isolated\", \"fork\"):\n        raise ValueError(f\"{spec['name']}: unknown mode {mode!r}\")\n    # an isolated subagent does not inherit the parent's system prompt\n    if mode == \"isolated\" and not spec.get(\"system_prompt\"):\n        raise ValueError(f\"{spec['name']}: system_prompt is required in isolated mode\")\n    return spec\n\n\ncandidates = [\n    {\n        \"name\": \"research-agent\",\n        \"description\": \"Use for in-depth research questions\",\n        \"system_prompt\": \"You are a careful researcher. Cite every source.\",\n        \"tools\": [internet_search],  # overrides the inherited tools\n        \"model\": \"openai:gpt-5.5\",  # different model from the parent\n    },\n    {\n        # fork inherits the parent's conversation and system prompt\n        \"name\": \"followup-agent\",\n        \"description\": \"Use to continue the current thread with full context\",\n        \"mode\": \"fork\",\n    },\n    {\n        # broken: isolated by default but has no system_prompt\n        \"name\": \"draft-writer\",\n        \"description\": \"Use to write first drafts\",\n    },\n]\n\nsubagents = []\nfor spec in candidates:\n    try:\n        subagents.append(validate(spec))\n        print(f\"accepted {spec['name']} ({spec.get('mode', 'isolated')})\")\n    except ValueError as err:\n        print(f\"rejected: {err}\")\n\n# middleware, skills and permissions are not inherited, so subagents here get none\nagent = create_deep_agent(model=\"anthropic:claude-sonnet-5\", subagents=subagents)\nprint(f\"deep agent ready with {len(subagents)} subagents: \" + \", \".join(s[\"name\"] for s in subagents))\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "accepted research-agent (isolated)\naccepted followup-agent (fork)\nrejected: draft-writer: system_prompt is required in isolated mode\ndeep agent ready with 2 subagents: research-agent, followup-agent"
+  },
+  "complex": {
+   "title": "Config-driven subagent registry for a research assistant",
+   "summary": "Loads subagent specs from a JSON config, resolves tool names to real functions, enforces the card's rules such as isolated mode needing a system_prompt and only isolated or fork modes being valid, rejects duplicate names, and covers the edge cases with tests.",
+   "files": [
+    {
+     "path": "config/subagents.json",
+     "lang": "json",
+     "code": "[\n  {\n    \"name\": \"research-agent\",\n    \"description\": \"Use for in-depth research questions that need web searches\",\n    \"system_prompt\": \"You are a careful researcher. Cite every source you use.\",\n    \"tools\": [\"internet_search\"],\n    \"model\": \"openai:gpt-5.5\"\n  },\n  {\n    \"name\": \"fact-checker\",\n    \"description\": \"Use to verify a specific claim against a given URL\",\n    \"system_prompt\": \"You verify claims. Answer SUPPORTED, REFUTED or UNCLEAR with a reason.\",\n    \"tools\": [\"fetch_url\"]\n  },\n  {\n    \"name\": \"followup-agent\",\n    \"description\": \"Use to continue the current conversation with full context\",\n    \"mode\": \"fork\"\n  }\n]\n"
+    },
+    {
+     "path": "src/tools.py",
+     "lang": "py",
+     "code": "def internet_search(query: str) -> str:\n    \"\"\"Run a web search.\"\"\"\n    return f\"results for {query}\"\n\n\ndef fetch_url(url: str) -> str:\n    \"\"\"Fetch the text content of a URL.\"\"\"\n    return f\"content of {url}\"\n\n\n# config files refer to tools by name; this maps names to callables\nTOOLS = {\"internet_search\": internet_search, \"fetch_url\": fetch_url}\n"
+    },
+    {
+     "path": "src/registry.py",
+     "lang": "py",
+     "code": "import json\nfrom pathlib import Path\n\nfrom src.tools import TOOLS\n\nVALID_MODES = {\"isolated\", \"fork\"}\n\n\nclass SubAgentConfigError(ValueError):\n    pass\n\n\ndef build_spec(raw: dict) -> dict:\n    name = raw.get(\"name\")\n    description = raw.get(\"description\")\n    if not name or not description:\n        raise SubAgentConfigError(\"every subagent needs a name and a description\")\n    spec = {\"name\": name, \"description\": description}\n\n    mode = raw.get(\"mode\", \"isolated\")\n    if mode not in VALID_MODES:\n        raise SubAgentConfigError(f\"{name}: mode must be isolated or fork, got {mode!r}\")\n    if mode == \"fork\":\n        spec[\"mode\"] = \"fork\"  # inherits parent conversation and system prompt\n    elif not raw.get(\"system_prompt\"):\n        # isolated subagents do not inherit a system prompt\n        raise SubAgentConfigError(f\"{name}: system_prompt is required in isolated mode\")\n    if raw.get(\"system_prompt\"):\n        spec[\"system_prompt\"] = raw[\"system_prompt\"]\n\n    if \"tools\" in raw:\n        unknown = [t for t in raw[\"tools\"] if t not in TOOLS]\n        if unknown:\n            raise SubAgentConfigError(f\"{name}: unknown tools {unknown}\")\n        spec[\"tools\"] = [TOOLS[t] for t in raw[\"tools\"]]  # overrides inherited tools\n    if \"model\" in raw:\n        spec[\"model\"] = raw[\"model\"]\n    return spec\n\n\ndef load_subagents(path: str | Path) -> list[dict]:\n    specs = [build_spec(raw) for raw in json.loads(Path(path).read_text())]\n    names = [s[\"name\"] for s in specs]\n    # the main agent picks by name/description, so names must be unique\n    if len(names) != len(set(names)):\n        raise SubAgentConfigError(f\"duplicate subagent names in {path}\")\n    return specs\n"
+    },
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "from deepagents import create_deep_agent\n\nfrom src.registry import SubAgentConfigError, load_subagents\n\nCONFIG = \"config/subagents.json\"\n\n\ndef describe(spec: dict) -> str:\n    mode = spec.get(\"mode\", \"isolated\")\n    model = spec.get(\"model\", \"inherited\")\n    tools = \",\".join(t.__name__ for t in spec[\"tools\"]) if \"tools\" in spec else \"inherited\"\n    return f\"- {spec['name']} [{mode}] model={model} tools={tools}\"\n\n\ndef main() -> None:\n    try:\n        subagents = load_subagents(CONFIG)\n    except SubAgentConfigError as err:\n        print(f\"config error: {err}\")\n        raise SystemExit(1)\n\n    print(f\"Loaded {len(subagents)} subagents from {CONFIG}\")\n    for spec in subagents:\n        print(describe(spec))\n\n    # middleware, skills and permissions are not inherited unless set per subagent\n    agent = create_deep_agent(model=\"anthropic:claude-sonnet-5\", subagents=subagents)\n    print(f\"Deep agent ready with {len(subagents)} subagents\")\n\n\nif __name__ == \"__main__\":\n    main()\n"
+    },
+    {
+     "path": "tests/test_registry.py",
+     "lang": "py",
+     "code": "import pytest\n\nfrom src.registry import SubAgentConfigError, build_spec, load_subagents\n\n\ndef test_isolated_without_prompt_is_rejected():\n    with pytest.raises(SubAgentConfigError, match=\"system_prompt\"):\n        build_spec({\"name\": \"writer\", \"description\": \"Use to write drafts\"})\n\n\ndef test_fork_may_omit_prompt():\n    spec = build_spec({\"name\": \"f\", \"description\": \"d\", \"mode\": \"fork\"})\n    assert spec == {\"name\": \"f\", \"description\": \"d\", \"mode\": \"fork\"}\n\n\ndef test_unknown_tool_is_rejected():\n    raw = {\"name\": \"r\", \"description\": \"d\", \"system_prompt\": \"p\", \"tools\": [\"nope\"]}\n    with pytest.raises(SubAgentConfigError, match=\"unknown tools\"):\n        build_spec(raw)\n\n\ndef test_bad_mode_is_rejected():\n    with pytest.raises(SubAgentConfigError, match=\"mode\"):\n        build_spec({\"name\": \"r\", \"description\": \"d\", \"system_prompt\": \"p\", \"mode\": \"shared\"})\n\n\ndef test_shipped_config_loads():\n    names = [s[\"name\"] for s in load_subagents(\"config/subagents.json\")]\n    assert names == [\"research-agent\", \"fact-checker\", \"followup-agent\"]\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "Loaded 3 subagents from config/subagents.json\n- research-agent [isolated] model=openai:gpt-5.5 tools=internet_search\n- fact-checker [isolated] model=inherited tools=fetch_url\n- followup-agent [fork] model=inherited tools=inherited\nDeep agent ready with 3 subagents"
+  },
+  "checkedAt": "2026-12-11T16:41:35.794Z"
+ },
+ "SubAgentMiddleware": {
+  "hard": {
+   "title": "Release-notes assistant with two delegated specialists",
+   "summary": "Goes beyond the bare setup: it sets default_model, default_tools and two real subagents (one inheriting the defaults, one bringing its own tools), validates the subagent list, checks for missing credentials and model failures, and prints the delegated answer.",
+   "files": [
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "import os\nimport sys\n\nfrom langchain.agents import create_agent\nfrom deepagents.middleware.subagents import SubAgentMiddleware\n\nMODEL = \"openai:gpt-5.5\"\n\n\ndef word_count(text: str) -> int:\n    \"\"\"Count the words in a piece of text.\"\"\"\n    return len(text.split())\n\n\ndef fetch_release_notes(version: str) -> str:\n    \"\"\"Return the release notes for a product version.\"\"\"\n    notes = {\"2.0\": \"Added SSO login. Removed legacy CSV export. Fixed timezone bug in reports.\"}\n    return notes.get(version, f\"No release notes found for {version}.\")\n\n\nSUBAGENTS = [\n    {\n        \"name\": \"summarizer\",\n        \"description\": \"Summarizes text into three short bullet points.\",\n        \"system_prompt\": \"Summarize the input in exactly three short bullets.\",\n        # No model or tools set, so it inherits default_model and default_tools.\n    },\n    {\n        \"name\": \"release-researcher\",\n        \"description\": \"Looks up what changed in a given product version.\",\n        \"system_prompt\": \"Call fetch_release_notes and report the changes plainly.\",\n        \"tools\": [fetch_release_notes],  # Its own tools, so default_tools are not used.\n    },\n]\n\n\ndef check_subagents(subagents: list) -> None:\n    # The task tool routes by name, so names must be present and unique.\n    if not subagents:\n        raise ValueError(\"No subagents configured; the agent would have nobody to delegate to.\")\n    names = [s.get(\"name\") for s in subagents]\n    if None in names:\n        raise ValueError(\"Every subagent needs a name.\")\n    dupes = {n for n in names if names.count(n) > 1}\n    if dupes:\n        raise ValueError(f\"Duplicate subagent names: {sorted(dupes)}\")\n\n\nif __name__ == \"__main__\":\n    if not os.environ.get(\"OPENAI_API_KEY\"):\n        sys.exit(\"Set OPENAI_API_KEY before running.\")\n    check_subagents(SUBAGENTS)\n\n    agent = create_agent(\n        model=MODEL,\n        middleware=[\n            SubAgentMiddleware(\n                default_model=MODEL,\n                default_tools=[word_count],\n                subagents=SUBAGENTS,\n            )\n        ],\n    )\n\n    question = \"What changed in version 2.0? Have the summarizer turn it into bullets.\"\n    try:\n        result = agent.invoke({\"messages\": [{\"role\": \"user\", \"content\": question}]})\n    except Exception as exc:  # network, auth or model errors\n        sys.exit(f\"Agent run failed: {exc}\")\n\n    # Each subagent ran in a fresh context and returned one message; the main agent combines them.\n    print(result[\"messages\"][-1].content)\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "Version 2.0 changes:\n- Added SSO login\n- Removed the legacy CSV export\n- Fixed a timezone bug in reports"
+  },
+  "complex": {
+   "title": "Support-ticket triage service with delegated specialists",
+   "summary": "Turns the middleware into a small project feature: the main agent triages real support tickets by delegating order lookups and knowledge-base answers to specialist subagents, with the subagent specs in their own module and tested offline.",
+   "files": [
+    {
+     "path": "support/tools.py",
+     "lang": "py",
+     "code": "\"\"\"Plain Python tools the subagents can call.\"\"\"\n\nORDERS = {\n    \"A-1001\": {\"status\": \"shipped\", \"carrier\": \"UPS\", \"eta\": \"2 days\"},\n    \"A-1002\": {\"status\": \"processing\", \"carrier\": None, \"eta\": \"unknown\"},\n}\n\nKNOWLEDGE_BASE = {\n    \"refund\": \"Refunds are issued to the original payment method within 5 business days.\",\n    \"password\": \"Reset your password from Settings > Security > Reset password.\",\n}\n\n\ndef lookup_order(order_id: str) -> str:\n    \"\"\"Return the shipping status of an order by its id.\"\"\"\n    order = ORDERS.get(order_id.strip().upper())\n    if order is None:\n        return f\"Order {order_id} not found.\"\n    return f\"Order {order_id}: {order['status']}, carrier={order['carrier']}, eta={order['eta']}\"\n\n\ndef search_kb(topic: str) -> str:\n    \"\"\"Search the help-center knowledge base for a topic keyword.\"\"\"\n    for key, article in KNOWLEDGE_BASE.items():\n        if key in topic.lower():\n            return article\n    return \"No article found.\"\n\n\ndef current_policy_version() -> str:\n    \"\"\"Return the support policy version replies must follow.\"\"\"\n    return \"support-policy-v3\"\n"
+    },
+    {
+     "path": "support/subagents.py",
+     "lang": "py",
+     "code": "\"\"\"Specialist definitions handed to SubAgentMiddleware.\"\"\"\n\nfrom support.tools import lookup_order, search_kb\n\n\ndef build_subagents() -> list:\n    return [\n        {\n            \"name\": \"order-tracker\",\n            \"description\": \"Checks order status and delivery estimates given an order id.\",\n            \"system_prompt\": \"Use lookup_order and report status and ETA in one sentence.\",\n            \"tools\": [lookup_order],\n        },\n        {\n            \"name\": \"kb-answerer\",\n            \"description\": \"Answers how-to and policy questions from the knowledge base.\",\n            \"system_prompt\": \"Use search_kb and answer only from the article you find.\",\n            \"tools\": [search_kb],\n        },\n        {\n            \"name\": \"tone-editor\",\n            \"description\": \"Rewrites a draft reply to be friendly and concise.\",\n            \"system_prompt\": \"Rewrite the draft in under 60 words, warm and clear.\",\n            # No tools set: inherits default_tools (current_policy_version).\n        },\n    ]\n"
+    },
+    {
+     "path": "support/agent.py",
+     "lang": "py",
+     "code": "from langchain.agents import create_agent\nfrom deepagents.middleware.subagents import SubAgentMiddleware\n\nfrom support.subagents import build_subagents\nfrom support.tools import current_policy_version\n\nTRIAGE_PROMPT = (\n    \"You triage customer support tickets. Delegate order questions to order-tracker, \"\n    \"how-to questions to kb-answerer, then send the draft to tone-editor before replying.\"\n)\n\n\ndef build_triage_agent(model: str = \"openai:gpt-5.5\"):\n    # Only delegation is added here, not the rest of the deep agent harness.\n    middleware = SubAgentMiddleware(\n        default_model=model,\n        default_tools=[current_policy_version],\n        subagents=build_subagents(),\n    )\n    return create_agent(model=model, system_prompt=TRIAGE_PROMPT, middleware=[middleware])\n\n\ndef answer_ticket(agent, ticket: str) -> str:\n    result = agent.invoke({\"messages\": [{\"role\": \"user\", \"content\": ticket}]})\n    return result[\"messages\"][-1].content\n"
+    },
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "import os\nimport sys\n\nfrom support.agent import answer_ticket, build_triage_agent\n\nTICKETS = [\n    \"Where is my order A-1001?\",\n    \"How do I get a refund for a damaged item?\",\n]\n\nif __name__ == \"__main__\":\n    if not os.environ.get(\"OPENAI_API_KEY\"):\n        sys.exit(\"Set OPENAI_API_KEY before running.\")\n\n    agent = build_triage_agent()\n    for ticket in TICKETS:\n        try:\n            reply = answer_ticket(agent, ticket)\n        except Exception as exc:  # one failing ticket should not stop the batch\n            reply = f\"[failed: {exc}]\"\n        print(f\"Ticket: {ticket}\\nReply: {reply}\\n\")\n"
+    },
+    {
+     "path": "tests/test_subagents.py",
+     "lang": "py",
+     "code": "\"\"\"Offline checks: no model calls, just the specs and tools.\"\"\"\n\nfrom support.subagents import build_subagents\nfrom support.tools import lookup_order, search_kb\n\n\ndef test_names_are_unique():\n    names = [s[\"name\"] for s in build_subagents()]\n    assert len(names) == len(set(names))\n\n\ndef test_every_subagent_is_described():\n    for spec in build_subagents():\n        assert spec[\"description\"] and spec[\"system_prompt\"]\n\n\ndef test_tools_handle_unknown_input():\n    assert \"not found\" in lookup_order(\"Z-9\")\n    assert search_kb(\"shipping zones\") == \"No article found.\"\n    assert \"shipped\" in lookup_order(\"a-1001\")\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "Ticket: Where is my order A-1001?\nReply: Good news! Your order A-1001 has shipped with UPS and should arrive in about 2 days.\n\nTicket: How do I get a refund for a damaged item?\nReply: Sorry about the damaged item! Refunds go back to your original payment method within 5 business days."
+  },
+  "checkedAt": "2026-12-11T17:09:11.148Z"
+ },
+ "task": {
+  "hard": {
+   "title": "Parallel code review with checked task delegations",
+   "summary": "Configures two named reviewer subagents, asks for parallel task calls, then reads the agent's message history to check each call's subagent_type and self-contained description, match it to its tool result, and report when no delegation happened.",
+   "files": [
+    {
+     "path": "review_parallel.py",
+     "lang": "py",
+     "code": "from deepagents import create_deep_agent\n\nSUBAGENTS = [\n    {\n        \"name\": \"security-reviewer\",\n        \"description\": \"Reviews a Python snippet for security flaws and lists each with a fix\",\n        \"system_prompt\": \"You are an application security reviewer. Reply with a short numbered list.\",\n    },\n    {\n        \"name\": \"perf-reviewer\",\n        \"description\": \"Reviews a Python snippet for performance problems and lists each with a fix\",\n        \"system_prompt\": \"You are a performance engineer. Reply with a short numbered list.\",\n    },\n]\n# subagent_type must be a configured name or the built-in \"general-purpose\"\nVALID_TYPES = {s[\"name\"] for s in SUBAGENTS} | {\"general-purpose\"}\n\nSNIPPET = \"def find_user(db, name):\\n    return db.execute(f\\\"SELECT * FROM users WHERE name = '{name}'\\\").fetchall()\"\n\n# Subagents do not see this conversation, so the main agent is told to copy the code into each task description\nPROMPT = (\n    \"Review the code below. In ONE turn, call task twice: once with subagent_type 'security-reviewer' \"\n    \"and once with 'perf-reviewer'. Paste the full code into each description, because the reviewers \"\n    \"cannot see this message. Then merge their findings into one summary.\\n\\n\" + SNIPPET\n)\n\nagent = create_deep_agent(model=\"openai:gpt-5.5\", subagents=SUBAGENTS)\nresult = agent.invoke({\"messages\": [{\"role\": \"user\", \"content\": PROMPT}]})\nmessages = result[\"messages\"]\n\ncalls, per_turn = {}, []\nfor msg in messages:\n    task_calls = [c for c in (getattr(msg, \"tool_calls\", None) or []) if c[\"name\"] == \"task\"]\n    if task_calls:\n        per_turn.append(len(task_calls))  # several task calls in one turn run in parallel\n    for call in task_calls:\n        calls[call[\"id\"]] = call[\"args\"]\n\n# Each subagent's final message comes back as exactly one tool result\nanswers = {m.tool_call_id: m.content for m in messages if m.type == \"tool\" and m.name == \"task\"}\n\nif not calls:\n    print(\"No delegation: the main agent answered on its own.\")\nfor call_id, args in calls.items():\n    kind = args.get(\"subagent_type\", \"\")\n    if kind not in VALID_TYPES:\n        print(f\"WARNING: unknown subagent_type {kind!r}\")\n    if \"SELECT\" not in args.get(\"description\", \"\"):\n        print(f\"WARNING: {kind} brief is missing the code; the subagent cannot see it\")\n    answer = answers.get(call_id, \"<no result>\")\n    print(f\"[{kind}] brief={len(args.get('description', ''))} chars -> {answer[:70]!r}\")\n\nprint(\"task calls per turn:\", per_turn)\nprint(\"FINAL:\", messages[-1].content[:200])\n"
+    }
+   ],
+   "run": "python review_parallel.py",
+   "output": "[security-reviewer] brief=312 chars -> '1. SQL injection via f-string: use a parameterized query (db.execute(\"SEL'\n[perf-reviewer] brief=298 chars -> '1. SELECT * fetches every column: select only the needed fields.\\n2. fetc'\ntask calls per turn: [2]\nFINAL: Summary: the query is vulnerable to SQL injection (use parameters) and loads more data than needed (select specific columns, add an index on users.name)."
+  },
+  "complex": {
+   "title": "Release-notes pipeline with a delegation audit",
+   "summary": "Splits a realistic release-notes feature into a project where named subagents draft and critique via task, a reusable module audits every delegation from the message history, and a unit test checks the audit logic with hand-built messages.",
+   "files": [
+    {
+     "path": "src/subagents.py",
+     "lang": "py",
+     "code": "\"\"\"Subagent configs; their names are the valid subagent_type values for task.\"\"\"\n\nWRITER = {\n    \"name\": \"notes-writer\",\n    \"description\": \"Turns a raw list of merged changes into user-facing release notes\",\n    \"system_prompt\": \"You write concise release notes grouped under Features, Fixes and Breaking changes.\",\n}\n\nCRITIC = {\n    \"name\": \"notes-critic\",\n    \"description\": \"Reviews draft release notes and lists concrete fixes\",\n    \"system_prompt\": \"You are a strict technical editor. Reply with a numbered list of fixes.\",\n}\n\nSUBAGENTS = [WRITER, CRITIC]\n\n# \"general-purpose\" is always available in addition to the configured names\nVALID_TYPES = {s[\"name\"] for s in SUBAGENTS} | {\"general-purpose\"}\n"
+    },
+    {
+     "path": "src/delegation.py",
+     "lang": "py",
+     "code": "\"\"\"Extracts task delegations from an agent's message history.\"\"\"\nfrom dataclasses import dataclass\n\n\n@dataclass\nclass Delegation:\n    subagent_type: str\n    description: str\n    answer: str | None\n    turn: int\n\n\ndef collect_delegations(messages):\n    \"\"\"Pair every task call with the single tool result it produced.\"\"\"\n    results = {m.tool_call_id: m.content for m in messages if m.type == \"tool\" and m.name == \"task\"}\n    found, turn = [], 0\n    for msg in messages:\n        task_calls = [c for c in (getattr(msg, \"tool_calls\", None) or []) if c[\"name\"] == \"task\"]\n        if not task_calls:\n            continue\n        turn += 1  # calls sharing a turn ran in parallel\n        for call in task_calls:\n            args = call[\"args\"]\n            found.append(Delegation(args.get(\"subagent_type\", \"\"), args.get(\"description\", \"\"), results.get(call[\"id\"]), turn))\n    return found\n\n\ndef problems(delegations, valid_types, required_snippets):\n    \"\"\"Flag unknown subagent types, missing results and briefs that omit context.\"\"\"\n    issues = []\n    for d in delegations:\n        if d.subagent_type not in valid_types:\n            issues.append(f\"unknown subagent_type {d.subagent_type!r}\")\n        if d.answer is None:\n            issues.append(f\"{d.subagent_type}: no tool result returned\")\n        # In isolated mode the subagent only sees its description\n        missing = [s for s in required_snippets if s not in d.description]\n        if missing and d.subagent_type == \"notes-writer\":\n            issues.append(f\"notes-writer brief omits {missing}\")\n    return issues\n"
+    },
+    {
+     "path": "src/pipeline.py",
+     "lang": "py",
+     "code": "from deepagents import create_deep_agent\n\nfrom src.subagents import SUBAGENTS\n\nCHANGES = [\n    \"#412 add CSV export to reports\",\n    \"#418 fix timezone bug in scheduler\",\n    \"#421 remove deprecated /v1/login endpoint\",\n]\n\n\ndef build_prompt(changes):\n    listing = \"\\n\".join(changes)\n    return (\n        \"Produce release notes for version 2.3.\\n\"\n        \"1. Call task with subagent_type 'notes-writer'. Paste every change line into the \"\n        \"description; the writer cannot see this message.\\n\"\n        \"2. Call task with subagent_type 'notes-critic', passing the full draft.\\n\"\n        \"3. Apply the fixes and return only the final notes.\\n\\nChanges:\\n\" + listing\n    )\n\n\ndef run_release_notes(changes=CHANGES):\n    agent = create_deep_agent(model=\"openai:gpt-5.5\", subagents=SUBAGENTS)\n    result = agent.invoke({\"messages\": [{\"role\": \"user\", \"content\": build_prompt(changes)}]})\n    return result[\"messages\"]\n"
+    },
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "from src.delegation import collect_delegations, problems\nfrom src.pipeline import CHANGES, run_release_notes\nfrom src.subagents import VALID_TYPES\n\nmessages = run_release_notes()\ndelegations = collect_delegations(messages)\n\nif not delegations:\n    print(\"Main agent did not delegate; notes were written without review.\")\nfor d in delegations:\n    preview = (d.answer or \"<none>\").splitlines()[0][:60]\n    print(f\"turn {d.turn} | {d.subagent_type:<12} | {preview}\")\n\n# Change IDs like '#412' must appear in the writer's brief\nfor issue in problems(delegations, VALID_TYPES, [c.split()[0] for c in CHANGES]):\n    print(\"ISSUE:\", issue)\n\nprint(\"\\n\" + messages[-1].content)\n"
+    },
+    {
+     "path": "tests/test_delegation.py",
+     "lang": "py",
+     "code": "from langchain_core.messages import AIMessage, ToolMessage\n\nfrom src.delegation import collect_delegations, problems\nfrom src.subagents import VALID_TYPES\n\n\ndef test_pairs_calls_with_results_and_flags_issues():\n    messages = [\n        AIMessage(content=\"\", tool_calls=[\n            {\"name\": \"task\", \"id\": \"a\", \"args\": {\"description\": \"#412 only\", \"subagent_type\": \"notes-writer\"}},\n            {\"name\": \"task\", \"id\": \"b\", \"args\": {\"description\": \"review\", \"subagent_type\": \"editor\"}},\n        ]),\n        ToolMessage(content=\"Draft notes\", tool_call_id=\"a\", name=\"task\"),\n    ]\n    found = collect_delegations(messages)\n    assert [d.turn for d in found] == [1, 1]\n    assert found[0].answer == \"Draft notes\"\n    issues = problems(found, VALID_TYPES, [\"#412\", \"#418\"])\n    assert \"notes-writer brief omits ['#418']\" in issues\n    assert \"unknown subagent_type 'editor'\" in issues\n    assert \"editor: no tool result returned\" in issues\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "turn 1 | notes-writer | ## Features\nturn 2 | notes-critic | 1. Mark the /v1/login removal as a breaking change with a mig\n\n## Release 2.3\n### Features\n- Reports can now be exported as CSV (#412).\n### Fixes\n- Scheduler now respects your configured timezone (#418).\n### Breaking changes\n- The deprecated /v1/login endpoint was removed; use /v2/login instead (#421)."
+  },
+  "checkedAt": "2026-12-11T16:41:22.432Z"
  },
  "verify_solution": {
   "hard": {

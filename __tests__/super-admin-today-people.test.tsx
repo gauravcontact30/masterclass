@@ -15,20 +15,14 @@ beforeEach(() => {
   global.fetch = jest.fn().mockResolvedValue({ ok: true, json: async () => ({ since: "2026-12-09T18:30:00Z", generatedAt: "2026-12-10T05:00:00Z", capped: false, users: [], visitors: Array.from({ length: 14 }, (_, i) => visitor(i)) }) });
 });
 
-// User request 2026-12-10: six cards a page, three to a row, with proper pagination.
-test("today's visitors page six cards at a time", async () => {
+// User request 2026-12-11: everyone on one page, three cards a row, no pagination.
+test("today's people show every card on one page, with no pager", async () => {
   render(<SuperAdminTodayPeople kind="visitors" />);
   const grid = async () => (await screen.findAllByRole("listitem")).filter(item => item.parentElement?.tagName === "UL" && item.querySelector("header"));
-  expect(await grid()).toHaveLength(6);
-  expect(screen.getByText("Showing 1–6 of 14")).toBeInTheDocument();
-  fireEvent.click(screen.getByRole("button", { name: "Next page" }));
-  expect(screen.getByText("Showing 7–12 of 14")).toBeInTheDocument();
-  expect(screen.getByText(/City 6,/)).toBeInTheDocument();
-  fireEvent.click(within(screen.getByRole("navigation", { name: "Pages" })).getByRole("button", { name: "3" }));
-  expect(await grid()).toHaveLength(2);
-  // A new filter starts again at page 1.
-  fireEvent.click(screen.getByRole("button", { name: "Engaged 1 min+" }));
-  expect(screen.getByText("Showing 1–6 of 14")).toBeInTheDocument();
+  expect(await grid()).toHaveLength(14);
+  expect(screen.queryByRole("navigation", { name: "Pages" })).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Deep study" }));
+  expect((await grid()).length).toBeLessThanOrEqual(14);
 });
 
 test("a response that is not a today-people report shows an error, not cards", async () => {
@@ -101,3 +95,60 @@ test("halves hold their own visitors in arrival order, split at more than 60 sec
   expect(groups.map(group => [group.id, group.people.map(person => person.city)])).toEqual([["long", ["City 3", "City 1"]], ["short", ["City 2"]]]);
 });
 
+
+// User request 2026-12-11: signed-in users, AM visitors and PM visitors are separate sections; signed-in users show their
+// full name, email and mobile on the same light cards, three to a row, with no pager.
+test("signed-in users have their own section with full name, email and mobile, and stay out of the AM and PM halves", async () => {
+  const user = (i: number, extra: Partial<TodayPerson>): TodayPerson => ({ ...visitor(i), id: `user-${i}`, kind: "user", firstSeen: "2026-12-10T04:00:00Z", lastSeen: "2026-12-10T04:10:00Z", ...extra });
+  global.fetch = jest.fn().mockResolvedValue({ ok: true, json: async () => ({ since: "2026-12-09T18:30:00Z", generatedAt: "2026-12-10T09:00:00Z", capped: false,
+    users: [user(1, { name: "Asha Verma", email: "asha@example.com", phone: "+91 98765 43210", status: "new account" }), user(2, { name: null, email: "ravi@example.com", phone: null, status: "existing account" })],
+    visitors: [visitor(3)] }) });
+  const { unmount } = render(<SuperAdminTodayPeople kind="users" />);
+  const list = await screen.findByRole("list", { name: "Signed-in users" });
+  expect(list.children).toHaveLength(2);
+  expect(screen.queryByRole("navigation", { name: "Pages" })).not.toBeInTheDocument();
+  const asha = [...list.children].find(card => within(card as HTMLElement).queryByText("Asha Verma", { selector: "b" })) as HTMLElement;
+  const contact = asha.querySelector('dl[aria-label="Contact details"]') as HTMLElement;
+  expect(contact).toHaveTextContent("Full nameAsha Verma");
+  expect(within(contact).getByRole("link", { name: "asha@example.com" })).toHaveAttribute("href", "mailto:asha@example.com");
+  expect(within(contact).getByRole("link", { name: "+91 98765 43210" })).toHaveAttribute("href", "tel:+91 98765 43210");
+  expect(within(asha).getByText("Signed up today")).toBeInTheDocument();
+  expect(within(asha).getByText("Arrived")).toBeInTheDocument();
+  const ravi = [...list.children].find(card => card !== asha) as HTMLElement;
+  expect(within(ravi).getByText("No name on file")).toBeInTheDocument();
+  expect(within(ravi).getByText("No mobile on file")).toBeInTheDocument();
+  // The contact panel is a show/hide panel, open by default because each user has at least one detail on file.
+  expect((contact.closest("details") as HTMLDetailsElement).open).toBe(true);
+  expect(contact.closest("details")!.querySelector("summary")).toHaveTextContent("3 of 3 on file");
+  expect((ravi.querySelector('dl[aria-label="Contact details"]')!.closest("details") as HTMLDetailsElement).open).toBe(true);
+  unmount();
+
+  // The AM half lists only the anonymous visitor, whose card still has name, email and mobile rows, marked not shared.
+  render(<SuperAdminTodayPeople kind="visitors" half="am" />);
+  const long = await screen.findByRole("list", { name: "Engaged more than 1 minute" });
+  expect(long.children).toHaveLength(1);
+  expect(screen.queryByText("asha@example.com")).not.toBeInTheDocument();
+  const anonymous = long.querySelector('dl[aria-label="Contact details"]') as HTMLElement;
+  expect(anonymous).toHaveTextContent("Full nameNot shared (anonymous visitor)");
+  expect(anonymous).toHaveTextContent("EmailNot shared");
+  expect(anonymous).toHaveTextContent("MobileNot shared");
+  // Nothing on file, so the panel starts closed and opens on click.
+  const panel = anonymous.closest("details") as HTMLDetailsElement;
+  expect(panel.open).toBe(false);
+  expect(panel.querySelector("summary")).toHaveTextContent("Not shared");
+  fireEvent.click(panel.querySelector("summary")!);
+  expect(panel.open).toBe(true);
+});
+
+// User request 2026-12-11: "Pages and contents explored" is an accordion, closed by default.
+test("pages and contents explored start closed and open on click", async () => {
+  render(<SuperAdminTodayPeople kind="visitors" half="am" />);
+  const long = await screen.findByRole("list", { name: "Engaged more than 1 minute" });
+  const accordions = [...long.querySelectorAll('section[aria-label="Pages and contents explored"] details')] as HTMLDetailsElement[];
+  expect(accordions.length).toBe(long.children.length);
+  expect(accordions.every(item => !item.open)).toBe(true);
+  const first = accordions[0]!;
+  expect(first.querySelector("summary")).toHaveTextContent(/Pages and contents explored\s*1/);
+  fireEvent.click(first.querySelector("summary")!);
+  expect(first.open).toBe(true);
+});

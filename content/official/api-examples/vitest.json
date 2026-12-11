@@ -386,6 +386,104 @@
   },
   "checkedAt": "2026-12-04T16:17:40.070Z"
  },
+ "expect.poll": {
+  "hard": {
+   "title": "Polling an in-memory job until it finishes, and timing out",
+   "summary": "Sets both `interval` and `timeout`, counts how many times the function is called, and shows that an awaited poll rejects when the job does not finish before the timeout.",
+   "files": [
+    {
+     "path": "src/job.test.ts",
+     "lang": "ts",
+     "code": "import { describe, it, expect, afterEach } from \"vitest\";\n\ntype Status = \"queued\" | \"running\" | \"done\";\nconst jobs = new Map<string, Status>();\nconst timers: ReturnType<typeof setTimeout>[] = [];\n\n// Simulates a background job that moves through its states over time\nfunction startJob(id: string, finishAfterMs: number) {\n  jobs.set(id, \"queued\");\n  timers.push(setTimeout(() => jobs.set(id, \"running\"), finishAfterMs / 2));\n  timers.push(setTimeout(() => jobs.set(id, \"done\"), finishAfterMs));\n}\n\nasync function getJob(id: string) {\n  return { id, status: jobs.get(id) ?? \"missing\" };\n}\n\nafterEach(() => {\n  // Clear leftover timers so a slow job cannot leak into the next test\n  timers.splice(0).forEach(clearTimeout);\n  jobs.clear();\n});\n\ndescribe(\"expect.poll\", () => {\n  it(\"calls the function repeatedly until the job is done\", async () => {\n    startJob(\"a\", 300);\n    let calls = 0;\n\n    // interval: wait 50ms between calls; timeout: give up after 2s\n    await expect\n      .poll(() => {\n        calls++;\n        return getJob(\"a\").then((j) => j.status);\n      }, { interval: 50, timeout: 2000 })\n      .toBe(\"done\");\n\n    console.log(`job a done after ${calls} polls`);\n    expect(calls).toBeGreaterThan(1);\n  });\n\n  it(\"rejects when the timeout ends before the assertion passes\", async () => {\n    startJob(\"b\", 5000);\n\n    // The poll itself is a promise; without await this failure would be lost\n    await expect(\n      expect\n        .poll(() => getJob(\"b\").then((j) => j.status), { interval: 50, timeout: 300 })\n        .toBe(\"done\"),\n    ).rejects.toThrow();\n\n    console.log(\"job b status after timeout:\", (await getJob(\"b\")).status);\n  });\n});\n"
+    }
+   ],
+   "run": "npx vitest run src/job.test.ts",
+   "output": "stdout | src/job.test.ts > expect.poll > calls the function repeatedly until the job is done\njob a done after 7 polls\n\nstdout | src/job.test.ts > expect.poll > rejects when the timeout ends before the assertion passes\njob b status after timeout: queued\n\n ✓ src/job.test.ts (2 tests)\n\n Test Files  1 passed (1)\n      Tests  2 passed (2)"
+  },
+  "complex": {
+   "title": "Testing an asynchronous CSV export pipeline",
+   "summary": "A small project where a background worker processes export jobs and the tests use expect.poll to wait for the eventually-consistent outcomes: a ready download URL, a failed status, and a status sequence.",
+   "files": [
+    {
+     "path": "package.json",
+     "lang": "json",
+     "code": "{\n  \"name\": \"export-pipeline\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"scripts\": {\n    \"test\": \"vitest run\"\n  },\n  \"devDependencies\": {\n    \"typescript\": \"^5.4.0\",\n    \"vitest\": \"^2.0.0\"\n  }\n}\n"
+    },
+    {
+     "path": "src/exportStore.ts",
+     "lang": "ts",
+     "code": "export type ExportStatus = \"pending\" | \"processing\" | \"ready\" | \"failed\";\n\nexport interface ExportJob {\n  id: string;\n  rows: number;\n  status: ExportStatus;\n  url?: string;\n  error?: string;\n}\n\nconst jobs = new Map<string, ExportJob>();\nlet nextId = 1;\n\nexport function createJob(rows: number): ExportJob {\n  const job: ExportJob = { id: `exp-${nextId++}`, rows, status: \"pending\" };\n  jobs.set(job.id, job);\n  return { ...job };\n}\n\nexport function updateJob(id: string, patch: Partial<ExportJob>): void {\n  const job = jobs.get(id);\n  if (job) jobs.set(id, { ...job, ...patch });\n}\n\n// Return copies so callers see a snapshot, not a live object\nexport function findJob(id: string): ExportJob | undefined {\n  const job = jobs.get(id);\n  return job ? { ...job } : undefined;\n}\n\nexport function listJobs(): ExportJob[] {\n  return [...jobs.values()].map((j) => ({ ...j }));\n}\n\nexport function resetStore(): void {\n  jobs.clear();\n  nextId = 1;\n}\n"
+    },
+    {
+     "path": "src/exportWorker.ts",
+     "lang": "ts",
+     "code": "import { listJobs, updateJob } from \"./exportStore\";\n\nexport const MAX_ROWS = 10_000;\n\n// Advances every job one step per tick: pending -> processing -> ready/failed\nexport function startWorker(tickMs = 40): () => void {\n  const timer = setInterval(() => {\n    for (const job of listJobs()) {\n      if (job.status === \"pending\") {\n        updateJob(job.id, { status: \"processing\" });\n      } else if (job.status === \"processing\") {\n        if (job.rows > MAX_ROWS) {\n          updateJob(job.id, { status: \"failed\", error: `too many rows: ${job.rows}` });\n        } else {\n          updateJob(job.id, { status: \"ready\", url: `/downloads/${job.id}.csv` });\n        }\n      }\n    }\n  }, tickMs);\n  return () => clearInterval(timer);\n}\n"
+    },
+    {
+     "path": "src/exportService.ts",
+     "lang": "ts",
+     "code": "import { createJob, findJob, type ExportJob } from \"./exportStore\";\n\nexport async function requestExport(rows: number): Promise<string> {\n  if (rows <= 0) throw new Error(\"rows must be positive\");\n  return createJob(rows).id;\n}\n\nexport async function getExport(id: string): Promise<ExportJob> {\n  const job = findJob(id);\n  if (!job) throw new Error(`unknown export ${id}`);\n  return job;\n}\n"
+    },
+    {
+     "path": "test/export.test.ts",
+     "lang": "ts",
+     "code": "import { describe, it, expect, beforeEach, afterEach } from \"vitest\";\nimport { resetStore } from \"../src/exportStore\";\nimport { startWorker } from \"../src/exportWorker\";\nimport { requestExport, getExport } from \"../src/exportService\";\n\nlet stopWorker: () => void;\n\nbeforeEach(() => {\n  resetStore();\n  stopWorker = startWorker(40);\n});\n\nafterEach(() => stopWorker());\n\ndescribe(\"CSV export pipeline\", () => {\n  it(\"eventually produces a download URL\", async () => {\n    const id = await requestExport(500);\n\n    // The worker needs two ticks; poll every 20ms for up to 1s\n    await expect\n      .poll(() => getExport(id).then((j) => j.status), { interval: 20, timeout: 1000 })\n      .toBe(\"ready\");\n\n    const job = await getExport(id);\n    expect(job.url).toBe(`/downloads/${id}.csv`);\n  });\n\n  it(\"eventually marks oversized exports as failed\", async () => {\n    const id = await requestExport(50_000);\n\n    // Matchers other than toBe work too: compare the relevant fields\n    await expect\n      .poll(() => getExport(id).then((j) => ({ status: j.status, error: j.error })), {\n        interval: 20,\n        timeout: 1000,\n      })\n      .toEqual({ status: \"failed\", error: \"too many rows: 50000\" });\n  });\n\n  it(\"passes through processing before it is ready\", async () => {\n    const id = await requestExport(10);\n    const seen: string[] = [];\n\n    await expect\n      .poll(async () => {\n        const { status } = await getExport(id);\n        if (seen.at(-1) !== status) seen.push(status);\n        return status;\n      }, { interval: 10, timeout: 1000 })\n      .toBe(\"ready\");\n\n    expect(seen).toContain(\"processing\");\n  });\n\n  it(\"rejects unknown ids without polling\", async () => {\n    await expect(getExport(\"exp-999\")).rejects.toThrow(\"unknown export exp-999\");\n  });\n});\n"
+    }
+   ],
+   "run": "npm test",
+   "output": " ✓ test/export.test.ts (4 tests)\n   ✓ CSV export pipeline > eventually produces a download URL\n   ✓ CSV export pipeline > eventually marks oversized exports as failed\n   ✓ CSV export pipeline > passes through processing before it is ready\n   ✓ CSV export pipeline > rejects unknown ids without polling\n\n Test Files  1 passed (1)\n      Tests  4 passed (4)"
+  },
+  "checkedAt": "2026-12-11T16:30:34.124Z"
+ },
+ "expect.soft": {
+  "hard": {
+   "title": "Soft-checking every field of a parsed user row",
+   "summary": "Runs several independent expect.soft checks on one parsed result. A deliberately wrong partial-row test shows that every mismatch is reported together and the test is still marked failed.",
+   "files": [
+    {
+     "path": "src/user.test.ts",
+     "lang": "ts",
+     "code": "import { describe, it, expect } from \"vitest\";\n\ninterface User {\n  name: string;\n  plan: string;\n  active: boolean;\n  tags: string[];\n}\n\n// Parses a CSV-like row: name, plan, active(yes/no), tags separated by |\nfunction parseUser(raw: string): User {\n  const [name, plan, active, tags] = raw.split(\",\");\n  return {\n    name: name.trim(),\n    plan: (plan ?? \"free\").trim(), // missing plan falls back to \"free\"\n    active: active?.trim() === \"yes\",\n    tags: tags ? tags.split(\"|\").map((t) => t.trim()) : [],\n  };\n}\n\ndescribe(\"parseUser\", () => {\n  it(\"reads every field of a complete row\", () => {\n    const user = parseUser(\"Asha, pro, yes, admin|beta\");\n    // Each field is an independent check, so a soft assertion fits each one\n    expect.soft(user.name).toBe(\"Asha\");\n    expect.soft(user.plan).toBe(\"pro\");\n    expect.soft(user.active).toBe(true);\n    expect.soft(user.tags).toEqual([\"admin\", \"beta\"]);\n  });\n\n  // Deliberately wrong expectations: the test keeps running after the first\n  // failure, so all three mismatches show up in one run\n  it(\"reports every mismatch on a partial row\", () => {\n    const user = parseUser(\"Ravi\");\n    expect.soft(user.plan).toBe(\"pro\"); // fails: actual is \"free\"\n    expect.soft(user.active).toBe(true); // fails: actual is false\n    expect.soft(user.tags).toEqual([]); // passes\n    expect.soft(user.name).toBe(\"ravi\"); // fails: actual is \"Ravi\"\n    // Reaching the end does not make the test pass: it is still marked failed\n  });\n});\n"
+    }
+   ],
+   "run": "npx vitest run src/user.test.ts",
+   "output": " ❯ src/user.test.ts (2 tests | 1 failed) 7ms\n   ✓ parseUser > reads every field of a complete row\n   × parseUser > reports every mismatch on a partial row\n     → expected 'free' to be 'pro' // Object.is equality\n     → expected false to be true // Object.is equality\n     → expected 'Ravi' to be 'ravi' // Object.is equality\n\n Test Files  1 failed (1)\n      Tests  1 failed | 1 passed (2)"
+  },
+  "complex": {
+   "title": "Invoice module with a reusable soft-assertion helper",
+   "summary": "Moves expect.soft into a shared test helper. The helper checks every money field of a real invoice module, so one wrong tax figure never hides a wrong total or currency in the same test.",
+   "files": [
+    {
+     "path": "package.json",
+     "lang": "json",
+     "code": "{\n  \"name\": \"invoice-demo\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"scripts\": {\n    \"test\": \"vitest run\"\n  },\n  \"devDependencies\": {\n    \"vitest\": \"^1.6.0\"\n  }\n}\n"
+    },
+    {
+     "path": "vitest.config.ts",
+     "lang": "ts",
+     "code": "import { defineConfig } from \"vitest/config\";\n\nexport default defineConfig({\n  test: {\n    include: [\"src/**/*.test.ts\"],\n  },\n});\n"
+    },
+    {
+     "path": "src/invoice.ts",
+     "lang": "ts",
+     "code": "export interface LineItem {\n  sku: string;\n  unitCents: number;\n  qty: number;\n}\n\nexport interface Invoice {\n  customer: string;\n  lines: LineItem[];\n  subtotalCents: number;\n  taxCents: number;\n  totalCents: number;\n  currency: string;\n}\n\nexport function buildInvoice(\n  customer: string,\n  lines: LineItem[],\n  taxRate: number,\n  currency = \"EUR\",\n): Invoice {\n  if (lines.length === 0) {\n    throw new Error(\"invoice needs at least one line\");\n  }\n  // Work in integer cents so totals never drift from floating-point maths\n  const subtotalCents = lines.reduce((sum, l) => sum + l.unitCents * l.qty, 0);\n  const taxCents = Math.round(subtotalCents * taxRate);\n  return {\n    customer,\n    lines,\n    subtotalCents,\n    taxCents,\n    totalCents: subtotalCents + taxCents,\n    currency,\n  };\n}\n"
+    },
+    {
+     "path": "src/testing/expectInvoice.ts",
+     "lang": "ts",
+     "code": "import { expect } from \"vitest\";\nimport type { Invoice } from \"../invoice\";\n\nexport interface ExpectedTotals {\n  lineCount: number;\n  subtotalCents: number;\n  taxCents: number;\n  totalCents: number;\n  currency: string;\n}\n\n// Each field is checked independently with expect.soft. A bug in tax rounding\n// then shows up next to any currency or total bug, not one per test run.\n// The calling test is still marked failed if any check misses.\nexport function expectInvoice(inv: Invoice, expected: ExpectedTotals): void {\n  expect.soft(inv.lines).toHaveLength(expected.lineCount);\n  expect.soft(inv.subtotalCents).toBe(expected.subtotalCents);\n  expect.soft(inv.taxCents).toBe(expected.taxCents);\n  expect.soft(inv.totalCents).toBe(expected.totalCents);\n  expect.soft(inv.currency).toBe(expected.currency);\n}\n"
+    },
+    {
+     "path": "src/invoice.test.ts",
+     "lang": "ts",
+     "code": "import { describe, it, expect } from \"vitest\";\nimport { buildInvoice } from \"./invoice\";\nimport { expectInvoice } from \"./testing/expectInvoice\";\n\ndescribe(\"buildInvoice\", () => {\n  it(\"totals several lines with 20% tax in the default currency\", () => {\n    const inv = buildInvoice(\n      \"Asha\",\n      [\n        { sku: \"A-1\", unitCents: 1250, qty: 2 },\n        { sku: \"B-7\", unitCents: 999, qty: 1 },\n      ],\n      0.2,\n    );\n    // 2500 + 999 = 3499; tax 699.8 rounds to 700\n    expectInvoice(inv, {\n      lineCount: 2,\n      subtotalCents: 3499,\n      taxCents: 700,\n      totalCents: 4199,\n      currency: \"EUR\",\n    });\n  });\n\n  it(\"rounds fractional tax and keeps an explicit currency\", () => {\n    const inv = buildInvoice(\"Ravi\", [{ sku: \"C-3\", unitCents: 333, qty: 3 }], 0.075, \"USD\");\n    // 999 * 0.075 = 74.925, which rounds to 75\n    expectInvoice(inv, {\n      lineCount: 1,\n      subtotalCents: 999,\n      taxCents: 75,\n      totalCents: 1074,\n      currency: \"USD\",\n    });\n  });\n\n  it(\"rejects an empty invoice\", () => {\n    // A plain expect fits here: there is nothing else worth checking afterwards\n    expect(() => buildInvoice(\"Mei\", [], 0.2)).toThrow(\"invoice needs at least one line\");\n  });\n});\n"
+    }
+   ],
+   "run": "npm test",
+   "output": " ✓ src/invoice.test.ts (3 tests) 5ms\n\n Test Files  1 passed (1)\n      Tests  3 passed (3)"
+  },
+  "checkedAt": "2026-12-11T16:30:36.624Z"
+ },
  "expectTypeOf": {
   "hard": {
    "title": "Type-level checks for a union result and an async fetcher",
@@ -664,6 +762,60 @@
    "output": " ✓ test/uploader.test.ts (4 tests)\n   ✓ uploadFile > sends file content to the server\n   ✓ uploadFile > sends a different file in parallel\n   ✓ uploadFile > rejects when the file is missing, and still cleans up\n   ✓ uploadFile > removed the temp dir of the previous test\n\n Test Files  1 passed (1)\n      Tests  4 passed (4)"
   },
   "checkedAt": "2026-12-04T16:18:13.799Z"
+ },
+ "projects": {
+  "hard": {
+   "title": "One suite, two environments",
+   "summary": "Runs the same test file under both a Node project and a jsdom project, so one run shows how each project's environment changes what the code sees.",
+   "files": [
+    {
+     "path": "vitest.config.ts",
+     "lang": "ts",
+     "code": "import { defineConfig } from \"vitest/config\";\n\n// `projects` replaces the deprecated vitest.workspace file (Vitest 3.2+).\n// Both projects match the same files on purpose, so each file runs once per environment.\nexport default defineConfig({\n  test: {\n    projects: [\n      {\n        test: {\n          // The name labels this project's results in the reporter output.\n          name: \"node\",\n          include: [\"src/**/*.test.ts\"],\n          environment: \"node\",\n        },\n      },\n      {\n        test: {\n          name: \"jsdom\",\n          include: [\"src/**/*.test.ts\"],\n          // jsdom supplies window and document, which Node does not have.\n          environment: \"jsdom\",\n        },\n      },\n    ],\n  },\n});"
+    },
+    {
+     "path": "src/platform.test.ts",
+     "lang": "ts",
+     "code": "import { describe, expect, test } from \"vitest\";\n\n// This is evaluated separately inside each project's environment.\nconst hasDom = typeof document !== \"undefined\";\n\ndescribe(\"platform detection\", () => {\n  test(\"DOM globals exist only where the environment provides them\", () => {\n    if (hasDom) {\n      // Running in the \"jsdom\" project.\n      const el = document.createElement(\"div\");\n      el.textContent = \"hello\";\n      expect(el.tagName).toBe(\"DIV\");\n      expect(el.textContent).toBe(\"hello\");\n    } else {\n      // Running in the \"node\" project: browser globals are missing.\n      expect(typeof window).toBe(\"undefined\");\n    }\n  });\n\n  test(\"Node built-ins are available in both projects\", () => {\n    expect(typeof process.version).toBe(\"string\");\n  });\n});"
+    }
+   ],
+   "run": "npx vitest run",
+   "output": " ✓ |node| src/platform.test.ts (2 tests) 2ms\n ✓ |jsdom| src/platform.test.ts (2 tests) 6ms\n\n Test Files  2 passed (2)\n      Tests  4 passed (4)"
+  },
+  "complex": {
+   "title": "Shopping cart with split unit and DOM projects",
+   "summary": "Organises a small cart module so that pure logic tests run in a Node project, while DOM rendering tests run in a jsdom project that has its own setup file. Naming patterns route each test file to the right project.",
+   "files": [
+    {
+     "path": "vitest.config.ts",
+     "lang": "ts",
+     "code": "import { defineConfig } from \"vitest/config\";\n\nexport default defineConfig({\n  test: {\n    projects: [\n      {\n        test: {\n          name: \"unit\",\n          // Only *.unit.test.ts files: fast, pure logic, no DOM needed.\n          include: [\"src/**/*.unit.test.ts\"],\n          environment: \"node\",\n        },\n      },\n      {\n        test: {\n          name: \"dom\",\n          include: [\"src/**/*.dom.test.ts\"],\n          environment: \"jsdom\",\n          // This setup applies to the dom project only; unit tests never load it.\n          setupFiles: [\"./test/setup-dom.ts\"],\n        },\n      },\n    ],\n  },\n});"
+    },
+    {
+     "path": "src/cart.ts",
+     "lang": "ts",
+     "code": "export interface CartItem {\n  sku: string;\n  priceCents: number;\n  quantity: number;\n}\n\nexport function cartTotal(items: CartItem[]): number {\n  return items.reduce((sum, item) => {\n    if (item.quantity < 0) {\n      throw new Error(`Invalid quantity for ${item.sku}`);\n    }\n    return sum + item.priceCents * item.quantity;\n  }, 0);\n}\n\nexport function formatPrice(cents: number): string {\n  return `$${(cents / 100).toFixed(2)}`;\n}\n\n// Writes the cart badge into an existing element. This needs a DOM to test.\nexport function renderCartBadge(container: HTMLElement, items: CartItem[]): void {\n  const count = items.reduce((n, item) => n + item.quantity, 0);\n  container.textContent = count > 0 ? `${count} items · ${formatPrice(cartTotal(items))}` : \"\";\n  // Hide the badge when the cart is empty.\n  container.hidden = count === 0;\n}"
+    },
+    {
+     "path": "src/cart.unit.test.ts",
+     "lang": "ts",
+     "code": "import { describe, expect, test } from \"vitest\";\nimport { cartTotal, formatPrice } from \"./cart\";\n\ndescribe(\"cart logic\", () => {\n  test(\"sums price times quantity\", () => {\n    const total = cartTotal([\n      { sku: \"tea\", priceCents: 450, quantity: 2 },\n      { sku: \"mug\", priceCents: 1200, quantity: 1 },\n    ]);\n    expect(total).toBe(2100);\n  });\n\n  test(\"rejects negative quantities\", () => {\n    expect(() => cartTotal([{ sku: \"tea\", priceCents: 450, quantity: -1 }])).toThrow(\n      \"Invalid quantity for tea\",\n    );\n  });\n\n  test(\"formats cents as dollars\", () => {\n    expect(formatPrice(2100)).toBe(\"$21.00\");\n  });\n});"
+    },
+    {
+     "path": "src/cart.dom.test.ts",
+     "lang": "ts",
+     "code": "import { describe, expect, test } from \"vitest\";\nimport { renderCartBadge } from \"./cart\";\n\ndescribe(\"cart badge\", () => {\n  test(\"shows count and total\", () => {\n    // #badge is created by test/setup-dom.ts before each test.\n    const badge = document.getElementById(\"badge\")!;\n    renderCartBadge(badge, [{ sku: \"tea\", priceCents: 450, quantity: 3 }]);\n    expect(badge.textContent).toBe(\"3 items · $13.50\");\n    expect(badge.hidden).toBe(false);\n  });\n\n  test(\"hides itself when the cart is empty\", () => {\n    const badge = document.getElementById(\"badge\")!;\n    renderCartBadge(badge, []);\n    expect(badge.hidden).toBe(true);\n    expect(badge.textContent).toBe(\"\");\n  });\n});"
+    },
+    {
+     "path": "test/setup-dom.ts",
+     "lang": "ts",
+     "code": "import { afterEach, beforeEach } from \"vitest\";\n\n// Only the \"dom\" project loads this file, so `document` is guaranteed to exist here.\nbeforeEach(() => {\n  document.body.innerHTML = '<span id=\"badge\"></span>';\n});\n\n// Clear the DOM after each test so no state leaks into the next one.\nafterEach(() => {\n  document.body.innerHTML = \"\";\n});"
+    }
+   ],
+   "run": "npx vitest run",
+   "output": " ✓ |unit| src/cart.unit.test.ts (3 tests) 3ms\n ✓ |dom| src/cart.dom.test.ts (2 tests) 9ms\n\n Test Files  2 passed (2)\n      Tests  5 passed (5)"
+  },
+  "checkedAt": "2026-12-11T16:30:54.915Z"
  },
  "rejects": {
   "hard": {
@@ -944,6 +1096,104 @@
   },
   "checkedAt": "2026-12-04T16:19:32.049Z"
  },
+ "test.extend": {
+  "hard": {
+   "title": "Lazy counter and temp-dir fixtures with logged teardown",
+   "summary": "Defines two typed fixtures and shows that each is created only for tests that destructure it, that every test gets a fresh value, and that the code after await use(...) runs as teardown.",
+   "files": [
+    {
+     "path": "src/fixtures.test.ts",
+     "lang": "ts",
+     "code": "import { test as base, expect } from \"vitest\";\nimport { mkdtemp, rm, writeFile, readFile } from \"node:fs/promises\";\nimport { tmpdir } from \"node:os\";\nimport { join } from \"node:path\";\n\ntype Counter = { value: number; inc(): void };\n\n// Records fixture lifecycle so we can check setup and teardown order.\nconst events: string[] = [];\n\nconst test = base.extend<{ counter: Counter; tmpDir: string }>({\n  counter: async ({}, use) => {\n    events.push(\"counter:setup\");\n    const counter: Counter = { value: 0, inc() { this.value++; } };\n    await use(counter);\n    // Teardown: this runs after the test that used the counter finishes.\n    events.push(`counter:teardown(${counter.value})`);\n  },\n  tmpDir: async ({}, use) => {\n    const dir = await mkdtemp(join(tmpdir(), \"fx-\"));\n    events.push(\"tmpDir:setup\");\n    await use(dir);\n    await rm(dir, { recursive: true, force: true });\n    events.push(\"tmpDir:teardown\");\n  },\n});\n\ntest(\"counter increments\", ({ counter }) => {\n  counter.inc();\n  counter.inc();\n  expect(counter.value).toBe(2);\n});\n\ntest(\"each test gets a fresh counter\", ({ counter }) => {\n  // The previous test's increments are gone: a new fixture value was created.\n  expect(counter.value).toBe(0);\n});\n\ntest(\"tmpDir is a real writable directory\", async ({ tmpDir }) => {\n  const file = join(tmpDir, \"note.txt\");\n  await writeFile(file, \"hello\");\n  expect(await readFile(file, \"utf8\")).toBe(\"hello\");\n});\n\ntest(\"fixtures not destructured are never created\", () => {\n  // This test asks for no fixtures, so nothing new was pushed for it.\n  console.log(events.join(\" -> \"));\n  expect(events).toEqual([\n    \"counter:setup\",\n    \"counter:teardown(2)\",\n    \"counter:setup\",\n    \"counter:teardown(0)\",\n    \"tmpDir:setup\",\n    \"tmpDir:teardown\",\n  ]);\n});\n"
+    }
+   ],
+   "run": "npx vitest run src/fixtures.test.ts",
+   "output": "stdout | src/fixtures.test.ts > fixtures not destructured are never created\ncounter:setup -> counter:teardown(2) -> counter:setup -> counter:teardown(0) -> tmpDir:setup -> tmpDir:teardown\n\n ✓ src/fixtures.test.ts (4 tests) 6ms\n\n Test Files  1 passed (1)\n      Tests  4 passed (4)"
+  },
+  "complex": {
+   "title": "Shopping cart test suite with a shared shop fixture",
+   "summary": "Puts test.extend in its own module that wires a store, a controllable clock and a Cart service together for each test, then closes the store in teardown, so the cart's features are tested with no manual setup code.",
+   "files": [
+    {
+     "path": "src/store.ts",
+     "lang": "ts",
+     "code": "// A tiny in-memory key/value store that must be closed after use.\nexport class InMemoryStore<T> {\n  private rows = new Map<string, T>();\n  private open = true;\n\n  get isOpen(): boolean {\n    return this.open;\n  }\n\n  private guard(): void {\n    if (!this.open) throw new Error(\"store is closed\");\n  }\n\n  get(key: string): T | undefined {\n    this.guard();\n    return this.rows.get(key);\n  }\n\n  set(key: string, value: T): void {\n    this.guard();\n    this.rows.set(key, value);\n  }\n\n  delete(key: string): void {\n    this.guard();\n    this.rows.delete(key);\n  }\n\n  values(): T[] {\n    this.guard();\n    return [...this.rows.values()];\n  }\n\n  close(): void {\n    this.rows.clear();\n    this.open = false;\n  }\n}\n"
+    },
+    {
+     "path": "src/cart.ts",
+     "lang": "ts",
+     "code": "import { InMemoryStore } from \"./store\";\n\nexport type Item = { sku: string; priceCents: number; qty: number };\n\nexport class Cart {\n  constructor(\n    private store: InMemoryStore<Item>,\n    // The clock is injected so tests can control \"now\".\n    private now: () => Date,\n  ) {}\n\n  add(sku: string, priceCents: number, qty = 1): void {\n    if (qty <= 0) throw new Error(`invalid quantity: ${qty}`);\n    const existing = this.store.get(sku);\n    // Adding the same SKU again merges quantities instead of duplicating.\n    const total = (existing?.qty ?? 0) + qty;\n    this.store.set(sku, { sku, priceCents, qty: total });\n  }\n\n  remove(sku: string): void {\n    this.store.delete(sku);\n  }\n\n  itemCount(): number {\n    return this.store.values().reduce((n, i) => n + i.qty, 0);\n  }\n\n  totalCents(): number {\n    const subtotal = this.store\n      .values()\n      .reduce((sum, i) => sum + i.priceCents * i.qty, 0);\n    // Happy hour (17:00-17:59): 10% off.\n    const happyHour = this.now().getHours() === 17;\n    return happyHour ? Math.round(subtotal * 0.9) : subtotal;\n  }\n}\n"
+    },
+    {
+     "path": "test/fixtures.ts",
+     "lang": "ts",
+     "code": "import { test as base } from \"vitest\";\nimport { InMemoryStore } from \"../src/store\";\nimport { Cart, Item } from \"../src/cart\";\n\nexport type Shop = {\n  cart: Cart;\n  store: InMemoryStore<Item>;\n  setHour(hour: number): void;\n};\n\nexport const test = base.extend<{ shop: Shop }>({\n  shop: async ({}, use) => {\n    const store = new InMemoryStore<Item>();\n    // Default to 10:00 so the discount is off unless a test opts in.\n    let current = new Date(2024, 0, 15, 10, 0, 0);\n    const cart = new Cart(store, () => current);\n    const setHour = (hour: number) => {\n      current = new Date(2024, 0, 15, hour, 0, 0);\n    };\n\n    await use({ cart, store, setHour });\n\n    // Teardown: every test leaves a closed store behind.\n    store.close();\n  },\n});\n"
+    },
+    {
+     "path": "test/cart.test.ts",
+     "lang": "ts",
+     "code": "import { expect } from \"vitest\";\nimport { test } from \"./fixtures\";\nimport { InMemoryStore } from \"../src/store\";\nimport { Item } from \"../src/cart\";\n\nlet storeFromEarlierTest: InMemoryStore<Item> | undefined;\n\ntest(\"merges quantities for the same SKU\", ({ shop }) => {\n  shop.cart.add(\"mug\", 1200);\n  shop.cart.add(\"mug\", 1200, 2);\n  expect(shop.cart.itemCount()).toBe(3);\n  expect(shop.cart.totalCents()).toBe(3600);\n  storeFromEarlierTest = shop.store;\n});\n\ntest(\"each test starts with an empty cart\", ({ shop }) => {\n  expect(shop.cart.itemCount()).toBe(0);\n});\n\ntest(\"rejects non-positive quantities\", ({ shop }) => {\n  expect(() => shop.cart.add(\"mug\", 1200, 0)).toThrow(\"invalid quantity: 0\");\n});\n\ntest(\"applies the happy-hour discount at 17:00\", ({ shop }) => {\n  shop.cart.add(\"tea\", 500, 2);\n  shop.cart.add(\"cake\", 350);\n  expect(shop.cart.totalCents()).toBe(1350);\n  shop.setHour(17);\n  expect(shop.cart.totalCents()).toBe(1215);\n});\n\ntest(\"teardown closed the earlier test's store\", () => {\n  // No fixture requested here; we only inspect the store kept from test one.\n  expect(storeFromEarlierTest?.isOpen).toBe(false);\n  expect(() => storeFromEarlierTest?.values()).toThrow(\"store is closed\");\n});\n"
+    }
+   ],
+   "run": "npx vitest run test/cart.test.ts",
+   "output": " ✓ test/cart.test.ts (5 tests) 5ms\n\n Test Files  1 passed (1)\n      Tests  5 passed (5)"
+  },
+  "checkedAt": "2026-12-11T16:30:19.138Z"
+ },
+ "test.for": {
+  "hard": {
+   "title": "Table-driven math tests with whole-case arguments and error cases",
+   "summary": "Adds edge cases to the basic table: throwing inputs, nested arrays that arrive unspread as one argument, and expect taken from the test context.",
+   "files": [
+    {
+     "path": "src/math.ts",
+     "lang": "ts",
+     "code": "export function divide(a: number, b: number): number {\n  if (b === 0) throw new RangeError(\"division by zero\");\n  return a / b;\n}\n\nexport function sum(values: number[]): number {\n  return values.reduce((total, v) => total + v, 0);\n}\n"
+    },
+    {
+     "path": "math.test.ts",
+     "lang": "ts",
+     "code": "import { test } from \"vitest\";\nimport { divide, sum } from \"./src/math\";\n\n// Each case arrives whole as the first argument, so we destructure it ourselves.\ntest.for([\n  [10, 2, 5],\n  [9, 3, 3],\n  [-8, 4, -2],\n])(\"divide(%i, %i) = %i\", ([a, b, quotient], { expect }) => {\n  // expect comes from the test context, not the global import\n  expect(divide(a, b)).toBe(quotient);\n});\n\n// Edge case: a zero divisor must throw rather than return Infinity or NaN.\ntest.for([\n  [1, 0],\n  [0, 0],\n])(\"divide(%i, %i) throws\", ([a, b], { expect }) => {\n  expect(() => divide(a, b)).toThrow(RangeError);\n});\n\n// Arrays are NOT spread. The inner list stays a single array value,\n// including the empty one, so sum() receives exactly what we wrote.\nconst sumCases: Array<[number[], number]> = [\n  [[1, 2, 3], 6],\n  [[], 0],\n  [[5], 5],\n];\n\ntest.for(sumCases)(\"sum case totals %s\", ([values, expected], { expect }) => {\n  expect(Array.isArray(values)).toBe(true);\n  expect(sum(values)).toBe(expected);\n});\n"
+    }
+   ],
+   "run": "npx vitest run math.test.ts",
+   "output": " RUN  v2.1.8 /project\n\n ✓ math.test.ts (8 tests) 3ms\n\n Test Files  1 passed (1)\n      Tests  8 passed (8)"
+  },
+  "complex": {
+   "title": "Cart pricing module with coupon rules covered by test.for tables",
+   "summary": "Uses test.for across a real pricing feature, with typed tuple cases, string and number cases, rejected inputs, and labelled scenario rows that run against a vitest config.",
+   "files": [
+    {
+     "path": "src/pricing.ts",
+     "lang": "ts",
+     "code": "export interface LineItem {\n  sku: string;\n  unitCents: number;\n  qty: number;\n}\n\nexport type Coupon =\n  | { kind: \"percent\"; value: number }\n  | { kind: \"fixed\"; cents: number };\n\n// Accepts codes like PCT10 (10% off) or OFF500 (500 cents off), case-insensitive.\nexport function parseCoupon(code: string): Coupon {\n  const match = /^(PCT|OFF)(\\d+)$/.exec(code.trim().toUpperCase());\n  if (!match) throw new Error(`invalid coupon: ${code}`);\n  const n = Number(match[2]);\n  if (match[1] === \"PCT\") {\n    if (n < 1 || n > 100) throw new RangeError(`percent out of range: ${n}`);\n    return { kind: \"percent\", value: n };\n  }\n  return { kind: \"fixed\", cents: n };\n}\n\nexport function subtotal(items: LineItem[]): number {\n  return items.reduce((total, item) => {\n    if (!Number.isInteger(item.qty) || item.qty <= 0) {\n      throw new RangeError(`bad qty for ${item.sku}`);\n    }\n    return total + item.unitCents * item.qty;\n  }, 0);\n}\n\nexport function total(items: LineItem[], couponCode?: string): number {\n  const sub = subtotal(items);\n  if (!couponCode) return sub;\n  const coupon = parseCoupon(couponCode);\n  const discount =\n    coupon.kind === \"percent\"\n      ? Math.round((sub * coupon.value) / 100)\n      : coupon.cents;\n  // A fixed coupon larger than the cart must never produce a negative total.\n  return Math.max(0, sub - discount);\n}\n"
+    },
+    {
+     "path": "src/format.ts",
+     "lang": "ts",
+     "code": "export function formatCents(cents: number): string {\n  return `$${(cents / 100).toFixed(2)}`;\n}\n"
+    },
+    {
+     "path": "test/pricing.test.ts",
+     "lang": "ts",
+     "code": "import { test } from \"vitest\";\nimport { parseCoupon, subtotal, total, type Coupon, type LineItem } from \"../src/pricing\";\nimport { formatCents } from \"../src/format\";\n\nconst mug: LineItem = { sku: \"MUG\", unitCents: 1250, qty: 2 };\nconst pen: LineItem = { sku: \"PEN\", unitCents: 199, qty: 3 };\n\n// Typed tuples keep each destructured field precise. Mixed arrays would infer unions.\nconst couponCases: Array<[string, Coupon]> = [\n  [\"PCT10\", { kind: \"percent\", value: 10 }],\n  [\"off500\", { kind: \"fixed\", cents: 500 }],\n  [\" pct25 \", { kind: \"percent\", value: 25 }],\n];\n\ntest.for(couponCases)(\"parseCoupon(%s)\", ([code, expected], { expect }) => {\n  expect(parseCoupon(code)).toEqual(expected);\n});\n\n// Plain string cases: each string is passed whole as the test case.\ntest.for([\"PCT0\", \"PCT101\", \"FREE\", \"\"])(\"rejects coupon %s\", (code, { expect }) => {\n  expect(() => parseCoupon(code)).toThrow();\n});\n\n// Each row is [label, items, coupon, expected display]. Only %s (the label) goes in the name.\nconst totalCases: Array<[string, LineItem[], string | undefined, string]> = [\n  [\"no coupon\", [mug, pen], undefined, \"$30.97\"],\n  [\"10 percent off\", [mug, pen], \"PCT10\", \"$27.87\"],\n  [\"500 cents off\", [mug, pen], \"OFF500\", \"$25.97\"],\n  [\"fixed coupon larger than cart\", [pen], \"OFF5000\", \"$0.00\"],\n];\n\ntest.for(totalCases)(\"total: %s\", ([, items, coupon, expected], { expect }) => {\n  expect(formatCents(total(items, coupon))).toBe(expected);\n});\n\n// Number cases: invalid quantities must be rejected before any pricing happens.\ntest.for([0, -1, 1.5])(\"rejects qty %s\", (qty, { expect }) => {\n  expect(() => subtotal([{ ...mug, qty }])).toThrow(RangeError);\n});\n"
+    },
+    {
+     "path": "vitest.config.ts",
+     "lang": "ts",
+     "code": "import { defineConfig } from \"vitest/config\";\n\nexport default defineConfig({\n  test: {\n    include: [\"test/**/*.test.ts\"],\n  },\n});\n"
+    },
+    {
+     "path": "package.json",
+     "lang": "json",
+     "code": "{\n  \"name\": \"cart-pricing\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"scripts\": {\n    \"test\": \"vitest run\"\n  },\n  \"devDependencies\": {\n    \"typescript\": \"^5.4.0\",\n    \"vitest\": \"^2.1.0\"\n  }\n}\n"
+    }
+   ],
+   "run": "npm test",
+   "output": "> cart-pricing@ test\n> vitest run\n\n RUN  v2.1.8 /cart-pricing\n\n ✓ test/pricing.test.ts (14 tests) 4ms\n\n Test Files  1 passed (1)\n      Tests  14 passed (14)"
+  },
+  "checkedAt": "2026-12-11T16:30:38.434Z"
+ },
  "test.only": {
   "hard": {
    "title": "Focused test with a name function, timeout and allowOnly guard",
@@ -1144,6 +1394,55 @@
    "output": " ✓ src/paths.test.ts (5 tests | 3 skipped)\n   ✓ storagePath > sanitizes unsafe characters\n   ✓ storagePath > uses a /var/data prefix on POSIX\n   ↓ storagePath > uses a drive letter on Windows\n   ↓ integration > connects to the configured Redis\n   ↓ integration > builds cache keys\n\n Test Files  1 passed (1)\n      Tests  2 passed | 3 skipped (5)"
   },
   "checkedAt": "2026-12-04T16:19:58.672Z"
+ },
+ "test.scoped": {
+  "hard": {
+   "title": "Nested locale overrides with a dependent greeting fixture",
+   "summary": "Goes beyond the simple example by overriding a fixture that another fixture depends on, nesting test.scoped calls, and checking that each override applies only to its own describe block, including an unsupported-locale edge case.",
+   "files": [
+    {
+     "path": "greet.test.ts",
+     "lang": "ts",
+     "code": "import { describe, expect, test as base } from \"vitest\";\n\nfunction greet(locale: string): string {\n  const greetings: Record<string, string> = { en: \"Hello\", hi: \"नमस्ते\", fr: \"Bonjour\" };\n  const greeting = greetings[locale];\n  if (!greeting) throw new Error(`Unsupported locale: ${locale}`);\n  return greeting;\n}\n\n// test.scoped only works on a test created by test.extend\nconst test = base.extend<{ locale: string; greeting: string }>({\n  locale: \"en\",\n  // greeting depends on locale, so a scoped locale flows into it\n  greeting: async ({ locale }, use) => {\n    await use(greet(locale));\n  },\n});\n\ntest(\"defaults to English\", ({ greeting }) => {\n  expect(greeting).toBe(\"Hello\");\n});\n\ndescribe(\"Hindi\", () => {\n  test.scoped({ locale: \"hi\" });\n\n  test(\"greets in Hindi\", ({ greeting }) => {\n    expect(greeting).toBe(\"नमस्ते\");\n  });\n\n  describe(\"French inside Hindi\", () => {\n    // The innermost describe's override wins for its own tests\n    test.scoped({ locale: \"fr\" });\n\n    test(\"greets in French\", ({ greeting }) => {\n      expect(greeting).toBe(\"Bonjour\");\n    });\n  });\n\n  test(\"sibling test is still Hindi\", ({ locale }) => {\n    expect(locale).toBe(\"hi\");\n  });\n});\n\ndescribe(\"unsupported locale\", () => {\n  test.scoped({ locale: \"xx\" });\n\n  // Only request locale: the greeting fixture is not set up, so it cannot throw here\n  test(\"greet rejects the scoped locale\", ({ locale }) => {\n    expect(() => greet(locale)).toThrow(\"Unsupported locale: xx\");\n  });\n});\n\ntest(\"top-level test is back to the default\", ({ locale, greeting }) => {\n  expect(locale).toBe(\"en\");\n  expect(greeting).toBe(\"Hello\");\n});\n"
+    }
+   ],
+   "run": "npx vitest run greet.test.ts",
+   "output": " ✓ greet.test.ts (6 tests) 4ms\n\n Test Files  1 passed (1)\n      Tests  6 passed (6)"
+  },
+  "complex": {
+   "title": "Multi-region shopping cart checkout tests",
+   "summary": "Builds a small cart module whose tests share one extended test, using test.scoped per region to swap locale, currency and tax rate so the same cart fixture produces region-correct totals and receipts.",
+   "files": [
+    {
+     "path": "src/money.ts",
+     "lang": "ts",
+     "code": "export interface Region {\n  locale: string;\n  currency: string;\n  taxRate: number;\n}\n\n// Amounts are stored in minor units (cents, paise) to avoid float drift\nexport function formatMoney(minor: number, region: Region): string {\n  const text = new Intl.NumberFormat(region.locale, {\n    style: \"currency\",\n    currency: region.currency,\n  }).format(minor / 100);\n  // Intl uses non-breaking spaces in some locales; normalise for stable output\n  return text.replace(/\\s/g, \" \");\n}\n"
+    },
+    {
+     "path": "src/cart.ts",
+     "lang": "ts",
+     "code": "import { formatMoney, type Region } from \"./money\";\n\nexport interface LineItem {\n  name: string;\n  unitPrice: number; // minor units\n  qty: number;\n}\n\nexport class Cart {\n  private items: LineItem[] = [];\n\n  constructor(private readonly region: Region) {}\n\n  add(name: string, unitPrice: number, qty = 1): this {\n    this.items.push({ name, unitPrice, qty });\n    return this;\n  }\n\n  subtotal(): number {\n    return this.items.reduce((sum, item) => sum + item.unitPrice * item.qty, 0);\n  }\n\n  tax(): number {\n    return Math.round(this.subtotal() * this.region.taxRate);\n  }\n\n  total(): number {\n    return this.subtotal() + this.tax();\n  }\n\n  formattedTotal(): string {\n    return formatMoney(this.total(), this.region);\n  }\n\n  receipt(): string {\n    const lines = this.items.map(\n      (item) => `${item.qty} x ${item.name}: ${formatMoney(item.unitPrice * item.qty, this.region)}`,\n    );\n    lines.push(`Tax: ${formatMoney(this.tax(), this.region)}`);\n    lines.push(`Total: ${this.formattedTotal()}`);\n    return lines.join(\"\\n\");\n  }\n}\n"
+    },
+    {
+     "path": "test/fixtures.ts",
+     "lang": "ts",
+     "code": "import { test as base } from \"vitest\";\nimport { Cart } from \"../src/cart\";\n\ninterface CheckoutFixtures {\n  locale: string;\n  currency: string;\n  taxRate: number;\n  cart: Cart;\n}\n\n// Default region is the US; describe blocks override it with test.scoped\nexport const test = base.extend<CheckoutFixtures>({\n  locale: \"en-US\",\n  currency: \"USD\",\n  taxRate: 0.08,\n  // A fresh cart per test, built from whatever region values are in scope\n  cart: async ({ locale, currency, taxRate }, use) => {\n    await use(new Cart({ locale, currency, taxRate }));\n  },\n});\n"
+    },
+    {
+     "path": "test/cart.test.ts",
+     "lang": "ts",
+     "code": "import { describe, expect } from \"vitest\";\nimport { test } from \"./fixtures\";\n\ndescribe(\"United States (defaults)\", () => {\n  test(\"adds 8% sales tax\", ({ cart }) => {\n    cart.add(\"Notebook\", 1250, 2).add(\"Pen\", 300);\n    expect(cart.formattedTotal()).toBe(\"$30.24\");\n  });\n\n  test(\"prints a receipt\", ({ cart }) => {\n    cart.add(\"Notebook\", 1250, 2);\n    expect(cart.receipt()).toBe(\"2 x Notebook: $25.00\\nTax: $2.00\\nTotal: $27.00\");\n  });\n});\n\ndescribe(\"Germany\", () => {\n  test.scoped({ locale: \"de-DE\", currency: \"EUR\", taxRate: 0.19 });\n\n  test(\"adds 19% VAT and formats euros\", ({ cart }) => {\n    cart.add(\"Notebook\", 1250, 2).add(\"Pen\", 300);\n    expect(cart.formattedTotal()).toBe(\"33,32 €\");\n  });\n\n  test(\"tax line uses the German format\", ({ cart }) => {\n    cart.add(\"Notebook\", 1250, 2).add(\"Pen\", 300);\n    expect(cart.receipt()).toContain(\"Tax: 5,32 €\");\n  });\n});\n\ndescribe(\"India\", () => {\n  test.scoped({ locale: \"en-IN\", currency: \"INR\", taxRate: 0.18 });\n\n  test(\"uses lakh digit grouping\", ({ cart }) => {\n    cart.add(\"Laptop\", 9000000);\n    expect(cart.formattedTotal()).toBe(\"₹1,06,200.00\");\n  });\n});\n\ndescribe(\"tax-exempt customer\", () => {\n  // Override only the tax rate; locale and currency keep their defaults\n  test.scoped({ taxRate: 0 });\n\n  test(\"charges no tax\", ({ cart, locale }) => {\n    cart.add(\"Notebook\", 1250, 2).add(\"Pen\", 300);\n    expect(locale).toBe(\"en-US\");\n    expect(cart.formattedTotal()).toBe(\"$28.00\");\n  });\n});\n"
+    },
+    {
+     "path": "vitest.config.ts",
+     "lang": "ts",
+     "code": "import { defineConfig } from \"vitest/config\";\n\nexport default defineConfig({\n  test: {\n    include: [\"test/**/*.test.ts\"],\n  },\n});\n"
+    }
+   ],
+   "run": "npx vitest run test/cart.test.ts",
+   "output": " ✓ test/cart.test.ts (6 tests) 9ms\n\n Test Files  1 passed (1)\n      Tests  6 passed (6)"
+  },
+  "checkedAt": "2026-12-11T16:31:07.839Z"
  },
  "test.skip": {
   "hard": {
@@ -2481,6 +2780,55 @@
   },
   "checkedAt": "2026-12-04T16:22:14.961Z"
  },
+ "vi.clearAllTimers": {
+  "hard": {
+   "title": "Clearing pending timeouts and intervals under fake timers",
+   "summary": "Goes beyond the afterEach snippet: it proves vi.clearAllTimers() discards both timeouts and intervals without running them, keeps callbacks that already fired, and leaves later timers working.",
+   "files": [
+    {
+     "path": "src/clear-timers.test.ts",
+     "lang": "ts",
+     "code": "import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';\n\ndescribe('vi.clearAllTimers', () => {\n  beforeEach(() => {\n    vi.useFakeTimers();\n  });\n\n  // Same cleanup as the official example: nothing pending leaks into the next test.\n  afterEach(() => {\n    vi.clearAllTimers();\n    vi.useRealTimers();\n  });\n\n  it('removes timeouts and intervals without running them', () => {\n    const fired: string[] = [];\n    setTimeout(() => fired.push('timeout'), 1000);\n    setInterval(() => fired.push('interval'), 500);\n    expect(vi.getTimerCount()).toBe(2);\n\n    vi.clearAllTimers(); // takes no arguments\n\n    expect(vi.getTimerCount()).toBe(0);\n    // Advancing the clock now has nothing to fire.\n    vi.advanceTimersByTime(5000);\n    expect(fired).toEqual([]);\n  });\n\n  it('does not undo callbacks that already ran', () => {\n    const fired: number[] = [];\n    setTimeout(() => fired.push(1), 100);\n    setTimeout(() => fired.push(2), 200);\n\n    vi.advanceTimersByTime(150); // only the 100ms timer has fired\n    vi.clearAllTimers(); // the 200ms timer is dropped\n    vi.advanceTimersByTime(1000);\n\n    expect(fired).toEqual([1]);\n  });\n\n  it('lets new timers be scheduled after clearing', () => {\n    const spy = vi.fn();\n    setTimeout(() => spy('old'), 100);\n    vi.clearAllTimers();\n\n    setTimeout(() => spy('new'), 100);\n    vi.advanceTimersByTime(100);\n\n    expect(spy).toHaveBeenCalledTimes(1);\n    expect(spy).toHaveBeenCalledWith('new');\n  });\n\n  it('leaves a timer pending on purpose', () => {\n    setTimeout(() => {\n      throw new Error('leaked timer fired');\n    }, 10_000);\n    expect(vi.getTimerCount()).toBe(1);\n    // afterEach clears it, so it can never fire in a later test.\n  });\n\n  it('starts with no timers left over', () => {\n    expect(vi.getTimerCount()).toBe(0);\n  });\n});\n"
+    }
+   ],
+   "run": "npx vitest run src/clear-timers.test.ts",
+   "output": " ✓ src/clear-timers.test.ts (5 tests) 5ms\n\n Test Files  1 passed (1)\n      Tests  5 passed (5)"
+  },
+  "complex": {
+   "title": "Debounced draft autosave with isolated timer tests",
+   "summary": "Puts vi.clearAllTimers() to work in a real feature's test suite, where a debounced save left pending by one test would otherwise write a stale draft into the next test's shared log.",
+   "files": [
+    {
+     "path": "src/autosave.ts",
+     "lang": "ts",
+     "code": "export type SaveFn = (text: string) => void;\n\nexport interface Autosave {\n  update(text: string): void;\n  isPending(): boolean;\n}\n\n// Debounces saves: only the last update within delayMs is persisted.\nexport function createAutosave(save: SaveFn, delayMs = 800): Autosave {\n  let timer: ReturnType<typeof setTimeout> | undefined;\n\n  return {\n    update(text) {\n      if (timer !== undefined) clearTimeout(timer);\n      timer = setTimeout(() => {\n        timer = undefined;\n        save(text);\n      }, delayMs);\n    },\n    isPending() {\n      return timer !== undefined;\n    },\n  };\n}\n"
+    },
+    {
+     "path": "src/editor.ts",
+     "lang": "ts",
+     "code": "import { createAutosave, type Autosave, type SaveFn } from './autosave';\n\nexport class DraftEditor {\n  private text = '';\n  private autosave: Autosave;\n\n  constructor(save: SaveFn, delayMs = 800) {\n    this.autosave = createAutosave(save, delayMs);\n  }\n\n  type(chars: string): void {\n    this.text += chars;\n    this.autosave.update(this.text);\n  }\n\n  get status(): 'saving soon' | 'saved' {\n    return this.autosave.isPending() ? 'saving soon' : 'saved';\n  }\n}\n"
+    },
+    {
+     "path": "src/editor.test.ts",
+     "lang": "ts",
+     "code": "import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';\nimport { DraftEditor } from './editor';\n\n// One log shared by every test, like a real store or database stub.\nconst savedDrafts: string[] = [];\nconst save = (text: string) => {\n  savedDrafts.push(text);\n};\n\ndescribe('DraftEditor autosave', () => {\n  beforeEach(() => {\n    savedDrafts.length = 0;\n    vi.useFakeTimers();\n  });\n\n  afterEach(() => {\n    // Drop any debounced save still waiting, so it cannot write\n    // into savedDrafts while a later test is running.\n    vi.clearAllTimers();\n    vi.useRealTimers();\n  });\n\n  it('collapses rapid typing into one save', () => {\n    const editor = new DraftEditor(save, 800);\n    editor.type('He');\n    vi.advanceTimersByTime(300);\n    editor.type('llo');\n    expect(editor.status).toBe('saving soon');\n\n    vi.advanceTimersByTime(800);\n\n    expect(savedDrafts).toEqual(['Hello']);\n    expect(editor.status).toBe('saved');\n  });\n\n  it('abandons a draft mid-debounce', () => {\n    const editor = new DraftEditor(save, 800);\n    editor.type('stale draft');\n    // The test ends with the save still scheduled.\n    expect(editor.status).toBe('saving soon');\n    expect(savedDrafts).toEqual([]);\n  });\n\n  it('never sees the abandoned draft from the previous test', () => {\n    const editor = new DraftEditor(save, 800);\n    editor.type('fresh');\n\n    vi.advanceTimersByTime(5000);\n\n    // Without clearAllTimers in afterEach, 'stale draft' could appear here.\n    expect(savedDrafts).toEqual(['fresh']);\n  });\n\n  it('does not save if timers are cleared before the delay', () => {\n    const editor = new DraftEditor(save, 800);\n    editor.type('discard me');\n\n    vi.clearAllTimers(); // removes the pending save without running it\n    vi.advanceTimersByTime(1000);\n\n    expect(savedDrafts).toEqual([]);\n  });\n});\n"
+    },
+    {
+     "path": "vitest.config.ts",
+     "lang": "ts",
+     "code": "import { defineConfig } from 'vitest/config';\n\nexport default defineConfig({\n  test: {\n    include: ['src/**/*.test.ts'],\n    environment: 'node',\n  },\n});\n"
+    },
+    {
+     "path": "package.json",
+     "lang": "json",
+     "code": "{\n  \"name\": \"draft-autosave\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"scripts\": {\n    \"test\": \"vitest run\"\n  },\n  \"devDependencies\": {\n    \"typescript\": \"^5.4.0\",\n    \"vitest\": \"^1.6.0\"\n  }\n}\n"
+    }
+   ],
+   "run": "npm test",
+   "output": " ✓ src/editor.test.ts (4 tests) 6ms\n\n Test Files  1 passed (1)\n      Tests  4 passed (4)"
+  },
+  "checkedAt": "2026-12-11T16:30:16.030Z"
+ },
  "vi.doMock": {
   "hard": {
    "title": "Dynamic import before and after vi.doMock with disposable cleanup",
@@ -2980,6 +3328,55 @@
    "output": " ✓ src/greeting.test.ts (2 tests)\n   ✓ greet > greets the fetched user (partial return value)\n   ✓ greet > falls back to guest when the request fails\n\n Test Files  1 passed (1)\n      Tests  2 passed (2)"
   },
   "checkedAt": "2026-12-04T16:22:45.561Z"
+ },
+ "vi.mockObject": {
+  "hard": {
+   "title": "Default mocks vs { spy: true } on a nested pricing object",
+   "summary": "Compares vi.mockObject's default deep mocking with { spy: true }, where the original methods still run while calls are recorded. It also covers nested methods, unstubbed methods and a rejected async call.",
+   "files": [
+    {
+     "path": "src/pricing.test.ts",
+     "lang": "ts",
+     "code": "import { describe, it, expect, vi } from \"vitest\";\n\n// A plain object with a nested method and an async method.\nconst pricing = {\n  tax: {\n    rate: (region: string) => (region === \"EU\" ? 0.2 : 0.1),\n  },\n  format: (amount: number) => `$${amount.toFixed(2)}`,\n  fetchRate: async (currency: string) => (currency === \"EUR\" ? 1.08 : 1),\n};\n\ndescribe(\"vi.mockObject\", () => {\n  it(\"mocks methods deeply by default\", () => {\n    const mocked = vi.mockObject(pricing);\n\n    // The nested method is a mock function too, so we can stub it.\n    mocked.tax.rate.mockReturnValue(0.5);\n    expect(mocked.tax.rate(\"EU\")).toBe(0.5);\n    expect(mocked.tax.rate).toHaveBeenCalledWith(\"EU\");\n\n    // An unstubbed method is mocked like a vi.mock export, so its original body does not run.\n    expect(mocked.format(10)).toBeUndefined();\n  });\n\n  it(\"keeps the original behaviour with { spy: true }\", () => {\n    const spied = vi.mockObject(pricing, { spy: true });\n\n    // The real implementation runs, and the call is still recorded.\n    expect(spied.tax.rate(\"EU\")).toBe(0.2);\n    expect(spied.format(3)).toBe(\"$3.00\");\n    expect(spied.tax.rate).toHaveBeenCalledTimes(1);\n    expect(spied.format).toHaveBeenCalledWith(3);\n  });\n\n  it(\"handles async success and failure\", async () => {\n    const mocked = vi.mockObject(pricing);\n\n    mocked.fetchRate.mockResolvedValueOnce(2);\n    await expect(mocked.fetchRate(\"GBP\")).resolves.toBe(2);\n\n    // Edge case: simulate the upstream rate service being down.\n    mocked.fetchRate.mockRejectedValueOnce(new Error(\"rate service down\"));\n    await expect(mocked.fetchRate(\"EUR\")).rejects.toThrow(\"rate service down\");\n\n    expect(mocked.fetchRate).toHaveBeenCalledTimes(2);\n  });\n});\n"
+    }
+   ],
+   "run": "npx vitest run src/pricing.test.ts",
+   "output": " ✓ src/pricing.test.ts (3 tests) 4ms\n\n Test Files  1 passed (1)\n      Tests  3 passed (3)"
+  },
+  "complex": {
+   "title": "Testing a caching profile service against a mocked user API",
+   "summary": "Tests a real service that takes its API client as a dependency, so no network is needed. One mode is { spy: true }: the real formatter runs while getUser is stubbed. The other is the default mode, used to check the fallback path when the API fails.",
+   "files": [
+    {
+     "path": "src/userApi.ts",
+     "lang": "ts",
+     "code": "export interface User {\n  id: string;\n  name: string;\n}\n\n// The real API client used in production.\nexport const userApi = {\n  async getUser(id: string): Promise<User> {\n    const res = await fetch(`https://api.example.com/users/${id}`);\n    if (!res.ok) throw new Error(`HTTP ${res.status}`);\n    return (await res.json()) as User;\n  },\n  formatName(user: User): string {\n    return user.name.trim().toUpperCase();\n  },\n};\n\nexport type UserApi = typeof userApi;\n"
+    },
+    {
+     "path": "src/profileService.ts",
+     "lang": "ts",
+     "code": "import type { User, UserApi } from \"./userApi\";\n\n// The API is injected, so tests can pass in a mocked object.\nexport function createProfileService(api: UserApi) {\n  const cache = new Map<string, User>();\n\n  return {\n    async displayName(id: string): Promise<string> {\n      let user = cache.get(id);\n      if (!user) {\n        try {\n          user = await api.getUser(id);\n        } catch {\n          // Fall back gracefully when the API is unavailable.\n          return \"Unknown user\";\n        }\n        cache.set(id, user);\n      }\n      return api.formatName(user);\n    },\n  };\n}\n"
+    },
+    {
+     "path": "src/profileService.test.ts",
+     "lang": "ts",
+     "code": "import { describe, it, expect, vi } from \"vitest\";\nimport { userApi } from \"./userApi\";\nimport { createProfileService } from \"./profileService\";\n\ndescribe(\"profileService\", () => {\n  it(\"uses the real formatter and caches the fetched user\", async () => {\n    // With spy: true, formatName keeps its real behaviour and its calls are recorded.\n    const api = vi.mockObject(userApi, { spy: true });\n    // Override only the network call.\n    api.getUser.mockResolvedValue({ id: \"1\", name: \"  Asha \" });\n\n    const service = createProfileService(api);\n    expect(await service.displayName(\"1\")).toBe(\"ASHA\");\n    expect(await service.displayName(\"1\")).toBe(\"ASHA\");\n\n    // The second lookup is served from the cache.\n    expect(api.getUser).toHaveBeenCalledTimes(1);\n    expect(api.getUser).toHaveBeenCalledWith(\"1\");\n    expect(api.formatName).toHaveBeenCalledTimes(2);\n  });\n\n  it(\"falls back when the API rejects\", async () => {\n    // Default mode: every method is mocked, and no real code runs.\n    const api = vi.mockObject(userApi);\n    api.getUser.mockRejectedValue(new Error(\"HTTP 503\"));\n\n    const service = createProfileService(api);\n    expect(await service.displayName(\"2\")).toBe(\"Unknown user\");\n    expect(api.formatName).not.toHaveBeenCalled();\n  });\n\n  it(\"lets the test control formatting in default mode\", async () => {\n    const api = vi.mockObject(userApi);\n    api.getUser.mockResolvedValue({ id: \"3\", name: \"Lee\" });\n    api.formatName.mockReturnValue(\"Formatted Lee\");\n\n    const service = createProfileService(api);\n    expect(await service.displayName(\"3\")).toBe(\"Formatted Lee\");\n    expect(api.formatName).toHaveBeenCalledWith({ id: \"3\", name: \"Lee\" });\n  });\n});\n"
+    },
+    {
+     "path": "vitest.config.ts",
+     "lang": "ts",
+     "code": "import { defineConfig } from \"vitest/config\";\n\nexport default defineConfig({\n  test: {\n    environment: \"node\",\n    include: [\"src/**/*.test.ts\"],\n  },\n});\n"
+    },
+    {
+     "path": "package.json",
+     "lang": "json",
+     "code": "{\n  \"name\": \"profile-service\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"scripts\": {\n    \"test\": \"vitest run src/profileService.test.ts\"\n  },\n  \"devDependencies\": {\n    \"typescript\": \"^5.4.0\",\n    \"vitest\": \"^3.2.0\"\n  }\n}\n"
+    }
+   ],
+   "run": "npm test",
+   "output": " ✓ src/profileService.test.ts (3 tests) 6ms\n\n Test Files  1 passed (1)\n      Tests  3 passed (3)"
+  },
+  "checkedAt": "2026-12-11T16:30:50.083Z"
  },
  "vi.resetAllMocks": {
   "hard": {

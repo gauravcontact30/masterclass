@@ -3104,6 +3104,50 @@
   },
   "checkedAt": "2026-12-05T04:49:34.388Z"
  },
+ "browserContext.tracing": {
+  "hard": {
+   "title": "Trace saved even when a scripted flow fails",
+   "summary": "Starts tracing with screenshots and DOM snapshots, stops it in a finally block so a failing action still produces a trace, and names the trace file by outcome.",
+   "files": [
+    {
+     "path": "trace-on-failure.ts",
+     "lang": "ts",
+     "code": "import { chromium } from \"playwright\";\nimport { statSync } from \"node:fs\";\n\nasync function main() {\n  const browser = await chromium.launch();\n  const context = await browser.newContext();\n  const page = await context.newPage();\n\n  // screenshots: a filmstrip of the run; snapshots: DOM snapshots for each action.\n  await context.tracing.start({ screenshots: true, snapshots: true });\n\n  let failed = false;\n  try {\n    await page.setContent(`\n      <form>\n        <input id=\"email\" placeholder=\"Email\">\n        <button id=\"go\" type=\"button\">Subscribe</button>\n      </form>`);\n    await page.fill(\"#email\", \"ada@example.com\");\n    await page.click(\"#go\");\n    // #confirm never appears. The short timeout makes the failure quick,\n    // and the failure is recorded in the trace.\n    await page.click(\"#confirm\", { timeout: 1000 });\n  } catch (err) {\n    failed = true;\n    console.error(\"Action failed:\", (err as Error).message.split(\"\\n\")[0]);\n  } finally {\n    // Always stop tracing. If stop is never called, nothing is written to disk.\n    const path = failed ? \"trace-failed.zip\" : \"trace.zip\";\n    await context.tracing.stop({ path });\n    console.log(`Trace saved: ${path} (${statSync(path).size} bytes)`);\n    console.log(`Open it with: npx playwright show-trace ${path}`);\n    await browser.close();\n  }\n\n  if (failed) process.exitCode = 1;\n}\n\nmain();\n"
+    }
+   ],
+   "run": "npx tsx trace-on-failure.ts",
+   "output": "Action failed: page.click: Timeout 1000ms exceeded.\nTrace saved: trace-failed.zip (48213 bytes)\nOpen it with: npx playwright show-trace trace-failed.zip"
+  },
+  "complex": {
+   "title": "Per-flow traced smoke checks for a shop page",
+   "summary": "Wraps browserContext.tracing in a reusable helper that gives every user flow its own context and trace file. A runner reports which flows failed and which trace to open for each, and the config shows the test-runner equivalent.",
+   "files": [
+    {
+     "path": "src/traced.ts",
+     "lang": "ts",
+     "code": "import type { Browser, Page } from \"playwright\";\nimport { mkdirSync } from \"node:fs\";\nimport { join } from \"node:path\";\n\nexport interface TracedResult<T> {\n  ok: boolean;\n  value?: T;\n  error?: string;\n  tracePath: string;\n}\n\n// Runs fn in a fresh context so each flow gets an isolated trace.\nexport async function traced<T>(\n  browser: Browser,\n  name: string,\n  fn: (page: Page) => Promise<T>,\n  dir = \"traces\"\n): Promise<TracedResult<T>> {\n  mkdirSync(dir, { recursive: true });\n  const tracePath = join(dir, `${name}.zip`);\n  const context = await browser.newContext();\n  await context.tracing.start({ screenshots: true, snapshots: true });\n\n  try {\n    const page = await context.newPage();\n    const value = await fn(page);\n    return { ok: true, value, tracePath };\n  } catch (err) {\n    return { ok: false, error: (err as Error).message.split(\"\\n\")[0], tracePath };\n  } finally {\n    // finally runs before the return value is delivered,\n    // so the trace is written for both passing and failing flows.\n    await context.tracing.stop({ path: tracePath });\n    await context.close();\n  }\n}\n"
+    },
+    {
+     "path": "src/flows.ts",
+     "lang": "ts",
+     "code": "import type { Page } from \"playwright\";\n\n// A self-contained fixture page, so the example needs no server.\nconst SHOP = `\n  <h1>Shop</h1>\n  <button id=\"add\">Add to cart</button> <span id=\"count\">0</span>\n  <p>Total: <span id=\"total\">$0.00</span></p>\n  <input id=\"coupon\" placeholder=\"Coupon\"> <button id=\"apply\">Apply</button>\n  <p id=\"msg\"></p>\n  <script>\n    let n = 0;\n    document.getElementById(\"add\").onclick = () => {\n      n++;\n      document.getElementById(\"count\").textContent = String(n);\n      document.getElementById(\"total\").textContent = \"$\" + (20 * n).toFixed(2);\n    };\n    document.getElementById(\"apply\").onclick = () => {\n      const code = document.getElementById(\"coupon\").value;\n      document.getElementById(\"msg\").textContent =\n        code === \"SAVE10\" ? \"Applied\" : \"Invalid coupon\";\n    };\n  </script>`;\n\nexport const flows: Record<string, (page: Page) => Promise<string>> = {\n  \"add-to-cart\": async (page) => {\n    await page.setContent(SHOP);\n    await page.click(\"#add\");\n    await page.click(\"#add\");\n    return (await page.textContent(\"#total\")) ?? \"\";\n  },\n\n  // Uses a code the shop rejects, to show what a failing flow's trace looks like.\n  \"bad-coupon\": async (page) => {\n    await page.setContent(SHOP);\n    await page.fill(\"#coupon\", \"SAVE50\");\n    await page.click(\"#apply\");\n    const msg = await page.textContent(\"#msg\");\n    if (msg !== \"Applied\") throw new Error(`Coupon rejected: ${msg}`);\n    return msg;\n  },\n};\n"
+    },
+    {
+     "path": "src/main.ts",
+     "lang": "ts",
+     "code": "import { chromium } from \"playwright\";\nimport { traced } from \"./traced\";\nimport { flows } from \"./flows\";\n\nasync function main() {\n  const browser = await chromium.launch();\n  const failures: string[] = [];\n\n  try {\n    for (const [name, flow] of Object.entries(flows)) {\n      const result = await traced(browser, name, flow);\n      if (result.ok) {\n        console.log(`\\u2714 ${name} -> ${result.value} (trace: ${result.tracePath})`);\n      } else {\n        console.log(`\\u2718 ${name} -> ${result.error} (trace: ${result.tracePath})`);\n        failures.push(result.tracePath);\n      }\n    }\n  } finally {\n    await browser.close();\n  }\n\n  if (failures.length > 0) {\n    console.log(\"\\nInspect failures with:\");\n    for (const path of failures) console.log(`  npx playwright show-trace ${path}`);\n    process.exitCode = 1;\n  }\n}\n\nmain();\n"
+    },
+    {
+     "path": "playwright.config.ts",
+     "lang": "ts",
+     "code": "import { defineConfig } from \"@playwright/test\";\n\n// In @playwright/test suites, use this setting instead of calling\n// context.tracing yourself. The runner records a trace only when a\n// failed test is retried.\nexport default defineConfig({\n  retries: 1,\n  use: {\n    trace: \"on-first-retry\",\n  },\n});\n"
+    }
+   ],
+   "run": "npx tsx src/main.ts",
+   "output": "✔ add-to-cart -> $40.00 (trace: traces/add-to-cart.zip)\n✘ bad-coupon -> Coupon rejected: Invalid coupon (trace: traces/bad-coupon.zip)\n\nInspect failures with:\n  npx playwright show-trace traces/bad-coupon.zip"
+  },
+  "checkedAt": "2026-12-11T16:31:13.343Z"
+ },
  "browserContext.unroute": {
   "hard": {
    "title": "Targeted route removal with handler vs. URL-wide removal",
@@ -11464,6 +11508,55 @@
   },
   "checkedAt": "2026-12-05T04:54:11.576Z"
  },
+ "page.url": {
+  "hard": {
+   "title": "Reading the URL safely after navigation",
+   "summary": "Goes past the simple click-and-log by letting toHaveURL wait before url() is read, parsing the path, query and hash it returns, and covering the about:blank start and a 404 that still changes the URL.",
+   "files": [
+    {
+     "path": "tests/url.spec.ts",
+     "lang": "ts",
+     "code": "import { test, expect } from \"@playwright/test\";\n\n// Serve a tiny fake site so the example runs offline.\ntest.beforeEach(async ({ page }) => {\n  await page.route(\"https://shop.test/**\", async (route) => {\n    const url = new URL(route.request().url());\n    const pages: Record<string, string> = {\n      \"/\": `<a href=\"/pricing?plan=pro#annual\">Pricing</a>`,\n      \"/pricing\": `<h1>Pricing</h1>`,\n    };\n    const body = pages[url.pathname];\n    if (body === undefined) {\n      await route.fulfill({ status: 404, contentType: \"text/html\", body: \"<h1>Not found</h1>\" });\n      return;\n    }\n    await route.fulfill({ contentType: \"text/html\", body });\n  });\n});\n\ntest(\"reads the URL only after navigation settles\", async ({ page }) => {\n  // A fresh page has not navigated yet, so url() reports about:blank.\n  console.log(\"start:\", page.url());\n\n  await page.goto(\"https://shop.test/\");\n  await page.getByRole(\"link\", { name: \"Pricing\" }).click();\n\n  // url() returns at once and does not wait. Reading it straight after click()\n  // could still give \"https://shop.test/\". toHaveURL retries until navigation lands.\n  await expect(page).toHaveURL(/\\/pricing\\?plan=pro#annual$/);\n\n  // url() returns a plain string. Parse it with URL to read the parts reliably.\n  const current = new URL(page.url());\n  console.log(\"path:\", current.pathname);\n  console.log(\"plan:\", current.searchParams.get(\"plan\"));\n  console.log(\"hash:\", current.hash);\n  expect(current.searchParams.get(\"plan\")).toBe(\"pro\");\n});\n\ntest(\"a 404 still changes the URL\", async ({ page }) => {\n  const response = await page.goto(\"https://shop.test/missing\");\n  // url() reports where the page is, not whether the load succeeded.\n  console.log(\"status:\", response?.status(), \"url:\", page.url());\n  expect(response?.status()).toBe(404);\n  expect(page.url()).toBe(\"https://shop.test/missing\");\n});\n"
+    }
+   ],
+   "run": "npx playwright test tests/url.spec.ts --reporter=list --workers=1",
+   "output": "Running 2 tests using 1 worker\n\nstart: about:blank\npath: /pricing\nplan: pro\nhash: #annual\n  ✓  1 tests/url.spec.ts:20:5 › reads the URL only after navigation settles (412ms)\nstatus: 404 url: https://shop.test/missing\n  ✓  2 tests/url.spec.ts:39:5 › a 404 still changes the URL (98ms)\n\n  2 passed (1.4s)"
+  },
+  "complex": {
+   "title": "Login redirect flow verified through page.url",
+   "summary": "Uses page.url inside a reusable route helper to test a real login-redirect feature: returnTo round-trips, error query strings, open-redirect protection, and the trap of waiting for a path the page is already on.",
+   "files": [
+    {
+     "path": "src/server.ts",
+     "lang": "ts",
+     "code": "import http from \"node:http\";\n\nconst PORT = 4173;\n\n// Only same-site paths are allowed. A value like \"//evil.test\" would point to another origin.\nfunction safeReturnTo(value: string | null): string {\n  if (!value || !value.startsWith(\"/\") || value.startsWith(\"//\")) return \"/dashboard\";\n  return value;\n}\n\nfunction escapeAttr(value: string): string {\n  return value.replace(/&/g, \"&amp;\").replace(/\"/g, \"&quot;\");\n}\n\nfunction html(res: http.ServerResponse, body: string, status = 200): void {\n  res.writeHead(status, { \"Content-Type\": \"text/html\" });\n  res.end(`<!doctype html><html><body>${body}</body></html>`);\n}\n\nfunction redirect(res: http.ServerResponse, location: string, status = 303, headers: Record<string, string> = {}): void {\n  res.writeHead(status, { Location: location, ...headers });\n  res.end();\n}\n\nconst server = http.createServer((req, res) => {\n  const url = new URL(req.url ?? \"/\", `http://localhost:${PORT}`);\n  const loggedIn = (req.headers.cookie ?? \"\").includes(\"session=1\");\n\n  if (url.pathname === \"/health\") return html(res, \"ok\");\n\n  if (url.pathname === \"/dashboard\") {\n    if (!loggedIn) {\n      // Remember the full path and query so the user returns to the same tab.\n      const back = url.pathname + url.search;\n      return redirect(res, `/login?returnTo=${encodeURIComponent(back)}`, 302);\n    }\n    const tab = url.searchParams.get(\"tab\") ?? \"overview\";\n    return html(res, `<h1>Dashboard: ${tab}</h1>`);\n  }\n\n  if (url.pathname === \"/login\" && req.method === \"GET\") {\n    const returnTo = safeReturnTo(url.searchParams.get(\"returnTo\"));\n    const error = url.searchParams.has(\"error\") ? `<p role=\"alert\">Wrong password</p>` : \"\";\n    return html(\n      res,\n      `${error}<form method=\"post\" action=\"/login\">\n        <input type=\"hidden\" name=\"returnTo\" value=\"${escapeAttr(returnTo)}\">\n        <label>Password <input type=\"password\" name=\"password\"></label>\n        <button>Sign in</button>\n      </form>`\n    );\n  }\n\n  if (url.pathname === \"/login\" && req.method === \"POST\") {\n    let raw = \"\";\n    req.on(\"data\", (chunk) => (raw += chunk));\n    req.on(\"end\", () => {\n      const form = new URLSearchParams(raw);\n      const returnTo = safeReturnTo(form.get(\"returnTo\"));\n      if (form.get(\"password\") !== \"secret\") {\n        return redirect(res, `/login?error=1&returnTo=${encodeURIComponent(returnTo)}`);\n      }\n      redirect(res, returnTo, 303, { \"Set-Cookie\": \"session=1; Path=/; HttpOnly\" });\n    });\n    return;\n  }\n\n  html(res, \"<h1>Not found</h1>\", 404);\n});\n\nserver.listen(PORT, () => console.log(`listening on http://localhost:${PORT}`));\n"
+    },
+    {
+     "path": "src/urlState.ts",
+     "lang": "ts",
+     "code": "import { expect, type Page } from \"@playwright/test\";\n\nexport interface RouteState {\n  host: string;\n  path: string;\n  query: Record<string, string>;\n}\n\n// Snapshot of where the page is right now. page.url() does not wait for anything.\nexport function currentRoute(page: Page): RouteState {\n  const url = new URL(page.url());\n  return {\n    host: url.host,\n    path: url.pathname,\n    query: Object.fromEntries(url.searchParams),\n  };\n}\n\nfunction escapeRegExp(text: string): string {\n  return text.replace(/[.*+?^${}()|[\\]\\\\]/g, \"\\\\$&\");\n}\n\n// Wait until the pathname matches exactly, then read the settled URL.\n// The pathname must be followed by a query, a hash or the end of the URL.\nexport async function waitForPath(page: Page, path: string): Promise<RouteState> {\n  await expect(page).toHaveURL(new RegExp(`^https?://[^/]+${escapeRegExp(path)}(?:[?#]|$)`));\n  return currentRoute(page);\n}\n"
+    },
+    {
+     "path": "tests/auth-redirect.spec.ts",
+     "lang": "ts",
+     "code": "import { test, expect } from \"@playwright/test\";\nimport { currentRoute, waitForPath } from \"../src/urlState\";\n\ntest(\"guest is sent to login with returnTo\", async ({ page }) => {\n  await page.goto(\"/dashboard?tab=reports\");\n  const route = await waitForPath(page, \"/login\");\n  expect(route.query.returnTo).toBe(\"/dashboard?tab=reports\");\n});\n\ntest(\"signing in returns to the original tab\", async ({ page }) => {\n  await page.goto(\"/dashboard?tab=reports\");\n  await page.getByLabel(\"Password\").fill(\"secret\");\n  await page.getByRole(\"button\", { name: \"Sign in\" }).click();\n\n  const route = await waitForPath(page, \"/dashboard\");\n  expect(route.query).toEqual({ tab: \"reports\" });\n  await expect(page.getByRole(\"heading\")).toHaveText(\"Dashboard: reports\");\n});\n\ntest(\"wrong password stays on login and keeps returnTo\", async ({ page }) => {\n  await page.goto(\"/dashboard?tab=reports\");\n  await page.getByLabel(\"Password\").fill(\"nope\");\n  await page.getByRole(\"button\", { name: \"Sign in\" }).click();\n\n  // The page is already on /login, so waitForPath(\"/login\") would pass before the\n  // form submits. Wait for something only the new URL contains.\n  await expect(page).toHaveURL(/[?&]error=1/);\n  const route = currentRoute(page);\n  expect(route.path).toBe(\"/login\");\n  expect(route.query.returnTo).toBe(\"/dashboard?tab=reports\");\n  await expect(page.getByRole(\"alert\")).toHaveText(\"Wrong password\");\n});\n\ntest(\"protocol-relative returnTo cannot leave the site\", async ({ page }) => {\n  await page.goto(\"/login?returnTo=//evil.test/steal\");\n  await page.getByLabel(\"Password\").fill(\"secret\");\n  await page.getByRole(\"button\", { name: \"Sign in\" }).click();\n\n  const route = await waitForPath(page, \"/dashboard\");\n  expect(route.host).toBe(\"localhost:4173\");\n  expect(route.query).toEqual({});\n});\n"
+    },
+    {
+     "path": "playwright.config.ts",
+     "lang": "ts",
+     "code": "import { defineConfig } from \"@playwright/test\";\n\nexport default defineConfig({\n  testDir: \"tests\",\n  use: { baseURL: \"http://localhost:4173\" },\n  // Start the demo server before the tests and wait for its health check.\n  webServer: {\n    command: \"npx tsx src/server.ts\",\n    url: \"http://localhost:4173/health\",\n    reuseExistingServer: true,\n  },\n});\n"
+    },
+    {
+     "path": "package.json",
+     "lang": "json",
+     "code": "{\n  \"name\": \"login-redirect-demo\",\n  \"private\": true,\n  \"scripts\": {\n    \"test\": \"playwright test\"\n  },\n  \"devDependencies\": {\n    \"@playwright/test\": \"^1.45.0\",\n    \"@types/node\": \"^20.12.0\",\n    \"tsx\": \"^4.15.0\"\n  }\n}\n"
+    }
+   ],
+   "run": "npx playwright test tests/auth-redirect.spec.ts --reporter=list",
+   "output": "Running 4 tests using 4 workers\n\n  ✓  1 tests/auth-redirect.spec.ts:4:5 › guest is sent to login with returnTo (310ms)\n  ✓  2 tests/auth-redirect.spec.ts:10:5 › signing in returns to the original tab (522ms)\n  ✓  3 tests/auth-redirect.spec.ts:20:5 › wrong password stays on login and keeps returnTo (488ms)\n  ✓  4 tests/auth-redirect.spec.ts:35:5 › protocol-relative returnTo cannot leave the site (455ms)\n\n  4 passed (2.6s)"
+  },
+  "checkedAt": "2026-12-11T16:31:41.177Z"
+ },
  "page.video": {
   "hard": {
    "title": "Detect video recording per browser context",
@@ -13576,6 +13669,50 @@
   },
   "checkedAt": "2026-12-05T04:55:32.641Z"
  },
+ "response.ok": {
+  "hard": {
+   "title": "Checking response.ok() across 2xx and non-2xx statuses",
+   "summary": "Mocks the save endpoint with several status codes to show that ok() is true for 200–299 and false otherwise. A failed status still resolves the response instead of throwing, so the test reads the error body when ok() is false.",
+   "files": [
+    {
+     "path": "tests/response-ok.spec.ts",
+     "lang": "ts",
+     "code": "import { test, expect, type Page } from \"@playwright/test\";\n\nconst APP = \"http://app.test/\";\n\n// Serve a tiny page and a fake /api/save that answers with the given status.\nasync function setup(page: Page, status: number) {\n  await page.route(APP, (route) =>\n    route.fulfill({\n      contentType: \"text/html\",\n      body: `<button onclick=\"fetch('/api/save', { method: 'POST' })\">Save</button>`,\n    })\n  );\n  await page.route(\"**/api/save\", (route) =>\n    route.fulfill({\n      status,\n      contentType: \"application/json\",\n      body: JSON.stringify(status < 300 ? { saved: true } : { error: `failed with ${status}` }),\n    })\n  );\n  await page.goto(APP);\n}\n\n// The boundaries matter: 200 and 299 are inside the range, 400 and above are not.\nconst cases = [\n  { status: 200, ok: true },\n  { status: 201, ok: true },\n  { status: 299, ok: true },\n  { status: 400, ok: false },\n  { status: 404, ok: false },\n  { status: 503, ok: false },\n];\n\nfor (const { status, ok } of cases) {\n  test(`status ${status} -> ok() is ${ok}`, async ({ page }) => {\n    await setup(page, status);\n\n    const [response] = await Promise.all([\n      page.waitForResponse(\"**/api/save\"),\n      page.getByRole(\"button\", { name: \"Save\" }).click(),\n    ]);\n\n    // ok() returns a boolean and never throws, even for error statuses.\n    const isOk = response.ok();\n    if (!isOk) {\n      // The response still exists on failure, so its body can explain what went wrong.\n      const body = await response.json();\n      console.log(`${response.status()} not ok: ${body.error}`);\n    } else {\n      console.log(`${response.status()} ok`);\n    }\n\n    expect(isOk).toBe(ok);\n  });\n}\n"
+    }
+   ],
+   "run": "npx playwright test tests/response-ok.spec.ts --reporter=list --workers=1",
+   "output": "Running 6 tests using 1 worker\n\n200 ok\n  ✓  1 [chromium] › response-ok.spec.ts › status 200 -> ok() is true\n201 ok\n  ✓  2 [chromium] › response-ok.spec.ts › status 201 -> ok() is true\n299 ok\n  ✓  3 [chromium] › response-ok.spec.ts › status 299 -> ok() is true\n400 not ok: failed with 400\n  ✓  4 [chromium] › response-ok.spec.ts › status 400 -> ok() is false\n404 not ok: failed with 404\n  ✓  5 [chromium] › response-ok.spec.ts › status 404 -> ok() is false\n503 not ok: failed with 503\n  ✓  6 [chromium] › response-ok.spec.ts › status 503 -> ok() is false\n\n  6 passed"
+  },
+  "complex": {
+   "title": "Profile form save flow verified through its API call",
+   "summary": "Puts response.ok() inside a reusable helper that records each API call a click triggers. Tests then check both the HTTP outcome and the UI message for success, server errors and validation errors.",
+   "files": [
+    {
+     "path": "playwright.config.ts",
+     "lang": "ts",
+     "code": "import { defineConfig } from \"@playwright/test\";\n\nexport default defineConfig({\n  testDir: \"./tests\",\n  reporter: \"list\",\n  workers: 1,\n});\n"
+    },
+    {
+     "path": "tests/support/app.ts",
+     "lang": "ts",
+     "code": "import type { Page } from \"@playwright/test\";\n\nexport const APP_URL = \"http://app.test/profile\";\n\n// A minimal profile page whose script reports the save outcome in #status.\nconst html = `\n<label>Name <input id=\"name\" /></label>\n<button id=\"save\">Save profile</button>\n<p id=\"status\" role=\"status\"></p>\n<script>\n  document.getElementById('save').addEventListener('click', async () => {\n    const res = await fetch('/api/profile', {\n      method: 'PUT',\n      headers: { 'Content-Type': 'application/json' },\n      body: JSON.stringify({ name: document.getElementById('name').value }),\n    });\n    const data = await res.json();\n    document.getElementById('status').textContent =\n      res.ok ? 'Saved' : 'Could not save: ' + data.error;\n  });\n</script>`;\n\n// Installs the page plus a fake backend whose reply is chosen per test.\nexport async function openProfileApp(\n  page: Page,\n  backend: { status: number; body: Record<string, unknown> }\n) {\n  await page.route(APP_URL, (route) =>\n    route.fulfill({ contentType: \"text/html\", body: html })\n  );\n  await page.route(\"**/api/profile\", (route) =>\n    route.fulfill({\n      status: backend.status,\n      contentType: \"application/json\",\n      body: JSON.stringify(backend.body),\n    })\n  );\n  await page.goto(APP_URL);\n}\n"
+    },
+    {
+     "path": "tests/support/api.ts",
+     "lang": "ts",
+     "code": "import type { Page } from \"@playwright/test\";\n\nexport interface ApiCall {\n  ok: boolean;\n  status: number;\n  url: string;\n  body: string;\n}\n\n// Runs a UI action and captures the API response it triggers.\n// Waiting starts before the action, so a fast response cannot be missed.\nexport async function captureApiCall(\n  page: Page,\n  urlGlob: string,\n  action: () => Promise<void>\n): Promise<ApiCall> {\n  const [response] = await Promise.all([page.waitForResponse(urlGlob), action()]);\n  return {\n    // true only for statuses 200-299; a 4xx/5xx still resolves here, it does not throw\n    ok: response.ok(),\n    status: response.status(),\n    url: response.url(),\n    body: await response.text(),\n  };\n}\n\nexport function describe(call: ApiCall): string {\n  return `${call.status} ${new URL(call.url).pathname} ok=${call.ok}`;\n}\n"
+    },
+    {
+     "path": "tests/profile-save.spec.ts",
+     "lang": "ts",
+     "code": "import { test, expect } from \"@playwright/test\";\nimport { openProfileApp } from \"./support/app\";\nimport { captureApiCall, describe } from \"./support/api\";\n\ntest(\"saving a valid profile succeeds\", async ({ page }) => {\n  await openProfileApp(page, { status: 200, body: { id: 7, name: \"Ada\" } });\n  await page.locator(\"#name\").fill(\"Ada\");\n\n  const call = await captureApiCall(page, \"**/api/profile\", () =>\n    page.getByRole(\"button\", { name: \"Save profile\" }).click()\n  );\n  console.log(describe(call));\n\n  expect(call.ok).toBe(true);\n  await expect(page.getByRole(\"status\")).toHaveText(\"Saved\");\n});\n\ntest(\"a server error is reported, not hidden\", async ({ page }) => {\n  await openProfileApp(page, { status: 500, body: { error: \"database offline\" } });\n  await page.locator(\"#name\").fill(\"Ada\");\n\n  const call = await captureApiCall(page, \"**/api/profile\", () =>\n    page.getByRole(\"button\", { name: \"Save profile\" }).click()\n  );\n  console.log(describe(call));\n\n  // The UI must tell the user when the backend failed.\n  expect(call.ok).toBe(false);\n  await expect(page.getByRole(\"status\")).toHaveText(\"Could not save: database offline\");\n});\n\ntest(\"validation errors come back as non-ok with a reason\", async ({ page }) => {\n  await openProfileApp(page, { status: 422, body: { error: \"name is required\" } });\n\n  const call = await captureApiCall(page, \"**/api/profile\", () =>\n    page.getByRole(\"button\", { name: \"Save profile\" }).click()\n  );\n  console.log(describe(call));\n\n  expect(call.ok).toBe(false);\n  // The error body is still readable, which helps when diagnosing a failure.\n  expect(JSON.parse(call.body).error).toBe(\"name is required\");\n  await expect(page.getByRole(\"status\")).toHaveText(\"Could not save: name is required\");\n});\n"
+    }
+   ],
+   "run": "npx playwright test tests/profile-save.spec.ts",
+   "output": "Running 3 tests using 1 worker\n\n200 /api/profile ok=true\n  ✓  1 [chromium] › profile-save.spec.ts › saving a valid profile succeeds\n500 /api/profile ok=false\n  ✓  2 [chromium] › profile-save.spec.ts › a server error is reported, not hidden\n422 /api/profile ok=false\n  ✓  3 [chromium] › profile-save.spec.ts › validation errors come back as non-ok with a reason\n\n  3 passed"
+  },
+  "checkedAt": "2026-12-11T16:31:18.142Z"
+ },
  "response.securityDetails": {
   "hard": {
    "title": "TLS audit of several URLs with null handling",
@@ -14114,6 +14251,60 @@
   },
   "checkedAt": "2026-12-04T04:26:39.296Z"
  },
+ "storageState": {
+  "hard": {
+   "title": "Guarded sign-in setup that saves storageState",
+   "summary": "Wires the saved file into a config project through use.storageState, and makes the setup step refuse to save a missing, signed-out or empty session.",
+   "files": [
+    {
+     "path": "playwright.config.ts",
+     "lang": "ts",
+     "code": "import { defineConfig } from \"@playwright/test\";\n\nexport default defineConfig({\n  testDir: \"./tests\",\n  reporter: \"list\",\n  use: { baseURL: process.env.BASE_URL ?? \"http://localhost:3000\" },\n  projects: [\n    // Runs first and writes playwright/.auth/user.json\n    { name: \"setup\", testMatch: /auth\\.setup\\.ts/ },\n    {\n      name: \"signed-in\",\n      dependencies: [\"setup\"],\n      // Every test in this project starts with the saved cookies and local storage\n      use: { storageState: \"playwright/.auth/user.json\" },\n    },\n  ],\n});\n"
+    },
+    {
+     "path": "tests/auth.setup.ts",
+     "lang": "ts",
+     "code": "import { test as setup, expect } from \"@playwright/test\";\nimport fs from \"node:fs\";\n\n// Same path as use.storageState in playwright.config.ts.\n// Keep playwright/.auth out of git: this file holds session tokens.\nconst authFile = \"playwright/.auth/user.json\";\n\nsetup(\"sign in\", async ({ page }) => {\n  const email = process.env.E2E_EMAIL;\n  // Fail with a clear message instead of typing \"undefined\" into the form\n  if (!email) {\n    throw new Error(\"E2E_EMAIL is not set, so no signed-in state can be saved\");\n  }\n\n  await page.goto(\"/login\");\n  await page.getByLabel(\"Email\").fill(email);\n  await page.getByRole(\"button\", { name: \"Sign in\" }).click();\n\n  // If sign-in failed we would still be on /login: do not save a signed-out session\n  await expect(page).not.toHaveURL(/\\/login/);\n\n  await page.context().storageState({ path: authFile });\n\n  // Show what was saved, and refuse an empty state that would sign nobody in\n  const saved = JSON.parse(fs.readFileSync(authFile, \"utf8\"));\n  if (saved.cookies.length === 0 && saved.origins.length === 0) {\n    throw new Error(`${authFile} holds no cookies or local storage`);\n  }\n  console.log(\n    `Saved ${saved.cookies.length} cookie(s) and ${saved.origins.length} origin(s) to ${authFile}`\n  );\n});\n"
+    }
+   ],
+   "run": "E2E_EMAIL=qa@example.com npx playwright test --project=setup",
+   "output": "Running 1 test using 1 worker\n\nSaved 2 cookie(s) and 1 origin(s) to playwright/.auth/user.json\n  ✓  1 [setup] › tests/auth.setup.ts:8:6 › sign in (1.4s)\n\n  1 passed (2.1s)"
+  },
+  "complex": {
+   "title": "Signed-in and signed-out dashboard suites sharing one login",
+   "summary": "A small project where one setup login feeds a signed-in project through storageState while a separate project without it checks the signed-out redirect, and a script keeps the token file out of git.",
+   "files": [
+    {
+     "path": "scripts/prepare-auth.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\nset -euo pipefail\n\n# Directory where the setup project writes the saved session\nmkdir -p playwright/.auth\n\n# The saved file holds session tokens, so make sure git never picks it up\nif ! grep -qx \"playwright/.auth/\" .gitignore 2>/dev/null; then\n  echo \"playwright/.auth/\" >> .gitignore\n  echo \"Added playwright/.auth/ to .gitignore\"\nfi\n"
+    },
+    {
+     "path": "playwright.config.ts",
+     "lang": "ts",
+     "code": "import { defineConfig } from \"@playwright/test\";\n\nexport default defineConfig({\n  testDir: \"./tests\",\n  reporter: \"list\",\n  use: { baseURL: process.env.BASE_URL ?? \"http://localhost:3000\" },\n  projects: [\n    // Signs in once and writes the storage state file\n    { name: \"setup\", testMatch: /auth\\.setup\\.ts/ },\n    {\n      name: \"signed-in\",\n      testMatch: /.*\\.spec\\.ts/,\n      testIgnore: /.*\\.anon\\.spec\\.ts/,\n      dependencies: [\"setup\"],\n      // Each test gets a fresh context preloaded with the saved session\n      use: { storageState: \"playwright/.auth/user.json\" },\n    },\n    {\n      // No storageState here: these tests start with an empty, signed-out context\n      name: \"signed-out\",\n      testMatch: /.*\\.anon\\.spec\\.ts/,\n    },\n  ],\n});\n"
+    },
+    {
+     "path": "tests/auth.setup.ts",
+     "lang": "ts",
+     "code": "import { test as setup, expect } from \"@playwright/test\";\n\nconst authFile = \"playwright/.auth/user.json\";\n\nsetup(\"sign in\", async ({ page }) => {\n  const email = process.env.E2E_EMAIL;\n  if (!email) {\n    throw new Error(\"E2E_EMAIL is not set, so no signed-in state can be saved\");\n  }\n\n  await page.goto(\"/login\");\n  await page.getByLabel(\"Email\").fill(email);\n  await page.getByRole(\"button\", { name: \"Sign in\" }).click();\n\n  // Wait until the app has really signed us in before capturing the session\n  await expect(page).toHaveURL(/\\/dashboard/);\n\n  await page.context().storageState({ path: authFile });\n});\n"
+    },
+    {
+     "path": "tests/dashboard.spec.ts",
+     "lang": "ts",
+     "code": "import { test, expect } from \"@playwright/test\";\n\n// Runs in the signed-in project: no login steps needed here\ntest(\"dashboard opens without signing in again\", async ({ page }) => {\n  await page.goto(\"/dashboard\");\n  await expect(page).not.toHaveURL(/\\/login/);\n  await expect(page.getByRole(\"heading\", { name: \"Dashboard\" })).toBeVisible();\n});\n\ntest(\"account page shows the signed-in email\", async ({ page }) => {\n  await page.goto(\"/account\");\n  await expect(page.getByText(process.env.E2E_EMAIL!)).toBeVisible();\n});\n\ntest(\"signing out only affects this test's context\", async ({ page }) => {\n  await page.goto(\"/dashboard\");\n  await page.getByRole(\"button\", { name: \"Sign out\" }).click();\n  await expect(page).toHaveURL(/\\/login/);\n  // Other tests still start signed in: each loads the saved file into a new context\n});\n"
+    },
+    {
+     "path": "tests/public.anon.spec.ts",
+     "lang": "ts",
+     "code": "import { test, expect } from \"@playwright/test\";\n\n// Runs in the signed-out project, which has no storageState\ntest(\"dashboard redirects visitors to login\", async ({ page }) => {\n  await page.goto(\"/dashboard\");\n  await expect(page).toHaveURL(/\\/login/);\n  await expect(page.getByRole(\"button\", { name: \"Sign in\" })).toBeVisible();\n});\n"
+    }
+   ],
+   "run": "bash scripts/prepare-auth.sh && E2E_EMAIL=qa@example.com npx playwright test",
+   "output": "Added playwright/.auth/ to .gitignore\n\nRunning 5 tests using 2 workers\n\n  ✓  1 [setup] › tests/auth.setup.ts:5:6 › sign in (1.3s)\n  ✓  2 [signed-out] › tests/public.anon.spec.ts:4:5 › dashboard redirects visitors to login (612ms)\n  ✓  3 [signed-in] › tests/dashboard.spec.ts:4:5 › dashboard opens without signing in again (540ms)\n  ✓  4 [signed-in] › tests/dashboard.spec.ts:10:5 › account page shows the signed-in email (488ms)\n  ✓  5 [signed-in] › tests/dashboard.spec.ts:15:5 › signing out only affects this test's context (701ms)\n\n  5 passed (4.2s)"
+  },
+  "checkedAt": "2026-12-11T16:31:34.305Z"
+ },
  "stringContaining": {
   "hard": {
    "title": "Asymmetric matching of API error payloads",
@@ -14509,6 +14700,55 @@
    "output": "> shop-tests@1.0.0 test:smoke\n> playwright test --grep @smoke\n\nRunning 3 tests using 1 worker\n\n  ✓  1 [chromium] › tests/cart.spec.ts:18:5 › cart page › with items › lists every line item @smoke (210ms)\n  ✓  2 [chromium] › tests/cart.spec.ts:22:5 › cart page › with items › shows the subtotal @smoke (48ms)\n  ✓  3 [chromium] › tests/cart.spec.ts:28:5 › cart page › empty › shows the empty-cart message @smoke (41ms)\n\n  3 passed (1.6s)"
   },
   "checkedAt": "2026-12-04T04:27:15.895Z"
+ },
+ "test.describe.configure": {
+  "hard": {
+   "title": "Serial order lifecycle plus parallel price rules",
+   "summary": "Uses mode, retries and timeout together in one spec file: a serial group whose steps share state and depend on each other, next to a parallel group of independent checks that covers the error cases.",
+   "files": [
+    {
+     "path": "tests/orders.spec.ts",
+     "lang": "ts",
+     "code": "import { test, expect } from \"@playwright/test\";\n\ntype Order = { id: number; items: { name: string; qty: number; price: number }[]; status: \"open\" | \"paid\" };\n\nfunction total(items: Order[\"items\"]): number {\n  if (items.length === 0) throw new Error(\"empty order\");\n  return items.reduce((sum, i) => {\n    if (i.qty <= 0) throw new Error(`bad quantity for ${i.name}`);\n    return sum + i.qty * i.price;\n  }, 0);\n}\n\ntest.describe(\"order lifecycle\", () => {\n  // Each step needs the previous one, so run them in order. If one step fails,\n  // serial mode skips the rest instead of letting them fail with misleading errors.\n  test.describe.configure({ mode: \"serial\", timeout: 5000 });\n\n  // Shared between the steps. This only works because the group is serial.\n  let order: Order | undefined;\n\n  test(\"creates an order\", () => {\n    order = { id: 1, items: [], status: \"open\" };\n    expect(order.status).toBe(\"open\");\n  });\n\n  test(\"adds an item\", () => {\n    expect(order, \"previous step must create the order\").toBeDefined();\n    order!.items.push({ name: \"book\", qty: 2, price: 15 });\n    expect(order!.items).toHaveLength(1);\n  });\n\n  test(\"pays the order\", () => {\n    expect(total(order!.items)).toBe(30);\n    order!.status = \"paid\";\n    expect(order!.status).toBe(\"paid\");\n  });\n});\n\ntest.describe(\"price rules\", () => {\n  // These checks share nothing, so they can run at the same time.\n  // Each one is retried once if it fails.\n  test.describe.configure({ mode: \"parallel\", retries: 1 });\n\n  test(\"sums several items\", () => {\n    expect(total([{ name: \"pen\", qty: 3, price: 2 }, { name: \"pad\", qty: 1, price: 4 }])).toBe(10);\n  });\n\n  test(\"rejects an empty order\", () => {\n    expect(() => total([])).toThrow(\"empty order\");\n  });\n\n  test(\"rejects a zero or negative quantity\", () => {\n    expect(() => total([{ name: \"pen\", qty: 0, price: 2 }])).toThrow(\"bad quantity for pen\");\n    expect(() => total([{ name: \"pad\", qty: -1, price: 4 }])).toThrow(\"bad quantity for pad\");\n  });\n});\n"
+    }
+   ],
+   "run": "npx playwright test tests/orders.spec.ts --reporter=list",
+   "output": "Running 6 tests using 2 workers\n\n  ✓  1 tests/orders.spec.ts:22:3 › order lifecycle › creates an order (3ms)\n  ✓  2 tests/orders.spec.ts:43:3 › price rules › sums several items (2ms)\n  ✓  3 tests/orders.spec.ts:27:3 › order lifecycle › adds an item (1ms)\n  ✓  4 tests/orders.spec.ts:47:3 › price rules › rejects an empty order (1ms)\n  ✓  5 tests/orders.spec.ts:33:3 › order lifecycle › pays the order (1ms)\n  ✓  6 tests/orders.spec.ts:51:3 › price rules › rejects a zero or negative quantity (1ms)\n\n  6 passed (1.1s)"
+  },
+  "complex": {
+   "title": "Inventory reservation module with serial flow and parallel rule suites",
+   "summary": "A small project that tests a real inventory module: a serial suite walks through one dependent stock lifecycle, and a separate parallel suite with retries and a timeout checks independent rules on fresh instances.",
+   "files": [
+    {
+     "path": "src/inventory.ts",
+     "lang": "ts",
+     "code": "export class InventoryError extends Error {}\n\nexport class Inventory {\n  private stockBySku = new Map<string, number>();\n  private reservedBySku = new Map<string, number>();\n\n  restock(sku: string, qty: number): void {\n    if (!Number.isInteger(qty) || qty <= 0) throw new InventoryError(`invalid restock qty ${qty}`);\n    this.stockBySku.set(sku, (this.stockBySku.get(sku) ?? 0) + qty);\n  }\n\n  available(sku: string): number {\n    return (this.stockBySku.get(sku) ?? 0) - (this.reservedBySku.get(sku) ?? 0);\n  }\n\n  reserve(sku: string, qty: number): void {\n    if (qty <= 0) throw new InventoryError(`invalid reserve qty ${qty}`);\n    if (qty > this.available(sku)) {\n      throw new InventoryError(`only ${this.available(sku)} of ${sku} available`);\n    }\n    this.reservedBySku.set(sku, (this.reservedBySku.get(sku) ?? 0) + qty);\n  }\n\n  release(sku: string, qty: number): void {\n    const reserved = this.reservedBySku.get(sku) ?? 0;\n    if (qty > reserved) throw new InventoryError(`cannot release ${qty}, only ${reserved} reserved`);\n    this.reservedBySku.set(sku, reserved - qty);\n  }\n}\n"
+    },
+    {
+     "path": "tests/inventory-flow.spec.ts",
+     "lang": "ts",
+     "code": "import { test, expect } from \"@playwright/test\";\nimport { Inventory, InventoryError } from \"../src/inventory\";\n\n// The whole file is one story about one inventory. The steps share state and\n// must run in order, and a failed step makes the later ones skip.\ntest.describe.configure({ mode: \"serial\" });\n\n// Created once and shared by every step in this file.\nconst inventory = new Inventory();\n\ntest(\"warehouse restocks 10 mugs\", () => {\n  inventory.restock(\"mug\", 10);\n  expect(inventory.available(\"mug\")).toBe(10);\n});\n\ntest(\"customer reserves 7 mugs\", () => {\n  inventory.reserve(\"mug\", 7);\n  expect(inventory.available(\"mug\")).toBe(3);\n});\n\ntest(\"second customer cannot over-reserve\", () => {\n  expect(() => inventory.reserve(\"mug\", 5)).toThrow(InventoryError);\n  expect(() => inventory.reserve(\"mug\", 5)).toThrow(\"only 3 of mug available\");\n  // The failed reservation must not change the stock.\n  expect(inventory.available(\"mug\")).toBe(3);\n});\n\ntest(\"first customer cancels and releases stock\", () => {\n  inventory.release(\"mug\", 7);\n  expect(inventory.available(\"mug\")).toBe(10);\n});\n"
+    },
+    {
+     "path": "tests/inventory-rules.spec.ts",
+     "lang": "ts",
+     "code": "import { test, expect } from \"@playwright/test\";\nimport { Inventory } from \"../src/inventory\";\n\n// Every test builds its own Inventory, so these can run at the same time.\n// Retry each failing test once and cap how long any single rule check may take.\ntest.describe.configure({ mode: \"parallel\", retries: 1, timeout: 3000 });\n\ntest(\"unknown sku has nothing available\", () => {\n  expect(new Inventory().available(\"ghost\")).toBe(0);\n});\n\ntest(\"restock rejects zero, negative and fractional quantities\", () => {\n  const inv = new Inventory();\n  for (const qty of [0, -2, 1.5]) {\n    expect(() => inv.restock(\"pen\", qty)).toThrow(`invalid restock qty ${qty}`);\n  }\n});\n\ntest(\"reserve rejects non-positive quantities\", () => {\n  const inv = new Inventory();\n  inv.restock(\"pen\", 5);\n  expect(() => inv.reserve(\"pen\", 0)).toThrow(\"invalid reserve qty 0\");\n});\n\ntest(\"cannot release more than was reserved\", () => {\n  const inv = new Inventory();\n  inv.restock(\"pen\", 5);\n  inv.reserve(\"pen\", 2);\n  expect(() => inv.release(\"pen\", 3)).toThrow(\"cannot release 3, only 2 reserved\");\n});\n\ntest(\"restocking adds to existing stock\", () => {\n  const inv = new Inventory();\n  inv.restock(\"pen\", 2);\n  inv.restock(\"pen\", 3);\n  expect(inv.available(\"pen\")).toBe(5);\n});\n"
+    },
+    {
+     "path": "playwright.config.ts",
+     "lang": "ts",
+     "code": "import { defineConfig } from \"@playwright/test\";\n\n// Settings for the whole project. Parallel and serial behaviour is chosen\n// per file with test.describe.configure.\nexport default defineConfig({\n  testDir: \"./tests\",\n  reporter: \"list\",\n});\n"
+    },
+    {
+     "path": "package.json",
+     "lang": "json",
+     "code": "{\n  \"name\": \"inventory-tests\",\n  \"private\": true,\n  \"scripts\": {\n    \"test\": \"playwright test\"\n  },\n  \"devDependencies\": {\n    \"@playwright/test\": \"^1.40.0\"\n  }\n}\n"
+    }
+   ],
+   "run": "npm test",
+   "output": "Running 9 tests using 3 workers\n\n  ✓  1 tests/inventory-flow.spec.ts:11:5 › warehouse restocks 10 mugs (2ms)\n  ✓  2 tests/inventory-rules.spec.ts:8:5 › unknown sku has nothing available (1ms)\n  ✓  3 tests/inventory-rules.spec.ts:12:5 › restock rejects zero, negative and fractional quantities (2ms)\n  ✓  4 tests/inventory-flow.spec.ts:16:5 › customer reserves 7 mugs (1ms)\n  ✓  5 tests/inventory-rules.spec.ts:19:5 › reserve rejects non-positive quantities (1ms)\n  ✓  6 tests/inventory-flow.spec.ts:21:5 › second customer cannot over-reserve (1ms)\n  ✓  7 tests/inventory-rules.spec.ts:25:5 › cannot release more than was reserved (1ms)\n  ✓  8 tests/inventory-flow.spec.ts:28:5 › first customer cancels and releases stock (1ms)\n  ✓  9 tests/inventory-rules.spec.ts:32:5 › restocking adds to existing stock (1ms)\n\n  9 passed (1.4s)"
+  },
+  "checkedAt": "2026-12-11T16:31:33.481Z"
  },
  "test.expect": {
   "hard": {

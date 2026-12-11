@@ -1,4 +1,97 @@
 {
+ "add_routes": {
+  "hard": {
+   "title": "Authenticated, trimmed-down LangServe endpoint with per-user config",
+   "summary": "Goes beyond a bare add_routes call: it uses dependencies for authentication, per_req_config_modifier to inject the caller's identity, input_type to publish a strict schema and disabled_endpoints to hide routes, then checks each behaviour with FastAPI's TestClient.",
+   "files": [
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "from fastapi import Depends, FastAPI, Header, HTTPException, Request\nfrom fastapi.testclient import TestClient\nfrom langchain_core.runnables import RunnableLambda\nfrom langserve import add_routes\nfrom pydantic import BaseModel\n\nTOKENS = {\"secret-alice\": \"alice\"}  # token -> user id\n\n\nclass ShoutInput(BaseModel):\n    text: str\n\n\nasync def verify_token(x_token: str = Header(default=\"\")) -> None:\n    # Runs before every generated route (invoke, stream, schemas, ...).\n    if x_token not in TOKENS:\n        raise HTTPException(status_code=401, detail=\"Invalid or missing token\")\n\n\ndef add_user(config: dict, request: Request) -> dict:\n    # The server sets user_id from the header, so the client cannot spoof it in the body.\n    user = TOKENS.get(request.headers.get(\"x-token\", \"\"), \"anonymous\")\n    config.setdefault(\"configurable\", {})[\"user_id\"] = user\n    return config\n\n\ndef shout(payload, config):\n    # The input arrives as a dict or as a validated model; this handles both.\n    text = payload[\"text\"] if isinstance(payload, dict) else payload.text\n    user = config.get(\"configurable\", {}).get(\"user_id\", \"anonymous\")\n    return f\"{user}: {text.upper()}\"\n\n\napp = FastAPI(title=\"Shout API\", version=\"1.0\")\nadd_routes(\n    app,\n    RunnableLambda(shout),\n    path=\"/shout\",\n    input_type=ShoutInput,  # overrides the inferred Any schema\n    config_keys=(\"configurable\",),\n    per_req_config_modifier=add_user,\n    disabled_endpoints=[\"batch\", \"stream_log\"],\n    dependencies=[Depends(verify_token)],\n)\n\nif __name__ == \"__main__\":\n    client = TestClient(app)\n    body = {\"input\": {\"text\": \"hello langserve\"}}\n\n    r = client.post(\"/shout/invoke\", json=body)\n    print(\"no token ->\", r.status_code, r.json())\n\n    headers = {\"x-token\": \"secret-alice\"}\n    r = client.post(\"/shout/invoke\", json=body, headers=headers)\n    print(\"with token ->\", r.status_code, r.json()[\"output\"])\n\n    r = client.post(\"/shout/batch\", json={\"inputs\": [body[\"input\"]]}, headers=headers)\n    print(\"batch (disabled) ->\", r.status_code)\n\n    r = client.get(\"/shout/input_schema\", headers=headers)\n    print(\"input schema required ->\", r.json().get(\"required\"))\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "no token -> 401 {'detail': 'Invalid or missing token'}\nwith token -> 200 alice: HELLO LANGSERVE\nbatch (disabled) -> 404\ninput schema required -> ['text']"
+  },
+  "complex": {
+   "title": "Multi-tenant assistant API: chat and summarize chains behind an API key",
+   "summary": "Builds a small project with add_routes on an APIRouter that serves two chains: a chat chain with the chat playground and a typed message input, and a summarizer limited by enabled_endpoints. Both use shared API-key dependencies and tenant metadata from per_req_config_modifier, and the tests use a fake model.",
+   "files": [
+    {
+     "path": "app/config.py",
+     "lang": "py",
+     "code": "import os\n\nCHAT_MODEL = os.getenv(\"CHAT_MODEL\", \"anthropic:claude-haiku-5-5\")\n\n\ndef load_api_keys() -> dict[str, str]:\n    # API_KEYS=\"key1:tenant1,key2:tenant2\" maps each key to the tenant that owns it.\n    raw = os.getenv(\"API_KEYS\", \"dev-key:dev-team\")\n    return dict(pair.split(\":\", 1) for pair in raw.split(\",\") if \":\" in pair)\n"
+    },
+    {
+     "path": "app/chains.py",
+     "lang": "py",
+     "code": "from typing import Union\n\nfrom langchain_core.language_models import BaseChatModel\nfrom langchain_core.messages import AIMessage, HumanMessage, SystemMessage\nfrom langchain_core.output_parsers import StrOutputParser\nfrom langchain_core.prompts import ChatPromptTemplate, MessagesPlaceholder\nfrom pydantic import BaseModel\n\n\nclass ChatInput(BaseModel):\n    # A list of messages is the input shape the chat playground expects.\n    messages: list[Union[HumanMessage, AIMessage, SystemMessage]]\n\n\ndef build_chat_chain(model: BaseChatModel):\n    prompt = ChatPromptTemplate.from_messages(\n        [\n            (\"system\", \"You are a concise, friendly support assistant.\"),\n            MessagesPlaceholder(\"messages\"),\n        ]\n    )\n    return prompt | model  # returns an AIMessage, which the chat UI renders\n\n\ndef build_summary_chain(model: BaseChatModel):\n    prompt = ChatPromptTemplate.from_template(\"Summarize in one sentence:\\n\\n{text}\")\n    return prompt | model | StrOutputParser()\n"
+    },
+    {
+     "path": "app/server.py",
+     "lang": "py",
+     "code": "from fastapi import APIRouter, Depends, FastAPI, Header, HTTPException, Request\nfrom langchain_core.language_models import BaseChatModel\nfrom langserve import add_routes\n\nfrom app.chains import ChatInput, build_chat_chain, build_summary_chain\n\n\ndef create_app(model: BaseChatModel, api_keys: dict[str, str]) -> FastAPI:\n    app = FastAPI(title=\"Assistant API\", version=\"1.0\")\n\n    async def require_api_key(x_api_key: str = Header(default=\"\")) -> None:\n        if x_api_key not in api_keys:\n            raise HTTPException(status_code=401, detail=\"Unknown API key\")\n\n    def attach_tenant(config: dict, request: Request) -> dict:\n        # Tag each run with its tenant so traces and logs can be filtered by customer.\n        tenant = api_keys.get(request.headers.get(\"x-api-key\", \"\"), \"unknown\")\n        config.setdefault(\"metadata\", {})[\"tenant\"] = tenant\n        config[\"tags\"] = [*config.get(\"tags\", []), f\"tenant:{tenant}\"]\n        return config\n\n    auth = [Depends(require_api_key)]\n    router = APIRouter(prefix=\"/v1\")\n\n    # The playground also requires the key, so open it through a proxy that adds the header.\n    add_routes(\n        router,\n        build_chat_chain(model),\n        path=\"/chat\",\n        input_type=ChatInput,\n        playground_type=\"chat\",\n        per_req_config_modifier=attach_tenant,\n        disabled_endpoints=[\"stream_log\"],\n        dependencies=auth,\n    )\n\n    # The summarizer is a plain request/response API with no streaming and no UI.\n    add_routes(\n        router,\n        build_summary_chain(model),\n        path=\"/summarize\",\n        per_req_config_modifier=attach_tenant,\n        enabled_endpoints=[\"invoke\", \"batch\", \"input_schema\", \"output_schema\"],\n        dependencies=auth,\n    )\n\n    app.include_router(router)\n    return app\n"
+    },
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "import uvicorn\nfrom langchain.chat_models import init_chat_model\n\nfrom app.config import CHAT_MODEL, load_api_keys\nfrom app.server import create_app\n\napp = create_app(init_chat_model(CHAT_MODEL), load_api_keys())\n\nif __name__ == \"__main__\":\n    # Open http://localhost:8000/docs for the generated OpenAPI documentation.\n    uvicorn.run(app, host=\"0.0.0.0\", port=8000)\n"
+    },
+    {
+     "path": "tests/test_server.py",
+     "lang": "py",
+     "code": "from fastapi.testclient import TestClient\nfrom langchain_core.language_models import FakeListChatModel\n\nfrom app.server import create_app\n\nKEYS = {\"test-key\": \"acme\"}\nHEADERS = {\"x-api-key\": \"test-key\"}\n\n\ndef make_client(*responses: str) -> TestClient:\n    # The fake model returns canned replies, so the tests need no network or API key.\n    return TestClient(create_app(FakeListChatModel(responses=list(responses)), KEYS))\n\n\ndef test_rejects_missing_key():\n    client = make_client(\"unused\")\n    r = client.post(\"/v1/summarize/invoke\", json={\"input\": {\"text\": \"hi\"}})\n    assert r.status_code == 401\n\n\ndef test_chat_invoke_returns_ai_message():\n    client = make_client(\"Hi! How can I help?\")\n    body = {\"input\": {\"messages\": [{\"type\": \"human\", \"content\": \"Hello\"}]}}\n    r = client.post(\"/v1/chat/invoke\", json=body, headers=HEADERS)\n    assert r.status_code == 200\n    assert r.json()[\"output\"][\"content\"] == \"Hi! How can I help?\"\n\n\ndef test_summarize_batch_and_disabled_stream():\n    client = make_client(\"Short summary one.\", \"Short summary two.\")\n    body = {\"inputs\": [{\"text\": \"long text A\"}, {\"text\": \"long text B\"}]}\n    r = client.post(\"/v1/summarize/batch\", json=body, headers=HEADERS)\n    assert r.status_code == 200\n    assert len(r.json()[\"output\"]) == 2\n\n    # stream is not in enabled_endpoints, so the route does not exist.\n    r = client.post(\"/v1/summarize/stream\", json={\"input\": {\"text\": \"x\"}}, headers=HEADERS)\n    assert r.status_code == 404\n"
+    }
+   ],
+   "run": "pytest -q tests/test_server.py",
+   "output": "...                                                                      [100%]\n3 passed in 1.42s"
+  },
+  "checkedAt": "2026-12-11T17:19:20.236Z"
+ },
+ "APIHandler": {
+  "hard": {
+   "title": "Guarded shout endpoint with key check and input size limit",
+   "summary": "Goes beyond a single protected invoke route: it serves both invoke and batch through one APIHandler, checks an API key, rejects oversized input before the runnable runs, and calls every case so the result is visible.",
+   "files": [
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "from fastapi import FastAPI, HTTPException, Request, Response\nfrom fastapi.testclient import TestClient\nfrom langchain_core.runnables import RunnableLambda\nfrom langserve import APIHandler\n\nAPI_TOKEN = \"secret-token\"\nMAX_CHARS = 20\n\n\ndef shout(text: str) -> str:\n    return text.upper() + \"!\"\n\n\nchain = RunnableLambda(shout)\napp = FastAPI()\n# path must match the prefix of the routes below so schema/playground links resolve\nhandler = APIHandler(chain, path=\"/shout\", config_keys=(\"configurable\",))\n\n\ndef check_token(request: Request) -> None:\n    if request.headers.get(\"x-api-key\") != API_TOKEN:\n        raise HTTPException(status_code=401, detail=\"missing or bad API key\")\n\n\n@app.post(\"/shout/invoke\")\nasync def invoke(request: Request) -> Response:\n    check_token(request)\n    # Starlette caches the body, so the handler can still read it afterwards\n    body = await request.json()\n    text = body.get(\"input\", \"\") if isinstance(body, dict) else \"\"\n    if len(str(text)) > MAX_CHARS:\n        raise HTTPException(status_code=413, detail=f\"input longer than {MAX_CHARS} chars\")\n    return await handler.invoke(request)\n\n\n@app.post(\"/shout/batch\")\nasync def batch(request: Request) -> Response:\n    check_token(request)\n    return await handler.batch(request)\n\n\nif __name__ == \"__main__\":\n    client = TestClient(app)\n    headers = {\"x-api-key\": API_TOKEN}\n\n    ok = client.post(\"/shout/invoke\", json={\"input\": \"hello\"}, headers=headers)\n    print(\"invoke:\", ok.status_code, ok.json()[\"output\"])\n\n    many = client.post(\"/shout/batch\", json={\"inputs\": [\"a\", \"b\"]}, headers=headers)\n    print(\"batch:\", many.status_code, many.json()[\"output\"])\n\n    # The runnable never runs for these two requests\n    no_key = client.post(\"/shout/invoke\", json={\"input\": \"hello\"})\n    print(\"no key:\", no_key.status_code, no_key.json()[\"detail\"])\n\n    too_long = client.post(\"/shout/invoke\", json={\"input\": \"x\" * 50}, headers=headers)\n    print(\"too long:\", too_long.status_code, too_long.json()[\"detail\"])\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "invoke: 200 HELLO!\nbatch: 200 ['A!', 'B!']\nno key: 401 missing or bad API key\ntoo long: 413 input longer than 20 chars"
+  },
+  "complex": {
+   "title": "Multi-tenant ticket triage service",
+   "summary": "A small project where one APIHandler backs invoke, batch and stream routes. Each route has its own FastAPI dependency: every tenant can invoke, but only the pro plan can batch. A pytest suite checks the whole service.",
+   "files": [
+    {
+     "path": "app/chain.py",
+     "lang": "py",
+     "code": "from langchain_core.runnables import RunnableLambda\n\nURGENT_WORDS = (\"outage\", \"down\", \"breach\")\nBILLING_WORDS = (\"invoice\", \"refund\", \"charge\")\n\n\ndef triage(ticket: dict) -> dict:\n    \"\"\"Route a support ticket to a queue and give it a priority.\"\"\"\n    text = f\"{ticket.get('subject', '')} {ticket.get('body', '')}\".lower()\n    priority = \"high\" if any(w in text for w in URGENT_WORDS) else \"normal\"\n    queue = \"billing\" if any(w in text for w in BILLING_WORDS) else \"support\"\n    return {\"priority\": priority, \"queue\": queue}\n\n\ntriage_chain = RunnableLambda(triage)\n"
+    },
+    {
+     "path": "app/auth.py",
+     "lang": "py",
+     "code": "from dataclasses import dataclass\nfrom typing import Optional\n\nfrom fastapi import Depends, Header, HTTPException\n\n\n@dataclass(frozen=True)\nclass Tenant:\n    name: str\n    plan: str\n\n\nAPI_KEYS = {\n    \"key-acme\": Tenant(\"acme\", \"pro\"),\n    \"key-tiny\": Tenant(\"tiny\", \"free\"),\n}\n\n\ndef require_tenant(x_api_key: Optional[str] = Header(default=None)) -> Tenant:\n    tenant = API_KEYS.get(x_api_key or \"\")\n    if tenant is None:\n        raise HTTPException(status_code=401, detail=\"unknown API key\")\n    return tenant\n\n\ndef require_pro(tenant: Tenant = Depends(require_tenant)) -> Tenant:\n    # Batch runs cost more, so only paid tenants get them\n    if tenant.plan != \"pro\":\n        raise HTTPException(status_code=403, detail=\"batch requires the pro plan\")\n    return tenant\n"
+    },
+    {
+     "path": "app/server.py",
+     "lang": "py",
+     "code": "from fastapi import Depends, FastAPI, Request, Response\nfrom langserve import APIHandler\n\nfrom app.auth import Tenant, require_pro, require_tenant\nfrom app.chain import triage_chain\n\nPREFIX = \"/v1/tickets\"\n\napp = FastAPI(title=\"Ticket triage\")\n# One handler serves every route; path matches the route prefix\nhandler = APIHandler(triage_chain, path=PREFIX)\n\n\n@app.post(f\"{PREFIX}/invoke\")\nasync def invoke(request: Request, tenant: Tenant = Depends(require_tenant)) -> Response:\n    return await handler.invoke(request)\n\n\n@app.post(f\"{PREFIX}/batch\")\nasync def batch(request: Request, tenant: Tenant = Depends(require_pro)) -> Response:\n    return await handler.batch(request)\n\n\n@app.post(f\"{PREFIX}/stream\")\nasync def stream(request: Request, tenant: Tenant = Depends(require_tenant)) -> Response:\n    return await handler.stream(request)\n"
+    },
+    {
+     "path": "tests/test_server.py",
+     "lang": "py",
+     "code": "from fastapi.testclient import TestClient\n\nfrom app.server import PREFIX, app\n\nclient = TestClient(app)\nPRO = {\"x-api-key\": \"key-acme\"}\nFREE = {\"x-api-key\": \"key-tiny\"}\n\n\ndef test_invoke_triages_ticket():\n    ticket = {\"subject\": \"Site down\", \"body\": \"Full outage since 9am\"}\n    res = client.post(f\"{PREFIX}/invoke\", json={\"input\": ticket}, headers=FREE)\n    assert res.status_code == 200\n    assert res.json()[\"output\"] == {\"priority\": \"high\", \"queue\": \"support\"}\n\n\ndef test_unknown_key_is_rejected_before_runnable():\n    res = client.post(f\"{PREFIX}/invoke\", json={\"input\": {}}, headers={\"x-api-key\": \"nope\"})\n    assert res.status_code == 401\n\n\ndef test_batch_allowed_for_pro():\n    inputs = [{\"subject\": \"Refund please\"}, {\"subject\": \"How do I log in?\"}]\n    res = client.post(f\"{PREFIX}/batch\", json={\"inputs\": inputs}, headers=PRO)\n    assert res.status_code == 200\n    assert [o[\"queue\"] for o in res.json()[\"output\"]] == [\"billing\", \"support\"]\n\n\ndef test_batch_forbidden_for_free_plan():\n    res = client.post(f\"{PREFIX}/batch\", json={\"inputs\": [{}]}, headers=FREE)\n    assert res.status_code == 403\n    assert res.json()[\"detail\"] == \"batch requires the pro plan\"\n\n\ndef test_stream_sends_events():\n    ticket = {\"subject\": \"Invoice question\"}\n    res = client.post(f\"{PREFIX}/stream\", json={\"input\": ticket}, headers=PRO)\n    assert res.status_code == 200\n    # Server-sent events: data chunks followed by an end event\n    assert \"event: data\" in res.text\n    assert \"event: end\" in res.text\n"
+    }
+   ],
+   "run": "python -m pytest tests/test_server.py -q",
+   "output": ".....                                                                    [100%]\n5 passed in 0.84s"
+  },
+  "checkedAt": "2026-12-11T17:19:16.947Z"
+ },
  "APIHandler.astream_events": {
   "hard": {
    "title": "Guarded APIHandler for the astream_events endpoint",
@@ -415,6 +508,55 @@
   },
   "checkedAt": "2026-12-05T05:45:21.194Z"
  },
+ "config_keys": {
+  "hard": {
+   "title": "Allow-listed config keys checked with an in-process client",
+   "summary": "Exposes the model temperature through configurable_fields, widens config_keys to (\"configurable\", \"tags\"), and sends requests that include keys outside the allow-list to show that LangServe ignores them instead of applying them.",
+   "files": [
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "from fastapi import FastAPI\nfrom fastapi.testclient import TestClient\nfrom langchain.chat_models import init_chat_model\nfrom langchain_core.prompts import ChatPromptTemplate\nfrom langchain_core.runnables import ConfigurableField\nfrom langserve import add_routes\n\napp = FastAPI()\n\nprompt = ChatPromptTemplate.from_template(\"Tell a one-line joke about {topic}.\")\n\n# Only temperature is exposed. Clients can tune it, but they cannot swap anything else.\nmodel = init_chat_model(\"anthropic:claude-haiku-5-5\").configurable_fields(\n    temperature=ConfigurableField(id=\"temperature\", name=\"Temperature\")\n)\n\n# The default is (\"configurable\",). Here \"tags\" is also allowed.\n# Every other RunnableConfig key a client sends is ignored.\nALLOWED_KEYS = (\"configurable\", \"tags\")\nadd_routes(app, prompt | model, path=\"/joke\", config_keys=ALLOWED_KEYS)\n\nclient = TestClient(app)\n\n\ndef call(label: str, config: dict) -> None:\n    resp = client.post(\"/joke/invoke\", json={\"input\": {\"topic\": \"cats\"}, \"config\": config})\n    resp.raise_for_status()\n    text = resp.json()[\"output\"][\"content\"]\n    print(f\"{label:<22} {resp.status_code}  {text[:50]}\")\n\n\nprint(\"allowed config_keys:\", ALLOWED_KEYS)\n\n# 1. Edge case: an empty config. The runnable's defaults apply.\ncall(\"empty config\", {})\n\n# 2. Both keys are allowed: a configurable field and request tags.\ncall(\"configurable + tags\", {\"configurable\": {\"temperature\": 0.2}, \"tags\": [\"demo\"]})\n\n# 3. The disallowed keys are mixed in. recursion_limit=1 would break the chain\n#    if it were applied. Because it is not in config_keys, it is ignored, as is run_name.\ncall(\"disallowed keys mixed\", {\n    \"configurable\": {\"temperature\": 0.9},\n    \"recursion_limit\": 1,\n    \"run_name\": \"spoofed-by-client\",\n})\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "allowed config_keys: ('configurable', 'tags')\nempty config           200  Why did the cat sit on the laptop? To keep an e\nconfigurable + tags    200  My cat has a nine-lives plan; I don't even have\ndisallowed keys mixed  200  Cats don't have owners, they have staff who pay"
+  },
+  "complex": {
+   "title": "Joke service with safe, client-selectable style and temperature",
+   "summary": "Builds a small FastAPI project in which config_keys is read from a settings module and works together with configurable_alternatives on the prompt and configurable_fields on the model, so clients choose only from vetted options. Pytest checks that allowed keys take effect and that disallowed keys are ignored.",
+   "files": [
+    {
+     "path": "app/settings.py",
+     "lang": "py",
+     "code": "# One central allow-list for every route. \"callbacks\" and other internals are left out on purpose.\n# The LangServe default is (\"configurable\",). This project also lets clients tag runs.\nALLOWED_CONFIG_KEYS: tuple[str, ...] = (\"configurable\", \"tags\")\n\nMODEL_NAME = \"anthropic:claude-haiku-5-5\"\n"
+    },
+    {
+     "path": "app/chain.py",
+     "lang": "py",
+     "code": "from langchain.chat_models import init_chat_model\nfrom langchain_core.prompts import ChatPromptTemplate\nfrom langchain_core.runnables import ConfigurableField, Runnable\n\nfrom app.settings import MODEL_NAME\n\n\ndef build_chain() -> Runnable:\n    # A client picks one of these prompts by id. It cannot submit its own prompt text.\n    prompt = ChatPromptTemplate.from_template(\n        \"Tell a one-line joke about {topic}.\"\n    ).configurable_alternatives(\n        ConfigurableField(id=\"style\", name=\"Joke style\"),\n        default_key=\"joke\",\n        pun=ChatPromptTemplate.from_template(\"Write a single pun about {topic}.\"),\n        haiku=ChatPromptTemplate.from_template(\"Write a funny haiku about {topic}.\"),\n    )\n\n    # Temperature is the only model setting clients can change.\n    model = init_chat_model(MODEL_NAME).configurable_fields(\n        temperature=ConfigurableField(id=\"temperature\", name=\"Temperature\")\n    )\n    return prompt | model\n"
+    },
+    {
+     "path": "app/server.py",
+     "lang": "py",
+     "code": "from fastapi import FastAPI\nfrom langserve import add_routes\n\nfrom app.chain import build_chain\nfrom app.settings import ALLOWED_CONFIG_KEYS\n\napp = FastAPI(title=\"Joke service\")\n\n# The client-facing \"configurable\" values can reach only the style and temperature\n# fields declared in chain.py. Keys outside ALLOWED_CONFIG_KEYS are ignored.\nadd_routes(\n    app,\n    build_chain(),\n    path=\"/joke\",\n    config_keys=ALLOWED_CONFIG_KEYS,\n)\n\nif __name__ == \"__main__\":\n    import uvicorn\n\n    uvicorn.run(app, host=\"127.0.0.1\", port=8000)\n"
+    },
+    {
+     "path": "tests/test_config_keys.py",
+     "lang": "py",
+     "code": "from fastapi.testclient import TestClient\n\nfrom app.server import app\nfrom app.settings import ALLOWED_CONFIG_KEYS\n\nclient = TestClient(app)\n\n\ndef invoke(config: dict):\n    return client.post(\"/joke/invoke\", json={\"input\": {\"topic\": \"coffee\"}, \"config\": config})\n\n\ndef test_allow_list_excludes_internals():\n    # Guards against someone adding \"callbacks\" to the allow-list later.\n    assert \"configurable\" in ALLOWED_CONFIG_KEYS\n    assert \"callbacks\" not in ALLOWED_CONFIG_KEYS\n\n\ndef test_allowed_keys_are_accepted():\n    resp = invoke({\n        \"configurable\": {\"style\": \"pun\", \"temperature\": 0.2},\n        \"tags\": [\"pytest\"],\n    })\n    assert resp.status_code == 200\n    assert resp.json()[\"output\"][\"content\"]\n\n\ndef test_disallowed_keys_are_ignored():\n    # recursion_limit=1 would make the two-step chain fail if it were applied.\n    # It is not in ALLOWED_CONFIG_KEYS, so LangServe ignores it and the call succeeds.\n    resp = invoke({\n        \"configurable\": {\"style\": \"haiku\"},\n        \"recursion_limit\": 1,\n        \"run_name\": \"client-spoofed\",\n    })\n    assert resp.status_code == 200\n    assert resp.json()[\"output\"][\"content\"]\n"
+    },
+    {
+     "path": "requirements.txt",
+     "lang": "bash",
+     "code": "fastapi\nuvicorn\nhttpx\npytest\nlangserve[server]\nlangchain\nlangchain-anthropic\n"
+    }
+   ],
+   "run": "python -m pytest -q tests/test_config_keys.py",
+   "output": "...                                                                      [100%]\n3 passed in 3.87s"
+  },
+  "checkedAt": "2026-12-11T17:20:45.704Z"
+ },
  "CustomUserType": {
   "hard": {
    "title": "Discriminated union of custom user types",
@@ -640,6 +782,226 @@
   },
   "checkedAt": "2026-12-05T05:45:34.970Z"
  },
+ "enabled_endpoints": {
+  "hard": {
+   "title": "Validated endpoint allow/block lists for two joke routes",
+   "summary": "Uses both enabled_endpoints (allow list) and disabled_endpoints (block list), rejects configs that set both or use an unknown endpoint name, then lists the registered routes and shows that a route left out returns 404.",
+   "files": [
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "from fastapi import FastAPI\nfrom fastapi.testclient import TestClient\nfrom langchain_core.runnables import RunnableLambda\nfrom langserve import add_routes\n\n# Every EndpointName listed on the card\nVALID = {\n    \"invoke\", \"batch\", \"stream\", \"stream_log\", \"stream_events\", \"playground\",\n    \"input_schema\", \"output_schema\", \"config_schema\", \"config_hashes\",\n    \"feedback\", \"token_feedback\", \"public_trace_link\",\n}\n\n\ndef endpoint_options(enabled=None, disabled=None):\n    # The card says: set one of the two, not both\n    if enabled is not None and disabled is not None:\n        raise ValueError(\"set enabled_endpoints or disabled_endpoints, not both\")\n    for name in (enabled or []) + (disabled or []):\n        if name not in VALID:\n            raise ValueError(f\"unknown endpoint name: {name!r}\")\n    return {\"enabled_endpoints\": enabled, \"disabled_endpoints\": disabled}\n\n\njoke = RunnableLambda(lambda topic: f\"Why did the {topic} cross the road? To reach the other side.\")\napp = FastAPI()\n\n# Public route: allow list, only these four are created\nadd_routes(app, joke, path=\"/joke\",\n           **endpoint_options(enabled=[\"invoke\", \"stream\", \"input_schema\", \"output_schema\"]))\n# Internal route: block list, everything except these is created\nadd_routes(app, joke, path=\"/joke-dev\",\n           **endpoint_options(disabled=[\"playground\", \"public_trace_link\"]))\n\n# Bad configurations are caught before add_routes is called\nfor bad in ({\"enabled\": [\"invoke\"], \"disabled\": [\"batch\"]}, {\"enabled\": [\"invok\"]}):\n    try:\n        endpoint_options(**bad)\n    except ValueError as err:\n        print(\"rejected:\", err)\n\n\ndef plain_paths(prefix):\n    # Skip parameterised variants such as /c/{config_hash}/...\n    return sorted({r.path for r in app.routes\n                   if r.path.startswith(prefix + \"/\") and \"{\" not in r.path})\n\n\nprint(\"/joke routes:\", plain_paths(\"/joke\"))\nprint(\"/joke-dev has batch:\", \"/joke-dev/batch\" in plain_paths(\"/joke-dev\"))\n\nclient = TestClient(app)\nok = client.post(\"/joke/invoke\", json={\"input\": \"chicken\"})\nprint(\"invoke:\", ok.status_code, ok.json()[\"output\"])\n# batch was not in the allow list, so the route does not exist\nmissing = client.post(\"/joke/batch\", json={\"inputs\": [\"chicken\"]})\nprint(\"batch:\", missing.status_code)\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "rejected: set enabled_endpoints or disabled_endpoints, not both\nrejected: unknown endpoint name: 'invok'\n/joke routes: ['/joke/input_schema', '/joke/invoke', '/joke/output_schema', '/joke/stream']\n/joke-dev has batch: True\ninvoke: 200 Why did the chicken cross the road? To reach the other side.\nbatch: 404"
+  },
+  "complex": {
+   "title": "Per-environment endpoint exposure for a summarizer service",
+   "summary": "Moves the endpoint choice into an environment policy module so the same LangServe app exposes a minimal allow list in public deployments and a block list internally, with tests that confirm which routes exist.",
+   "files": [
+    {
+     "path": "src/policy.py",
+     "lang": "py",
+     "code": "\"\"\"Which LangServe endpoints each deployment environment exposes.\"\"\"\n\nALL_ENDPOINTS = (\n    \"invoke\", \"batch\", \"stream\", \"stream_log\", \"stream_events\", \"playground\",\n    \"input_schema\", \"output_schema\", \"config_schema\", \"config_hashes\",\n    \"feedback\", \"token_feedback\", \"public_trace_link\",\n)\n\n# Public traffic gets an allow list; internal traffic gets a block list.\nPOLICIES = {\n    \"public\": {\"enabled_endpoints\": [\"invoke\", \"batch\", \"input_schema\", \"output_schema\"]},\n    \"internal\": {\"disabled_endpoints\": [\"public_trace_link\"]},\n}\n\n\ndef route_options(env: str) -> dict:\n    if env not in POLICIES:\n        raise KeyError(f\"no endpoint policy for environment {env!r}\")\n    policy = POLICIES[env]\n    # Only one of the two lists may be set\n    if \"enabled_endpoints\" in policy and \"disabled_endpoints\" in policy:\n        raise ValueError(f\"{env}: set enabled_endpoints or disabled_endpoints, not both\")\n    for names in policy.values():\n        unknown = [n for n in names if n not in ALL_ENDPOINTS]\n        if unknown:\n            raise ValueError(f\"{env}: unknown endpoint names {unknown}\")\n    return dict(policy)\n"
+    },
+    {
+     "path": "src/server.py",
+     "lang": "py",
+     "code": "import os\n\nfrom fastapi import FastAPI\nfrom langchain_core.runnables import RunnableLambda\nfrom langserve import add_routes\n\nfrom src.policy import route_options\n\n\ndef summarize(text: str) -> str:\n    # Stand-in for an LLM chain: keep the first sentence only\n    return text.split(\".\")[0].strip() + \".\"\n\n\nsummarizer = RunnableLambda(summarize)\n\n\ndef create_app(env: str | None = None) -> FastAPI:\n    env = env or os.environ.get(\"APP_ENV\", \"public\")\n    app = FastAPI(title=f\"Summarizer ({env})\")\n    # The policy supplies enabled_endpoints or disabled_endpoints\n    add_routes(app, summarizer, path=\"/summarize\", **route_options(env))\n    return app\n\n\ndef is_exposed(app: FastAPI, prefix: str, name: str) -> bool:\n    # Matches /summarize/<name> and nested paths such as /summarize/playground/{...}\n    target = f\"{prefix}/{name}\"\n    return any(r.path == target or r.path.startswith(target + \"/\") for r in app.routes)\n"
+    },
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "from fastapi.testclient import TestClient\n\nfrom src.server import create_app, is_exposed\n\nPROBES = [\"invoke\", \"batch\", \"stream\", \"stream_log\", \"playground\"]\n\nfor env in (\"public\", \"internal\"):\n    app = create_app(env)\n    shown = [p for p in PROBES if is_exposed(app, \"/summarize\", p)]\n    hidden = [p for p in PROBES if p not in shown]\n    print(f\"{env:<8} exposed={shown} hidden={hidden}\")\n\nclient = TestClient(create_app(\"public\"))\nreply = client.post(\"/summarize/invoke\",\n                    json={\"input\": \"LangServe serves chains. It also adds a playground.\"})\nprint(\"public invoke:\", reply.status_code, reply.json()[\"output\"])\nprint(\"public stream:\", client.post(\"/summarize/stream\", json={\"input\": \"x\"}).status_code)\n\ntry:\n    create_app(\"staging\")\nexcept KeyError as err:\n    print(\"startup refused:\", err)\n"
+    },
+    {
+     "path": "tests/test_endpoints.py",
+     "lang": "py",
+     "code": "import pytest\nfrom fastapi.testclient import TestClient\n\nfrom src import policy\nfrom src.server import create_app, is_exposed\n\n\ndef test_public_only_registers_allow_list():\n    app = create_app(\"public\")\n    assert is_exposed(app, \"/summarize\", \"invoke\")\n    assert not is_exposed(app, \"/summarize\", \"playground\")\n    assert TestClient(app).post(\"/summarize/stream\", json={\"input\": \"a\"}).status_code == 404\n\n\ndef test_internal_keeps_everything_but_block_list():\n    app = create_app(\"internal\")\n    assert is_exposed(app, \"/summarize\", \"stream\")\n    assert is_exposed(app, \"/summarize\", \"playground\")\n\n\ndef test_policy_with_both_lists_is_rejected(monkeypatch):\n    monkeypatch.setitem(policy.POLICIES, \"broken\",\n                        {\"enabled_endpoints\": [\"invoke\"], \"disabled_endpoints\": [\"batch\"]})\n    with pytest.raises(ValueError, match=\"not both\"):\n        policy.route_options(\"broken\")\n\n\ndef test_unknown_name_is_rejected(monkeypatch):\n    monkeypatch.setitem(policy.POLICIES, \"typo\", {\"enabled_endpoints\": [\"invokes\"]})\n    with pytest.raises(ValueError, match=\"unknown endpoint\"):\n        policy.route_options(\"typo\")\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "public   exposed=['invoke', 'batch'] hidden=['stream', 'stream_log', 'playground']\ninternal exposed=['invoke', 'batch', 'stream', 'stream_log', 'playground'] hidden=[]\npublic invoke: 200 LangServe serves chains.\npublic stream: 404\nstartup refused: \"no endpoint policy for environment 'staging'\""
+  },
+  "checkedAt": "2026-12-11T17:21:10.875Z"
+ },
+ "GET /config_schema": {
+  "hard": {
+   "title": "Checked config schema fetch for any route",
+   "summary": "Parameterises the {path} segment, checks the HTTP status and JSON validity, and lists the top-level keys that callers are allowed to set.",
+   "files": [
+    {
+     "path": "config_schema.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\n# Usage: ./config_schema.sh [route]   e.g. ./config_schema.sh joke\nset -euo pipefail\n\nBASE_URL=\"${BASE_URL:-http://localhost:8000}\"\nROUTE=\"${1:-joke}\"\n\n# Normalise \"/joke/\" and \"joke\" to the same {path} segment\nROUTE=\"${ROUTE#/}\"\nROUTE=\"${ROUTE%/}\"\nURL=\"$BASE_URL/$ROUTE/config_schema\"\n\nBODY_FILE=\"$(mktemp)\"\ntrap 'rm -f \"$BODY_FILE\"' EXIT\n\n# The body goes to a file. -w prints only the status code, so we can branch on it.\nif ! STATUS=$(curl -sS -o \"$BODY_FILE\" -w '%{http_code}' \"$URL\"); then\n  echo \"error: could not reach $BASE_URL\" >&2\n  exit 2\nfi\n\nif [ \"$STATUS\" != \"200\" ]; then\n  # A wrong path is the usual cause, because the route is not mounted there\n  echo \"error: $URL returned HTTP $STATUS (is '/$ROUTE' a mounted route?)\" >&2\n  exit 1\nfi\n\nif ! jq empty \"$BODY_FILE\" 2>/dev/null; then\n  echo \"error: $URL did not return JSON\" >&2\n  exit 1\nfi\n\necho \"Config schema for /$ROUTE:\"\njq . \"$BODY_FILE\"\n\n# Only the keys listed in config_keys on the server can be changed by callers.\n# Those keys are what the schema exposes as properties.\nKEYS=$(jq -r '(.properties // {}) | keys[]' \"$BODY_FILE\")\nif [ -z \"$KEYS\" ]; then\n  echo \"No configurable keys are exposed on /$ROUTE.\"\nelse\n  echo \"Keys callers may set:\"\n  while IFS= read -r key; do\n    echo \"  - $key\"\n  done <<< \"$KEYS\"\nfi\n"
+    }
+   ],
+   "run": "bash config_schema.sh joke",
+   "output": "Config schema for /joke:\n{\n  \"title\": \"RunnableConfigurableFieldsConfig\",\n  \"type\": \"object\",\n  \"properties\": {\n    \"configurable\": {\n      \"$ref\": \"#/definitions/Configurable\"\n    }\n  }\n}\nKeys callers may set:\n  - configurable"
+  },
+  "complex": {
+   "title": "Config schema drift checker for LangServe routes",
+   "summary": "Builds a small CI-style tool that snapshots the config_schema of several routes and fails when a server change alters what callers are allowed to configure.",
+   "files": [
+    {
+     "path": "routes.json",
+     "lang": "json",
+     "code": "{\n  \"base_url\": \"http://localhost:8000\",\n  \"routes\": [\"joke\", \"summarize\"]\n}\n"
+    },
+    {
+     "path": "lib/schema.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\n# Shared helpers, sourced by the scripts in scripts/\n\nROOT_DIR=\"$(cd \"$(dirname \"${BASH_SOURCE[0]}\")/..\" && pwd)\"\nROUTES_FILE=\"$ROOT_DIR/routes.json\"\nSNAPSHOT_DIR=\"$ROOT_DIR/snapshots\"\n\n# BASE_URL from the environment overrides routes.json, e.g. for staging\nBASE_URL=\"${BASE_URL:-$(jq -r '.base_url' \"$ROUTES_FILE\")}\"\n\nlist_routes() {\n  jq -r '.routes[]' \"$ROUTES_FILE\"\n}\n\n# fetch_config_schema <route> <outfile>\n# Writes the key-sorted schema to <outfile>. Returns non-zero on HTTP or JSON errors.\nfetch_config_schema() {\n  local route=\"$1\" out=\"$2\" raw status\n  raw=\"$(mktemp)\"\n  if ! status=$(curl -sS -o \"$raw\" -w '%{http_code}' \"$BASE_URL/$route/config_schema\"); then\n    echo \"  /$route: server unreachable at $BASE_URL\" >&2\n    rm -f \"$raw\"; return 2\n  fi\n  if [ \"$status\" != \"200\" ]; then\n    echo \"  /$route: HTTP $status from /$route/config_schema\" >&2\n    rm -f \"$raw\"; return 1\n  fi\n  # -S sorts the keys, so a diff only shows real changes and not reordering\n  if ! jq -S . \"$raw\" > \"$out\" 2>/dev/null; then\n    echo \"  /$route: response is not valid JSON\" >&2\n    rm -f \"$raw\"; return 1\n  fi\n  rm -f \"$raw\"\n}\n\n# Top-level properties are the keys exposed through config_keys\nexposed_keys() {\n  jq -r '(.properties // {}) | keys | join(\",\")' \"$1\"\n}\n"
+    },
+    {
+     "path": "scripts/snapshot.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\n# Records the current config schema of every route as the accepted baseline.\nset -euo pipefail\nsource \"$(dirname \"$0\")/../lib/schema.sh\"\n\nmkdir -p \"$SNAPSHOT_DIR\"\nwhile IFS= read -r route; do\n  target=\"$SNAPSHOT_DIR/$route.config_schema.json\"\n  if fetch_config_schema \"$route\" \"$target\"; then\n    echo \"saved /$route -> keys: [$(exposed_keys \"$target\")]\"\n  else\n    echo \"skipped /$route\" >&2\n  fi\ndone < <(list_routes)\n"
+    },
+    {
+     "path": "scripts/check_drift.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\n# Compares live config schemas against the snapshots. Exits 1 on any drift or error.\nset -uo pipefail\nsource \"$(dirname \"$0\")/../lib/schema.sh\"\n\nfailures=0\nwhile IFS= read -r route; do\n  baseline=\"$SNAPSHOT_DIR/$route.config_schema.json\"\n  if [ ! -f \"$baseline\" ]; then\n    echo \"/$route: NO SNAPSHOT (run scripts/snapshot.sh)\"\n    failures=$((failures + 1)); continue\n  fi\n\n  live=\"$(mktemp)\"\n  if ! fetch_config_schema \"$route\" \"$live\"; then\n    echo \"/$route: ERROR\"\n    failures=$((failures + 1)); rm -f \"$live\"; continue\n  fi\n\n  if diff -q \"$baseline\" \"$live\" > /dev/null; then\n    echo \"/$route: OK [$(exposed_keys \"$live\")]\"\n  else\n    # A change in the exposed keys changes which settings callers may send\n    echo \"/$route: DRIFT\"\n    echo \"  keys before: [$(exposed_keys \"$baseline\")]\"\n    echo \"  keys now:    [$(exposed_keys \"$live\")]\"\n    failures=$((failures + 1))\n  fi\n  rm -f \"$live\"\ndone < <(list_routes)\n\nif [ \"$failures\" -gt 0 ]; then\n  echo \"$failures route(s) need attention\"\n  exit 1\nfi\necho \"All config schemas match their snapshots\"\n"
+    }
+   ],
+   "run": "bash scripts/snapshot.sh && bash scripts/check_drift.sh",
+   "output": "saved /joke -> keys: [configurable]\nsaved /summarize -> keys: []\n/joke: OK [configurable]\n/summarize: OK []\nAll config schemas match their snapshots"
+  },
+  "checkedAt": "2026-12-11T17:22:00.434Z"
+ },
+ "GET /input_schema": {
+  "hard": {
+   "title": "Schema probe with HTTP and JSON error handling",
+   "summary": "Calls all three schema endpoints from the card (input, output, config) for a chosen route and summarises each one. It also reports an unreachable server, a non-200 status such as a wrong route path, or a body that is not JSON.",
+   "files": [
+    {
+     "path": "schema_probe.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\n# Usage: ./schema_probe.sh [base_url] [route_path]\nset -uo pipefail\n\nBASE=\"${1:-http://localhost:8000}\"\nROUTE=\"${2:-/joke}\"\n\ncommand -v jq >/dev/null || { echo \"jq is required\" >&2; exit 1; }\n\nfetch_schema() {\n  local kind=\"$1\" url=\"${BASE}${ROUTE}/${kind}\" body status\n  body=$(mktemp)\n  # -o keeps the body in a file; -w prints only the HTTP status code\n  # (curl prints 000 and exits non-zero when the server cannot be reached)\n  status=$(curl -s -o \"$body\" -w '%{http_code}' \"$url\") || status=000\n\n  if [[ \"$status\" == 000 ]]; then\n    echo \"[$kind] cannot reach $url (is the server running?)\" >&2\n    rm -f \"$body\"; return 1\n  fi\n  if [[ \"$status\" != 200 ]]; then\n    echo \"[$kind] HTTP $status from $url (wrong route path?)\" >&2\n    rm -f \"$body\"; return 1\n  fi\n  # jq -e fails on bodies that are not valid JSON\n  if ! jq -e . \"$body\" >/dev/null 2>&1; then\n    echo \"[$kind] response from $url is not JSON\" >&2\n    rm -f \"$body\"; return 1\n  fi\n\n  echo \"== $kind ==\"\n  # Print the parts of a JSON Schema document that matter most to a client\n  jq -r '\n    \"title:  \\(.title // \"(none)\")\",\n    \"type:   \\(.type // \"(unspecified)\")\",\n    (if (.properties | type) == \"object\"\n       then \"fields: \" + ((.properties | keys | join(\", \")) | if . == \"\" then \"(none)\" else . end)\n       else \"fields: (not an object schema)\" end)\n  ' \"$body\"\n  rm -f \"$body\"\n}\n\nfailures=0\nfor kind in input_schema output_schema config_schema; do\n  fetch_schema \"$kind\" || failures=$((failures + 1))\ndone\n\necho \"done: $failures endpoint(s) failed\"\n# A non-zero exit lets CI or other scripts react to failures\nexit \"$failures\"\n"
+    }
+   ],
+   "run": "bash schema_probe.sh http://localhost:8000 /joke",
+   "output": "== input_schema ==\ntitle:  PromptInput\ntype:   object\nfields: topic\n== output_schema ==\ntitle:  ChatOpenAIOutput\ntype:   (unspecified)\nfields: (not an object schema)\n== config_schema ==\ntitle:  RunnableSequenceConfig\ntype:   object\nfields: (none)\ndone: 0 endpoint(s) failed"
+  },
+  "complex": {
+   "title": "Schema contract check for LangServe routes",
+   "summary": "Uses the schema endpoints for a real CI feature. It saves snapshots of every route's input, output and config schemas, then compares a live server against them and fails when an input field is removed or becomes required.",
+   "files": [
+    {
+     "path": "schema-contract/routes.json",
+     "lang": "json",
+     "code": "{\n  \"base_url\": \"http://localhost:8000\",\n  \"routes\": [\"/joke\", \"/summarize\"]\n}\n"
+    },
+    {
+     "path": "schema-contract/lib.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\n# Shared helpers: read the route config and fetch one schema endpoint as canonical JSON.\nHERE=\"$(cd \"$(dirname \"${BASH_SOURCE[0]}\")\" && pwd)\"\nCONFIG=\"${CONFIG:-$HERE/routes.json}\"\nSNAP_DIR=\"${SNAP_DIR:-$HERE/snapshots}\"\nKINDS=(input_schema output_schema config_schema)\n\nbase_url() { jq -r '.base_url' \"$CONFIG\"; }\nroutes()   { jq -r '.routes[]' \"$CONFIG\"; }\n\n# \"/joke\" -> \"joke\"; nested paths become safe directory names\nroute_slug() { local s=\"${1#/}\"; echo \"${s//\\//_}\"; }\n\n# Prints the schema with sorted keys so snapshots compare as plain text\nfetch_schema() {\n  local route=\"$1\" kind=\"$2\" url tmp status\n  url=\"$(base_url)${route}/${kind}\"\n  tmp=$(mktemp)\n  status=$(curl -s -o \"$tmp\" -w '%{http_code}' \"$url\") || status=000\n  if [[ \"$status\" != 200 ]] || ! jq -e . \"$tmp\" >/dev/null 2>&1; then\n    echo \"fetch failed: $url (HTTP $status)\" >&2\n    rm -f \"$tmp\"; return 1\n  fi\n  jq -S . \"$tmp\"\n  rm -f \"$tmp\"\n}\n"
+    },
+    {
+     "path": "schema-contract/snapshot.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\n# Records the current schemas as the accepted contract.\nset -euo pipefail\nsource \"$(dirname \"$0\")/lib.sh\"\n\nwhile read -r route; do\n  dir=\"$SNAP_DIR/$(route_slug \"$route\")\"\n  mkdir -p \"$dir\"\n  for kind in \"${KINDS[@]}\"; do\n    # Write to a temp file first so a failed fetch never leaves a half-written snapshot\n    fetch_schema \"$route\" \"$kind\" > \"$dir/$kind.json.tmp\"\n    mv \"$dir/$kind.json.tmp\" \"$dir/$kind.json\"\n    echo \"saved $route/$kind\"\n  done\ndone < <(routes)\n"
+    },
+    {
+     "path": "schema-contract/check.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\n# Compares the live schemas with the snapshots; exits 1 on breaking input changes.\nset -uo pipefail\nsource \"$(dirname \"$0\")/lib.sh\"\n\nbreaking=0\nchanged=0\n\nwhile read -r route; do\n  slug=$(route_slug \"$route\")\n  for kind in \"${KINDS[@]}\"; do\n    snap=\"$SNAP_DIR/$slug/$kind.json\"\n    if [[ ! -f \"$snap\" ]]; then\n      echo \"SKIP  $route/$kind: no snapshot (run snapshot.sh)\"; continue\n    fi\n    if ! live=$(fetch_schema \"$route\" \"$kind\"); then\n      echo \"FAIL  $route/$kind: endpoint unavailable\"; breaking=$((breaking + 1)); continue\n    fi\n    old=$(cat \"$snap\")\n    if [[ \"$live\" == \"$old\" ]]; then\n      echo \"OK    $route/$kind\"; continue\n    fi\n\n    if [[ \"$kind\" == input_schema ]]; then\n      # Clients break if a field they send disappears or a new field becomes required\n      removed=$(jq -rn --argjson o \"$old\" --argjson n \"$live\" \\\n        '(($o.properties // {}) | keys) - (($n.properties // {}) | keys) | join(\", \")')\n      newly_required=$(jq -rn --argjson o \"$old\" --argjson n \"$live\" \\\n        '($n.required // []) - ($o.required // []) | join(\", \")')\n      if [[ -n \"$removed\" || -n \"$newly_required\" ]]; then\n        echo \"BREAK $route/input_schema removed=[$removed] newly_required=[$newly_required]\"\n        breaking=$((breaking + 1)); continue\n      fi\n    fi\n\n    echo \"DIFF  $route/$kind changed (non-breaking; run snapshot.sh to accept)\"\n    changed=$((changed + 1))\n  done\ndone < <(routes)\n\necho \"summary: $breaking breaking, $changed changed\"\n[[ \"$breaking\" -eq 0 ]]\n"
+    }
+   ],
+   "run": "bash schema-contract/snapshot.sh && bash schema-contract/check.sh",
+   "output": "saved /joke/input_schema\nsaved /joke/output_schema\nsaved /joke/config_schema\nsaved /summarize/input_schema\nsaved /summarize/output_schema\nsaved /summarize/config_schema\nOK    /joke/input_schema\nOK    /joke/output_schema\nOK    /joke/config_schema\nOK    /summarize/input_schema\nOK    /summarize/output_schema\nOK    /summarize/config_schema\nsummary: 0 breaking, 0 changed"
+  },
+  "checkedAt": "2026-12-11T17:20:07.835Z"
+ },
+ "GET /output_schema": {
+  "hard": {
+   "title": "Fetch and inspect a route's output schema with error handling",
+   "summary": "Wraps the single curl call in a reusable script that takes the route path as an argument, reports unreachable servers, unknown routes and non-JSON replies separately, then summarises the schema and saves it for type generation.",
+   "files": [
+    {
+     "path": "fetch_output_schema.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\n# Usage: ./fetch_output_schema.sh [route]   e.g. ./fetch_output_schema.sh joke\nset -euo pipefail\n\nBASE_URL=\"${BASE_URL:-http://localhost:8000}\"\nROUTE=\"${1:-joke}\"\n# Strip leading/trailing slashes so \"/joke/\" and \"joke\" build the same URL.\nROUTE=\"${ROUTE#/}\"\nROUTE=\"${ROUTE%/}\"\nURL=\"$BASE_URL/$ROUTE/output_schema\"\nOUT_FILE=\"${ROUTE//\\//_}.output_schema.json\"\n\nbody=$(mktemp)\ntrap 'rm -f \"$body\"' EXIT\n\n# -w prints only the status code; the body goes to the temp file.\n# A connection failure makes curl exit non-zero, caught by the if.\nif ! status=$(curl -sS -o \"$body\" -w '%{http_code}' \"$URL\"); then\n  echo \"error: could not reach $BASE_URL (is the LangServe app running?)\" >&2\n  exit 2\nfi\n\necho \"GET $URL -> $status\"\ncase \"$status\" in\n  200) ;;\n  404)\n    echo \"error: no route is served at /$ROUTE\" >&2\n    exit 3 ;;\n  *)\n    echo \"error: unexpected HTTP $status\" >&2\n    cat \"$body\" >&2\n    exit 4 ;;\nesac\n\n# The endpoint returns JSON Schema; anything else means a proxy or wrong server answered.\nif ! jq empty \"$body\" 2>/dev/null; then\n  echo \"error: response is not valid JSON\" >&2\n  exit 5\nfi\n\n# Schemas for message outputs are often anyOf unions with no top-level type.\njq -r '\"title: \\(.title // \"(none)\")\", \"type: \\(.type // \"(composite)\")\"' \"$body\"\njq -r '\"definitions: \\((.definitions // .[\"$defs\"] // {}) | length)\"' \"$body\"\n\n# List top-level properties when the output is an object.\nprops=$(jq -r '(.properties // {}) | keys | join(\", \")' \"$body\")\n[ -n \"$props\" ] && echo \"properties: $props\"\n\n# Keep a sorted copy on disk so clients can generate types from it.\njq -S . \"$body\" > \"$OUT_FILE\"\necho \"saved: $OUT_FILE\"\n"
+    }
+   ],
+   "run": "bash fetch_output_schema.sh joke",
+   "output": "GET http://localhost:8000/joke/output_schema -> 200\ntitle: ChatOpenAIOutput\ntype: (composite)\ndefinitions: 6\nsaved: joke.output_schema.json"
+  },
+  "complex": {
+   "title": "Output-schema contract check for LangServe routes",
+   "summary": "Builds a small CI-style project that snapshots every configured route's output schema and fails the build when a deployed chain's output contract drifts from the committed snapshot.",
+   "files": [
+    {
+     "path": "routes.json",
+     "lang": "json",
+     "code": "{\n  \"baseUrl\": \"http://localhost:8000\",\n  \"snapshotDir\": \"schemas\",\n  \"routes\": [\"joke\", \"summarize\"]\n}\n"
+    },
+    {
+     "path": "lib/schema.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\n# Shared helpers; source this file, do not execute it.\n\nCONFIG=\"${CONFIG:-routes.json}\"\n\nconfig_get() {\n  jq -r \"$1\" \"$CONFIG\"\n}\n\n# fetch_output_schema ROUTE DEST\n# Writes the route's output JSON Schema, key-sorted, to DEST.\n# Returns 0 on success, 1 on any network, HTTP or JSON failure.\nfetch_output_schema() {\n  local route=\"$1\" dest=\"$2\" base status tmp\n  base=$(config_get '.baseUrl')\n  tmp=$(mktemp)\n\n  if ! status=$(curl -sS -o \"$tmp\" -w '%{http_code}' \"$base/$route/output_schema\"); then\n    echo \"  [$route] server unreachable at $base\" >&2\n    rm -f \"$tmp\"; return 1\n  fi\n  if [ \"$status\" != \"200\" ]; then\n    echo \"  [$route] HTTP $status from /$route/output_schema\" >&2\n    rm -f \"$tmp\"; return 1\n  fi\n  # Sorting keys makes snapshots stable so diffs show only real changes.\n  if ! jq -S . \"$tmp\" > \"$dest\" 2>/dev/null; then\n    echo \"  [$route] response was not JSON\" >&2\n    rm -f \"$tmp\"; return 1\n  fi\n  rm -f \"$tmp\"\n}\n"
+    },
+    {
+     "path": "scripts/snapshot.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\n# Record the current output schema of every route as the accepted contract.\nset -euo pipefail\ncd \"$(dirname \"$0\")/..\"\nsource lib/schema.sh\n\ndir=$(config_get '.snapshotDir')\nmkdir -p \"$dir\"\n\nfailed=0\nfor route in $(config_get '.routes[]'); do\n  dest=\"$dir/$route.output.json\"\n  if fetch_output_schema \"$route\" \"$dest\"; then\n    echo \"snapshot $route -> $dest\"\n  else\n    failed=1\n  fi\ndone\nexit \"$failed\"\n"
+    },
+    {
+     "path": "scripts/check_contract.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\n# Compare live output schemas with committed snapshots; non-zero exit on drift.\nset -euo pipefail\ncd \"$(dirname \"$0\")/..\"\nsource lib/schema.sh\n\ndir=$(config_get '.snapshotDir')\nlive_dir=$(mktemp -d)\ntrap 'rm -rf \"$live_dir\"' EXIT\n\nok=0; drift=0; errors=0\nfor route in $(config_get '.routes[]'); do\n  snap=\"$dir/$route.output.json\"\n  live=\"$live_dir/$route.output.json\"\n\n  if [ ! -f \"$snap\" ]; then\n    echo \"MISSING  $route (run scripts/snapshot.sh)\"\n    errors=$((errors + 1)); continue\n  fi\n  if ! fetch_output_schema \"$route\" \"$live\"; then\n    echo \"ERROR    $route\"\n    errors=$((errors + 1)); continue\n  fi\n\n  if diff -q \"$snap\" \"$live\" > /dev/null; then\n    echo \"OK       $route\"\n    ok=$((ok + 1))\n  else\n    echo \"DRIFT    $route\"\n    # Show a short unified diff so reviewers see which fields changed.\n    diff -u \"$snap\" \"$live\" | head -n 20 | sed 's/^/    /' || true\n    drift=$((drift + 1))\n  fi\ndone\n\necho \"summary: $ok ok, $drift drifted, $errors errors\"\n[ \"$drift\" -eq 0 ] && [ \"$errors\" -eq 0 ]\n"
+    }
+   ],
+   "run": "bash scripts/snapshot.sh && bash scripts/check_contract.sh",
+   "output": "snapshot joke -> schemas/joke.output.json\nsnapshot summarize -> schemas/summarize.output.json\nOK       joke\nOK       summarize\nsummary: 2 ok, 0 drifted, 0 errors"
+  },
+  "checkedAt": "2026-12-11T17:21:51.468Z"
+ },
+ "GET /playground": {
+  "hard": {
+   "title": "Health-checked playground launcher",
+   "summary": "Builds the exact `{path}/playground/` URL from any route spelling and checks that it really serves HTML. It reports an unreachable server, a 404 from a missing route or `disabled_endpoints=[\"playground\"]`, and a wrong content type before opening the page.",
+   "files": [
+    {
+     "path": "open_playground.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\n# Usage: ./open_playground.sh [route]   e.g. ./open_playground.sh joke\nset -euo pipefail\n\nBASE_URL=\"${BASE_URL:-http://localhost:8000}\"\nROUTE=\"${1:-/joke}\"\n\n# Normalise the route to exactly one leading slash and no trailing slash,\n# then append \"/playground/\" with its trailing slash, as in the card's syntax.\nROUTE=\"/${ROUTE#/}\"\nROUTE=\"${ROUTE%/}\"\nURL=\"${BASE_URL}${ROUTE}/playground/\"\n\nbody=$(mktemp)\ntrap 'rm -f \"$body\"' EXIT\n\n# -w prints the status code and content type; curl exits non-zero if nothing is listening.\nif ! result=$(curl -s -o \"$body\" -w '%{http_code} %{content_type}' --max-time 5 \"$URL\"); then\n  echo \"error: no server reachable at $BASE_URL (start it first)\" >&2\n  exit 2\nfi\n\ncode=\"${result%% *}\"\nctype=\"${result#* }\"\n\ncase \"$code\" in\n  200) ;;\n  404)\n    echo \"error: $URL returned 404\" >&2\n    echo \"  either the route does not exist or the playground was disabled\" >&2\n    echo \"  with disabled_endpoints=[\\\"playground\\\"] (expected on public deployments)\" >&2\n    exit 3 ;;\n  *)\n    echo \"error: unexpected HTTP $code from $URL\" >&2\n    exit 4 ;;\nesac\n\n# The playground is an HTML page. Anything else means we hit the wrong endpoint.\nif [[ \"$ctype\" != text/html* ]]; then\n  echo \"error: expected an HTML playground, got '$ctype'\" >&2\n  exit 5\nfi\n\nsize=$(wc -c < \"$body\" | tr -d ' ')\necho \"playground OK: $URL ($size bytes of HTML)\"\n\n# Open the page in a browser if possible: open on macOS, xdg-open on Linux.\nif command -v open >/dev/null 2>&1; then\n  open \"$URL\"\nelif command -v xdg-open >/dev/null 2>&1; then\n  xdg-open \"$URL\" >/dev/null 2>&1 &\nelse\n  echo \"open it manually in a browser: $URL\"\nfi\n"
+    }
+   ],
+   "run": "bash open_playground.sh joke/",
+   "output": "playground OK: http://localhost:8000/joke/playground/ (2418 bytes of HTML)"
+  },
+  "complex": {
+   "title": "Environment-aware playground smoke tests",
+   "summary": "A small ops toolkit checks the playground on every LangServe route and enforces a policy. In development each playground must serve HTML. In production each must return 404 because it is disabled with `disabled_endpoints=[\"playground\"]`. A guarded launcher refuses to open playgrounds against production.",
+   "files": [
+    {
+     "path": "scripts/config.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\n# Shared configuration. Override any value from the environment.\n\n# development | production\nENVIRONMENT=\"${ENVIRONMENT:-development}\"\n\nif [[ \"$ENVIRONMENT\" == \"production\" ]]; then\n  BASE_URL=\"${BASE_URL:-https://api.example.com}\"\nelse\n  BASE_URL=\"${BASE_URL:-http://localhost:8000}\"\nfi\n\n# Every route path the server mounts a runnable on.\nROUTES=(\"/joke\" \"/summarize\" \"/chat\")\n\nTIMEOUT_SECONDS=\"${TIMEOUT_SECONDS:-5}\"\n"
+    },
+    {
+     "path": "scripts/lib.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\n# Helpers for the GET {path}/playground/ endpoint.\n\n# playground_url <route> -> full URL with the trailing slash from the card's syntax\nplayground_url() {\n  local route=\"/${1#/}\"\n  route=\"${route%/}\"\n  printf '%s%s/playground/\\n' \"$BASE_URL\" \"$route\"\n}\n\n# playground_probe <route> -> prints \"<http_code> <content_type>\"\n# A server that cannot be reached is reported as \"000 none\".\nplayground_probe() {\n  local url out\n  url=$(playground_url \"$1\")\n  if ! out=$(curl -s -o /dev/null -w '%{http_code} %{content_type}' \\\n      --max-time \"$TIMEOUT_SECONDS\" \"$url\"); then\n    echo \"000 none\"\n    return\n  fi\n  # An empty content type (common on a bare 404) would leave nothing after the code.\n  [[ \"$out\" == *\" \"?* ]] || out=\"${out%% *} none\"\n  echo \"$out\"\n}\n\n# playground_expectation -> \"enabled\" in development, \"disabled\" in production.\n# Public deployments should set disabled_endpoints=[\"playground\"].\nplayground_expectation() {\n  if [[ \"$ENVIRONMENT\" == \"production\" ]]; then echo disabled; else echo enabled; fi\n}\n"
+    },
+    {
+     "path": "scripts/smoke_playground.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\n# Check the playground on every route against the environment's policy.\nset -euo pipefail\nDIR=\"$(cd \"$(dirname \"$0\")\" && pwd)\"\nsource \"$DIR/config.sh\"\nsource \"$DIR/lib.sh\"\n\nexpect=$(playground_expectation)\nfailures=0\necho \"env=$ENVIRONMENT base=$BASE_URL expecting playground: $expect\"\n\nfor route in \"${ROUTES[@]}\"; do\n  read -r code ctype <<< \"$(playground_probe \"$route\")\"\n  url=$(playground_url \"$route\")\n\n  if [[ \"$code\" == \"000\" ]]; then\n    echo \"FAIL $url  server unreachable\"\n    failures=$((failures + 1))\n    continue\n  fi\n\n  if [[ \"$expect\" == \"enabled\" ]]; then\n    # In development the playground must answer with an HTML page.\n    if [[ \"$code\" == \"200\" && \"$ctype\" == text/html* ]]; then\n      echo \"PASS $url  200 html\"\n    else\n      echo \"FAIL $url  got $code $ctype, expected 200 text/html\"\n      failures=$((failures + 1))\n    fi\n  else\n    # In production a 200 means the playground is publicly exposed.\n    if [[ \"$code\" == \"404\" ]]; then\n      echo \"PASS $url  404 (disabled)\"\n    else\n      echo \"FAIL $url  got $code: add disabled_endpoints=[\\\"playground\\\"]\"\n      failures=$((failures + 1))\n    fi\n  fi\ndone\n\nif (( failures > 0 )); then\n  echo \"$failures route(s) failed\"\n  exit 1\nfi\necho \"all ${#ROUTES[@]} routes OK\"\n"
+    },
+    {
+     "path": "scripts/open_playground.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\n# Open a route's playground in the browser, but only outside production.\nset -euo pipefail\nDIR=\"$(cd \"$(dirname \"$0\")\" && pwd)\"\nsource \"$DIR/config.sh\"\nsource \"$DIR/lib.sh\"\n\nif [[ \"$(playground_expectation)\" == \"disabled\" ]]; then\n  echo \"refusing: the playground is disabled in $ENVIRONMENT\" >&2\n  exit 1\nfi\n\nroute=\"${1:-${ROUTES[0]}}\"\nurl=$(playground_url \"$route\")\nread -r code ctype <<< \"$(playground_probe \"$route\")\"\n\nif [[ \"$code\" != \"200\" ]]; then\n  echo \"cannot open $url (HTTP $code). Is the server running and the route mounted?\" >&2\n  exit 2\nfi\n\necho \"opening $url\"\nif command -v open >/dev/null 2>&1; then\n  open \"$url\"\nelse\n  xdg-open \"$url\" >/dev/null 2>&1 &\nfi\n"
+    }
+   ],
+   "run": "bash scripts/smoke_playground.sh",
+   "output": "env=development base=http://localhost:8000 expecting playground: enabled\nPASS http://localhost:8000/joke/playground/  200 html\nPASS http://localhost:8000/summarize/playground/  200 html\nPASS http://localhost:8000/chat/playground/  200 html\nall 3 routes OK"
+  },
+  "checkedAt": "2026-12-11T17:20:22.793Z"
+ },
  "include_callback_events": {
   "hard": {
    "title": "Stateless runnable with callback events and typed input",
@@ -684,6 +1046,94 @@
   },
   "checkedAt": "2026-12-05T05:45:41.394Z"
  },
+ "input_type and output_type": {
+  "hard": {
+   "title": "Typed RAG-style route with validation",
+   "summary": "Declares both input_type and output_type, once via with_types and once directly on add_routes, then checks the generated schemas and shows how invalid input is rejected.",
+   "files": [
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "from fastapi import FastAPI\nfrom fastapi.testclient import TestClient\nfrom langchain_core.runnables import RunnableLambda\nfrom langserve import add_routes\nfrom pydantic import BaseModel, Field\n\n\nclass Question(BaseModel):\n    question: str = Field(description=\"What to ask\")\n    top_k: int = 4\n\n\nclass Answer(BaseModel):\n    answer: str\n    sources: list[str]\n\n\n# A plain function over a dict: its inferred schema would be too loose on its own.\ndef answer(inp: dict) -> dict:\n    return {\n        \"answer\": f\"You asked: {inp['question']}\",\n        \"sources\": [f\"doc-{i}\" for i in range(inp[\"top_k\"])],\n    }\n\n\nchain = RunnableLambda(answer)\napp = FastAPI()\n\n# Option 1: the types travel with the runnable itself.\nadd_routes(app, chain.with_types(input_type=Question, output_type=Answer), path=\"/rag\")\n# Option 2: the types are declared at the route level instead.\nadd_routes(app, chain, path=\"/rag-explicit\", input_type=Question, output_type=Answer)\n\nclient = TestClient(app)\n\nfor path in (\"/rag\", \"/rag-explicit\"):\n    schema = client.get(f\"{path}/input_schema\").json()\n    out = client.get(f\"{path}/output_schema\").json()\n    print(path, \"input:\", schema[\"title\"], sorted(schema[\"properties\"]), \"output:\", out[\"title\"])\n\n# top_k is omitted, so the model's default (4) is used.\nok = client.post(\"/rag/invoke\", json={\"input\": {\"question\": \"What is LangServe?\"}})\nprint(\"default top_k:\", ok.status_code, ok.json()[\"output\"])\n\nok2 = client.post(\"/rag-explicit/invoke\", json={\"input\": {\"question\": \"Hi\", \"top_k\": 2}})\nprint(\"top_k=2:\", ok2.status_code, ok2.json()[\"output\"][\"sources\"])\n\n# Edge cases: these requests never reach the function because the Question model rejects them.\nbad_inputs = {\n    \"missing question\": {\"top_k\": 1},\n    \"top_k not an int\": {\"question\": \"Hi\", \"top_k\": \"many\"},\n}\nfor label, payload in bad_inputs.items():\n    r = client.post(\"/rag/invoke\", json={\"input\": payload})\n    print(f\"{label}: {r.status_code}\")\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "/rag input: Question ['question', 'top_k'] output: Answer\n/rag-explicit input: Question ['question', 'top_k'] output: Answer\ndefault top_k: 200 {'answer': 'You asked: What is LangServe?', 'sources': ['doc-0', 'doc-1', 'doc-2', 'doc-3']}\ntop_k=2: 200 ['doc-0', 'doc-1']\nmissing question: 422\ntop_k not an int: 422"
+  },
+  "complex": {
+   "title": "Support ticket triage service",
+   "summary": "A small project where Pydantic input and output types turn a dict-based pipeline into two typed LangServe routes, with tests that cover the schemas, the results, and how bad input is rejected.",
+   "files": [
+    {
+     "path": "app/schemas.py",
+     "lang": "py",
+     "code": "from pydantic import BaseModel, Field\n\n\nclass Ticket(BaseModel):\n    subject: str = Field(description=\"Short ticket title\")\n    body: str = Field(description=\"Full customer message\")\n    # Bounds are enforced before the chain runs.\n    max_articles: int = Field(default=2, ge=1, le=5, description=\"Help articles to attach\")\n\n\nclass Triage(BaseModel):\n    category: str\n    priority: str\n    articles: list[str]\n"
+    },
+    {
+     "path": "app/chain.py",
+     "lang": "py",
+     "code": "from langchain_core.runnables import RunnableLambda\n\nKNOWLEDGE_BASE = {\n    \"billing\": [\"Refund policy\", \"Updating your card\", \"Reading your invoice\"],\n    \"login\": [\"Reset your password\", \"Setting up 2FA\"],\n    \"general\": [\"Contact support\"],\n}\n\n\ndef classify(ticket: dict) -> dict:\n    text = f\"{ticket['subject']} {ticket['body']}\".lower()\n    if any(w in text for w in (\"invoice\", \"refund\", \"charge\")):\n        category = \"billing\"\n    elif any(w in text for w in (\"password\", \"login\", \"locked\")):\n        category = \"login\"\n    else:\n        category = \"general\"\n    priority = \"high\" if \"urgent\" in text else \"normal\"\n    return {**ticket, \"category\": category, \"priority\": priority}\n\n\ndef attach_articles(ticket: dict) -> dict:\n    articles = KNOWLEDGE_BASE[ticket[\"category\"]][: ticket[\"max_articles\"]]\n    return {\"category\": ticket[\"category\"], \"priority\": ticket[\"priority\"], \"articles\": articles}\n\n\n# Dict in and dict out: the inferred schema says little, so the server adds explicit types.\ntriage_chain = RunnableLambda(classify) | RunnableLambda(attach_articles)\npriority_chain = RunnableLambda(classify) | RunnableLambda(lambda t: t[\"priority\"])\n"
+    },
+    {
+     "path": "app/server.py",
+     "lang": "py",
+     "code": "from fastapi import FastAPI\nfrom langserve import add_routes\n\nfrom app.chain import priority_chain, triage_chain\nfrom app.schemas import Ticket, Triage\n\napp = FastAPI(title=\"Ticket triage\")\n\n# The types stay attached to the runnable, so any other server reusing it gets them too.\nadd_routes(\n    app,\n    triage_chain.with_types(input_type=Ticket, output_type=Triage),\n    path=\"/triage\",\n)\n\n# Route-level types: same input model, and a plain str output type.\nadd_routes(app, priority_chain, path=\"/priority\", input_type=Ticket, output_type=str)\n\nif __name__ == \"__main__\":\n    import uvicorn\n\n    uvicorn.run(app, host=\"127.0.0.1\", port=8000)\n"
+    },
+    {
+     "path": "tests/test_routes.py",
+     "lang": "py",
+     "code": "from fastapi.testclient import TestClient\n\nfrom app.server import app\n\nclient = TestClient(app)\n\n\ndef test_schemas_come_from_pydantic_models():\n    inp = client.get(\"/triage/input_schema\").json()\n    out = client.get(\"/triage/output_schema\").json()\n    assert inp[\"title\"] == \"Ticket\"\n    assert set(inp[\"properties\"]) == {\"subject\", \"body\", \"max_articles\"}\n    assert out[\"title\"] == \"Triage\"\n    assert client.get(\"/priority/output_schema\").json()[\"type\"] == \"string\"\n\n\ndef test_billing_ticket_uses_default_article_count():\n    r = client.post(\"/triage/invoke\", json={\"input\": {\"subject\": \"Refund\", \"body\": \"Double charge\"}})\n    assert r.status_code == 200\n    assert r.json()[\"output\"] == {\n        \"category\": \"billing\",\n        \"priority\": \"normal\",\n        \"articles\": [\"Refund policy\", \"Updating your card\"],\n    }\n\n\ndef test_urgent_login_ticket():\n    payload = {\"subject\": \"URGENT\", \"body\": \"Account locked\", \"max_articles\": 1}\n    r = client.post(\"/triage/invoke\", json={\"input\": payload})\n    assert r.json()[\"output\"][\"articles\"] == [\"Reset your password\"]\n    p = client.post(\"/priority/invoke\", json={\"input\": payload})\n    assert p.json()[\"output\"] == \"high\"\n\n\ndef test_out_of_range_max_articles_is_rejected():\n    payload = {\"subject\": \"Hi\", \"body\": \"Question\", \"max_articles\": 9}\n    assert client.post(\"/triage/invoke\", json={\"input\": payload}).status_code == 422\n\n\ndef test_missing_body_is_rejected():\n    r = client.post(\"/priority/invoke\", json={\"input\": {\"subject\": \"Hi\"}})\n    assert r.status_code == 422\n"
+    }
+   ],
+   "run": "python -m pytest -q tests/test_routes.py",
+   "output": ".....                                                                    [100%]\n5 passed in 1.21s"
+  },
+  "checkedAt": "2026-12-11T17:20:58.078Z"
+ },
+ "langchain app new": {
+  "hard": {
+   "title": "Guarded scaffold-and-serve script",
+   "summary": "Wraps langchain app new with an optional --package template and a validated --port for langchain serve, and checks for a missing CLI, an existing folder and a missing app/server.py before serving.",
+   "files": [
+    {
+     "path": "scaffold.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\n# Usage: ./scaffold.sh <name> [template] [port]\nset -euo pipefail\n\nNAME=\"${1:-}\"\nTEMPLATE=\"${2:-}\"\nPORT=\"${3:-8000}\"\n\nif [[ -z \"$NAME\" ]]; then\n  echo \"usage: $0 <name> [template] [port]\" >&2\n  exit 64\nfi\n\n# The CLI comes from the langchain-cli package, not from langchain itself.\nif ! command -v langchain >/dev/null 2>&1; then\n  echo \"error: langchain CLI not found. Install it: pip install -U langchain-cli\" >&2\n  exit 1\nfi\n\n# --port is an int, so reject anything else before we scaffold.\nif ! [[ \"$PORT\" =~ ^[0-9]+$ ]] || (( PORT < 1 || PORT > 65535 )); then\n  echo \"error: port must be an integer between 1 and 65535 (got '$PORT')\" >&2\n  exit 1\nfi\n\n# <name> becomes the project folder; never scaffold on top of existing work.\nif [[ -e \"$NAME\" ]]; then\n  echo \"error: '$NAME' already exists, pick another project name\" >&2\n  exit 1\nfi\n\nif [[ -n \"$TEMPLATE\" ]]; then\n  echo \"==> Creating '$NAME' with template '$TEMPLATE'\"\n  langchain app new \"$NAME\" --package \"$TEMPLATE\"\nelse\n  echo \"==> Creating empty project '$NAME'\"\n  langchain app new \"$NAME\"\nfi\n\n# The scaffold should contain a FastAPI server that uses add_routes.\nif [[ ! -f \"$NAME/app/server.py\" ]]; then\n  echo \"error: scaffold incomplete, $NAME/app/server.py missing\" >&2\n  exit 1\nfi\n\necho \"==> Project layout:\"\nls -1 \"$NAME\"\necho \"==> Route registration in app/server.py:\"\ngrep -n \"add_routes\" \"$NAME/app/server.py\" || echo \"(no add_routes call yet)\"\n\necho \"==> Serving on http://localhost:$PORT\"\ncd \"$NAME\"\n# exec replaces this shell, so Ctrl+C stops the server cleanly.\nexec langchain serve --port \"$PORT\"\n"
+    }
+   ],
+   "run": "bash scaffold.sh pirate-api pirate-speak 8001",
+   "output": "==> Creating 'pirate-api' with template 'pirate-speak'\n==> Project layout:\nDockerfile\nREADME.md\napp\npackages\npyproject.toml\n==> Route registration in app/server.py:\n1:from langserve import add_routes\n==> Serving on http://localhost:8001\nINFO:     Uvicorn running on http://127.0.0.1:8001 (Press CTRL+C to quit)"
+  },
+  "complex": {
+   "title": "Config-driven LangServe project bootstrap with smoke test",
+   "summary": "Splits project creation, serving and a startup smoke check into a small toolkit driven by one config file, so the same langchain app new / langchain serve settings are reused by every step.",
+   "files": [
+    {
+     "path": "project.env",
+     "lang": "bash",
+     "code": "# Shared settings for every script in bin/.\n# Project folder passed to: langchain app new <name>\nPROJECT_NAME=\"joke-api\"\n# Optional template passed as --package; leave empty for a bare app.\nPROJECT_TEMPLATE=\"pirate-speak\"\n# Port passed to: langchain serve --port <port>\nSERVE_PORT=8000\n# How long the smoke test waits for the server to come up.\nSMOKE_TIMEOUT_SECONDS=30\n"
+    },
+    {
+     "path": "bin/new-project.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\n# Creates the LangServe scaffold described in project.env.\nset -euo pipefail\nROOT=\"$(cd \"$(dirname \"$0\")/..\" && pwd)\"\nsource \"$ROOT/project.env\"\ncd \"$ROOT\"\n\nif ! command -v langchain >/dev/null 2>&1; then\n  echo \"Installing langchain-cli...\"\n  pip install -U langchain-cli\nfi\n\nif [[ -d \"$PROJECT_NAME\" ]]; then\n  echo \"'$PROJECT_NAME' already exists; skipping scaffold.\"\n  exit 0\nfi\n\n# Build the argument list so --package is only sent when a template is set.\nargs=(app new \"$PROJECT_NAME\")\nif [[ -n \"${PROJECT_TEMPLATE:-}\" ]]; then\n  args+=(--package \"$PROJECT_TEMPLATE\")\nfi\nlangchain \"${args[@]}\"\n\nfor f in app/server.py Dockerfile; do\n  if [[ ! -f \"$PROJECT_NAME/$f\" ]]; then\n    echo \"error: expected $PROJECT_NAME/$f in the scaffold\" >&2\n    exit 1\n  fi\ndone\necho \"Scaffolded $PROJECT_NAME (template: ${PROJECT_TEMPLATE:-none})\"\n"
+    },
+    {
+     "path": "bin/serve.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\n# Runs the scaffolded FastAPI app on the configured port.\nset -euo pipefail\nROOT=\"$(cd \"$(dirname \"$0\")/..\" && pwd)\"\nsource \"$ROOT/project.env\"\n\nif [[ ! -f \"$ROOT/$PROJECT_NAME/app/server.py\" ]]; then\n  echo \"error: run bin/new-project.sh first\" >&2\n  exit 1\nfi\n\ncd \"$ROOT/$PROJECT_NAME\"\nexec langchain serve --port \"$SERVE_PORT\"\n"
+    },
+    {
+     "path": "bin/dev.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\n# One-shot dev loop: scaffold, start the server, wait until it answers.\nset -euo pipefail\nROOT=\"$(cd \"$(dirname \"$0\")/..\" && pwd)\"\nsource \"$ROOT/project.env\"\n\n\"$ROOT/bin/new-project.sh\"\n\n# Start the server in the background and remember its PID.\n\"$ROOT/bin/serve.sh\" > \"$ROOT/serve.log\" 2>&1 &\nSERVER_PID=$!\n# Stop the server if the smoke test fails or the user hits Ctrl+C.\ntrap 'kill $SERVER_PID 2>/dev/null || true' INT TERM\n\nURL=\"http://localhost:$SERVE_PORT/docs\"\necho \"Waiting for $URL ...\"\nfor ((i = 0; i < SMOKE_TIMEOUT_SECONDS; i++)); do\n  # FastAPI serves its interactive docs at /docs once the app is up.\n  if curl -fs \"$URL\" >/dev/null; then\n    echo \"Server is up on port $SERVE_PORT (pid $SERVER_PID)\"\n    echo \"Logs: $ROOT/serve.log\"\n    wait \"$SERVER_PID\"\n    exit 0\n  fi\n  if ! kill -0 \"$SERVER_PID\" 2>/dev/null; then\n    echo \"error: server exited early, see serve.log\" >&2\n    tail -n 20 \"$ROOT/serve.log\" >&2\n    exit 1\n  fi\n  sleep 1\ndone\n\necho \"error: no response within ${SMOKE_TIMEOUT_SECONDS}s\" >&2\nkill \"$SERVER_PID\" 2>/dev/null || true\nexit 1\n"
+    }
+   ],
+   "run": "bash bin/dev.sh",
+   "output": "Scaffolded joke-api (template: pirate-speak)\nWaiting for http://localhost:8000/docs ...\nServer is up on port 8000 (pid 48213)\nLogs: /home/dev/langserve-toolkit/serve.log"
+  },
+  "checkedAt": "2026-12-11T17:21:17.675Z"
+ },
  "path": {
   "hard": {
    "title": "Guarded runnable routes with selected endpoints",
@@ -727,6 +1177,363 @@
    "output": "no key: 401\ninvoke: HELLO!\nbatch: ['A!', 'B!']\nwords: 3\nwords batch: 404\nschema: string\npublic: OPEN!"
   },
   "checkedAt": "2026-12-05T05:45:44.152Z"
+ },
+ "per_req_config_modifier": {
+  "hard": {
+   "title": "Bearer-token user identity with 401/403 handling",
+   "summary": "Uses a sync modifier that reads the user from a verified bearer token and overwrites any configurable user_id. It rejects missing tokens with 401 and unknown tokens with 403, then calls the route to show each outcome.",
+   "files": [
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "from fastapi import FastAPI, HTTPException, Request\nfrom fastapi.testclient import TestClient\nfrom langchain_core.runnables import RunnableConfig, RunnableLambda\nfrom langserve import add_routes\n\n# Token -> user. Stands in for the verification your auth layer performs.\nTOKENS = {\"tok-alice\": \"alice\", \"tok-bob\": \"bob\"}\n\n\ndef greet(text: str, config: RunnableConfig) -> str:\n    # The runnable trusts only what the modifier put into configurable.\n    user_id = config[\"configurable\"][\"user_id\"]\n    return f\"[{user_id}] you said: {text}\"\n\n\n# A plain (sync) function is accepted as well as an async one.\ndef with_verified_user(config: dict, request: Request) -> dict:\n    auth = request.headers.get(\"authorization\", \"\")\n    if not auth.startswith(\"Bearer \"):\n        raise HTTPException(401, \"missing bearer token\")\n    user_id = TOKENS.get(auth.removeprefix(\"Bearer \"))\n    if user_id is None:\n        raise HTTPException(403, \"unknown token\")\n    # Assign the value outright rather than setdefault on user_id, so the verified\n    # identity always replaces anything a client tried to supply.\n    config.setdefault(\"configurable\", {})[\"user_id\"] = user_id\n    return config\n\n\napp = FastAPI()\nadd_routes(\n    app,\n    RunnableLambda(greet),\n    path=\"/greet\",\n    per_req_config_modifier=with_verified_user,\n)\n\nclient = TestClient(app)\ncases = [\n    (\"alice\", {\"authorization\": \"Bearer tok-alice\"}),\n    (\"bob\", {\"authorization\": \"Bearer tok-bob\"}),\n    (\"no header\", {}),\n    (\"bad token\", {\"authorization\": \"Bearer tok-mallory\"}),\n]\n\nfor label, headers in cases:\n    resp = client.post(\"/greet/invoke\", json={\"input\": \"hello\"}, headers=headers)\n    body = resp.json()\n    # Successful runs return {\"output\": ...}; HTTPException returns {\"detail\": ...}.\n    result = body[\"output\"] if resp.status_code == 200 else body[\"detail\"]\n    print(f\"{label:<10} {resp.status_code} {result}\")\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "alice      200 [alice] you said: hello\nbob        200 [bob] you said: hello\nno header  401 missing bearer token\nbad token  403 unknown token"
+  },
+  "complex": {
+   "title": "Multi-tenant chat service with per-tenant model and sessions",
+   "summary": "Uses an async modifier that resolves the tenant from an API key and picks that tenant's model. It also attaches user and session IDs, rejects invalid requests, and keeps conversation history isolated per tenant, as the tests check.",
+   "files": [
+    {
+     "path": "src/tenants.py",
+     "lang": "py",
+     "code": "from dataclasses import dataclass\n\n\n@dataclass(frozen=True)\nclass Tenant:\n    tenant_id: str\n    model: str\n\n\n# API key -> tenant. In production this lookup would hit a key store.\nAPI_KEYS: dict[str, Tenant] = {\n    \"key-acme\": Tenant(\"acme\", \"gpt-4o-mini\"),\n    \"key-globex\": Tenant(\"globex\", \"claude-3-haiku\"),\n}\n\n\nasync def lookup_tenant(api_key: str) -> Tenant | None:\n    return API_KEYS.get(api_key)\n"
+    },
+    {
+     "path": "src/config_modifier.py",
+     "lang": "py",
+     "code": "import re\n\nfrom fastapi import HTTPException, Request\n\nfrom src.tenants import lookup_tenant\n\nSESSION_RE = re.compile(r\"^[A-Za-z0-9_-]{1,64}$\")\n\n\nasync def tenant_config(config: dict, request: Request) -> dict:\n    # The modifier can be async, so the tenant lookup is awaited here.\n    tenant = await lookup_tenant(request.headers.get(\"x-api-key\", \"\"))\n    if tenant is None:\n        raise HTTPException(401, \"invalid api key\")\n\n    # Your auth gateway sets x-user-id after it verifies the caller.\n    user_id = request.headers.get(\"x-user-id\")\n    if not user_id:\n        raise HTTPException(401, \"missing user\")\n\n    session_id = request.headers.get(\"x-session-id\", \"\")\n    if not SESSION_RE.match(session_id):\n        raise HTTPException(400, \"invalid x-session-id\")\n\n    # These values come from the server and overwrite any client-sent configurable values.\n    configurable = config.setdefault(\"configurable\", {})\n    configurable.update(\n        tenant_id=tenant.tenant_id,\n        model=tenant.model,\n        user_id=user_id,\n        session_id=session_id,\n    )\n    return config\n"
+    },
+    {
+     "path": "src/chain.py",
+     "lang": "py",
+     "code": "from collections import defaultdict\n\nfrom langchain_core.runnables import RunnableConfig, RunnableLambda\n\n# History is keyed by tenant + user + session, so equal session IDs never collide.\nHISTORY: dict[tuple[str, str, str], list[str]] = defaultdict(list)\n\n\ndef answer(question: str, config: RunnableConfig) -> dict:\n    c = config[\"configurable\"]\n    key = (c[\"tenant_id\"], c[\"user_id\"], c[\"session_id\"])\n    HISTORY[key].append(question)\n    return {\n        \"model\": c[\"model\"],\n        \"user\": c[\"user_id\"],\n        \"turn\": len(HISTORY[key]),\n        \"reply\": f\"echo: {question}\",\n    }\n\n\nchat_chain = RunnableLambda(answer)\n"
+    },
+    {
+     "path": "src/server.py",
+     "lang": "py",
+     "code": "from fastapi import FastAPI\nfrom langserve import add_routes\n\nfrom src.chain import chat_chain\nfrom src.config_modifier import tenant_config\n\napp = FastAPI(title=\"Multi-tenant chat\")\n\n# tenant_config runs on every request before chat_chain executes.\nadd_routes(app, chat_chain, path=\"/chat\", per_req_config_modifier=tenant_config)\n"
+    },
+    {
+     "path": "tests/test_server.py",
+     "lang": "py",
+     "code": "from fastapi.testclient import TestClient\n\nfrom src.server import app\n\nclient = TestClient(app)\n\n\ndef ask(question: str, api_key: str, user: str, session: str):\n    headers = {\"x-api-key\": api_key, \"x-user-id\": user, \"x-session-id\": session}\n    return client.post(\"/chat/invoke\", json={\"input\": question}, headers=headers)\n\n\ndef test_tenant_model_and_session_turns():\n    first = ask(\"hi\", \"key-acme\", \"alice\", \"s-turns\").json()[\"output\"]\n    second = ask(\"again\", \"key-acme\", \"alice\", \"s-turns\").json()[\"output\"]\n    assert first[\"model\"] == \"gpt-4o-mini\"\n    assert (first[\"turn\"], second[\"turn\"]) == (1, 2)\n\n\ndef test_tenants_are_isolated_with_same_session_id():\n    ask(\"hi\", \"key-acme\", \"alice\", \"shared\")\n    out = ask(\"hi\", \"key-globex\", \"alice\", \"shared\").json()[\"output\"]\n    assert out[\"model\"] == \"claude-3-haiku\"\n    assert out[\"turn\"] == 1\n\n\ndef test_invalid_api_key_rejected():\n    resp = ask(\"hi\", \"key-nope\", \"alice\", \"s1\")\n    assert resp.status_code == 401\n    assert resp.json()[\"detail\"] == \"invalid api key\"\n\n\ndef test_bad_session_id_rejected():\n    resp = ask(\"hi\", \"key-acme\", \"alice\", \"../etc/passwd\")\n    assert resp.status_code == 400\n"
+    }
+   ],
+   "run": "python -m pytest -q tests/test_server.py",
+   "output": "....                                                                     [100%]\n4 passed in 0.82s"
+  },
+  "checkedAt": "2026-12-11T17:20:57.917Z"
+ },
+ "playground_type": {
+  "hard": {
+   "title": "Chat and form playgrounds side by side with validation",
+   "summary": "Mounts one runnable with playground_type=\"chat\" (list-of-messages input, message output) and one with the \"default\" form, rejects values outside the Literal, handles an empty message list, and checks both playgrounds with a test client.",
+   "files": [
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "from typing import List, Union\n\nfrom fastapi import FastAPI\nfrom fastapi.testclient import TestClient\nfrom langchain_core.messages import AIMessage, HumanMessage, SystemMessage\nfrom langchain_core.runnables import RunnableLambda\nfrom langserve import add_routes\nfrom pydantic import BaseModel\n\nALLOWED = (\"default\", \"chat\")  # the only values the playground_type Literal accepts\n\n\nclass ChatInput(BaseModel):\n    # The chat playground needs the messages field typed as a list of messages\n    messages: List[Union[HumanMessage, AIMessage, SystemMessage]]\n\n\ndef reply(inp) -> AIMessage:\n    # LangServe may hand over a dict or the model itself, so handle both\n    msgs = inp[\"messages\"] if isinstance(inp, dict) else inp.messages\n    if not msgs:  # edge case: the chat window was submitted with no history\n        return AIMessage(content=\"No messages yet.\")\n    return AIMessage(content=f\"Echo: {msgs[-1].content} ({len(msgs)} message(s))\")\n\n\ndef mount(app, runnable, path, playground_type):\n    # Fail early instead of passing a value the Literal does not allow\n    if playground_type not in ALLOWED:\n        raise ValueError(f\"playground_type must be 'default' or 'chat', got {playground_type!r}\")\n    add_routes(app, runnable, path=path, playground_type=playground_type)\n\n\napp = FastAPI()\nchat_chain = RunnableLambda(reply).with_types(input_type=ChatInput, output_type=AIMessage)\nmount(app, chat_chain, \"/chat\", \"chat\")\n# A plain string-in/string-out runnable gets the default form playground\nshout = RunnableLambda(lambda s: s.upper()).with_types(input_type=str, output_type=str)\nmount(app, shout, \"/shout\", \"default\")\n\nclient = TestClient(app)\nbody = {\"input\": {\"messages\": [{\"type\": \"human\", \"content\": \"hi there\"}]}}\nprint(\"chat invoke ->\", client.post(\"/chat/invoke\", json=body).json()[\"output\"][\"content\"])\nempty = client.post(\"/chat/invoke\", json={\"input\": {\"messages\": []}})\nprint(\"empty chat ->\", empty.json()[\"output\"][\"content\"])\nprint(\"/chat/playground/ ->\", client.get(\"/chat/playground/\").status_code)\nprint(\"/shout/playground/ ->\", client.get(\"/shout/playground/\").status_code)\n\ntry:\n    mount(FastAPI(), shout, \"/bad\", \"chatbot\")\nexcept ValueError as err:\n    print(\"rejected:\", err)\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "chat invoke -> Echo: hi there (1 message(s))\nempty chat -> No messages yet.\n/chat/playground/ -> 200\n/shout/playground/ -> 200\nrejected: playground_type must be 'default' or 'chat', got 'chatbot'"
+  },
+  "complex": {
+   "title": "Helpdesk API with a chat support bot and a ticket triage form",
+   "summary": "A small FastAPI project where playground_type picks the right UI per feature: a chat window for the message-based support bot and a default form for the field-based ticket classifier, both covered by tests.",
+   "files": [
+    {
+     "path": "app/schemas.py",
+     "lang": "py",
+     "code": "from typing import List, Union\n\nfrom langchain_core.messages import AIMessage, HumanMessage, SystemMessage\nfrom pydantic import BaseModel, Field\n\n\nclass ChatInput(BaseModel):\n    # playground_type=\"chat\" expects the messages field typed as a list of messages\n    messages: List[Union[HumanMessage, AIMessage, SystemMessage]]\n\n\nclass TicketInput(BaseModel):\n    # These fields become inputs in the default (form) playground\n    subject: str = Field(description=\"Ticket subject line\")\n    body: str = Field(description=\"Full ticket text\")\n"
+    },
+    {
+     "path": "app/chains.py",
+     "lang": "py",
+     "code": "from langchain_core.messages import AIMessage\nfrom langchain_core.runnables import RunnableLambda\n\nfrom app.schemas import ChatInput, TicketInput\n\nFAQ = {\n    \"refund\": \"Refunds are processed within 5 business days.\",\n    \"password\": \"Use 'Forgot password' on the login page.\",\n    \"shipping\": \"Orders ship within 48 hours.\",\n}\n\n\ndef _field(inp, key):\n    # LangServe can pass either a dict or the pydantic model\n    return inp[key] if isinstance(inp, dict) else getattr(inp, key)\n\n\ndef support_reply(inp) -> AIMessage:\n    messages = _field(inp, \"messages\")\n    # Answer the most recent human turn; ignore system/AI history\n    question = next((m.content for m in reversed(messages) if m.type == \"human\"), \"\")\n    if not question:\n        return AIMessage(content=\"Hi! How can I help you today?\")\n    for keyword, answer in FAQ.items():\n        if keyword in question.lower():\n            return AIMessage(content=answer)\n    return AIMessage(content=\"I'll forward this to a human agent.\")\n\n\ndef classify_ticket(inp) -> str:\n    text = f\"{_field(inp, 'subject')} {_field(inp, 'body')}\".lower()\n    if any(w in text for w in (\"refund\", \"charge\", \"invoice\")):\n        return \"billing\"\n    if any(w in text for w in (\"password\", \"login\")):\n        return \"account\"\n    return \"general\"\n\n\n# Message list in, message out: suitable for the chat playground\nsupport_chain = RunnableLambda(support_reply).with_types(input_type=ChatInput, output_type=AIMessage)\n# Structured fields in, string out: suited to the default form playground\nticket_chain = RunnableLambda(classify_ticket).with_types(input_type=TicketInput, output_type=str)\n"
+    },
+    {
+     "path": "app/server.py",
+     "lang": "py",
+     "code": "from fastapi import FastAPI\nfrom langserve import add_routes\n\nfrom app.chains import support_chain, ticket_chain\n\napp = FastAPI(title=\"Helpdesk\")\n\n# Chat window at /support/playground/\nadd_routes(app, support_chain, path=\"/support\", playground_type=\"chat\")\n# Schema-driven form at /triage/playground/\nadd_routes(app, ticket_chain, path=\"/triage\", playground_type=\"default\")\n\nif __name__ == \"__main__\":\n    import uvicorn\n\n    uvicorn.run(app, host=\"0.0.0.0\", port=8000)\n"
+    },
+    {
+     "path": "tests/test_server.py",
+     "lang": "py",
+     "code": "import pytest\nfrom fastapi.testclient import TestClient\n\nfrom app.server import app\n\nclient = TestClient(app)\n\n\ndef test_support_answers_last_human_message():\n    body = {\"input\": {\"messages\": [\n        {\"type\": \"system\", \"content\": \"Be brief.\"},\n        {\"type\": \"human\", \"content\": \"How do I get a refund?\"},\n    ]}}\n    out = client.post(\"/support/invoke\", json=body).json()[\"output\"]\n    assert out[\"content\"] == \"Refunds are processed within 5 business days.\"\n\n\ndef test_support_handles_empty_history():\n    out = client.post(\"/support/invoke\", json={\"input\": {\"messages\": []}}).json()[\"output\"]\n    assert out[\"content\"] == \"Hi! How can I help you today?\"\n\n\ndef test_triage_classifies_ticket():\n    body = {\"input\": {\"subject\": \"Can't login\", \"body\": \"Reset my password please\"}}\n    assert client.post(\"/triage/invoke\", json=body).json()[\"output\"] == \"account\"\n\n\n@pytest.mark.parametrize(\"path\", [\"/support/playground/\", \"/triage/playground/\"])\ndef test_playgrounds_are_served(path):\n    # Each route serves its playground at {path}/playground/\n    assert client.get(path).status_code == 200\n"
+    }
+   ],
+   "run": "python -m pytest -q tests/test_server.py",
+   "output": ".....                                                                    [100%]\n5 passed in 0.84s"
+  },
+  "checkedAt": "2026-12-11T17:21:07.528Z"
+ },
+ "POST /batch": {
+  "hard": {
+   "title": "Chunked joke batches with per-input config and validation",
+   "summary": "Splits many inputs into small /batch requests, sends the array form of `config` (one config per input), checks the HTTP status and output count, and pairs each output with its input and run id.",
+   "files": [
+    {
+     "path": "batch_jokes.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\n# Usage: ./batch_jokes.sh [topic ...]   (needs curl and jq)\nset -euo pipefail\n\nBASE_URL=\"${BASE_URL:-http://localhost:8000/joke}\"\n# Keep batches small: they are bounded by the model's rate limits.\nBATCH_SIZE=\"${BATCH_SIZE:-2}\"\n# The config object that is copied once per input. The default is an empty config.\nCONFIG_JSON=\"${CONFIG_JSON:-}\"\n[[ -z \"$CONFIG_JSON\" ]] && CONFIG_JSON='{}'\n\ntopics=(\"$@\")\nif (( ${#topics[@]} == 0 )); then topics=(cats compilers coffee \"tax law\"); fi\n\nrun_batch() {\n  local body resp status payload got\n  # Build the body. \"config\" is an array with one config per input.\n  body=$(jq -n --argjson cfg \"$CONFIG_JSON\" \\\n    '$ARGS.positional | {inputs: map({topic: .}), config: [range(length) | $cfg]}' --args \"$@\")\n  resp=$(curl -s -w '\\n%{http_code}' \"$BASE_URL/batch\" \\\n    -H 'Content-Type: application/json' -d \"$body\") || { echo \"connection to $BASE_URL failed\" >&2; return 1; }\n  status=${resp##*$'\\n'}   # the last line is the HTTP status code\n  payload=${resp%$'\\n'*}   # everything before it is the JSON body\n  if [[ \"$status\" != 200 ]]; then\n    echo \"batch failed: HTTP $status: $payload\" >&2; return 1\n  fi\n  got=$(jq '.output | length' <<<\"$payload\")\n  if (( got != $# )); then\n    echo \"expected $# outputs, got $got\" >&2; return 1\n  fi\n  # Outputs come back in input order, so index i matches topic i and run_ids[i].\n  jq -r '$ARGS.positional as $t | .output as $o | .metadata.run_ids as $r\n    | range($o | length)\n    | \"\\($t[.]) [run \\($r[.])]: \\($o[.] | if type == \"object\" then .content else . end)\"' \\\n    --args \"$@\" <<<\"$payload\"\n}\n\nfailed=0\nfor (( i = 0; i < ${#topics[@]}; i += BATCH_SIZE )); do\n  chunk=(\"${topics[@]:i:BATCH_SIZE}\")\n  echo \"== batch $(( i / BATCH_SIZE + 1 )) (${#chunk[@]} inputs)\"\n  run_batch \"${chunk[@]}\" || failed=$(( failed + 1 ))\ndone\n\n(( failed == 0 )) || { echo \"$failed batch(es) failed\" >&2; exit 1; }\n"
+    }
+   ],
+   "run": "bash batch_jokes.sh cats compilers coffee",
+   "output": "== batch 1 (2 inputs)\ncats [run 3f1c2a9e-8b7d-4e21-9c55-0a6d2b1f7e43]: Why did the cat sit on the computer? To keep an eye on the mouse.\ncompilers [run 9a0e7d41-2c6b-4f88-b1d3-5e7f6a2c8d10]: I told the compiler a joke. It threw an error before I got to the punchline.\n== batch 2 (1 inputs)\ncoffee [run c27b5e10-4d93-4a6f-8e21-7b0c9d3f1a56]: Decaf? No thanks, I prefer my coffee with a sense of purpose."
+  },
+  "complex": {
+   "title": "Markdown joke report generator backed by /batch",
+   "summary": "Splits the code into a reusable /batch client library. The client omits `config` when it is empty and retries on 429 and 5xx responses. A config-driven report script turns batched outputs into a Markdown file, and an offline test checks the request bodies.",
+   "files": [
+    {
+     "path": "config.json",
+     "lang": "json",
+     "code": "{\n  \"base_url\": \"http://localhost:8000/joke\",\n  \"batch_size\": 2,\n  \"config\": {},\n  \"topics\": [\"cats\", \"compilers\", \"coffee\", \"tax law\", \"git\"]\n}\n"
+    },
+    {
+     "path": "lib/langserve.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\n# Small client for a LangServe route's POST {path}/batch endpoint.\n\n# ls_build_body INPUTS_JSON CONFIG_JSON\n# CONFIG_JSON may be one object (applies to all inputs) or an array (one per input).\n# \"config\" is optional, so an empty object leaves it out of the body.\nls_build_body() {\n  jq -cn --argjson inputs \"$1\" --argjson cfg \"$2\" \\\n    '{inputs: $inputs} + (if $cfg == {} then {} else {config: $cfg} end)'\n}\n\n# ls_batch URL INPUTS_JSON CONFIG_JSON -> prints the response JSON on success\nls_batch() {\n  local url=$1 inputs=$2 cfg=$3 tmp status attempt want got\n  tmp=$(mktemp)\n  want=$(jq 'length' <<<\"$inputs\")\n  for attempt in 1 2 3; do\n    status=$(curl -s -o \"$tmp\" -w '%{http_code}' \"$url/batch\" \\\n      -H 'Content-Type: application/json' -d \"$(ls_build_body \"$inputs\" \"$cfg\")\") || status=000\n    case \"$status\" in\n      200)\n        got=$(jq '.output | length' \"$tmp\")\n        if (( got != want )); then\n          echo \"ls_batch: expected $want outputs, got $got\" >&2; rm -f \"$tmp\"; return 1\n        fi\n        cat \"$tmp\"; rm -f \"$tmp\"; return 0 ;;\n      429|5*|000)\n        # Rate limited, server error or no connection: back off, then retry the whole batch.\n        echo \"ls_batch: HTTP $status (attempt $attempt), retrying\" >&2\n        sleep $(( attempt * 2 )) ;;\n      *)\n        echo \"ls_batch: HTTP $status: $(cat \"$tmp\")\" >&2; rm -f \"$tmp\"; return 1 ;;\n    esac\n  done\n  rm -f \"$tmp\"; echo \"ls_batch: giving up after 3 attempts\" >&2; return 1\n}\n"
+    },
+    {
+     "path": "bin/joke_report.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\n# Usage: bash bin/joke_report.sh [config.json]\nset -euo pipefail\ncd \"$(dirname \"$0\")/..\"\nsource lib/langserve.sh\n\nCONFIG_FILE=${1:-config.json}\nbase=$(jq -r '.base_url' \"$CONFIG_FILE\")\nsize=$(jq -r '.batch_size // 2' \"$CONFIG_FILE\")\ncfg=$(jq -c '.config // {}' \"$CONFIG_FILE\")\nmapfile -t topics < <(jq -r '.topics[]' \"$CONFIG_FILE\")\n\nout=reports/jokes.md\nmkdir -p reports\nprintf '# Joke report\\n\\n' > \"$out\"\n\nok=0 failed=0\nfor (( i = 0; i < ${#topics[@]}; i += size )); do\n  chunk=(\"${topics[@]:i:size}\")\n  inputs=$(jq -cn '$ARGS.positional | map({topic: .})' --args \"${chunk[@]}\")\n  if ! payload=$(ls_batch \"$base\" \"$inputs\" \"$cfg\"); then\n    failed=$(( failed + ${#chunk[@]} ))\n    printf -- '- _batch failed: %s_\\n' \"${chunk[*]}\" >> \"$out\"\n    continue\n  fi\n  # The order of the outputs matches the inputs, so each joke is paired with its topic and run id.\n  jq -r '$ARGS.positional as $t | .metadata.run_ids as $r | .output\n    | to_entries[]\n    | \"## \\($t[.key])\\n\\n\\(.value | if type == \"object\" then .content else . end)\\n\\n<sub>run \\($r[.key])</sub>\\n\"' \\\n    --args \"${chunk[@]}\" <<<\"$payload\" >> \"$out\"\n  ok=$(( ok + ${#chunk[@]} ))\n  echo \"batch $(( i / size + 1 )): ${chunk[*]} ok\"\ndone\n\necho \"wrote $out: $ok jokes, $failed failed\"\n(( failed == 0 ))\n"
+    },
+    {
+     "path": "tests/test_body.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\n# Offline test of the request bodies: no server needed.\nset -euo pipefail\ncd \"$(dirname \"$0\")/..\"\nsource lib/langserve.sh\n\nassert_eq() {\n  if [[ \"$1\" != \"$2\" ]]; then echo \"FAIL: $3: got '$1' want '$2'\" >&2; exit 1; fi\n  echo \"ok - $3\"\n}\n\ninputs='[{\"topic\":\"cats\"},{\"topic\":\"git\"}]'\n\nassert_eq \"$(ls_build_body \"$inputs\" '{}')\" \\\n  '{\"inputs\":[{\"topic\":\"cats\"},{\"topic\":\"git\"}]}' \"empty config is omitted\"\n\nassert_eq \"$(ls_build_body \"$inputs\" '[{},{}]' | jq -c '.config | length')\" \\\n  '2' \"per-input config array is kept\"\n\nassert_eq \"$(ls_build_body \"$inputs\" '{\"configurable\":{}}' | jq -c '.config')\" \\\n  '{\"configurable\":{}}' \"single config object is kept\"\n"
+    }
+   ],
+   "run": "bash bin/joke_report.sh config.json",
+   "output": "batch 1: cats compilers ok\nbatch 2: coffee tax law ok\nbatch 3: git ok\nwrote reports/jokes.md: 5 jokes, 0 failed"
+  },
+  "checkedAt": "2026-12-11T17:19:47.832Z"
+ },
+ "POST /invoke": {
+  "hard": {
+   "title": "Invoke with config, tags and 422 handling",
+   "summary": "Builds the full /invoke body (input, config.configurable, config.tags, kwargs), checks the HTTP status, prints the output with its run_id, and on a 422 shows the expected input_schema.",
+   "files": [
+    {
+     "path": "invoke.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\n# Calls a LangServe runnable through POST {path}/invoke and handles the status codes.\nset -euo pipefail\n\nBASE_URL=\"${BASE_URL:-http://localhost:8000/joke}\"\n# Only keys the server allows in config_keys are applied; others are ignored.\nCONFIGURABLE=\"${CONFIGURABLE:-}\"\n[[ -z \"$CONFIGURABLE\" ]] && CONFIGURABLE='{}'\n\ninvoke() {\n  local input=\"$1\" body tmp status\n  # Body shape from the card: { input, config?: { configurable, tags }, kwargs? }\n  body=$(jq -n --argjson input \"$input\" --argjson c \"$CONFIGURABLE\" \\\n    '{input: $input, config: {configurable: $c, tags: [\"cli\", \"hard-example\"]}, kwargs: {}}')\n  tmp=$(mktemp)\n  # -w prints only the status code; the body goes to the temp file.\n  if ! status=$(curl -s -o \"$tmp\" -w '%{http_code}' -X POST \"$BASE_URL/invoke\" \\\n      -H 'Content-Type: application/json' -d \"$body\"); then\n    echo \"error: cannot reach $BASE_URL\" >&2\n    rm -f \"$tmp\"; exit 2\n  fi\n\n  case \"$status\" in\n    200)\n      echo \"output: $(jq -c '.output' \"$tmp\")\"\n      echo \"run_id: $(jq -r '.metadata.run_id' \"$tmp\")\"\n      ;;\n    422)\n      # The input did not match GET {path}/input_schema, so show what is required.\n      echo \"422: input $input does not match the input schema\" >&2\n      echo \"required fields: $(curl -s \"$BASE_URL/input_schema\" | jq -c '.required')\" >&2\n      ;;\n    *)\n      echo \"unexpected HTTP $status: $(cat \"$tmp\")\" >&2\n      ;;\n  esac\n  rm -f \"$tmp\"\n}\n\nTOPIC=\"${1:-databases}\"\ninvoke \"$(jq -n --arg t \"$TOPIC\" '{topic: $t}')\"\n# A misspelled key, sent on purpose to show the 422 path.\ninvoke '{\"topik\": \"oops\"}'\n"
+    }
+   ],
+   "run": "bash invoke.sh databases",
+   "output": "output: \"Why did the database administrator leave his wife? She had one-to-many relationships.\"\nrun_id: 3f2a9c1e-7b4d-4e8a-9f61-0c5d2b8e1a47\n422: input {\"topik\": \"oops\"} does not match the input schema\nrequired fields: [\"topic\"]"
+  },
+  "complex": {
+   "title": "Nightly joke digest built from LangServe /invoke",
+   "summary": "Wraps /invoke in a reusable shell client that maps 200, 422 and network failures to exit codes, then uses it to build a markdown digest with run_ids for tracing, plus a smoke test for the success and schema-error cases.",
+   "files": [
+    {
+     "path": "config.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\n# Shared settings for the digest job and the smoke test.\nJOKE_URL=\"${JOKE_URL:-http://localhost:8000/joke}\"\nTOPICS=(\"databases\" \"kubernetes\" \"regex\")\n# Tags label these runs so they can be found in traces.\nRUN_TAGS='[\"digest\", \"nightly\"]'\n# Applied only for keys listed in the server's config_keys.\nCONFIGURABLE='{}'\nDIGEST_FILE=\"${DIGEST_FILE:-digest.md}\"\n"
+    },
+    {
+     "path": "lib/langserve.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\n# Small client for LangServe's POST {path}/invoke.\n# Usage: langserve_invoke <path_url> <input_json> [config_json]\n# Prints the response body. Exit status: 0 = 200, 3 = 422 (schema mismatch),\n# 4 = any other HTTP error, 5 = server unreachable.\nlangserve_invoke() {\n  local url=\"$1\" input=\"$2\" config=\"${3:-}\"\n  [[ -z \"$config\" ]] && config='{\"tags\": []}'\n  local body tmp status\n  body=$(jq -n --argjson input \"$input\" --argjson config \"$config\" \\\n    '{input: $input, config: $config, kwargs: {}}')\n  tmp=$(mktemp)\n  if ! status=$(curl -s -o \"$tmp\" -w '%{http_code}' -X POST \"$url/invoke\" \\\n      -H 'Content-Type: application/json' -d \"$body\"); then\n    rm -f \"$tmp\"\n    return 5\n  fi\n  cat \"$tmp\"\n  rm -f \"$tmp\"\n  case \"$status\" in\n    200) return 0 ;;\n    422) return 3 ;;\n    *) return 4 ;;\n  esac\n}\n\n# Returns the schema that /invoke inputs must match. Useful when debugging a 422.\nlangserve_input_schema() {\n  curl -s \"$1/input_schema\"\n}\n"
+    },
+    {
+     "path": "digest.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\n# Builds a markdown digest with one joke per topic, each tagged with its run_id.\nset -euo pipefail\ncd \"$(dirname \"$0\")\"\nsource ./config.sh\nsource ./lib/langserve.sh\n\nconfig=$(jq -n --argjson tags \"$RUN_TAGS\" --argjson c \"$CONFIGURABLE\" \\\n  '{configurable: $c, tags: $tags}')\n\nprintf '# Joke digest %s\\n\\n' \"$(date +%F)\" > \"$DIGEST_FILE\"\nok=0\nfailed=0\n\nfor topic in \"${TOPICS[@]}\"; do\n  input=$(jq -n --arg t \"$topic\" '{topic: $t}')\n  # The '|| rc=$?' keeps set -e from stopping the loop on a non-zero status.\n  rc=0\n  resp=$(langserve_invoke \"$JOKE_URL\" \"$input\" \"$config\") || rc=$?\n  case $rc in\n    0)\n      joke=$(jq -r '.output' <<<\"$resp\")\n      run_id=$(jq -r '.metadata.run_id' <<<\"$resp\")\n      printf '## %s\\n\\n%s\\n\\n_run_id: %s_\\n\\n' \"$topic\" \"$joke\" \"$run_id\" >> \"$DIGEST_FILE\"\n      echo \"ok   $topic ($run_id)\"\n      ok=$((ok + 1))\n      ;;\n    3)\n      echo \"skip $topic: input rejected (422), schema requires $(langserve_input_schema \"$JOKE_URL\" | jq -c '.required')\" >&2\n      failed=$((failed + 1))\n      ;;\n    5)\n      echo \"error: server unreachable at $JOKE_URL\" >&2\n      exit 2\n      ;;\n    *)\n      echo \"fail $topic: $resp\" >&2\n      failed=$((failed + 1))\n      ;;\n  esac\ndone\n\necho \"wrote $DIGEST_FILE: $ok ok, $failed failed\"\n# The job exits non-zero when any topic failed.\n[[ $failed -eq 0 ]]\n"
+    },
+    {
+     "path": "tests/smoke.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\n# Smoke test: one valid invoke must return a run_id, and bad input must give a 422.\nset -euo pipefail\ncd \"$(dirname \"$0\")/..\"\nsource ./config.sh\nsource ./lib/langserve.sh\n\nrc=0\nresp=$(langserve_invoke \"$JOKE_URL\" '{\"topic\": \"testing\"}') || rc=$?\nif [[ $rc -eq 0 && -n \"$(jq -r '.metadata.run_id // empty' <<<\"$resp\")\" ]]; then\n  echo \"PASS valid input returns output and run_id\"\nelse\n  echo \"FAIL valid input (rc=$rc)\"; exit 1\nfi\n\nrc=0\nlangserve_invoke \"$JOKE_URL\" '{\"wrong_key\": 1}' >/dev/null || rc=$?\nif [[ $rc -eq 3 ]]; then\n  echo \"PASS schema mismatch returns 422\"\nelse\n  echo \"FAIL expected 422 status (rc=$rc)\"; exit 1\nfi\n"
+    }
+   ],
+   "run": "bash tests/smoke.sh && bash digest.sh",
+   "output": "PASS valid input returns output and run_id\nPASS schema mismatch returns 422\nok   databases (3f2a9c1e-7b4d-4e8a-9f61-0c5d2b8e1a47)\nok   kubernetes (b81e04d2-55c3-4a9f-8e2d-71a6c0f93b15)\nok   regex (e4c7a210-9d38-4f0b-a6e5-2b9184d7c6f0)\nwrote digest.md: 3 ok, 0 failed"
+  },
+  "checkedAt": "2026-12-11T17:19:21.348Z"
+ },
+ "POST /stream": {
+  "hard": {
+   "title": "Streaming CLI with SSE event handling",
+   "summary": "Builds the request body with an optional config object and parses each SSE event (metadata, data, end, error), handling CRLF lines, keep-alive comments, HTTP error bodies and streams that close before the end event.",
+   "files": [
+    {
+     "path": "stream_joke.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\n# Stream a joke from a LangServe runnable via POST /stream and render each SSE event.\nset -uo pipefail\n\nBASE_URL=\"${BASE_URL:-http://localhost:8000/joke}\"\nDEFAULT_CONFIG='{}'\nCONFIG=\"${CONFIG:-$DEFAULT_CONFIG}\"   # optional \"config\" object, sent as-is\nTOPIC=\"${1:-}\"\n\nif [[ -z \"$TOPIC\" ]]; then\n  echo \"usage: $0 <topic>\" >&2; exit 2\nfi\ncommand -v jq >/dev/null || { echo \"jq is required\" >&2; exit 2; }\n\n# jq builds the body, so quotes in the topic cannot break the JSON.\nBODY=$(jq -n --arg topic \"$TOPIC\" --argjson config \"$CONFIG\" \\\n  '{input: {topic: $topic}, config: $config}') || { echo \"CONFIG is not valid JSON\" >&2; exit 2; }\n\nevent=\"\"; finished=0; failed=0\n# '|| [[ -n $line ]]' keeps a final line that has no trailing newline (e.g. an error body).\nwhile IFS= read -r line || [[ -n \"$line\" ]]; do\n  line=${line%$'\\r'}                       # SSE lines may end in CRLF\n  case \"$line\" in\n    \"event: end\") finished=1; echo; break ;;\n    \"event: \"*) event=${line#event: } ;;\n    \"data: \"*)\n      payload=${line#data: }\n      case \"$event\" in\n        metadata) echo \"run_id: $(jq -r '.run_id' <<<\"$payload\")\" >&2 ;;\n        # Each data event carries one JSON-encoded chunk; print it without adding a newline.\n        data) jq -j 'if type == \"string\" then . else tojson end' <<<\"$payload\" ;;\n        error) echo; echo \"server error: $payload\" >&2; failed=1; break ;;\n      esac ;;\n    \"\"|:*) ;;                                # event separator or keep-alive comment\n    *) echo \"unexpected response: $line\" >&2; failed=1 ;;  # e.g. a 422 body kept by --fail-with-body\n  esac\ndone < <(curl -sS -N --fail-with-body \"$BASE_URL/stream\" \\\n           -H 'Content-Type: application/json' -d \"$BODY\")\n\nif (( failed )); then exit 1; fi\nif (( ! finished )); then\n  echo \"stream closed before the end event (server down or HTTP error)\" >&2; exit 1\nfi\n"
+    }
+   ],
+   "run": "bash stream_joke.sh git",
+   "output": "run_id: 5f1c2a7e-8d3b-4c19-9a62-0e4b7d1f3c55\nWhy did the developer break up with git? Too many unresolved conflicts."
+  },
+  "complex": {
+   "title": "Batch joke streamer with a tested SSE library",
+   "summary": "Splits POST /stream into a reusable sourced library with pluggable event handlers. A batch CLI uses it to stream several topics live, save each result and its run_id, and report failures. A test feeds the parser a canned SSE stream.",
+   "files": [
+    {
+     "path": "config/settings.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\n# Shared settings; any value can be overridden from the environment.\nBASE_URL=\"${BASE_URL:-http://localhost:8000}\"\nRUNNABLE_PATH=\"${RUNNABLE_PATH:-/joke}\"\nCONNECT_TIMEOUT=\"${CONNECT_TIMEOUT:-5}\"\nOUT_DIR=\"${OUT_DIR:-out}\"\nDEFAULT_CONFIG='{}'\nRUNNABLE_CONFIG=\"${RUNNABLE_CONFIG:-$DEFAULT_CONFIG}\"   # optional \"config\" object for the body\n"
+    },
+    {
+     "path": "lib/langserve_stream.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\n# Sourced library. Callers define on_metadata, on_chunk, on_error and on_end.\n\n# POST {path}/stream with a JSON body and write the raw SSE stream to stdout.\nlangserve_stream() {\n  local path=$1 body=$2\n  curl -sS -N --fail-with-body --connect-timeout \"$CONNECT_TIMEOUT\" \\\n    -H 'Content-Type: application/json' -d \"$body\" \"$BASE_URL$path/stream\"\n}\n\n# Read SSE from stdin. Returns 0 on end, 1 on an error event or bad line,\n# and 3 if the stream closes without an end event.\nparse_sse() {\n  local line event=\"\" payload chunk\n  while IFS= read -r line || [[ -n \"$line\" ]]; do\n    line=${line%$'\\r'}\n    case \"$line\" in\n      \"event: end\") on_end; return 0 ;;\n      \"event: \"*) event=${line#event: } ;;\n      \"data: \"*)\n        payload=${line#data: }\n        case \"$event\" in\n          metadata) on_metadata \"$(jq -r '.run_id // empty' <<<\"$payload\")\" ;;\n          data)\n            # The trailing x stops $( ) from stripping newlines inside the chunk.\n            chunk=$(jq -j 'if type == \"string\" then . else tojson end' <<<\"$payload\"; printf x)\n            on_chunk \"${chunk%x}\" ;;\n          error) on_error \"$payload\"; return 1 ;;\n        esac ;;\n      \"\") event=\"\" ;;          # a blank line ends one SSE event\n      :*) ;;                   # keep-alive comment\n      *) on_error \"unexpected response: $line\"; return 1 ;;\n    esac\n  done\n  return 3\n}\n"
+    },
+    {
+     "path": "bin/joke_batch.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\n# Stream a joke for each topic, show it live, and save it to $OUT_DIR/<topic>.txt.\nset -uo pipefail\nROOT=$(cd \"$(dirname \"$0\")/..\" && pwd)\nsource \"$ROOT/config/settings.sh\"\nsource \"$ROOT/lib/langserve_stream.sh\"\n\n(( $# > 0 )) || { echo \"usage: $0 <topic>...\" >&2; exit 2; }\nmkdir -p \"$OUT_DIR\"\n\n# The handlers read $topic and $out at call time (bash variables are dynamically scoped).\non_metadata() { printf '[%s] run_id=%s\\n' \"$topic\" \"$1\" >&2; echo \"run_id=$1\" >\"$out.meta\"; }\non_chunk()    { printf '%s' \"$1\"; printf '%s' \"$1\" >>\"$out\"; }\non_error()    { printf '\\n[%s] error: %s\\n' \"$topic\" \"$1\" >&2; }\non_end()      { printf '\\n'; }\n\nok=0; failed=0\nfor topic in \"$@\"; do\n  out=\"$OUT_DIR/${topic// /_}.txt\"\n  : >\"$out\"\n  body=$(jq -n --arg t \"$topic\" --argjson c \"$RUNNABLE_CONFIG\" '{input: {topic: $t}, config: $c}')\n  parse_sse < <(langserve_stream \"$RUNNABLE_PATH\" \"$body\")\n  rc=$?\n  if (( rc == 0 )); then\n    ok=$((ok + 1))\n  else\n    (( rc == 3 )) && echo \"[$topic] stream closed before end (server down or HTTP error)\" >&2\n    mv \"$out\" \"$out.partial\"   # keep partial output, clearly marked\n    failed=$((failed + 1))\n  fi\ndone\n\necho \"done: $ok ok, $failed failed, output in $OUT_DIR/\"\n(( failed == 0 ))\n"
+    },
+    {
+     "path": "tests/test_parse_sse.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\n# Feed parse_sse a canned stream and check the handlers' results; no server needed.\nset -uo pipefail\nROOT=$(cd \"$(dirname \"$0\")/..\" && pwd)\nsource \"$ROOT/lib/langserve_stream.sh\"\n\ngot_run_id=\"\"; text=\"\"; ended=0; errors=\"\"\non_metadata() { got_run_id=$1; }\non_chunk()    { text+=$1; }\non_error()    { errors+=$1; }\non_end()      { ended=1; }\n\n# CRLF endings, a keep-alive comment and a chunk with a trailing newline.\nparse_sse < <(printf 'event: metadata\\r\\ndata: {\"run_id\": \"abc\"}\\r\\n\\r\\n: ping\\r\\n\\r\\nevent: data\\r\\ndata: \"Hello\"\\r\\n\\r\\nevent: data\\r\\ndata: \" world\\\\n\"\\r\\n\\r\\nevent: end\\r\\n\\r\\n')\nrc=$?\n\nfail=0\ncheck() { if [[ \"$2\" == \"$3\" ]]; then echo \"ok   $1\"; else echo \"FAIL $1: got '$2' want '$3'\"; fail=1; fi; }\ncheck \"return code\" \"$rc\" 0\ncheck \"run_id\" \"$got_run_id\" abc\ncheck \"chunks joined\" \"$text\" $'Hello world\\n'\ncheck \"end seen\" \"$ended\" 1\ncheck \"no errors\" \"$errors\" \"\"\n\nparse_sse < <(printf 'event: error\\ndata: {\"status_code\": 500}\\n\\n'); check \"error event\" \"$?\" 1\nparse_sse < <(printf 'event: data\\ndata: \"cut\"\\n'); check \"truncated stream\" \"$?\" 3\nexit $fail\n"
+    }
+   ],
+   "run": "bash bin/joke_batch.sh git docker",
+   "output": "[git] run_id=5f1c2a7e-8d3b-4c19-9a62-0e4b7d1f3c55\nWhy did the developer break up with git? Too many unresolved conflicts.\n[docker] run_id=9b04e6d2-17aa-4f3e-b8c1-2d6f5a9e7c10\nI'd tell you a docker joke, but it only works in my container.\ndone: 2 ok, 0 failed, output in out/"
+  },
+  "checkedAt": "2026-12-11T17:20:08.627Z"
+ },
+ "POST /stream_events": {
+  "hard": {
+   "title": "Token-streaming CLI with server-side filtering and error checks",
+   "summary": "Builds the request body with jq, filters events on the server with include_types, parses the SSE lines and handles a missing jq, an unreachable server, an HTTP error and an empty stream.",
+   "files": [
+    {
+     "path": "stream_chat.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\n# Usage: ./stream_chat.sh \"your question\"\nset -uo pipefail\nshopt -s lastpipe   # run the last pipeline stage in this shell so counters survive\n\nBASE_URL=\"${BASE_URL:-http://localhost:8000/agent}\"\nQUESTION=\"${1:-hi}\"\n\ncommand -v jq >/dev/null || { echo \"error: jq is required\" >&2; exit 1; }\n\n# The server filters events, so only chat_model and tool events cross the wire.\nBODY=$(jq -n --arg q \"$QUESTION\" \\\n  '{input: {messages: [[\"human\", $q]]}, include_types: [\"chat_model\", \"tool\"]}')\n\ntokens=0\ncurl -sS -N --fail -H 'Content-Type: application/json' -d \"$BODY\" \"$BASE_URL/stream_events\" |\nwhile IFS= read -r line; do\n  [[ $line == data:* ]] || continue        # skip 'event:' lines and blank separators\n  json=${line#data: }\n  # Payloads that are not event JSON (e.g. the closing event) yield an empty name.\n  ev=$(jq -r '.event? // empty' <<<\"$json\" 2>/dev/null) || continue\n  case $ev in\n    on_chat_model_stream)\n      printf '%s' \"$(jq -r '.data.chunk.content? // empty' <<<\"$json\")\"\n      tokens=$((tokens + 1)) ;;\n    on_tool_start)\n      printf '\\n[tool %s started, run %s]\\n' \"$(jq -r .name <<<\"$json\")\" \"$(jq -r .run_id <<<\"$json\")\" ;;\n    on_tool_end)\n      printf '[tool %s finished]\\n' \"$(jq -r .name <<<\"$json\")\" ;;\n  esac\ndone\n\nstatus=${PIPESTATUS[0]}   # exit code of curl, not of the loop\ncase $status in\n  0)  ;;\n  7)  echo \"error: cannot reach $BASE_URL (is the LangServe app running?)\" >&2; exit 2 ;;\n  22) echo \"error: server returned an HTTP error (bad input shape or wrong path?)\" >&2; exit 3 ;;\n  *)  echo \"error: curl failed with exit code $status\" >&2; exit \"$status\" ;;\nesac\n\necho\nif (( tokens == 0 )); then\n  echo \"warning: no chat_model events received; check include_types or the chain\" >&2\nelse\n  echo \"--- $tokens token events\"\nfi\n"
+    }
+   ],
+   "run": "bash stream_chat.sh \"What is LangServe?\"",
+   "output": "LangServe deploys LangChain runnables as a REST API.\n--- 11 token events"
+  },
+  "complex": {
+   "title": "Agent CLI with a config-driven event stream and trace log",
+   "summary": "Splits the stream_events call into a reusable library driven by a JSON config (include_types, exclude_tags), renders tokens live while logging tool and retriever events with run_id to a trace file, and adds an offline test of the request body.",
+   "files": [
+    {
+     "path": "config/stream.json",
+     "lang": "json",
+     "code": "{\n  \"base_url\": \"http://localhost:8000/agent\",\n  \"include_types\": [\"chat_model\", \"tool\", \"retriever\"],\n  \"exclude_tags\": [\"internal\"],\n  \"trace_file\": \"trace.log\"\n}\n"
+    },
+    {
+     "path": "lib/stream_events.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\n# Helpers around LangServe's POST {path}/stream_events endpoint.\n\n# build_body <question> <config.json>: prints the JSON request body.\nbuild_body() {\n  local question=$1 config=$2\n  # Copy the filters from the config so the server drops unwanted events.\n  jq -n --arg q \"$question\" --slurpfile c \"$config\" '{\n    input: {messages: [[\"human\", $q]]},\n    include_types: $c[0].include_types,\n    exclude_tags: $c[0].exclude_tags\n  }'\n}\n\n# stream_events <base_url> <body>: raw SSE stream; curl exits 22 on HTTP errors.\nstream_events() {\n  curl -sS -N --fail -H 'Content-Type: application/json' -d \"$2\" \"$1/stream_events\"\n}\n\n# event_json: reads SSE lines on stdin, prints one compact JSON event per line.\nevent_json() {\n  local line\n  while IFS= read -r line; do\n    [[ $line == data:* ]] || continue\n    # Keep only payloads that are event objects; others are dropped silently.\n    jq -c 'select(type == \"object\" and has(\"event\"))' <<<\"${line#data: }\" 2>/dev/null\n  done\n}\n\n# explain_curl_status <code> <url>: maps curl exit codes to messages.\nexplain_curl_status() {\n  case $1 in\n    0)  return 0 ;;\n    7)  echo \"error: cannot connect to $2\" >&2 ;;\n    22) echo \"error: HTTP error from $2/stream_events\" >&2 ;;\n    *)  echo \"error: curl exited with $1\" >&2 ;;\n  esac\n  return 1\n}\n"
+    },
+    {
+     "path": "bin/ask.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\n# Usage: bin/ask.sh \"question\"  -> streams the answer, writes a trace log.\nset -uo pipefail\nshopt -s lastpipe\n\nROOT=$(cd \"$(dirname \"$0\")/..\" && pwd)\nsource \"$ROOT/lib/stream_events.sh\"\n\nCONFIG=\"$ROOT/config/stream.json\"\ncommand -v jq >/dev/null || { echo \"error: jq is required\" >&2; exit 1; }\n[[ $# -ge 1 && -n $1 ]] || { echo \"usage: $0 \\\"question\\\"\" >&2; exit 64; }\n\nBASE_URL=$(jq -r .base_url \"$CONFIG\")\nTRACE=\"$ROOT/$(jq -r .trace_file \"$CONFIG\")\"\nBODY=$(build_body \"$1\" \"$CONFIG\")\n: > \"$TRACE\"\n\ntokens=0 tools=0 retrievals=0\nstream_events \"$BASE_URL\" \"$BODY\" | event_json |\nwhile IFS= read -r ev; do\n  kind=$(jq -r .event <<<\"$ev\")\n  case $kind in\n    on_chat_model_stream)\n      printf '%s' \"$(jq -r '.data.chunk.content? // empty' <<<\"$ev\")\"\n      tokens=$((tokens + 1)) ;;\n    on_tool_start)\n      tools=$((tools + 1))\n      # Tool and retriever steps go to the trace, keyed by run_id for correlation.\n      jq -r '\"TOOL  start \\(.name) run=\\(.run_id)\"' <<<\"$ev\" >> \"$TRACE\" ;;\n    on_tool_end)\n      jq -r '\"TOOL  end   \\(.name) run=\\(.run_id)\"' <<<\"$ev\" >> \"$TRACE\" ;;\n    on_retriever_end)\n      retrievals=$((retrievals + 1))\n      jq -r '\"RETR  end   \\(.name) run=\\(.run_id)\"' <<<\"$ev\" >> \"$TRACE\" ;;\n  esac\ndone\n\nexplain_curl_status \"${PIPESTATUS[0]}\" \"$BASE_URL\" || exit 2\n\necho\necho \"--- tokens=$tokens tools=$tools retrievals=$retrievals (trace: $TRACE)\"\n(( tokens > 0 )) || echo \"warning: no tokens; is chat_model in include_types?\" >&2\n"
+    },
+    {
+     "path": "tests/test_build_body.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\n# Offline test: checks the request body without needing a running server.\nset -euo pipefail\nROOT=$(cd \"$(dirname \"$0\")/..\" && pwd)\nsource \"$ROOT/lib/stream_events.sh\"\n\nbody=$(build_body \"hi\" \"$ROOT/config/stream.json\")\n\nassert() {\n  if [[ $(jq -r \"$1\" <<<\"$body\") == \"$2\" ]]; then echo \"ok   $1\"; else echo \"FAIL $1\"; exit 1; fi\n}\n\nassert '.input.messages[0][0]' 'human'\nassert '.input.messages[0][1]' 'hi'\nassert '.include_types | join(\",\")' 'chat_model,tool,retriever'\nassert '.exclude_tags[0]' 'internal'\necho \"all tests passed\"\n"
+    }
+   ],
+   "run": "bash tests/test_build_body.sh && bash bin/ask.sh \"Find the refund policy\"",
+   "output": "ok   .input.messages[0][0]\nok   .input.messages[0][1]\nok   .include_types | join(\",\")\nok   .exclude_tags[0]\nall tests passed\nRefunds are accepted within 30 days of purchase with a receipt.\n--- tokens=14 tools=1 retrievals=1 (trace: /home/dev/agent-cli/trace.log)"
+  },
+  "checkedAt": "2026-12-11T17:20:04.073Z"
+ },
+ "POST /stream_log": {
+  "hard": {
+   "title": "Filtered stream_log tracer with failure handling",
+   "summary": "Builds the request body with jq using include_types and an exclude_* filter, parses the SSE stream live into JSON Patch op/path lines, and fails clearly on connection or HTTP errors, malformed data lines, or an empty stream.",
+   "files": [
+    {
+     "path": "trace_stream_log.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\n# Streams the inner runs of a LangServe chain through POST {path}/stream_log\n# and prints each JSON Patch operation as it arrives.\nset -euo pipefail\n\nBASE_URL=\"${BASE_URL:-http://localhost:8000/rag}\"\nQUESTION=\"${1:-What is our refund policy?}\"\n\ncommand -v jq >/dev/null || { echo \"error: jq is required\" >&2; exit 1; }\n\n# include_types limits which inner runs are streamed. exclude_* removes runs by name.\nBODY=$(jq -cn --arg q \"$QUESTION\" '{\n  input: $q,\n  include_types: [\"retriever\", \"llm\"],\n  exclude_names: [\"ChatPromptTemplate\"]\n}')\n\nparse_sse() {\n  local n=0 line payload\n  while IFS= read -r line; do\n    line=${line%$'\\r'}                      # SSE lines may end with CRLF\n    [[ $line == data:* ]] || continue       # skip 'event:' lines and blank separators\n    payload=${line#data:}; payload=${payload# }\n    [[ -n $payload ]] || continue\n    if ! jq -e . >/dev/null 2>&1 <<<\"$payload\"; then\n      echo \"warn: skipped non-JSON data line\" >&2; continue\n    fi\n    # Pull every JSON Patch op ({op, path, ...}) out of the RunLogPatch payload\n    jq -r '[.. | objects | select(has(\"op\") and has(\"path\"))][]\n           | \"\\(.op)\\t\\(if .path == \"\" then \"/\" else .path end)\"' <<<\"$payload\"\n    n=$((n + 1))\n  done\n  echo \"patches: $n\"\n  if (( n == 0 )); then\n    echo \"error: no RunLogPatch events received\" >&2\n    return 3\n  fi\n}\n\n# -N disables buffering so patches print live. --fail turns HTTP 4xx/5xx into a non-zero exit.\n# pipefail makes a curl failure fail the whole pipeline.\nif ! curl -sS -N --fail -X POST \"$BASE_URL/stream_log\" \\\n     -H 'Content-Type: application/json' -d \"$BODY\" | parse_sse; then\n  echo \"error: stream_log failed (server down, wrong path, bad input or empty stream)\" >&2\n  exit 1\nfi\n"
+    }
+   ],
+   "run": "bash trace_stream_log.sh \"What is our refund policy?\"",
+   "output": "replace\t/\nadd\t/logs/VectorStoreRetriever\nadd\t/logs/VectorStoreRetriever/final_output\nadd\t/logs/VectorStoreRetriever/end_time\nadd\t/logs/ChatOpenAI\nadd\t/streamed_output/-\nreplace\t/final_output\npatches: 7"
+  },
+  "complex": {
+   "title": "RAG retrieval auditor built on stream_log",
+   "summary": "Turns POST /stream_log into a small auditing tool with config-driven include and exclude filters, a reusable SSE-to-JSON-Patch library, saved NDJSON run logs, per-run summaries and an offline parser test.",
+   "files": [
+    {
+     "path": "config/stream_log.json",
+     "lang": "json",
+     "code": "{\n  \"base_url\": \"http://localhost:8000/rag\",\n  \"filters\": {\n    \"include_types\": [\"retriever\"],\n    \"exclude_tags\": [\"internal\"]\n  }\n}\n"
+    },
+    {
+     "path": "lib/stream_log.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\n# Reusable helpers for LangServe POST {path}/stream_log.\n\n# Builds the request body: the config filters (include_* / exclude_*) plus the input.\nstream_log_body() { # $1 = question, $2 = config file\n  jq -c --arg q \"$1\" '.filters + {input: $q}' \"$2\"\n}\n\n# Opens the SSE stream. --fail makes HTTP errors produce a non-zero exit.\nstream_log() { # $1 = base url, $2 = JSON body\n  curl -sS -N --fail -X POST \"$1/stream_log\" \\\n    -H 'Content-Type: application/json' -d \"$2\"\n}\n\n# Reads SSE on stdin and writes one JSON Patch op per line (NDJSON) to stdout.\nsse_to_ops() {\n  local line payload\n  while IFS= read -r line; do\n    line=${line%$'\\r'}\n    [[ $line == data:* ]] || continue\n    payload=${line#data:}; payload=${payload# }\n    [[ -n $payload ]] || continue\n    # A RunLogPatch payload carries JSON Patch ops. Extract every {op, path} object.\n    jq -c '[.. | objects | select(has(\"op\") and has(\"path\"))][]' <<<\"$payload\" 2>/dev/null \\\n      || echo \"warn: skipped non-JSON data line\" >&2\n  done\n}\n"
+    },
+    {
+     "path": "bin/audit_retrieval.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\n# Audits which inner runs a RAG question triggers and saves the full patch log.\nset -euo pipefail\n\nROOT=$(cd \"$(dirname \"$0\")/..\" && pwd)\nsource \"$ROOT/lib/stream_log.sh\"\nCONFIG=\"$ROOT/config/stream_log.json\"\nQUESTION=\"${1:?usage: audit_retrieval.sh \\\"question\\\"}\"\n\ncommand -v jq >/dev/null || { echo \"error: jq is required\" >&2; exit 1; }\n\nBASE_URL=$(jq -r '.base_url' \"$CONFIG\")\nBODY=$(stream_log_body \"$QUESTION\" \"$CONFIG\")\nmkdir -p \"$ROOT/logs\"\nOUT=\"$ROOT/logs/$(date +%Y%m%dT%H%M%S).ndjson\"\n\necho \"POST $BASE_URL/stream_log filters=$(jq -c .filters \"$CONFIG\")\"\n\n# pipefail lets a curl failure (connection or HTTP error) fail this pipeline\nif ! stream_log \"$BASE_URL\" \"$BODY\" | sse_to_ops > \"$OUT\"; then\n  echo \"error: stream_log request failed\" >&2\n  exit 1\nfi\nif [[ ! -s $OUT ]]; then\n  echo \"error: no RunLogPatch operations received\" >&2\n  exit 3\nfi\n\necho \"ops: $(wc -l < \"$OUT\" | tr -d ' ')\"\necho \"op counts: $(jq -rs 'group_by(.op) | map(\"\\(.[0].op)=\\(length)\") | join(\" \")' \"$OUT\")\"\n\n# Inner runs appear under /logs/<run name>/... in the run log\necho \"inner runs streamed:\"\njq -r 'select(.path | startswith(\"/logs/\")) | .path | split(\"/\")[2]' \"$OUT\" \\\n  | sort -u | sed 's/^/  - /'\n\nif jq -e 'select(.path == \"/final_output\")' \"$OUT\" >/dev/null; then\n  echo \"final_output: present\"\nelse\n  echo \"final_output: missing (stream ended early?)\"\nfi\necho \"saved $OUT\"\n"
+    },
+    {
+     "path": "tests/test_sse_to_ops.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\n# Offline test: feeds a fake SSE stream to sse_to_ops (no server needed).\nset -euo pipefail\nROOT=$(cd \"$(dirname \"$0\")/..\" && pwd)\nsource \"$ROOT/lib/stream_log.sh\"\n\nFAKE=$(printf '%s\\r\\n' \\\n  'event: data' \\\n  'data: {\"ops\":[{\"op\":\"replace\",\"path\":\"\",\"value\":{}}]}' \\\n  '' \\\n  'event: data' \\\n  'data: {\"ops\":[{\"op\":\"add\",\"path\":\"/logs/Retriever\",\"value\":{}},{\"op\":\"add\",\"path\":\"/final_output\",\"value\":\"ok\"}]}' \\\n  '' \\\n  'data: not-json')\n\nRESULT=$(sse_to_ops <<<\"$FAKE\" 2>/dev/null)\nCOUNT=$(wc -l <<<\"$RESULT\" | tr -d ' ')\nRUNS=$(jq -r 'select(.path | startswith(\"/logs/\")) | .path' <<<\"$RESULT\")\n\n[[ $COUNT == 3 ]] || { echo \"FAIL: expected 3 ops, got $COUNT\"; exit 1; }\n[[ $RUNS == \"/logs/Retriever\" ]] || { echo \"FAIL: unexpected runs: $RUNS\"; exit 1; }\necho \"PASS: 3 ops parsed, non-JSON line skipped\"\n"
+    }
+   ],
+   "run": "bash tests/test_sse_to_ops.sh && bash bin/audit_retrieval.sh \"What is our refund policy?\"",
+   "output": "PASS: 3 ops parsed, non-JSON line skipped\nPOST http://localhost:8000/rag/stream_log filters={\"include_types\":[\"retriever\"],\"exclude_tags\":[\"internal\"]}\nops: 6\nop counts: add=4 replace=2\ninner runs streamed:\n  - VectorStoreRetriever\nfinal_output: present\nsaved /home/dev/rag-audit/logs/20240611T101502.ndjson"
+  },
+  "checkedAt": "2026-12-11T17:20:13.347Z"
+ },
+ "RemoteRunnable": {
+  "hard": {
+   "title": "Authenticated joke client with timeouts, TLS and error handling",
+   "summary": "Configures RemoteRunnable with headers, timeout and verify, then uses invoke, batch and stream while catching the httpx exceptions the server's errors arrive as, reading the attached response.",
+   "files": [
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "import os\nimport sys\n\nimport httpx\nfrom langserve import RemoteRunnable\n\nURL = os.environ.get(\"JOKE_URL\", \"http://localhost:8000/joke/\")\nAPI_KEY = os.environ.get(\"JOKE_API_KEY\", \"dev-key\")\n# verify accepts a bool or a CA bundle path; only matters for https URLs\nVERIFY = os.environ.get(\"JOKE_CA_BUNDLE\") or True\n\njoke = RemoteRunnable(\n    URL,\n    timeout=15.0,  # seconds per HTTP request, not for the whole program\n    headers={\"x-api-key\": API_KEY},\n    verify=VERIFY,\n)\n\n\ndef safe_invoke(payload: dict) -> str | None:\n    try:\n        return joke.invoke(payload).content\n    except httpx.HTTPStatusError as err:\n        # Server-side errors are raised as httpx exceptions with the response attached\n        resp = err.response\n        print(f\"server error {resp.status_code}: {resp.text[:70]}\", file=sys.stderr)\n    except httpx.TimeoutException:\n        print(\"request exceeded the 15s timeout\", file=sys.stderr)\n    except httpx.ConnectError:\n        print(f\"could not reach {URL}\", file=sys.stderr)\n    return None\n\n\ndef main() -> None:\n    print(\"invoke:\", safe_invoke({\"topic\": \"Kubernetes\"}))\n\n    # Wrong input key: the server rejects it, so we get None plus an error line\n    print(\"bad input:\", safe_invoke({\"subject\": \"Kubernetes\"}))\n\n    # batch sends several inputs in one round trip and keeps their order\n    try:\n        for msg in joke.batch([{\"topic\": \"Rust\"}, {\"topic\": \"Go\"}]):\n            print(\"batch:\", msg.content)\n    except httpx.HTTPError as err:\n        print(f\"batch failed: {err}\", file=sys.stderr)\n\n    print(\"stream: \", end=\"\")\n    try:\n        for chunk in joke.stream({\"topic\": \"Python\"}):\n            print(chunk.content, end=\"\", flush=True)\n        print()\n    except httpx.HTTPError as err:\n        print(f\"\\nstream interrupted: {err}\", file=sys.stderr)\n\n\nif __name__ == \"__main__\":\n    main()\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "invoke: Why did the pod break up with the node? It needed more space.\nserver error 422: {\"detail\":\"Invalid input\"}\nbad input: None\nbatch: Rust programmers never panic... unless they unwrap.\nbatch: Go developers don't argue, they just return err.\nstream: Why do Python devs wear glasses? Because they can't C."
+  },
+  "complex": {
+   "title": "Async joke service over a deployed LangServe chain",
+   "summary": "Builds a small project where RemoteRunnable is configured from environment settings, composed with a local output parser, and driven asynchronously with abatch and astream behind a service that turns httpx errors into result objects.",
+   "files": [
+    {
+     "path": "src/config.py",
+     "lang": "py",
+     "code": "import os\nfrom dataclasses import dataclass\n\n\n@dataclass(frozen=True)\nclass Settings:\n    url: str\n    api_key: str\n    timeout: float\n    verify: bool | str  # True/False or a path to a CA bundle\n\n\ndef load_settings() -> Settings:\n    return Settings(\n        url=os.environ.get(\"JOKE_URL\", \"http://localhost:8000/joke/\"),\n        api_key=os.environ.get(\"JOKE_API_KEY\", \"dev-key\"),\n        timeout=float(os.environ.get(\"JOKE_TIMEOUT\", \"20\")),\n        verify=os.environ.get(\"JOKE_CA_BUNDLE\") or True,\n    )\n"
+    },
+    {
+     "path": "src/joke_client.py",
+     "lang": "py",
+     "code": "from langchain_core.output_parsers import StrOutputParser\nfrom langchain_core.runnables import Runnable\nfrom langserve import RemoteRunnable\n\nfrom src.config import Settings\n\n\ndef build_joke_chain(settings: Settings) -> Runnable:\n    remote = RemoteRunnable(\n        settings.url,\n        timeout=settings.timeout,\n        headers={\"x-api-key\": settings.api_key},\n        verify=settings.verify,\n    )\n    # The remote chain composes like a local one: the parser runs client-side\n    # and turns each returned message (or streamed chunk) into plain text.\n    return remote | StrOutputParser()\n"
+    },
+    {
+     "path": "src/joke_service.py",
+     "lang": "py",
+     "code": "from collections.abc import AsyncIterator\nfrom dataclasses import dataclass\n\nimport httpx\nfrom langchain_core.runnables import Runnable\n\n\n@dataclass\nclass JokeResult:\n    topic: str\n    text: str | None = None\n    error: str | None = None\n\n\ndef describe(err: httpx.HTTPError) -> str:\n    # Server errors arrive as HTTPStatusError with the response attached\n    if isinstance(err, httpx.HTTPStatusError):\n        return f\"HTTP {err.response.status_code}\"\n    if isinstance(err, httpx.TimeoutException):\n        return \"timeout\"\n    return type(err).__name__\n\n\nclass JokeService:\n    def __init__(self, chain: Runnable) -> None:\n        self.chain = chain\n\n    async def one(self, topic: str) -> JokeResult:\n        try:\n            return JokeResult(topic, text=await self.chain.ainvoke({\"topic\": topic}))\n        except httpx.HTTPError as err:\n            return JokeResult(topic, error=describe(err))\n\n    async def many(self, topics: list[str]) -> list[JokeResult]:\n        try:\n            # Fast path: one batched request for all topics\n            texts = await self.chain.abatch([{\"topic\": t} for t in topics])\n            return [JokeResult(t, text=x) for t, x in zip(topics, texts)]\n        except httpx.HTTPError:\n            # One bad item fails the batch; retry individually to isolate it\n            return [await self.one(t) for t in topics]\n\n    async def stream(self, topic: str) -> AsyncIterator[str]:\n        async for piece in self.chain.astream({\"topic\": topic}):\n            yield piece\n"
+    },
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "import asyncio\nimport sys\n\nimport httpx\n\nfrom src.config import load_settings\nfrom src.joke_client import build_joke_chain\nfrom src.joke_service import JokeService, describe\n\n\nasync def main(topics: list[str]) -> None:\n    settings = load_settings()\n    service = JokeService(build_joke_chain(settings))\n    print(f\"server: {settings.url} (timeout {settings.timeout}s)\")\n\n    for result in await service.many(topics):\n        if result.error:\n            print(f\"  {result.topic:<10} FAILED ({result.error})\")\n        else:\n            print(f\"  {result.topic:<10} {result.text}\")\n\n    print(\"live:\", end=\" \")\n    try:\n        async for piece in service.stream(topics[0]):\n            print(piece, end=\"\", flush=True)\n        print()\n    except httpx.HTTPError as err:\n        print(f\"stream failed ({describe(err)})\", file=sys.stderr)\n\n\nif __name__ == \"__main__\":\n    asyncio.run(main(sys.argv[1:] or [\"Python\", \"Docker\", \"SQL\"]))\n"
+    }
+   ],
+   "run": "python main.py Python Docker SQL",
+   "output": "server: http://localhost:8000/joke/ (timeout 20.0s)\n  Python     Why do Python devs wear glasses? Because they can't C.\n  Docker     It works on my machine, so we shipped your machine.\n  SQL        A query walks into a bar and asks two tables: may I JOIN you?\nlive: Why do Python devs prefer snakes? They never get stuck on a semicolon."
+  },
+  "checkedAt": "2026-12-11T17:20:23.519Z"
  },
  "RemoteRunnable.abatch": {
   "hard": {
@@ -1079,6 +1886,148 @@
    "output": "Dogs are loyal companions.\n[done] 26 chars"
   },
   "checkedAt": "2026-12-05T05:46:00.318Z"
+ },
+ "RemoteRunnable(headers)": {
+  "hard": {
+   "title": "Authenticated call to a protected LangServe chain",
+   "summary": "Builds the Authorization header from an environment token, refuses to start when the token is missing, and reports rejected tokens and unreachable servers.",
+   "files": [
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "import os\nimport sys\n\nimport httpx\nfrom langserve import RemoteRunnable\n\n# The chain's base URL on the LangServe server (the route it was added under).\nSERVER_URL = os.environ.get(\"CHAIN_URL\", \"http://localhost:8000/joke/\")\n\n\ndef build_chain() -> RemoteRunnable:\n    # Read the token from the environment rather than hard-coding it.\n    token = os.environ.get(\"API_TOKEN\", \"\").strip()\n    if not token:\n        # Fail before any request goes out without credentials.\n        raise RuntimeError(\"API_TOKEN is not set; export it before running.\")\n    # These headers are sent with every request this client makes.\n    return RemoteRunnable(SERVER_URL, headers={\"Authorization\": f\"Bearer {token}\"})\n\n\ndef main() -> None:\n    try:\n        chain = build_chain()\n    except RuntimeError as err:\n        print(f\"Config error: {err}\")\n        sys.exit(1)\n\n    try:\n        result = chain.invoke({\"topic\": \"parrots\"})\n    except httpx.HTTPStatusError as err:\n        status = err.response.status_code\n        if status in (401, 403):\n            # The server got the header but did not accept the token.\n            print(f\"Server rejected the token (HTTP {status}). Check API_TOKEN.\")\n        else:\n            print(f\"Server error: HTTP {status}\")\n        sys.exit(1)\n    except httpx.ConnectError:\n        print(f\"Could not reach {SERVER_URL}\")\n        sys.exit(1)\n\n    # Chat-model chains return a message; plain chains may return a string.\n    print(\"Result:\", getattr(result, \"content\", result))\n\n\nif __name__ == \"__main__\":\n    main()\n"
+    }
+   ],
+   "run": "API_TOKEN=secret-123 python main.py",
+   "output": "Result: Why do parrots make great storytellers? Because they always repeat the best parts!"
+  },
+  "complex": {
+   "title": "Support-ticket summarizer backed by a protected LangServe chain",
+   "summary": "Splits configuration, an authenticated client factory, and a summarizing service into a small project with tests, so the bearer header from the environment is used for a batch of real requests.",
+   "files": [
+    {
+     "path": "app/settings.py",
+     "lang": "py",
+     "code": "import os\nfrom dataclasses import dataclass\n\n\n@dataclass(frozen=True)\nclass Settings:\n    url: str\n    token: str\n\n    @classmethod\n    def from_env(cls) -> \"Settings\":\n        url = os.environ.get(\"SUMMARY_CHAIN_URL\", \"http://localhost:8000/summarize/\")\n        # Tokens come from the environment, never from source code.\n        token = os.environ.get(\"API_TOKEN\", \"\").strip()\n        if not token:\n            raise ValueError(\"API_TOKEN must be set to call the protected server\")\n        return cls(url=url, token=token)\n"
+    },
+    {
+     "path": "app/client.py",
+     "lang": "py",
+     "code": "from langserve import RemoteRunnable\n\nfrom app.settings import Settings\n\n\ndef auth_headers(token: str) -> dict:\n    # Kept separate so the header format can be unit-tested without a server.\n    return {\"Authorization\": f\"Bearer {token}\"}\n\n\ndef make_chain(settings: Settings) -> RemoteRunnable:\n    # Every invoke on this client carries the Authorization header.\n    return RemoteRunnable(settings.url, headers=auth_headers(settings.token))\n"
+    },
+    {
+     "path": "app/service.py",
+     "lang": "py",
+     "code": "import httpx\nfrom langserve import RemoteRunnable\n\n\nclass SummaryError(Exception):\n    pass\n\n\ndef summarize_tickets(chain: RemoteRunnable, tickets: dict) -> dict:\n    summaries = {}\n    for ticket_id, text in tickets.items():\n        try:\n            result = chain.invoke({\"text\": text})\n        except httpx.HTTPStatusError as err:\n            status = err.response.status_code\n            if status in (401, 403):\n                # An auth failure affects every ticket, so stop immediately.\n                raise SummaryError(f\"token rejected by server (HTTP {status})\") from err\n            summaries[ticket_id] = f\"<failed: HTTP {status}>\"\n            continue\n        summaries[ticket_id] = getattr(result, \"content\", result)\n    return summaries\n"
+    },
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "import sys\n\nimport httpx\n\nfrom app.client import make_chain\nfrom app.service import SummaryError, summarize_tickets\nfrom app.settings import Settings\n\nTICKETS = {\n    \"T-101\": \"Customer cannot log in after resetting password; reset email arrives late.\",\n    \"T-102\": \"Invoice PDF shows the wrong currency for orders placed in Canada.\",\n}\n\n\ndef main() -> None:\n    try:\n        settings = Settings.from_env()\n    except ValueError as err:\n        print(f\"Config error: {err}\")\n        sys.exit(1)\n\n    chain = make_chain(settings)\n    try:\n        summaries = summarize_tickets(chain, TICKETS)\n    except SummaryError as err:\n        print(f\"Aborted: {err}\")\n        sys.exit(1)\n    except httpx.ConnectError:\n        print(f\"Could not reach {settings.url}\")\n        sys.exit(1)\n\n    for ticket_id, summary in summaries.items():\n        print(f\"{ticket_id}: {summary}\")\n\n\nif __name__ == \"__main__\":\n    main()\n"
+    },
+    {
+     "path": "tests/test_client.py",
+     "lang": "py",
+     "code": "import pytest\n\nfrom app.client import auth_headers\nfrom app.settings import Settings\n\n\ndef test_auth_headers_uses_bearer_scheme():\n    assert auth_headers(\"abc\") == {\"Authorization\": \"Bearer abc\"}\n\n\ndef test_missing_token_is_rejected(monkeypatch):\n    monkeypatch.delenv(\"API_TOKEN\", raising=False)\n    with pytest.raises(ValueError):\n        Settings.from_env()\n\n\ndef test_token_is_read_from_env(monkeypatch):\n    monkeypatch.setenv(\"API_TOKEN\", \" secret \")\n    assert Settings.from_env().token == \"secret\"\n"
+    }
+   ],
+   "run": "API_TOKEN=secret-123 python main.py",
+   "output": "T-101: Login fails after password reset because the reset email is delayed.\nT-102: Canadian orders show the wrong currency on invoice PDFs."
+  },
+  "checkedAt": "2026-12-11T17:21:38.833Z"
+ },
+ "RemoteRunnable(timeout)": {
+  "hard": {
+   "title": "Tight vs generous timeout on a slow report chain",
+   "summary": "Compares a short and a long timeout against the same slow chain, catches the timeout instead of crashing, and shows that a streamed response delivers its first chunk long before invoke would return.",
+   "files": [
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "\"\"\"Call a slow LangServe chain with different client timeouts.\nAssumes a LangServe app serves a chain at http://localhost:8000/report/.\"\"\"\nimport time\n\nimport httpx\nfrom langserve import RemoteRunnable\n\nURL = \"http://localhost:8000/report/\"\nQUESTION = {\"topic\": \"Q3 revenue\"}\n\n\ndef try_invoke(timeout: float) -> None:\n    # timeout = seconds the client waits for the server before giving up\n    chain = RemoteRunnable(URL, timeout=timeout)\n    start = time.perf_counter()\n    try:\n        result = chain.invoke(QUESTION)\n    except httpx.TimeoutException:\n        # RemoteRunnable talks to the server over httpx, so a slow server surfaces as an httpx timeout\n        print(f\"invoke timeout={timeout:>5}s: gave up after {time.perf_counter() - start:.1f}s\")\n        return\n    except httpx.ConnectError:\n        print(f\"invoke: no server listening at {URL}\")\n        return\n    print(f\"invoke timeout={timeout:>5}s: got {str(result)[:30]!r} in {time.perf_counter() - start:.1f}s\")\n\n\ndef try_stream(timeout: float) -> None:\n    chain = RemoteRunnable(URL, timeout=timeout)\n    start = time.perf_counter()\n    chunks = 0\n    try:\n        for chunk in chain.stream(QUESTION):\n            chunks += 1\n            if chunks == 1:\n                # streaming responses start sooner than invoke ones\n                print(f\"stream timeout={timeout:>5}s: first chunk after {time.perf_counter() - start:.1f}s\")\n    except httpx.TimeoutException:\n        print(f\"stream timeout={timeout:>5}s: gave up after {chunks} chunks\")\n        return\n    print(f\"stream timeout={timeout:>5}s: {chunks} chunks in {time.perf_counter() - start:.1f}s\")\n\n\nif __name__ == \"__main__\":\n    try_invoke(2.0)    # too tight for a slow model call\n    try_invoke(120.0)  # raised for slow model calls\n    try_stream(120.0)\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "invoke timeout=  2.0s: gave up after 2.0s\ninvoke timeout=120.0s: got 'The Q3 revenue report shows a' in 8.2s\nstream timeout=120.0s: first chunk after 0.6s\nstream timeout=120.0s: 42 chunks in 8.4s"
+  },
+  "complex": {
+   "title": "Report service with timeout-aware client and streaming fallback",
+   "summary": "A real FastAPI/LangServe server with a slow report chain, plus a client module whose timeout is configured per environment and which falls back from invoke to streaming when the full report would exceed the timeout.",
+   "files": [
+    {
+     "path": "server.py",
+     "lang": "py",
+     "code": "\"\"\"LangServe app with a deliberately slow report chain (about 6 seconds).\"\"\"\nimport time\nfrom typing import Iterator\n\nfrom fastapi import FastAPI\nfrom langchain_core.runnables import RunnableGenerator, RunnableLambda\nfrom langserve import add_routes\n\nSECTIONS = [\"Summary\", \"Revenue\", \"Costs\", \"Outlook\"]\n\n\ndef write_section(topic: str, name: str) -> str:\n    time.sleep(1.5)  # stand-in for one slow model call\n    return f\"## {name}: notes on {topic}\"\n\n\ndef build_report(inp: dict) -> str:\n    # invoke route: nothing is sent until all four sections are done\n    return \"\\n\".join(write_section(inp[\"topic\"], s) for s in SECTIONS)\n\n\ndef stream_report(inputs: Iterator[dict]) -> Iterator[str]:\n    # stream route: each section is sent as soon as it is written\n    for inp in inputs:\n        for s in SECTIONS:\n            yield write_section(inp[\"topic\"], s)\n\n\napp = FastAPI(title=\"Report server\")\nadd_routes(app, RunnableLambda(build_report), path=\"/report\")\nadd_routes(app, RunnableGenerator(stream_report), path=\"/report-stream\")\n"
+    },
+    {
+     "path": "config.py",
+     "lang": "py",
+     "code": "\"\"\"Client settings; timeouts are in seconds.\"\"\"\nimport os\n\nBASE_URL = os.environ.get(\"REPORT_URL\", \"http://localhost:8000\")\n\n# Interactive callers want a quick answer or a quick failure\nFAST_TIMEOUT = float(os.environ.get(\"FAST_TIMEOUT\", \"3.0\"))\n\n# Batch jobs can afford to wait for slow model calls\nSLOW_TIMEOUT = float(os.environ.get(\"SLOW_TIMEOUT\", \"30.0\"))\n"
+    },
+    {
+     "path": "client.py",
+     "lang": "py",
+     "code": "\"\"\"Thin wrapper around the two remote report chains.\"\"\"\nfrom typing import Iterator, Optional\n\nimport httpx\nfrom langserve import RemoteRunnable\n\n\nclass ReportClient:\n    def __init__(self, base_url: str, timeout: float) -> None:\n        self.timeout = timeout\n        # Both chains share the same client-side timeout\n        self.invoke_chain = RemoteRunnable(f\"{base_url}/report/\", timeout=timeout)\n        self.stream_chain = RemoteRunnable(f\"{base_url}/report-stream/\", timeout=timeout)\n\n    def full_report(self, topic: str) -> Optional[str]:\n        \"\"\"Return the whole report, or None if the server is slower than the timeout.\"\"\"\n        try:\n            return self.invoke_chain.invoke({\"topic\": topic})\n        except httpx.TimeoutException:\n            return None\n\n    def report_sections(self, topic: str) -> Iterator[str]:\n        \"\"\"Yield sections as the server produces them.\"\"\"\n        yield from self.stream_chain.stream({\"topic\": topic})\n"
+    },
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "\"\"\"Fetch the same report with an interactive and a batch timeout.\"\"\"\nimport time\n\nimport httpx\n\nfrom client import ReportClient\nfrom config import BASE_URL, FAST_TIMEOUT, SLOW_TIMEOUT\n\nTOPIC = \"Q3 revenue\"\n\n\ndef interactive() -> None:\n    client = ReportClient(BASE_URL, FAST_TIMEOUT)\n    start = time.perf_counter()\n    report = client.full_report(TOPIC)\n    if report is not None:\n        print(f\"[timeout={client.timeout}s] full report ready\")\n        return\n    print(f\"[timeout={client.timeout}s] invoke gave up after {time.perf_counter() - start:.1f}s, switching to stream\")\n    start = time.perf_counter()\n    try:\n        # Each section arrives well inside the timeout, so streaming succeeds\n        for section in client.report_sections(TOPIC):\n            print(f\"  +{time.perf_counter() - start:.1f}s {section}\")\n    except httpx.TimeoutException:\n        print(\"  stream also timed out; try a larger FAST_TIMEOUT\")\n\n\ndef batch() -> None:\n    client = ReportClient(BASE_URL, SLOW_TIMEOUT)\n    start = time.perf_counter()\n    report = client.full_report(TOPIC)\n    if report is None:\n        print(f\"[timeout={client.timeout}s] batch report timed out\")\n        return\n    lines = report.splitlines()\n    print(f\"[timeout={client.timeout}s] invoke finished in {time.perf_counter() - start:.1f}s ({len(lines)} sections)\")\n\n\nif __name__ == \"__main__\":\n    try:\n        interactive()\n        batch()\n    except httpx.ConnectError:\n        print(f\"No report server at {BASE_URL}; start it with: uvicorn server:app --port 8000\")\n"
+    }
+   ],
+   "run": "uvicorn server:app --port 8000 & sleep 2 && python main.py",
+   "output": "[timeout=3.0s] invoke gave up after 3.0s, switching to stream\n  +1.5s ## Summary: notes on Q3 revenue\n  +3.0s ## Revenue: notes on Q3 revenue\n  +4.5s ## Costs: notes on Q3 revenue\n  +6.0s ## Outlook: notes on Q3 revenue\n[timeout=30.0s] invoke finished in 6.0s (4 sections)"
+  },
+  "checkedAt": "2026-12-11T17:21:53.648Z"
+ },
+ "RemoteRunnable(url)": {
+  "hard": {
+   "title": "Normalising a route URL and calling invoke, batch and stream with error handling",
+   "summary": "Builds the RemoteRunnable from a normalised route URL rather than a hard-coded string, calls all three endpoints (/invoke, /batch, /stream), and handles a rejected input and an unreachable server.",
+   "files": [
+    {
+     "path": "server.py",
+     "lang": "py",
+     "code": "from fastapi import FastAPI\nfrom langchain_core.runnables import RunnableLambda\nfrom langserve import add_routes\nimport uvicorn\n\n\ndef make_joke(inp: dict) -> str:\n    # A missing 'topic' raises KeyError, so the server answers with an error.\n    return f\"Why did the {inp['topic']} sit on the keyboard? To keep an eye on the mouse.\"\n\n\napp = FastAPI()\n# The client must point at this path: http://localhost:8000/joke/\nadd_routes(app, RunnableLambda(make_joke), path=\"/joke\")\n\nif __name__ == \"__main__\":\n    uvicorn.run(app, host=\"localhost\", port=8000)\n"
+    },
+    {
+     "path": "client.py",
+     "lang": "py",
+     "code": "from langserve import RemoteRunnable\n\nENDPOINTS = (\"invoke\", \"batch\", \"stream\")\n\n\ndef route_url(url: str) -> str:\n    \"\"\"Return the add_routes path without an endpoint name, ending in '/'.\"\"\"\n    url = url.rstrip(\"/\")\n    last = url.rsplit(\"/\", 1)[-1]\n    if last in ENDPOINTS:\n        # The client adds /invoke, /batch and /stream itself.\n        url = url[: -len(last) - 1]\n    return url + \"/\"\n\n\n# A common mistake: copying the full endpoint URL from the server docs.\nurl = route_url(\"http://localhost:8000/joke/invoke\")\nprint(\"route:\", url)\njoke = RemoteRunnable(url)\n\nprint(\"invoke:\", joke.invoke({\"topic\": \"cat\"}))\n\nfor result in joke.batch([{\"topic\": \"dog\"}, {\"topic\": \"parrot\"}]):\n    print(\"batch:\", result)\n\n# A RunnableLambda produces its output as a single chunk.\nchunks = [chunk for chunk in joke.stream({\"topic\": \"hamster\"})]\nprint(f\"stream ({len(chunks)} chunk):\", \"\".join(chunks))\n\n# Edge case 1: the input is missing 'topic', so the server fails.\ntry:\n    joke.invoke({})\nexcept Exception:\n    print(\"invoke({}) failed: the server rejected the input\")\n\n# Edge case 2: nothing is listening on this port.\noffline = RemoteRunnable(route_url(\"http://localhost:8001/joke\"))\ntry:\n    offline.invoke({\"topic\": \"cat\"})\nexcept Exception:\n    print(\"localhost:8001 is unreachable\")\n"
+    }
+   ],
+   "run": "python server.py & sleep 2 && python client.py",
+   "output": "route: http://localhost:8000/joke/\ninvoke: Why did the cat sit on the keyboard? To keep an eye on the mouse.\nbatch: Why did the dog sit on the keyboard? To keep an eye on the mouse.\nbatch: Why did the parrot sit on the keyboard? To keep an eye on the mouse.\nstream (1 chunk): Why did the hamster sit on the keyboard? To keep an eye on the mouse.\ninvoke({}) failed: the server rejected the input\nlocalhost:8001 is unreachable"
+  },
+  "complex": {
+   "title": "Joke-of-the-day CLI backed by a LangServe route",
+   "summary": "Places RemoteRunnable in a small project: a served route, a config module that builds the route URL, a service class that uses invoke, batch and stream with a fallback when the server is down, and a CLI that uses the service.",
+   "files": [
+    {
+     "path": "server.py",
+     "lang": "py",
+     "code": "from fastapi import FastAPI\nfrom langchain_core.runnables import RunnableLambda\nfrom langserve import add_routes\nimport uvicorn\n\nPUNCHLINES = {\n    \"cat\": \"it wanted to keep an eye on the mouse\",\n    \"dog\": \"it heard there was a byte to chew\",\n}\n\n\ndef make_joke(inp: dict) -> str:\n    topic = inp[\"topic\"]\n    punchline = PUNCHLINES.get(topic, \"nobody knows, not even the server\")\n    return f\"Why did the {topic} sit on the keyboard? Because {punchline}.\"\n\n\napp = FastAPI()\nadd_routes(app, RunnableLambda(make_joke), path=\"/joke\")\n\nif __name__ == \"__main__\":\n    uvicorn.run(app, host=\"localhost\", port=8000)\n"
+    },
+    {
+     "path": "src/config.py",
+     "lang": "py",
+     "code": "import os\n\n# The host and route path can be overridden for staging or production.\nJOKE_HOST = os.environ.get(\"JOKE_HOST\", \"http://localhost:8000\")\nJOKE_ROUTE = os.environ.get(\"JOKE_ROUTE\", \"/joke\")\n\n\ndef joke_route_url() -> str:\n    # Use the path given to add_routes, without /invoke, /batch or /stream.\n    return JOKE_HOST.rstrip(\"/\") + \"/\" + JOKE_ROUTE.strip(\"/\") + \"/\"\n"
+    },
+    {
+     "path": "src/joke_service.py",
+     "lang": "py",
+     "code": "from typing import Iterator\n\nfrom langserve import RemoteRunnable\n\nFALLBACK = \"The joke server is taking a nap. Try again later.\"\n\n\nclass JokeService:\n    def __init__(self, route_url: str) -> None:\n        self.route_url = route_url\n        self._remote = RemoteRunnable(route_url)\n\n    def one(self, topic: str) -> str:\n        try:\n            return self._remote.invoke({\"topic\": topic})\n        except Exception:\n            # A connection or server error should not crash the CLI.\n            return FALLBACK\n\n    def many(self, topics: list[str]) -> dict[str, str]:\n        if not topics:\n            return {}\n        try:\n            # One /batch request instead of one /invoke request per topic.\n            results = self._remote.batch([{\"topic\": t} for t in topics])\n        except Exception:\n            results = [FALLBACK] * len(topics)\n        return dict(zip(topics, results))\n\n    def live(self, topic: str) -> Iterator[str]:\n        try:\n            yield from self._remote.stream({\"topic\": topic})\n        except Exception:\n            yield FALLBACK\n"
+    },
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "import sys\n\nfrom src.config import joke_route_url\nfrom src.joke_service import JokeService\n\n\ndef main(argv: list[str]) -> None:\n    service = JokeService(joke_route_url())\n    print(f\"Using {service.route_url}\")\n\n    topics = argv or [\"cat\", \"dog\", \"penguin\"]\n\n    print(\"\\nJoke of the day:\")\n    print(\" \", service.one(topics[0]))\n\n    print(\"\\nMore jokes:\")\n    for topic, text in service.many(topics[1:]).items():\n        print(f\"  [{topic}] {text}\")\n\n    print(\"\\nLive:\")\n    print(\"  \", end=\"\")\n    for chunk in service.live(topics[0]):\n        print(chunk, end=\"\", flush=True)\n    print()\n\n\nif __name__ == \"__main__\":\n    main(sys.argv[1:])\n"
+    }
+   ],
+   "run": "python server.py & sleep 2 && python main.py",
+   "output": "Using http://localhost:8000/joke/\n\nJoke of the day:\n  Why did the cat sit on the keyboard? Because it wanted to keep an eye on the mouse.\n\nMore jokes:\n  [dog] Why did the dog sit on the keyboard? Because it heard there was a byte to chew.\n  [penguin] Why did the penguin sit on the keyboard? Because nobody knows, not even the server.\n\nLive:\n  Why did the cat sit on the keyboard? Because it wanted to keep an eye on the mouse."
+  },
+  "checkedAt": "2026-12-11T17:21:32.519Z"
  },
  "stream_log_name_allow_list": {
   "hard": {

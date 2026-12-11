@@ -1,8 +1,7 @@
 "use client";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { BookOpen, Clock, Compass, Copy, Check, Eye, Ghost, Globe, Layers, Mail, MapPin, MonitorSmartphone, LogIn, LogOut, Phone, RefreshCw, Search, Sparkles, Timer, UserRound, Users } from "lucide-react";
+import { BookOpen, ChevronDown, Clock, Compass, Copy, Check, Eye, Ghost, Globe, Layers, Mail, MapPin, MonitorSmartphone, LogIn, LogOut, Phone, RefreshCw, Search, Sparkles, Timer, UserRound, Users } from "lucide-react";
 import { duration, engagementLevel, type TodayPeople, type TodayPerson } from "@/lib/today-people";
-import { Pager } from "./super-admin-pager";
 import styles from "./super-admin-today-people.module.css";
 
 type Kind = "users" | "visitors";
@@ -12,8 +11,6 @@ const FILTERS: Record<Kind, { id: Filter; label: string }[]> = {
   users: [{ id: "all", label: "All" }, { id: "signedIn", label: "Signed in today" }, { id: "engaged", label: "Engaged 1 min+" }, { id: "deep", label: "Deep study" }, { id: "new", label: "New accounts" }, { id: "bounced", label: "Bounced" }],
   visitors: [{ id: "all", label: "All" }, { id: "engaged", label: "Engaged 1 min+" }, { id: "deep", label: "Deep study" }, { id: "new", label: "First visit" }, { id: "bounced", label: "Bounced" }],
 };
-/** Six cards a page, three to a row (user request 2026-12-10). */
-const PAGE = 6;
 const REFRESH_MS = 60_000;
 
 /** Which half of the IST day someone arrived in: AM is 00:00–11:59, PM is 12:00–23:59. */
@@ -96,8 +93,6 @@ export function SuperAdminTodayPeople({ kind, half }: { kind: Kind; half?: "am" 
   const [filter, setFilter] = useState<Filter>("all");
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<"engaged" | "recent">("engaged");
-  const [pageOf, setPageOf] = useState<Record<string, number>>({});
-  const setPage = (next: number) => setPageOf({ all: next });
 
   const apply = useCallback((request: Promise<TodayPeople>) => request
     .then(data => { setReport(data); setError(""); }, (reason: Error) => setError(reason.message))
@@ -111,6 +106,8 @@ export function SuperAdminTodayPeople({ kind, half }: { kind: Kind; half?: "am" 
   }, [apply]);
 
   const people = useMemo(() => {
+    // Signed-in users, AM visitors and PM visitors are three separate sections (user request 2026-12-11): a half holds
+    // only the anonymous visitors who arrived in it; everyone who signed in is in the signed-in section.
     const all = report ? (kind === "users" ? report.users : report.visitors) : [];
     return half ? all.filter(person => arrivalHalf(person.firstSeen) === half) : all;
   }, [report, kind, half]);
@@ -136,7 +133,7 @@ export function SuperAdminTodayPeople({ kind, half }: { kind: Kind; half?: "am" 
   const filters = half ? FILTERS[kind].filter(item => item.id !== "engaged" && item.id !== "bounced") : FILTERS[kind];
   return <section className={styles.root} aria-label={half ? `Today's ${halfName}` : isUsers ? "Today's signed-in users" : "Today's visitors"} data-kind={kind} data-half={half}>
     <div className={styles.summary}>
-      <Stat tone="sky" icon={isUsers ? UserRound : Users} label={isUsers ? "Signed-in users" : "Visitors"} value={summary.count} note={`${summary.fresh} ${isUsers ? "new accounts" : "first visits"}`} />
+      <Stat tone="sky" icon={isUsers ? UserRound : Users} label={isUsers ? "Signed-in users" : "Visitors"} value={summary.count} note={`${summary.fresh} ${isUsers ? (summary.fresh === 1 ? "new account" : "new accounts") : (summary.fresh === 1 ? "first visit" : "first visits")}`} />
       {half ? <>
         <Stat tone="mint" icon={Sparkles} label="More than 1 min" value={summary.engaged} note={summary.count ? `${Math.round(100 * summary.engaged / summary.count)}% of visitors` : "None yet"} />
         <Stat tone="butter" icon={Timer} label="1 min or less" value={summary.count - summary.engaged} note={summary.count ? `${Math.round(100 * (summary.count - summary.engaged) / summary.count)}% of visitors` : "None yet"} />
@@ -148,20 +145,20 @@ export function SuperAdminTodayPeople({ kind, half }: { kind: Kind; half?: "am" 
 
     <div className={styles.controls}>
       <label className={styles.search}><Search size={15} aria-hidden="true" />
-        <input type="search" value={query} onChange={event => { setQuery(event.target.value); setPage(1); }} placeholder={isUsers ? "Search name, email, mobile, city or page" : "Search city, device, source or page"} aria-label="Search people" />
+        <input type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder={isUsers ? "Search name, email, mobile, city or page" : "Search city, device, source or page"} aria-label="Search people" />
       </label>
       <div className={styles.chips} role="group" aria-label="Filter">
-        {filters.map(item => <button key={item.id} type="button" aria-pressed={filter === item.id} onClick={() => { setFilter(item.id); setPage(1); }}>{item.label}</button>)}
+        {filters.map(item => <button key={item.id} type="button" aria-pressed={filter === item.id} onClick={() => setFilter(item.id)}>{item.label}</button>)}
       </div>
       {!half && <div className={styles.chips} role="group" aria-label="Sort">
-        <button type="button" aria-pressed={sort === "engaged"} onClick={() => { setSort("engaged"); setPage(1); }}>Most engaged</button>
-        <button type="button" aria-pressed={sort === "recent"} onClick={() => { setSort("recent"); setPage(1); }}>Latest</button>
+        <button type="button" aria-pressed={sort === "engaged"} onClick={() => setSort("engaged")}>Most engaged</button>
+        <button type="button" aria-pressed={sort === "recent"} onClick={() => setSort("recent")}>Latest</button>
       </div>}
       <button type="button" className={styles.refresh} onClick={() => refresh(true)} disabled={busy} aria-label="Refresh" title="Refresh"><RefreshCw size={15} aria-hidden="true" data-spin={busy || undefined} /></button>
     </div>
     <p className={styles.meta}>
       {half ? (half === "am" ? "Arrived 00:00–11:59 IST" : "Arrived 12:00–23:59 IST, so far") : "Since 00:00 IST"}{report ? ` · updated ${time(report.generatedAt)} · refreshes every minute` : ""} · bots and automated sessions excluded
-      {!isUsers && " · anonymous visitors share no email or mobile; they appear under Signed-in users once they sign in"}
+      {!isUsers && " · anonymous visitors share no email or mobile; anyone who signs in or signs up is listed under Today's signed-in users"}
       {report?.capped && " · busy day: the list holds the 400 most recent people"}
     </p>
 
@@ -171,14 +168,12 @@ export function SuperAdminTodayPeople({ kind, half }: { kind: Kind; half?: "am" 
 
     {half && report && list.length > 0 && <HalfCards groups={halves} now={report.generatedAt} />}
 
-    {!half && list.length > 0 && (() => {
-      const pages = Math.max(1, Math.ceil(list.length / PAGE));
-      const current = Math.min(pageOf.all ?? 1, pages);
-      return <>
-        <ul className={styles.grid}>{list.slice((current - 1) * PAGE, current * PAGE).map(person => <PersonCard key={person.id} person={person} max={max} />)}</ul>
-        {pages > 1 && <div className={styles.pager}><Pager page={current} pages={pages} total={list.length} size={PAGE} onPage={next => setPage(next)} /></div>}
-      </>;
-    })()}
+    {/* Everyone on one page, three cards a row, no pagination (user request 2026-12-11). Signed-in users get the same light
+        colour cards as the AM and PM visitors, with their full name, email and mobile. */}
+    {!half && isUsers && report && list.length > 0 && <div className={styles.cardWrap}><ol className={styles.cardGrid} aria-label="Signed-in users">
+      {list.map((person, index) => <VisitorCard key={person.id} person={person} index={index} now={report.generatedAt} />)}
+    </ol></div>}
+    {!half && !isUsers && list.length > 0 && <ul className={styles.grid}>{list.map(person => <PersonCard key={person.id} person={person} max={max} />)}</ul>}
   </section>;
 }
 
@@ -224,21 +219,42 @@ function VisitorCard({ person, index, now }: { person: TodayPerson; index: numbe
   const stillHere = Date.parse(now) - Date.parse(person.lastSeen) < STILL_HERE_MS;
   const place = [person.city, person.country].filter(Boolean).join(", ") || "Unknown place";
   const level = engagementLevel(person.engagedSeconds);
-  return <li className={styles.vRow} data-tone={index % 8}>
+  const user = person.kind === "user";
+  const joinedToday = user && /^new/.test(person.status);
+  const shared = [person.name, person.email, person.phone].filter(Boolean).length;
+  return <li className={styles.vRow} data-tone={index % 8} data-kind={person.kind}>
     <article className={styles.vCard}>
       <header className={styles.vSummary}>
-        <span className={styles.vNo} aria-hidden="true">{String(index + 1).padStart(2, "0")}</span>
+        <span className={styles.vNo} aria-hidden="true">{user ? initials(person) : String(index + 1).padStart(2, "0")}</span>
         <span className={styles.vWho}>
-          <b>{/^new/.test(person.status) ? "First-time visitor" : "Returning visitor"}</b>
+          <b>{user ? person.name ?? person.email ?? "Signed-in user" : /^new/.test(person.status) ? "First-time visitor" : "Returning visitor"}</b>
           <small><MapPin size={11} aria-hidden="true" />{place}{person.device ? ` · ${person.device}` : ""}</small>
         </span>
         <time className={styles.vRail} dateTime={person.firstSeen}>{shortClock(person.firstSeen)}</time>
       </header>
       <div className={styles.vChips}>
+        {user && <span data-kind="account"><UserRound size={12} aria-hidden="true" />{joinedToday ? "Signed up today" : "Signed in"}</span>}
+        {user && person.plan && <span data-kind="plan">{person.plan}</span>}
         <span className={styles.visitLevel} data-tone={TONE_OF[level.tone]}>{level.label}</span>
         <span><BookOpen size={12} aria-hidden="true" />{person.pageCount} {person.pageCount === 1 ? "page" : "pages"}</span>
         {stillHere && <span data-kind="live"><i aria-hidden="true" />Live now</span>}
       </div>
+      {/* Full name, email and mobile on every card (user requests 2026-12-11), each copyable. Signed-in people show their
+          account details; anonymous visitors show whatever the visit record holds, and "Not shared" for the rest. */}
+      {/* Show/hide panel (user request 2026-12-11): open by default when the card holds at least one of name, email or
+          mobile, closed when it holds none. */}
+      <details className={styles.vContactAcc} open={shared > 0} data-anonymous={shared > 0 ? undefined : ""}>
+        <summary>
+          <span><UserRound size={12} aria-hidden="true" />Full name, email and mobile</span>
+          <b>{shared > 0 ? `${shared} of 3 on file` : "Not shared"}</b>
+          <ChevronDown size={14} className={styles.vContactChevron} aria-hidden="true" />
+        </summary>
+      <dl className={styles.vContact} aria-label="Contact details" data-anonymous={user ? undefined : ""}>
+        <div><dt><UserRound size={12} aria-hidden="true" />Full name</dt><dd>{person.name ?? <span className={styles.muted}>{user ? "No name on file" : "Not shared (anonymous visitor)"}</span>}</dd></div>
+        <div><dt><Mail size={12} aria-hidden="true" />Email</dt><dd>{person.email ? <><a href={`mailto:${person.email}`}>{person.email}</a><CopyValue value={person.email} label="email" /></> : <span className={styles.muted}>{user ? "No email on file" : "Not shared"}</span>}</dd></div>
+        <div><dt><Phone size={12} aria-hidden="true" />Mobile</dt><dd>{person.phone ? <><a href={`tel:${person.phone}`}>{person.phone}</a><CopyValue value={person.phone} label="mobile number" /></> : <span className={styles.muted}>{user ? "No mobile on file" : "Not shared"}</span>}</dd></div>
+      </dl>
+      </details>
       <div className={styles.vBody}><VisitDetails person={person} stillHere={stillHere} /></div>
     </article>
   </li>;
@@ -274,15 +290,18 @@ function VisitDetails({ person, stillHere }: { person: TodayPerson; stillHere: b
       <ul>{person.areas.map(area => <li key={area.area}><span>{area.area}</span><b>{duration(area.seconds)}</b></li>)}</ul>
     </section>}
 
-    <section className={styles.visitPages} aria-label="Pages and contents explored">
-      <h5><BookOpen size={12} aria-hidden="true" />Pages and contents explored<b>{person.pageCount}</b></h5>
+    {person.pages.length === 0 ? <p className={styles.visitMore}>No tracked pages: signed in without opening one.</p> : <section className={styles.visitPages} aria-label="Pages and contents explored">
+      {/* An accordion, closed by default (user request 2026-12-11): the heading and page count show, the list opens on click. */}
+      <details className={styles.visitPagesAcc}>
+      <summary><h5><BookOpen size={12} aria-hidden="true" />Pages and contents explored<b>{person.pageCount}</b></h5><ChevronDown size={15} className={styles.visitPagesChevron} aria-hidden="true" /></summary>
       <ol>{pages.map(page => <li key={page.path}>
         <div><span title={page.title}>{page.title || page.path}</span><small title={page.path}>{page.area} · {page.path}</small></div>
         <b>{duration(page.seconds)}</b>
         <small>{page.views} {page.views === 1 ? "view" : "views"}</small>
       </li>)}</ol>
       {person.pageCount > pages.length && <p className={styles.visitMore}>+{person.pageCount - pages.length} more {person.pageCount - pages.length === 1 ? "page" : "pages"} with less time</p>}
-    </section>
+      </details>
+    </section>}
   </>;
 }
 
