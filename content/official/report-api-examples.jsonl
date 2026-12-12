@@ -8549,3 +8549,146 @@
 {"at":"2026-12-11T17:30:41.748Z","file":"langfuse","key":"CallbackHandler","status":"ok","usage":{"input":1682,"output":4608,"cost":0.098888}}
 {"at":"2026-12-11T17:30:59.436Z","file":"langfuse","key":"observeOpenAI","status":"ok","usage":{"input":1778,"output":4150,"cost":0.090112}}
 {"at":"2026-12-11T17:31:07.054Z","file":"langfuse","key":"LangfuseVercelAiSdkIntegration","status":"ok","usage":{"input":1966,"output":4444,"cost":0.096744}}
+{"at":"2026-12-11T17:31:01.111Z","file":"langfuse","key":"CallbackHandler (TypeScript)","status":"rejected","reason":"hard: does not use CallbackHandler (TypeScript)","usage":{"input":1759,"output":5446,"cost":0.22299200000000002}}
+{"at":"2026-12-11T17:31:43.353Z","file":"langfuse","key":"GET /api/public/v2/observations","status":"ok","usage":{"input":2215,"output":6076,"cost":0.13038}}
+{"at":"2026-12-11T17:31:17.363Z","file":"langfuse","key":"Public API authentication","status":"rejected","reason":"hard: does not use Public API authentication","usage":{"input":1877,"output":5356,"cost":0.265756}}
+{"at":"2026-12-11T17:31:32.333Z","file":"langfuse","key":"Pagination & rate limits","status":"rejected","reason":"hard: does not use Pagination & rate limits","usage":{"input":2151,"output":6928,"cost":0.275288}}
+{"at":"2026-12-11T17:32:33.102Z","file":"langfuse","key":"GET /api/public/v2/metrics","status":"ok","usage":{"input":2344,"output":6003,"cost":0.129436}}
+{"at":"2026-12-11T17:31:09.565Z","file":"langfuse","key":"OTLP endpoint","status":"ok","usage":{"input":1991,"output":18205,"cost":0.372064}}
+{"at":"2026-12-11T17:31:13.030Z","file":"langfuse","key":"OpenTelemetry attribute mapping","status":"rejected","reason":"hard: does not use OpenTelemetry attribute mapping","usage":{"input":2441,"output":8840,"cost":0.386708}}
+{"at":"2026-12-12T00:15:37.953Z","file":"langflow","key":"Run Flow","status":"ok","usage":{"input":1775,"output":4736,"cost":0.10182}}
+{"at":"2026-12-12T00:15:37.952Z","file":"langflow","key":"Smart Router","status":"ok","usage":{"input":1714,"output":5782,"cost":0.122496}}
+{"at":"2026-12-12T00:15:37.953Z","file":"langflow","key":"URL","status":"ok","usage":{"input":1733,"output":6205,"cost":0.131032}}
+{"at":"2026-12-12T00:15:37.953Z","file":"langflow","key":"Web Search","status":"ok","usage":{"input":1782,"output":6091,"cost":0.128948}}
+{"at":"2026-12-12T00:15:37.920Z","file":"langflow","key":"If-Else","status":"ok","usage":{"input":1728,"output":8200,"cost":0.170912}}
+{"at":"2026-12-12T00:16:26.829Z","file":"langfuse","key":"DELETE /api/public/scores/{scoreId}","status":"ok","usage":{"input":1666,"output":4443,"cost":0.095524}}
+{"at":"2026-12-12T00:16:25.387Z","file":"langfuse","key":"GET /api/public/v3/scores","status":"ok","usage":{"input":1948,"output":5119,"cost":0.110172}}
+{"at":"2026-12-12T00:16:17.346Z","file":"langfuse","key":"POST /api/public/scores","status":"ok","usage":{"input":1967,"output":6835,"cost":0.144568}}
+{"at":"2026-12-12T00:16:27.973Z","file":"langfuse","key":"GET/POST /api/public/score-configs","status":"ok","usage":{"input":1944,"output":5849,"cost":0.124756}}
+{"at":"2026-12-12T00:15:37.953Z","file":"langfuse","key":"Observations filter syntax","status":"rejected","reason":"hard: does not use Observations filter syntax","usage":{"input":2068,"output":8436,"cost":0.329044}}
+{"at":"2026-12-12T00:16:45.473Z","file":"langfuse","key":"GET/POST /api/public/v2/evaluation-rules","status":"ok","usage":{"input":1922,"output":7357,"cost":0.154828}}
+{"at":"2026-12-12T00:17:06.623Z","file":"langfuse","key":"POST /api/public/v2/prompts","status":"ok","usage":{"input":1913,"output":5782,"cost":0.123292}}
+{"at":"2026-12-12T00:17:12.151Z","file":"langfuse","key":"PATCH /api/public/v2/prompts/{name}/versions/{version}","status":"ok","usage":{"input":1885,"output":5606,"cost":0.11966}}
+{"at":"2026-12-12T00:17:13.613Z","file":"langfuse","key":"GET /api/public/v3/prompts","status":"ok","usage":{"input":1822,"output":5791,"cost":0.123108}}
+{"at":"2026-12-12T00:17:44.075Z","file":"langfuse","key":"GET/POST /api/public/v2/datasets","status":"ok","usage":{"input":1857,"output":5024,"cost":0.107908}}
+{"at":"2026-12-12T00:17:51.423Z","file":"langfuse","key":"POST /api/public/dataset-items","status":"ok","usage":{"input":1903,"output":4764,"cost":0.102892}}
+{"at":"2026-12-12T00:17:58.682Z","file":"langfuse","key":"GET /api/public/experiments","status":"ok","usage":{"input":1802,"output":5408,"cost":0.115368}}
+{"at":"2026-12-12T00:17:02.775Z","file":"langfuse","key":"GET /api/public/v2/prompts/{promptName}","status":"ok","usage":{"input":1876,"output":6615,"cost":0.271208}}
+{"at":"2026-12-12T00:17:56.365Z","file":"langfuse","key":"GET /api/public/dataset-items","status":"ok","usage":{"input":1894,"output":6534,"cost":0.138256}}
+{"at":"2026-12-12T00:18:28.822Z","file":"langfuse","key":"POST /api/public/ingestion","status":"ok","usage":{"input":1915,"output":5592,"cost":0.1195}}
+{"at":"2026-12-12T00:18:22.823Z","file":"langfuse","key":"POST /api/public/otel/v1/traces","status":"ok","usage":{"input":1911,"output":7355,"cost":0.154744}}
+{"at":"2026-12-12T00:17:43.692Z","file":"langfuse","key":"DELETE /api/public/v2/prompts/{promptName}","status":"rejected","reason":"complex: does not use DELETE /api/public/v2/prompts/{promptName}","usage":{"input":1783,"output":6422,"cost":0.26024400000000003}}
+{"at":"2026-12-12T00:18:45.258Z","file":"langfuse","key":"POST /api/public/media","status":"ok","usage":{"input":1782,"output":6566,"cost":0.138448}}
+{"at":"2026-12-12T00:18:51.858Z","file":"langfuse","key":"GET/POST /api/public/comments","status":"ok","usage":{"input":1873,"output":5888,"cost":0.125252}}
+{"at":"2026-12-12T00:18:44.105Z","file":"langfuse","key":"DELETE /api/public/traces","status":"ok","usage":{"input":1812,"output":8642,"cost":0.180088}}
+{"at":"2026-12-12T00:19:21.340Z","file":"langfuse","key":"GET/POST /api/public/models","status":"ok","usage":{"input":1843,"output":5302,"cost":0.113412}}
+{"at":"2026-12-12T00:19:15.737Z","file":"langfuse","key":"Annotation queues API","status":"ok","usage":{"input":1791,"output":6294,"cost":0.133044}}
+{"at":"2026-12-12T00:19:26.218Z","file":"langfuse","key":"GET /api/public/health","status":"ok","usage":{"input":1564,"output":5632,"cost":0.118896}}
+{"at":"2026-12-12T00:19:36.790Z","file":"langfuse","key":"GET/POST /api/public/projects","status":"ok","usage":{"input":1765,"output":6527,"cost":0.1376}}
+{"at":"2026-12-12T00:19:49.940Z","file":"langfuse","key":"GET/PUT /api/public/llm-connections","status":"ok","usage":{"input":1850,"output":4663,"cost":0.10066}}
+{"at":"2026-12-12T00:20:03.750Z","file":"langfuse","key":"Organizations & SCIM API","status":"ok","usage":{"input":1759,"output":4503,"cost":0.097096}}
+{"at":"2026-12-12T00:19:38.888Z","file":"langfuse","key":"GET/POST /api/public/projects/{projectId}/apiKeys","status":"ok","usage":{"input":1924,"output":8037,"cost":0.168436}}
+{"at":"2026-12-12T00:20:05.094Z","file":"langfuse","key":"GET/PUT /api/public/integrations/blob-storage","status":"ok","usage":{"input":1718,"output":4876,"cost":0.104392}}
+{"at":"2026-12-12T00:20:09.963Z","file":"langfuse","key":"LANGFUSE_PUBLIC_KEY","status":"ok","usage":{"input":1729,"output":7313,"cost":0.153176}}
+{"at":"2026-12-12T00:20:26.564Z","file":"langfuse","key":"LANGFUSE_BASE_URL","status":"ok","usage":{"input":1767,"output":6726,"cost":0.141588}}
+{"at":"2026-12-12T00:20:40.633Z","file":"langfuse","key":"LANGFUSE_TRACING_ENABLED","status":"ok","usage":{"input":1686,"output":5337,"cost":0.113484}}
+{"at":"2026-12-12T00:20:26.549Z","file":"langfuse","key":"LANGFUSE_SECRET_KEY","status":"ok","usage":{"input":1707,"output":7719,"cost":0.161208}}
+{"at":"2026-12-12T00:20:45.302Z","file":"langfuse","key":"LANGFUSE_SAMPLE_RATE","status":"ok","usage":{"input":1751,"output":5373,"cost":0.114464}}
+{"at":"2026-12-12T00:20:45.417Z","file":"langfuse","key":"LANGFUSE_TRACING_ENVIRONMENT","status":"ok","usage":{"input":1719,"output":5530,"cost":0.117476}}
+{"at":"2026-12-12T00:21:08.716Z","file":"langfuse","key":"LANGFUSE_DEBUG","status":"ok","usage":{"input":1694,"output":6442,"cost":0.135616}}
+{"at":"2026-12-12T00:21:19.311Z","file":"langfuse","key":"LANGFUSE_FLUSH_AT","status":"ok","usage":{"input":1666,"output":7762,"cost":0.161904}}
+{"at":"2026-12-12T00:21:27.356Z","file":"langfuse","key":"LANGFUSE_OTEL_COMPRESSION","status":"ok","usage":{"input":1746,"output":6716,"cost":0.141304}}
+{"at":"2026-12-12T00:21:34.806Z","file":"langfuse","key":"LANGFUSE_MEDIA_UPLOAD_THREAD_COUNT","status":"ok","usage":{"input":1764,"output":6870,"cost":0.144456}}
+{"at":"2026-12-12T00:21:23.823Z","file":"langfuse","key":"LANGFUSE_FLUSH_INTERVAL","status":"ok","usage":{"input":1690,"output":8655,"cost":0.17986}}
+{"at":"2026-12-12T00:21:26.796Z","file":"langfuse","key":"LANGFUSE_OBSERVE_DECORATOR_IO_CAPTURE_ENABLED","status":"ok","usage":{"input":1831,"output":8438,"cost":0.176084}}
+{"at":"2026-12-12T00:22:21.574Z","file":"langfuse","key":"should_export_span","status":"ok","usage":{"input":1769,"output":5778,"cost":0.122636}}
+{"at":"2026-12-12T00:21:59.160Z","file":"langfuse","key":"mask_otel_spans","status":"ok","usage":{"input":1858,"output":9465,"cost":0.196732}}
+{"at":"2026-12-12T00:22:22.149Z","file":"langfuse","key":"Multi-project setup","status":"rejected","reason":"hard: does not use Multi-project setup","usage":{"input":1846,"output":4252,"cost":0.183668}}
+{"at":"2026-12-12T00:22:28.295Z","file":"langfuse","key":"LangfuseSpan","status":"rejected","reason":"hard: does not use LangfuseSpan","usage":{"input":1753,"output":3734,"cost":0.19664399999999999}}
+{"at":"2026-12-12T00:22:35.534Z","file":"langfuse","key":"LangfuseEmbedding","status":"rejected","reason":"hard: does not use LangfuseEmbedding","usage":{"input":1776,"output":4550,"cost":0.18792799999999998}}
+{"at":"2026-12-12T00:22:30.999Z","file":"langfuse","key":"LangfuseGeneration","status":"rejected","reason":"hard: does not use LangfuseGeneration","usage":{"input":1783,"output":4917,"cost":0.204104}}
+{"at":"2026-12-12T00:23:14.632Z","file":"langfuse","key":"LangfuseTool","status":"ok","usage":{"input":1755,"output":6114,"cost":0.1293}}
+{"at":"2026-12-12T00:23:07.229Z","file":"langfuse","key":"LangfuseAgent","status":"rejected","reason":"hard: does not use LangfuseAgent","usage":{"input":1758,"output":4553,"cost":0.19284400000000002}}
+{"at":"2026-12-12T00:23:29.936Z","file":"langfuse","key":"LangfuseChain","status":"rejected","reason":"hard: does not use LangfuseChain","usage":{"input":1749,"output":5558,"cost":0.219592}}
+{"at":"2026-12-12T00:24:18.317Z","file":"langfuse","key":"span.start_observation","status":"ok","usage":{"input":1667,"output":4057,"cost":0.087808}}
+{"at":"2026-12-12T00:23:47.717Z","file":"langfuse","key":"LangfuseGuardrail","status":"rejected","reason":"hard: does not use LangfuseGuardrail","usage":{"input":1783,"output":4275,"cost":0.190044}}
+{"at":"2026-12-12T00:24:02.956Z","file":"langfuse","key":"LangfuseEvent","status":"rejected","reason":"complex: does not use LangfuseEvent","usage":{"input":1613,"output":3545,"cost":0.158064}}
+{"at":"2026-12-12T00:23:45.942Z","file":"langfuse","key":"LangfuseEvaluator","status":"rejected","reason":"hard: does not use LangfuseEvaluator","usage":{"input":1780,"output":4839,"cost":0.21642}}
+{"at":"2026-12-12T00:24:51.294Z","file":"langfuse","key":"span.start_as_current_observation","status":"ok","usage":{"input":1697,"output":3643,"cost":0.079648}}
+{"at":"2026-12-12T00:23:42.148Z","file":"langfuse","key":"LangfuseRetriever","status":"rejected","reason":"hard: does not use LangfuseRetriever","usage":{"input":1774,"output":4765,"cost":0.260052}}
+{"at":"2026-12-12T00:24:58.777Z","file":"langfuse","key":"run_batched_evaluation","status":"ok","usage":{"input":1735,"output":4174,"cost":0.09042}}
+{"at":"2026-12-12T00:24:56.205Z","file":"langfuse","key":"span.score","status":"ok","usage":{"input":1666,"output":6562,"cost":0.137904}}
+{"at":"2026-12-12T00:25:21.759Z","file":"langfuse","key":"Prompt caching & fallback","status":"ok","usage":{"input":1770,"output":3430,"cost":0.07568}}
+{"at":"2026-12-12T00:25:21.123Z","file":"langfuse","key":"prompt.get_langchain_prompt","status":"ok","usage":{"input":1786,"output":4383,"cost":0.094804}}
+{"at":"2026-12-12T00:25:32.303Z","file":"langfuse","key":"clear_prompt_cache","status":"ok","usage":{"input":1636,"output":3048,"cost":0.067504}}
+{"at":"2026-12-12T00:25:02.024Z","file":"langfuse","key":"TextPromptClient","status":"rejected","reason":"hard: does not use TextPromptClient","usage":{"input":1695,"output":5225,"cost":0.21148}}
+{"at":"2026-12-12T00:25:54.686Z","file":"langfuse","key":"LangfuseClient.prompt.update","status":"ok","usage":{"input":1637,"output":4357,"cost":0.093688}}
+{"at":"2026-12-12T00:25:11.584Z","file":"langfuse","key":"ChatPromptClient","status":"rejected","reason":"hard: does not use ChatPromptClient","usage":{"input":1701,"output":4832,"cost":0.216168}}
+{"at":"2026-12-12T00:25:56.099Z","file":"langfuse","key":"prompt.toJSON","status":"ok","usage":{"input":1723,"output":4697,"cost":0.100832}}
+{"at":"2026-12-12T00:25:54.666Z","file":"langfuse","key":"Prompt references","status":"ok","usage":{"input":1673,"output":7482,"cost":0.156332}}
+{"at":"2026-12-12T00:26:17.146Z","file":"langfuse","key":"getActiveSpanId","status":"ok","usage":{"input":1634,"output":4773,"cost":0.101996}}
+{"at":"2026-12-12T00:26:33.467Z","file":"langfuse","key":"configureGlobalLogger","status":"ok","usage":{"input":1677,"output":4472,"cost":0.096148}}
+{"at":"2026-12-12T00:26:52.320Z","file":"langfuse","key":"LangfuseClient.api","status":"ok","usage":{"input":1753,"output":3069,"cost":0.068392}}
+{"at":"2026-12-12T00:25:48.243Z","file":"langfuse","key":"Message placeholders","status":"rejected","reason":"hard: does not use Message placeholders","usage":{"input":1701,"output":5283,"cost":0.223848}}
+{"at":"2026-12-12T00:26:28.633Z","file":"langfuse","key":"isDefaultExportSpan","status":"ok","usage":{"input":1776,"output":6195,"cost":0.131004}}
+{"at":"2026-12-12T00:26:57.280Z","file":"langfuse","key":"LangfuseClient.flush","status":"ok","usage":{"input":1649,"output":3757,"cost":0.081736}}
+{"at":"2026-12-12T00:27:07.316Z","file":"langfuse","key":"resolve_media_references","status":"ok","usage":{"input":1716,"output":4794,"cost":0.102744}}
+{"at":"2026-12-12T00:26:34.364Z","file":"langfuse","key":"registerOTel (Next.js)","status":"rejected","reason":"schema: complex.run Too big: expected string to have <=200 characters","usage":{"input":1798,"output":5225,"cost":0.217184}}
+{"at":"2026-12-12T00:27:17.142Z","file":"langfuse","key":"async_api","status":"ok","usage":{"input":1584,"output":4273,"cost":0.091796}}
+{"at":"2026-12-12T00:27:28.227Z","file":"langfuse","key":"LangfuseClient.dataset.createItem","status":"ok","usage":{"input":1722,"output":3265,"cost":0.072188}}
+{"at":"2026-12-12T00:27:22.713Z","file":"langfuse","key":"CallbackHandler.flushAsync","status":"ok","usage":{"input":1653,"output":4907,"cost":0.104752}}
+{"at":"2026-12-12T00:27:17.702Z","file":"langfuse","key":"experimental_telemetry","status":"ok","usage":{"input":1758,"output":5484,"cost":0.116712}}
+{"at":"2026-12-12T00:27:48.427Z","file":"langfuse","key":"Dataset versions","status":"ok","usage":{"input":1705,"output":3643,"cost":0.07968}}
+{"at":"2026-12-12T00:28:00.469Z","file":"langfuse","key":"OTEL_EXPORTER_OTLP_TRACES_CERTIFICATE","status":"ok","usage":{"input":1837,"output":5396,"cost":0.115268}}
+{"at":"2026-12-12T00:27:50.563Z","file":"langfuse","key":"LANGFUSE_LOG_LEVEL","status":"ok","usage":{"input":1705,"output":6801,"cost":0.14284}}
+{"at":"2026-12-12T00:28:01.730Z","file":"langfuse","key":"LANGCHAIN_CALLBACKS_BACKGROUND","status":"ok","usage":{"input":1764,"output":6616,"cost":0.139376}}
+{"at":"2026-12-12T00:28:15.940Z","file":"langfuse","key":"OTEL_EXPORTER_OTLP_ENDPOINT","status":"ok","usage":{"input":1823,"output":6527,"cost":0.137832}}
+{"at":"2026-12-12T00:27:53.191Z","file":"langfuse","key":"LANGFUSE_OTEL_MAX_BATCH_SIZE_BYTES","status":"ok","usage":{"input":1808,"output":9743,"cost":0.202092}}
+{"at":"2026-12-12T00:27:49.066Z","file":"langfuse","key":"Experiments in CI","status":"rejected","reason":"hard: does not use Experiments in CI","usage":{"input":1723,"output":5685,"cost":0.23908400000000002}}
+{"at":"2026-12-12T00:28:42.378Z","file":"langfuse","key":"OTEL_EXPORTER_OTLP_HEADERS","status":"ok","usage":{"input":1829,"output":6445,"cost":0.136216}}
+{"at":"2026-12-12T00:29:06.291Z","file":"langfuse","key":"Masking","status":"ok","usage":{"input":1754,"output":5019,"cost":0.107396}}
+{"at":"2026-12-12T00:28:44.383Z","file":"langfuse","key":"LANGFUSE_HOST","status":"ok","usage":{"input":1695,"output":9282,"cost":0.19242}}
+{"at":"2026-12-12T00:29:22.900Z","file":"langfuse","key":"Time to first token","status":"ok","usage":{"input":1660,"output":5604,"cost":0.11872}}
+{"at":"2026-12-12T00:28:53.966Z","file":"langfuse","key":"Sampling","status":"rejected","reason":"hard: does not use Sampling","usage":{"input":1686,"output":4523,"cost":0.200548}}
+{"at":"2026-12-12T00:29:13.280Z","file":"langfuse","key":"Agent graphs","status":"rejected","reason":"hard: does not use Agent graphs","usage":{"input":1674,"output":4100,"cost":0.210212}}
+{"at":"2026-12-12T00:29:37.769Z","file":"langfuse","key":"Skills","status":"ok","usage":{"input":1697,"output":6767,"cost":0.142128}}
+{"at":"2026-12-12T00:29:54.715Z","file":"langfuse","key":"DELETE /api/public/dataset-items/{id}","status":"ok","usage":{"input":1698,"output":7547,"cost":0.157732}}
+{"at":"2026-12-12T00:30:06.275Z","file":"langfuse","key":"GET /api/public/experiment-items","status":"ok","usage":{"input":1727,"output":6373,"cost":0.134368}}
+{"at":"2026-12-12T00:29:45.030Z","file":"langfuse","key":"GET /api/public/v2/datasets/{datasetName}","status":"rejected","reason":"hard: does not use GET /api/public/v2/datasets/{datasetName}","usage":{"input":1713,"output":3774,"cost":0.225404}}
+{"at":"2026-12-12T00:30:30.338Z","file":"langfuse","key":"GET/PATCH /api/public/score-configs/{configId}","status":"ok","usage":{"input":1742,"output":6197,"cost":0.130908}}
+{"at":"2026-12-12T00:30:32.645Z","file":"langfuse","key":"GET/POST /api/public/v2/evaluators","status":"ok","usage":{"input":1727,"output":7375,"cost":0.154408}}
+{"at":"2026-12-12T00:30:08.619Z","file":"langfuse","key":"DELETE /api/public/traces/{traceId}","status":"ok","usage":{"input":1694,"output":4306,"cost":0.233232}}
+{"at":"2026-12-12T00:30:52.946Z","file":"langfuse","key":"GET/PATCH /api/public/media/{mediaId}","status":"ok","usage":{"input":1707,"output":5682,"cost":0.120468}}
+{"at":"2026-12-12T00:30:56.985Z","file":"langfuse","key":"GET/POST /api/public/skills","status":"ok","usage":{"input":1700,"output":7056,"cost":0.14792}}
+{"at":"2026-12-12T00:31:05.929Z","file":"langfuse","key":"Langfuse MCP server (/api/public/mcp)","status":"ok","usage":{"input":1765,"output":7485,"cost":0.15676}}
+{"at":"2026-12-12T00:31:22.103Z","file":"langfuse","key":"Unstable dashboards & topics API","status":"ok","usage":{"input":1729,"output":6005,"cost":0.127016}}
+{"at":"2026-12-12T00:31:36.256Z","file":"langfuse","key":"GET /api/public/sessions","status":"ok","usage":{"input":1718,"output":5362,"cost":0.114112}}
+{"at":"2026-12-12T00:31:31.063Z","file":"langfuse","key":"GET /api/public/traces","status":"ok","usage":{"input":1716,"output":6484,"cost":0.136544}}
+{"at":"2026-12-12T00:31:40.739Z","file":"langfuse","key":"GET /api/public/observations","status":"ok","usage":{"input":1713,"output":5436,"cost":0.115572}}
+{"at":"2026-12-12T00:31:53.951Z","file":"langfuse","key":"GET /api/public/metrics/daily","status":"ok","usage":{"input":1734,"output":5206,"cost":0.111056}}
+{"at":"2026-12-12T00:32:05.394Z","file":"langfuse","key":"GET /api/public/v2/prompts","status":"ok","usage":{"input":1730,"output":5369,"cost":0.1143}}
+{"at":"2026-12-12T00:32:09.434Z","file":"langfuse","key":"GET/POST /api/public/annotation-queues","status":"ok","usage":{"input":2037,"output":5465,"cost":0.117448}}
+{"at":"2026-12-12T00:32:22.142Z","file":"langfuse","key":"GET/PATCH/DELETE /api/public/annotation-queues/{queueId}/items/{itemId}","status":"ok","usage":{"input":2001,"output":4776,"cost":0.103524}}
+{"at":"2026-12-12T00:32:20.565Z","file":"langfuse","key":"GET/POST /api/public/annotation-queues/{queueId}/items","status":"ok","usage":{"input":2097,"output":5229,"cost":0.112968}}
+{"at":"2026-12-12T00:32:23.904Z","file":"langfuse","key":"POST/DELETE /api/public/annotation-queues/{queueId}/assignments","status":"ok","usage":{"input":1923,"output":5333,"cost":0.114352}}
+{"at":"2026-12-12T00:32:36.184Z","file":"langfuse","key":"GET /api/public/comments/{commentId}","status":"ok","usage":{"input":1714,"output":4928,"cost":0.105416}}
+{"at":"2026-12-12T00:32:58.533Z","file":"langfuse","key":"GET/PUT/DELETE /api/public/projects/{projectId}/memberships","status":"ok","usage":{"input":1956,"output":5007,"cost":0.107964}}
+{"at":"2026-12-12T00:32:52.181Z","file":"langfuse","key":"POST /api/public/feedback","status":"ok","usage":{"input":1708,"output":7054,"cost":0.147912}}
+{"at":"2026-12-12T00:32:56.752Z","file":"langfuse","key":"GET/PUT/DELETE /api/public/organizations/memberships","status":"ok","usage":{"input":1939,"output":6810,"cost":0.143956}}
+{"at":"2026-12-12T00:33:15.974Z","file":"langfuse","key":"DELETE /api/public/projects/{projectId}/apiKeys/{apiKeyId}","status":"ok","usage":{"input":1834,"output":4661,"cost":0.100556}}
+{"at":"2026-12-12T00:33:02.489Z","file":"langfuse","key":"GET /api/public/organizations/projects","status":"ok","usage":{"input":1673,"output":6371,"cost":0.134112}}
+{"at":"2026-12-12T00:33:04.900Z","file":"langfuse","key":"PUT/DELETE /api/public/projects/{projectId}","status":"ok","usage":{"input":1971,"output":6815,"cost":0.144184}}
+{"at":"2026-12-12T00:33:40.373Z","file":"langfuse","key":"GET /api/public/organizations/apiKeys","status":"ok","usage":{"input":1661,"output":3968,"cost":0.086004}}
+{"at":"2026-12-12T00:33:50.101Z","file":"langfuse","key":"GET/PUT/DELETE /api/public/organizations/models","status":"ok","usage":{"input":1869,"output":5434,"cost":0.116156}}
+{"at":"2026-12-12T00:33:48.727Z","file":"langfuse","key":"GET/PUT/DELETE /api/public/organizations/llm-connections","status":"ok","usage":{"input":2064,"output":6680,"cost":0.141856}}
+{"at":"2026-12-12T00:33:59.163Z","file":"langfuse","key":"GET/PATCH/DELETE /api/public/v2/evaluators/{evaluatorId}","status":"ok","usage":{"input":1867,"output":5958,"cost":0.126628}}
+{"at":"2026-12-12T00:33:53.199Z","file":"langfuse","key":"GET/PUT/DELETE /api/public/models/{id}","status":"ok","usage":{"input":1771,"output":6875,"cost":0.144584}}
+{"at":"2026-12-12T00:34:18.361Z","file":"langfuse","key":"GET/DELETE /api/public/integrations/blob-storage/{id}","status":"ok","usage":{"input":1808,"output":5108,"cost":0.109392}}
+{"at":"2026-12-12T00:34:34.641Z","file":"langfuse","key":"SCIM /api/public/scim/Users","status":"ok","usage":{"input":1878,"output":5256,"cost":0.112632}}
+{"at":"2026-12-12T00:33:55.855Z","file":"langfuse","key":"GET/PATCH/DELETE /api/public/v2/evaluation-rules/{evaluationRuleId}","status":"error","reason":"Connection error."}
+{"at":"2026-12-12T00:34:39.222Z","file":"langfuse","key":"SCIM /api/public/scim/Groups","status":"error","reason":"Connection error."}
+{"at":"2026-12-12T00:34:48.188Z","file":"langfuse","key":"GET /api/public/unstable/organizations/billable-units","status":"error","reason":"Connection error."}
+{"at":"2026-12-12T00:48:29.466Z","file":"langfuse","key":"GET /api/public/skills/files/content","status":"ok","usage":{"input":1760,"output":5006,"cost":0.10716}}
+{"at":"2026-12-12T00:57:09.165Z","file":"langfuse","key":"SCIM /api/public/scim/Groups","status":"ok","usage":{"input":1769,"output":6396,"cost":0.134996}}
+{"at":"2026-12-12T00:57:09.165Z","file":"langfuse","key":"GET /api/public/unstable/organizations/billable-units","status":"ok","usage":{"input":1779,"output":6627,"cost":0.139656}}
+{"at":"2026-12-12T00:57:09.080Z","file":"langfuse","key":"GET/PATCH/DELETE /api/public/v2/evaluation-rules/{evaluationRuleId}","status":"rejected","reason":"hard: does not use GET/PATCH/DELETE /api/public/v2/evaluation-rules/{evaluationRuleId}","usage":{"input":2021,"output":8121,"cost":0.32340800000000003}}

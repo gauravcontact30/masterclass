@@ -1,4 +1,66 @@
 {
+ "agents": {
+  "idea": "Agents are LLMs that use tools in a loop and direct their own steps, while workflows follow predefined code paths. Use the simplest option that works, and choose agents only for open-ended tasks where extra cost and error risk are justified.",
+  "mentalModel": [
+   "Agentic systems: Workflows are LLMs and tools orchestrated through predefined code paths, while agents let the LLM direct its own processes and tool usage.",
+   "Simplicity first: Find the simplest solution and add complexity only when needed, since agentic systems often trade latency and cost for better performance.",
+   "Workflow patterns: Prompt chaining, routing, parallelization, orchestrator-workers and evaluator-optimizer are common patterns, and each fits a different kind of task.",
+   "Autonomous agents: Agents suit open-ended problems where the steps cannot be predicted, but autonomy adds cost and compounding errors, so test in sandboxed environments.",
+   "Tool design: Give tools as much prompt engineering care as your prompts, and design the agent-computer interface as carefully as a human-computer interface.",
+   "Focused tools: Build a few tools that match high-impact workflows, and namespace them by service and resource so agents pick the right one.",
+   "Concise responses: Return high-signal fields with natural names instead of cryptic IDs, and paginate or truncate large results to save context.",
+   "Evaluate and iterate: Test tools on realistic multi-step tasks with verifiable outcomes, read the agent transcripts, and refine descriptions based on what goes wrong."
+  ],
+  "pitfalls": [
+   "Start with direct LLM API calls before adopting a framework, or the abstraction layers can hide the prompts and responses you need to debug.",
+   "Add complexity only when measured results show it improves outcomes, or the extra latency and cost buy nothing.",
+   "Put a stopping condition such as a maximum number of iterations on every agent loop, or it can run unchecked.",
+   "Test agents extensively in sandboxed environments with guardrails before production, or any errors can compound across turns.",
+   "Name tool parameters unambiguously such as user_id instead of user, or the agent may send the wrong values.",
+   "Measure tool changes with held-out evaluations instead of intuition, or your improvements may just overfit the test tasks."
+  ]
+ },
+ "ai": {
+  "idea": "Linear regression learns weights and a bias to predict a number from features, and precision, recall and accuracy measure classifier quality. Use these basics to train, check for overfitting, and pick metrics that match the cost of errors.",
+  "mentalModel": [
+   "Linear regression goal: The model finds the relationship between features, the inputs, and a label, the value to predict.",
+   "Model equation: The prediction is the bias plus each weight times its feature, such as b plus w1 times x1 for one feature.",
+   "Parameters: The bias and weights are parameters that training calculates to produce the best model.",
+   "Loss and gradient descent: A loss function measures how far predictions are from the labels, and gradient descent adjusts the parameters step by step to reduce that loss.",
+   "Data comes first: Dataset quality and size matter more than the algorithm, and about 80 percent of project time is often spent building datasets.",
+   "Overfitting and regularization: An overfit model matches the training data but fails on new data, and regularization ideas such as L2 regularization and early stopping reduce it.",
+   "Classification metrics: Accuracy is the share of all correct predictions, precision is the share of positive predictions that are right, and recall is the share of actual positives found.",
+   "Imbalanced data: When one class is very rare, accuracy can look high even for a useless model, so recall or the F1 score may be a better choice."
+  ],
+  "pitfalls": [
+   "Keep a separate test set and validation set apart from training data before judging a model, or the results can be misleading.",
+   "Use accuracy only on balanced datasets, or a model that always predicts the negative class can score 99 percent while being useless.",
+   "Choose recall when missed positives cost more than false alarms, or the model may miss the cases that matter most.",
+   "Choose precision when false alarms are costly, or its positive calls will be less trustworthy.",
+   "Investigate any NaN metric before trusting it, or a model that never predicts positive can produce NaN precision and be practically useless."
+  ]
+ },
+ "aitools": {
+  "idea": "The AI SDK is a TypeScript toolkit for building AI apps and agents with React, Next.js, Vue, Svelte and Node.js, with one API across model providers. Use it when your app needs model calls, streaming chat UI, or tool calling.",
+  "mentalModel": [
+   "What the SDK is: The AI SDK is a TypeScript toolkit for building AI applications and agents with React, Next.js, Vue, Svelte, Node.js, and more.",
+   "Provider standardization: It standardizes integrating AI models across supported providers, so developers can focus on the application rather than provider details.",
+   "Generative AI and LLMs: Generative models produce text, images or audio from learned patterns, and an LLM is a text-focused model that predicts likely next sequences of words.",
+   "Embedding models: They convert data such as words or images into dense vectors that capture meaning, and they do not generate new content.",
+   "Core and UI: AI SDK Core is a unified API for generating text, structured objects, tool calls and agents. AI SDK UI is a set of framework-agnostic hooks for chat and generative interfaces.",
+   "Tool definition: A tool has a description that guides when it is picked, an input schema that the model follows and the SDK validates, and an optional execute function.",
+   "Tool calling loop: When stopWhen is set and the model calls a tool, the SDK runs it and sends the result back in a new generation until no tool calls remain or the stop condition is met.",
+   "Stop conditions: Built-in conditions include isStepCount, hasToolCall and isLoopFinished, and isStepCount(1) is the default for generateText and streamText."
+  ],
+  "pitfalls": [
+   "Write a clear description and a precise input schema for every tool, or the model may pick the wrong tool or send invalid input.",
+   "Set an explicit stop condition such as isStepCount for multi-step tool use, or the default single step may end before the model answers with the tool result.",
+   "Use toolApproval for sensitive tools that change data or run commands, or the SDK will run them automatically.",
+   "Pass server-side secrets such as API keys through toolsContext rather than the prompt, or they risk being embedded into the prompt.",
+   "Treat file URLs returned by tools as untrusted input, or your app may act on unsafe links.",
+   "Check that your provider supports strict mode before enabling strict on a tool, or the setting is ignored."
+  ]
+ },
  "angular": {
   "idea": "Angular is a web framework from Google for building fast, reliable applications, with components, signals and dependency injection at its core. Use it for large applications where teams need a broad, consistent set of tools and conventions.",
   "mentalModel": [
@@ -96,6 +158,409 @@
    "Pick database sessions when you need server-side control such as sign out everywhere, or a copied JWT stays valid until its encoded expiry.",
    "Keep JWT session data small because cookies are typically limited to about 4096 bytes, or the extra cookie chunks are sent on every request.",
    "Check the session in every page and route that needs protection, or the resource stays open even though sign-in works."
+  ]
+ },
+ "aws": {
+  "idea": "AWS is a cloud platform with over 200 on-demand services and pay-as-you-go pricing, built on Regions and Availability Zones. Use it to replace upfront infrastructure spending with variable cost and to build highly available systems.",
+  "mentalModel": [
+   "Cloud as a service: AWS offers over 200 on-demand services, including compute, storage, databases, and analytics. You pay as you go, with no upfront fixed expense.",
+   "Trade capital for variable cost: Cloud computing replaces upfront infrastructure spending with low variable costs that scale with the business. Servers can be started in minutes.",
+   "AWS Regions: An AWS Region is a physical location in the world where AWS has multiple Availability Zones.",
+   "Availability Zones: Each Availability Zone has one or more discrete data centers with redundant power, networking, and connectivity, housed in separate facilities.",
+   "Build across zones: Running production apps and databases across Availability Zones makes them more highly available and fault tolerant than a single data center allows.",
+   "Shared responsibility: AWS is responsible for security of the cloud, covering hardware, software, networking, and facilities. Customers handle security in the cloud, including data, configuration, and identity permissions.",
+   "Responsibility shifts by service: On EC2 you manage the guest OS, patches, and the security group firewall. For abstracted services such as S3 and DynamoDB, AWS operates the infrastructure and platform.",
+   "Shared controls: Some controls, such as patch management and configuration management, are split. AWS patches its infrastructure, while you patch your guest OS and applications."
+  ],
+  "pitfalls": [
+   "Check the shared responsibility split for each service you adopt, or you may assume AWS covers controls that remain yours.",
+   "Patch your guest operating system and applications on EC2 instances, or those security gaps stay yours.",
+   "Classify your data and use IAM permissions to limit access, or any permissions gap becomes your own risk.",
+   "Place workloads across multiple Availability Zones in a Region, or a single data center failure can take the whole application down.",
+   "Review the services and Regions you choose against your legal requirements, or the split of responsibility may not match your needs.",
+   "Use AWS audit attestation documents to identify inherited controls first, or you may miss controls still left for you to implement."
+  ]
+ },
+ "aws-apigateway": {
+  "idea": "API Gateway creates, publishes, secures, and monitors REST, HTTP, and WebSocket APIs as a front door to backends such as Lambda or EC2. Choose REST APIs when you need API keys, per-client throttling, or AWS WAF, and HTTP APIs when you do not need those features.",
+  "mentalModel": [
+   "API types: API Gateway creates REST, HTTP, and WebSocket APIs. REST and HTTP APIs are stateless, while WebSocket APIs are stateful and full-duplex.",
+   "Front door role: API Gateway acts as a front door for applications to reach data, business logic, or functionality in backend services. It can handle up to hundreds of thousands of concurrent API calls.",
+   "Backend integrations: API Gateway fronts workloads on Amazon EC2, code on AWS Lambda, or any web application. With Lambda it forms the app-facing part of AWS serverless infrastructure.",
+   "Authorization options: API Gateway offers IAM policies, Lambda authorizer functions, and Amazon Cognito user pools for authentication. Resource policies and AWS WAF are available only for REST APIs.",
+   "Request throttling: API Gateway uses the token bucket algorithm, where each token counts for one request. When requests exceed the steady-state rate and burst limits, clients may receive 429 Too Many Requests responses.",
+   "Limit hierarchy: API Gateway applies per-client or per-method usage plan limits first, then per-method stage limits. Account-level limits per Region come next, and AWS Regional throttling applies last.",
+   "Deployment models: REST APIs require user-controlled deployments, while HTTP APIs also support automatic deployments. Canary release deployments are available for REST APIs but not HTTP APIs.",
+   "Monitoring tools: Both API types support CloudWatch metrics and access logs to CloudWatch Logs. REST APIs also add execution logs and AWS X-Ray tracing, which HTTP APIs do not offer."
+  ],
+  "pitfalls": [
+   "Choose REST APIs when you need API keys or per-client throttling, or the HTTP API cannot provide them.",
+   "Check the feature comparison before picking HTTP APIs, or the API may lack caching, request validation, or AWS WAF.",
+   "Treat throttles and quotas as targets rather than hard ceilings, or requests can still exceed the limits you set.",
+   "Retry 429 Too Many Requests responses at a controlled rate, or requests that were rejected stay unfulfilled.",
+   "Set per-client limits in a usage plan knowing they are applied before stage and account limits, or your stage settings may seem to have no effect."
+  ]
+ },
+ "aws-bedrock": {
+  "idea": "Amazon Bedrock is a fully managed service that provides secure access to foundation models from leading AI companies. Use it to build and scale generative AI applications.",
+  "mentalModel": [
+   "Managed model access: Bedrock provides access to more than 100 foundation models from providers such as Amazon, Anthropic, and OpenAI.",
+   "Runtime endpoint: For new applications, the docs recommend the bedrock-runtime endpoint for inference requests.",
+   "Converse API: Converse sends conversation messages to a model, and the same code can work with different models that support messages.",
+   "Messages and roles: Each message has a role of user or assistant and a list of content blocks, such as text, image, or document.",
+   "System prompt: The system field passes instructions or a persona that guides the model during the conversation.",
+   "Inference settings: The inferenceConfig field holds common settings such as maxTokens, stopSequences, temperature, and topP. Model-specific settings, such as top_k, go in additionalModelRequestFields.",
+   "Response shape: The reply returns output, stopReason, usage, and metrics. Use stopReason to see why the model stopped, and usage for token counts.",
+   "Guardrails: A guardrail can be attached to a Converse request to filter harmful content and sensitive information. It applies to all messages unless you wrap specific content in guardContent blocks."
+  ],
+  "pitfalls": [
+   "Check the stopReason field on every response, or your code may treat a cut-off reply as complete.",
+   "Include the full conversation history in each Converse call, or the model loses the context of earlier turns.",
+   "Return the reasoning signature and all earlier messages unchanged in later Converse requests, or the response throws an error.",
+   "Set the format field on every document block, or the request fails with a validation error.",
+   "Use neutral names for document blocks, or the model may read the name as instructions.",
+   "Test each guardrail in the built-in test window before relying on it, or the filter settings may not fit your use case."
+  ]
+ },
+ "aws-cdk": {
+  "idea": "The AWS CDK is an open-source library and CLI for defining AWS infrastructure in a programming language and deploying it through AWS CloudFormation. Use it to write infrastructure as code with loops, conditionals and reusable constructs.",
+  "mentalModel": [
+   "Code as infrastructure: You define AWS resources in a general-purpose language such as TypeScript or Python. The CDK deploys them through AWS CloudFormation, which rolls back on error.",
+   "Constructs: A construct is a component that represents one or more CloudFormation resources and their configuration. You build your application piece by piece by importing constructs.",
+   "Construct levels: L1 constructs map directly to a single CloudFormation resource and offer no abstraction. L2 constructs add sensible defaults, best practice security policies and an intent-based API.",
+   "L3 patterns: L3 constructs, also called patterns, combine several resources that work together. An example is a Fargate service on an ECS cluster fronted by an application load balancer.",
+   "Props and scope: The scope is the parent construct, usually this, and the id must be unique within it. Props configure the construct, and higher-level constructs supply more defaults.",
+   "Stacks and apps: The App and Stack classes provide context rather than resources of their own. Everything in a stack is deployed together.",
+   "Permission grants: Most AWS constructs offer grant methods that give a principal IAM permissions on the resource, with minimally scoped permissions.",
+   "Synthesis and deploy: Synthesis produces a cloud assembly of CloudFormation templates and file assets without changing your account. Deployment then applies the generated template through CloudFormation."
+  ],
+  "pitfalls": [
+   "Keep the logical ID of stateful resources stable when you refactor, or the resource is replaced at the next deployment.",
+   "Keep stateful resources such as databases in their own stack, or any renaming of their constructs can replace them.",
+   "Pass configuration through props instead of environment variable lookups inside constructs, or it creates a dependency on the machine the code runs on.",
+   "Commit cdk.context.json to version control, or your synthesized template can change when AWS-side lookup values change.",
+   "Let the CDK generate resource names instead of hardcoding them, or the same infrastructure cannot be deployed twice in one account.",
+   "Set removal policies and log retention for production resources, or the defaults keep data and logs forever, which adds to your AWS bill."
+  ]
+ },
+ "aws-cicd": {
+  "idea": "CodePipeline models a release workflow as stages and actions, CodeBuild runs builds from a buildspec, and CodeDeploy deploys application revisions to EC2, Lambda or Amazon ECS. Use them together to automate building, testing and releasing code.",
+  "mentalModel": [
+   "Pipeline: A pipeline is a workflow that describes how software changes go through a release process. Each pipeline is made up of a series of stages.",
+   "Stages and actions: A stage isolates an environment and holds serial or parallel actions. Action types include source, build, test, deploy, approval and invoke.",
+   "Artifacts: Input artifacts are what an action works on, and output artifacts are its results. CodePipeline copies them to the artifact store, where the next action picks them up.",
+   "Source revisions: A source revision is the version of a change, such as a commit, that starts a pipeline execution. Triggers such as a manual start or a webhook begin those executions.",
+   "Executions and locks: An execution is a set of changes released by the pipeline, and a stage runs one execution at a time. In SUPERSEDED mode, the default, a newer execution can replace one waiting for a locked stage.",
+   "Build project: A CodeBuild build project says where the source comes from, which environment to use, which commands to run, and where output goes.",
+   "Buildspec: A buildspec is a collection of build commands and settings in YAML format that CodeBuild uses to run a build. It can live in the source code or in the build project.",
+   "Deployment revisions: CodeDeploy deploys an application revision, which bundles your content with an AppSpec file. The AppSpec file defines the deployment actions to run."
+  ],
+  "pitfalls": [
+   "Migrate pipelines to event-based change detection, or any pipeline inactive for over 30 days has polling disabled.",
+   "Check that a failed execution is retryable before retrying it, or a superseded execution cannot be retried after a newer one replaces it.",
+   "Read detailed build output in Amazon CloudWatch Logs, or you get only summarized build information from CodeBuild.",
+   "Use blue/green deployments for Lambda and Amazon ECS, or any in-place deployment attempt for them is not supported.",
+   "Use only Amazon EC2 instances for blue/green deployments on the EC2 compute platform, or any on-premises instance is not supported for that type."
+  ]
+ },
+ "aws-cloudformation": {
+  "idea": "AWS CloudFormation models and provisions AWS resources from a template, managing them together as a stack. Use it to build repeatable infrastructure, replicate it across Regions, and track changes to it in version control.",
+  "mentalModel": [
+   "Template file: A template is a YAML or JSON text file that describes the AWS resources you want and their properties. CloudFormation uses it as a blueprint to build those resources.",
+   "Resources and references: Each resource has a Type and Properties. For example, an Elastic IP can use Ref to point at an EC2 instance in the same template.",
+   "Stack as a unit: You create, update, and delete a stack to manage its resources together as one unit. All resources in a stack are defined by that stack's template.",
+   "Parameters: Input parameters let you pass values such as an instance type when you create a stack. This keeps the template reusable in different situations instead of fixing values when you write it.",
+   "Provisioning: CloudFormation validates the template, then makes the underlying AWS service calls that create each resource. Independent resources are provisioned in parallel, and a failed creation is rolled back.",
+   "Change sets: A change set previews how a modified template or new parameter values would change your running resources. It lists which resources will be added, modified, or deleted before anything changes.",
+   "Updating a stack: Create a change set from the modified template, review it, and then execute it to apply the changes. CloudFormation updates only the resources you changed, and rolls back to the last working state if the update fails."
+  ],
+  "pitfalls": [
+   "Review every change set before you execute it, or a replacement may delete data you did not plan to lose.",
+   "Confirm IAM permissions and account quotas before updating a stack, or the update may fail even after a clean change set.",
+   "Keep your templates in version control, or you must recall every changed setting by hand to roll back.",
+   "Use express mode only during development, or the operation returns before resources fully stabilize.",
+   "Store templates in a bucket you manage, or any user with S3 permissions in your account can access them."
+  ]
+ },
+ "aws-cloudfront": {
+  "idea": "Amazon CloudFront is a content delivery service that serves static and dynamic web content from edge locations near viewers. Use it to speed delivery of files from origins such as S3 buckets or HTTP servers.",
+  "mentalModel": [
+   "Origin server: You upload your objects to an origin, such as an S3 bucket, a MediaPackage channel, or an HTTP server. The origin holds the definitive version of your content.",
+   "Distribution: You create a distribution that tells CloudFront which origin servers to fetch files from. CloudFront assigns it a domain name, and you can add an alternate domain name.",
+   "Edge locations: CloudFront sends the distribution configuration, but not your content, to all edge locations. Edge locations, also called POPs, cache copies of your files close to viewers.",
+   "DNS routing: When a viewer requests an object, DNS routes the request to the POP that can best serve it. This is typically the nearest POP in terms of latency.",
+   "Cache hit: If the object is in the POP cache, CloudFront returns it immediately. If not, CloudFront forwards the request to the origin and adds the object to the cache for the next request.",
+   "Regional edge caches: A larger cache sits between the POPs and the origin. Objects missing at a POP are fetched from the nearest regional edge cache before going to the origin.",
+   "Expiration: By default each file stays in an edge location for 24 hours. Your origin can add headers to change this, with a minimum of 0 seconds and no maximum.",
+   "Origin access control: A bucket policy can allow the cloudfront.amazonaws.com service principal to read objects only for a specific distribution. Origin access control is the recommended way to secure an S3 origin."
+  ],
+  "pitfalls": [
+   "Choose origin access control with signed requests for private S3 origins, or the bucket must be publicly accessible, which defeats the restriction.",
+   "Use origin access control rather than the legacy origin access identity, or you lose support for SSE-KMS and some newer Regions.",
+   "Keep the AWS:SourceArn condition in the S3 bucket policy, or the policy grants access beyond this one distribution.",
+   "Add a KMS key policy statement for the distribution when objects use SSE-KMS, or the distribution lacks permission to use the key.",
+   "Set origin headers that control expiration for changing content, or users may receive older copies until the cache entry expires."
+  ]
+ },
+ "aws-cloudwatch": {
+  "idea": "Amazon CloudWatch monitors your AWS resources and the applications you run on AWS in real time. Use it to collect metrics and logs, build dashboards, and set alarms that alert you or trigger actions when thresholds are breached.",
+  "mentalModel": [
+   "Core metric: A metric is a time-ordered set of data points, such as CPU usage of one EC2 instance. Think of it as a variable you monitor over time.",
+   "Namespace container: A namespace holds related metrics so that metrics from different applications are not aggregated together. You must specify one for every data point you publish.",
+   "Dimensions as categories: A dimension is a name and value pair that is part of a metric's identity. You can assign up to 30 dimensions to a metric, and each unique combination is treated as a separate metric.",
+   "Resolution and retention: Standard metrics have one-minute granularity and high-resolution metrics store one-second data. One-minute data is kept for 15 days, while one-hour data is kept for 455 days.",
+   "Statistics and periods: Statistics such as Average, Minimum, Maximum, and Sum aggregate data over a period. The default period is 60 seconds, and percentiles show where a value sits in a dataset.",
+   "Alarms watch metrics: An alarm compares a metric or math expression with a threshold over a set number of periods. It acts only on sustained state changes, such as notifying an Amazon SNS topic.",
+   "Logs and log groups: Logs from AWS services and apps are stored in log groups and streams. Logs Insights queries them interactively, and metric filters extract numbers into metrics.",
+   "CloudWatch agent: The agent collects system metrics such as CPU, memory, and disk usage from EC2 instances and on-premises servers. It supports both Windows and Linux."
+  ],
+  "pitfalls": [
+   "Set each alarm period to at least the metric's resolution, or the alarm may compare against data the metric does not publish.",
+   "Send custom metric data with the current UTC time as its timestamp, or the alarms can show Insufficient Data or be delayed.",
+   "Query custom metrics using the full dimension combination you published, or you cannot retrieve statistics for a partial set such as one dimension alone.",
+   "Make sure each alarm action exists before relying on the alarm, or the service will not detect a nonexistent action.",
+   "Use get-metric-data or get-metric-statistics to retrieve metrics idle for over two weeks, or they stay hidden from the console and list-metrics results."
+  ]
+ },
+ "aws-cognito": {
+  "idea": "Amazon Cognito provides user pools for sign-up, sign-in, and token issuance, and identity pools for exchanging trusted tokens for temporary AWS credentials. Use user pools to authenticate app users and identity pools when they need direct AWS access.",
+  "mentalModel": [
+   "User directory: A user pool stores user profiles for local users. Federated users also get a profile in the user pool.",
+   "Authentication: A user pool signs users in and issues JWTs that your app or API can verify. Users can sign in directly, through social providers, or through enterprise SAML and OIDC providers.",
+   "Token types: Sign-in returns an ID token, an access token, and a refresh token. The ID token carries identity claims, the access token carries scope claims for APIs, and the refresh token gets new tokens.",
+   "Token format: Amazon Cognito issues ID and access tokens as base64url-encoded strings that you can decode to JSON. Refresh tokens are encrypted and can only be read by your user pool.",
+   "Identity pool: An identity pool exchanges a trusted token for temporary, limited-privilege AWS credentials. It uses AWS STS to issue them and can also issue limited credentials to guest users without any token.",
+   "Combined flow: Your app signs a user in with a user pool and then exchanges the user pool token with an identity pool. The resulting credentials let the user call services such as Amazon S3 and Amazon DynamoDB.",
+   "Access control: Role-based access control picks an IAM role based on the user's claims. Attribute-based access control maps claims to session tags that IAM policies can check."
+  ],
+  "pitfalls": [
+   "Keep self-service sign-up disabled unless you want public registration, or any person on the internet can sign up and sign in to your apps.",
+   "Secure all tokens in transit and in storage, or they can expose personally identifying information about your users.",
+   "Allow storage for tokens of varying sizes, including after you enable token revocation, or your app may fail to store them.",
+   "Revoke refresh tokens when a user's access must end, or users keep the access that those refresh tokens allow.",
+   "Configure each identity pool role trust policy to trust only your identity pool, or any other session could assume the role."
+  ]
+ },
+ "aws-dynamodb": {
+  "idea": "Amazon DynamoDB stores data as items with attributes in tables and provides fast access by primary key. Use it when you can design around your access patterns, and add secondary indexes for alternate lookups.",
+  "mentalModel": [
+   "Tables, items, and attributes: A table is a collection of items, and each item is a group of attributes. Apart from the primary key, attributes and their data types do not need to be defined beforehand.",
+   "Primary key: A primary key uniquely identifies each item and is either a partition key alone or a partition key with a sort key.",
+   "Partition key hashing: DynamoDB hashes the partition key to pick the storage partition for an item. Each partition is designed for 3,000 read units and 1,000 write units per second.",
+   "Sort key queries: Items sharing a partition key are stored together in sort key order. Giving only the partition key returns all of them, and a sort key range returns a subset.",
+   "Secondary indexes: A global secondary index can use different keys and spans all partitions. A local secondary index keeps the table's partition key and uses a different sort key.",
+   "Index projection: DynamoDB copies the table's key attributes into every index. You choose which other attributes to project into each index.",
+   "Streams and triggers: DynamoDB Streams captures item changes in near-real time. Stream records last 24 hours, and Lambda can run code for each record."
+  ],
+  "pitfalls": [
+   "Design for uniform activity across all partition key values, or the workload can exceed the per-partition limits.",
+   "Account for item size when planning throughput, or a 20 KB item uses 5 read units per consistent read.",
+   "Read from a global secondary index only when eventual consistency is acceptable, or the results may not reflect the latest writes.",
+   "Decide on local secondary indexes when you create the table, or you cannot add them later.",
+   "Create tables that have secondary indexes one at a time and wait for each to become ACTIVE, or a LimitExceededException is returned.",
+   "Project every attribute that global secondary index queries need into the index, or those queries cannot return them."
+  ]
+ },
+ "aws-ec2": {
+  "idea": "Amazon EC2 provides on-demand, scalable virtual servers called instances in the AWS Cloud. Use it to launch as many or as few servers as you need and to configure their security, networking, and storage.",
+  "mentalModel": [
+   "Instance and instance type: An EC2 instance is a virtual server in the AWS Cloud. The instance type you choose sets the hardware available to it.",
+   "Amazon Machine Image: An AMI is a preconfigured template that packages the operating system and additional software for your server. EC2 uses the AMI you specify at launch to boot the instance.",
+   "Storage volumes: EBS volumes are persistent storage for your data. Instance store volumes hold temporary data that is deleted when you stop, hibernate, or terminate the instance.",
+   "Key pairs: A key pair is the secure login information for your instance. AWS stores the public key, and you store the private key in a secure place.",
+   "Lifecycle states: An instance moves through pending, running, stopping, stopped, shutting-down, and terminated. Instance usage is billed while the instance is running and not while it is stopped.",
+   "Stop versus terminate: Stopping keeps the private IPv4 address and root volume, but it erases instance store data. Terminating deletes the root volume by default and the instance cannot be recovered.",
+   "Security groups: A security group is a virtual firewall that controls the traffic allowed to reach an instance. Security groups are stateful, so responses to allowed traffic flow regardless of rules."
+  ],
+  "pitfalls": [
+   "Back up needed data before terminating an instance, or the root volume is deleted by default and the instance cannot be recovered.",
+   "Store data you need on EBS volumes rather than instance store volumes, or it is erased when the instance is stopped or terminated.",
+   "Enable termination protection on instances you must keep, or they can be terminated from the console or API.",
+   "Allow inbound traffic only on the ports and source IP ranges you need, or any source matching a rule can reach the instance.",
+   "Account for EBS volume charges while an instance is stopped, or the storage on its volumes still adds to your bill."
+  ]
+ },
+ "aws-ecs": {
+  "idea": "Amazon ECS is a managed container orchestration service for deploying and scaling containerized applications, and Fargate is its serverless capacity option. Use it to run containers, choosing Fargate when you do not want to manage servers.",
+  "mentalModel": [
+   "Three layers: Amazon ECS separates capacity where containers run, the controller that deploys and manages applications, and provisioning tools.",
+   "Capacity options: Tasks can run on Amazon EC2 instances you manage, on Fargate, or on external servers. ECS Anywhere registers an on-premises server or VM to your cluster.",
+   "Cluster basics: A cluster is the infrastructure your application runs on. Amazon ECS manages scaling of the EC2 instances registered to it.",
+   "Task definition: A task definition is a JSON blueprint that describes the containers that form your application and parameters such as the image, CPU and memory, logging, and IAM role.",
+   "Task or service: A task is one run of a task definition, such as a batch job that stops when it finishes. A service keeps a desired number of tasks running and launches replacements for failed ones.",
+   "Fargate capacity: Fargate is a serverless, pay-as-you-go compute engine. You do not need to manage servers, handle capacity planning, or isolate container workloads for security.",
+   "Images in ECR: ECR is a secure, scalable, managed registry for container images with resource-based permissions through IAM. You can push, pull and manage Docker and OCI images with your preferred CLI.",
+   "Image scanning and cleanup: Repositories can be set to scan on push for software vulnerabilities. Lifecycle policies define rules that clean up unused images, and you can test rules before applying them."
+  ],
+  "pitfalls": [
+   "Run long-running applications as services rather than standalone tasks, or nothing replaces a task that fails or stops.",
+   "Review the task definition parameters for your chosen capacity type before deploying, or your tasks may not run on the infrastructure you intended.",
+   "Choose Fargate when you do not want to manage capacity, or you must pick instance types and instance counts yourself on EC2.",
+   "Set lifecycle policies on each ECR repository, or the unused images pile up in the registry.",
+   "Enable scan on push for each repository that holds images you deploy, or each new image goes unscanned for software vulnerabilities."
+  ]
+ },
+ "aws-eks": {
+  "idea": "Amazon EKS is AWS's managed Kubernetes service, with AWS running the Kubernetes control plane for you. Use it to run containerized applications on Kubernetes without operating the control plane yourself.",
+  "mentalModel": [
+   "Two approaches: EKS standard has AWS manage the Kubernetes control plane. EKS Auto Mode also extends that management to the nodes, which form the data plane.",
+   "Worker nodes: A node is a machine that runs containerized applications. Each node has a container runtime, a kubelet that keeps Pods healthy, and kube-proxy that maintains network rules.",
+   "Compute choices: A cluster can mix Auto Mode nodes, self-managed nodes, managed node groups, AWS Fargate, and Hybrid Nodes. Each option leaves a different amount of EC2 and OS work to you.",
+   "Pay separately: Cluster pricing is set per cluster and by Kubernetes version support. You pay separately for the AWS resources your worker nodes use, such as EC2 instances and EBS volumes.",
+   "IAM and OIDC access: kubectl calls the cluster's Kubernetes API endpoint, which accepts IAM principals. IAM authentication cannot be disabled, while OIDC authentication is optional.",
+   "Access entries: Access entries are the recommended method. Each one pairs an access policy with an access scope that can limit a principal to one namespace.",
+   "Authentication modes: Each cluster has an authentication mode that decides which methods can grant IAM access. The modes are CONFIG_MAP, API_AND_CONFIG_MAP, and API.",
+   "Legacy aws-auth ConfigMap: The IAM principal that created the cluster is the first user and must add other users to the ConfigMap. Access entries are recommended where your platform version supports them."
+  ],
+  "pitfalls": [
+   "Check the compute comparison table before choosing a node type for Windows workloads, or some node types cannot run Windows containers.",
+   "Track which IAM principal created the cluster when you use the ConfigMap mode, or the initial user cannot be managed or removed by other users.",
+   "Decide on the authentication mode before you enable access entries, or they cannot be disabled once enabled.",
+   "Assign OIDC users only Kubernetes permissions, or they cannot manage cluster resources through the EKS API or the AWS CLI.",
+   "Budget for separate AWS charges that your worker nodes incur on top of the cluster fee, or your bill will be higher than the cluster fee alone."
+  ]
+ },
+ "aws-iam": {
+  "idea": "IAM controls authentication and authorization for your AWS account, deciding which principals can perform which actions on which resources. Use it whenever users, roles, or applications need controlled access to AWS.",
+  "mentalModel": [
+   "Authentication: First a user or application signs in, and IAM matches those credentials to a principal. The principal can be an IAM user, an STS federated user principal, an IAM role, or an application.",
+   "Request context: The principal's request includes the action, the resource, the principal, environment data such as IP address, and resource data. IAM evaluates this request context to authorize the request.",
+   "Authorization: IAM checks the policies that apply to the request context. Identity-based policies grant permissions, while resource-based policies can grant cross-account access.",
+   "Default deny: By default all requests are denied, and an explicit allow in any permissions policy overrides this default. Requests made with root user credentials for resources in the account are generally always allowed.",
+   "Explicit deny: If a single permissions policy includes a denied action, IAM denies the entire request and stops evaluating. An explicit deny in any policy overrides any allow in any policy.",
+   "Guardrails: If an SCP, RCP, permissions boundary, or session policy exists, all of them must allow the request. Otherwise the request is implicitly denied.",
+   "Temporary credentials: On EC2 or Lambda, AWS delivers role credentials to the workload automatically. Outside AWS, STS calls such as AssumeRoleWithWebIdentity or AssumeRoleWithSAML can request them.",
+   "Least privilege: Grant only the actions and resources a task needs. Start with AWS managed policies if needed, then use IAM Access Analyzer and last accessed information to tighten permissions."
+  ],
+  "pitfalls": [
+   "Require MFA for privileged IAM users and root user access, or they sign in with only a password.",
+   "Use IAM roles for workloads instead of long-term access keys, or any leaked key remains usable until someone updates it.",
+   "Grant only the permissions a task requires and narrow them using IAM Access Analyzer, or users keep access beyond their work.",
+   "Review last accessed information and remove unused users, roles, and credentials, or you have more items to monitor.",
+   "Attach identity-based or resource-based policies to grant permissions, or nothing is granted even when SCPs and RCPs allow the action.",
+   "Validate policies with IAM Access Analyzer before saving them, or your policies may not be secure or functional."
+  ]
+ },
+ "aws-lambda": {
+  "idea": "AWS Lambda runs your code as functions in response to events, and Lambda manages the execution environment for you. Use it for event-driven work, such as running code when a file is uploaded or a DynamoDB item changes.",
+  "mentalModel": [
+   "Deployment package: You bundle your function code and its dependencies in a deployment package. Lambda supports two types, zip file archives and container images.",
+   "Function and handler: A Lambda function is a small block of code that runs in response to events. The handler is the method in your code that receives the event data and processes it.",
+   "Triggers and event sources: A trigger connects your function to an event source. Stream and queue services use event source mappings that poll for records and invoke the function in batches.",
+   "Execution environment and runtime: Lambda runs your function in a secure, isolated execution environment it manages. The runtime is the language-specific part that relays events and responses.",
+   "Lifecycle phases: Each environment runs Init, then Invoke for each request, then Shutdown. Init is limited to 10 seconds unless provisioned concurrency or SnapStart is used.",
+   "Cold and warm starts: A cold start downloads code and sets up a new environment, adding latency. A warm start reuses an environment that is already set up.",
+   "Reuse across invocations: Objects declared outside the handler stay initialized between calls. The /tmp directory keeps its content while frozen, so it acts as a transient cache.",
+   "Permissions and roles: The execution role grants permissions for other AWS services, and Lambda assumes it on each invocation. A resource-based policy controls who can invoke the function."
+  ],
+  "pitfalls": [
+   "Initialize SDK clients and database connections outside the handler so they are reused, or each invocation rebuilds them and runs longer.",
+   "Keep user data and other security-sensitive information out of the execution environment, or data can leak across invocations.",
+   "Prevent recursive invocations in which a function calls itself, or an unintended volume of invocations can escalate your costs.",
+   "Keep expected invocation time within the SQS queue visibility timeout, or it could result in duplicate invocations.",
+   "Write idempotent code that handles duplicate events safely, or some records can be processed more than once."
+  ]
+ },
+ "aws-messaging": {
+  "idea": "SQS queues, SNS topics, and EventBridge event buses are AWS messaging services for decoupling systems. Use SQS for work one consumer should process, SNS to fan one message out to many subscribers, and EventBridge to route events from many sources to many targets.",
+  "mentalModel": [
+   "SQS queues: Producers send messages to a queue and consumers receive them from it. SQS stores messages on multiple servers, and standard queues offer at-least-once delivery.",
+   "Message lifecycle: A consumer receives a message, and it stays in the queue but is hidden during the visibility timeout. The consumer then deletes the message so it is not received and processed again.",
+   "Visibility timeout: The default is 30 seconds, and you can set it per queue or per message with ChangeMessageVisibility. If a message is not deleted before the timeout expires, it becomes visible again for another consumer.",
+   "Timeout limits: Use ChangeMessageVisibility to extend the timeout while a task runs. Extending does not reset the 12-hour maximum, which counts from when the message is first received.",
+   "Standard versus FIFO queues: Standard queues offer at-least-once delivery, so duplicates are possible. FIFO queues support exactly-once processing, and messages with the same message group ID are processed in strict sequence.",
+   "SNS topics: Publishers send messages to a topic, which is a logical access point and communication channel. Subscribers can be SQS queues, Lambda functions, HTTP(S) endpoints, email, SMS, or Data Firehose.",
+   "Fanout pattern: One published message is replicated to every subscribed endpoint for parallel asynchronous processing. Subscribing SQS queues to a topic helps prevent message loss when a subscriber is offline.",
+   "EventBridge event buses: Event buses receive events and deliver them to zero or more targets, using rules you write. For new applications, start with a custom event bus."
+  ],
+  "pitfalls": [
+   "Design consumers to handle duplicate deliveries, or a message may be processed more than once.",
+   "Delete each message after processing it, or it becomes visible again when the visibility timeout expires.",
+   "Set the visibility timeout to match your typical processing time, or a timeout set too high delays retries of unprocessed messages.",
+   "Attach a dead-letter queue to hold messages that keep failing, or those messages keep circulating through the main queue.",
+   "Break work longer than 12 hours into smaller steps or use AWS Step Functions, or the visibility timeout cannot cover the task.",
+   "Pair each SNS subscriber that must not miss messages with an SQS queue, or any message sent while the endpoint is offline may be lost."
+  ]
+ },
+ "aws-rds": {
+  "idea": "Amazon RDS is a managed relational database service that handles backups, software patching, and failure recovery. AWS recommends it as the default choice for most relational database deployments.",
+  "mentalModel": [
+   "DB instance: A DB instance is an isolated database environment in the AWS Cloud and the basic building block of Amazon RDS. It can contain one or more user-created databases.",
+   "Managed responsibilities: Amazon RDS manages backups, software patching, automatic failure detection, and recovery. You remain responsible for query tuning and monitoring of your databases.",
+   "DB engines: RDS supports IBM Db2, MariaDB, Microsoft SQL Server, MySQL, Oracle Database, and PostgreSQL. Each engine is controlled by parameters in a DB parameter group.",
+   "Storage types: General Purpose SSD suits development and testing, while Provisioned IOPS suits I/O-intensive production workloads. Magnetic storage is deprecated and not offered for new DB instances.",
+   "Network isolation: A DB instance can run in a VPC where you choose the IP range, subnets, and routing. Security groups define which IP ranges or EC2 instances can reach the DB instance.",
+   "Multi-AZ deployments: RDS provisions and maintains a standby DB instance in a different Availability Zone. The primary is replicated to it, and the standby provides failover support but does not serve read traffic.",
+   "Aurora clusters: An Aurora DB cluster has one primary writer instance and a cluster volume spread across multiple Availability Zones. Up to 15 Aurora Replicas can serve reads and fail over if the primary becomes unavailable.",
+   "Aurora versus RDS: The RDS User Guide covers engines other than Aurora, which has its own user guide. Aurora has its own cluster model, so its terms differ from standard RDS terms."
+  ],
+  "pitfalls": [
+   "Use a Multi-AZ deployment when you need failover support, or the database has no standby DB instance to fail over to.",
+   "Plan read scaling with read replicas, or the primary DB instance handles all read traffic.",
+   "Tune your SQL queries and use Performance Insights to find problem queries, or your database may run slowly.",
+   "Place DB instances in private subnets and restrict access with security groups, or users on the internet can reach the database directly.",
+   "Provision enough storage for growth and engine logs, or the databases will lack room to write new data."
+  ]
+ },
+ "aws-s3": {
+  "idea": "Amazon S3 is object storage that keeps any amount of data as objects in buckets, used for data lakes, websites, backups, and archives. Use it when you need durable, scalable storage that is reached by a unique key and controlled by access policies.",
+  "mentalModel": [
+   "Bucket container: A bucket is a container you create with a unique name and a chosen AWS Region. You cannot change its name or Region after creation.",
+   "Objects and metadata: An object is a file plus metadata, such as the last modified date and the Content-Type. Objects are stored in buckets.",
+   "Object key: Each object has exactly one key, which is its unique name within the bucket. The bucket, key, and optional version ID together identify it.",
+   "AWS Regions: Objects stay in the Region you chose unless you explicitly transfer or replicate them. Pick a Region to optimize latency, cost, or regulatory needs.",
+   "Private by default: Buckets and objects are private until you grant access. Access can come from bucket policies, IAM policies, ACLs, or access points.",
+   "Storage classes: Each object has a storage class that trades access speed and availability against cost. S3 Standard is the default, and Glacier Flexible Retrieval and Deep Archive objects must be restored before access.",
+   "Versioning: With S3 Versioning enabled, every version of every object can be preserved, retrieved, and restored. This helps recover from accidental deletes and overwrites.",
+   "Strong consistency: S3 gives strong read-after-write consistency for PUT and DELETE requests. Concurrent writes to the same key resolve by last writer wins."
+  ],
+  "pitfalls": [
+   "Keep ACLs disabled and manage access through bucket policies and IAM policies, or each object keeps its own ACL grants that complicate auditing.",
+   "Leave S3 Block Public Access turned on for all settings unless a specific use case requires otherwise, or any bucket policy with a wildcard principal could expose data to anyone.",
+   "Allow only encrypted HTTPS connections through the SecureTransport condition in bucket policies, or requests over plain HTTP may expose data in transit.",
+   "Enable S3 Versioning on buckets that hold important data, or a deleted or overwritten object has no earlier version to restore.",
+   "Use IAM roles for applications on EC2 or Lambda instead of storing access keys in code, or these long-term credentials are not rotated automatically.",
+   "Check minimum storage durations before moving data into infrequent or archive storage classes, or any object deleted early is charged for the full minimum duration."
+  ]
+ },
+ "aws-ssm": {
+  "idea": "AWS Systems Manager centrally views and operates nodes at scale across AWS, on-premises, and multicloud environments. Use it to run commands, patch, open secure sessions, and store configuration data in Parameter Store.",
+  "mentalModel": [
+   "Managed nodes: A node must be managed to use Systems Manager, which means SSM Agent is installed and can reach the service. A runbook can diagnose nodes that are not reporting as managed.",
+   "Unified console: The unified console gives one view of your nodes across accounts and Regions. Filters on OS, OS version, Region, account, and SSM Agent version narrow the list.",
+   "Tools inside the service: Systems Manager tools include Run Command, Session Manager, Automation, and Parameter Store. The unified console brings these capabilities together in one place.",
+   "Session Manager access: Session Manager opens a shell to a node from the browser or CLI without inbound ports, bastion hosts, and SSH keys. Access is controlled by IAM policies.",
+   "Session activity logging: Session data can be logged to Amazon S3 or CloudWatch Logs, and CloudTrail records Session Manager API calls. EventBridge rules can detect when a session starts or ends.",
+   "Parameter Store basics: Parameter Store is a centralized store for named values called parameters, such as endpoint URLs or AMI IDs. Its types are String, StringList, and SecureString.",
+   "Parameter hierarchies: Paths such as /dev/webserver/linux group related parameters, so you can retrieve a whole branch at once. Parameter Store keeps the last 100 versions of each parameter.",
+   "Standard and advanced tiers: Standard parameters allow 10,000 per account and Region with 4 KB values. Advanced parameters allow 100,000 with 8 KB values and support policies and sharing."
+  ],
+  "pitfalls": [
+   "Install SSM Agent on each node and confirm it can reach Systems Manager, or the node cannot use Systems Manager tools.",
+   "Connect through Session Manager instead of leaving inbound SSH or remote PowerShell ports open, or those open ports raise the risk of unauthorized commands.",
+   "Plan other audit controls for port forwarding and SSH sessions, or those connections leave no session log.",
+   "Store database credentials and API keys in AWS Secrets Manager rather than Parameter Store, or they lack the automatic rotation that Secrets Manager provides.",
+   "Use the standard tier by default and move to advanced only when a feature needs it, or the parameter cannot be downgraded to standard later.",
+   "Evaluate Parameter Store throughput settings early when reads are frequent, or the application risks throttling."
+  ]
+ },
+ "aws-stepfunctions": {
+  "idea": "AWS Step Functions runs workflows, called state machines, made of steps called states that coordinate AWS services and tasks. Use it to automate processes, orchestrate microservices, and build data or machine learning pipelines.",
+  "mentalModel": [
+   "State machine: A state machine, also called a workflow, is a series of event-driven steps called states. Each running workflow is an execution.",
+   "Task state: A Task state is one unit of work, such as calling another AWS service or API. Work can also come from activities, which are workers that exist outside Step Functions.",
+   "Choice state: A Choice state picks the next step from its input, such as sending a credit increase above a pre-approved limit to a manager. Smaller requests can be approved automatically.",
+   "Parallel and Map: Parallel runs steps side by side, and Map runs a set of steps on each item in a dataset. Map iterations run in parallel, which helps a large dataset finish quickly.",
+   "Integration patterns: Request Response is the default and moves on after an HTTP response, while Run a job waits for the job to finish. Wait for callback pauses until a task token returns, which suits human approval steps.",
+   "Workflow type: Standard runs up to one year with exactly-once execution, while Express runs up to five minutes with at-least-once execution. The type cannot be changed after you create a state machine.",
+   "Error handling: By default, an error fails the whole execution. Retry and Catch let Task, Parallel, and Map states handle errors instead."
+  ],
+  "pitfalls": [
+   "Use Express workflows only for idempotent steps, or a step may run more than once.",
+   "Guard against null payloads before InputPath and OutputPath are applied, or a States.Runtime error fails the execution.",
+   "Handle Lambda.ServiceException and Lambda.SdkClientException in production code, or your executions may fail on transient Lambda errors.",
+   "Place States.ALL alone and last in each Retry and Catch list, or the wildcard matches errors before the specific rules are checked.",
+   "Start long synchronous Express executions with the AWS SDK instead of the console, or the console request expires after 60 seconds."
   ]
  },
  "betterauth": {
@@ -201,6 +666,129 @@
    "Derive constraints from the schema with getZodConstraint instead of hand-writing required and minLength props, or you must keep those attributes in sync yourself."
   ]
  },
+ "cypress": {
+  "idea": "Cypress is a JavaScript testing tool for end-to-end and component tests that mimic how a user interacts with an app. Use it for tests that behave consistently from one run to the next.",
+  "mentalModel": [
+   "Queries like jQuery: cy.get works like a jQuery selector, and cy.contains finds an element by the text a user would see.",
+   "Automatic retries: Queries retry until the element appears or a timeout passes, with a default of 4 seconds per command.",
+   "Commands are queued: Commands do not run when they are called. They are queued and run after the test function exits.",
+   "Commands run serially: Each command finishes its waiting before the next one starts. The order in the file is the order of execution.",
+   "Chains and subjects: Each command yields a subject to the next one. For example, click yields the same element it received.",
+   "Implicit assertions: Action commands such as click wait until the element is visible, not covered, not disabled and not animating before acting.",
+   "Explicit assertions: Assertions added with should describe the state you want, such as having a class. Cypress retries them until they pass or time out."
+  ],
+  "pitfalls": [
+   "Select elements with test-only data attributes such as data-cy, or a class or ID change can break the selector.",
+   "Use cy.env() for secrets and Cypress.expose() only for public settings, or any secret exposed with Cypress.expose is visible to the browser.",
+   "Wait on an aliased route or an assertion instead of a fixed delay, or tests become slow and still flaky.",
+   "Make each test pass when run alone with it.only, or the results depend on the order tests run in.",
+   "End each chain at an action and start fresh from cy, or a detached element can make the chain fail."
+  ]
+ },
+ "deepagents": {
+  "idea": "Deep Agents is LangChain's agent harness for complex, multi-step work, adding planning, a virtual filesystem, subagents and long-term memory on top of LangChain and LangGraph. Use it when a task needs many steps or large intermediate results.",
+  "mentalModel": [
+   "What the harness adds: Deep Agents is built on LangChain and LangGraph and uses the same core tool-calling loop as other agents. It adds built-in capabilities, while create_agent suits agents without them.",
+   "Create the agent: The quickstart passes a provider:model string, a tools list and a system_prompt to create_deep_agent. You then call agent.invoke with a messages list.",
+   "Built-in tools: The agent gets ls, read_file, write_file, edit_file, glob and grep for a virtual filesystem. The execute tool appears only with sandbox backends, and custom tools go in the tools parameter.",
+   "Task planning: Planning is opt-in since v0.7, and you enable it by passing TodoListMiddleware in the middleware parameter. It gives the agent a write_todos tool with pending, in_progress and completed states.",
+   "Context management: Skills load progressively from SKILL.md files, memory loads AGENTS.md files at startup, and large results are offloaded or summarized. Prompt caching is applied automatically for Anthropic and Bedrock models.",
+   "Subagents: The task tool hands an isolated subtask to a subagent, and the parent receives only a final report. Intermediate tool calls stay out of the parent's context.",
+   "Subagent definition: Each custom subagent needs a name, a description and a system_prompt, and the description guides delegation. A subagent named general-purpose replaces the default one.",
+   "Human approval: Passing interrupt_on with a tool name, such as edit_file set to True, pauses before that tool runs for approval. Subagent interrupt_on values require a checkpointer."
+  ],
+  "pitfalls": [
+   "Keep each subagent's tool set small, or its focus and security suffer.",
+   "Ask subagents for concise summaries and save large data to files, or the parent context fills with raw output.",
+   "Declare a skills parameter on each custom subagent that needs skills, or it does not inherit them.",
+   "Set permissions on a subagent that needs narrower access, or it inherits the parent's permissions.",
+   "Write distinct, specific subagent descriptions, or the main agent may pick the wrong subagent or do the work itself.",
+   "Add backend policy hooks when you use a sandbox backend, or any command the agent runs is outside your permission rules."
+  ]
+ },
+ "devops": {
+  "idea": "DevOps here means measuring delivery with DORA metrics, releasing safely with continuous delivery, managing risk with error budgets, and learning from incidents with blameless postmortems. Use it to speed up delivery without raising instability.",
+  "mentalModel": [
+   "Measure throughput: Track change lead time, deployment frequency, and failed deployment recovery time. Together they show how quickly changes move through to production.",
+   "Measure instability: Track change fail rate and deployment rework rate. They show how often deployments need immediate fixes or come from unplanned production incidents.",
+   "Read the metrics together: DORA found speed and stability are not trade-offs. Top performers do well across all five metrics, and the metrics apply to one application or service.",
+   "Start with continuous delivery: Continuous delivery means releasing changes of all kinds on demand, quickly and safely. It differs from continuous deployment, which ships every change to production.",
+   "Automate and keep changes small: Use test automation, deployment automation, and trunk-based development. Smaller changes are easier to move through delivery and to recover from.",
+   "Map the value stream: Trace one change from version control to production. Compare elapsed time with value-add time, and track percentage complete and accurate for each step.",
+   "Manage risk with error budgets: The SLO sets how much unreliability is allowed, and product and SRE teams share that budget. Remaining budget permits releases, while a spent budget slows them.",
+   "Run blameless postmortems: After a significant incident, write a record of its impact, root causes, and follow-up actions. Focus on contributing causes, not on individuals."
+  ],
+  "pitfalls": [
+   "Use the metrics to guide improvement rather than as goals, or they will be gamed.",
+   "Compare metrics only within a single application or service, or the comparison will mislead.",
+   "Share the delivery metrics across development and operations teams, or they will breed friction and finger-pointing.",
+   "Pair tooling with process and architecture changes, or it only raises failure rates and burns out teams.",
+   "Keep postmortems blameless so people report issues, or they will hide incidents out of fear of punishment.",
+   "Review every postmortem and track its action items, or an unreviewed postmortem might as well never have existed."
+  ]
+ },
+ "docker": {
+  "idea": "Docker packages an app and everything it needs into a container that runs the same way on any machine with Docker. Use it when a team, CI server or production host must run the same app with the same dependencies.",
+  "mentalModel": [
+   "Container idea: A container is an ordinary process with its own filesystem and isolated view of the system. It shares the host kernel, so it starts in about a second, with no operating system to boot.",
+   "Image as package: An image bundles the operating system files, runtime, dependencies and default command that an app needs. Images are immutable, so changing one means building a new image.",
+   "Image layers: An image is a stack of read-only layers, and a running container adds one thin writable layer on top. Anything the app writes goes into that writable layer, and the image itself never changes.",
+   "Registry and names: A registry such as Docker Hub stores images, and each image name combines a repository with a tag such as 22-slim. Docker Hub is the default registry when no registry is named.",
+   "Trusted images: Docker Official Images are the usual starting point. Anyone can publish to Docker Hub, so check who published an image and when it was updated.",
+   "Dockerfile build: A Dockerfile is the recipe that builds your image, one instruction at a time. Docker reuses cached steps that have not changed, so instruction order affects rebuild speed.",
+   "Running a container: The docker run command starts a container and pulls the image first if it is missing. The docker pull command downloads an image without running it.",
+   "Volumes for data: A volume is storage that Docker manages and that survives when the container using it is removed. Without one, data written to the writable layer is lost along with the container."
+  ],
+  "pitfalls": [
+   "Add a .dockerignore file to exclude files the build does not need, or the build context carries files that slow it down.",
+   "Pin each base image to a fixed version, or your builds may pick up a different underlying version of the base image.",
+   "Run apt-get update and apt-get install in the same RUN instruction, or the cache can reuse a stale update step and install outdated packages.",
+   "Use multi-stage builds to keep build tools out of the final image, or the image keeps tools it does not need and grows larger.",
+   "Use the USER instruction to run the service as a non-root user when it can run without privileges, or the service runs with more privileges than it needs.",
+   "Store application data in a volume rather than the writable layer, or the data is removed when the container is deleted."
+  ]
+ },
+ "drizzle": {
+  "idea": "Drizzle is a headless TypeScript ORM that is SQL-like at its core and serverless-ready by design. Use it when you want typed schemas and queries close to SQL without a framework dictating your project.",
+  "mentalModel": [
+   "Headless library: Drizzle is a library rather than a framework, so you structure your project the way you want. The docs contrast it with data frameworks that you must build projects around.",
+   "SQL-like core: Queries and schema mirror SQL, so anyone who knows SQL already knows most of the API.",
+   "Schema in TypeScript: Tables are declared with dialect builders such as pgTable, and columns use types such as integer and varchar. That schema is the source of truth for queries and for migrations.",
+   "Schema file layout: Keep the schema in one file or spread it across files, then point drizzle.config.ts at the file or folder. Every model must be exported so drizzle-kit can import it.",
+   "Column naming: By default the TypeScript key is the database column name. An alias such as firstName mapped to first_name separates the two, and the snakeCase and camelCase builders can map names automatically.",
+   "Relational queries: The relational query API fetches nested rows, such as posts inside users. The docs say it always produces exactly one SQL statement.",
+   "Migration workflows: Drizzle supports database-first and codebase-first approaches. Commands include push, pull, generate, migrate and export, so you choose the one that fits your project.",
+   "Push for prototyping: The push command applies the TypeScript schema straight to the database. The docs call this the best approach for rapid prototyping."
+  ],
+  "pitfalls": [
+   "Export every model from each schema file, or the migration diff skips those tables.",
+   "Run generate and then migrate after each schema change, or the database never receives the new columns.",
+   "Point drizzle.config.ts at your schema file or folder, or nothing from the schema reaches the migration diff.",
+   "Import table builders from your database dialect package, such as drizzle-orm/pg-core, or the schema has no generic table object to fall back on.",
+   "Split a large schema into several files as the project grows, or a single file becomes hard to manage."
+  ]
+ },
+ "dsa": {
+  "idea": "Python's built-in containers and standard-library helpers for storing and searching data, each with known time costs. Use it to pick the structure that fits your most common operations, such as a stack, queue, priority queue, or sorted list.",
+  "mentalModel": [
+   "Lists as stacks: Use append and pop with no index for last-in, first-out work. Appending to the end and popping from the end is the stack pattern, and both are constant time.",
+   "Deques for queues: Use collections.deque when you need fast appends and pops at both ends. Lists are slow for inserts or pops at the beginning because later elements must shift.",
+   "Tuples are immutable: Use a tuple for a fixed record whose items you read by index or unpacking. Tuples cannot be changed after creation, while lists are usually iterated over.",
+   "Sets for membership: Use a set to remove duplicates and to test whether an item is present. A set is an unordered collection with no duplicate elements, and membership tests are fast.",
+   "Dictionaries as maps: Store values under unique keys and look them up by key. Keys must be of an immutable type, and get returns None or a chosen default when the key is missing.",
+   "Time costs: Indexing, append, and dict or set lookups are O(1), with dict and set figures given as average case. Membership tests on a list are O(n).",
+   "Heaps for priorities: Use heapq when you repeatedly need the smallest item from a collection. A heap is a plain list kept in min-heap order, so heap[0] is the smallest item, and heappop removes it.",
+   "Bisect for sorted lists: Use bisect to find insertion points in a list that is already sorted. The search is O(log n), but insort then does an O(n) insert into the list."
+  ],
+  "pitfalls": [
+   "Use collections.deque for queue work instead of list pop(0), or each removal from the front shifts the remaining elements.",
+   "Use a set for repeated membership tests on a large collection, or each check scans the whole list.",
+   "Keep the list sorted before calling bisect, or the insertion point it returns has no meaning.",
+   "Modify a heap only through heapq functions, or the min-heap invariant may break.",
+   "Call sorted for large values of n rather than heapq.nlargest, or the heap-based helper loses its efficiency.",
+   "Use a dict for exact-value lookups instead of bisect, or the bisect search is slower for locating specific values."
+  ]
+ },
  "express": {
   "idea": "Express is a minimal Node.js web framework whose core is routing and a chain of middleware functions. Use it when you want a lightweight base for HTTP routes and add other features through middleware.",
   "mentalModel": [
@@ -239,6 +827,48 @@
    "Move values shared across the app into a shared state approach instead of setState, or the shared values stay trapped inside one widget.",
    "Wrap a fixed-size child in Center to give it loose constraints, or the child fills its parent instead.",
    "Give Expanded children a bounded main axis and keep them out of unbounded scrollables, or the app throws an exception."
+  ]
+ },
+ "git": {
+  "idea": "Git is a version control system that stores snapshots of your project and makes branches cheap. Use it to track changes, experiment on branches, and combine work with merge or rebase.",
+  "mentalModel": [
+   "Snapshots, not differences: Git stores a snapshot of the project at each commit, and it stores an unchanged file once and links to it. Most other systems instead record file changes over time.",
+   "Three file states: Modified means you changed a file, staged means it is marked for the next commit, and committed means it is safely stored in your local database.",
+   "Three project areas: The working tree holds the files you edit, the staging area holds what goes into your next commit, and the Git directory holds the metadata and object database.",
+   "Local operations and integrity: Git checksums every object with SHA-1, so changes are detectable. Most operations need only local files, and Git generally only adds data.",
+   "Branch as a pointer: A branch is a lightweight movable pointer to a commit, and making a commit moves the current branch forward. Creating a branch is as quick as writing 41 bytes to a file.",
+   "HEAD marks where you are: HEAD is a pointer to the local branch you are on, so git branch creates a branch without moving HEAD. Switching with git checkout or git switch moves HEAD and updates your working files.",
+   "Divergent history: After you branch and commit on both branches, their histories split and you can combine them later. Running git log with oneline, decorate, graph and all shows the branch pointers and the split.",
+   "Rebase replays commits: Rebase takes the changes from one branch and reapplies them on top of another, so the history looks linear. Merging joins the two branch endpoints with a new merge commit instead."
+  ],
+  "pitfalls": [
+   "Rebase only commits that no one else has based work on, or your collaborators will have to re-merge their work.",
+   "Tell teammates to run git pull --rebase after history is rewritten, or they will end up with duplicate commits.",
+   "Commit your work before switching branches, or it may refuse the switch when files cannot be updated cleanly.",
+   "Stage only the changes you want in your next commit, or the commit will include edits you did not intend.",
+   "Add the --all option to git log when you look for a branch, or a branch you just created can seem to have disappeared.",
+   "Switch to a new branch right after creating it when you plan to commit there, or your commits will land on the branch HEAD still points to."
+  ]
+ },
+ "go": {
+  "idea": "Go is a language built for simple, reliable and efficient software, with goroutines, channels and explicit error values. Use it to write idiomatic code that other Go programmers can read easily.",
+  "mentalModel": [
+   "Module setup: Run go mod init with a module path to create a go.mod file that tracks your code's dependencies. For a tutorial, a path such as example/hello is enough.",
+   "Main package and main function: A main package with a main function runs by default. Running go run . compiles and runs the main package in the current directory.",
+   "Importing packages: Import packages such as fmt from the standard library, or external modules such as rsc.io/quote. Running go mod tidy finds the module for an imported package, downloads it, and adds a go.sum file for authentication.",
+   "Share memory by communicating: Start a goroutine with the go keyword. An unbuffered channel made with make synchronizes the sender and receiver, so each waits for the other.",
+   "Errors are values: A function returns an error as its last result, and a nil error means success. Always check error returns, since they are provided for a reason.",
+   "Interfaces as method sets: An interface is a set of methods, and a type satisfies it by implementing those methods with no explicit declaration. Small interfaces are named after the method, such as Reader and Writer.",
+   "Slices as views: A slice is a view onto an underlying array, so slices that share an array see each other's changes. Append returns the result, and you must reassign it to the slice.",
+   "Defer for cleanup: A deferred call runs just before the function returns, so a Close placed right after Open covers every return path. Deferred calls run in last in first out order."
+  ],
+  "pitfalls": [
+   "Check every error return before you use the result, or your code will keep running after a failure.",
+   "Assign the result of append back to the slice variable, or the new elements may not show up in the slice you expect.",
+   "Call recover only inside a deferred function, or it cannot regain control after a panic.",
+   "Keep panics inside a package and return error values to callers, or users of the package will see crashes instead of errors.",
+   "Wait for goroutine results on a channel before main returns, or your program may exit before the goroutine finishes.",
+   "Run go mod tidy after adding an import, or the go.mod file will not list the required module."
   ]
  },
  "graphql": {
@@ -303,6 +933,47 @@
    "Keep side effects out of code that runs outside steps, or that code can run again."
   ]
  },
+ "integrations": {
+  "idea": "LangChain integrations are provider packages, such as langchain-openai or langchain-anthropic, that implement shared interfaces for chat models, embeddings and vector stores. Use them to swap providers without rewriting application code.",
+  "mentalModel": [
+   "Provider packages: A langchain-provider package implements LangChain's standard interfaces for one provider. Installing langchain-openai, for example, gives you that provider's classes behind the same API.",
+   "Initialize a chat model: Pass a provider:model string to init_chat_model, or use a model_provider argument. Install the matching extra, such as langchain[openai], before you start.",
+   "Chat model methods: Invoke returns one AIMessage, stream yields chunks, and batch runs several inputs. Stream chunks can be added together into a full message, and max_concurrency limits parallel batch calls.",
+   "Tool calling: bind_tools attaches tools so the model can request calls. Outside an agent, your code runs each tool and returns a ToolMessage whose tool_call_id matches the request.",
+   "Structured output: with_structured_output accepts a Pydantic model, TypedDict or JSON Schema so the reply matches a schema. Set include_raw=True to get both the parsed output and the raw message.",
+   "Vector store flow: A vector store is created with an embedding model, then add_documents adds Documents with IDs. similarity_search embeds a query and returns the closest documents.",
+   "Filtering and metrics: similarity_search can take k and a metadata filter, but filter support varies by store. Similarity may be cosine, Euclidean distance or dot product, depending on the store.",
+   "Provider settings: Standard settings include temperature, max_tokens, timeout and max_retries, with max_retries defaulting to 6. Options like use_responses_api are specific to one provider."
+  ],
+  "pitfalls": [
+   "Use the dedicated package for routers and proxies such as OpenRouter and LiteLLM, or any provider-specific fields may be lost.",
+   "Call with_structured_output before any bind_tools call, or the combination is unsupported.",
+   "Raise max_retries and timeout for long agent runs on unreliable networks, or the run is more likely to fail on transient errors.",
+   "Validate TypedDict and JSON Schema output yourself, or your code receives unchecked data.",
+   "Confirm that every step in the program handles chunks before you stream, or the output is not streamed in practice.",
+   "Check metadata filter support in your chosen vector store before relying on filters, or the search may not filter as expected."
+  ]
+ },
+ "javascript": {
+  "idea": "JavaScript is a dynamically typed, prototype-based language that runs inside a host such as a browser or Node.js. Learn its execution model and closures early, since they explain most runtime behaviour before you move on to frameworks.",
+  "mentalModel": [
+   "What the language is: JavaScript is a dynamically typed, prototype-based language, so variables are not given fixed types and objects can inherit from other objects.",
+   "Engine and host: The engine parses and runs the code, but it needs a host environment such as a web browser or Node.js to interact with the outside world.",
+   "Agents and heap: The heap holds objects, the stack tracks which function is running, and the queue holds jobs such as callbacks waiting to run.",
+   "Call stack: A function call pushes an execution context onto the stack, and returning pops it, so control goes back to whatever called it.",
+   "Run to completion: Each job runs fully before the next one starts. This makes code easier to reason about, but a long job blocks user input, so keep jobs short.",
+   "Never blocking: Callbacks for timers, events and fetch requests are placed on the queue once the work completes. Some older calls such as alert and synchronous XHR still block.",
+   "Lexical scope: Scope is decided by where code sits in the source, not where it is called from. Let and const make variables block scoped, unlike var.",
+   "Closures: A function keeps a reference to its lexical environment, so it can read and change those variables later. Each call to a factory function creates a fresh set of them."
+  ],
+  "pitfalls": [
+   "Declare loop variables with let or const when closures are created inside the loop, or each closure will share one variable and see its final value.",
+   "Declare block variables with let or const, or a var inside an if block leaks out to the enclosing function or the global scope.",
+   "Define shared methods on the prototype rather than inside the constructor, or every object gets its own copy of each method.",
+   "Keep each callback short and split long work into smaller jobs, or the page cannot respond to clicks or scrolling while the job runs.",
+   "Avoid building closures inside hot loops when they are not needed, or it slows the script and uses more memory."
+  ]
+ },
  "jest": {
   "idea": "Jest is a JavaScript test runner with built-in expect matchers and mock functions. Use it to run unit tests and to replace dependencies such as network calls with mocks.",
   "mentalModel": [
@@ -321,6 +992,68 @@
    "Use the done callback for callback-style code, or the test ends before the callback runs.",
    "Keep logic out of mocks for functions you are not testing, or the test checks the fake rather than the real code.",
    "Choose Vitest for Vite projects, or it hits incompatibilities with the Vite plugin system."
+  ]
+ },
+ "jspuzzles": {
+  "idea": "Interview-style puzzles built on rules the language specifies, including equality, this binding, hoisting and promise ordering. Use them to check your understanding of those rules before relying on them in code.",
+  "mentalModel": [
+   "Three equality operators: Loose equality converts types before comparing, strict equality never converts, and Object.is treats NaN as equal to itself but tells plus zero from minus zero.",
+   "NaN is unequal: NaN is not equal to any value, including itself. The indexOf method cannot find it, while includes, Map and Set can match it.",
+   "Objects compare by identity: Two separate objects or arrays with the same contents are unequal under every operator, because the comparison checks whether they are the same object.",
+   "How this is chosen: The value of this depends on how a function is called, not where it is written. A method called on an object sees that object, but a plain call sees the global object in non-strict mode or undefined in strict mode.",
+   "Arrow functions and bind: An arrow function takes this from its surrounding scope and ignores call, apply and bind for this. A function made with bind keeps its first this even if you bind it again.",
+   "Hoisting moves declarations: A var reads as undefined before its line runs, while let, const and class throw a ReferenceError until their declaration is reached. Function declarations can be called before their line.",
+   "Promise callbacks are async: A then callback never runs synchronously, even on an already resolved promise, and it runs as a microtask once the current code finishes. A setTimeout callback with zero delay still runs after it.",
+   "Return promises from then: A promise started inside a handler without a return is floating, so the next then receives undefined instead of its result. Returning it makes the chain wait for it to settle."
+  ],
+  "pitfalls": [
+   "Compare values with === in most code, or it converts types and reports that zero equals the empty string.",
+   "Test for NaN with Number.isNaN, or the comparison x === NaN is always false.",
+   "Pass a bound function or an arrow function as a callback that uses this, or this will be undefined or the global object when the API calls it.",
+   "Return every promise that a then handler starts, or the next handler runs early and may read a value that is not ready yet.",
+   "Declare let and const variables above their first use, or the read throws a ReferenceError in the temporal dead zone.",
+   "Bind a function once when you need a fixed this, or a second bind is ignored and the first this value stays."
+  ]
+ },
+ "junit5": {
+  "idea": "JUnit 5 (Jupiter) is the Java test framework that writes and runs tests with annotations, assertions and parameterized inputs. Use it to unit test Java code on the JUnit Platform.",
+  "mentalModel": [
+   "Platform and Jupiter: JUnit 5 combines the JUnit Platform, which launches test frameworks, with Jupiter, which provides the programming model for writing tests. Vintage runs older JUnit 3 and 4 tests.",
+   "Core annotations: @Test marks a test method and takes no attributes, unlike JUnit 4. @DisplayName sets a readable name, @Nested groups tests in inner classes, and @Disabled skips a test or class.",
+   "Lifecycle annotations: @BeforeEach and @AfterEach run before and after each test method. @BeforeAll and @AfterAll run once around all test methods in the class.",
+   "Assertions: Methods such as assertEquals, assertTrue and assertNotNull are static methods of the Assertions class. assertAll runs a group of checks and reports every failure together.",
+   "Expected exceptions: assertThrows passes when the code throws the given type or a subclass, and it returns the exception for more checks. assertThrowsExactly rejects subclasses.",
+   "Test instance lifecycle: JUnit creates a new test instance before each test method by default. Lifecycle PER_CLASS reuses one instance, which allows non-static @BeforeAll and @AfterAll.",
+   "Nested tests: @Nested marks a non-static inner class. Outer @BeforeEach methods still run before inner tests.",
+   "Parameterized tests: @ParameterizedTest runs a test once per argument set. Sources such as @ValueSource, @CsvSource, @MethodSource and @EnumSource supply those arguments."
+  ],
+  "pitfalls": [
+   "Declare test classes and methods as non-private, or they are invalid tests.",
+   "Make @BeforeAll and @AfterAll methods static unless the class uses PER_CLASS, or they are invalid lifecycle methods.",
+   "Reset instance fields in @BeforeEach when you use PER_CLASS, or tests can see state left behind by earlier tests.",
+   "Keep each test independent of the others and avoid relying on method order, or your tests may fail when run in a different order.",
+   "Redeclare @Disabled on each subclass that must skip, or the subclass still runs its tests.",
+   "Pass a lambda Supplier as the message for costly text, or it is built on every run even when the assertion passes."
+  ]
+ },
+ "keras": {
+  "idea": "Keras 3 is a deep learning framework that works with TensorFlow, JAX, and PyTorch. Use the Sequential model for a plain stack of single-input, single-output layers, and use compile and fit for standard training with built-in losses, optimizers, and metrics.",
+  "mentalModel": [
+   "Backend choice: Set the KERAS_BACKEND environment variable before importing keras, and the same code runs with tensorflow, jax or torch by changing it.",
+   "Layers and models: Layers hold weights and transform inputs, and there are three ways to build a model: the Sequential API, the Functional API, and subclassing.",
+   "Sequential stacks: A Sequential model is a plain stack where each layer has exactly one input tensor and one output tensor, and it behaves very much like a list of layers.",
+   "Input shape up front: Declaring an Input at the start lets a Sequential model build its weights and show a summary before any data arrives.",
+   "Compile step: The compile method sets the optimizer, the loss, and a list of metrics, and strings such as rmsprop can stand in as shortcuts for the defaults.",
+   "Data sources for fit: Built-in methods accept NumPy arrays, tf.data Datasets, PyTorch DataLoaders, and PyDataset subclasses, whichever backend you use.",
+   "Fit and evaluate: Fit slices data into batches and repeats over the dataset for each epoch, returning a history of losses and metrics, while evaluate and predict run on test data and new inputs.",
+   "Callbacks during training: ModelCheckpoint saves the model during training, and EarlyStopping ends fit when the monitored value stops improving for the set patience."
+  ],
+  "pitfalls": [
+   "Set the KERAS_BACKEND environment variable before importing keras, or the backend cannot be changed once keras is imported.",
+   "Declare an Input shape at the top of each Sequential model, or it has no weights and cannot show a summary until it first receives data.",
+   "Choose the Functional API or subclassing for models with multiple inputs or outputs and for branching topologies, or a Sequential model cannot express them.",
+   "Use validation_data instead of validation_split when training from Dataset objects, or the split argument is not supported for those inputs.",
+   "Pass steps_per_epoch when fit receives an infinite dataset, or the epoch never ends."
   ]
  },
  "kinde": {
@@ -342,6 +1075,27 @@
    "Set KINDE_POST_LOGIN_REDIRECT_URL dynamically on preview deployments, or a static value can cause the State not found error.",
    "Sign users out through the Kinde logout flow instead of clearing cookies by hand, or it ends only the local session.",
    "Skip KindeProvider on edge platforms when you only use server components, or it can cause SSR issues on edge platforms such as Cloudflare Workers."
+  ]
+ },
+ "kubernetes": {
+  "idea": "Kubernetes runs containerized workloads across a cluster and keeps them in the state you declare, restarting, scaling and rolling out changes. Use it when an app must stay available and scale across many machines.",
+  "mentalModel": [
+   "Desired state: You declare the state you want, and controllers keep changing the actual state to match it. Independent control processes run continuously, rather than following one fixed sequence of steps.",
+   "Scheduling onto nodes: Nodes are the machines in a cluster, and Kubernetes places containers on them based on the CPU and memory each container declares it needs.",
+   "Pod as the unit: A Pod is one or more containers that share storage and network resources, and it is the smallest unit you create. Containers in one Pod can reach each other on localhost.",
+   "Controllers keep Pods running: On their own, Pods are not replaced when they fail, so usually you create a workload resource instead of a bare Pod. A controller notices when Pods on a failed node stop and creates replacements.",
+   "Deployment for stateless apps: A Deployment suits workloads that do not keep state, and it creates a ReplicaSet that creates the Pods.",
+   "Rolling updates: A change to the Pod template starts a rollout, but scaling does not. The controller scales a new ReplicaSet up and the old one down, within limits that default to 25 percent each.",
+   "Rollback and history: Deployments keep revision history by default, so you can roll back. A new revision appears only when the Pod template changes, and a rollback restores only the Pod template.",
+   "Stable access point: A Service gives a set of Pods one stable cluster IP and DNS name. It finds its Pods through label selectors, and DNS resolves the Service name to that cluster IP."
+  ],
+  "pitfalls": [
+   "Create Pods through a workload resource such as a Deployment instead of as bare Pods, or nothing recreates a bare Pod after its node fails.",
+   "Choose the Deployment label selector carefully when you first create it, or it cannot be changed later without deleting and recreating the Deployment.",
+   "Give each controller labels and selectors that do not overlap with those of other controllers, or the controllers might conflict and behave unexpectedly.",
+   "Match the Service selector to the labels on your Pod template, or the Service has no matching Pods to route traffic to.",
+   "Create the Service before the client Pods when your app reads service environment variables, or the client Pods do not receive them.",
+   "Resume a paused Deployment before you attempt a rollback, or the rollback cannot run until the Deployment is resumed."
   ]
  },
  "langflow": {
@@ -424,6 +1178,47 @@
    "Review LLM-as-judge scores and tune their prompts before relying on them, or your quality numbers can be wrong."
   ]
  },
+ "linux": {
+  "idea": "The Linux command line is a text interface, the shell, for moving around the file system and running commands. Use it for file work, permissions and admin tasks on servers and in tutorials.",
+  "mentalModel": [
+   "Terminal and shell: The terminal is a text window and the shell is the program that reads your commands. Each command you type runs when you press Enter, and any output prints before the next prompt appears.",
+   "Working directory: The shell keeps a working directory, and relative paths are resolved from it. The pwd command prints it, cd changes it, and a path that starts with a slash is absolute.",
+   "One file tree: Linux has no separate drive letters. Drives are attached at points in one tree that starts at the root directory.",
+   "Core file commands: Ls lists contents, mkdir makes directories, and cp, mv and rm copy, move and delete. The mv command also renames, and rm deletes files for good because it has no trash folder.",
+   "Options and arguments: Arguments are the things a command acts on, and options change how it behaves. A hyphen usually marks an option, so mkdir -p creates the parent directories too.",
+   "Redirection: The greater-than symbol sends a command's output into a file instead of the screen. A single greater-than replaces the file's contents, while a double one appends to the end.",
+   "Users and credentials: Each process has real, effective and saved IDs for its user and group. Linux checks file access using the filesystem IDs, which normally match the effective IDs, plus supplementary groups.",
+   "File permissions: Chmod sets a file's mode bits for the user, group and others, using letters such as u+x or an octal number. In octal, 4 is read, 2 is write and 1 is execute, and the digits add together."
+  ],
+  "pitfalls": [
+   "Run pwd to confirm your location before any rm command, or a wrong directory means files are lost for good.",
+   "Put quotation marks around file names that contain spaces, or the shell reads each word as a separate argument.",
+   "Add the -i option to rm when a wildcard could match many files, or it deletes every match without asking first.",
+   "Use double greater-than when you want to add to a file you already have, or the single greater-than clears its existing content first.",
+   "Read and understand any sudo command before you run it, or it can change any file on the system, including files you never meant to touch.",
+   "Confirm the target path before you add the -R option to chmod, or the mode change applies to every file under that directory."
+  ]
+ },
+ "mabl": {
+  "idea": "mabl is an AI testing platform for browser, mobile, and API tests that generates and maintains tests as the app changes. Use it to cover critical user journeys and run them in the cloud, in CI, or on a schedule.",
+  "mentalModel": [
+   "Workspace: A workspace groups applications, environments, credentials, tests, and plans into one set for visibility and access control.",
+   "Application: An application organizes tests, functionality, and results for one product your organization offers. Teams often define one per product.",
+   "Environment: An environment is a resource mabl connects to when it runs a test, such as a development or production site URL.",
+   "Tests and steps: A test is an ordered list of steps, such as clicks, waits, and assertions, that mabl runs to check that your app works as expected.",
+   "Reusable flows: A flow is a sequence of steps that must run in order. Flows can be reused across multiple tests.",
+   "Plans group tests: A plan sets which application, credentials, tests, and environments to use, and when the tests run.",
+   "Creating tests: Describe the journey in a prompt and the mabl agent builds an outline and steps for you to review. You can also build tests manually in the mabl Trainer.",
+   "Run types: Cloud runs run in parallel and capture screenshots, logs, and traces. Local and CI runs run sequentially and capture no artifacts."
+  ],
+  "pitfalls": [
+   "Turn on the plan active toggle before relying on schedules or deployment triggers, or the plan ignores those triggers.",
+   "Use cloud runs for full diagnostics since local runs capture no screenshots or DOM snapshots, or you lose the artifacts that explain failures.",
+   "Set credentials at the plan level and override them per test only when needed, or any test without an override uses the plan credentials.",
+   "Choose the generate against local app option for localhost or private sites, or the cloud agent cannot reach them.",
+   "Use branches to change tests without touching the main version, or your edits go straight into main."
+  ]
+ },
  "n8n": {
   "idea": "n8n runs workflows made of connected nodes to automate a process. Use it to automate multi-step tasks, and attach an error workflow that alerts you when an execution fails.",
   "mentalModel": [
@@ -442,6 +1237,26 @@
    "Add a Stop and Error node to fail a run on purpose, or the error workflow will not run for that condition.",
    "Return custom node output with a json key, or it does not match the structure n8n expects.",
    "Review failed runs in the Executions view before editing, or you may change nodes without knowing the cause."
+  ]
+ },
+ "neon": {
+  "idea": "Neon is a serverless Postgres platform with copy-on-write branching and connection pooling. Use it for Postgres that branches for development, testing and previews, and pools connections for serverless apps.",
+  "mentalModel": [
+   "Serverless Postgres: Neon describes itself as a serverless backend platform that provides Postgres for transactional data.",
+   "Projects and branches: Each project starts with a root branch named main. New branches can be created from the root or from an earlier branch.",
+   "Copy-on-write branches: A branch is a copy-on-write clone, and creating one does not add load to its parent. Writes to a branch are saved as deltas, so it can diverge independently.",
+   "Branches for workflows: The docs list development, testing and CI pipelines as branching workflows. A branch can also carry an expiration date for short-lived environments.",
+   "Restore with history window: Instant restore rolls a branch back within the history window. The default is 6 hours on the Free plan and 1 day on paid plans, and a longer window costs more storage.",
+   "Pooled and direct endpoints: A pooled connection string adds the suffix -pooler to the endpoint ID. The Console toggle switches the displayed string between the pooled and direct forms.",
+   "Transaction-mode pooling: PgBouncer returns a server connection to the pool after each transaction. The pooler accepts up to 10,000 client connections, which is not the same as 10,000 concurrent queries.",
+   "Session features need direct: Schema migrations, pg_dump, LISTEN and NOTIFY, and session-level advisory locks all need one continuous session. Use a direct connection for those."
+  ],
+  "pitfalls": [
+   "Use a direct connection for schema migrations and pg_dump, or they rely on session state that transaction-mode pooling does not keep.",
+   "Use SET LOCAL inside a transaction for search_path on pooled connections, or the setting can leak to other clients.",
+   "Keep transactions short on pooled connections, or a waiting query fails with query_wait_timeout after two minutes.",
+   "Tell rows apart across branches with a key other than generated IDs, or the same ID can refer to different rows.",
+   "Set the history window to match your recovery needs before relying on instant restore, or the default window limits how far back you can restore."
   ]
  },
  "nestjs": {
@@ -463,6 +1278,27 @@
    "Avoid making modules global, or every module can inject those providers without importing the module.",
    "Rethrow errors you catch with try and catch when a filter should handle them, or the exception filters never run for those errors.",
    "Use global exception filters for errors thrown in middleware, or a route-level filter never sees them."
+  ]
+ },
+ "node": {
+  "idea": "How Node.js schedules callbacks on a single event loop, and why one slow callback can stall every client. Use it when you reason about timers, nextTick, blocking work, or how require loads and caches modules.",
+  "mentalModel": [
+   "One thread for many clients: The event loop runs your callbacks and waits for I/O on a single thread, while a small worker pool handles heavy tasks such as file system, DNS, crypto and zlib work.",
+   "Event loop phases: Each pass moves through timers, pending callbacks, poll, check and close callbacks in that order. Each phase runs its queued callbacks until the queue is empty or a limit is hit.",
+   "Timers and thresholds: A timer sets a threshold after which its callback may run, not an exact time. Busy callbacks and waiting I/O can delay it past that threshold.",
+   "setImmediate versus timeout: From the main module the order of a zero delay timeout and setImmediate can change between runs. Inside an I/O callback setImmediate always runs first.",
+   "The nextTick queue: Callbacks passed to process.nextTick run after the current operation, regardless of phase, before the loop continues. Recursive nextTick calls can starve I/O because the poll phase never gets a turn.",
+   "Blocking the loop: Every callback should finish quickly, because a long one stops all other clients since one thread serves them all. This also applies to await and promise handlers.",
+   "Avoid synchronous APIs on the server: Synchronous calls such as crypto.pbkdf2Sync or child_process.execSync hold the loop until they finish. Prefer the asynchronous versions, or move heavy work to a worker.",
+   "Modules and require: Each file is wrapped in a function so its top-level variables stay private to it. require caches the result, so later calls get the same object without running the file again."
+  ],
+  "pitfalls": [
+   "Use asynchronous versions of file, crypto and child process calls inside request handlers, or every other client waits until each synchronous call returns.",
+   "Keep recursive process.nextTick calls limited, or the event loop never reaches the poll phase and all I/O stalls.",
+   "Limit the size of client input before parsing it as JSON or matching a regular expression, or a large payload or a crafted pattern can block the event loop.",
+   "Split long CPU-bound work into small chunks scheduled with setImmediate, or a single callback holds the loop until the whole job finishes.",
+   "Assign new values to module.exports rather than to exports, or the assignment does not change what the module exports.",
+   "Design module dependencies without circular requires where you can, or a module may receive a partly loaded exports object."
   ]
  },
  "numpy": {
@@ -528,6 +1364,88 @@
    "Call setTestIdAttribute when your markup uses a custom attribute, or the test id lookup searches only for data-testid."
   ]
  },
+ "plotly": {
+  "idea": "Plotly is an open-source Python library for interactive charts, built on the plotly.js JavaScript library. Use it when you need interactive figures for Jupyter notebooks, standalone HTML files, or Dash web apps.",
+  "mentalModel": [
+   "Install the package: Run pip install plotly, or conda install -c conda-forge plotly. For Plotly Express, use pip install plotly[express] and also install a supported dataframe library.",
+   "Render targets: In JupyterLab, call fig.show to display a figure inline. Figures can also be saved to standalone HTML files or served as part of Dash apps.",
+   "Two entry points: Plotly Express functions return fully populated Figure objects. The graph_objects module gives you the components to customize or assemble figures yourself.",
+   "Figure object: A figure is a tree of attributes with three top-level parts, data, layout, and frames. Inspect any figure with print, to_dict, or to_json.",
+   "Data traces: The data attribute is a list of typed traces, and each trace is drawn on a subplot compatible with its type. The list can hold more than 40 trace types.",
+   "Layout attribute: The layout holds the title, legend, axes, annotations, and figure-wide defaults such as templates and fonts. Interactive sliders also live there.",
+   "Editing a figure: You can write fig.layout.title.font.family directly. Or call fig.update_layout with title_font_family, a shorter magic underscore form.",
+   "Trace legend items: Most trace types can have one legend item, controlled by showlegend. A figure needs one trace per discrete color to get a meaningful legend."
+  ],
+  "pitfalls": [
+   "Use fig.to_dict or fig.to_json to inspect a figure in full, or the layout template only appears as ellipses in print output.",
+   "Create one trace per discrete color when you want a legend, or the legend cannot show a meaningful entry for each color.",
+   "Set layout.template to none when you want no built-in defaults, or the template fills in default values first.",
+   "Install kaleido at version 1.0.0 or later and Chrome or Chromium before static export, or it cannot generate images.",
+   "Check attribute names in the Figure Reference before setting them, or the renderer ignores unknown attributes and malformed values."
+  ]
+ },
+ "polars": {
+  "idea": "Polars is a DataFrame library for Python that runs code eagerly or as deferred lazy queries. Use it for table processing, and prefer the lazy API for multi-step queries on large data.",
+  "mentalModel": [
+   "Installation: Running pip install polars gets the library, and a small DataFrame can be built from a dictionary of lists.",
+   "DataFrames: A DataFrame is a table of named columns, each with a data type such as str, date or f64, and CSV files can be written and read back.",
+   "Expressions: An expression like the weight column divided by the square of the height column is a lazy description of a computation that produces nothing until used in a context.",
+   "Select and with_columns: Select returns only the columns its expressions produce, while with_columns keeps the original columns and adds the new ones.",
+   "Filter and group_by: Filter keeps rows where boolean expressions are true, and group_by followed by agg computes summaries such as means for each group.",
+   "Lazy versus eager: Eager code runs each step at once, while lazy code starts with scan_csv and waits for collect, letting Polars optimize the whole query.",
+   "Previewing the plan: Calling explain on a lazy query shows the planned steps, which lets you confirm that predicate and projection pushdown happened."
+  ],
+  "pitfalls": [
+   "Use the lazy API with scan_csv and collect for multi-step queries on larger files, or it loads rows and columns the query never uses.",
+   "Call explain on a lazy query before relying on it, or you cannot confirm which optimizations were applied.",
+   "Put every expression inside a context such as select, filter and group_by before expecting a result, or nothing is computed.",
+   "Use with_columns to add columns that keep the original ones, not select, or the other columns are dropped from the output.",
+   "Make every with_columns expression return a series as long as the frame, or the context does not accept it.",
+   "Check the schema before using dtype selectors such as Float64, or it can silently expand to zero columns."
+  ]
+ },
+ "postgresql": {
+  "idea": "PostgreSQL is a relational database management system that stores data in tables and handles concurrent access with MVCC. Use it for applications that need SQL queries, indexes, and transactions with defined isolation levels.",
+  "mentalModel": [
+   "Relational tables: PostgreSQL stores data in tables, each a named collection of rows with the same named, typed columns.",
+   "Unordered rows: Columns keep a fixed order within each row, but SQL does not guarantee the order of rows in a table unless you sort the results explicitly.",
+   "Databases and clusters: Tables are grouped into databases, and the databases managed by one server instance together form a database cluster.",
+   "Indexes for lookups: Without an index, a query scans the table row by row, while an index on a column such as id lets PostgreSQL find matching rows much more efficiently.",
+   "Index upkeep costs: PostgreSQL keeps each index synchronized with its table on every change, which adds overhead, so indexes that queries seldom or never use should be removed.",
+   "Snapshots with MVCC: Each statement sees a consistent snapshot through multiversion concurrency control, so reads never block writes and writes never block reads.",
+   "Isolation levels: The SQL standard defines four isolation levels, and PostgreSQL uses Read Committed by default, where each statement sees only data committed before it began.",
+   "Retry on conflicts: At Repeatable Read and Serializable, applications must be prepared to retry transactions that fail with serialization errors."
+  ],
+  "pitfalls": [
+   "Create indexes on the columns that your WHERE and JOIN conditions use, or each such query may scan the whole table.",
+   "Run ANALYZE regularly so the query planner has current statistics, or the planner cannot make well-informed decisions about index use.",
+   "Build indexes on large production tables with the concurrent option, or the default build blocks writes until it finishes.",
+   "Retry any transaction that fails with a serialization error from its beginning, or the application reports a failure that a retry would have avoided.",
+   "Use Repeatable Read for a multi-statement report that needs one consistent view, or the reads inside that transaction can see different data.",
+   "Plan for serial counter values to persist after their transaction aborts, or your code may wrongly assume a rollback restored them."
+  ]
+ },
+ "prisma": {
+  "idea": "Prisma ORM is a toolkit made of a declarative schema, a generated type-safe Prisma Client, and Prisma Migrate. Use it in Node.js or TypeScript backends to query and migrate a relational database from code.",
+  "mentalModel": [
+   "Three main parts: Prisma Client runs queries, Prisma Migrate applies schema changes, and Prisma Studio is a GUI for viewing and editing data.",
+   "The Prisma schema file: The schema declares a data source, a generator, and models, where each model represents a table in a relational database.",
+   "Datasource and generator: The datasource block names the database to connect to, and the generator block says which client to build.",
+   "Models and relations: A model defines a table and its fields, and relation fields link models, such as a Post that references a User through authorId.",
+   "Attributes shape columns: Field attributes such as @id, @default and @unique set keys, defaults, and uniqueness for each field.",
+   "Generate the client: After you change the schema, run prisma generate, which writes type-safe Prisma Client code to the output path set in the generator block.",
+   "Query with Prisma Client: Prisma Client offers methods such as findMany and create, and returns plain JavaScript objects whose types are checked at compile time.",
+   "Migrate changes the database: Run prisma migrate dev with a name after editing the schema, and Prisma writes a SQL migration that you commit with your schema."
+  ],
+  "pitfalls": [
+   "Run prisma generate after every schema change, or the generated client falls out of step with your models.",
+   "Reference database URLs with env() in the schema and never hardcode them, or the schema becomes a security risk and less portable.",
+   "Load your .env file with dotenv before running Prisma CLI commands, or the CLI will not see your environment variables.",
+   "Review the generated migration SQL before you deploy it, or any unexpected change reaches your database unseen.",
+   "Create a baseline migration when you adopt Prisma Migrate on an existing database, or the generated migrations fail on tables that already exist.",
+   "Commit the migration history folder and the schema file to source control, or the database changes cannot be reproduced in other environments."
+  ]
+ },
  "pytest": {
   "idea": "pytest is a Python testing framework that runs test functions with plain assert statements. Use it to write and run Python tests, with fixtures for shared setup and parametrization for many inputs.",
   "mentalModel": [
@@ -568,6 +1486,26 @@
    "Do not assign the result of a mutating method such as sort to a name, or the name holds None."
   ],
   "version": "3.15"
+ },
+ "pytorch": {
+  "idea": "PyTorch is a deep learning library whose built-in autograd engine computes gradients for any computational graph. Use it to build models from nn.Module and train them with DataLoaders, a loss function, and an optimizer.",
+  "mentalModel": [
+   "Workflow overview: A complete workflow covers working with data, creating models, optimizing parameters and saving the trained model.",
+   "Data and batches: A Dataset is wrapped in a DataLoader with a batch size, the number of samples passed through the network before each parameter update.",
+   "Model classes: A network subclasses nn.Module, creates its layers in __init__, and defines the computation in forward.",
+   "Gradients with autograd: Tensors created with requires_grad set to True are tracked, and loss.backward fills the grad attribute of each parameter.",
+   "Dynamic graph: Autograd records operations as they run, and the graph is recreated from scratch after each backward call, so control flow can change between iterations.",
+   "Loss and optimizer: nn.CrossEntropyLoss normalizes the logits and measures prediction error, and torch.optim.SGD adjusts parameters using the learning rate.",
+   "Three update steps: Each training iteration resets gradients with optimizer.zero_grad, backpropagates with loss.backward, and adjusts parameters with optimizer.step.",
+   "Inference without tracking: Wrapping code in torch.no_grad or calling detach stops gradient tracking, which speeds up forward-only work and suits frozen parameters."
+  ],
+  "pitfalls": [
+   "Call optimizer.zero_grad at each iteration to reset gradients, or they add up across iterations and get double-counted.",
+   "Pass retain_graph=True when you need several backward calls on the same graph, or those extra calls are not supported.",
+   "Read grad values only from leaf tensors that have requires_grad set to True, or the gradients of intermediate nodes are not available.",
+   "Wrap testing code in torch.no_grad and call model.eval first, or it uses extra computation and memory during testing.",
+   "Call model.train before training and model.eval before testing, or the dropout and batch normalization layers may not behave as intended."
+  ]
  },
  "redis": {
   "idea": "Redis is a data structure server with native types such as strings, hashes, lists, sets, sorted sets and streams. Use it for caching, queuing and event processing.",
@@ -692,6 +1630,47 @@
    "Avoid querySelector for class and id lookups, or the test depends on attributes that users cannot see."
   ]
  },
+ "rust": {
+  "idea": "Rust manages memory through ownership and borrowing rules that the compiler checks, so no garbage collector is needed. Use it when you want memory safety enforced at compile time, with Result for expected failures and panic for bugs.",
+  "mentalModel": [
+   "Ownership rules: Each value has an owner, and there can be only one owner at a time. When the owner goes out of scope, the value is dropped, and Rust checks these rules at compile time.",
+   "Moves on assignment: Assigning a String to another variable moves it, and the first variable is no longer valid. Rust never makes automatic deep copies, so automatic copying stays cheap.",
+   "Copy for stack-only types: Types with a known fixed size, such as integers, bool, floats and char, implement the Copy trait. Assigning one copies the value, and the original variable stays valid.",
+   "Clone for deep copies: Calling clone on a String also copies the heap data, so both variables stay valid. A clone call signals that possibly expensive code is running.",
+   "Functions move values: Passing a value to a function moves or copies it, just as assignment does. Returning a value from a function hands ownership back to the caller.",
+   "Borrowing with references: Creating a reference with an ampersand borrows a value without taking ownership. The reference does not drop the value when it goes out of scope.",
+   "One writer or many readers: At any time you can have either one mutable reference or any number of immutable references, not both. This rule prevents data races at compile time.",
+   "Recoverable versus unrecoverable errors: Result has Ok and Err variants for recoverable errors, while panic stops the program for unrecoverable ones. Returning Result is a good default when a function might fail."
+  ],
+  "pitfalls": [
+   "Call clone when you need two independent copies of heap data, or the original variable becomes invalid after a move.",
+   "Finish using a mutable reference before you create another reference to the same value, or the compiler will refuse to compile.",
+   "Return an owned value such as a String instead of a reference to a local variable, or it would point at memory that has already been dropped.",
+   "Pass a reference with an ampersand when a function only needs to read the value, or the caller can no longer use the value afterward.",
+   "Return a Result when failure is an expected possibility, or the calling code loses the choice of how to recover.",
+   "Use the question mark operator only in functions with a compatible return type, or the code will not compile."
+  ]
+ },
+ "scipy": {
+  "idea": "SciPy is a collection of mathematical algorithms and convenience functions built on NumPy. Use scipy.optimize to minimize functions or fit curves, and scipy.stats for probability distributions and hypothesis tests.",
+  "mentalModel": [
+   "Subpackages: SciPy is split into domain subpackages such as optimize and stats, and the tutorial index links a user guide for each.",
+   "Objective functions: Optimizers call your function with a NumPy array as the first argument and expect a float back. Extra fixed inputs can go in through args, a wrapper function, or functools.partial.",
+   "Minimize: Minimize is a common interface for unconstrained and constrained minimization of functions of several variables. You choose the algorithm with the method argument, such as Nelder-Mead, BFGS or trust-constr.",
+   "Derivatives: Supplying a gradient through jac helps BFGS converge more quickly, and without one BFGS estimates it by first differences.",
+   "Constraints: The trust-constr method takes bounds and linear and nonlinear constraints as objects, while SLSQP takes a sequence of dictionaries.",
+   "Global search: Local minimizers can stop at a nearby minimum, so global tools such as differential_evolution search within bounds.",
+   "Least squares: least_squares fits bounded nonlinear least-squares problems, and an analytic Jacobian is strongly recommended over finite differences."
+  ],
+  "pitfalls": [
+   "Give local minimizers a good starting point and check the result, or they may settle in a nearby local minimum.",
+   "Write the objective function to take a NumPy array first and return a float, or it does not match the required signature f(x, *args).",
+   "Share repeated expensive work between the objective and its gradient, for example with jac set to True, or the expensive step runs about twice as often.",
+   "Choose trust-ncg or trust-krylov over Newton-CG when the Hessian is ill-conditioned, or the Newton-CG search directions can be poor.",
+   "Pass loc and size as keywords rather than positional arguments in stats calls, or the first bare argument is read as loc.",
+   "Supply reasonable starting parameters when calling fit on distributions that need them, or the default starting values may not work for that distribution."
+  ]
+ },
  "scrapy": {
   "idea": "Scrapy is an asynchronous crawling framework built on Twisted, with spiders, a scheduler and item pipelines. Use it to crawl many linked pages or whole sites and export structured items.",
   "mentalModel": [
@@ -711,6 +1690,25 @@
    "Yield every Request that response.follow builds, or nothing from that link is crawled.",
    "Give each non-default request its own callback, or the response goes to parse instead.",
    "Check the start of the crawl log for the enabled pipelines line before a long run, or a missing pipeline goes unnoticed."
+  ]
+ },
+ "seaborn": {
+  "idea": "Seaborn is a Python library for statistical graphics that builds on matplotlib and pandas. Use it to explore a dataset with one call that maps columns to plot roles and adds statistics and legends automatically.",
+  "mentalModel": [
+   "Dataset first: Pass a whole DataFrame with the data argument, then name the columns to plot instead of setting raw colors or marker codes.",
+   "Declarative mapping: Assign columns to roles such as x, y, hue, style, and size, and seaborn turns the values into matching colors, markers, and legends.",
+   "Long-form data: Each variable is a column and each observation is a row, which lets you assign any column to any plot role.",
+   "Wide-form data: Columns and rows hold levels of different variables, as in a spreadsheet. Wide-form suits simple tables, but pandas wide-form input is limited to no more than three variables.",
+   "Figure-level functions: Functions such as relplot, displot, and catplot own their figure, support faceting, and return a FacetGrid. The legend is placed outside the plot by default.",
+   "Axes-level functions: Functions such as scatterplot and histplot draw onto one matplotlib Axes and accept an ax argument. Use them to compose custom multi-plot figures.",
+   "Kind parameter: Figure-level functions switch representation with the kind argument. For example, displot draws a histogram by default, and kind set to kde draws a kernel density plot.",
+   "Themes and matplotlib: Call set_theme to restyle matplotlib plots, and drop down to matplotlib for fine-grained tweaks. set_theme changes how all matplotlib plots look, even those made without seaborn."
+  ],
+  "pitfalls": [
+   "Call matplotlib.pyplot.show to display each plot outside Jupyter, or nothing appears on screen.",
+   "Choose axes-level functions with an ax argument for custom multi-plot figures, or the figure-level functions cannot draw onto an existing axes.",
+   "Reshape messy data into long form with pandas melt before plotting, or the variables cannot be clearly assigned to roles.",
+   "Set height and aspect on figure-level functions to size each subplot, or the figure size will not match matplotlib figsize behavior."
   ]
  },
  "selenium": {
@@ -733,6 +1731,69 @@
    "Call quit when each test finishes, or the browser session is left running."
   ]
  },
+ "sklearn": {
+  "idea": "scikit-learn is an open source library for supervised and unsupervised machine learning, with tools for preprocessing, model selection and evaluation. Use it for standard tabular machine learning, and wrap preprocessing and models in a Pipeline to keep evaluation honest.",
+  "mentalModel": [
+   "Estimators: Every model has fit, which learns from X and y, and predict to make new predictions. X is usually shaped as samples by features, and y holds one target per sample.",
+   "Transformers: Preprocessors share the same base API, but they use transform rather than predict to return a new matrix X.",
+   "Pipelines: A Pipeline chains transformers and a final estimator into one object with the same fit and predict methods. It prevents data leakage, because preprocessing is learned only from the data passed to fit.",
+   "Holdout test set: The train_test_split helper holds out a test set, which should be kept for final evaluation rather than for choosing models.",
+   "Cross-validation: Cross-validation repeats fit and score over k folds, so each fold serves once as validation data. The average of the fold scores is reported, and cross_val_score or cross_validate runs the loop.",
+   "Splitter choice: KFold suits independent samples, StratifiedKFold keeps class ratios, and GroupKFold keeps each group out of the training set when it is tested. TimeSeriesSplit trains only on earlier data.",
+   "Parameter search: RandomizedSearchCV and GridSearchCV tune hyperparameters by cross-validation, and the guide advises searching over a whole pipeline.",
+   "Randomness: Passing an integer random_state makes repeated fits and splits identical, while None gives different results each call."
+  ],
+  "pitfalls": [
+   "Fit every preprocessing step on the training data only and call transform on the test data, or the test data influences the model and inflates scores.",
+   "Wrap scalers, imputers and feature selectors together with the model in a Pipeline, or the cross-validation scores can be overly optimistic.",
+   "Keep the held-out test set for final evaluation only and never use it to choose models, or your estimate of generalization is inflated.",
+   "Pass an integer random_state to cross-validation splitters when comparing estimators, or each call to split can yield different folds and make fold comparisons misleading.",
+   "Use TimeSeriesSplit for time-ordered data, or the default folds can train on future samples and overstate performance.",
+   "Use GroupKFold for samples that come in groups such as several measurements per subject, or the same subject can appear in both train and test."
+  ]
+ },
+ "supabase": {
+  "idea": "Supabase is a platform built around a Postgres database, with auth, APIs and storage services that connect to it. Use it for managed Postgres with ready-made APIs and auth, and secure every table with Row Level Security.",
+  "mentalModel": [
+   "Postgres at the core: Each Supabase project centers on a Postgres database, which you can use with full privileges rather than through an abstraction.",
+   "Services around Postgres: Services such as GoTrue for auth, PostgREST for a REST API, and Realtime all talk to one Postgres instance.",
+   "Two kinds of identity: An API key identifies the calling app, while Supabase Auth identifies the signed-in user.",
+   "Publishable and secret keys: A publishable key is safe in browser or mobile code and reaches only what RLS allows, while a secret key bypasses RLS and must stay on the server.",
+   "Keys map to roles: A publishable key resolves to anon or authenticated depending on whether a user is signed in, and a secret key resolves to service_role, which has the BYPASSRLS attribute.",
+   "Grants come first: Postgres checks table grants before any policy runs, so a missing grant fails with a 42501 error even when a policy would allow the row.",
+   "Policies filter rows: A policy is a rule attached to a table that runs on every access, like an added WHERE clause that limits which rows an operation can reach.",
+   "Enable RLS on every table: Enable RLS on each table in an exposed schema, since a table without it is readable and writable by any role holding a grant."
+  ],
+  "pitfalls": [
+   "Enable RLS on every table in an exposed schema, or any role holding a grant can read and write its rows.",
+   "Revoke the default grants from anon and authenticated on new tables, or those roles keep every privilege even after you add policies.",
+   "Write one policy per operation and avoid a for all policy, or this hides which operation each rule was meant to cover.",
+   "Keep the secret key on the server and out of browser code, or any visitor who finds it can bypass RLS and read your data.",
+   "Create views with security_invoker set to true on Postgres 15 and newer, or the view returns rows that its underlying policies were meant to hide.",
+   "Store authorization data in app_metadata and never in user_metadata, or users can edit that data through the client."
+  ]
+ },
+ "systemdesign": {
+  "idea": "System design here covers choosing measurable reliability targets with SLIs and SLOs, handling overload gracefully, and limiting retries. Use it when a service must stay reliable as load grows and components fail.",
+  "mentalModel": [
+   "Reliability as a target: Pick the reliability the business needs, not the maximum. Past a point, extra reliability slows feature work and costs more than users notice.",
+   "Measure with SLIs: An SLI is a carefully defined quantitative measure of some aspect of the service level. Latency, error rate, and throughput are common examples.",
+   "Set objectives: An SLO is a target value or range for an SLI, such as average search latency under 100 milliseconds. Keep only a few, and tie each to what users need.",
+   "Know the SLA: An SLA adds explicit consequences, such as a rebate or penalty, for missing its objectives. Without a consequence, you are looking at an SLO instead.",
+   "Use percentiles: A high-order percentile shows a plausible worst case, while the median shows the typical case. Averages can hide a long tail of slow requests.",
+   "Budget for errors: An error budget is the rate at which an SLO can be missed. While budget remains, new releases can go out, and when it runs out they slow or halt.",
+   "Handle overload gracefully: Under overload, serve degraded but useful responses and reject extra work quickly. A backend should accept only what it can process.",
+   "Limit retries: Retry only at the layer just above the one that rejected the request. The SRE book caps each request at three attempts and keeps retries under 10 percent of a client's requests."
+  ],
+  "pitfalls": [
+   "Start from what users care about before choosing indicators, or the SLOs you set will be less useful.",
+   "Keep the SLO count small and defensible, or each extra objective dilutes attention from those that matter.",
+   "Choose targets from user needs rather than current performance, or you may lock in a system that needs heroic efforts to hit them.",
+   "Set an error budget and track it daily or weekly, or the team will argue about risk without shared data.",
+   "Shed the least critical traffic first under overload, or a backend that treats all requests equally may fail for everyone.",
+   "Retry only at the layer directly above the one that rejected the request, or a retry at every layer multiplies load across the stack."
+  ]
+ },
  "t3": {
   "idea": "create-t3-app is a CLI that generates a modular, typesafe full-stack app on Next.js and TypeScript, with optional tRPC, Prisma, NextAuth.js and Drizzle. Use it when you want a typesafe full-stack starting point and will add your own libraries for the rest.",
   "mentalModel": [
@@ -751,6 +1812,46 @@
    "Define a Zod input schema on every procedure that takes input, or requests with the wrong shape reach your resolver unchecked.",
    "Skip optimistic updates in apps where data correctness matters most, or the UI can show values the server never confirmed.",
    "Keep server-only code inside the server folder, or it can be imported into client components by mistake."
+  ]
+ },
+ "tensorflow": {
+  "idea": "TensorFlow is an end-to-end machine learning platform built on tensors, automatic differentiation, and GPU support. Use it when you need tf.function graphs for speed and export, and tf.data pipelines for large datasets.",
+  "mentalModel": [
+   "Tensors and shapes: tf.Tensor objects are immutable multidimensional arrays, and their shape and dtype describe the size along each axis and the element type.",
+   "Variables for state: Plain tensors cannot change, so model weights are stored in tf.Variable objects that you update with assign or assign_add.",
+   "Automatic differentiation: Gradient descent needs gradients, and tf.GradientTape records operations so tape.gradient returns the derivative of a loss with respect to variables.",
+   "Graph tracing: Wrapping a function with tf.function runs the Python code to capture a graph, and later calls with the same input types reuse that graph.",
+   "Modules and export: tf.Module groups variables and tf.function methods, and tf.saved_model.save writes them so the model runs without the original Python code.",
+   "Input pipelines: A tf.data.Dataset is a sequence of elements built from a source such as in-memory tensors or TFRecord files, then transformed with map, batch, and shuffle.",
+   "Training loops: You can write a mini-batch loop by hand with GradientTape and assign_sub updates, or let Model.compile and Model.fit run the loop for you."
+  ],
+  "pitfalls": [
+   "Debug your code in eager mode before adding tf.function, or it becomes harder to find errors inside traced graphs.",
+   "Keep mutable state in tf.Variable objects instead of Python attributes, or the function keeps using the values captured at trace time.",
+   "Use tf.print for output that must run on every call, or any Python print calls run only while tracing.",
+   "Use None for variable dimensions in an input_signature, or each new shape triggers another trace.",
+   "Read large datasets through file sources such as TFRecordDataset instead of from_tensor_slices, or the arrays are embedded as constants in the graph.",
+   "Use tuples or dicts to structure dataset elements, or a list is not a valid structure for them."
+  ]
+ },
+ "testim": {
+  "idea": "Testim is an AI-powered test automation tool for web, Salesforce, and mobile apps, with smart locators that self-heal as the UI changes. Use it to author end-to-end tests quickly and connect them to your CI/CD pipeline.",
+  "mentalModel": [
+   "Product areas: Testim lists separate products for web, Salesforce, and mobile apps. Testim Mobile covers native and hybrid apps.",
+   "Recording tests: You create a test by clicking through the app. The AI recognizes the application's elements as you record, and you can add code if needed.",
+   "Agentic authoring: You describe a test in plain language and custom agent workers build the test automatically.",
+   "Smart locators: Smart locators use AI and ML to identify elements and self-heal, so tests keep working as the application changes.",
+   "Failure diagnosis: Error aggregation, suggestions, comparison screenshots, and log analysis help you find and fix failures.",
+   "Execution targets: You can run parallel cross-browser web tests on the Testim cloud or on a Selenium-compatible grid. Mobile tests run on virtual devices in the cloud.",
+   "CI pipeline integration: Testim can connect to your CI/CD process to test every check-in, run end-to-end release tests, or run scheduled regression suites.",
+   "TestOps management: TestOps helps teams collaborate, control changes, simplify test management, and see where testing should focus."
+  ],
+  "pitfalls": [
+   "Run tests across every browser your users rely on, or any browser left out of the run stays untested.",
+   "Connect Testim to your CI pipeline so every check-in and release gets tested, or the release reaches production without automated checks.",
+   "Review each test that agentic authoring generates before relying on it, or the generated steps may not match what you intended.",
+   "Use TestOps change control to track edits to shared tests, or each unmanaged change is hard to trace.",
+   "Check the supported integration list for your CI tool before you start, or your pipeline may need extra work to connect."
   ]
  },
  "typescript": {

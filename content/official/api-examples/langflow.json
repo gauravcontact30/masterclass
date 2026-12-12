@@ -4092,6 +4092,55 @@
   },
   "checkedAt": "2026-12-04T17:21:33.250Z"
  },
+ "If-Else": {
+  "hard": {
+   "title": "Refund and order-ID routing with every If-Else option",
+   "summary": "Goes beyond the one-line diagram by exercising each operator, case_sensitive (including that regex ignores it), and the max_iterations/default_route cycle guard. The card has no Python import path and its example uses a flow notation ('text') that isn't an allowed language here, so this uses a stdlib model of the card's contract.",
+   "files": [
+    {
+     "path": "if_else_demo.py",
+     "lang": "py",
+     "code": "\"\"\"Local model of Langflow's If-Else node, built only from its API card.\n\nThe card documents a flow node, not a Python import, so this file models the\ndocumented contract with the stdlib: operators, case_sensitive,\nmax_iterations and default_route.\n\"\"\"\nimport re\n\nOPERATORS = (\"equals\", \"not equals\", \"contains\", \"starts with\", \"ends with\", \"regex\")\n\n\nclass IfElse:\n    def __init__(self, match_text, operator=\"equals\", case_sensitive=False,\n                 max_iterations=10, default_route=\"false_result\"):\n        if operator not in OPERATORS:\n            raise ValueError(f\"unknown operator: {operator!r}\")\n        self.match_text = match_text\n        self.operator = operator\n        self.case_sensitive = case_sensitive\n        self.max_iterations = max_iterations\n        self.default_route = default_route\n        self.visits = 0  # counts runs so a looping flow cannot cycle forever\n\n    def _matches(self, text):\n        if self.operator == \"regex\":\n            # Card: case sensitivity doesn't apply to regex, so no IGNORECASE flag.\n            return re.search(self.match_text, text) is not None\n        if self.case_sensitive:\n            a, b = text, self.match_text\n        else:\n            a, b = text.lower(), self.match_text.lower()\n        return {\"equals\": a == b, \"not equals\": a != b, \"contains\": b in a,\n                \"starts with\": a.startswith(b), \"ends with\": a.endswith(b)}[self.operator]\n\n    def run(self, input_text):\n        self.visits += 1\n        if self.visits > self.max_iterations:\n            # Card: after max_iterations the node falls back to default_route.\n            return self.default_route, input_text\n        return (\"true_result\" if self._matches(input_text) else \"false_result\"), input_text\n\n\nif __name__ == \"__main__\":\n    cases = [\n        (IfElse(\"refund\", operator=\"contains\"), \"I want a REFUND please\"),\n        (IfElse(\"refund\", operator=\"contains\", case_sensitive=True), \"I want a REFUND please\"),\n        (IfElse(\"hi\"), \"Hi\"),  # default operator is equals\n        (IfElse(r\"^order #\\d+$\", operator=\"regex\", case_sensitive=False), \"ORDER #42\"),\n        (IfElse(r\"^order #\\d+$\", operator=\"regex\"), \"order #42\"),\n    ]\n    for node, text in cases:\n        route, _ = node.run(text)\n        print(f\"{node.operator} (case_sensitive={node.case_sensitive}) {text!r} -> {route}\")\n\n    # A node inside a loop: matches every time, but the guard kicks in after 3 visits.\n    loop = IfElse(\"retry\", operator=\"starts with\", max_iterations=3)\n    print(\"loop guard:\", [loop.run(\"retry step\")[0] for _ in range(5)])\n\n    try:\n        IfElse(\"x\", operator=\"like\")\n    except ValueError as err:\n        print(\"error:\", err)\n"
+    }
+   ],
+   "run": "python if_else_demo.py",
+   "output": "contains (case_sensitive=False) 'I want a REFUND please' -> true_result\ncontains (case_sensitive=True) 'I want a REFUND please' -> false_result\nequals (case_sensitive=False) 'Hi' -> true_result\nregex (case_sensitive=False) 'ORDER #42' -> false_result\nregex (case_sensitive=False) 'order #42' -> true_result\nloop guard: ['true_result', 'true_result', 'true_result', 'false_result', 'false_result']\nerror: unknown operator: 'like'"
+  },
+  "complex": {
+   "title": "Config-driven support-ticket triage with an order-number retry loop",
+   "summary": "Turns If-Else into a real feature: a JSON rule set chains nodes to route tickets, and a clarification loop relies on max_iterations/default_route to hand off to a human. It uses the same stdlib model of the card's contract, because the card gives no Python import path.",
+   "files": [
+    {
+     "path": "triage/if_else.py",
+     "lang": "py",
+     "code": "\"\"\"Stdlib model of Langflow's If-Else node contract, taken from its API card.\"\"\"\nimport re\n\nOPERATORS = (\"equals\", \"not equals\", \"contains\", \"starts with\", \"ends with\", \"regex\")\n\n\nclass IfElse:\n    def __init__(self, match_text, operator=\"equals\", case_sensitive=False,\n                 max_iterations=10, default_route=\"false_result\"):\n        if operator not in OPERATORS:\n            raise ValueError(f\"unknown operator: {operator!r}\")\n        self.match_text = match_text\n        self.operator = operator\n        self.case_sensitive = case_sensitive\n        self.max_iterations = max_iterations\n        self.default_route = default_route\n        self.visits = 0\n\n    def _matches(self, text):\n        if self.operator == \"regex\":\n            # case_sensitive is ignored for regex, per the card.\n            return re.search(self.match_text, text) is not None\n        a, b = (text, self.match_text) if self.case_sensitive else (text.lower(), self.match_text.lower())\n        return {\"equals\": a == b, \"not equals\": a != b, \"contains\": b in a,\n                \"starts with\": a.startswith(b), \"ends with\": a.endswith(b)}[self.operator]\n\n    def run(self, input_text):\n        self.visits += 1\n        if self.visits > self.max_iterations:\n            return self.default_route, input_text  # cycle guard\n        return (\"true_result\" if self._matches(input_text) else \"false_result\"), input_text\n"
+    },
+    {
+     "path": "config/routes.json",
+     "lang": "json",
+     "code": "{\n  \"rules\": [\n    {\"name\": \"urgent\", \"operator\": \"regex\", \"match_text\": \"\\\\b(URGENT|ASAP)\\\\b\", \"case_sensitive\": false},\n    {\"name\": \"refund\", \"operator\": \"contains\", \"match_text\": \"refund\"},\n    {\"name\": \"greeting\", \"operator\": \"starts with\", \"match_text\": \"hello\"},\n    {\"name\": \"thanks\", \"operator\": \"ends with\", \"match_text\": \"thanks!\"}\n  ],\n  \"order_check\": {\"operator\": \"regex\", \"match_text\": \"#\\\\d+\", \"max_iterations\": 2}\n}\n"
+    },
+    {
+     "path": "triage/flow.py",
+     "lang": "py",
+     "code": "import json\nfrom pathlib import Path\n\nfrom triage.if_else import IfElse\n\nCONFIG_PATH = Path(__file__).resolve().parent.parent / \"config\" / \"routes.json\"\n\n\ndef load_config(path=CONFIG_PATH):\n    return json.loads(Path(path).read_text())\n\n\ndef route(config, message):\n    \"\"\"Chain If-Else nodes: each false_result falls through to the next rule.\"\"\"\n    for rule in config[\"rules\"]:\n        # Build fresh nodes per message so visit counts don't leak between tickets.\n        node = IfElse(rule[\"match_text\"], operator=rule[\"operator\"],\n                      case_sensitive=rule.get(\"case_sensitive\", False))\n        branch, _ = node.run(message)\n        if branch == \"true_result\":\n            return rule[\"name\"]\n    return \"general\"\n\n\ndef collect_order_number(config, replies):\n    \"\"\"Re-ask for an order number; the If-Else guard ends the loop.\"\"\"\n    cfg = config[\"order_check\"]\n    node = IfElse(cfg[\"match_text\"], operator=cfg[\"operator\"],\n                  max_iterations=cfg[\"max_iterations\"], default_route=\"false_result\")\n    for reply in replies:\n        branch, msg = node.run(reply)\n        if branch == \"true_result\":\n            return f\"order found: {msg}\"\n    # Past max_iterations every reply goes to false_result, even a valid one.\n    return f\"escalated to human after {node.visits} replies\"\n"
+    },
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "from triage.flow import collect_order_number, load_config, route\n\nconfig = load_config()\n\ntickets = [\n    \"URGENT: site down\",\n    \"need this asap\",  # regex ignores case_sensitive=False, so lowercase misses\n    \"Hello, where is my REFUND?\",  # refund rule comes before greeting\n    \"hello there\",\n    \"Great service, thanks!\",\n    \"What are your hours?\",\n]\nfor ticket in tickets:\n    print(f\"{route(config, ticket):<8} <- {ticket}\")\n\nprint(collect_order_number(config, [\"no idea\", \"it's #881\"]))\nprint(collect_order_number(config, [\"the blue one\", \"I forget\", \"#123\"]))\n"
+    },
+    {
+     "path": "tests/test_flow.py",
+     "lang": "py",
+     "code": "from triage.flow import collect_order_number, load_config, route\n\nconfig = load_config()\n\n\ndef test_regex_rule_is_case_sensitive():\n    assert route(config, \"ASAP please\") == \"urgent\"\n    assert route(config, \"asap please\") == \"general\"\n\n\ndef test_contains_ignores_case_by_default():\n    assert route(config, \"REFUND now\") == \"refund\"\n\n\ndef test_guard_escalates_after_max_iterations():\n    assert collect_order_number(config, [\"?\", \"?\", \"#1\"]).startswith(\"escalated\")\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "urgent   <- URGENT: site down\ngeneral  <- need this asap\nrefund   <- Hello, where is my REFUND?\ngreeting <- hello there\nthanks   <- Great service, thanks!\ngeneral  <- What are your hours?\norder found: it's #881\nescalated to human after 3 replies"
+  },
+  "checkedAt": "2026-12-12T00:16:45.453Z"
+ },
  "JSON": {
   "hard": {
    "title": "Choosing the primary text field with text_key and default_value",
@@ -10006,6 +10055,50 @@
   },
   "checkedAt": "2026-12-04T17:28:52.827Z"
  },
+ "Run Flow": {
+  "hard": {
+   "title": "Calling a parent flow whose Run Flow node is configured per request",
+   "summary": "Goes beyond the canvas wiring: it sets Run Flow's flow_name_selected, session_id and flow_tweak_data through a tweak, falls back to the node's saved settings when external tweaks are refused, and handles JSON, Message or Table outputs.",
+   "files": [
+    {
+     "path": "run_router.py",
+     "lang": "py",
+     "code": "import json\nimport os\n\nimport requests\n\nBASE = os.environ.get(\"LANGFLOW_URL\", \"http://localhost:7860\")\nFLOW_ID = os.environ[\"ROUTER_FLOW_ID\"]  # parent flow that contains the Run Flow node\nHEADERS = {\"x-api-key\": os.environ[\"LANGFLOW_API_KEY\"]}\nRUN_FLOW_NODE = \"RunFlow-k3P9q\"  # component id of Run Flow inside the parent flow\n\n# Values for the Run Flow node itself. Parameter names come from the card.\nrun_flow_tweak = {\n    \"flow_name_selected\": \"Document Q&A\",\n    \"session_id\": \"customer-42\",  # optional: keeps the sub-flow conversation per customer\n    # flow_tweak_data is forwarded to the sub-flow's own components\n    \"flow_tweak_data\": {\"OpenAIModel-7Hn2c\": {\"temperature\": 0.1}},\n}\n\n\ndef run(question, tweaks=None):\n    body = {\"input_value\": question, \"input_type\": \"chat\", \"output_type\": \"chat\"}\n    if tweaks:\n        body[\"tweaks\"] = tweaks\n    return requests.post(f\"{BASE}/api/v1/run/{FLOW_ID}\", json=body, headers=HEADERS, timeout=120)\n\n\ndef describe(result):\n    # Run Flow returns every sub-flow output: it may be a Message, JSON or a Table.\n    if isinstance(result, dict) and \"message\" in result:\n        msg = result[\"message\"]\n        return msg.get(\"text\", msg) if isinstance(msg, dict) else msg\n    return json.dumps(result)[:200]\n\n\nresp = run(\"What is the refund window?\", {RUN_FLOW_NODE: run_flow_tweak})\nif resp.status_code in (400, 403):\n    # The server may refuse external tweaks (e.g. LANGFLOW_TWEAKS_POLICY=off).\n    # The node's saved flow_tweak_data still reaches the sub-flow: internal calls are not restricted.\n    print(f\"external tweaks refused ({resp.status_code}); using saved Run Flow settings\")\n    resp = run(\"What is the refund window?\")\nresp.raise_for_status()\n\noutputs = resp.json().get(\"outputs\", [])\nif not outputs or not outputs[0].get(\"outputs\"):\n    raise SystemExit(\"sub-flow produced no outputs\")\nfor out in outputs[0][\"outputs\"]:\n    print(\"->\", describe(out.get(\"results\", {})))\n"
+    }
+   ],
+   "run": "python run_router.py",
+   "output": "-> Refunds are accepted within 30 days of purchase with the original receipt."
+  },
+  "complex": {
+   "title": "Ticket triage with an agent that uses Run Flow as a tool",
+   "summary": "Uses Run Flow in a small project: an agent calls the \"Document Q&A\" sub-flow as a tool in Tool Mode, and each ticket gets its own session_id and product-specific flow_tweak_data from config.",
+   "files": [
+    {
+     "path": "src/config.py",
+     "lang": "py",
+     "code": "import os\n\nLANGFLOW_URL = os.environ.get(\"LANGFLOW_URL\", \"http://localhost:7860\")\nAPI_KEY = os.environ[\"LANGFLOW_API_KEY\"]\n# Parent flow: Agent <--Toolset-- Run Flow (Tool Mode enabled)\nSUPPORT_FLOW_ID = os.environ[\"SUPPORT_FLOW_ID\"]\nRUN_FLOW_NODE = \"RunFlow-k3P9q\"\nSUB_FLOW = \"Document Q&A\"\n\n# flow_tweak_data per product: points the sub-flow's vector store at the right docs\nPRODUCT_TWEAKS = {\n    \"billing\": {\"Chroma-2Lq8d\": {\"collection_name\": \"billing-docs\"}},\n    \"shipping\": {\"Chroma-2Lq8d\": {\"collection_name\": \"shipping-docs\"}},\n}\n"
+    },
+    {
+     "path": "src/langflow_client.py",
+     "lang": "py",
+     "code": "import requests\n\nfrom src import config\n\n\nclass FlowError(RuntimeError):\n    pass\n\n\ndef _post(question, tweaks):\n    body = {\"input_value\": question, \"input_type\": \"chat\", \"output_type\": \"chat\"}\n    if tweaks:\n        body[\"tweaks\"] = tweaks\n    return requests.post(\n        f\"{config.LANGFLOW_URL}/api/v1/run/{config.SUPPORT_FLOW_ID}\",\n        json=body,\n        headers={\"x-api-key\": config.API_KEY},\n        timeout=180,\n    )\n\n\ndef ask_agent(question, session_id, product):\n    run_flow_settings = {\n        \"flow_name_selected\": config.SUB_FLOW,\n        \"session_id\": session_id,\n        \"flow_tweak_data\": config.PRODUCT_TWEAKS.get(product, {}),\n    }\n    resp = _post(question, {config.RUN_FLOW_NODE: run_flow_settings})\n    if resp.status_code in (400, 403):\n        # External tweaks refused: rely on the Run Flow node's saved settings,\n        # which still apply because internal sub-flow calls are not restricted.\n        resp = _post(question, None)\n    if not resp.ok:\n        raise FlowError(f\"Langflow returned {resp.status_code}\")\n    return _first_text(resp.json())\n\n\ndef _first_text(payload):\n    for block in payload.get(\"outputs\", []):\n        for out in block.get(\"outputs\", []):\n            msg = out.get(\"results\", {}).get(\"message\")\n            if isinstance(msg, dict) and msg.get(\"text\"):\n                return msg[\"text\"]\n    raise FlowError(\"no message output returned\")\n"
+    },
+    {
+     "path": "src/triage.py",
+     "lang": "py",
+     "code": "import json\nfrom pathlib import Path\n\nfrom src.langflow_client import FlowError, ask_agent\n\nTICKETS = Path(__file__).parent.parent / \"tickets.json\"\n\n\ndef main():\n    tickets = json.loads(TICKETS.read_text())\n    answered, failed = 0, 0\n    for t in tickets:\n        # one session per customer so the sub-flow keeps their context\n        session = f\"customer-{t['customer']}\"\n        try:\n            reply = ask_agent(t[\"question\"], session, t[\"product\"])\n            answered += 1\n            print(f\"[#{t['id']} {t['product']}] {reply}\")\n        except FlowError as err:\n            failed += 1\n            print(f\"[#{t['id']}] escalate to human: {err}\")\n    print(f\"done: {answered} answered, {failed} escalated\")\n\n\nif __name__ == \"__main__\":\n    main()\n"
+    },
+    {
+     "path": "tickets.json",
+     "lang": "json",
+     "code": "[\n  {\"id\": 101, \"customer\": 42, \"product\": \"billing\", \"question\": \"Why was I charged twice this month?\"},\n  {\"id\": 102, \"customer\": 7, \"product\": \"shipping\", \"question\": \"Can I change my delivery address after ordering?\"}\n]\n"
+    }
+   ],
+   "run": "python -m src.triage",
+   "output": "[#101 billing] Duplicate charges are usually a pending authorization; it drops off within 3-5 business days.\n[#102 shipping] Yes, you can change the address until the order is marked as shipped.\ndone: 2 answered, 0 escalated"
+  },
+  "checkedAt": "2026-12-12T00:16:17.320Z"
+ },
  "S3 Bucket Uploader": {
   "hard": {
    "title": "Pre-flight checks for an S3 Bucket Uploader setup",
@@ -10681,6 +10774,55 @@
   },
   "checkedAt": "2026-12-04T17:30:18.741Z"
  },
+ "Smart Router": {
+  "hard": {
+   "title": "Sentiment router with Else branch and route messages",
+   "summary": "Configures every Smart Router option from the card (route descriptions, per-route output messages, Additional Instructions, Include Else Output) and runs inputs through the flow, so you can see which branch each one took, including an unmatched input that falls to Else.",
+   "files": [
+    {
+     "path": "router.json",
+     "lang": "json",
+     "code": "{\n  \"_comment\": \"Node settings to enter in the Smart Router component in the Langflow UI. Keys use the card's field names.\",\n  \"component\": \"Smart Router\",\n  \"Language Model\": \"Language Model component (any chat model)\",\n  \"Input\": \"Chat Input -> Message\",\n  \"Routes\": [\n    {\n      \"Route Name\": \"Positive\",\n      \"Route Description\": \"Customer is happy, praising or thankful\",\n      \"Output Message\": \"Positive: thank the customer and ask for a review\"\n    },\n    {\n      \"Route Name\": \"Negative\",\n      \"Route Description\": \"Customer is angry, disappointed or complaining\",\n      \"Output Message\": \"Negative: escalate to a human agent\"\n    },\n    {\n      \"Route Name\": \"Neutral\",\n      \"Route Description\": \"Factual question or statement with no clear emotion\",\n      \"Output Message\": \"Neutral: answer with the FAQ bot\"\n    }\n  ],\n  \"_comment_override\": \"Left empty on purpose: Override Output would replace the message on every route and hide which one matched.\",\n  \"Override Output\": \"\",\n  \"Additional Instructions\": \"Use Neutral only for real customer messages. If the text is not a customer message at all, match no route.\",\n  \"_comment_else\": \"Adds a fifth output for input that matches none of the routes.\",\n  \"Include Else Output\": true,\n  \"wiring\": {\n    \"Positive\": \"Chat Output\",\n    \"Negative\": \"Chat Output\",\n    \"Neutral\": \"Chat Output\",\n    \"Else\": \"Chat Output\"\n  }\n}\n"
+    },
+    {
+     "path": "run.sh",
+     "lang": "bash",
+     "code": "#!/usr/bin/env bash\n# Sends sample inputs to the flow built from router.json and labels the branch that answered.\nset -euo pipefail\n: \"${LANGFLOW_URL:=http://localhost:7860}\"\n: \"${FLOW_ID:?set FLOW_ID to the flow that contains the Smart Router}\"\n: \"${LANGFLOW_API_KEY:?set LANGFLOW_API_KEY}\"\n\nroute() {\n  local text=\"$1\" body reply\n  body=$(jq -n --arg t \"$text\" '{input_value: $t, input_type: \"chat\", output_type: \"chat\"}')\n  # The router returns one Message, taken from the output of the route it chose.\n  reply=$(curl -sf -X POST \"$LANGFLOW_URL/api/v1/run/$FLOW_ID?stream=false\" \\\n    -H \"Content-Type: application/json\" -H \"x-api-key: $LANGFLOW_API_KEY\" \\\n    -d \"$body\" | jq -r '.outputs[0].outputs[0].results.message.text // empty')\n\n  if [[ -z \"$reply\" ]]; then\n    # Nothing came back: the chosen output is probably not wired to Chat Output.\n    echo \"[$text] -> no message\"\n    return\n  fi\n  case \"$reply\" in\n    Positive:*|Negative:*|Neutral:*) echo \"[$text] -> $reply\" ;;\n    # No route prefix means the input went out on the Else output unchanged.\n    *) echo \"[$text] -> Else (passed through: $reply)\" ;;\n  esac\n}\n\nroute \"Your support team fixed it in minutes, amazing!\"\nroute \"Third broken charger this month. I want a refund.\"\nroute \"What are your opening hours?\"\nroute \"asdf qwerty 12345\"\n"
+    }
+   ],
+   "run": "FLOW_ID=<flow-id> LANGFLOW_API_KEY=<key> bash run.sh",
+   "output": "[Your support team fixed it in minutes, amazing!] -> Positive: thank the customer and ask for a review\n[Third broken charger this month. I want a refund.] -> Negative: escalate to a human agent\n[What are your opening hours?] -> Neutral: answer with the FAQ bot\n[asdf qwerty 12345] -> Else (passed through: asdf qwerty 12345)"
+  },
+  "complex": {
+   "title": "Support ticket triage service",
+   "summary": "Runs a small Python project in which a Smart Router flow sorts real support tickets into Billing, Bug Report and Feature Request queues. Each route's output message carries a machine-readable tag, and the Else output catches anything that fits no queue.",
+   "files": [
+    {
+     "path": "flow/triage_router.json",
+     "lang": "json",
+     "code": "{\n  \"_comment\": \"Smart Router settings for the triage flow (Chat Input -> Smart Router -> Chat Output). Keys use the card's field names.\",\n  \"component\": \"Smart Router\",\n  \"Language Model\": \"Language Model component (any chat model)\",\n  \"Input\": \"Chat Input -> Message\",\n  \"Routes\": [\n    {\n      \"Route Name\": \"Billing\",\n      \"Route Description\": \"Charges, invoices, refunds, payment methods\",\n      \"Output Message\": \"ROUTE:Billing\"\n    },\n    {\n      \"Route Name\": \"Bug Report\",\n      \"Route Description\": \"Something in the product is broken, crashes or gives wrong results\",\n      \"Output Message\": \"ROUTE:Bug Report\"\n    },\n    {\n      \"Route Name\": \"Feature Request\",\n      \"Route Description\": \"Asks for new functionality or a change to existing behaviour\",\n      \"Output Message\": \"ROUTE:Feature Request\"\n    }\n  ],\n  \"_comment_override\": \"Keep empty: an Override Output would replace the ROUTE:<name> tag on every route.\",\n  \"Override Output\": \"\",\n  \"Additional Instructions\": \"Tickets come from a SaaS help desk. Pick the route about the customer's main problem.\",\n  \"Include Else Output\": true,\n  \"wiring\": {\n    \"Billing\": \"Chat Output\",\n    \"Bug Report\": \"Chat Output\",\n    \"Feature Request\": \"Chat Output\",\n    \"Else\": \"Chat Output\"\n  }\n}\n"
+    },
+    {
+     "path": "src/langflow_client.py",
+     "lang": "py",
+     "code": "\"\"\"Thin client that sends text to a Langflow flow and returns the chat reply.\"\"\"\nimport os\n\nimport requests\n\n\nclass LangflowClient:\n    def __init__(self) -> None:\n        self.base_url = os.environ.get(\"LANGFLOW_URL\", \"http://localhost:7860\")\n        self.flow_id = os.environ[\"FLOW_ID\"]\n        self.api_key = os.environ[\"LANGFLOW_API_KEY\"]\n\n    def run(self, text: str) -> str:\n        resp = requests.post(\n            f\"{self.base_url}/api/v1/run/{self.flow_id}\",\n            params={\"stream\": \"false\"},\n            headers={\"x-api-key\": self.api_key},\n            json={\"input_value\": text, \"input_type\": \"chat\", \"output_type\": \"chat\"},\n            timeout=60,\n        )\n        resp.raise_for_status()\n        data = resp.json()\n        try:\n            # The Smart Router sends one Message, from the output of the chosen route.\n            return data[\"outputs\"][0][\"outputs\"][0][\"results\"][\"message\"][\"text\"]\n        except (KeyError, IndexError):\n            # This happens when the chosen route's output is not connected to Chat Output.\n            return \"\"\n"
+    },
+    {
+     "path": "src/triage.py",
+     "lang": "py",
+     "code": "\"\"\"Puts support tickets into queues using the Smart Router flow.\"\"\"\nimport json\nfrom collections import defaultdict\nfrom pathlib import Path\n\nfrom langflow_client import LangflowClient\n\nQUEUES = {\"Billing\": \"finance\", \"Bug Report\": \"engineering\", \"Feature Request\": \"product\"}\nTAG = \"ROUTE:\"\n\n\ndef queue_for(reply: str) -> str:\n    if not reply:\n        return \"unrouted\"\n    if reply.startswith(TAG):\n        route = reply[len(TAG):].strip()\n        # Route names come back exactly as written in the table, so a dict lookup works.\n        return QUEUES.get(route, \"unrouted\")\n    # No tag means the ticket went out on the Else output: a human reviews it.\n    return \"manual-review\"\n\n\ndef main() -> None:\n    tickets = json.loads(Path(__file__).parent.parent.joinpath(\"data/tickets.json\").read_text())\n    client = LangflowClient()\n    queues: dict[str, list[int]] = defaultdict(list)\n\n    for ticket in tickets:\n        reply = client.run(ticket[\"body\"])\n        queue = queue_for(reply)\n        queues[queue].append(ticket[\"id\"])\n        print(f\"#{ticket['id']:<3} {queue:<14} {ticket['body'][:45]}\")\n\n    print(\"\\nSummary:\")\n    for name in sorted(queues):\n        print(f\"  {name}: {queues[name]}\")\n\n\nif __name__ == \"__main__\":\n    main()\n"
+    },
+    {
+     "path": "data/tickets.json",
+     "lang": "json",
+     "code": "[\n  {\"id\": 101, \"body\": \"I was charged twice for my March invoice, please refund one.\"},\n  {\"id\": 102, \"body\": \"Export to CSV crashes the app when the report has 10k rows.\"},\n  {\"id\": 103, \"body\": \"Could you add dark mode to the dashboard?\"},\n  {\"id\": 104, \"body\": \"Is your office dog still around? Say hi to her!\"},\n  {\"id\": 105, \"body\": \"How do I switch from card payment to bank transfer?\"}\n]\n"
+    }
+   ],
+   "run": "pip install requests && FLOW_ID=<flow-id> LANGFLOW_API_KEY=<key> python src/triage.py",
+   "output": "#101 finance        I was charged twice for my March invoice, ple\n#102 engineering    Export to CSV crashes the app when the report\n#103 product        Could you add dark mode to the dashboard?\n#104 manual-review  Is your office dog still around? Say hi to he\n#105 finance        How do I switch from card payment to bank tra\n\nSummary:\n  engineering: [102]\n  finance: [101, 105]\n  manual-review: [104]\n  product: [103]"
+  },
+  "checkedAt": "2026-12-12T00:16:25.368Z"
+ },
  "Smart Transform": {
   "hard": {
    "title": "Pre-flight checker for a Smart Transform node",
@@ -11351,6 +11493,55 @@
   },
   "checkedAt": "2026-12-05T01:22:28.837Z"
  },
+ "URL": {
+  "hard": {
+   "title": "Single-page Markdown fetch through a Langflow URL node",
+   "summary": "Instead of only wiring URL as an agent tool, this script runs a flow over Langflow's API and sets URL's own options per call: urls, max_depth, prevent_outside, use_async, format and timeout. It also checks the options first and warns about private hosts that the LANGFLOW_SSRF_* settings may block.",
+   "files": [
+    {
+     "path": "fetch_page.py",
+     "lang": "py",
+     "code": "import ipaddress\nimport json\nimport os\nimport socket\nimport sys\nimport urllib.error\nimport urllib.request\nfrom urllib.parse import urlparse\n\nLANGFLOW = os.environ.get(\"LANGFLOW_URL\", \"http://localhost:7860\")\nFLOW_ID = os.environ[\"FLOW_ID\"]  # flow: URL --Message--> Chat Output\nURL_NODE = os.environ.get(\"URL_NODE_ID\", \"URL-k3x9p\")  # id of the URL node in that flow\nFORMATS = {\"Text\", \"Markdown\", \"HTML\"}  # the only formats URL accepts\n\n\ndef is_private(url):\n    try:\n        addr = ipaddress.ip_address(socket.gethostbyname(urlparse(url).hostname))\n    except (socket.gaierror, TypeError, ValueError):\n        return False\n    return addr.is_private or addr.is_loopback\n\n\ndef fetch(urls, max_depth=1, prevent_outside=True, fmt=\"Markdown\", timeout=10):\n    if fmt not in FORMATS:\n        raise ValueError(f\"format must be one of {sorted(FORMATS)}\")\n    if max_depth < 1:\n        raise ValueError(\"max_depth must be >= 1 (1 = only the given pages)\")\n    for u in urls:\n        if is_private(u):\n            # Langflow's LANGFLOW_SSRF_* settings decide whether private hosts are allowed\n            print(f\"warning: {u} is a private host; it may be refused (LANGFLOW_SSRF_*)\")\n    tweaks = {URL_NODE: {\"urls\": urls, \"max_depth\": max_depth, \"prevent_outside\": prevent_outside,\n                         \"use_async\": True, \"format\": fmt, \"timeout\": timeout}}\n    body = {\"input_value\": \"fetch\", \"input_type\": \"chat\", \"output_type\": \"chat\", \"tweaks\": tweaks}\n    req = urllib.request.Request(\n        f\"{LANGFLOW}/api/v1/run/{FLOW_ID}\", data=json.dumps(body).encode(), method=\"POST\",\n        headers={\"Content-Type\": \"application/json\", \"x-api-key\": os.environ.get(\"LANGFLOW_API_KEY\", \"\")})\n    with urllib.request.urlopen(req, timeout=timeout + 30) as resp:\n        data = json.load(resp)\n    return data[\"outputs\"][0][\"outputs\"][0][\"results\"][\"message\"][\"text\"]\n\n\nif __name__ == \"__main__\":\n    try:\n        text = fetch([\"https://docs.langflow.org/\"], max_depth=1, fmt=\"Markdown\")\n    except ValueError as e:\n        sys.exit(f\"bad options: {e}\")\n    except urllib.error.HTTPError as e:\n        sys.exit(f\"Langflow returned {e.code}: {e.read().decode()[:200]}\")\n    except urllib.error.URLError as e:\n        sys.exit(f\"cannot reach Langflow at {LANGFLOW}: {e.reason}\")\n    if not text.strip():\n        sys.exit(\"URL returned no content\")\n    print(f\"{len(text)} chars of Markdown\")\n    print(text[:200])\n"
+    }
+   ],
+   "run": "FLOW_ID=<your-flow-id> python fetch_page.py",
+   "output": "18342 chars of Markdown\n# Welcome to Langflow\n\nLangflow is an open-source, Python-based framework for building AI applications...\n"
+  },
+  "complex": {
+   "title": "Docs-site digest builder driven by a Langflow URL node",
+   "summary": "This builds a small multi-file project that crawls several documentation sites with max_depth > 1 and prevent_outside to stay on each domain. It reads URL settings from a config file, writes one Markdown digest per site, and keeps going when a single site fails.",
+   "files": [
+    {
+     "path": "config/crawl.json",
+     "lang": "json",
+     "code": "{\n  \"langflow_url\": \"http://localhost:7860\",\n  \"flow_id\": \"3f1c2a9e-7d44-4b6a-9b0e-2a5c8e1d7f10\",\n  \"url_node_id\": \"URL-k3x9p\",\n  \"defaults\": {\"max_depth\": 2, \"prevent_outside\": true, \"use_async\": true, \"format\": \"Markdown\", \"timeout\": 15},\n  \"sites\": {\n    \"langflow\": [\"https://docs.langflow.org/\"],\n    \"python-stdlib\": [\"https://docs.python.org/3/library/json.html\"]\n  },\n  \"out_dir\": \"out\"\n}\n"
+    },
+    {
+     "path": "src/url_crawler.py",
+     "lang": "py",
+     "code": "import json\nimport os\nimport urllib.error\nimport urllib.request\n\nFORMATS = {\"Text\", \"Markdown\", \"HTML\"}\n\n\nclass CrawlError(Exception):\n    pass\n\n\nclass UrlCrawler:\n    \"\"\"Runs a Langflow flow whose URL node feeds a Chat Output, overriding URL options per call.\"\"\"\n\n    def __init__(self, base_url, flow_id, node_id, defaults):\n        self.endpoint = f\"{base_url}/api/v1/run/{flow_id}\"\n        self.node_id = node_id\n        self.defaults = defaults\n\n    def options(self, **overrides):\n        opts = {**self.defaults, **overrides}\n        if opts[\"format\"] not in FORMATS:\n            raise CrawlError(f\"unsupported format {opts['format']!r}\")\n        if opts[\"max_depth\"] < 1:\n            raise CrawlError(\"max_depth must be >= 1\")\n        return opts\n\n    def crawl(self, urls, **overrides):\n        opts = self.options(**overrides)\n        body = {\"input_value\": \"crawl\", \"input_type\": \"chat\", \"output_type\": \"chat\",\n                \"tweaks\": {self.node_id: {\"urls\": urls, **opts}}}\n        req = urllib.request.Request(\n            self.endpoint, data=json.dumps(body).encode(), method=\"POST\",\n            headers={\"Content-Type\": \"application/json\",\n                     \"x-api-key\": os.environ.get(\"LANGFLOW_API_KEY\", \"\")})\n        # Deeper crawls take longer, so allow more time for each level\n        try:\n            with urllib.request.urlopen(req, timeout=opts[\"timeout\"] * opts[\"max_depth\"] + 30) as r:\n                data = json.load(r)\n        except urllib.error.HTTPError as e:\n            # A private host blocked by LANGFLOW_SSRF_* settings surfaces here as a flow error\n            raise CrawlError(f\"HTTP {e.code}: {e.read().decode()[:160]}\") from e\n        except urllib.error.URLError as e:\n            raise CrawlError(f\"Langflow unreachable: {e.reason}\") from e\n        try:\n            return data[\"outputs\"][0][\"outputs\"][0][\"results\"][\"message\"][\"text\"]\n        except (KeyError, IndexError) as e:\n            raise CrawlError(\"flow returned no message; is URL wired to Chat Output?\") from e\n"
+    },
+    {
+     "path": "src/digest.py",
+     "lang": "py",
+     "code": "from pathlib import Path\n\nfrom src.url_crawler import CrawlError, UrlCrawler\n\n\ndef build_digests(crawler: UrlCrawler, sites: dict, out_dir: str) -> dict:\n    \"\"\"Crawl each site and write <name>.md; return a name -> status report.\"\"\"\n    out = Path(out_dir)\n    out.mkdir(parents=True, exist_ok=True)\n    report = {}\n    for name, urls in sites.items():\n        try:\n            # prevent_outside keeps a depth-2 crawl from wandering off to other domains\n            text = crawler.crawl(urls, prevent_outside=True)\n        except CrawlError as e:\n            report[name] = f\"FAILED ({e})\"\n            continue\n        if not text.strip():\n            report[name] = \"EMPTY (no content returned)\"\n            continue\n        path = out / f\"{name}.md\"\n        path.write_text(f\"<!-- sources: {', '.join(urls)} -->\\n\\n{text}\", encoding=\"utf-8\")\n        report[name] = f\"ok, {len(text)} chars -> {path}\"\n    return report\n"
+    },
+    {
+     "path": "main.py",
+     "lang": "py",
+     "code": "import json\nimport sys\nfrom pathlib import Path\n\nfrom src.digest import build_digests\nfrom src.url_crawler import CrawlError, UrlCrawler\n\n\ndef main():\n    cfg = json.loads(Path(\"config/crawl.json\").read_text())\n    crawler = UrlCrawler(cfg[\"langflow_url\"], cfg[\"flow_id\"], cfg[\"url_node_id\"], cfg[\"defaults\"])\n    try:\n        crawler.options()  # fail fast if the config holds an invalid format or depth\n    except CrawlError as e:\n        sys.exit(f\"config error: {e}\")\n    report = build_digests(crawler, cfg[\"sites\"], cfg[\"out_dir\"])\n    for name, status in report.items():\n        print(f\"{name:15} {status}\")\n    if all(s.startswith(\"FAILED\") for s in report.values()):\n        sys.exit(1)\n\n\nif __name__ == \"__main__\":\n    main()\n"
+    },
+    {
+     "path": "tests/test_crawler.py",
+     "lang": "py",
+     "code": "import unittest\n\nfrom src.url_crawler import CrawlError, UrlCrawler\n\nDEFAULTS = {\"max_depth\": 2, \"prevent_outside\": True, \"use_async\": True,\n            \"format\": \"Markdown\", \"timeout\": 15}\n\n\nclass OptionTests(unittest.TestCase):\n    def setUp(self):\n        self.c = UrlCrawler(\"http://localhost:7860\", \"flow\", \"URL-x\", DEFAULTS)\n\n    def test_override_merges(self):\n        self.assertEqual(self.c.options(max_depth=1)[\"max_depth\"], 1)\n\n    def test_rejects_unknown_format(self):\n        with self.assertRaises(CrawlError):\n            self.c.options(format=\"PDF\")\n\n    def test_rejects_zero_depth(self):\n        with self.assertRaises(CrawlError):\n            self.c.options(max_depth=0)\n\n\nif __name__ == \"__main__\":\n    unittest.main()\n"
+    }
+   ],
+   "run": "python main.py",
+   "output": "langflow        ok, 84210 chars -> out/langflow.md\npython-stdlib   ok, 31877 chars -> out/python-stdlib.md\n"
+  },
+  "checkedAt": "2026-12-12T00:16:26.810Z"
+ },
  "uv pip install langflow": {
   "hard": {
    "title": "Guarded Langflow installer with pin, upgrade and reinstall modes",
@@ -11766,6 +11957,55 @@
    "output": "lfx-bundles[weaviate] installed\n\nWeaviate component settings\n---------------------------\nembedding          : connect an Embeddings model to the component\nnumber_of_results  : 4\nsearch_by_text     : false\ncache_vector_store : true\n\nChecklist\n---------\n* If an input is missing in the visual editor, open the component\n  inspection panel to view and change all parameters.\n* Some inputs only appear after related settings are configured.\n* Near the output port, choose JSON objects or a table for results\n  when both formats are available.\n* Caching is on: reads are faster because the store is kept in memory."
   },
   "checkedAt": "2026-12-05T01:23:25.243Z"
+ },
+ "Web Search": {
+  "hard": {
+   "title": "Localised news search through a Langflow agent flow",
+   "summary": "Configures the Web Search tool from code via run-time tweaks (News mode, hl/gl/ceid localisation, timeout, max_results, max_content_length). It also guards the edge cases the card names: max_results=0 returns everything, and long content costs tokens.",
+   "files": [
+    {
+     "path": "run_news_search.py",
+     "lang": "py",
+     "code": "# Flow in Langflow: Chat Input -> Agent <-Toolset- Web Search (Tool Mode) -> Chat Output\n# Env: LANGFLOW_URL, FLOW_ID, WEB_SEARCH_ID (the Web Search node id), optional LANGFLOW_API_KEY\nimport os\nimport sys\n\nimport requests\n\nURL = os.environ.get(\"LANGFLOW_URL\", \"http://localhost:7860\")\nFLOW_ID = os.environ[\"FLOW_ID\"]\nWEB_SEARCH_ID = os.environ[\"WEB_SEARCH_ID\"]\n\nsettings = {\n    \"search_mode\": \"News\",      # Web | News | RSS (default Web)\n    \"hl\": \"en-US\",               # News-mode localisation\n    \"gl\": \"US\",\n    \"ceid\": \"US:en\",\n    \"timeout\": 10,\n    \"max_results\": int(sys.argv[1]) if len(sys.argv) > 1 else 5,\n    \"max_content_length\": 500,   # lower than 2000 to save agent tokens\n}\n\n# Edge case from the card: 0 means ALL results, which can flood the agent context\nif settings[\"max_results\"] == 0:\n    print(\"warning: max_results=0 returns every result; capping content length at 200\")\n    settings[\"max_content_length\"] = 200\n\nheaders = {\"Content-Type\": \"application/json\"}\nif os.environ.get(\"LANGFLOW_API_KEY\"):\n    headers[\"x-api-key\"] = os.environ[\"LANGFLOW_API_KEY\"]\n\npayload = {\n    \"input_value\": \"What are today's top headlines about renewable energy? Cite links.\",\n    \"input_type\": \"chat\",\n    \"output_type\": \"chat\",\n    \"tweaks\": {WEB_SEARCH_ID: settings},  # override the node's fields for this run only\n}\n\ntry:\n    resp = requests.post(f\"{URL}/api/v1/run/{FLOW_ID}\", json=payload, headers=headers, timeout=120)\n    resp.raise_for_status()\nexcept requests.Timeout:\n    sys.exit(\"flow timed out; the search may be slow, so try a smaller max_results\")\nexcept requests.HTTPError as err:\n    sys.exit(f\"Langflow error {err.response.status_code}: {err.response.text[:200]}\")\n\ntry:\n    answer = resp.json()[\"outputs\"][0][\"outputs\"][0][\"results\"][\"message\"][\"text\"]\nexcept (KeyError, IndexError):\n    sys.exit(\"flow produced no chat message (check that Chat Output is connected)\")\n\nprint(f\"[{settings['search_mode']} | max_results={settings['max_results']}]\")\nprint(answer.strip() or \"(agent returned an empty answer: no news matched)\")\n"
+    }
+   ],
+   "run": "python run_news_search.py 5",
+   "output": "[News | max_results=5]\nToday's renewable energy headlines:\n1. Offshore wind auction sets record capacity (https://news.google.com/...) published Tue, 04 Jun 2024\n2. Solar module prices hit new low as supply grows (https://news.google.com/...)\n3. Grid storage investment doubles year over year (https://news.google.com/...)"
+  },
+  "complex": {
+   "title": "Morning briefing generator using Web, News and RSS profiles",
+   "summary": "Builds a small project that drives one Langflow agent flow with several validated Web Search profiles (News localisation, RSS feeds, web lookups). It assembles their answers into a Markdown briefing and has unit tests for the option rules.",
+   "files": [
+    {
+     "path": "config/profiles.json",
+     "lang": "json",
+     "code": "{\n  \"flow_id_env\": \"FLOW_ID\",\n  \"web_search_id_env\": \"WEB_SEARCH_ID\",\n  \"profiles\": [\n    {\n      \"name\": \"Industry news\",\n      \"prompt\": \"Summarise the 3 most important AI industry headlines today with links.\",\n      \"search\": {\"search_mode\": \"News\", \"hl\": \"en-GB\", \"gl\": \"GB\", \"ceid\": \"GB:en\", \"max_results\": 5}\n    },\n    {\n      \"name\": \"Python releases\",\n      \"prompt\": \"Search the RSS feed https://blog.python.org/feeds/posts/default?alt=rss and list new releases.\",\n      \"search\": {\"search_mode\": \"RSS\", \"max_results\": 3}\n    },\n    {\n      \"name\": \"Competitor watch\",\n      \"prompt\": \"Search the web for recent product announcements from vector database vendors.\",\n      \"search\": {\"search_mode\": \"Web\", \"max_results\": 4, \"max_content_length\": 400, \"timeout\": 8}\n    }\n  ]\n}\n"
+    },
+    {
+     "path": "src/search_profiles.py",
+     "lang": "py",
+     "code": "\"\"\"Turn a profile's search settings into a validated Web Search tweak.\"\"\"\nimport warnings\n\nMODES = {\"Web\", \"News\", \"RSS\"}\nNEWS_ONLY = {\"hl\", \"gl\", \"ceid\", \"topic\", \"location\"}\nDEFAULTS = {\"search_mode\": \"Web\", \"timeout\": 5, \"max_results\": 5, \"max_content_length\": 2000}\n\n\ndef build_tweaks(component_id: str, search: dict) -> dict:\n    settings = {**DEFAULTS, **search}\n    mode = settings[\"search_mode\"]\n    if mode not in MODES:\n        raise ValueError(f\"search_mode must be one of {sorted(MODES)}, got {mode!r}\")\n    # Localisation/topic fields only apply to News mode\n    misplaced = NEWS_ONLY & settings.keys()\n    if mode != \"News\" and misplaced:\n        raise ValueError(f\"{sorted(misplaced)} only apply to News mode\")\n    if settings[\"max_results\"] < 0:\n        raise ValueError(\"max_results must be >= 0\")\n    if settings[\"max_results\"] == 0:\n        # 0 returns all results, so keep each item short to protect the agent's context\n        warnings.warn(\"max_results=0 returns all results; limiting content length\")\n        settings[\"max_content_length\"] = min(settings[\"max_content_length\"], 300)\n    return {component_id: settings}\n"
+    },
+    {
+     "path": "src/langflow_client.py",
+     "lang": "py",
+     "code": "import os\n\nimport requests\n\nBASE_URL = os.environ.get(\"LANGFLOW_URL\", \"http://localhost:7860\")\n\n\ndef run_flow(flow_id: str, message: str, tweaks: dict, timeout: int = 120) -> str:\n    headers = {\"Content-Type\": \"application/json\"}\n    if os.environ.get(\"LANGFLOW_API_KEY\"):\n        headers[\"x-api-key\"] = os.environ[\"LANGFLOW_API_KEY\"]\n    payload = {\"input_value\": message, \"input_type\": \"chat\", \"output_type\": \"chat\", \"tweaks\": tweaks}\n    resp = requests.post(f\"{BASE_URL}/api/v1/run/{flow_id}\", json=payload, headers=headers, timeout=timeout)\n    resp.raise_for_status()\n    try:\n        return resp.json()[\"outputs\"][0][\"outputs\"][0][\"results\"][\"message\"][\"text\"]\n    except (KeyError, IndexError) as exc:\n        raise RuntimeError(\"flow returned no chat message\") from exc\n"
+    },
+    {
+     "path": "src/briefing.py",
+     "lang": "py",
+     "code": "\"\"\"Usage: python -m src.briefing [output.md]\"\"\"\nimport datetime\nimport json\nimport os\nimport sys\nfrom pathlib import Path\n\nimport requests\n\nfrom src.langflow_client import run_flow\nfrom src.search_profiles import build_tweaks\n\n\ndef main() -> None:\n    config = json.loads(Path(\"config/profiles.json\").read_text())\n    flow_id = os.environ[config[\"flow_id_env\"]]\n    component_id = os.environ[config[\"web_search_id_env\"]]\n    out_path = Path(sys.argv[1] if len(sys.argv) > 1 else \"briefing.md\")\n\n    sections = [f\"# Morning briefing ({datetime.date.today():%Y-%m-%d})\"]\n    for profile in config[\"profiles\"]:\n        mode = profile[\"search\"].get(\"search_mode\", \"Web\")\n        try:\n            tweaks = build_tweaks(component_id, profile[\"search\"])\n            answer = run_flow(flow_id, profile[\"prompt\"], tweaks)\n        except ValueError as err:  # bad profile config: skip, but report it\n            answer = f\"_Skipped: {err}_\"\n        except (requests.RequestException, RuntimeError) as err:\n            answer = f\"_Search failed: {err}_\"\n        print(f\"{profile['name']:<18} [{mode}] {len(answer)} chars\")\n        sections.append(f\"## {profile['name']}\\n\\n{answer.strip() or '_No results._'}\")\n\n    out_path.write_text(\"\\n\\n\".join(sections) + \"\\n\")\n    print(f\"wrote {out_path}\")\n\n\nif __name__ == \"__main__\":\n    main()\n"
+    },
+    {
+     "path": "tests/test_search_profiles.py",
+     "lang": "py",
+     "code": "import pytest\n\nfrom src.search_profiles import build_tweaks\n\n\ndef test_defaults_applied():\n    tweaks = build_tweaks(\"WS-1\", {})\n    assert tweaks[\"WS-1\"] == {\"search_mode\": \"Web\", \"timeout\": 5, \"max_results\": 5, \"max_content_length\": 2000}\n\n\ndef test_localisation_rejected_outside_news():\n    with pytest.raises(ValueError):\n        build_tweaks(\"WS-1\", {\"search_mode\": \"RSS\", \"hl\": \"en-US\"})\n\n\ndef test_zero_results_means_all_and_trims_content():\n    with pytest.warns(UserWarning):\n        tweaks = build_tweaks(\"WS-1\", {\"max_results\": 0})\n    assert tweaks[\"WS-1\"][\"max_content_length\"] == 300\n\n\ndef test_unknown_mode():\n    with pytest.raises(ValueError):\n        build_tweaks(\"WS-1\", {\"search_mode\": \"Images\"})\n"
+    }
+   ],
+   "run": "python -m src.briefing briefing.md",
+   "output": "Industry news      [News] 612 chars\nPython releases    [RSS] 348 chars\nCompetitor watch   [Web] 705 chars\nwrote briefing.md"
+  },
+  "checkedAt": "2026-12-12T00:16:27.953Z"
  },
  "Webhook": {
   "hard": {
