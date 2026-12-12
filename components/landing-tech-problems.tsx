@@ -370,16 +370,16 @@ export function LandingTechProblems({ problems, featured }: { problems: TechProb
                 </li>)}
               </ol>
               <dl className={styles.profile}>
-                <div className={styles.stat}>
+                <div className={styles.profileStat}>
                   <span className={styles.statIcon} aria-hidden="true"><Gauge size={15} /></span>
                   <dt>Difficulty</dt>
                   <dd>{TIER_LABEL[problem.level]}
                     <span className={styles.levelMeter} aria-hidden="true">{PROBLEM_TIERS.map((t, i) => <i key={t} data-on={i <= PROBLEM_TIERS.indexOf(problem.level) || undefined} />)}</span>
                   </dd>
                 </div>
-                <div className={styles.stat}><span className={styles.statIcon} aria-hidden="true"><ListOrdered size={15} /></span><dt>Steps</dt><dd>{view.steps.length}<small>to the root cause</small></dd></div>
-                <div className={styles.stat}><span className={styles.statIcon} aria-hidden="true"><Layers size={15} /></span><dt>Solutions</dt><dd>{PROBLEM_TIERS.length}<small>simple → complex</small></dd></div>
-                <div className={styles.stat}><span className={styles.statIcon} aria-hidden="true"><Terminal size={15} /></span><dt>Code files</dt><dd>{fileTotal(problem)}<small>ready to read</small></dd></div>
+                <div className={styles.profileStat}><span className={styles.statIcon} aria-hidden="true"><ListOrdered size={15} /></span><dt>Steps</dt><dd>{view.steps.length}<small>to the root cause</small></dd></div>
+                <div className={styles.profileStat}><span className={styles.statIcon} aria-hidden="true"><Layers size={15} /></span><dt>Solutions</dt><dd>{PROBLEM_TIERS.length}<small>simple → complex</small></dd></div>
+                <div className={styles.profileStat}><span className={styles.statIcon} aria-hidden="true"><Terminal size={15} /></span><dt>Code files</dt><dd>{fileTotal(problem)}<small>ready to read</small></dd></div>
               </dl>
               <div className={styles.stackRow}>
                 <p className={styles.stackHead}><span>Built with</span><b>{problem.technologies.length} technologies</b></p>

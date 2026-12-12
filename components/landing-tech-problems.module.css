@@ -183,16 +183,16 @@
 .rules p { margin: 0; text-align: left; hyphens: none; font-size: 13.5px; line-height: 1.45; color: var(--nb-text); }
 .ruleNo { display: inline-grid; place-items: center; height: 22px; border-radius: 7px; background: var(--t-bg); color: var(--t); font-size: 11.5px; font-weight: 800; font-variant-numeric: tabular-nums; box-shadow: inset 0 0 0 1px var(--t-edge); }
 .ruleCheck { margin-top: 3px; color: var(--t); }
-/* Problem profile: four stat tiles, then the stack with logos, then reactions. */
+/* Problem profile: four profile tiles, then the stack with logos, then reactions. */
 .profile { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 0; }
-.stat { position: relative; display: grid; grid-template-columns: 30px minmax(0, 1fr); grid-template-rows: auto auto; column-gap: 10px; align-items: center; padding: 11px 12px; overflow: hidden;
+.profileStat { position: relative; display: grid; grid-template-columns: 30px minmax(0, 1fr); grid-template-rows: auto auto; column-gap: 10px; align-items: center; padding: 11px 12px; overflow: hidden;
   border: 1px solid var(--nb-rule); border-radius: 14px; background: #fff; }
-.stat::after { content: ""; position: absolute; right: -18px; bottom: -18px; width: 54px; height: 54px; border-radius: 50%; background: var(--t-bg); pointer-events: none; }
+.profileStat::after { content: ""; position: absolute; right: -18px; bottom: -18px; width: 54px; height: 54px; border-radius: 50%; background: var(--t-bg); pointer-events: none; }
 .statIcon { grid-row: span 2; display: inline-grid; place-items: center; width: 30px; height: 30px; border-radius: 10px; background: var(--t-bg); color: var(--t); box-shadow: inset 0 0 0 1px var(--t-edge); }
-.stat dt { position: relative; z-index: 1; font-size: 10.5px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: var(--nb-muted); }
-.stat dd { position: relative; z-index: 1; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 6px; margin: 0; font-size: 18px; font-weight: 800; line-height: 1.2; letter-spacing: -.01em; color: var(--nb-graphite); font-variant-numeric: tabular-nums; }
-.stat dd small { font-size: 11px; font-weight: 600; letter-spacing: 0; color: var(--nb-muted); }
-.stat:first-child dd { font-size: 15px; color: var(--t); }
+.profileStat dt { position: relative; z-index: 1; font-size: 10.5px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: var(--nb-muted); }
+.profileStat dd { position: relative; z-index: 1; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 6px; margin: 0; font-size: 18px; font-weight: 800; line-height: 1.2; letter-spacing: -.01em; color: var(--nb-graphite); font-variant-numeric: tabular-nums; }
+.profileStat dd small { font-size: 11px; font-weight: 600; letter-spacing: 0; color: var(--nb-muted); }
+.profileStat:first-child dd { font-size: 15px; color: var(--t); }
 .levelMeter { display: inline-flex; gap: 3px; flex-basis: 100%; margin-top: 4px; }
 .levelMeter i { width: 16px; height: 5px; border-radius: 999px; background: var(--nb-rule); }
 .levelMeter i[data-on] { background: var(--t); }

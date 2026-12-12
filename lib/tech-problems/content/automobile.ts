@@ -127,10 +127,10 @@ def run(day: pd.Timestamp) -> list[dict]:
         history = comp[comp["date"] < day - pd.Timedelta(days=30)]["rate"]
         expected, sigma = history.mean(), history.std() or 0.01
         for batch, series in comp.sort_values("date").groupby("batch"):
-            alarm, stat = cusum(series["rate"].to_numpy(), expected, sigma)
+            alarm, trace = cusum(series["rate"].to_numpy(), expected, sigma)
             if alarm is None or series["date"].iloc[alarm] < day - pd.Timedelta(days=2):
                 continue  # only new alarms
-            start = shift_start(stat, alarm)
+            start = shift_start(trace, alarm)
             vins = events[(events["component"] == component) & (events["batch"] == batch)]["vin"].unique()
             alerts.append({"component": component, "batch": batch, "plant": series["plant"].iloc[0] if "plant" in series else None,
                            "shift_started": str(series["date"].iloc[start].date()), "current_rate": round(series["rate"].iloc[-7:].mean(), 2),
