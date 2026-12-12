@@ -402,7 +402,11 @@
 @media (max-width: 520px) { .outputFacts div { grid-template-columns: minmax(0, 1fr); gap: 4px; } }
 
 /* Key API details: light, colour-coded cards of points. */
-.keyCards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: 12px; }
+.keyDeck { display: grid; gap: 12px; }
+/* One row of three cards per page; narrow screens scroll the row sideways instead of wrapping it. */
+.keyCards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.keyPager { display: flex; justify-content: flex-end; padding-top: 10px; border-top: 1px solid rgba(0, 0, 0, .06); }
+@media (max-width: 900px) { .keyCards { grid-template-columns: repeat(3, minmax(260px, 1fr)); overflow-x: auto; padding-bottom: 6px; scroll-snap-type: x mandatory; } .keyCard { scroll-snap-align: start; } }
 .keyCard { display: grid; align-content: start; gap: 10px; min-width: 0; padding: 14px 16px; border: 1px solid var(--tl); border-radius: 16px; background: linear-gradient(180deg, var(--tb), #fff 140%); }
 .keyCard h5 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 13.5px; font-weight: 650; color: var(--ink); }
 .keyCard h5 span { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 9px; background: #fff; color: var(--tc); box-shadow: 0 1px 2px rgba(0, 0, 0, .06); }

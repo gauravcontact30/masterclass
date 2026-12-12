@@ -33,6 +33,7 @@ import type { ContentOverrides } from "@/lib/content-overrides";
 import type { WorkflowPreview } from "@/lib/landing-workflows-preview";
 import type { LabSection } from "@/lib/exam-lab";
 import type { PrepWeek } from "@/lib/test-prep";
+import type { TechProblem, TechProblemPreview } from "@/lib/tech-problems/types";
 import { useLanguage } from "./language-provider";
 import styles from "./learn-landing.module.css";
 import { LandingInterview } from "./landing-interview";
@@ -48,6 +49,8 @@ import { LandingRewards } from "./landing-rewards";
 const LandingVocabulary = dynamic(() => import("./landing-vocabulary").then(m => m.LandingVocabulary));
 const LandingCoffee = dynamic(() => import("./landing-coffee").then(m => m.LandingCoffee));
 const LandingApiDocs = dynamic(() => import("./landing-pro-sections").then(m => m.LandingApiDocs));
+// Tech - Problem Statements (user request 2026-12-12): directly under API Docs.
+const LandingTechProblems = dynamic(() => import("./landing-tech-problems").then(m => m.LandingTechProblems));
 // Test your preparation (user request 2026-12-07): this week's sets right after API Docs, then the earlier weeks.
 const LandingTestPrep = dynamic(() => import("./landing-test-prep").then(m => m.LandingTestPrep));
 const LandingTestPrepHistory = dynamic(() => import("./landing-test-prep").then(m => m.LandingTestPrepHistory));
@@ -86,7 +89,7 @@ function MembershipSection({ prices, priceState, onCurrency }: { prices: Landing
 /** `international`: other currencies are offered, so the page re-prices itself where the visitor is (it is cached in rupees). */
 export type LandingPrices = { monthly: number; yearly: number; enabled: boolean; currency?: Currency; currencies?: Currency[]; local?: Currency; inr?: { monthly: number; yearly: number }; international?: boolean };
 /** `today`: the India-calendar week number (istWeek, lib/ist-week.ts); the sections that turn over weekly, on Monday at 00:00 IST, pick their content from it. */
-export function LandingPage({ features, answers, certifications, techBuzz, workflows, pro, library, prices: initialPrices, daily, techDocs, overrides, coffee, today = 0, fresh = null, prep }: { prep?: PrepWeek; features?: ReactNode; answers?: ReactNode; certifications?: ReactNode; techBuzz?: ReactNode; workflows: WorkflowPreview; fresh?: LandingFresh | null; today?: number; featuredDoc?: string; overrides?: ContentOverrides; coffee?: BlogTeaser[]; pro?: LandingProPreview; library?: LandingLibrary; prices?: LandingPrices; techDocs?: OfficialTechDocs | null; daily?: { day: string; pulse: PulseCard[]; words: DailyWord[]; locked?: { pulse: LockedTeaser | null; word: LockedTeaser | null }; totals?: { pulse: number; words: number } } }) {
+export function LandingPage({ problems, features, answers, certifications, techBuzz, workflows, pro, library, prices: initialPrices, daily, techDocs, overrides, coffee, today = 0, fresh = null, prep }: { prep?: PrepWeek; problems?: { problems: TechProblemPreview[]; featured: TechProblem | null }; features?: ReactNode; answers?: ReactNode; certifications?: ReactNode; techBuzz?: ReactNode; workflows: WorkflowPreview; fresh?: LandingFresh | null; today?: number; featuredDoc?: string; overrides?: ContentOverrides; coffee?: BlogTeaser[]; pro?: LandingProPreview; library?: LandingLibrary; prices?: LandingPrices; techDocs?: OfficialTechDocs | null; daily?: { day: string; pulse: PulseCard[]; words: DailyWord[]; locked?: { pulse: LockedTeaser | null; word: LockedTeaser | null }; totals?: { pulse: number; words: number } } }) {
   const india = useIndiaAccess();
   const { language, t } = useLanguage(); const hi = language === "hi";
   // Prices rendered on the server arrive in the HTML, so the plan card never paints "—" and then shifts; the fetch is only the fallback.
@@ -104,8 +107,9 @@ export function LandingPage({ features, answers, certifications, techBuzz, workf
     ["#interview-prep", t("interviewPrep") || "Interview prep", "/interview-questions"],
     ["#workflows", t("workflows") || "Workflows", "/workflows"],
     ...(pro ? [["#api-docs", "API Docs", "/api-reference"]] : []),
+    ["#tech-problems", "Problem Statements", "/#tech-problems"],
     ["#rewards", hi ? "उपहार" : "Rewards", "/#rewards"],
-    ["#pricing", t("membership") || "Membership", "/subscribe"]
+    // No "Membership" link in the header (user request 2026-12-12); the section itself stays on the page.
   ];
   const font = landingFont(hi);
   // Prices change on this component, and only the navbar, sale and plans show them. Everything else is
@@ -136,6 +140,7 @@ export function LandingPage({ features, answers, certifications, techBuzz, workf
         crawlers that run no scripts (an SEO check: "AI crawlers get 49% of the text you see"). */}
     {/* API Docs first under the slider, then Welcome rewards (user request 2026-12-08). */}
     {pro && <Part><LandingApiDocs data={pro.api} /></Part>}
+    {problems && problems.problems.length > 0 && <Part><LandingTechProblems problems={problems.problems} featured={problems.featured} /></Part>}
     <Part><LandingRewards /></Part>
     {/* Test your preparation and its history (2026-12-07), in the first HTML: this week's Tech interview questions and
         answers are crawlable; the history holds only its date list until a visitor nears it. */}
@@ -171,7 +176,7 @@ export function LandingPage({ features, answers, certifications, techBuzz, workf
     </>}
     <Part>{features}</Part>
     <LearningSlot surface="landing" page="home" section="before-plans" className={styles.learningSlot} />
-  </>, [india, today, fresh, library, daily, workflows, certifications, techBuzz, coffee, features, techDocs, pro, prep]);
+  </>, [india, today, fresh, library, daily, workflows, certifications, techBuzz, coffee, features, techDocs, pro, prep, problems]);
   return <ContentProvider overrides={overrides}><div className={`${styles.page} ${home.home} ${font.variable} ${font.className}`}><a className={styles.skip} href="#main-content">{t("skipToContent") || "Skip to content"}</a>
     <LandingNavbar links={navigation as [string, string, string][]} prices={priceState === "ready" ? prices : null} onCurrency={reprice} />
     <WelcomeModal />

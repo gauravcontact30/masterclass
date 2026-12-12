@@ -1,0 +1,89 @@
+/* The Tech problem codebase editor (problem-ide.tsx): Xcode's light editor in a macOS window. Colours match the
+   Apple skin of code-files.module.css, so every light editor on the landing page reads as one system. */
+.window {
+  --ide-bg: #ffffff; --ide-chrome: #f5f5f7; --ide-side: #f7f7f9; --ide-border: #d2d2d7; --ide-hair: #e5e5ea;
+  --ide-ink: #1d1d1f; --ide-muted: #6e6e73; --ide-gutter: #a1a1a6; --ide-accent: #0071e3; --ide-select: #e8f1fd;
+  --ide-font: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
+  margin: 0; min-width: 0; overflow: hidden; border: 1px solid var(--ide-border); border-radius: 14px; background: var(--ide-bg); color: var(--ide-ink);
+  color-scheme: light; box-shadow: 0 1px 2px #0000000a, 0 18px 40px -18px #1d1d1f33;
+}
+.srOnly { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+.titlebar { display: flex; align-items: center; gap: 10px; min-height: 42px; padding: 0 14px; border-bottom: 1px solid var(--ide-border); background: linear-gradient(#f7f7f9, #ececef); font-size: 12.5px; }
+.lights { display: inline-flex; gap: 7px; }
+.lights i { width: 12px; height: 12px; border-radius: 50%; background: #ff5f57; box-shadow: inset 0 0 0 .5px #0000001f; }
+.lights i:nth-child(2) { background: #febc2e; }
+.lights i:nth-child(3) { background: #28c840; }
+.window .sidebarToggle { display: inline-grid; place-items: center; width: 28px; height: 26px; margin-left: 6px; border: 0; border-radius: 6px; background: transparent; color: var(--ide-muted); cursor: pointer; }
+.sidebarToggle:hover { background: #dfdfe4; color: var(--ide-ink); }
+.sidebarToggle:focus-visible, .folder:focus-visible, .file:focus-visible, .tab:focus-visible, .copy:focus-visible { outline: 2px solid var(--ide-accent); outline-offset: -2px; }
+.title { display: inline-flex; align-items: center; gap: 6px; min-width: 0; margin-inline: auto; color: var(--ide-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.title b { font-weight: 600; color: var(--ide-ink); }
+.count { color: var(--ide-muted); font-variant-numeric: tabular-nums; }
+
+.body { display: grid; grid-template-columns: 232px minmax(0, 1fr); grid-template-areas: "explorer editor"; height: 560px; overflow: hidden; transition: grid-template-columns .28s cubic-bezier(.2, .8, .2, 1); }
+/* Collapsed: the Explorer keeps its grid area at zero width (never display: none, which let the editor fall into the
+   empty first column), is inert, and fades out; the editor takes the whole window. */
+.window[data-explorer="closed"] .body { grid-template-columns: 0 minmax(0, 1fr); }
+
+.explorer { grid-area: explorer; min-width: 0; width: 232px; overflow-x: hidden; overflow-y: auto; border-right: 1px solid var(--ide-border); background: var(--ide-side); padding-bottom: 12px; transition: opacity .2s ease, visibility .28s; }
+.window[data-explorer="closed"] .explorer { opacity: 0; visibility: hidden; border-right-color: transparent; }
+.window[data-explorer="closed"] .sidebarToggle { color: var(--ide-accent); background: #e8f1fd; }
+.explorerHead { margin: 0; padding: 12px 14px 6px; font-size: 10.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--ide-muted); }
+.projectName { display: flex; align-items: center; gap: 6px; margin: 0; padding: 4px 14px 6px; font: 600 12px/1.4 var(--ide-font); color: var(--ide-ink); }
+.projectName svg, .folder svg:not(.twisty) { color: #3b82c4; flex: none; }
+.explorer ul { margin: 0; padding: 0; list-style: none; }
+.window .folder, .window .file { display: flex; align-items: center; gap: 6px; width: 100%; min-height: 26px; padding-right: 10px; border: 0; background: transparent; color: var(--ide-ink); font: 12px/1.3 var(--ide-font); text-align: left; cursor: pointer; white-space: nowrap; }
+.folder { color: #3a3a3c; }
+.folder:hover, .file:hover { background: #ebebef; }
+.file[aria-current="true"] { background: var(--ide-select); color: #0a4d9c; font-weight: 600; box-shadow: inset 2px 0 0 var(--ide-accent); }
+.twisty { flex: none; color: var(--ide-gutter); transition: transform .15s ease; }
+.twisty[data-open] { transform: rotate(90deg); }
+
+.dot { flex: none; width: 8px; height: 8px; border-radius: 2px; background: #a1a1a6; }
+.dot[data-tone="python"] { background: #3572a5; }
+.dot[data-tone="ts"] { background: #3178c6; }
+.dot[data-tone="js"] { background: #e3b600; }
+.dot[data-tone="json"] { background: #8e8e93; }
+.dot[data-tone="yaml"] { background: #cb171e; }
+.dot[data-tone="sql"] { background: #e38c00; }
+.dot[data-tone="docker"] { background: #1d63ed; }
+
+.editor { grid-area: editor; display: grid; grid-template-rows: auto auto minmax(0, 1fr) auto; min-width: 0; min-height: 0; }
+.tabs { display: flex; gap: 2px; overflow-x: auto; overflow-y: hidden; padding: 6px 8px 0; border-bottom: 1px solid var(--ide-border); background: #ececef; scrollbar-width: none; overscroll-behavior-x: contain; }
+.tabs::-webkit-scrollbar { display: none; }
+.window .tab { display: inline-flex; align-items: center; gap: 7px; flex: none; min-height: 32px; padding: 0 13px; border: 1px solid transparent; border-bottom: 0; border-radius: 8px 8px 0 0; background: transparent; color: #424245; font: 12px/1 var(--ide-font); cursor: pointer; white-space: nowrap; }
+.tab:hover { background: #e2e2e7; }
+.tab[aria-selected="true"] { margin-bottom: -1px; border-color: var(--ide-border); background: var(--ide-bg); color: var(--ide-ink); font-weight: 600; }
+.crumbs { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 32px; padding: 0 10px 0 14px; border-bottom: 1px solid var(--ide-hair); font: 11.5px/1 var(--ide-font); color: var(--ide-muted); }
+.crumbs > span { display: inline-flex; align-items: center; min-width: 0; overflow: hidden; white-space: nowrap; }
+.crumbs > span > span { display: inline-flex; align-items: center; gap: 3px; margin-right: 3px; }
+.crumbs > span > span:last-child { color: var(--ide-ink); font-weight: 600; }
+.window .copy { display: inline-flex; align-items: center; gap: 5px; flex: none; min-height: 24px; padding: 0 9px; border: 1px solid var(--ide-border); border-radius: 6px; background: #fff; color: var(--ide-ink); font: 500 11.5px/1 system-ui, sans-serif; cursor: pointer; }
+.copy:hover { background: #f2f2f5; }
+
+.code { margin: 0; min-height: 0; overflow: auto; padding: 12px 0 18px; background: var(--ide-bg); font: 12.5px/1.65 var(--ide-font); tab-size: 4; }
+.code code { display: block; min-width: max-content; }
+.line { display: grid; grid-template-columns: 52px auto; }
+.line:hover { background: #f5f8fd; }
+.gutter { padding-right: 16px; text-align: right; color: var(--ide-gutter); user-select: none; font-variant-numeric: tabular-nums; }
+.code [data-token="comment"] { color: #5d6c79; font-style: italic; }
+.code [data-token="string"] { color: #c41a16; }
+.code [data-token="number"] { color: #1c00cf; }
+.code [data-token="keyword"] { color: #9b2393; font-weight: 600; }
+.code [data-token="type"] { color: #0b4f79; }
+.code [data-token="builtin"] { color: #3900a0; }
+.code [data-token="property"] { color: #326d74; }
+
+.status { display: flex; gap: 16px; min-height: 26px; align-items: center; padding: 0 14px; border-top: 1px solid var(--ide-border); background: var(--ide-chrome); font: 11px/1 system-ui, sans-serif; color: var(--ide-muted); }
+.statusEnd { margin-left: auto; }
+
+/* Phones: the Explorer slides over the editor as a drawer instead of taking a column. */
+@media (max-width: 760px) {
+  .body, .window[data-explorer="closed"] .body { grid-template-columns: minmax(0, 1fr); grid-template-areas: "editor"; height: 520px; position: relative; }
+  .explorer { position: absolute; inset: 0 auto 0 0; z-index: 2; width: min(78%, 260px); box-shadow: 12px 0 30px -18px #0000004d; transition: transform .25s ease, visibility .25s; }
+  .window:is([data-explorer="closed"], [data-explorer="auto"]) .explorer { opacity: 1; visibility: hidden; transform: translateX(-100%); }
+  .count { display: none; }
+  .title { margin-inline: 4px 0; }
+}
+@media (prefers-reduced-motion: reduce) { .body, .twisty, .explorer { transition: none; } }

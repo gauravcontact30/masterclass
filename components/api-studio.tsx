@@ -4,6 +4,7 @@ import { MessageCircleQuestionMark, Star, ChevronDown } from "lucide-react";
 import { Activity, Anchor, Cpu, Database, LogIn, Wrench, Zap, ListOrdered, AtSign, BadgeCheck, BookOpen, Box, Braces, Check, ChevronRight, CodeXml, Component, Copy, CornerDownLeft, FileCode2, FlaskConical, Folder, Gauge, Globe, Layers, ListFilter, Lightbulb, Lock, Package, Play, Quote, Rocket, Search, ShieldCheck, SlidersHorizontal, Sparkles, SquareFunction, SquareTerminal, Target, TriangleAlert, Unlock, Workflow, X, type LucideIcon } from "lucide-react";
 import Link from "@/components/site-link";
 import { LevelLock as SharedLevelLock } from "./level-lock";
+import { Pager } from "./pager";
 import { STUDIO_APIS, loadStudio, type StudioResponse } from "@/lib/api-studio";
 import { highlight } from "@/lib/api-studio/highlight";
 import type { ExampleLevel, StudioApi, StudioExample, StudioFile, StudioLang, StudioTech } from "@/lib/api-studio/types";
@@ -303,13 +304,21 @@ const inlineCode = (text: string): ReactNode => text.includes("`")
   : text;
 
 /** Numbered study cards (user request 2026-12-10): each card and each point carries its number, so a reader can work through them in order. */
+/** Key cards per page (user request 2026-12-12): one row of three, with a pager under it. */
+const KEY_CARDS_PER_PAGE = 3;
+
 function KeyCards({ cards }: { cards: KeyCard[] }) {
+  const [page, setPage] = useState(0);
   const shown = cards.filter(card => card.items.length);
   if (!shown.length) return null;
-  return <div className={styles.keyCards}>{shown.map(({ title, icon: Icon, items }, i) => <section key={title} className={styles.keyCard} data-tone={TONES[i % TONES.length]} aria-label={title}>
-    <h5><b className={styles.keyNo} aria-hidden="true">{String(i + 1).padStart(2, "0")}</b><span aria-hidden="true"><Icon size={15} /></span>{title}<small>{items.length}</small></h5>
-    <ol>{items.map((item, k) => <li key={k}>{typeof item === "string" ? inlineCode(item) : item}</li>)}</ol>
-  </section>)}</div>;
+  const pages = Math.ceil(shown.length / KEY_CARDS_PER_PAGE), current = Math.min(page, pages - 1), start = current * KEY_CARDS_PER_PAGE;
+  return <div className={styles.keyDeck}>
+    <div className={styles.keyCards}>{shown.slice(start, start + KEY_CARDS_PER_PAGE).map(({ title, icon: Icon, items }, j) => { const i = start + j; return <section key={title} className={styles.keyCard} data-tone={TONES[i % TONES.length]} aria-label={title}>
+      <h5><b className={styles.keyNo} aria-hidden="true">{String(i + 1).padStart(2, "0")}</b><span aria-hidden="true"><Icon size={15} /></span>{title}<small>{items.length}</small></h5>
+      <ol>{items.map((item, k) => <li key={k}>{typeof item === "string" ? inlineCode(item) : item}</li>)}</ol>
+    </section>; })}</div>
+    {pages > 1 && <div className={styles.keyPager}><Pager page={current} pages={pages} onPage={setPage} label="Key API details pages" total={shown.length} size={KEY_CARDS_PER_PAGE} noun="cards" /></div>}
+  </div>;
 }
 
 const STATUS_LABEL: Record<string, string> = { s: "Stable", p: "Developer preview", x: "Experimental", d: "Deprecated" };
@@ -377,7 +386,7 @@ function ApiDetail({ api, tech, reason }: { api: StudioApi; tech: string; reason
     <ExampleSteps n={++n} name={api.name} project={tech} examples={api.examples} locked={api.lockedLevels} reason={reason} />
 
     <Step n={++n} icon={Lightbulb} title="Key API details" wide>
-      <KeyCards cards={[
+      <KeyCards key={api.name} cards={[
         { title: "At a glance", icon: Target, items: [
           <>Kind: <b>{api.kind}</b></>,
           ...(source ? [<>Import from <code>{source}</code></>] : []),
@@ -553,7 +562,7 @@ function ExplorerDetail({ entry, tech, kindOf, onRelated, has, reason }: { entry
         hard: entry.examples?.hard, complex: entry.examples?.complex,
       }} locked={entry.lockedLevels} reason={reason} />}
       <Step n={++n} icon={Lightbulb} title="Key API details" wide>
-        <KeyCards cards={keyCardsFor(entry, displayName, kind)} />
+        <KeyCards key={entry.name} cards={keyCardsFor(entry, displayName, kind)} />
         {entry.related?.length ? <p className={styles.related}><span>Related</span>{entry.related.map(r => has(r) ? <button key={r} type="button" onClick={() => onRelated(r)}><code>{r}</code></button> : <code key={r}>{r}</code>)}</p> : null}
       </Step>
     </>}

@@ -18,6 +18,7 @@
     "images:aws": "tsx --conditions=react-server --env-file-if-exists=.env scripts/generate-card-images.ts --set aws",
     "images:topics": "tsx --conditions=react-server --env-file-if-exists=.env scripts/generate-card-images.ts --set topics",
     "images:api": "tsx --conditions=react-server --env-file-if-exists=.env scripts/generate-card-images.ts --set api",
+    "tech-problems:seed": "tsx --env-file-if-exists=.env scripts/seed-tech-problems.ts",
     "tech-buzz:favourites": "tsx --conditions=react-server --env-file-if-exists=.env scripts/write-favourite-stories.ts",
     "tech-buzz:import": "tsx --conditions=react-server --env-file-if-exists=.env scripts/import-tech-buzz.ts",
     "tech-buzz:refine": "tsx --conditions=react-server --env-file-if-exists=.env scripts/refine-tech-buzz.ts",

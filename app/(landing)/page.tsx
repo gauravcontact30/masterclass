@@ -23,6 +23,7 @@ import { LandingTechBuzz } from "@/components/landing-tech-buzz";
 import { StudentChatbot } from "@/components/student-chatbot";
 import { testPrepWeek } from "@/lib/server/test-prep";
 import { publicPrepWeek } from "@/lib/test-prep";
+import { landingTechProblems } from "@/lib/server/tech-problems";
 export const metadata = pageMetadata("/");
 /** The pulse and Word power previews show three cards each (PREVIEW_COUNT in components/landing-ai-pulse.tsx). */
 const DAILY_PREVIEW = 3;
@@ -53,7 +54,8 @@ export default async function Home() {
   // Independent reads share the cold-render critical path.
   // Tech Buzz stories (titles and links only) for the Tech Buzz section.
   // This week's Tech interview sets for Test your preparation; the exam sets load in the browser, for India only.
-  const [docs, overrides, fresh, buzz, buzzTopics, prep] = await Promise.all([officialTechDocs(), contentOverrides(), landingFresh(today), landingBuzz(), landingBuzzTopics(), testPrepWeek(today, "tech").then(publicPrepWeek)]);
+  // Tech - Problem Statements (2026-12-12): from Supabase (tech_problems), bundled content until it is seeded.
+  const [docs, overrides, fresh, buzz, buzzTopics, prep, problems] = await Promise.all([officialTechDocs(), contentOverrides(), landingFresh(today), landingBuzz(), landingBuzzTopics(), testPrepWeek(today, "tech").then(publicPrepWeek), landingTechProblems()]);
   const prices = { monthly: Number(process.env.PRO_MONTHLY_PRICE_INR ?? 299), yearly: Number(process.env.PRO_YEARLY_PRICE_INR ?? 2999), enabled: billingConfigured(), currency: "INR" as const, international: internationalBilling() };
   // Super Admin content edits apply to the landing previews too; a save expires both this page and the overrides.
   // Today's AI-written additions (lib/server/landing-fresh.ts); the nightly job publishes them with revalidateTag("landing").
@@ -61,5 +63,5 @@ export default async function Home() {
   const updated = weekStartDate(today);
   // Exam categories and their FAQs are India-only client content (components/landing-page.tsx), so the globally cached
   // HTML carries no structured data for them.
-  return <><JsonLd data={[websiteSchema(), webPageSchema("/", updated), organizationSchema({ monthly:prices.monthly, yearly:prices.yearly })]} /><LandingPage features={features} answers={<LandingAnswers monthly={prices.monthly} yearly={prices.yearly} updated={updated} />} certifications={<LandingCertifications />} techBuzz={<LandingTechBuzz stories={buzz} topics={buzzTopics} week={today} />} workflows={previewWorkflows(overrides)} pro={pro} library={previewLibrary(landingLibrary(pro), today)} prices={prices} daily={daily} techDocs={previewTechDocs(docs, featuredDoc)} featuredDoc={featuredDoc} fresh={fresh} prep={prep} today={today} overrides={overrides} coffee={blogTeasers(8, today)} /><StudentChatbot /></>;
+  return <><JsonLd data={[websiteSchema(), webPageSchema("/", updated), organizationSchema({ monthly:prices.monthly, yearly:prices.yearly })]} /><LandingPage features={features} answers={<LandingAnswers monthly={prices.monthly} yearly={prices.yearly} updated={updated} />} certifications={<LandingCertifications />} techBuzz={<LandingTechBuzz stories={buzz} topics={buzzTopics} week={today} />} workflows={previewWorkflows(overrides)} pro={pro} library={previewLibrary(landingLibrary(pro), today)} prices={prices} daily={daily} techDocs={previewTechDocs(docs, featuredDoc)} featuredDoc={featuredDoc} fresh={fresh} prep={prep} problems={problems} today={today} overrides={overrides} coffee={blogTeasers(8, today)} /><StudentChatbot /></>;
 }
