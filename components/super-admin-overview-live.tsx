@@ -275,7 +275,7 @@ export function OverviewLive({ snapshot, onRefreshSnapshot, visitorsOnly = false
   // Indexes visits and presence; includes all live visitors and active sessions.
   const index = useMemo(() => indexVisits(streamRows, stream ? stream.presence && [...stream.presence.values()] : null, stream ? [...stream.clicks.values()] : []), [streamRows, stream]);
   const streamApiCalls = useMemo(() => stream ? [...stream.apiCalls.values()] : [], [stream]);
-  // Every real visitor (bots and sub-second loads already gone). The Overview then keeps only engaged visitors, more than
+  // Every real visitor (bots and visits under 10 seconds already gone). The Overview then keeps only engaged visitors, more than
   // a minute on screen (lib/engaged-audience.ts, user request 2026-11-30); Live learners keeps the one-second rule.
   const allVisitors = useMemo(() => streamVisitors(index, clockNow, stream?.emails), [index, clockNow, stream]);
   const everyone = useMemo(() => visitorsOnly ? allVisitors.filter(isQualifiedVisitor) : allVisitors, [allVisitors, visitorsOnly]);
@@ -287,14 +287,14 @@ export function OverviewLive({ snapshot, onRefreshSnapshot, visitorsOnly = false
     recent: everyone.filter(v => v.lastAt >= notBefore(30 * 60_000)).length,
     recentSigned: everyone.filter(v => v.signedIn && v.lastAt >= notBefore(30 * 60_000)).length,
     // The stream panel's own figures, over the whole stream window, from the same visitors the cards list (views of
-    // visitors under a second are not shown, so they no longer inflate pages per visitor).
+    // visitors under 10 seconds are not shown, so they no longer inflate pages per visitor).
     views: everyone.reduce((sum, v) => sum + v.views, 0),
     engaged: everyone.length ? everyone.reduce((sum, v) => sum + v.engagedMs, 0) / everyone.length : null,
     pages: everyone.length ? Math.round((everyone.reduce((sum, v) => sum + v.views, 0) / everyone.length) * 10) / 10 : null,
   // eslint-disable-next-line react-hooks/exhaustive-deps -- notBefore() reads clockNow
   }), [everyone, clockNow]);
   // Every visitor figure below is counted from `everyone`, the list the stream's cards show (lib/live-visits.ts
-  // periodSummary): bots, automated browsers and visitors under a second left out, one person per account or linked
+  // periodSummary): bots, automated browsers and visitors under 10 seconds left out, one person per account or linked
   // device. They used to mix three sources (the SQL report counted each browser cookie as a visitor, the last-hour and
   // last-30-minute panels counted raw rows, and pages' average read was per visible stretch, not per view), so tiles
   // side by side disagreed. The SQL report stands in only while the stream is loading or capped.
@@ -875,7 +875,7 @@ export function OverviewLive({ snapshot, onRefreshSnapshot, visitorsOnly = false
       <SectionHead id="ov-pulse" index={15} title="Live tracking & tracing" question="Everyone on the site this second, engaged or not: what they are reading, how long they have been on it, the path that led there, and where they are from." icon={Radio} tone="mint" live />
       <LiveTracking feed={insightFeed} />
 
-      <SectionHead id="ov-brief" index={16} title="Brief visitors: 10 seconds to a minute" question="Who stayed more than 10 seconds but not a full minute: who they are, where from, which page they landed on and how long they gave it." icon={Timer} tone="butter" live />
+      <SectionHead id="ov-brief" index={16} title="Brief visitors: 10 seconds to a minute" question="Who stayed 10 seconds or more but not a full minute: who they are, where from, which page they landed on and how long they gave it." icon={Timer} tone="butter" live />
       <BriefVisitors feed={insightFeed} />
 
       <p className={styles.note}><UserRound size={13} aria-hidden="true" /> Visits come from the first-party page beacon in your Supabase database (bots excluded, IPs masked). Emails show only for signed-in learners.</p>
@@ -888,7 +888,7 @@ export function OverviewLive({ snapshot, onRefreshSnapshot, visitorsOnly = false
       <ul>
         <li><b>Visitor</b>: one person: a signed-in account, or one device (its visits before and after a cookie reset are linked). The cards in the Live visitor stream are these same visitors.</li>
         <li><b>Visit</b>: one sitting; it ends after 30 minutes without activity. <b>Page view</b>: a page that stayed on screen for at least a second.</li>
-        <li><b>Left out everywhere</b>: crawlers, automated browsers, this site&apos;s own machines and anyone who stayed under a second.</li>
+        <li><b>Left out everywhere</b>: crawlers, automated browsers, this site&apos;s own machines and anyone who stayed under 10 seconds (never tracked or traced at all).</li>
         <li><b>Reading time</b>: time pages were visible on screen (a hidden tab does not count). <b>Bounce</b>: a visit that opened only one page. <b>New guests</b>: first-time visitors who have not signed in; a first-time visitor who signs up counts under signed in and new accounts.</li>
         <li><b>Today</b> starts at 00:00 IST. <b>On the site now</b>: a page sent a heartbeat in the last 100 seconds and has not closed.</li>
         <li>Visitor figures come from the visitor stream; new accounts and bots filtered come from the database.{exact ? "" : " The stream has not loaded the whole day yet, so the database report is shown for now."}</li>

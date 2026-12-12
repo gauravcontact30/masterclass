@@ -17,17 +17,17 @@ async function timeline() {
 }
 
 test("arrival and visibility-end timestamps show seconds and their own IST dates across midnight", async () => {
-  const arrived = "2026-10-30T18:29:58.000Z", left = "2026-10-30T18:30:03.000Z";
-  mockFeed([{ ...base, event: "page_view", created_at: arrived }, { ...base, event: "page_leave", created_at: left, duration_ms: 5000 }]);
+  const arrived = "2026-10-30T18:29:58.000Z", left = "2026-10-30T18:30:13.000Z";
+  mockFeed([{ ...base, event: "page_view", created_at: arrived }, { ...base, event: "page_leave", created_at: left, duration_ms: 15000 }]);
   const card = await timeline();
   expect(card.getByText("11:59:58 pm")).toHaveAttribute("dateTime", arrived);
-  expect(card.getByText("12:00:03 am")).toHaveAttribute("dateTime", left);
+  expect(card.getByText("12:00:13 am")).toHaveAttribute("dateTime", left);
   expect(card.getByText(/30 Oct 2026/)).toBeVisible();
   expect(card.getByText(/31 Oct 2026/)).toBeVisible();
   expect(card.getByText(/Arrived \(IST, est\.\)/)).toBeVisible();
   expect(card.getByText("Left / hidden (IST)")).toBeVisible();
   expect(card.getByText("Visibility ended; exit unconfirmed")).toBeVisible();
-  expect(card.getAllByText("5s")).toHaveLength(2);
+  expect(card.getAllByText("15s")).toHaveLength(2);
   expect(card.queryByText(/Exact:/)).not.toBeInTheDocument();
 });
 

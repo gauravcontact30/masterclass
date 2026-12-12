@@ -5,12 +5,23 @@ import { isGoogleSearchHost, nextTrafficSource, type TrafficSource } from "./tra
  * rules are testable without a database and shared by the super admin page. No zod or server imports here.
  */
 
-export const PLATFORMS = ["instagram", "facebook", "linkedin", "telegram", "medium", "pinterest", "coursera", "trustmrr", "youtube", "x", "whatsapp", "google_search", "other"] as const;
+// Reddit, Discord, DEV (dev.to) and the AI answer engines ChatGPT, Claude, Gemini and Perplexity joined on 2026-12-12
+// (migration 0068). X was already tracked.
+export const PLATFORMS = ["instagram", "facebook", "linkedin", "telegram", "medium", "pinterest", "coursera", "trustmrr", "reddit", "discord", "devto", "x", "chatgpt", "claude", "gemini", "perplexity", "youtube", "whatsapp", "google_search", "other"] as const;
 export type Platform = (typeof PLATFORMS)[number];
 /** The platforms the team promotes on first; the rest are tracked when traffic arrives from them. */
-export const PRIMARY_PLATFORMS: Platform[] = ["instagram", "facebook", "linkedin", "telegram", "medium", "pinterest", "coursera", "trustmrr"];
-export const PLATFORM_LABEL: Record<Platform, string> = { instagram: "Instagram", facebook: "Facebook", linkedin: "LinkedIn", telegram: "Telegram", medium: "Medium", pinterest: "Pinterest", coursera: "Coursera", trustmrr: "Trust MRR", youtube: "YouTube", x: "X (Twitter)", whatsapp: "WhatsApp", google_search: "Google Search", other: "Other" };
-export const PROMOTION_FORMATS = ["post", "reel", "story", "video", "ad", "article", "pin", "idea_pin", "board", "course", "lecture", "group", "channel", "live", "listing"] as const;
+export const PRIMARY_PLATFORMS: Platform[] = ["instagram", "facebook", "linkedin", "telegram", "medium", "pinterest", "coursera", "trustmrr", "reddit", "discord", "devto", "x"];
+/**
+ * AI visibility: answer engines that cite and link to the site. Their visits are measured like any platform's (ChatGPT
+ * tags its links with utm_source=chatgpt.com; the others send a referrer), and their crawlers and on-demand fetchers
+ * are counted separately (lib/ai-crawlers.ts, table ai_crawler_daily).
+ */
+export const AI_PLATFORMS = ["chatgpt", "claude", "gemini", "perplexity"] as const satisfies readonly Platform[];
+export type AiPlatform = (typeof AI_PLATFORMS)[number];
+export const isAiPlatform = (platform: Platform): platform is AiPlatform => (AI_PLATFORMS as readonly Platform[]).includes(platform);
+export const PLATFORM_LABEL: Record<Platform, string> = { instagram: "Instagram", facebook: "Facebook", linkedin: "LinkedIn", telegram: "Telegram", medium: "Medium", pinterest: "Pinterest", coursera: "Coursera", trustmrr: "Trust MRR", reddit: "Reddit", discord: "Discord", devto: "DEV (dev.to)", x: "X (Twitter)", chatgpt: "ChatGPT", claude: "Claude", gemini: "Gemini", perplexity: "Perplexity", youtube: "YouTube", whatsapp: "WhatsApp", google_search: "Google Search", other: "Other" };
+/** `thread`: a Reddit or forum thread; `server`: a Discord server; `ai_answer`: an AI answer engine check (prompts run, mentions, citations). */
+export const PROMOTION_FORMATS = ["post", "reel", "story", "video", "ad", "article", "pin", "idea_pin", "board", "course", "lecture", "group", "channel", "live", "listing", "thread", "server", "ai_answer"] as const;
 export const PROMOTION_STATUSES = ["planned", "live", "paused", "ended"] as const;
 export type PromotionFormat = (typeof PROMOTION_FORMATS)[number];
 export type PromotionStatus = (typeof PROMOTION_STATUSES)[number];
@@ -43,13 +54,25 @@ export const PLATFORM_METRICS = {
   // Trust MRR (startup listing and verified-revenue leaderboard): how many people open the listing and click through, and the MRR it shows.
   trustmrr: [{ key: "listing_views", label: "Listing views" }, { key: "website_clicks", label: "Website clicks" }, { key: "upvotes", label: "Upvotes" }, { key: "followers", label: "Followers" }, { key: "mrr_inr", label: "Verified MRR (₹)", decimals: 2 }],
   coursera: [{ key: "enrollments", label: "Enrolments" }, { key: "active_learners", label: "Active learners" }, { key: "completions", label: "Completions" }, { key: "ratings", label: "Ratings" }, { key: "rating_average", label: "Average rating (of 5)", decimals: 1, max: 5 }, { key: "earnings_inr", label: "Revenue (₹)", decimals: 2 }],
+  // Reddit (post insights): views, upvotes, comments, shares and crossposts.
+  reddit: [{ key: "views", label: "Post views" }, { key: "upvotes", label: "Upvotes" }, { key: "comments", label: "Comments" }, { key: "shares", label: "Shares" }, { key: "crossposts", label: "Crossposts" }],
+  // Discord (Server Insights): members who joined, messages and reactions on the post, and invite uses.
+  discord: [{ key: "members_gained", label: "Members joined" }, { key: "messages", label: "Messages" }, { key: "reactions", label: "Reactions" }, { key: "invite_uses", label: "Invite uses" }],
+  // DEV (dev.to Dashboard): views, reactions, comments and reading-list saves.
+  devto: [{ key: "views", label: "Views" }, { key: "reactions", label: "Reactions" }, { key: "comments", label: "Comments" }, { key: "reading_list_saves", label: "Reading-list saves" }],
+  // AI answer engines: a manual visibility check, the prompts a buyer would ask, run in the engine and scored.
+  chatgpt: [{ key: "prompts_tested", label: "Prompts tested" }, { key: "mentions", label: "Answers mentioning us" }, { key: "citations", label: "Answers linking to us" }],
+  claude: [{ key: "prompts_tested", label: "Prompts tested" }, { key: "mentions", label: "Answers mentioning us" }, { key: "citations", label: "Answers linking to us" }],
+  gemini: [{ key: "prompts_tested", label: "Prompts tested" }, { key: "mentions", label: "Answers mentioning us" }, { key: "citations", label: "Answers linking to us" }],
+  perplexity: [{ key: "prompts_tested", label: "Prompts tested" }, { key: "mentions", label: "Answers mentioning us" }, { key: "citations", label: "Answers linking to us" }],
 } as const satisfies Partial<Record<Platform, readonly MetricDef[]>>;
 export type MetricPlatform = keyof typeof PLATFORM_METRICS;
 export type MetricKey = (typeof PLATFORM_METRICS)[MetricPlatform][number]["key"];
 export const METRIC_KEYS = [...new Set(Object.values(PLATFORM_METRICS).flat().map(def => def.key))] as MetricKey[];
 export const hasPlatformMetrics = (platform: Platform): platform is MetricPlatform => platform in PLATFORM_METRICS;
 /** The format a new promotion defaults to on each platform. */
-export const DEFAULT_FORMAT: Partial<Record<Platform, PromotionFormat>> = { medium: "article", pinterest: "pin", coursera: "course", trustmrr: "listing", youtube: "video", telegram: "channel", google_search: "ad" };
+export const DEFAULT_FORMAT: Partial<Record<Platform, PromotionFormat>> = { medium: "article", pinterest: "pin", coursera: "course", trustmrr: "listing", youtube: "video", telegram: "channel", google_search: "ad",
+  reddit: "thread", discord: "server", devto: "article", chatgpt: "ai_answer", claude: "ai_answer", gemini: "ai_answer", perplexity: "ai_answer" };
 /** Where to put the tracked link on each platform, so its visits are attributed. */
 export const LINK_HINT: Partial<Record<Platform, string>> = {
   instagram: "Use a tagged link in your bio, story link or ad. In-app browsers may remove referrers.",
@@ -64,6 +87,13 @@ export const LINK_HINT: Partial<Record<Platform, string>> = {
   pinterest: "Set the tracked link as the Pin's destination link (Idea Pins: the product or link sticker).",
   trustmrr: "Set the tracked link as the listing's website link on your Trust MRR startup page, so clicks from the listing are attributed.",
   coursera: "Add the tracked link to the course's resources, the instructor profile or a reading item.",
+  reddit: "Use the tracked link in the post or a comment. Reddit's app often strips the referrer, so the tag is what attributes the visit; link previews of a shared URL are counted below.",
+  discord: "Post the tracked link in the channel or the server's welcome message. Discord sends no referrer; each link preview Discord fetches is counted below as a share.",
+  devto: "Put the tracked link in the article body or as the canonical call to action; dev.to keeps query strings and sends its referrer.",
+  chatgpt: "Nothing to share: ChatGPT adds utm_source=chatgpt.com to the links it cites. Record a visibility check as a promotion: prompts tested, answers mentioning and answers linking to the site.",
+  claude: "Visits from claude.ai and claude.com links are recognised by their referrer. Record visibility checks (prompts tested, mentions, citations) as a promotion.",
+  gemini: "Visits from gemini.google.com are recognised by their referrer. Gemini mostly reads pages through Googlebot, so its own crawler count understates how often it reads the site.",
+  perplexity: "Perplexity cites sources with a link and sends its referrer. Record visibility checks (prompts tested, mentions, citations) as a promotion.",
 };
 
 /** The rates each platform's analytics headlines, worked out from the summed figures; null when the base is zero. */
@@ -80,6 +110,16 @@ export function derivedRates(platform: Platform, m: Partial<Record<MetricKey, nu
   ];
   if (platform === "trustmrr") return [
     { label: "Click-through rate", value: rate(m.website_clicks, m.listing_views), hint: "Website clicks ÷ listing views" },
+  ];
+  if (isAiPlatform(platform)) return [
+    { label: "Mention rate", value: rate(m.mentions, m.prompts_tested), hint: "Answers mentioning us ÷ prompts tested" },
+    { label: "Citation rate", value: rate(m.citations, m.prompts_tested), hint: "Answers linking to us ÷ prompts tested" },
+  ];
+  if (platform === "reddit") return [
+    { label: "Upvotes per view", value: rate(m.upvotes, m.views), hint: "Upvotes ÷ post views" },
+  ];
+  if (platform === "devto") return [
+    { label: "Reaction rate", value: rate(m.reactions, m.views), hint: "Reactions ÷ views" },
   ];
   if (platform === "coursera") return [
     { label: "Completion rate", value: rate(m.completions, m.enrollments), hint: "Completions ÷ enrolments" },
@@ -107,6 +147,16 @@ const SOURCES: Record<Exclude<Platform, "other" | "google_search">, { utm: strin
   coursera: { utm: ["coursera", "coursera.org"], hosts: /(^|\.)coursera\.(org|com)$/ },
   // The site is trustmrr.com; utm_source may be written with a space or hyphen.
   trustmrr: { utm: ["trustmrr", "trust-mrr", "trust_mrr", "trust mrr", "trustmrr.com"], hosts: /(^|\.)trustmrr\.com$/ },
+  // Reddit links open through out.reddit.com and shorten to redd.it; old. and new. are subdomains.
+  reddit: { utm: ["reddit", "reddit.com"], hosts: /(^|\.)(reddit\.com|redd\.it)$/ },
+  discord: { utm: ["discord", "discord.com", "discord.gg"], hosts: /(^|\.)(discord\.com|discordapp\.com|discord\.gg)$/ },
+  devto: { utm: ["devto", "dev.to", "dev-to", "dev_to"], hosts: /(^|\.)dev\.to$/ },
+  // ChatGPT appends utm_source=chatgpt.com to cited links; older shares came from chat.openai.com.
+  chatgpt: { utm: ["chatgpt", "chatgpt.com", "chat.openai.com", "openai"], hosts: /(^|\.)(chatgpt\.com|chat\.openai\.com)$/ },
+  claude: { utm: ["claude", "claude.ai", "claude.com", "anthropic"], hosts: /(^|\.)(claude\.ai|claude\.com)$/ },
+  // gemini.google.com is not a Google Search domain (lib/traffic-attribution.ts), so it is never read as search.
+  gemini: { utm: ["gemini", "gemini.google.com", "bard"], hosts: /^(gemini|bard)\.google\.com$/ },
+  perplexity: { utm: ["perplexity", "perplexity.ai"], hosts: /(^|\.)perplexity\.ai$/ },
 };
 
 /** The social platform a visit came from: its utm_source first (the team's own tagging), then its referrer host. */
@@ -130,7 +180,7 @@ export function classifyPlatform(visit: Pick<VisitRow, "utm_source" | "referrer_
 export const campaignSlug = (value: string) => value.normalize("NFKD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9_-]+/g, "-").replace(/^[-_]+|[-_]+$/g, "").slice(0, 80);
 
 /** A tracked link for a promotion: the landing URL with utm_source, utm_medium and utm_campaign set. */
-const UTM_MEDIUM: Partial<Record<Platform, string>> = { medium: "blog", coursera: "course" };
+const UTM_MEDIUM: Partial<Record<Platform, string>> = { medium: "blog", devto: "blog", coursera: "course", discord: "community", reddit: "community", chatgpt: "ai", claude: "ai", gemini: "ai", perplexity: "ai" };
 export function utmLink(base: string, platform: Platform, format: PromotionFormat, campaign: string): string {
   const url = new URL(base);
   if (!["https:", "http:"].includes(url.protocol)) throw new Error("Use an HTTP or HTTPS landing URL");

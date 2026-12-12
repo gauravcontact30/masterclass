@@ -104,6 +104,13 @@
   .search { flex: 1 1 100%; order: 3; }
   .panelFoot > small { display: none; }
 }
+/* Phones: ten pages of dots do not fit beside the arrows (2026-12-12: the technology pager ran 46 px past a 320 px
+   screen); "1–5 of 47" between the arrows already says where the reader is. */
+@media (max-width: 560px) {
+  .pager .pageDots { display: none; }
+  .panelFoot > .pager { margin-left: 0; width: 100%; }
+  .pager > .pageCount { margin-right: auto; }
+}
 
 /* Problem level: the problem's own difficulty, beside the three solution tiers. */
 .levels { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 24px; }

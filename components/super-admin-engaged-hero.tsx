@@ -24,7 +24,7 @@ export function EngagedHero({ data, windowLabel, live = false, loading = false }
   const ratio = share(data.engaged, data.realVisitors);
   const R = 46, C = 2 * Math.PI * R;
   const steps = [
-    { icon: Users, label: "Real visitors", sub: "bots and sub-second loads excluded", value: data.realVisitors },
+    { icon: Users, label: "Real visitors", sub: "bots and visits under 10 s excluded", value: data.realVisitors },
     { icon: Timer, label: "Engaged > 1 min", sub: "shown on this page", value: data.engaged, key: true },
     { icon: BookOpenText, label: "Deep readers", sub: "10 minutes or more on screen", value: data.deepReaders },
     { icon: UserCheck, label: "Signed in", sub: "engaged and using an account", value: data.signedIn },

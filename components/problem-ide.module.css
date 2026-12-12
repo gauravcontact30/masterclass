@@ -21,7 +21,9 @@
 .title b { font-weight: 600; color: var(--ide-ink); }
 .count { color: var(--ide-muted); font-variant-numeric: tabular-nums; }
 
-.body { display: grid; grid-template-columns: 232px minmax(0, 1fr); grid-template-areas: "explorer editor"; height: 560px; overflow: hidden; transition: grid-template-columns .28s cubic-bezier(.2, .8, .2, 1); }
+/* content-visibility (2026-12-12): the highlighted file is ~420 elements the browser skips styling and laying out while the
+   editor is off screen. Its height is fixed at every width, so skipping it can never move the page. */
+.body { display: grid; grid-template-columns: 232px minmax(0, 1fr); grid-template-areas: "explorer editor"; height: 560px; overflow: hidden; content-visibility: auto; transition: grid-template-columns .28s cubic-bezier(.2, .8, .2, 1); }
 /* Collapsed: the Explorer keeps its grid area at zero width (never display: none, which let the editor fall into the
    empty first column), is inert, and fades out; the editor takes the whole window. */
 .window[data-explorer="closed"] .body { grid-template-columns: 0 minmax(0, 1fr); }

@@ -30,19 +30,22 @@ const rows = [
 const all = streamVisitors(indexVisits(rows, []), NOW);
 const byKey = (key: string) => all.find(v => v.key === `visitor:${key}`)!;
 
-test("brief means more than 10 seconds and at most a minute", () => {
-  expect(isBriefVisitor(byKey("glance"))).toBe(false);
+test("a visitor under 10 seconds is not tracked or traced anywhere (user rule 2026-12-12)", () => {
+  expect(byKey("glance")).toBeUndefined();
+  expect(all.some(v => v.first.path === "/" && v.current.country === "US")).toBe(false);
+});
+
+test("brief means 10 seconds to a minute", () => {
   expect(isBriefVisitor(byKey("brief-a"))).toBe(true);
   expect(isBriefVisitor(byKey("edge-minute"))).toBe(true);
   expect(tierOf(byKey("engaged"))).toBe("engaged");
-  expect(tierOf(byKey("glance"))).toBe("glance");
+  expect(tierOf(byKey("brief-b"))).toBe("brief");
 });
 
 test("today's brief audience: people, bands, the funnel and where they started", () => {
   const brief = briefAudience(all, TODAY, Infinity);
   expect(brief.people.map(p => p.key).sort()).toEqual(["visitor:brief-a", "visitor:brief-b", "visitor:edge-minute"]);
-  expect(brief.realVisitors).toBe(5);
-  expect(brief.glances).toBe(1);
+  expect(brief.realVisitors).toBe(4);
   expect(brief.engaged).toBe(1);
   expect(brief.bands.find(b => b.id === "20-30")?.people).toBe(1);
   expect(brief.bands.find(b => b.id === "45-60")?.people).toBe(2);
@@ -55,14 +58,15 @@ test("engaging content ranks learning pages by reading time, and counts readers 
   const content = engagingContent(all, TODAY);
   expect(content.rows[0]).toMatchObject({ path: "/learning/react/hooks", rank: 1, visitors: 3, readingMs: (12 + 60 + 300 + 60) * 1000, returning: 1 });
   expect(content.rows[1].path).toBe("/learning/python/basics");
-  // The glance (5 s) is left out; the landing page and the Tech Buzz feed are not learning content.
+  // The glance (5 s) is never tracked; the landing page and the Tech Buzz feed are not learning content.
   expect(content.rows.map(r => r.path)).not.toContain("/");
 });
 
 test("routes rank every page by views, with entries, exits and route groups", () => {
   const routes = routeTraffic(all, TODAY);
   expect(routes.rows[0]).toMatchObject({ path: "/learning/react/hooks", views: 4, visitors: 3 });
-  expect(routes.rows.find(r => r.path === "/")).toMatchObject({ views: 2, visitors: 2, entries: 2 });
+  // Only brief-a's landing view: the 5-second glance at "/" is not tracked.
+  expect(routes.rows.find(r => r.path === "/")).toMatchObject({ views: 1, visitors: 1, entries: 1 });
   expect(routes.groups[0]).toMatchObject({ group: "/learning", views: 5 });
   expect(routeGroup("/learning/react/hooks")).toBe("/learning");
   expect(routeGroup("/")).toBe("/");
@@ -70,7 +74,8 @@ test("routes rank every page by views, with entries, exits and route groups", ()
 
 test("countries rank by people in the period", () => {
   const today = countryRanking(all, TODAY);
-  expect(today.rows.map(r => [r.code, r.visitors])).toEqual([["IN", 3], ["US", 2]]);
+  // The 5-second glance from Austin is not tracked: brief-b is the one US visitor.
+  expect(today.rows.map(r => [r.code, r.visitors])).toEqual([["IN", 3], ["US", 1]]);
   expect(today.rows[1]).toMatchObject({ topCity: "Austin", engaged: 0 });
   expect(countryRanking(all, NOW - 3 * 86_400_000).rows.map(r => r.code)).toEqual(["IN", "US", "GB"]);
 });

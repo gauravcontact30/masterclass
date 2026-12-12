@@ -48,3 +48,40 @@ test("old platform constraint returns a migration error instead of an unexplaine
   expect(response.status).toBe(503);
   expect(await response.json()).toEqual({ error: "migration_required" });
 });
+
+/** A Supabase query builder stand-in: every filter returns itself, and awaiting it yields the table's rows. */
+const table = (result: { data: unknown[] | null; error: unknown }) => {
+  const query: Record<string, unknown> = {};
+  for (const method of ["select", "eq", "gte", "lt", "gt", "order", "limit", "range", "in"]) query[method] = () => query;
+  query.then = (resolve: (value: unknown) => unknown, reject: (reason: unknown) => unknown) => Promise.resolve(result).then(resolve, reject);
+  return query;
+};
+test("the report carries AI visibility: crawler counts from Supabase and visits from AI answers", async () => {
+  const now = new Date(Date.now() - 60_000).toISOString(), today = new Date(Date.now() + 330 * 60_000).toISOString().slice(0, 10);
+  const tables: Record<string, { data: unknown[]; error: null }> = {
+    promotions: { data: [], error: null },
+    site_visits: { data: [{ id: 1, created_at: now, visitor_id: "v1", session_id: "s1", user_id: null, path: "/learn", referrer_host: null, utm_source: "chatgpt.com", utm_medium: null, utm_campaign: null }], error: null },
+    ai_crawler_daily: { data: [{ day: today, platform: "perplexity", agent: "PerplexityBot", kind: "search", path: "/learn", hits: 7, last_seen: now }, { day: today, platform: "reddit", agent: "redditbot", kind: "preview", path: "/tech-buzz", hits: 2, last_seen: now }], error: null },
+  };
+  jest.mocked(db).mockReturnValue({ from: (name: string) => table(tables[name]) } as never);
+  const body = await (await GET(new Request("https://example.test/api/super-admin/promotions?days=9"))).json();
+  expect(body.platforms.find((p: { platform: string }) => p.platform === "chatgpt")).toMatchObject({ visits: 1, visitors: 1 });
+  expect(body.aiCrawls).toMatchObject({ available: true, totals: { hits: 9, search: 7, preview: 2, aiPages: 1 } });
+  expect(body.aiCrawls.platforms.find((p: { platform: string }) => p.platform === "perplexity")).toMatchObject({ hits: 7, byKind: { search: 7 } });
+});
+test("before migration 0068 the report still loads and says crawler counting is not available", async () => {
+  const tables: Record<string, { data: unknown[] | null; error: unknown }> = {
+    promotions: { data: [], error: null }, site_visits: { data: [], error: null },
+    ai_crawler_daily: { data: null, error: { code: "PGRST205", message: "Could not find the table" } },
+  };
+  jest.mocked(db).mockReturnValue({ from: (name: string) => table(tables[name]) } as never);
+  const response = await GET(new Request("https://example.test/api/super-admin/promotions?days=10"));
+  expect(response.status).toBe(200);
+  expect((await response.json()).aiCrawls).toMatchObject({ available: false, totals: { hits: 0 } });
+});
+test("a new platform before migration 0068 returns a migration error", async () => {
+  jest.mocked(db).mockReturnValue({ from: () => ({ insert: () => ({ select: () => ({ single: async () => ({ error: { code: "23514", message: 'violates check constraint "promotions_format_check"' } }) }) }) }) } as never);
+  const response = await POST(request({ platform: "reddit", title: "Launch thread", utm_campaign: "launch", format: "thread", platform_metrics: { upvotes: 40 } }));
+  expect(response.status).toBe(503);
+  expect(await response.json()).toEqual({ error: "migration_required" });
+});

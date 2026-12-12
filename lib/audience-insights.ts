@@ -1,21 +1,23 @@
 import { getCleanTitle, getLearningCategory, isEngagedVisitor, sourceName, type StreamVisitor } from "./live-visits";
 import { engagedTime, QUALIFIED_ENGAGED_MS } from "./engaged-audience";
 import { isLearningContent } from "./top-content";
+import { MIN_VISIT_MS } from "./visit-engagement";
 
 /*
  * Overview → live tracking, brief visitors, engaging content, routes and countries (user request 2026-12-02).
  *
  * Everything here is counted from the Overview's own visitor stream (lib/live-visits.ts streamVisitors over the
  * Supabase site_visits and site_presence rows): crawlers, automated browsers, the site's own machines and visitors under
- * one second are already gone, and one person is one signed-in account or one linked device. Time is the stream's
+ * 10 seconds are already gone (never tracked: lib/visit-engagement.ts), and one person is one signed-in account or one linked device. Time is the stream's
  * measured on-screen time (leave beacons plus the heartbeat of a page still open), never an estimate.
  *
  * A visitor is "in" a period when one of their pages was opened in it (the rule periodSummary and engagedAudience use),
  * and the page counts below only take pages opened in the period.
  */
 
-/** Brief visitors: more than 10 seconds and at most one minute on screen. Above a minute is the engaged audience. */
-export const BRIEF_MIN_MS = 10_000;
+/** Brief visitors: 10 seconds to one minute on screen. Above a minute is the engaged audience; under 10 seconds is never
+ *  tracked at all (MIN_VISIT_MS, user rule 2026-12-12), so there is no tier below brief. */
+export const BRIEF_MIN_MS = MIN_VISIT_MS;
 export const BRIEF_MAX_MS = QUALIFIED_ENGAGED_MS;
 export const BRIEF_BANDS = [
   { id: "10-20", label: "10–20 s", maxMs: 20_000 },
@@ -24,10 +26,10 @@ export const BRIEF_BANDS = [
   { id: "45-60", label: "45–60 s", maxMs: BRIEF_MAX_MS + 1 },
 ] as const;
 
-export const isBriefVisitor = (v: Pick<StreamVisitor, "engagedMs" | "page">) => { const ms = engagedTime(v); return ms > BRIEF_MIN_MS && ms <= BRIEF_MAX_MS; };
+export const isBriefVisitor = (v: Pick<StreamVisitor, "engagedMs" | "page">) => { const ms = engagedTime(v); return ms >= BRIEF_MIN_MS && ms <= BRIEF_MAX_MS; };
 /** Engagement tier of a visitor by total on-screen time. */
-export type Tier = "engaged" | "brief" | "glance";
-export const tierOf = (v: Pick<StreamVisitor, "engagedMs" | "page">): Tier => { const ms = engagedTime(v); return ms > BRIEF_MAX_MS ? "engaged" : ms > BRIEF_MIN_MS ? "brief" : "glance"; };
+export type Tier = "engaged" | "brief";
+export const tierOf = (v: Pick<StreamVisitor, "engagedMs" | "page">): Tier => engagedTime(v) > BRIEF_MAX_MS ? "engaged" : "brief";
 
 const normalise = (path: string) => (path.split(/[?#]/)[0].replace(/\/+$/, "") || "/").toLowerCase();
 const median = (values: number[]) => {
@@ -54,7 +56,7 @@ export type LiveTrace = {
   trail: { path: string; title: string; ms: number | null }[];
   arrivedAt: number;
 };
-export type LiveTracking = { people: LiveTrace[]; engaged: number; brief: number; glance: number; signedIn: number; countries: number; pages: { path: string; title: string; people: number }[] };
+export type LiveTracking = { people: LiveTrace[]; engaged: number; brief: number; signedIn: number; countries: number; pages: { path: string; title: string; people: number }[] };
 
 export function liveTracking(all: StreamVisitor[], ownHosts: string[] = []): LiveTracking {
   const people = all.filter(v => v.live && isEngagedVisitor(v)).map((v): LiveTrace => {
@@ -73,14 +75,14 @@ export function liveTracking(all: StreamVisitor[], ownHosts: string[] = []): Liv
   for (const p of people) { const key = normalise(p.path); const entry = pages.get(key) ?? { path: key, title: p.title, people: 0 }; entry.people++; pages.set(key, entry); }
   return {
     people,
-    engaged: people.filter(p => p.tier === "engaged").length, brief: people.filter(p => p.tier === "brief").length, glance: people.filter(p => p.tier === "glance").length,
+    engaged: people.filter(p => p.tier === "engaged").length, brief: people.filter(p => p.tier === "brief").length,
     signedIn: people.filter(p => p.signedIn).length,
     countries: new Set(people.map(p => p.country).filter(Boolean)).size,
     pages: [...pages.values()].sort((a, b) => b.people - a.people || a.path.localeCompare(b.path)).slice(0, 5),
   };
 }
 
-/* ---------- Brief visitors: more than 10 seconds, at most a minute ---------- */
+/* ---------- Brief visitors: 10 seconds to a minute ---------- */
 export type BriefVisitor = {
   key: string; who: string; signedIn: boolean; firstTime: boolean; live: boolean; privateWindow: boolean; ms: number;
   country: string | null; city: string | null; device: string | null; browser: string | null; os: string | null; source: string;
@@ -88,8 +90,8 @@ export type BriefVisitor = {
 };
 export type BriefAudience = {
   people: BriefVisitor[];
-  /** Real visitors active in the period, and of them more than a minute (engaged) and 10 s or less (glances). */
-  realVisitors: number; engaged: number; glances: number;
+  /** Real visitors active in the period (10 seconds or more, the only ones tracked), and of them more than a minute (engaged). */
+  realVisitors: number; engaged: number;
   live: number; signedIn: number; firstTime: number;
   avgMs: number | null; medianMs: number | null;
   bands: { id: string; label: string; people: number }[];
@@ -127,7 +129,6 @@ export function briefAudience(all: StreamVisitor[], from: number, to = Infinity,
   return {
     people, realVisitors: active.length,
     engaged: active.filter(v => engagedTime(v) > BRIEF_MAX_MS).length,
-    glances: active.filter(v => engagedTime(v) <= BRIEF_MIN_MS).length,
     live: people.filter(p => p.live).length, signedIn: people.filter(p => p.signedIn).length, firstTime: people.filter(p => p.firstTime).length,
     avgMs: times.length ? times.reduce((sum, ms) => sum + ms, 0) / times.length : null, medianMs: median(times),
     bands, topEntry: entry,

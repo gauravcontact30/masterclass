@@ -1,19 +1,20 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Briefcase, Camera, Check, CircleDot, Copy, GraduationCap, Link2, MessageCircle, PenLine, Pencil, Pin, PlayCircle, Plus, Search, Send, ThumbsUp, Trash2, TrendingUp, AtSign, type LucideIcon } from "lucide-react";
+import { Check, Copy, Link2, Pencil, Plus, Trash2 } from "lucide-react";
+import { PLATFORM_COLOR, PLATFORM_ICON } from "./promotion-platforms";
 import { Alert, AlertDescription } from "./ui/alert";
 import { Card } from "./ui/card";
 import { AdminTable } from "./super-admin-table";
-import { DEFAULT_FORMAT, LINK_HINT, PLATFORMS, PLATFORM_LABEL, PLATFORM_METRICS, PROMOTION_FORMATS, PROMOTION_STATUSES, campaignSlug, derivedRates, hasPlatformMetrics, utmLink, type Attribution, type MetricKey, type Platform, type PlatformStats, type Promotion, type PromotionFormat } from "@/lib/promotions";
+import { DEFAULT_FORMAT, LINK_HINT, PLATFORMS, PLATFORM_LABEL, PLATFORM_METRICS, PROMOTION_FORMATS, PROMOTION_STATUSES, campaignSlug, derivedRates, hasPlatformMetrics, isAiPlatform, utmLink, type Attribution, type MetricKey, type Platform, type PlatformStats, type Promotion, type PromotionFormat } from "@/lib/promotions";
 import { SuperAdminDailySocial } from "./super-admin-daily-social";
 import { SuperAdminOverallVisitors } from "./super-admin-overall-visitors";
 import { SuperAdminSearchConsole } from "./super-admin-search-console";
+import { SuperAdminAiVisibility } from "./super-admin-ai-visibility";
+import type { CrawlReport } from "@/lib/ai-crawlers";
 import styles from "./super-admin-promotions.module.css";
 
-type Data = Attribution & { promotions: Promotion[]; days: number; capped: boolean; generatedAt: string; retentionDays: number };
-export const PLATFORM_ICON: Record<Platform, LucideIcon> = { instagram: Camera, facebook: ThumbsUp, linkedin: Briefcase, telegram: Send, medium: PenLine, pinterest: Pin, coursera: GraduationCap, trustmrr: TrendingUp, youtube: PlayCircle, x: AtSign, whatsapp: MessageCircle, google_search: Search, other: CircleDot };
-/** Validated categorical palette (dataviz default order); stacking order follows it, so colour follows the platform. */
-const PLATFORM_COLOR: Record<Platform, string> = { facebook: "#2a78d6", instagram: "#eb6834", telegram: "#1baf7a", linkedin: "#eda100", x: "#e87ba4", whatsapp: "#008300", other: "#6250d6", youtube: "#e34948", medium: "#3d3d3a", pinterest: "#a3176a", coursera: "#00838f", trustmrr: "#5b3fd1", google_search: "#4285f4" };
+/** `aiCrawls`: AI crawler and link-preview counts (lib/ai-crawlers.ts); missing from a server older than migration 0068's code. */
+export type Data = Attribution & { promotions: Promotion[]; days: number; capped: boolean; generatedAt: string; retentionDays: number; aiCrawls?: CrawlReport };
 const STACK: readonly Platform[] = PLATFORMS;
 const money = (n: number) => new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 }).format(n);
 const num = (n: number) => n.toLocaleString("en-IN");
@@ -29,7 +30,8 @@ function metricValue(platform: Platform, key: MetricKey, value: number | undefin
 type Draft = typeof blank & { id?: string };
 
 /**
- * Promotional Tracking: how Instagram, Facebook, LinkedIn, Telegram, Medium, Pinterest, Coursera and other platforms bring people to the site.
+ * Promotional Tracking: how Instagram, Facebook, LinkedIn, Telegram, Medium, Pinterest, Coursera, Reddit, Discord, DEV, X
+ * and other platforms bring people to the site, and how visible it is in ChatGPT, Claude, Gemini and Perplexity.
  * Real traffic comes from site_visits (UTM tags and referrers), outcomes from new accounts and paid memberships,
  * and the platform-reported figures (reach, impressions, spend) from the promotions an admin registers here.
  */
@@ -45,7 +47,7 @@ export function SuperAdminPromotions({ days, query }: Readonly<{ days: number; q
     try {
       const response = await fetch(`/api/super-admin/promotions?days=${days}`, { cache: "no-store", signal });
       const body = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(body.error === "migration_required" ? "Apply the promotional tracking migrations through 0052_promotions_trustmrr.sql." : "Promotional tracking is unavailable right now.");
+      if (!response.ok) throw new Error(body.error === "migration_required" ? "Apply the promotional tracking migrations through 0068_promotions_social_ai_visibility.sql." : "Promotional tracking is unavailable right now.");
       if (!signal?.aborted && version === requestVersion.current) { setData(body); setError(""); }
     } catch (e) { if (!signal?.aborted && version === requestVersion.current) setError(e instanceof Error ? e.message : "Unable to load promotions."); }
   }, [days]);
@@ -72,7 +74,7 @@ export function SuperAdminPromotions({ days, query }: Readonly<{ days: number; q
     payload.platform_metrics = hasPlatformMetrics(draft.platform) ? Object.fromEntries(PLATFORM_METRICS[draft.platform].map(def => [def.key, metrics?.[def.key as MetricKey]]).filter(([, value]) => typeof value === "number" && Number.isFinite(value))) : {};
     try {
       const response = await fetch("/api/super-admin/promotions", { method: id ? "PATCH" : "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(id ? { id, ...payload } : payload) });
-      if (!response.ok) { const body = await response.json().catch(() => ({})); throw new Error(body.error === "invalid_request" ? "Check the fields: title, campaign and a valid https link are required." : body.error === "promotions_window" ? "The end date must be on or after the start date." : body.error === "migration_required" ? "Apply the promotional tracking migrations through 0052_promotions_trustmrr.sql." : body.error === "invalid_platform_metrics" ? "The entered figures do not belong to the selected platform." : "The promotion could not be saved."); }
+      if (!response.ok) { const body = await response.json().catch(() => ({})); throw new Error(body.error === "invalid_request" ? "Check the fields: title, campaign and a valid https link are required." : body.error === "promotions_window" ? "The end date must be on or after the start date." : body.error === "migration_required" ? "Apply the promotional tracking migrations through 0068_promotions_social_ai_visibility.sql." : body.error === "invalid_platform_metrics" ? "The entered figures do not belong to the selected platform." : "The promotion could not be saved."); }
       setDraft(null); await load();
     } catch (e) { setError(e instanceof Error ? e.message : "The promotion could not be saved."); }
     finally { setSaving(false); }
@@ -122,6 +124,8 @@ export function SuperAdminPromotions({ days, query }: Readonly<{ days: number; q
           <PlatformAnalytics stats={item} />
         </Card>; })}</div>
       </section>
+
+      <SuperAdminAiVisibility data={data} />
 
       <DailyChart data={data} />
 
@@ -183,7 +187,7 @@ function DailyChart({ data }: Readonly<{ data: Data }>) {
   </Card>;
 }
 
-/** Medium, Pinterest, Coursera and Trust MRR report figures no other platform has; their cards show them with the headline rates. */
+/** Platforms with figures of their own (Medium, Pinterest, Coursera, Trust MRR, Reddit, Discord, DEV, the AI engines' visibility checks) show them with the headline rates. */
 function PlatformAnalytics({ stats }: Readonly<{ stats: PlatformStats }>) {
   if (!hasPlatformMetrics(stats.platform)) return null;
   const rates = derivedRates(stats.platform, stats.metrics, stats.impressions);
@@ -194,7 +198,7 @@ function PlatformAnalytics({ stats }: Readonly<{ stats: PlatformStats }>) {
       {stats.platform === "pinterest" && <div><dt>Impressions</dt><dd>{num(stats.impressions)}</dd></div>}
       {rates.map(rate => <div key={rate.label} title={rate.hint}><dt>{rate.label}</dt><dd>{rate.label === "Claps per read" ? rate.value === null ? "?" : rate.value.toFixed(2) : pct(rate.value)}</dd></div>)}
     </dl>
-    {stats.promotions === 0 && <p>Add a {PLATFORM_LABEL[stats.platform]} promotion and enter its figures from {stats.platform === "coursera" ? "the instructor dashboard" : `${PLATFORM_LABEL[stats.platform]} analytics`}.</p>}
+    {stats.promotions === 0 && <p>Add a {PLATFORM_LABEL[stats.platform]} promotion and enter its figures from {stats.platform === "coursera" ? "the instructor dashboard" : isAiPlatform(stats.platform) ? `a visibility check: run the prompts your audience asks in ${PLATFORM_LABEL[stats.platform]} and count the answers that mention and link to the site` : `${PLATFORM_LABEL[stats.platform]} analytics`}.</p>}
   </div>;
 }
 

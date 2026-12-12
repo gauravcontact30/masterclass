@@ -4,7 +4,9 @@ import { useEffect, useRef } from "react";
 import { usePathname } from "next/navigation";
 
 /** Set by the early page-view beacon in <head> (lib/early-track.ts). */
-declare global { interface Window { __mcEarly?: { path: string; sent: boolean; taken: boolean; since?: number | null; pending?: Promise<unknown>; priv?: boolean | null } } }
+declare global { interface Window { __mcEarly?: { path: string; sent: boolean; taken: boolean; since?: number | null; pending?: Promise<unknown>; priv?: boolean | null };
+  /** The visit gate (lib/early-track.ts): holds beacons until the tab has been visible for MIN_VISIT_MS in total. */
+  __mcGate?: { ok?: boolean; post: (send: () => void) => void } } }
 
 /** The referrer belongs to the page load, not to every client-side navigation after it. */
 let referrerSent = false;
@@ -14,9 +16,13 @@ function send(body: Record<string, unknown>) {
   const data = JSON.stringify(body);
   // Await the first response's Set-Cookie before sending a heartbeat/leave. Concurrent first beacons
   // otherwise create different visitor/session IDs and can overwrite the source cookie.
-  pending = (pending ?? window.__mcEarly?.pending ?? Promise.resolve()).then(() =>
+  const post = () => { pending = (pending ?? window.__mcEarly?.pending ?? Promise.resolve()).then(() =>
     fetch("/api/track", { method: "POST", body: data, keepalive: true, signal: AbortSignal.timeout(10_000), headers: { "content-type": "application/json" } })
-  ).catch(() => {});
+  ).catch(() => {}); };
+  // Visits under MIN_VISIT_MS are never tracked (lib/visit-engagement.ts): the gate holds this until the visit has
+  // lasted that long, and drops it if it never does. The server's sweep covers a browser where the gate did not load.
+  const gate = window.__mcGate;
+  if (gate) gate.post(post); else post();
 }
 
 /** A page must stay visible this long before it counts as a visit: 0-second bounces are never recorded (lib/early-track.ts). */
@@ -124,12 +130,14 @@ export function VisitTracker() {
     };
     document.addEventListener("visibilitychange", onVisibility);
     document.addEventListener("click", onClick);
+    // The gate has just sent the held beacons: a heartbeat with the time so far shows this reader's real time at once.
+    window.addEventListener("mc:engaged", beat);
     // pagehide also covers navigation/unload paths where visibilitychange is absent. pause is idempotent.
     const onPageHide = () => { clearTimeout(timer); pause(); };
     const onPageShow = () => { if (document.visibilityState === "visible") onVisibility(); };
     window.addEventListener("pagehide", onPageHide);
     window.addEventListener("pageshow", onPageShow);
-    return () => { clearTimeout(timer); clearInterval(heartbeat); document.removeEventListener("visibilitychange", onVisibility); document.removeEventListener("click", onClick); window.removeEventListener("pagehide", onPageHide); window.removeEventListener("pageshow", onPageShow); leave(); };
+    return () => { clearTimeout(timer); clearInterval(heartbeat); document.removeEventListener("visibilitychange", onVisibility); document.removeEventListener("click", onClick); window.removeEventListener("mc:engaged", beat); window.removeEventListener("pagehide", onPageHide); window.removeEventListener("pageshow", onPageShow); leave(); };
   }, [pathname]);
 
   return null;

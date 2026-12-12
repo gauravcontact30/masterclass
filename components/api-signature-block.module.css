@@ -1,14 +1,16 @@
 /* A free API's usage as a light, Apple-style code editor, and the six-a-page pager (api-signature-block.tsx; user
    request 2026-12-09). Xcode's light palette on white, a window bar with the three lights, SF Mono. One fixed height so
    every card's panel is the same size; nothing scrolls sideways, a long parameter list scrolls down inside the panel. */
-.ide { --ide-h: 320px; display: grid; grid-template-rows: auto auto minmax(0, 1fr); height: var(--ide-h); min-width: 0; margin: 0; overflow: hidden;
+.ide { --ide-h: 320px; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr); height: var(--ide-h); min-width: 0; margin: 0; overflow: hidden;
   border: 1px solid #dcdce1; border-radius: 12px; background: #fff; box-shadow: 0 1px 2px rgba(0, 0, 0, .04), 0 10px 24px -18px rgba(0, 0, 0, .25);
   font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", system-ui, sans-serif; }
 .bar { display: flex; align-items: center; gap: 8px; min-height: 32px; padding: 3px 5px 3px 10px; border-bottom: 1px solid #e6e6ea; background: linear-gradient(#f9f9fb, #f1f1f4); color: #6e6e73; }
 .lights { display: inline-flex; gap: 6px; }
 .lights i { width: 10px; height: 10px; border-radius: 50%; background: #ff5f57; box-shadow: inset 0 0 0 .5px rgba(0, 0, 0, .12); }
 .lights i:nth-child(2) { background: #febc2e; } .lights i:nth-child(3) { background: #28c840; }
-.file { font-size: 12px; font-weight: 600; color: #3c3c43; }
+/* A long file name gives way (ellipsis) so the Copy button always stays inside the panel on a 320 px phone. */
+.file { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; font-weight: 600; color: #3c3c43; }
+.lights, .bar small, .bar button { flex: none; }
 .bar small { margin-right: auto; padding: 1px 7px; border-radius: 999px; background: #e9e9ee; font-size: 11px; font-weight: 600; color: #6e6e73; }
 .file:last-child, .file + :not(small) { margin-right: auto; }
 .bar button { width: 26px; height: 26px; border: 1px solid #dcdce1; border-radius: 7px; background: #fff; color: #3c3c43; }

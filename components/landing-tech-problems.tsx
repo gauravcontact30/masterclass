@@ -143,6 +143,7 @@ export function LandingTechProblems({ problems, featured }: { problems: TechProb
   const [viewer, setViewer] = useState<{ member: boolean; reason: LockReason } | null>(null);
   const [lockedSlugs, setLockedSlugs] = useState<Record<string, LockReason>>({});
   const detail = useRef<HTMLDivElement>(null);
+  const warmed = useRef(new Set<string>());
   const industries = useMemo(() => [...new Map(problems.map(p => [p.industryId, p.industry])).entries()], [problems]);
   // Technologies by how many problems use them, so the first page shows the most useful filters.
   const technologies = useMemo(() => {
@@ -153,8 +154,9 @@ export function LandingTechProblems({ problems, featured }: { problems: TechProb
   const listed = problems.filter(p => (industry === "all" || p.industryId === industry) && (level === "all" || p.level === level) && (!techFilter || p.technologies.includes(techFilter)));
   const problem = listed.find(p => p.slug === slug) ?? listed[0];
   const codebase = problem ? full[problem.slug]?.solutions[tier] : undefined;
-  // What the detail shows: the full problem once loaded, else the outline the page came with.
-  const view: TechProblem | TechProblemPreview | undefined = problem ? full[problem.slug] ?? problem : undefined;
+  // The page carries every problem in outline (title, scenario, impact, tier titles); the breakdown, requirements and
+  // solutions come with the full problem from /api/tech-problems/[slug] (only the featured one is in the page).
+  const view: TechProblem | undefined = problem ? full[problem.slug] : undefined;
   const lockReason: LockReason | undefined = problem?.locked && !full[problem.slug] ? (lockedSlugs[problem.slug] ?? (viewer && !viewer.member ? viewer.reason : undefined)) : undefined;
   const lockedView = Boolean(problem?.locked && !full[problem.slug]);
   const lockedCard = (p: TechProblemPreview) => Boolean(p.locked && !full[p.slug] && viewer?.member !== true);
@@ -188,6 +190,8 @@ export function LandingTechProblems({ problems, featured }: { problems: TechProb
     return () => { live = false; };
   }, [problem, full, viewer, lockedSlugs]);
 
+  // Hovering or focusing a free problem's card starts its request, so a click usually finds it in the HTTP cache.
+  const warm = (item: TechProblemPreview) => { if (!item.locked && !full[item.slug] && !warmed.current.has(item.slug)) { warmed.current.add(item.slug); fetch(`/api/tech-problems/${item.slug}`).catch(() => {}); } };
   const choose = (next: string) => { setSlug(next); setTier("simple"); if (window.matchMedia("(max-width: 980px)").matches) detail.current?.scrollIntoView({ behavior: "smooth", block: "start" }); };
   // Any filter change starts the list on its first page, on the first problem that matches.
   const refilter = (change: () => void) => { change(); setListPage(0); setSlug(undefined); setTier("simple"); };
@@ -287,14 +291,14 @@ export function LandingTechProblems({ problems, featured }: { problems: TechProb
         <Icon size={16} aria-hidden="true" /><span><b>{TIER_LABEL[item]}<span className={styles.levelWord}> problems</span> <i>{levelCount(item)}</i></b><small>{LEVEL_NOTE[item]}</small></span></button>; })}
     </div>
 
-    {!problem || !solution ? <p className={styles.empty} role="status">No problem matches these filters yet. <button type="button" onClick={() => refilter(() => { setIndustry("all"); setLevel("all"); setTechFilter(null); })}>Show all problems</button></p> :
+    {!problem ? <p className={styles.empty} role="status">No problem matches these filters yet. <button type="button" onClick={() => refilter(() => { setIndustry("all"); setLevel("all"); setTechFilter(null); })}>Show all problems</button></p> :
     <div className={styles.layout}>
       <div className={styles.listColumn}>
         <ol className={styles.list} aria-label="Problem statements">
           {shownList.map((item, i) => {
             const Icon = INDUSTRY_ICON[item.industryId] ?? Building2, number = Math.min(listPage, listPages - 1) * PROBLEMS_PER_PAGE + i + 1, active = item.slug === problem.slug;
             return <li key={item.slug}>
-            <button type="button" className={styles.card} data-tier={item.level} aria-current={active || undefined} onClick={() => choose(item.slug)}
+            <button type="button" className={styles.card} data-tier={item.level} aria-current={active || undefined} onClick={() => choose(item.slug)} onPointerEnter={() => warm(item)} onFocus={() => warm(item)}
               aria-label={`Problem ${number} of ${listed.length}: ${item.title}`}>
               <span className={styles.cardNo} aria-hidden="true"><small>No.</small>{String(number).padStart(2, "0")}</span>
               <span className={styles.cardBody}>
@@ -393,6 +397,7 @@ export function LandingTechProblems({ problems, featured }: { problems: TechProb
               <Reactions key={problem.slug} slug={problem.slug} />
             </aside>
           </div>}
+          {!view && !lockedView && <div className={styles.idePlaceholder} role="status">{failedSlug === problem.slug ? "This problem could not load. Check your connection and choose it again." : "Loading the breakdown and solutions…"}</div>}
           {lockedView && (lockReason !== undefined
             ? <ProblemLock problem={problem} reason={lockReason} />
             : <div className={styles.idePlaceholder} role="status">Checking your membership…</div>)}

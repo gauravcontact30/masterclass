@@ -52,8 +52,9 @@ export async function POST(request: Request) {
   // Super admin pages are not part of the audience being measured.
   if (/^\/(?:dashboard\/)?super-admin(?:\/|$)/.test(input.path) || input.path.startsWith("/api/")) return noContent();
 
-  // Short resumed stretches still close presence. Both trackers withhold the view for sub-second bounces,
-  // and the stream filters unengaged visitors; discarding a short leave here would keep a hidden tab live.
+  // Short resumed stretches still close presence. The browser sends nothing for a visit under 10 seconds (the visit
+  // gate, lib/early-track.ts), and the stream filters shorter visitors; discarding a short leave here would keep a
+  // hidden tab live.
 
   const ip = clientIp(request.headers);
   // The site's own development server is not audience (it shares the production database); TRACK_LOCAL=1 records it.

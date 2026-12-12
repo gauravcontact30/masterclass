@@ -26,7 +26,7 @@ const spent = (ms: number | null) => {
 };
 const ago = (at: number, now: number) => { const s = Math.max(0, (now - at) / 1000); return s < 60 ? "just now" : s < 3600 ? `${Math.round(s / 60)}m ago` : s < 86400 ? `${Math.round(s / 3600)}h ago` : `${Math.round(s / 86400)}d ago`; };
 const clock = (at: number) => new Intl.DateTimeFormat("en-IN", { hour: "2-digit", minute: "2-digit", hour12: true, timeZone: "Asia/Kolkata" }).format(new Date(at));
-const TIER: Record<Tier, { label: string; tone: string }> = { engaged: { label: "Engaged · 1 min +", tone: "mint" }, brief: { label: "Brief · 10 s – 1 min", tone: "butter" }, glance: { label: "Just arrived", tone: "sky" } };
+const TIER: Record<Tier, { label: string; tone: string }> = { engaged: { label: "Engaged · 1 min +", tone: "mint" }, brief: { label: "Brief · 10 s – 1 min", tone: "butter" } };
 
 /** Filters shared by the people lists: account, country, device and source. */
 type PersonRow = { signedIn: boolean; firstTime: boolean; country: string | null; device: string | null; source: string };
@@ -73,7 +73,7 @@ export function LiveTracking({ feed }: { feed: Feed }) {
     <div className={styles.pulseBar}>
       <div className={styles.pulseLead}><span className={styles.beacon} aria-hidden="true"><i /><i /></span><b>{n(data.people.length)}</b><span>{data.people.length === 1 ? "person" : "people"} on the site now</span></div>
       <div className={styles.pulseMix} aria-label="By time on screen">
-        <span data-tone="mint"><i />{n(data.engaged)} engaged</span><span data-tone="butter"><i />{n(data.brief)} brief</span><span data-tone="sky"><i />{n(data.glance)} just arrived</span>
+        <span data-tone="mint"><i />{n(data.engaged)} engaged</span><span data-tone="butter"><i />{n(data.brief)} brief</span>
         <span><LogIn size={12} aria-hidden="true" />{n(data.signedIn)} signed in</span><span><Globe2 size={12} aria-hidden="true" />{n(data.countries)} {data.countries === 1 ? "country" : "countries"}</span>
       </div>
     </div>
@@ -94,7 +94,7 @@ export function LiveTracking({ feed }: { feed: Feed }) {
   </section>;
 }
 
-/* ---------- 2. Brief visitors: more than 10 seconds, at most a minute ---------- */
+/* ---------- 2. Brief visitors: 10 seconds to a minute ---------- */
 export function BriefVisitors({ feed }: { feed: Feed }) {
   const { from, label, control } = useSpan(feed);
   const data = useMemo(() => feed.exact ? briefAudience(feed.all, from, Infinity, feed.ownHosts) : null, [feed.exact, feed.all, from, feed.ownHosts]);
@@ -120,7 +120,8 @@ export function BriefVisitors({ feed }: { feed: Feed }) {
       <div className={styles.card}>
         <p className={styles.cardTitle}><Timer size={14} aria-hidden="true" />Time on screen</p>
         <ul className={styles.bands}>{data.bands.map(band => <li key={band.id}><span>{band.label}</span><i><b style={{ width: `${(band.people / peak) * 100}%` }} /></i><em>{n(band.people)}</em></li>)}</ul>
-        <p className={styles.funnel}><span data-tone="sky">{n(data.glances)} glanced (10 s or less)</span><ArrowRight size={12} aria-hidden="true" /><span data-tone="butter">{n(data.people.length)} brief</span><ArrowRight size={12} aria-hidden="true" /><span data-tone="mint">{n(data.engaged)} engaged (1 min +)</span></p>
+        {/* Under 10 seconds is never tracked (user rule 2026-12-12), so the funnel starts at brief. */}
+        <p className={styles.funnel}><span data-tone="butter">{n(data.people.length)} brief</span><ArrowRight size={12} aria-hidden="true" /><span data-tone="mint">{n(data.engaged)} engaged (1 min +)</span></p>
       </div>
       <div className={styles.card}>
         <p className={styles.cardTitle}><RouteIcon size={14} aria-hidden="true" />Where brief visits start</p>

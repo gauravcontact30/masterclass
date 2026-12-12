@@ -7,6 +7,7 @@ import { adminError } from "@/lib/server/admin-rpc";
 import { METRIC_KEYS, PLATFORM_METRICS, hasPlatformMetrics, PLATFORMS, PROMOTION_FORMATS, PROMOTION_STATUSES, attribute, campaignSlug, type Platform, type ProfileRow, type Promotion, type SubscriptionRow, type VisitRow } from "@/lib/promotions";
 import { VISIT_RETENTION_DAYS } from "@/lib/visit-retention";
 import { reportCache } from "@/lib/server/report-cache";
+import { crawlReport, type CrawlRow } from "@/lib/ai-crawlers";
 
 /*
  * Promotional Tracking (migration 0024): the promotions an admin registers, joined to real traffic from
@@ -43,11 +44,30 @@ async function allPromotions() {
   }
 }
 
+/**
+ * AI crawler and link-preview counts for the window (ai_crawler_daily, migration 0068), by IST day. Before the
+ * migration the table is missing: the report says so (available: false) instead of failing the page.
+ */
+async function crawlerRows(since: string): Promise<{ rows: CrawlRow[]; available: boolean }> {
+  const firstDay = new Date(Date.parse(since) + 330 * 60_000).toISOString().slice(0, 10);
+  const rows: CrawlRow[] = [];
+  for (let offset = 0; ; offset += PAGE) {
+    const { data, error } = await db().from("ai_crawler_daily").select("day,platform,agent,kind,path,hits,last_seen").gte("day", firstDay)
+      .order("day").order("platform").order("agent").order("path").range(offset, offset + PAGE - 1);
+    if (error) {
+      if (error.code === "42P01" || error.code === "PGRST205") return { rows: [], available: false };
+      adminError(error);
+    }
+    rows.push(...((data ?? []) as CrawlRow[]));
+    if (!data || data.length < PAGE) return { rows, available: true };
+  }
+}
+
 async function readReport(days: number) {
   const until = new Date().toISOString();
   const since = new Date(Date.parse(until) - days * 86_400_000).toISOString();
-  // Promotions and the visit window are independent; read them side by side.
-  const [promotions, visits] = await Promise.all([allPromotions(), pagedVisits(since, until)]);
+  // Promotions, the visit window and the crawler counts are independent; read them side by side.
+  const [promotions, visits, crawls] = await Promise.all([allPromotions(), pagedVisits(since, until), crawlerRows(since)]);
   const userIds = [...new Set(visits.map(visit => visit.user_id).filter((id): id is string => !!id))];
   const chunks = Array.from({ length: Math.ceil(userIds.length / 200) }, (_, i) => userIds.slice(i * 200, i * 200 + 200));
   const profiles: ProfileRow[] = [], subscriptions: SubscriptionRow[] = [];
@@ -59,7 +79,7 @@ async function readReport(days: number) {
       profiles.push(...(p.data ?? []) as ProfileRow[]); subscriptions.push(...(s.data ?? []) as SubscriptionRow[]);
     }
   }
-  return { promotions, ...attribute({ visits, profiles, subscriptions, promotions, since, until }), days, capped: false, retentionDays: VISIT_RETENTION_DAYS, generatedAt: until };
+  return { promotions, ...attribute({ visits, profiles, subscriptions, promotions, since, until }), aiCrawls: crawlReport(crawls.rows, crawls.available), days, capped: false, retentionDays: VISIT_RETENTION_DAYS, generatedAt: until };
 }
 
 export async function GET(request: Request) {
@@ -91,7 +111,7 @@ function validateMetrics(platform: Platform, metrics: Record<string, unknown> | 
 }
 
 function promotionError(error: { code?: string; message: string }): never {
-  if (error.code === "42703" || error.code === "PGRST204" || error.message.includes("promotions_platform_check")) throw new HttpError(503, "migration_required");
+  if (error.code === "42703" || error.code === "PGRST204" || error.message.includes("promotions_platform_check") || error.message.includes("promotions_format_check")) throw new HttpError(503, "migration_required");
   return adminError(error, { promotions_window: 400 });
 }
 

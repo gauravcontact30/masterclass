@@ -23,14 +23,15 @@ test("offers signup, sign-in and current section navigation", async () => {
   expect(screen.queryByRole("link",{name:"Build my learning space"})).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Account" }));
   expect(within(screen.getByRole("banner", {name:"Site header"})).getByRole("link",{name:/Sign in/})).toHaveAttribute("href","/sign-in");
-  expect(within(screen.getByRole("navigation",{name:"Main navigation"})).getByRole("link",{name:"Membership"})).toHaveAttribute("href","/subscribe");
+  // No "Membership" link in the header (user request 2026-12-12).
+  expect(within(screen.getByRole("navigation",{name:"Main navigation"})).queryByRole("link",{name:"Membership"})).not.toBeInTheDocument();
 });
 
 test("opens navigation and closes it on selection or Escape", async () => {
   render(<LandingPage/>); await ready();
   const toggle = screen.getByRole("button",{name:"Toggle navigation"});
   fireEvent.click(toggle); expect(toggle).toHaveAttribute("aria-expanded","true");
-  fireEvent.click(within(screen.getByRole("navigation",{name:"Main navigation"})).getByRole("link",{name:"Membership"}));
+  fireEvent.click(within(screen.getByRole("navigation",{name:"Main navigation"})).getByRole("link",{name:"MCB Streams"}));
   expect(toggle).toHaveAttribute("aria-expanded","false");
   fireEvent.click(toggle); fireEvent.keyDown(window,{key:"Escape"});
   expect(toggle).toHaveAttribute("aria-expanded","false");

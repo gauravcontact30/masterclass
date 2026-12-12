@@ -9,6 +9,7 @@
  * A page is being read now while its heartbeat is fresh; its time is then the beacons so far plus the open stretch,
  * ticking. A page whose leave beacon never arrived (a crashed tab) is timed up to its last heartbeat.
  */
+import { MIN_VISIT_MS } from "./visit-engagement";
 export type StreamVisit = {
   id?: number; created_at: string; event: string; visitor_id: string; session_id: string; user_id?: string | null; person?: string; email?: string | null;
   new_visitor?: boolean; path: string; title?: string | null; country?: string | null; city?: string | null; region?: string | null; postal_code?: string | null;
@@ -280,17 +281,17 @@ export function getCleanTitle(title: string | null | undefined, path: string): s
 }
 
 /**
- * Whether a visitor spent at least a second on the site: their recorded visible time, or the open page's clock while
- * they are still here. Visitors under a second are not shown anywhere in Super Admin (user rule 2026-10-27). It used to
- * accept any visitor with a page view, which is every visitor, so 0-second visitors were never filtered out.
+ * Whether a visitor spent at least MIN_VISIT_MS (10 seconds) on the site: their recorded visible time, or the open
+ * page's clock while they are still here. Shorter visitors are not shown anywhere in Super Admin (user rule 2026-12-12,
+ * raised from 1 second: lib/visit-engagement.ts).
  */
 export function isEngagedVisitor(v: { engagedMs: number; page?: { ms: number } | null }): boolean {
-  return Math.max(v.engagedMs, v.page?.ms ?? 0) >= 1000;
+  return Math.max(v.engagedMs, v.page?.ms ?? 0) >= MIN_VISIT_MS;
 }
 
 /**
  * One row per visitor (the signed-in person, or the anonymous browser), most recently active first. `emails` maps account ids to emails for visitors whose rows did not carry one.
- * Visitors with under a second of engagement are left out unless `filterZeroSeconds` is false.
+ * Visitors under MIN_VISIT_MS of engagement are left out unless `filterZeroSeconds` is false.
  */
 export function streamVisitors(index: VisitIndex, now: number, emails: Record<string, string> = {}, filterZeroSeconds = true): StreamVisitor[] {
   const list = index.people.map(person => {

@@ -21,7 +21,9 @@ function visit(visitor: string, start: number, reads: [path: string, seconds: nu
 describe("timeOnSite", () => {
   const rows = [
     ...visit("a", NOW - 3 * 3600_000, [["/learn", 120], ["/pricing", 60]], { new_visitor: true, referrer_host: "google.com" }),
-    ...visit("b", NOW - 2 * 3600_000, [["/learn", 5]], { country: "US" }),
+    ...visit("b", NOW - 2 * 3600_000, [["/learn", 15]], { country: "US" }),
+    // Under 10 seconds: never tracked or traced (user rule 2026-12-12).
+    ...visit("glance", NOW - 2 * 3600_000, [["/learn", 6]], { country: "US" }),
     ...visit("c", NOW - 3600_000, [["/docs", 400]]),
   ];
   const everyone = streamVisitors(indexVisits(rows, []), NOW);
@@ -30,7 +32,7 @@ describe("timeOnSite", () => {
   it("adds up each visitor's recorded time on screen", () => {
     expect(report.people).toBe(3);
     expect(report.visits).toBe(3);
-    expect(Math.round(report.totalOnScreenMs / 1000)).toBe(585);
+    expect(Math.round(report.totalOnScreenMs / 1000)).toBe(595);
     expect(Math.round(report.medianOnScreenMs! / 1000)).toBe(180);
     expect(report.engaged).toBe(2);
     expect(report.deep).toBe(2);
@@ -40,7 +42,8 @@ describe("timeOnSite", () => {
 
   it("places every visitor in exactly one stay bucket", () => {
     expect(report.buckets.reduce((sum, b) => sum + b.people, 0)).toBe(3);
-    expect(report.buckets.find(b => b.label === "Under 10 s")?.people).toBe(1);
+    expect(report.buckets.map(b => b.label)).not.toContain("Under 10 s");
+    expect(report.buckets.find(b => b.label === "10–30 s")?.people).toBe(1);
     expect(report.buckets.find(b => b.label === "3–10 min")?.people).toBe(2);
   });
 
@@ -74,7 +77,9 @@ describe("timeLeaders", () => {
     const rows = [
       ...visit("x", NOW - 5 * 3600_000, [["/a", 50]]), ...visit("x", NOW - 4 * 3600_000, [["/b", 100]]),
       ...visit("y", NOW - 3 * 3600_000, [["/c", 120]]),
-      ...visit("z", NOW - 2 * 3600_000, [["/d", 5]]),
+      ...visit("z", NOW - 2 * 3600_000, [["/d", 12]]),
+      // Under 10 seconds: not ranked, not listed (user rule 2026-12-12).
+      ...visit("w", NOW - 2 * 3600_000, [["/d", 5]]),
     ];
     const leaders = timeLeaders(streamVisitors(indexVisits(rows, []), NOW), FROM);
     expect(leaders.map(l => [l.rank, l.key.replace(/^visitor:/, "")])).toEqual([[1, "x"], [2, "y"], [3, "z"]]);

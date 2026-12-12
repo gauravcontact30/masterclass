@@ -8,12 +8,12 @@ import { visitorGroup, visitSource, type VisitorGroup } from "./visitor-report";
  *  - on screen: the visible stretches of a visit's pages, merged (a hidden tab or a second window does not count twice),
  *    from each page's leave beacons plus the heartbeat of a page still open. This is the "time spent" figure.
  *  - visit length: arrival to the last activity, or to now while a page is still open (includes hidden-tab time).
- * Both are the figures the visitor cards show, so every panel agrees. Crawlers, automated browsers and visitors under a
- * second are already left out of `everyone`.
+ * Both are the figures the visitor cards show, so every panel agrees. Crawlers, automated browsers and visitors under
+ * 10 seconds are already left out of `everyone` (never tracked: lib/visit-engagement.ts), so the buckets start at 10 s.
  */
 
 export const STAY_BUCKETS: [label: string, maxMs: number][] = [
-  ["Under 10 s", 10_000], ["10–30 s", 30_000], ["30 s – 1 min", 60_000], ["1–3 min", 180_000],
+  ["10–30 s", 30_000], ["30 s – 1 min", 60_000], ["1–3 min", 180_000],
   ["3–10 min", 600_000], ["10–30 min", 1_800_000], ["30 min +", Infinity],
 ];
 /** Visitors with at least this much time on screen in the window are "engaged"; at least DEEP_MS, "deep readers". */

@@ -8,9 +8,19 @@ const visibility = async (state: "hidden" | "visible") => {
   Object.defineProperty(document, "visibilityState", { configurable: true, value: state });
   await act(async () => { document.dispatchEvent(new Event("visibilitychange")); });
 };
-afterEach(() => {
+/** Ends one page load: the inline script's listeners stay attached, so its state is retired rather than removed. */
+const retire = () => {
   if (window.__mcEarly) window.__mcEarly.taken = true;
   delete window.__mcEarly;
+  const gate = window.__mcGate as { ok?: boolean; q?: unknown[] } | undefined;
+  if (gate) { gate.q = []; gate.ok = true; }
+  delete window.__mcGate;
+};
+// The tests below check what is sent once a visit counts; the visit gate itself (10 s in total) is tested at the end.
+beforeEach(() => { sessionStorage.clear(); sessionStorage.setItem("mc_engaged", "1"); });
+afterEach(() => {
+  retire();
+  sessionStorage.clear();
   Object.defineProperty(document, "visibilityState", { configurable: true, value: "visible" });
   jest.useRealTimers();
 });
@@ -86,4 +96,61 @@ test("hiding before the hydrated tracker records a view resets the visible-time 
   expect(bodies().find(b => b.type === "ping")).toMatchObject({ duration: 1000 });
   unmount();
   await act(async () => {});
+});
+
+describe("the visit gate: visitors under 10 seconds are never tracked (user rule 2026-12-12)", () => {
+  beforeEach(() => sessionStorage.clear());
+
+  test("a visit that ends before 10 seconds sends nothing at all", async () => {
+    jest.useFakeTimers();
+    global.fetch = jest.fn().mockResolvedValue({ ok: true });
+    window.eval(EARLY_TRACK_SCRIPT);
+    const { unmount } = render(<VisitTracker />);
+    await act(async () => { jest.advanceTimersByTime(9_900); });
+    await visibility("hidden");
+    await act(async () => { window.dispatchEvent(new Event("pagehide")); });
+    unmount();
+    await act(async () => {});
+    expect(fetch).not.toHaveBeenCalled();
+    expect(sessionStorage.getItem("mc_engaged")).toBeNull();
+  });
+
+  test("held beacons go out in order with their own timings once the visible time reaches 10 seconds", async () => {
+    jest.useFakeTimers();
+    global.fetch = jest.fn().mockResolvedValue({ ok: true });
+    window.eval(EARLY_TRACK_SCRIPT);
+    await act(async () => { jest.advanceTimersByTime(4_000); });
+    await visibility("hidden");
+    // Hidden time never counts.
+    await act(async () => { jest.advanceTimersByTime(60_000); });
+    await visibility("visible");
+    await act(async () => { jest.advanceTimersByTime(5_999); });
+    expect(fetch).not.toHaveBeenCalled();
+    await act(async () => { jest.advanceTimersByTime(1); });
+    await act(async () => {});
+    const sent = bodies();
+    expect(sent.slice(0, 2)).toMatchObject([{ type: "view" }, { type: "leave", duration: 4_000 }]);
+    // The fresh heartbeat on opening carries the current stretch's real time.
+    expect(sent.at(-1)).toMatchObject({ type: "ping", duration: 6_000 });
+    expect(sessionStorage.getItem("mc_engaged")).toBe("1");
+  });
+
+  test("time adds up across page loads in the same tab", async () => {
+    jest.useFakeTimers();
+    global.fetch = jest.fn().mockResolvedValue({ ok: true });
+    window.eval(EARLY_TRACK_SCRIPT);
+    await act(async () => { jest.advanceTimersByTime(6_000); });
+    await act(async () => { window.dispatchEvent(new Event("pagehide")); });
+    expect(fetch).not.toHaveBeenCalled();
+    // The next page load: a new document (performance.now() starts again at 0), the same tab's sessionStorage.
+    retire();
+    jest.useRealTimers(); jest.useFakeTimers();
+    expect(performance.now()).toBeLessThan(100);
+    window.eval(EARLY_TRACK_SCRIPT);
+    await act(async () => { jest.advanceTimersByTime(3_900); });
+    expect(fetch).not.toHaveBeenCalled();
+    await act(async () => { jest.advanceTimersByTime(200); });
+    await act(async () => {});
+    expect(bodies()[0]).toMatchObject({ type: "view" });
+  });
 });

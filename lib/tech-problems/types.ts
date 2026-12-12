@@ -71,15 +71,17 @@ export function toPreview(problem: TechProblem): TechProblemPreview {
 }
 
 /**
- * A members-only problem as every visitor receives it: the statement (title, scenario, impact, summary, stack) and each
- * tier's title and summary, with the counts of what is inside. Steps, requirements, approach, flow, trade-offs, run
- * commands and files never reach the browser until /api/tech-problems/[slug] confirms membership.
+ * A problem as the landing page lists it: the statement (title, scenario, impact, summary, stack) and each tier's title
+ * and stack, with the counts of what is inside. Steps, requirements, approach, flow, trade-offs and run commands load
+ * from /api/tech-problems/[slug] when the problem is opened (2026-12-12: sending them for all 29 problems was 113 KB of
+ * the home page's payload). For a members-only problem (`locked`) that route also confirms membership first.
  */
-export function lockedPreview(problem: TechProblemPreview): TechProblemPreview {
+export function outlinePreview(problem: TechProblemPreview, locked: boolean): TechProblemPreview {
   const solutions = Object.fromEntries(PROBLEM_TIERS.map(tier => {
-    const { title, summary, stack, fileCount, root } = problem.solutions[tier];
-    const outline: ProblemSolutionPreview = { title, summary, stack, approach: [], flow: [], tradeoffs: [], run: [], fileCount, root };
+    // The tier's summary is shown only with the full problem (the lock panel lists titles, file counts and stacks).
+    const { title, stack, fileCount, root } = problem.solutions[tier];
+    const outline: ProblemSolutionPreview = { title, summary: "", stack, approach: [], flow: [], tradeoffs: [], run: [], fileCount, root };
     return [tier, outline];
   })) as Record<ProblemTier, ProblemSolutionPreview>;
-  return { ...problem, steps: [], constraints: [], solutions, locked: true, stepCount: problem.steps.length, constraintCount: problem.constraints.length };
+  return { ...problem, steps: [], constraints: [], solutions, ...(locked ? { locked: true } : {}), stepCount: problem.steps.length, constraintCount: problem.constraints.length };
 }

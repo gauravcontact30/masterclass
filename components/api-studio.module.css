@@ -151,6 +151,9 @@
   .explorer { display: none; }
   .apiFacts { flex-wrap: wrap; }
   .code { font-size: 12px; }
+  /* Simple · Hard · Complex fit a 320 px phone (2026-12-12: "Complex" ran 31 px past the card's edge). */
+  .levels { display: flex; width: 100%; }
+  .levels button { flex: 1 1 0; justify-content: center; min-width: 0; padding: 0 8px; }
 }
 @media (prefers-reduced-motion: reduce) { .detail, .loading span { animation: none; } }
 @media print { .studio { box-shadow: none; } .code { max-height: none; } }

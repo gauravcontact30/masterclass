@@ -2,7 +2,8 @@ import { z } from "zod";
 import { api, HttpError, jsonBody, sameOrigin } from "@/lib/server/http";
 import { currentUser, sessionUserId } from "@/lib/server/auth";
 import { rateLimit } from "@/lib/server/rate-limit";
-import { problemReactions, reactToProblem, techProblem } from "@/lib/server/tech-problems";
+import { revalidateTag } from "next/cache";
+import { problemReactions, reactionsTag, reactToProblem, techProblem } from "@/lib/server/tech-problems";
 
 /*
  * Reader marks on a Tech problem statement (migration 0066): Helpful, Faced this, Saved. GET: totals and the signed-in
@@ -33,6 +34,8 @@ export async function POST(request: Request, { params }: Params) {
     const { kind, on } = bodySchema.parse(await jsonBody(request, 200));
     const state = await reactToProblem(slug, user.id, kind, on);
     if (!state) throw new HttpError(503, "reactions_unavailable");
+    // Signed-out visitors read cached totals (lib/server/tech-problems.ts): the next one sees this mark.
+    revalidateTag(reactionsTag(slug), { expire: 0 });
     return Response.json({ ...state, signedIn: true });
   }, request);
 }

@@ -1,6 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextFetchEvent, type NextRequest } from "next/server";
 import { trackAICrawlerRequest } from "@datafast/ai-crawl";
+import { recordAiCrawl } from "@/lib/server/ai-crawl-record";
 import { redirectFor } from "@/lib/auth-routes";
 import { protectWithArcjet } from "@/lib/arcjet";
 import { checkRateLimit } from "@/lib/redis";
@@ -37,6 +38,9 @@ export default async function proxy(request: NextRequest, event: NextFetchEvent)
   }
   // DataFast AI crawler tracking (2026-11-07), server side: not awaited, the package keeps the work alive through event.waitUntil.
   trackAICrawlerRequest(request, event, { websiteId: "dfid_4mXzOZawCzXn52pceXN2q" });
+  // The same AI crawlers, plus Discord, Reddit and X link previews, counted in our own Supabase for Promotional
+  // Tracking's AI visibility (2026-12-12, lib/server/ai-crawl-record.ts). Also after the response, never awaited.
+  recordAiCrawl(request, event);
   if (!GUARDED.test(pathname)) return NextResponse.next();
   if (PUBLIC_DATA.has(pathname) && request.method === "GET") return NextResponse.next();
   // Supabase sends an emailed link to the Site URL ("/") instead of /auth/callback when the link's redirect address is

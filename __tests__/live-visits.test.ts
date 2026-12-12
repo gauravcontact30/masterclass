@@ -174,8 +174,13 @@ test("overlapping leave durations cannot duplicate reading or invent an arbitrar
 });
 
 test("a heartbeat stamped at the same instant as a view still supplies its visible stretch", () => {
-  const [visitor] = run([view(200, "/a")], [beat("/a", 205, 200)]);
-  expect(visitor.visit).toMatchObject({ start: Date.parse(t(205)), end: Date.parse(t(200)), readingMs: 5000, timing: "partial" });
+  const [visitor] = run([view(200, "/a")], [beat("/a", 215, 200)]);
+  expect(visitor.visit).toMatchObject({ start: Date.parse(t(215)), end: Date.parse(t(200)), readingMs: 15_000, timing: "partial" });
+});
+
+test("visitors under 10 seconds are not traced; 10 seconds or more are (user rule 2026-12-12)", () => {
+  expect(run([view(200, "/a")], [beat("/a", 209, 200)])).toHaveLength(0);
+  expect(run([view(200, "/a")], [beat("/a", 210, 200)])).toHaveLength(1);
 });
 
 test("an expired heartbeat stops duration at the last signal without claiming departure", () => {
